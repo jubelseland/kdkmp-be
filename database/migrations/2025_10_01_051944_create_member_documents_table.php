@@ -15,9 +15,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('member_id')->constrained()->cascadeOnDelete();
             $table->enum('document_type', ['ktp', 'kk', 'npwp', 'salary_slip', 'selfie_photo', 'other']); // Jenis dokumen
-            $table->string('file_name'); // Nama file
             $table->string('file_path'); // Path file
-            $table->timestamp('uploaded_at'); // Waktu upload
             $table->timestamps();
             $table->softDeletes();
         });

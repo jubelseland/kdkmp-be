@@ -18,16 +18,16 @@ return new class extends Migration
             $table->string('member_number')->unique(); // Nomor anggota
             $table->string('nik')->unique(); // Nomor Induk Kependudukan
             $table->string('full_name'); // Nama lengkap
-            $table->string('birth_place'); // Tempat lahir
-            $table->date('birth_date'); // Tanggal lahir
+            $table->string('birth_place')->nullable(); // Tempat lahir
+            $table->date('birth_date')->nullable(); // Tanggal lahir
             $table->enum('gender', ['male', 'female']); // Jenis kelamin
             $table->text('address'); // Alamat
             $table->string('phone'); // Nomor telepon
             $table->string('occupation')->nullable(); // Pekerjaan
             $table->string('education')->nullable(); // Pendidikan
             $table->decimal('monthly_income', 15, 2)->nullable(); // Penghasilan bulanan
-            $table->string('emergency_contact_name'); // Nama kontak darurat
-            $table->string('emergency_contact_phone'); // Telepon kontak darurat
+            $table->string('emergency_contact_name')->nullable(); // Nama kontak darurat
+            $table->string('emergency_contact_phone')->nullable(); // Telepon kontak darurat
             $table->enum('membership_status', ['active', 'inactive', 'suspended', 'resigned'])->default('active'); // Status keanggotaan
             $table->date('join_date')->nullable(); // Tanggal bergabung
             $table->date('resign_date')->nullable(); // Tanggal keluar

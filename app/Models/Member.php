@@ -69,9 +69,25 @@ class Member extends Model
     }
 
     /**
+     * Get the member documents for the member (alias for documents).
+     */
+    public function memberDocuments(): HasMany
+    {
+        return $this->hasMany(MemberDocument::class);
+    }
+
+    /**
      * Get the bank accounts for the member.
      */
     public function bankAccounts(): HasMany
+    {
+        return $this->hasMany(MemberBankAccount::class);
+    }
+
+    /**
+     * Get the member bank accounts for the member (alias for bankAccounts).
+     */
+    public function memberBankAccounts(): HasMany
     {
         return $this->hasMany(MemberBankAccount::class);
     }

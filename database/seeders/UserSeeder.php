@@ -27,8 +27,8 @@ class UserSeeder extends Seeder
     $superAdmin = User::create([
       'cooperative_id' => null, // Super admin tidak terikat koperasi
       'name' => 'Super Admin',
-      'email' => 'superadmin@koperasi.co.id',
-      'password' => Hash::make('password123'),
+      'email' => 'superadmin@kdmp.co.id',
+      'password' => Hash::make('password'),
       'email_verified_at' => now(),
     ]);
 
@@ -36,8 +36,8 @@ class UserSeeder extends Seeder
     $cooperativeAdmin = User::create([
       'cooperative_id' => $cooperative->id,
       'name' => 'Admin Koperasi Kosambi',
-      'email' => 'admin@koperasikosambi.co.id',
-      'password' => Hash::make('password123'),
+      'email' => 'adminkosambi@kdmp.co.id',
+      'password' => Hash::make('password'),
       'email_verified_at' => now(),
     ]);
 
@@ -45,8 +45,8 @@ class UserSeeder extends Seeder
     $memberUser = User::create([
       'cooperative_id' => $cooperative->id,
       'name' => 'Budi Santoso',
-      'email' => 'budisantoso@koperasi.co.id',
-      'password' => Hash::make('password123'),
+      'email' => 'budisantoso@kdmp.co.id',
+      'password' => Hash::make('password'),
       'email_verified_at' => now(),
     ]);
 
@@ -97,9 +97,9 @@ class UserSeeder extends Seeder
     ]);
 
     $this->command->info('Users created successfully:');
-    $this->command->info('- Super Admin: superadmin@koperasi.co.id');
-    $this->command->info('- Admin Koperasi: admin@koperasikosambi.co.id');
-    $this->command->info('- Member User: budisantoso@koperasi.co.id');
+    $this->command->info('- Super Admin: superadmin@kdmp.co.id');
+    $this->command->info('- Admin Koperasi: adminkosambi@kdmp.co.id');
+    $this->command->info('- Member User: budisantoso@kdmp.co.id');
     $this->command->info('- Member Only: Siti Aminah (no user account)');
     $this->command->info('Password for all users: password123');
   }

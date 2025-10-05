@@ -21,6 +21,8 @@ class DistrictResource extends Resource
 {
     protected static ?string $model = District::class;
 
+    protected static bool $isScopedToTenant = false;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
     protected static ?string $recordTitleAttribute = 'name';

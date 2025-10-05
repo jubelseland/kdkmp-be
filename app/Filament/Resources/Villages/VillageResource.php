@@ -21,6 +21,8 @@ class VillageResource extends Resource
 {
     protected static ?string $model = Village::class;
 
+    protected static bool $isScopedToTenant = false;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
     protected static ?string $recordTitleAttribute = 'name';

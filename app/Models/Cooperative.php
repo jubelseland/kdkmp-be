@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class Cooperative extends Model
 {
@@ -15,6 +16,7 @@ class Cooperative extends Model
         'village_id',
         'legal_number',
         'name',
+        'slug',
         'address',
         'phone',
         'email',
@@ -76,5 +78,14 @@ class Cooperative extends Model
     public function paymentMethods(): HasMany
     {
         return $this->hasMany(PaymentMethod::class);
+    }
+
+    /**
+     * Set the name attribute and auto-generate slug.
+     */
+    public function setNameAttribute($value)
+    {
+        $this->attributes['name'] = $value;
+        $this->attributes['slug'] = Str::slug($value);
     }
 }

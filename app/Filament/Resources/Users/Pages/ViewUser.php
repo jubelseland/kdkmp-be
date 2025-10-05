@@ -1,0 +1,42 @@
+<?php
+
+namespace App\Filament\Resources\Users\Pages;
+
+use App\Filament\Resources\Users\UserResource;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\ForceDeleteAction;
+use Filament\Actions\RestoreAction;
+use Filament\Resources\Pages\ViewRecord;
+
+class ViewUser extends ViewRecord
+{
+  protected static string $resource = UserResource::class;
+
+  protected function getHeaderActions(): array
+  {
+    return [
+      EditAction::make(),
+      DeleteAction::make(),
+      ForceDeleteAction::make(),
+      RestoreAction::make(),
+    ];
+  }
+
+  protected function mutateFormDataBeforeFill(array $data): array
+  {
+    // Pre-fill cascade values based on cooperative's village_id
+    if (isset($data['cooperative_id']) && $data['cooperative_id']) {
+      $cooperative = \App\Models\Cooperative::with(['village.district.regency.province'])->find($data['cooperative_id']);
+
+      if ($cooperative && $cooperative->village) {
+        $data['province_id'] = $cooperative->village->district->regency->province_id;
+        $data['regency_id'] = $cooperative->village->district->regency_id;
+        $data['district_id'] = $cooperative->village->district_id;
+        $data['village_id'] = $cooperative->village_id;
+      }
+    }
+
+    return $data;
+  }
+}

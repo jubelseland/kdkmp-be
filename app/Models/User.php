@@ -11,8 +11,13 @@ use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Models\Contracts\HasTenants;
+use Filament\Panel;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 
-class User extends Authenticatable
+class User extends Authenticatable implements FilamentUser, HasTenants
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable, TwoFactorAuthenticatable, SoftDeletes;
@@ -78,5 +83,46 @@ class User extends Authenticatable
     public function member(): HasOne
     {
         return $this->hasOne(Member::class);
+    }
+
+    /**
+     * Filament User interface methods
+     */
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return true; // Allow all users to access the panel
+    }
+
+    /**
+     * Filament Tenancy interface methods
+     */
+    public function getTenants(Panel $panel): Collection
+    {
+        // Super admin (cooperative_id = null) can access all cooperatives
+        if ($this->isSuperAdmin()) {
+            return Cooperative::all();
+        }
+
+        // Regular user can only access their cooperative
+        return collect([$this->cooperative])->filter();
+    }
+
+    public function canAccessTenant(Model $tenant): bool
+    {
+        // Super admin can access any cooperative
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        // Regular user can only access their own cooperative
+        return $this->cooperative_id === $tenant->id;
+    }
+
+    /**
+     * Check if user is super admin
+     */
+    public function isSuperAdmin(): bool
+    {
+        return $this->cooperative_id === null;
     }
 }

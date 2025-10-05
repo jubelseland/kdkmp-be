@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Cooperative;
 use App\Models\Village;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 
 class CooperativeSeeder extends Seeder
 {
@@ -14,7 +15,7 @@ class CooperativeSeeder extends Seeder
   public function run(): void
   {
     // Ambil Desa Kosambi
-    $kosambi = Village::where('code', '3603102001')->first();
+    $kosambi = Village::where('code', '3603102004')->first();
 
     if (!$kosambi) {
       $this->command->error('Village Kosambi not found. Please run VillageSeeder first.');
@@ -26,6 +27,7 @@ class CooperativeSeeder extends Seeder
         'village_id' => $kosambi->id,
         'legal_number' => 'KOP.001/2024',
         'name' => 'Koperasi Desa Kosambi',
+        'slug' => 'koperasi-desa-kosambi',
         'address' => 'Jl. Raya Kosambi No. 123, Desa Kosambi, Kecamatan Sukadiri, Kabupaten Tangerang',
         'phone' => '021-1234567',
         'email' => 'info@koperasikosambi.co.id',
@@ -37,6 +39,7 @@ class CooperativeSeeder extends Seeder
         'village_id' => $kosambi->id,
         'legal_number' => 'KOP.002/2024',
         'name' => 'Koperasi Simpan Pinjam Merdeka Kosambi',
+        'slug' => 'koperasi-simpan-pinjam-merdeka-kosambi',
         'address' => 'Jl. Merdeka No. 456, Desa Kosambi, Kecamatan Sukadiri, Kabupaten Tangerang',
         'phone' => '021-7654321',
         'email' => 'admin@koperasimerdeka.co.id',

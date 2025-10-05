@@ -16,6 +16,7 @@ return new class extends Migration
             $table->foreignId('village_id')->constrained()->cascadeOnDelete();
             $table->string('legal_number')->unique(); // Nomor badan hukum koperasi
             $table->string('name'); // Nama koperasi
+            $table->string('slug')->unique(); // Slug untuk URL
             $table->text('address'); // Alamat koperasi
             $table->string('phone'); // Nomor telepon
             $table->string('email'); // Email koperasi

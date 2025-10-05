@@ -1,0 +1,48 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
+use Filament\Pages\Dashboard as BaseDashboard;
+use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Schemas\Components\Utilities\Get;
+
+class Dashboard extends BaseDashboard
+{
+  use HasFiltersForm;
+
+  public function filtersForm(Schema $schema): Schema
+  {
+    return $schema
+      ->components([
+        Section::make()
+          ->schema([
+            Select::make('period')
+              ->label('Periode')
+              ->placeholder('Pilih periode')
+              ->options([
+                'this_month' => 'Bulan Ini',
+                'last_month' => 'Bulan Lalu',
+                'this_year' => 'Tahun Ini',
+                'last_year' => 'Tahun Lalu',
+                'last_3_months' => '3 Bulan Terakhir',
+                'last_6_months' => '6 Bulan Terakhir',
+                'last_12_months' => '12 Bulan Terakhir',
+              ])
+              ->native(false),
+            DatePicker::make('startDate')
+              ->label('Tanggal Mulai')
+              ->maxDate(fn(Get $get) => $get('endDate') ?: now()),
+            DatePicker::make('endDate')
+              ->label('Tanggal Akhir')
+              ->minDate(fn(Get $get) => $get('startDate') ?: now())
+              ->maxDate(now()),
+          ])
+          ->columns(3)
+          ->columnSpanFull(),
+      ]);
+  }
+}

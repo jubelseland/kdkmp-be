@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Filament\Resources\Members\Pages;
+
+use App\Filament\Resources\Members\MemberResource;
+use App\Models\Member;
+use Filament\Actions\CreateAction;
+use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\Tabs\Tab;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
+
+class ListMembers extends ListRecords
+{
+    protected static string $resource = MemberResource::class;
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            CreateAction::make(),
+        ];
+    }
+
+    public function getTabs(): array
+    {
+        return [
+            'all' => Tab::make('Semua anggota')
+                ->icon('heroicon-m-user-group')
+                ->badge(Member::query()->count())
+                ->badgeColor('info'),
+            'active' => Tab::make('Anggota aktif')
+                ->icon('heroicon-m-user-group')
+                ->badge(Member::query()->where('membership_status', 'active')->count())
+                ->badgeColor('success')
+                ->modifyQueryUsing(fn(Builder $query) => $query->where('membership_status', 'active')),
+            'inactive' => Tab::make('Anggota tidak aktif')
+                ->icon('heroicon-m-user-group')
+                ->badge(Member::query()->where('membership_status', 'inactive')->count())
+                ->badgeColor('gray')
+                ->modifyQueryUsing(fn(Builder $query) => $query->where('membership_status', 'inactive')),
+            'suspended' => Tab::make('Anggota ditangguhkan')
+                ->icon('heroicon-m-user-group')
+                ->badge(Member::query()->where('membership_status', 'suspended')->count())
+                ->badgeColor('danger')
+                ->modifyQueryUsing(fn(Builder $query) => $query->where('membership_status', 'suspended')),
+            'resigned' => Tab::make('Anggota keluar')
+                ->icon('heroicon-m-user-group')
+                ->badge(Member::query()->where('membership_status', 'resigned')->count())
+                ->badgeColor('warning')
+                ->modifyQueryUsing(fn(Builder $query) => $query->where('membership_status', 'resigned')),
+        ];
+    }
+}

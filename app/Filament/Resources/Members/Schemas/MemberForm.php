@@ -81,7 +81,6 @@ class MemberForm
                                             ->required(),
                                         TextInput::make('nik')
                                             ->label('NIK')
-                                            ->numeric()
                                             ->placeholder('Contoh: 3201234567890123')
                                             ->unique()
                                             ->maxLength(16)
@@ -93,7 +92,6 @@ class MemberForm
                                             ->maxLength(255),
                                         TextInput::make('phone')
                                             ->label('No. Telepon')
-                                            ->numeric()
                                             ->placeholder('Contoh: 081234567890')
                                             ->tel()
                                             ->maxLength(20)
@@ -239,7 +237,7 @@ class MemberForm
                                             ->label('Foto Profil')
                                             ->image()
                                             ->directory('member-photos')
-                                            ->visibility('private'),
+                                            ->visibility('public'),
                                     ])->columns(2),
 
                                 Section::make('Status Keanggotaan')
@@ -294,7 +292,7 @@ class MemberForm
                                                     ->maxSize(2048)
                                                     ->helperText('Maksimal 2MB. Format yang diperbolehkan: PDF, JPG, PNG, JPEG.')
                                                     ->directory('member-documents')
-                                                    ->visibility('private')
+                                                    ->visibility('public')
                                                     ->required(fn($get) => !empty($get('document_type'))),
                                             ])
                                             ->itemLabel(fn(array $state): ?string => $state['document_type'] ?? 'Dokumen')

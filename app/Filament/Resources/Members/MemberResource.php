@@ -34,6 +34,8 @@ class MemberResource extends Resource
 
     protected static string | UnitEnum | null $navigationGroup = 'Data Koperasi';
 
+    protected static ?string $pluralModelLabel = 'Anggota';
+
     public static function getNavigationBadge(): ?string
     {
         return static::getModel()::count();
@@ -44,10 +46,10 @@ class MemberResource extends Resource
         return MemberForm::configure($schema);
     }
 
-    // public static function infolist(Schema $schema): Schema
-    // {
-    //     return MemberInfolist::configure($schema);
-    // }
+    public static function infolist(Schema $schema): Schema
+    {
+        return MemberInfolist::configure($schema);
+    }
 
     public static function table(Table $table): Table
     {
@@ -66,7 +68,7 @@ class MemberResource extends Resource
         return [
             'index' => ListMembers::route('/'),
             'create' => CreateMember::route('/create'),
-            // 'view' => ViewMember::route('/{record}'),
+            'view' => ViewMember::route('/{record}'),
             'edit' => EditMember::route('/{record}/edit'),
         ];
     }

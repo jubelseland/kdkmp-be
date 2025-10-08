@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Provinces;
 use App\Filament\Resources\Provinces\Pages\CreateProvince;
 use App\Filament\Resources\Provinces\Pages\EditProvince;
 use App\Filament\Resources\Provinces\Pages\ListProvinces;
+use App\Filament\Resources\Provinces\RelationManagers\RegenciesRelationManager;
 use App\Filament\Resources\Provinces\Schemas\ProvinceForm;
 use App\Filament\Resources\Provinces\Tables\ProvincesTable;
 use App\Models\Province;
@@ -26,6 +27,8 @@ class ProvinceResource extends Resource
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
     protected static ?string $recordTitleAttribute = 'name';
+
+    protected static ?string $pluralModelLabel = 'Provinsi';
 
     protected static ?string $navigationLabel = 'Provinsi';
 
@@ -56,7 +59,7 @@ class ProvinceResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
+            RegenciesRelationManager::class,
         ];
     }
 
@@ -64,8 +67,8 @@ class ProvinceResource extends Resource
     {
         return [
             'index' => ListProvinces::route('/'),
-            // 'create' => CreateProvince::route('/create'),
-            // 'edit' => EditProvince::route('/{record}/edit'),
+            'create' => CreateProvince::route('/create'),
+            'edit' => EditProvince::route('/{record}/edit'),
         ];
     }
 

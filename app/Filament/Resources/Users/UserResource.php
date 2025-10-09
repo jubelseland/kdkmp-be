@@ -28,7 +28,11 @@ class UserResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    protected static string | UnitEnum | null $navigationGroup = 'User Management';
+    protected static ?string $navigationLabel = 'Data Pengguna';
+
+    protected static ?string $pluralModelLabel = 'Pengguna';
+
+    protected static string | UnitEnum | null $navigationGroup = 'Manajemen Pengguna';
 
     public static function getNavigationBadge(): ?string
     {

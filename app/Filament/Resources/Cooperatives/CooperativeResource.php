@@ -29,9 +29,13 @@ class CooperativeResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    protected static ?string $navigationLabel = 'Koperasi';
+    protected static ?string $navigationLabel = 'Data Koperasi';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Data Koperasi';
+    protected static ?string $modelLabel = 'koperasi';
+
+    protected static ?string $pluralModelLabel = 'Koperasi';
+
+    protected static string | UnitEnum | null $navigationGroup = 'Manajemen Koperasi';
 
     public static function getNavigationBadge(): ?string
     {

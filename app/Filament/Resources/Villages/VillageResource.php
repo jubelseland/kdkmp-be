@@ -27,6 +27,8 @@ class VillageResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
+    protected static ?string $pluralModelLabel = 'Desa/Kelurahan';
+
     protected static ?string $navigationLabel = 'Desa/Kelurahan';
 
     protected static string | UnitEnum | null $navigationGroup = 'Data Wilayah';

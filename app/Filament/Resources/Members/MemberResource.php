@@ -30,9 +30,9 @@ class MemberResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'full_name';
 
-    protected static ?string $navigationLabel = 'Anggota';
+    protected static ?string $navigationLabel = 'Data Anggota';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Data Koperasi';
+    protected static string | UnitEnum | null $navigationGroup = 'Manajemen Koperasi';
 
     protected static ?string $pluralModelLabel = 'Anggota';
 

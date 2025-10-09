@@ -2,10 +2,15 @@
 
 namespace App\Filament\Resources\Members\Tables;
 
+use App\Filament\Exports\MemberExporter;
+use App\Filament\Imports\MemberImporter;
 use Filament\Actions\BulkActionGroup;
+use Filament\Actions\ExportBulkAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\ExportAction;
 use Filament\Actions\ForceDeleteBulkAction;
+use Filament\Actions\ImportAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\ImageColumn;
@@ -118,8 +123,20 @@ class MembersTable
                 ViewAction::make(),
                 EditAction::make(),
             ])
+            ->headerActions([
+                ExportAction::make()
+                    ->exporter(MemberExporter::class)
+                    ->icon('heroicon-m-arrow-up-tray'),
+                ImportAction::make()
+                    ->importer(MemberImporter::class)
+                    ->icon('heroicon-m-arrow-down-tray'),
+            ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    ExportBulkAction::make()
+                        ->label('Export anggota selected')
+                        ->exporter(MemberExporter::class)
+                        ->icon('heroicon-m-arrow-down-tray'),
                     DeleteBulkAction::make(),
                     ForceDeleteBulkAction::make(),
                     RestoreBulkAction::make(),

@@ -10,6 +10,7 @@ use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Filament\Support\Icons\Heroicon;
 
 class ListMembers extends ListRecords
 {
@@ -18,7 +19,10 @@ class ListMembers extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make(),
+            CreateAction::make()
+                ->label('Tambah Anggota')
+                ->icon(Heroicon::OutlinedPlus)
+                ->modalHeading('Tambah Anggota'),
         ];
     }
 

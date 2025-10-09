@@ -13,6 +13,7 @@ return new class extends Migration
     {
         Schema::create('saving_obligations', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('cooperative_id')->constrained()->cascadeOnDelete();
             $table->foreignId('member_id')->constrained()->cascadeOnDelete();
             $table->foreignId('saving_type_id')->constrained()->cascadeOnDelete();
             $table->integer('period_year'); // Tahun periode

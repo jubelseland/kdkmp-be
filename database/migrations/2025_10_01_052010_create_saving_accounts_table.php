@@ -13,6 +13,7 @@ return new class extends Migration
     {
         Schema::create('saving_accounts', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('cooperative_id')->constrained()->cascadeOnDelete();
             $table->foreignId('member_id')->constrained()->cascadeOnDelete();
             $table->foreignId('saving_type_id')->constrained()->cascadeOnDelete();
             $table->string('account_number')->unique(); // Nomor rekening tabungan

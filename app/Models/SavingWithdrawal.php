@@ -11,6 +11,7 @@ class SavingWithdrawal extends Model
     use SoftDeletes;
 
     protected $fillable = [
+        'cooperative_id',
         'member_id',
         'saving_account_id',
         'amount',
@@ -36,6 +37,14 @@ class SavingWithdrawal extends Model
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',
     ];
+
+    /**
+     * Get the cooperative that owns the saving withdrawal.
+     */
+    public function cooperative(): BelongsTo
+    {
+        return $this->belongsTo(Cooperative::class);
+    }
 
     /**
      * Get the member that owns the saving withdrawal.

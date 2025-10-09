@@ -13,6 +13,7 @@ return new class extends Migration
     {
         Schema::create('saving_withdrawals', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('cooperative_id')->constrained()->cascadeOnDelete();
             $table->foreignId('member_id')->constrained()->cascadeOnDelete();
             $table->foreignId('saving_account_id')->constrained()->cascadeOnDelete();
             $table->decimal('amount', 15, 2); // Jumlah penarikan

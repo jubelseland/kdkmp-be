@@ -12,6 +12,7 @@ class SavingObligation extends Model
     use SoftDeletes;
 
     protected $fillable = [
+        'cooperative_id',
         'member_id',
         'saving_type_id',
         'period_year',
@@ -34,6 +35,14 @@ class SavingObligation extends Model
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',
     ];
+
+    /**
+     * Get the cooperative that owns the saving obligation.
+     */
+    public function cooperative(): BelongsTo
+    {
+        return $this->belongsTo(Cooperative::class);
+    }
 
     /**
      * Get the member that owns the saving obligation.

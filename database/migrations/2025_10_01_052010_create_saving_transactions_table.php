@@ -13,6 +13,7 @@ return new class extends Migration
     {
         Schema::create('saving_transactions', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('cooperative_id')->constrained()->cascadeOnDelete();
             $table->foreignId('saving_account_id')->nullable()->constrained()->cascadeOnDelete();
             $table->foreignId('saving_obligation_id')->nullable()->constrained()->cascadeOnDelete();
             $table->foreignId('processed_by')->constrained('users')->cascadeOnDelete();

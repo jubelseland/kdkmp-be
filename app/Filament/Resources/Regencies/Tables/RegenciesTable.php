@@ -18,11 +18,11 @@ class RegenciesTable
         return $table
             ->columns([
                 TextColumn::make('code')
-                    ->label('Kode Kabupaten/Kota')
+                    ->label('Kode Kota/Kabupaten')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('name')
-                    ->label('Nama Kabupaten/Kota')
+                    ->label('Nama Kota/Kabupaten')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('province.name')

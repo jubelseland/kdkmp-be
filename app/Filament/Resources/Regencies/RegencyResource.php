@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Regencies;
 use App\Filament\Resources\Regencies\Pages\CreateRegency;
 use App\Filament\Resources\Regencies\Pages\EditRegency;
 use App\Filament\Resources\Regencies\Pages\ListRegencies;
+use App\Filament\Resources\Regencies\RelationManagers\DistrictsRelationManager;
 use App\Filament\Resources\Regencies\Schemas\RegencyForm;
 use App\Filament\Resources\Regencies\Tables\RegenciesTable;
 use App\Models\Regency;
@@ -27,7 +28,9 @@ class RegencyResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    protected static ?string $navigationLabel = 'Kabupaten/Kota';
+    protected static ?string $pluralModelLabel = 'Kota/Kabupaten';
+
+    protected static ?string $navigationLabel = 'Kota/Kabupaten';
 
     protected static string | UnitEnum | null $navigationGroup = 'Data Wilayah';
 
@@ -56,7 +59,7 @@ class RegencyResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
+            DistrictsRelationManager::class,
         ];
     }
 
@@ -64,8 +67,8 @@ class RegencyResource extends Resource
     {
         return [
             'index' => ListRegencies::route('/'),
-            // 'create' => CreateRegency::route('/create'),
-            // 'edit' => EditRegency::route('/{record}/edit'),
+            'create' => CreateRegency::route('/create'),
+            'edit' => EditRegency::route('/{record}/edit'),
         ];
     }
 

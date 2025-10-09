@@ -78,11 +78,11 @@ class RegenciesRelationManager extends RelationManager
                     ->label('Tambah Kota/Kabupaten')
                     ->icon(Heroicon::OutlinedPlus)
                     ->modalHeading('Tambah Kota/Kabupaten'),
-                AssociateAction::make(),
+                // AssociateAction::make(),
             ])
             ->recordActions([
                 EditAction::make(),
-                DissociateAction::make(),
+                // DissociateAction::make(),
                 DeleteAction::make(),
                 ForceDeleteAction::make(),
                 RestoreAction::make(),

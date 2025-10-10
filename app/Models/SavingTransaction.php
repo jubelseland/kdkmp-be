@@ -24,6 +24,7 @@ class SavingTransaction extends Model
         'cooperative_bank_account_id',
         'member_bank_account_id',
         'confirmation_status',
+        'rejection_reason',
         'description',
         'reference_number',
         'transaction_date',

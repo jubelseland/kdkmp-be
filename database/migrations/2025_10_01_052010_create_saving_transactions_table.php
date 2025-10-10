@@ -16,8 +16,8 @@ return new class extends Migration
             $table->foreignId('cooperative_id')->constrained()->cascadeOnDelete();
             $table->foreignId('saving_account_id')->nullable()->constrained()->cascadeOnDelete();
             $table->foreignId('saving_obligation_id')->nullable()->constrained()->cascadeOnDelete();
-            $table->foreignId('processed_by')->constrained('users')->cascadeOnDelete();
-            $table->enum('transaction_type', ['deposit', 'obligation_payment', 'interest', 'withdrawal']); // Jenis transaksi
+            $table->foreignId('processed_by')->nullable()->constrained('users')->cascadeOnDelete();
+            $table->enum('transaction_type', ['pokok', 'wajib', 'sukarela', 'penarikan']);
             $table->decimal('amount', 15, 2); // Jumlah transaksi
             $table->decimal('balance_before', 15, 2); // Saldo sebelum transaksi
             $table->decimal('balance_after', 15, 2); // Saldo setelah transaksi
@@ -26,6 +26,7 @@ return new class extends Migration
             $table->foreignId('cooperative_bank_account_id')->nullable()->constrained()->cascadeOnDelete();
             $table->foreignId('member_bank_account_id')->nullable()->constrained()->cascadeOnDelete();
             $table->enum('confirmation_status', ['pending', 'confirmed', 'rejected'])->default('pending'); // Status konfirmasi
+            $table->text('rejection_reason')->nullable(); // Alasan penolakan
             $table->text('description')->nullable(); // Deskripsi transaksi
             $table->string('reference_number')->nullable(); // Nomor referensi
             $table->date('transaction_date'); // Tanggal transaksi

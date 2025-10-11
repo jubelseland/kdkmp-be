@@ -1,0 +1,123 @@
+<?php
+
+namespace App\Filament\Resources\SavingWithdrawals\Schemas;
+
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Forms\Components\Select;
+use App\Models\Member;
+use App\Models\SavingAccount;
+use App\Models\MemberBankAccount;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Textarea;
+use Filament\Support\RawJs;
+use Filament\Forms\Get;
+
+class SavingWithdrawalForm
+{
+    public static function configure(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Section::make('Informasi Penarikan Simpanan')
+                    ->schema([
+                        Select::make('member_id')
+                            ->label('Anggota')
+                            ->options(Member::all()->pluck('full_name', 'id'))
+                            ->searchable()
+                            ->preload()
+                            ->required()
+                            ->live()
+                            ->afterStateUpdated(fn(callable $set) => $set('saving_account_id', null))
+                            ->afterStateUpdated(fn(callable $set) => $set('member_bank_account_id', null)),
+                        Select::make('saving_account_id')
+                            ->label('Rekening Simpanan')
+                            ->options(function ($get) {
+                                $memberId = $get('member_id');
+                                if (!$memberId) {
+                                    return [];
+                                }
+                                return SavingAccount::where('member_id', $memberId)
+                                    ->with('savingType')
+                                    ->get()
+                                    ->mapWithKeys(function ($account) {
+                                        return [$account->id => $account->savingType->name . ' - ' . $account->account_number];
+                                    });
+                            })
+                            ->searchable()
+                            ->preload()
+                            ->required()
+                            ->live(),
+                        Select::make('member_bank_account_id')
+                            ->label('Rekening Penarikan')
+                            ->options(function ($get) {
+                                $memberId = $get('member_id');
+                                if (!$memberId) {
+                                    return [];
+                                }
+                                return MemberBankAccount::where('member_id', $memberId)
+                                    ->get()
+                                    ->where('is_active', true)
+                                    ->mapWithKeys(function ($account) {
+                                        return [$account->id => $account->bank_name . ' - ' . $account->account_number . ' (' . $account->account_holder_name . ')'];
+                                    });
+                            })
+                            ->searchable()
+                            ->preload()
+                            ->required(),
+                        TextInput::make('amount')
+                            ->label('Jumlah Penarikan')
+                            ->numeric()
+                            ->prefix('Rp')
+                            ->mask(RawJs::make('$money($input)'))
+                            ->stripCharacters(',')
+                            ->required()
+                            ->minValue(10000)
+                            ->live()
+                            ->rules([
+                                function ($get) {
+                                    return function (string $attribute, $value, \Closure $fail) use ($get) {
+                                        $savingAccountId = $get('saving_account_id');
+                                        if (!$savingAccountId) {
+                                            return;
+                                        }
+
+                                        $savingAccount = SavingAccount::find($savingAccountId);
+                                        if (!$savingAccount) {
+                                            return;
+                                        }
+
+                                        $amount = (float) str_replace(',', '', $value);
+                                        if ($amount > $savingAccount->balance) {
+                                            $fail("Jumlah penarikan tidak boleh melebihi saldo yang tersedia (Rp " . number_format($savingAccount->balance, 0, ',', '.') . ").");
+                                        }
+                                    };
+                                },
+                            ])
+                            ->helperText(function ($get) {
+                                $savingAccountId = $get('saving_account_id');
+                                if (!$savingAccountId) {
+                                    return 'Pilih rekening simpanan terlebih dahulu untuk melihat saldo tersedia.';
+                                }
+
+                                $savingAccount = SavingAccount::find($savingAccountId);
+                                if (!$savingAccount) {
+                                    return 'Rekening simpanan tidak ditemukan.';
+                                }
+
+                                return 'Saldo tersedia: Rp ' . number_format($savingAccount->balance, 0, ',', '.');
+                            }),
+                        DatePicker::make('request_date')
+                            ->label('Tanggal Permintaan')
+                            ->default(now())
+                            ->required(),
+                        Textarea::make('reason')
+                            ->label('Alasan Penarikan (Opsional)')
+                            ->placeholder('Masukkan alasan penarikan')
+                            ->rows(3)
+                            ->maxLength(255),
+                    ]),
+            ])->columns(1);
+    }
+}

@@ -20,6 +20,8 @@ class DatabaseSeeder extends Seeder
             VillageSeeder::class,
             CooperativeSeeder::class,
             UserSeeder::class,
+            SavingTypeSeeder::class,
+            PaymentMethodSeeder::class,
         ]);
     }
 }

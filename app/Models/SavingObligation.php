@@ -22,6 +22,7 @@ class SavingObligation extends Model
         'remaining_amount',
         'status',
         'paid_off_date',
+        'is_release',
     ];
 
     protected $casts = [
@@ -31,6 +32,7 @@ class SavingObligation extends Model
         'paid_amount' => 'decimal:2',
         'remaining_amount' => 'decimal:2',
         'paid_off_date' => 'date',
+        'is_release' => 'boolean',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',
@@ -66,5 +68,54 @@ class SavingObligation extends Model
     public function savingTransactions(): HasMany
     {
         return $this->hasMany(SavingTransaction::class);
+    }
+
+    /**
+     * Boot method untuk auto-update amounts
+     */
+    protected static function boot()
+    {
+        parent::boot();
+
+        static::creating(function ($obligation) {
+            // Set obligated_amount dari minimum_amount saving type
+            if ($obligation->savingType) {
+                $obligation->obligated_amount = $obligation->savingType->minimum_amount;
+                $obligation->paid_amount = 0;
+                $obligation->remaining_amount = $obligation->savingType->minimum_amount;
+                $obligation->is_release = false; // Default belum ditampilkan ke anggota
+            }
+        });
+
+        static::updating(function ($obligation) {
+            // Update remaining_amount saat paid_amount berubah
+            if ($obligation->isDirty('paid_amount')) {
+                $obligation->remaining_amount = max(0, $obligation->obligated_amount - $obligation->paid_amount);
+
+                // Update status berdasarkan remaining_amount
+                if ($obligation->remaining_amount <= 0) {
+                    $obligation->status = 'paid';
+                    $obligation->paid_off_date = now();
+                } else {
+                    $obligation->status = 'pending';
+                    $obligation->paid_off_date = null;
+                }
+            }
+        });
+    }
+
+    /**
+     * Update paid amount dari transaksi yang terkait
+     */
+    public function updatePaidAmount()
+    {
+        $totalPaid = $this->savingTransactions()
+            ->where('confirmation_status', 'confirmed')
+            ->whereIn('transaction_type', ['pokok', 'wajib', 'sukarela'])
+            ->sum('amount');
+
+        $this->update([
+            'paid_amount' => $totalPaid,
+        ]);
     }
 }

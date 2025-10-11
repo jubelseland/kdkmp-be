@@ -23,6 +23,7 @@ return new class extends Migration
             $table->decimal('remaining_amount', 15, 2); // Jumlah sisa
             $table->enum('status', ['pending', 'paid', 'overdue'])->default('pending'); // Status
             $table->date('paid_off_date')->nullable(); // Tanggal lunas
+            $table->boolean('is_release')->default(false); // Status tampil ke anggota
             $table->timestamps();
             $table->softDeletes();
         });

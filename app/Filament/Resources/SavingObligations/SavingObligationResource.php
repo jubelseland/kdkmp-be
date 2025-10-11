@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Filament\Resources\SavingObligations;
+
+use App\Filament\Resources\SavingObligations\Pages\CreateSavingObligation;
+use App\Filament\Resources\SavingObligations\Pages\EditSavingObligation;
+use App\Filament\Resources\SavingObligations\Pages\ListSavingObligations;
+use App\Filament\Resources\SavingObligations\Schemas\SavingObligationForm;
+use App\Filament\Resources\SavingObligations\Tables\SavingObligationsTable;
+use App\Models\SavingObligation;
+use BackedEnum;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
+use UnitEnum;
+
+class SavingObligationResource extends Resource
+{
+    protected static ?string $model = SavingObligation::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+
+    protected static ?string $navigationLabel = 'Kewajiban Simpanan';
+
+    protected static ?string $modelLabel = 'kewajiban simpanan';
+
+    protected static ?string $pluralModelLabel = 'Kewajiban Simpanan';
+
+    protected static string | UnitEnum | null $navigationGroup = 'Simpanan';
+
+    protected static ?int $navigationSort = 2;
+
+    public static function getNavigationBadge(): ?string
+    {
+        return static::getModel()::count();
+    }
+
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return 'Jumlah total kewajiban simpanan';
+    }
+
+    public static function form(Schema $schema): Schema
+    {
+        return SavingObligationForm::configure($schema);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return SavingObligationsTable::configure($table);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            //
+        ];
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListSavingObligations::route('/'),
+            'create' => CreateSavingObligation::route('/create'),
+            'edit' => EditSavingObligation::route('/{record}/edit'),
+        ];
+    }
+
+    public static function getRecordRouteBindingEloquentQuery(): Builder
+    {
+        return parent::getRecordRouteBindingEloquentQuery()
+            ->withoutGlobalScopes([
+                SoftDeletingScope::class,
+            ]);
+    }
+}

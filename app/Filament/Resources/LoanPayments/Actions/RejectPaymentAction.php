@@ -1,0 +1,47 @@
+<?php
+
+namespace App\Filament\Resources\LoanPayments\Actions;
+
+use Filament\Actions\Action;
+use Filament\Forms\Components\Textarea;
+use Filament\Notifications\Notification;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
+
+class RejectPaymentAction
+{
+  public static function make(): Action
+  {
+    return Action::make('reject_payment')
+      ->label('Tolak Pembayaran')
+      ->icon('heroicon-o-x-circle')
+      ->color('danger')
+      ->form([
+        Textarea::make('rejection_notes')
+          ->label('Alasan Penolakan')
+          ->placeholder('Berikan alasan mengapa pembayaran ditolak...')
+          ->required()
+          ->maxLength(500)
+          ->rows(3),
+      ])
+      ->action(function (Model $record, array $data): void {
+        $record->update([
+          'status' => 'rejected',
+          'processed_by' => Auth::id(),
+          'processed_at' => now(),
+          'notes' => $data['rejection_notes'],
+        ]);
+
+        Notification::make()
+          ->title('Pembayaran Ditolak')
+          ->body("Pembayaran dengan nomor referensi {$record->reference_number} telah ditolak.")
+          ->warning()
+          ->send();
+      })
+      ->requiresConfirmation()
+      ->modalHeading('Tolak Pembayaran')
+      ->modalDescription('Apakah Anda yakin ingin menolak pembayaran ini?')
+      ->modalSubmitActionLabel('Tolak')
+      ->visible(fn(Model $record): bool => $record->status === 'pending');
+  }
+}

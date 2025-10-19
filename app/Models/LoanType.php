@@ -1,0 +1,104 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class LoanType extends Model
+{
+    use SoftDeletes;
+
+    protected $fillable = [
+        'cooperative_id',
+        'name',
+        'code',
+        'min_amount',
+        'max_amount',
+        'interest_rate',
+        'admin_fee',
+        'penalty_rate',
+        'required_documents',
+        'description',
+        'is_active',
+    ];
+
+    protected $casts = [
+        'min_amount' => 'decimal:2',
+        'max_amount' => 'decimal:2',
+        'interest_rate' => 'decimal:4',
+        'admin_fee' => 'decimal:2',
+        'penalty_rate' => 'decimal:4',
+        'required_documents' => 'array',
+        'is_active' => 'boolean',
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime',
+        'deleted_at' => 'datetime',
+    ];
+
+    /**
+     * Get the cooperative that owns the loan type.
+     */
+    public function cooperative(): BelongsTo
+    {
+        return $this->belongsTo(Cooperative::class);
+    }
+
+    /**
+     * Get the loans for the loan type.
+     */
+    public function loans(): HasMany
+    {
+        return $this->hasMany(Loan::class);
+    }
+
+    /**
+     * Scope a query to only include active loan types.
+     */
+    public function scopeActive($query)
+    {
+        return $query->where('is_active', true);
+    }
+
+    /**
+     * Get the interest rate as percentage.
+     */
+    public function getInterestRatePercentageAttribute(): float
+    {
+        return $this->interest_rate * 100;
+    }
+
+    /**
+     * Get the minimum amount formatted as currency.
+     */
+    public function getMinAmountFormattedAttribute(): string
+    {
+        return 'Rp ' . number_format($this->min_amount, 0, ',', '.');
+    }
+
+    /**
+     * Get the maximum amount formatted as currency.
+     */
+    public function getMaxAmountFormattedAttribute(): string
+    {
+        return 'Rp ' . number_format($this->max_amount, 0, ',', '.');
+    }
+
+    /**
+     * Get the admin fee formatted as currency.
+     */
+    public function getAdminFeeFormattedAttribute(): string
+    {
+        return 'Rp ' . number_format($this->admin_fee, 0, ',', '.');
+    }
+
+    /**
+     * Get the penalty rate as percentage.
+     */
+    public function getPenaltyRatePercentageAttribute(): float
+    {
+        return $this->penalty_rate * 100;
+    }
+}

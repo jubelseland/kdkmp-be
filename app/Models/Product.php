@@ -1,0 +1,154 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Str;
+
+class Product extends Model
+{
+    use SoftDeletes;
+
+    protected $fillable = [
+        'cooperative_id',
+        'store_id',
+        'sku',
+        'name',
+        'slug',
+        'description',
+        'purchase_price',
+        'selling_price',
+        'unit',
+        'stock_quantity',
+        'weight',
+        'requires_prescription',
+        'expiry_date',
+        'images',
+        'type',
+        'is_featured',
+        'is_active',
+    ];
+
+    protected $casts = [
+        'purchase_price' => 'decimal:2',
+        'selling_price' => 'decimal:2',
+        'stock_quantity' => 'integer',
+        'weight' => 'decimal:2',
+        'requires_prescription' => 'boolean',
+        'expiry_date' => 'date',
+        'images' => 'array',
+        'is_featured' => 'boolean',
+        'is_active' => 'boolean',
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime',
+        'deleted_at' => 'datetime',
+    ];
+
+    /**
+     * Set the name attribute and auto-generate slug.
+     */
+    public function setNameAttribute($value)
+    {
+        $this->attributes['name'] = $value;
+        $this->attributes['slug'] = Str::slug($value);
+    }
+
+    /**
+     * Get the cooperative that owns the product.
+     */
+    public function cooperative(): BelongsTo
+    {
+        return $this->belongsTo(Cooperative::class);
+    }
+
+    /**
+     * Get the store that owns the product.
+     */
+    public function store(): BelongsTo
+    {
+        return $this->belongsTo(Store::class);
+    }
+
+    /**
+     * Get the categories for the product.
+     */
+    public function categories(): BelongsToMany
+    {
+        return $this->belongsToMany(ProductCategory::class, 'product_category', 'product_id', 'category_id');
+    }
+
+    /**
+     * Scope a query to only include active products.
+     */
+    public function scopeActive($query)
+    {
+        return $query->where('is_active', true);
+    }
+
+    /**
+     * Scope a query to only include featured products.
+     */
+    public function scopeFeatured($query)
+    {
+        return $query->where('is_featured', true);
+    }
+
+    /**
+     * Scope a query to only include products in stock.
+     */
+    public function scopeInStock($query)
+    {
+        return $query->where('stock_quantity', '>', 0);
+    }
+
+    /**
+     * Get the selling price formatted as currency.
+     */
+    public function getSellingPriceFormattedAttribute(): string
+    {
+        return 'Rp ' . number_format($this->selling_price, 0, ',', '.');
+    }
+
+    /**
+     * Get the purchase price formatted as currency.
+     */
+    public function getPurchasePriceFormattedAttribute(): string
+    {
+        return 'Rp ' . number_format($this->purchase_price, 0, ',', '.');
+    }
+
+    /**
+     * Scope a query to filter by type.
+     */
+    public function scopeByType($query, $type)
+    {
+        return $query->where('type', $type);
+    }
+
+    /**
+     * Scope a query to only include grocery products.
+     */
+    public function scopeGrocery($query)
+    {
+        return $query->where('type', 'grocery');
+    }
+
+    /**
+     * Scope a query to only include pharmacy products.
+     */
+    public function scopePharmacy($query)
+    {
+        return $query->where('type', 'pharmacy');
+    }
+
+    /**
+     * Scope a query to only include general products.
+     */
+    public function scopeGeneral($query)
+    {
+        return $query->where('type', 'general');
+    }
+}

@@ -16,6 +16,7 @@ return new class extends Migration
             $table->foreignId('cooperative_id')->constrained()->cascadeOnDelete();
             $table->foreignId('member_id')->constrained()->cascadeOnDelete();
             $table->foreignId('saving_account_id')->constrained()->cascadeOnDelete();
+            $table->string('bank_reference_number')->unique(); // Nomor referensi bank
             $table->decimal('amount', 15, 2); // Jumlah penarikan
             $table->text('reason')->nullable(); // Alasan penarikan
             $table->foreignId('member_bank_account_id')->constrained()->cascadeOnDelete(); // Rekening tujuan
@@ -27,7 +28,6 @@ return new class extends Migration
             $table->date('disbursement_date')->nullable(); // Tanggal pencairan
             $table->foreignId('disbursed_by')->nullable()->constrained('users')->cascadeOnDelete(); // Yang mencairkan
             $table->enum('disbursement_method', ['transfer', 'cash'])->nullable(); // Metode pencairan
-            $table->string('bank_reference_number')->nullable(); // Nomor referensi bank
             $table->timestamps();
             $table->softDeletes();
         });

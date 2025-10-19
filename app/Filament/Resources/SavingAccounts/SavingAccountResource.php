@@ -24,7 +24,7 @@ class SavingAccountResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
-    protected static ?string $recordTitleAttribute = 'name';
+    protected static ?string $recordTitleAttribute = 'account_number';
 
     protected static ?string $pluralModelLabel = 'rekening simpanan';
 

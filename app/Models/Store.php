@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Support\Str;
 
 class Store extends Model
@@ -58,6 +59,21 @@ class Store extends Model
     public function products(): HasMany
     {
         return $this->hasMany(Product::class);
+    }
+
+    /**
+     * Get the orders for the store through order details.
+     */
+    public function orders(): HasManyThrough
+    {
+        return $this->hasManyThrough(
+            Order::class,
+            OrderDetail::class,
+            'store_id', // Foreign key on order_details table
+            'id', // Foreign key on orders table
+            'id', // Local key on stores table
+            'order_id' // Local key on order_details table
+        )->distinct(); // Menambahkan distinct untuk menghindari duplikasi
     }
 
     /**

@@ -11,6 +11,9 @@ use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Muazzam\SlickScrollbar\SlickScrollbarPlugin;
+use pxlrbt\FilamentEnvironmentIndicator\EnvironmentIndicatorPlugin;
+use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
 use Filament\Widgets\FilamentInfoWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -19,6 +22,7 @@ use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
+use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 
 class AdminPanelProvider extends PanelProvider
 {
@@ -31,6 +35,10 @@ class AdminPanelProvider extends PanelProvider
             ->login()
             ->tenant(Cooperative::class, slugAttribute: 'slug')
             ->sidebarCollapsibleOnDesktop()
+            ->spa()
+            ->brandName('KDMP APP')
+            ->brandLogo(asset('assets/images/logo-red.png'))
+            ->brandLogoHeight('3rem')
             ->colors([
                 'primary' => Color::Red,
             ])
@@ -65,6 +73,24 @@ class AdminPanelProvider extends PanelProvider
                 Authenticate::class,
             ])
             ->databaseNotifications()
-            ->databaseTransactions();
+            ->databaseTransactions()
+            ->plugins([
+                GlobalSearchModalPlugin::make(),
+                SlickScrollbarPlugin::make()
+                    ->size('6px')                   // scrollbar width/height (default: 8px)
+                    ->palette('primary')            // force panel palette ('primary' or 'secondary')
+                    ->color(Color::Red)           // use a Filament palette (500 normal, 600 auto for hover)
+                    ->hoverColor(Color::Red, 700),
+                EnvironmentIndicatorPlugin::make()
+                    // ->visible(fn() => auth()->user()?->can('see_indicator'))
+                    ->color(fn() => match (app()->environment()) {
+                        'production' => null,
+                        'staging' => Color::Orange,
+                        default => Color::Red,
+                    })
+                    ->showBadge(true)
+                    ->showBorder(false)
+                    ->badgePosition(PanelsRenderHook::TOPBAR_LOGO_BEFORE), // pick a custom shade
+            ]);
     }
 }

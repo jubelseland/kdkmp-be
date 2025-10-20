@@ -37,7 +37,7 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarCollapsibleOnDesktop()
             ->spa()
             ->brandName('KDMP APP')
-            ->brandLogo(asset('assets/images/logo-red.png'))
+            ->brandLogo(asset('assets/images/placeholder/logo.png'))
             ->brandLogoHeight('3rem')
             ->colors([
                 'primary' => Color::Red,

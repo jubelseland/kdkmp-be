@@ -1,0 +1,142 @@
+<?php
+
+namespace App\Filament\Resources\Orders\Tables;
+
+use App\Filament\Resources\Orders\Actions\UpdateOrderStatusAction;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\ForceDeleteBulkAction;
+use Filament\Actions\RestoreBulkAction;
+use Filament\Actions\ViewAction;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TrashedFilter;
+use Filament\Tables\Table;
+
+class OrdersTable
+{
+    public static function configure(Table $table): Table
+    {
+        return $table
+            ->columns([
+                TextColumn::make('order_number')
+                    ->label('No. Pesanan')
+                    ->searchable()
+                    ->sortable()
+                    ->weight('bold'),
+
+                TextColumn::make('member.full_name')
+                    ->label('Anggota')
+                    ->searchable()
+                    ->sortable(),
+
+                TextColumn::make('delivery_type')
+                    ->label('Pengiriman')
+                    ->badge()
+                    ->icon(fn($state) => match ($state) {
+                        'pickup' => 'heroicon-o-shopping-bag',
+                        'delivery' => 'heroicon-o-truck',
+                        default => null,
+                    })
+                    ->formatStateUsing(fn($state) => match ($state) {
+                        'pickup' => 'Pickup',
+                        'delivery' => 'Delivery',
+                        default => $state,
+                    })
+                    ->color(fn($state) => match ($state) {
+                        'delivery' => 'info',
+                        'pickup' => 'warning',
+                        default => 'gray',
+                    }),
+
+                TextColumn::make('total_amount')
+                    ->label('Total')
+                    ->formatStateUsing(fn($state) => 'Rp ' . number_format((float) $state, 0, ',', '.'))
+                    ->sortable()
+                    ->alignEnd()
+                    ->weight('bold'),
+
+                TextColumn::make('status')
+                    ->label('Status')
+                    ->badge()
+                    ->formatStateUsing(fn($state) => match ($state) {
+                        'pending' => 'Pending',
+                        'processed' => 'Diproses',
+                        'on_delivery' => 'Dikirim',
+                        'delivered' => 'Terkirim',
+                        'completed' => 'Selesai',
+                        'cancelled' => 'Dibatalkan',
+                        default => $state,
+                    })
+                    ->icon(fn($state) => match ($state) {
+                        'pending' => 'heroicon-o-clock',
+                        'processed' => 'heroicon-o-cog-6-tooth',
+                        'on_delivery' => 'heroicon-o-truck',
+                        'delivered' => 'heroicon-o-home-modern',
+                        'completed' => 'heroicon-o-check-badge',
+                        'cancelled' => 'heroicon-o-x-circle',
+                        default => null,
+                    })
+                    ->color(fn($state) => match ($state) {
+                        'pending' => 'warning',
+                        'processed' => 'primary',
+                        'on_delivery' => 'info',
+                        'delivered' => 'success',
+                        'completed' => 'success',
+                        'cancelled' => 'danger',
+                        default => 'gray',
+                    }),
+
+                TextColumn::make('paymentMethod.name')
+                    ->label('Pembayaran')
+                    ->toggleable(isToggledHiddenByDefault: false),
+
+                TextColumn::make('order_date')
+                    ->label('Tanggal Pesan')
+                    ->date('d M Y')
+                    ->sortable(),
+
+                TextColumn::make('created_at')
+                    ->label('Dibuat')
+                    ->dateTime('d M Y H:i')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->filters([
+                SelectFilter::make('status')
+                    ->label('Status')
+                    ->options([
+                        'pending' => 'Pending',
+                        'confirmed' => 'Dikonfirmasi',
+                        'processed' => 'Diproses',
+                        'on_delivery' => 'Dikirim',
+                        'delivered' => 'Terkirim',
+                        'completed' => 'Selesai',
+                        'cancelled' => 'Dibatalkan',
+                    ]),
+
+                SelectFilter::make('delivery_type')
+                    ->label('Tipe Pengiriman')
+                    ->options([
+                        'pickup' => 'Pickup',
+                        'delivery' => 'Delivery',
+                    ]),
+
+                TrashedFilter::make(),
+            ])
+            ->recordActions([
+                ViewAction::make(),
+                UpdateOrderStatusAction::make(),
+                EditAction::make(),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make(),
+                    ForceDeleteBulkAction::make(),
+                    RestoreBulkAction::make(),
+                ]),
+            ])
+            ->defaultSort('created_at', 'desc');
+    }
+}

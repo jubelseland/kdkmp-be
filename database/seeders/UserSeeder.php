@@ -101,6 +101,6 @@ class UserSeeder extends Seeder
     $this->command->info('- Admin Koperasi: adminkosambi@kdmp.co.id');
     $this->command->info('- Member User: budisantoso@kdmp.co.id');
     $this->command->info('- Member Only: Siti Aminah (no user account)');
-    $this->command->info('Password for all users: password123');
+    $this->command->info('Password for all users: password');
   }
 }

@@ -60,7 +60,7 @@ class MemberImporter extends Importer
                     }
                     return preg_replace('/\D+/', '', (string) $state);
                 })
-                ->rules(['required', 'digits:16', 'distinct'])
+                ->rules(['distinct'])
                 ->guess(['nik', 'no nik', 'no. nik'])
                 ->example('3201234567890125'),
 
@@ -75,7 +75,7 @@ class MemberImporter extends Importer
                     }
                     return $digits;
                 })
-                ->rules(['required', 'max:20'])
+                ->rules(['max:20'])
                 ->guess(['phone', 'telepon', 'no telepon', 'no. telepon', 'hp', 'no hp', 'no. hp'])
                 ->example('6281234567890'),
 
@@ -125,7 +125,6 @@ class MemberImporter extends Importer
             ImportColumn::make('address')
                 ->exampleHeader('Alamat')
                 ->requiredMapping()
-                ->rules(['required'])
                 ->guess(['address', 'alamat'])
                 ->example('Jl. Raya Kosambi No. 789, Tangerang'),
 

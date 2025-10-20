@@ -218,4 +218,36 @@ class Member extends Model
     {
         return $this->hasMany(SavingWithdrawal::class);
     }
+
+    /**
+     * Get the addresses for the member.
+     */
+    public function addresses(): HasMany
+    {
+        return $this->hasMany(MemberAddress::class);
+    }
+
+    /**
+     * Get the loans for the member.
+     */
+    public function loans(): HasMany
+    {
+        return $this->hasMany(Loan::class);
+    }
+
+    /**
+     * Get the orders for the member.
+     */
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
+
+    /**
+     * Get the cart items for the member.
+     */
+    public function cartItems(): HasMany
+    {
+        return $this->hasMany(Cart::class);
+    }
 }

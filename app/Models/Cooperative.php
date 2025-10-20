@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use Filament\Models\Contracts\HasAvatar;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
-class Cooperative extends Model
+class Cooperative extends Model implements HasAvatar
 {
     use SoftDeletes;
 
@@ -78,6 +79,15 @@ class Cooperative extends Model
     public function paymentMethods(): HasMany
     {
         return $this->hasMany(PaymentMethod::class);
+    }
+
+    /**
+     * Return the URL used by Filament for the tenant avatar.
+     * Falls back to a placeholder when no logo is set.
+     */
+    public function getFilamentAvatarUrl(): ?string
+    {
+        return asset('assets/images/icon.png');
     }
 
     /**

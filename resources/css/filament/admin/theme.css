@@ -1,0 +1,12 @@
+@import "../../../../vendor/filament/filament/resources/css/theme.css";
+
+@source '../../../../app/Filament/**/*';
+@source '../../../../resources/views/filament/**/*';
+
+.fi-topbar {
+    background-color: red;
+}
+
+.fi-tenant-menu-trigger-tenant-name {
+    color: red;
+}

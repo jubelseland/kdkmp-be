@@ -34,10 +34,12 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login()
             ->tenant(Cooperative::class, slugAttribute: 'slug')
+            ->searchableTenantMenu()
             ->sidebarCollapsibleOnDesktop()
+            ->viteTheme('resources/css/filament/admin/theme.css')
             ->spa()
             ->brandName('KDMP APP')
-            ->brandLogo(asset('assets/images/placeholder/logo.png'))
+            ->brandLogo(asset('assets/images/logo-new.png'))
             ->brandLogoHeight('3rem')
             ->colors([
                 'primary' => Color::Red,

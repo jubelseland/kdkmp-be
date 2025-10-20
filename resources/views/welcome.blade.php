@@ -859,9 +859,9 @@
         <div class="navbar-actions">
             @if (Route::has('login'))
             @auth
-            <a href="{{ url('/dashboard') }}" class="btn-nav btn-login">Dashboard</a>
+            <a href="{{ url('/admin') }}" class="btn-nav btn-login">Dashboard</a>
             @else
-            <a href="/admin/login" class="btn-nav btn-login">Login</a>
+            <a href="{{ url('/admin') }}" class="btn-nav btn-login">Login</a>
             @if (Route::has('register'))
             <a href="#" class="btn-nav btn-register">Register</a>
             @endif

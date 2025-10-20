@@ -4,9 +4,9 @@
 @source '../../../../resources/views/filament/**/*';
 
 .fi-topbar {
-    background-color: red;
+    background-color: #e20e1a;
 }
 
 .fi-tenant-menu-trigger-tenant-name {
-    color: red;
+    color: #e20e1a;
 }

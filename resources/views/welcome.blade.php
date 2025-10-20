@@ -882,11 +882,11 @@
             <div class="mobile-menu-actions">
                 @if (Route::has('login'))
                 @auth
-                <a href="{{ url('/dashboard') }}" class="mobile-btn mobile-btn-login">Dashboard</a>
+                <a href="{{ url('/admin') }}" class="mobile-btn mobile-btn-login">Dashboard</a>
                 @else
-                <a href="http://127.0.0.1:8000/admin/login" class="mobile-btn mobile-btn-login">Login</a>
+                <a href="{{ url('/admin') }}" class="mobile-btn mobile-btn-login">Login</a>
                 @if (Route::has('register'))
-                <a href="{{ route('register') }}" class="mobile-btn mobile-btn-register">Register</a>
+                <a href="#" class="mobile-btn mobile-btn-register">Register</a>
                 @endif
                 @endauth
                 @endif

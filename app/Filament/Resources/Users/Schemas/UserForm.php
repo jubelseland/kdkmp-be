@@ -12,6 +12,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Wizard;
 use Filament\Schemas\Components\Wizard\Step;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
 
 class UserForm
 {
@@ -161,6 +162,32 @@ class UserForm
                                 ->required(fn($get) => filled($get('password')))
                                 ->hiddenOn('view')
                                 ->dehydrated(false),
+
+                            // Using Select Component
+                            Select::make('roles')
+                                ->relationship('roles', 'name')
+                                ->saveRelationshipsUsing(function (Model $record, $state) {
+                                    // Get team_id dari route atau cooperative aktif
+                                    $teamId = getPermissionsTeamId();
+
+                                    // Fallback jika getPermissionsTeamId() return null
+                                    if (!$teamId) {
+                                        $tenantSlug = request()->route('tenant');
+                                        if ($tenantSlug) {
+                                            $cooperative = Cooperative::where('slug', $tenantSlug)->first();
+                                            $teamId = $cooperative ? $cooperative->id : 0; // Default ke 0 jika tidak ada
+                                        } else {
+                                            $teamId = 0; // Default ke 0 jika tidak ada
+                                        }
+                                    }
+
+                                    $record->roles()->syncWithPivotValues($state, [
+                                        config('permission.column_names.team_foreign_key') => $teamId
+                                    ]);
+                                })
+                                ->multiple()
+                                ->preload()
+                                ->searchable(),
                         ]),
                 ])
             ])->columns(1);

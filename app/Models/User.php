@@ -17,11 +17,12 @@ use Filament\Panel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Laravel\Sanctum\HasApiTokens;
+use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable implements FilamentUser, HasTenants
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasFactory, Notifiable, TwoFactorAuthenticatable, SoftDeletes, HasApiTokens;
+    use HasFactory, Notifiable, TwoFactorAuthenticatable, SoftDeletes, HasApiTokens, HasRoles;
 
     /**
      * The attributes that are mass assignable.
@@ -125,5 +126,27 @@ class User extends Authenticatable implements FilamentUser, HasTenants
     public function isSuperAdmin(): bool
     {
         return $this->cooperative_id === null;
+    }
+
+    /**
+     * Override roles relationship for multi-tenancy
+     */
+    public function roles()
+    {
+        // Get team_id dari context saat ini
+        $teamId = getPermissionsTeamId();
+
+        // Jika tidak ada team_id dari context, gunakan 0 (global roles)
+        if (!$teamId) {
+            $teamId = 0;
+        }
+
+        return $this->morphToMany(
+            config('permission.models.role'),
+            'model',
+            config('permission.table_names.model_has_roles'),
+            config('permission.column_names.model_morph_key'),
+            config('permission.column_names.role_pivot_key')
+        )->wherePivot('team_id', $teamId);
     }
 }

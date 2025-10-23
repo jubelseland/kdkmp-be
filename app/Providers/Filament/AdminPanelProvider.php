@@ -23,6 +23,7 @@ use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
+use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 
 class AdminPanelProvider extends PanelProvider
 {
@@ -93,6 +94,9 @@ class AdminPanelProvider extends PanelProvider
                     ->showBadge(true)
                     ->showBorder(false)
                     ->badgePosition(PanelsRenderHook::TOPBAR_LOGO_BEFORE), // pick a custom shade
+                FilamentShieldPlugin::make()
+                    ->scopeToTenant(false)
+                    ->navigationGroup('Manajemen Pengguna'),
             ]);
     }
 }

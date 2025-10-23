@@ -3,8 +3,11 @@
 namespace App\Providers;
 
 use App\Models\Loan;
+use App\Models\Permission;
+use App\Models\Role;
 use App\Observers\LoanObserver;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Facades\Gate;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -21,7 +24,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        app(\Spatie\Permission\PermissionRegistrar::class)
+            ->setPermissionClass(Permission::class)
+            ->setRoleClass(Role::class);
+
         // Register model observers
         Loan::observe(LoanObserver::class);
+
+        // Super admin bypass untuk semua permissions
+        Gate::before(function ($user, $ability) {
+            if ($user && $user->isSuperAdmin()) {
+                return true;
+            }
+        });
     }
 }

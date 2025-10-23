@@ -7,6 +7,18 @@
     background-color: #e20e1a;
 }
 
+/* Icon notification bell di topbar */
+.fi-topbar button:has(.fi-badge) .fi-icon {
+    color: white;
+}
+
+/* Icon hamburger menu di topbar */
+.fi-topbar-close-collapse-sidebar-btn .fi-icon,
+.fi-topbar-open-sidebar-btn .fi-icon,
+.fi-topbar-open-collapse-sidebar-btn .fi-icon {
+    color: white;
+}
+
 .fi-tenant-menu-trigger-tenant-name {
     color: #e20e1a;
 }

@@ -47,11 +47,22 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->navigationGroups([
                 NavigationGroup::make()
-                    ->label('Data Wilayah')
-                    ->icon('heroicon-o-map'),
+                    ->label('Manajemen Koperasi'),
                 NavigationGroup::make()
                     ->label('Simpanan')
                     ->icon('heroicon-o-banknotes'),
+                NavigationGroup::make()
+                    ->label('Pinjaman'),
+                NavigationGroup::make()
+                    ->label('Laporan')
+                    ->icon('heroicon-o-chart-bar'),
+                NavigationGroup::make()
+                    ->label('Marketplace'),
+                NavigationGroup::make()
+                    ->label('Data Wilayah')
+                    ->icon('heroicon-o-map'),
+                NavigationGroup::make()
+                    ->label('Manajemen Pengguna'),
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')

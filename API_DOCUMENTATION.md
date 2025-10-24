@@ -552,9 +552,9 @@ Content-Type: multipart/form-data
 | `monthly_income`          | numeric | ❌       | Penghasilan bulanan             |
 | `emergency_contact_name`  | string  | ❌       | Nama kontak darurat             |
 | `emergency_contact_phone` | string  | ❌       | Telepon kontak darurat          |
-| `profile_photo`           | file    | ❌       | Foto profil (max 2MB)           |
-| `ktp_photo`               | file    | ✅       | Foto KTP (max 2MB)              |
-| `selfie_photo`            | file    | ✅       | Foto selfie (max 2MB)           |
+| `profile_photo`           | file    | ❌       | Foto profil (max 5MB)           |
+| `ktp_photo`               | file    | ✅       | Foto KTP (max 5MB)              |
+| `selfie_photo`            | file    | ✅       | Foto selfie (max 5MB)           |
 
 #### **Response (Berhasil - 200)**
 
@@ -631,7 +631,7 @@ Authorization: Bearer {access_token}
 {
     "success": true,
     "data": {
-        "is_verified": false,
+        "membership_status": "not_verified",
         "message": "Belum melakukan verifikasi anggota"
     }
 }
@@ -643,7 +643,7 @@ Authorization: Bearer {access_token}
 {
     "success": true,
     "data": {
-        "is_verified": true,
+        "membership_status": "pending",
         "member": {
             "id": 1,
             "member_number": "KOPKSB-0001",
@@ -753,10 +753,10 @@ pm.test("Status code is 200 OK", function () {
 if (pm.response.code === 200) {
     const response = pm.response.json();
 
-    if (response.data.is_verified) {
-        console.log("Member is verified:", response.data.member.full_name);
-    } else {
+    if (response.data.membership_status === "not_verified") {
         console.log("Member not verified yet");
+    } else {
+        console.log("Member status:", response.data.membership_status);
     }
 }
 ```
@@ -766,7 +766,7 @@ if (pm.response.code === 200) {
 1. **File Upload:** Pastikan file gambar yang diupload:
 
     - Format: JPG, JPEG, PNG
-    - Ukuran maksimal: 2MB
+    - Ukuran maksimal: 5MB
     - KTP: Foto KTP yang jelas dan terbaca
     - Selfie: Foto selfie dengan wajah yang jelas
 

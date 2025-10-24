@@ -15,7 +15,6 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\Password;
-use Illuminate\Support\Facades\Storage;
 use App\Models\Member;
 use App\Models\MemberDocument;
 
@@ -404,9 +403,9 @@ class AuthController extends Controller
       'monthly_income' => ['nullable', 'numeric', 'min:0'],
       'emergency_contact_name' => ['nullable', 'string', 'max:255'],
       'emergency_contact_phone' => ['nullable', 'string', 'max:255'],
-      'profile_photo' => ['nullable', 'image', 'mimes:jpeg,png,jpg', 'max:2048'],
-      'ktp_photo' => ['required', 'image', 'mimes:jpeg,png,jpg', 'max:2048'],
-      'selfie_photo' => ['required', 'image', 'mimes:jpeg,png,jpg', 'max:2048'],
+      'profile_photo' => ['nullable', 'image', 'mimes:jpeg,png,jpg', 'max:5120'],
+      'ktp_photo' => ['required', 'image', 'mimes:jpeg,png,jpg', 'max:5120'],
+      'selfie_photo' => ['required', 'image', 'mimes:jpeg,png,jpg', 'max:5120'],
     ]);
 
     if ($validator->fails()) {
@@ -534,7 +533,7 @@ class AuthController extends Controller
       return response()->json([
         'success' => true,
         'data' => [
-          'is_verified' => false,
+          'membership_status' => 'not_verified',
           'message' => 'Belum melakukan verifikasi anggota'
         ]
       ]);
@@ -543,7 +542,7 @@ class AuthController extends Controller
     return response()->json([
       'success' => true,
       'data' => [
-        'is_verified' => true,
+        'membership_status' => $member->membership_status,
         'member' => [
           'id' => $member->id,
           'member_number' => $member->member_number,

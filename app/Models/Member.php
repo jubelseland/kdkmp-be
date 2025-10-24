@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Filament\Notifications\Notification;
+use Filament\Actions\Action;
+use Illuminate\Support\Facades\Log;
 
 class Member extends Model
 {
@@ -45,31 +48,175 @@ class Member extends Model
     ];
 
     /**
-     * Boot method untuk auto-create Simpanan Pokok
+     * Boot method untuk approval process
      */
     protected static function boot()
     {
         parent::boot();
 
+        static::creating(function ($member) {
+            // Set default status pending saat pendaftaran
+            if (!$member->membership_status) {
+                $member->membership_status = 'pending';
+            }
+        });
+
         static::created(function ($member) {
-            // Auto-create 3 rekening simpanan saat anggota daftar
-            $member->createAllSavingAccounts();
+            // Send notification to admin saat ada member baru
+            $member->notifyAdminsNewMember();
         });
     }
 
     /**
+     * Notify admins about new member registration
+     */
+    public function notifyAdminsNewMember()
+    {
+        $admins = User::where('cooperative_id', $this->cooperative_id)
+            ->whereHas('roles', function ($q) {
+                $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
+            })
+            ->get();
+
+        foreach ($admins as $admin) {
+            Notification::make()
+                ->title('Pendaftaran Anggota Baru')
+                ->icon('heroicon-o-user-plus')
+                ->body("Anggota baru '{$this->full_name}' menunggu persetujuan")
+                ->sendToDatabase($admin, isEventDispatched: true);
+        }
+    }
+
+    /**
+     * Approve member and create saving accounts
+     */
+    public function approve($approvedBy = null)
+    {
+        $this->update([
+            'membership_status' => 'active',
+            'join_date' => now(),
+        ]);
+
+        // Create saving accounts after approval
+        $this->createAllSavingAccounts();
+
+        // Create Simpanan Pokok obligation (invoice)
+        $this->createSimpananPokokObligation();
+
+        // Notify member about approval
+        $this->notifyMemberApproved();
+
+        return $this;
+    }
+
+    /**
+     * Reject member
+     */
+    public function reject($reason = null, $rejectedBy = null)
+    {
+        $this->update([
+            'membership_status' => 'inactive',
+            'resign_date' => now(),
+        ]);
+
+        // Notify member about rejection
+        $this->notifyMemberRejected($reason);
+
+        return $this;
+    }
+
+    /**
+     * Notify member about approval
+     */
+    public function notifyMemberApproved()
+    {
+        if ($this->user) {
+            // Cari Simpanan Pokok untuk mendapatkan amount
+            $pokokSavingType = SavingType::where('cooperative_id', $this->cooperative_id)
+                ->where('name', 'LIKE', '%pokok%')
+                ->where('is_active', true)
+                ->first();
+
+            $pokokAmount = $pokokSavingType ? number_format($pokokSavingType->minimum_amount, 0, ',', '.') : '0';
+
+            Notification::make()
+                ->title('Pendaftaran Disetujui')
+                ->icon('heroicon-o-check-circle')
+                ->success()
+                ->body("Selamat! Pendaftaran Anda sebagai member telah disetujui. Rekening simpanan telah dibuat. Anda memiliki kewajiban Simpanan Pokok sebesar Rp {$pokokAmount}.")
+                ->sendToDatabase($this->user, isEventDispatched: true);
+        }
+    }
+
+    /**
+     * Notify member about rejection
+     */
+    public function notifyMemberRejected($reason = null)
+    {
+        if ($this->user) {
+            Notification::make()
+                ->title('Pendaftaran Ditolak')
+                ->icon('heroicon-o-x-circle')
+                ->danger()
+                ->body("Maaf, pendaftaran Anda ditolak." . ($reason ? " Alasan: {$reason}" : ""))
+                ->sendToDatabase($this->user, isEventDispatched: true);
+        }
+    }
+
+    /**
      * Buat semua rekening simpanan otomatis (Pokok, Wajib, Sukarela)
+     * Hanya dipanggil setelah approval
      */
     public function createAllSavingAccounts()
     {
-        // Cari semua jenis simpanan aktif di cooperative yang sama
+        // Validasi apakah cooperative memiliki saving types
         $savingTypes = SavingType::where('cooperative_id', $this->cooperative_id)
             ->where('is_active', true)
-            ->whereIn('name', ['Simpanan Pokok', 'Simpanan Wajib', 'Simpanan Sukarela'])
             ->get();
 
+        if ($savingTypes->isEmpty()) {
+            Log::warning("No saving types found for cooperative {$this->cooperative_id}");
+            return;
+        }
+
+        // Create saving accounts untuk semua jenis yang aktif
         foreach ($savingTypes as $savingType) {
             $this->createSavingAccount($savingType);
+        }
+    }
+
+    /**
+     * Buat kewajiban Simpanan Pokok (invoice) setelah approval
+     */
+    public function createSimpananPokokObligation()
+    {
+        // Cari Simpanan Pokok di cooperative yang sama
+        $pokokSavingType = SavingType::where('cooperative_id', $this->cooperative_id)
+            ->where('name', 'LIKE', '%pokok%')
+            ->where('is_active', true)
+            ->first();
+
+        if ($pokokSavingType) {
+            // Cek apakah sudah ada obligation untuk Simpanan Pokok
+            $existingObligation = SavingObligation::where('member_id', $this->id)
+                ->where('saving_type_id', $pokokSavingType->id)
+                ->first();
+
+            if (!$existingObligation) {
+                SavingObligation::create([
+                    'cooperative_id' => $this->cooperative_id,
+                    'member_id' => $this->id,
+                    'saving_type_id' => $pokokSavingType->id,
+                    'period_year' => now()->year,
+                    'period_month' => now()->month,
+                    'status' => 'pending', // Belum dibayar
+                    'is_release' => true, // Tampilkan ke member
+                ]);
+
+                Log::info("Simpanan Pokok obligation created for member {$this->id}");
+            }
+        } else {
+            Log::warning("Simpanan Pokok saving type not found for cooperative {$this->cooperative_id}");
         }
     }
 

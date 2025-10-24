@@ -245,13 +245,14 @@ class MemberForm
                                         Select::make('membership_status')
                                             ->label('Status Keanggotaan')
                                             ->options([
+                                                'pending' => 'Menunggu Persetujuan',
                                                 'active' => 'Aktif',
                                                 'inactive' => 'Tidak Aktif',
                                                 'suspended' => 'Ditangguhkan',
                                                 'resigned' => 'Keluar',
                                             ])
                                             ->searchable()
-                                            ->default('active')
+                                            ->default('pending')
                                             ->required(),
                                         DatePicker::make('join_date')
                                             ->label('Tanggal Bergabung')

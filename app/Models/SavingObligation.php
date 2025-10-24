@@ -83,7 +83,11 @@ class SavingObligation extends Model
                 $obligation->obligated_amount = $obligation->savingType->minimum_amount;
                 $obligation->paid_amount = 0;
                 $obligation->remaining_amount = $obligation->savingType->minimum_amount;
-                $obligation->is_release = false; // Default belum ditampilkan ke anggota
+
+                // Set is_release hanya jika belum di-set
+                if (!isset($obligation->is_release)) {
+                    $obligation->is_release = false; // Default belum ditampilkan ke anggota
+                }
             }
         });
 

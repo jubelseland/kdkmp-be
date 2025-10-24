@@ -4,6 +4,9 @@ namespace App\Filament\Resources\Members\Tables;
 
 use App\Filament\Exports\MemberExporter;
 use App\Filament\Imports\MemberImporter;
+use App\Filament\Resources\Members\Actions\ApproveMemberAction;
+use App\Filament\Resources\Members\Actions\RejectMemberAction;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\ExportBulkAction;
 use Filament\Actions\DeleteBulkAction;
@@ -83,6 +86,7 @@ class MembersTable
                         'inactive' => 'heroicon-m-x-circle',
                         'suspended' => 'heroicon-m-exclamation-triangle',
                         'resigned' => 'heroicon-m-arrow-left-on-rectangle',
+                        'pending' => 'heroicon-m-clock',
                         default => 'heroicon-m-question-mark-circle',
                     })
                     ->color(fn(string $state): string => match ($state) {
@@ -90,6 +94,7 @@ class MembersTable
                         'inactive' => 'gray',
                         'suspended' => 'danger',
                         'resigned' => 'warning',
+                        'pending' => 'warning',
                         default => 'gray',
                     })
                     ->formatStateUsing(fn(string $state): string => match ($state) {
@@ -97,6 +102,7 @@ class MembersTable
                         'inactive' => 'Tidak Aktif',
                         'suspended' => 'Ditangguhkan',
                         'resigned' => 'Keluar',
+                        'pending' => 'Menunggu Persetujuan',
                         default => $state,
                     }),
                 TextColumn::make('join_date')
@@ -113,6 +119,7 @@ class MembersTable
                 SelectFilter::make('membership_status')
                     ->label('Status')
                     ->options([
+                        'pending' => 'Menunggu Persetujuan',
                         'active' => 'Aktif',
                         'inactive' => 'Tidak Aktif',
                         'suspended' => 'Ditangguhkan',
@@ -120,8 +127,12 @@ class MembersTable
                 TrashedFilter::make(),
             ])
             ->recordActions([
-                ViewAction::make(),
-                EditAction::make(),
+                ActionGroup::make([
+                    ViewAction::make(),
+                    EditAction::make(),
+                    ApproveMemberAction::make(),
+                    RejectMemberAction::make(),
+                ])
             ])
             ->headerActions([
                 ExportAction::make()

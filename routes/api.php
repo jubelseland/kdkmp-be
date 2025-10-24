@@ -3,6 +3,7 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\SavingController;
 
 /*
 |--------------------------------------------------------------------------
@@ -45,4 +46,21 @@ Route::prefix('auth')->group(function () {
     Route::post('/verify-member', [AuthController::class, 'verifyMember']);
     Route::get('/member-verification-status', [AuthController::class, 'getMemberVerificationStatus']);
   });
+});
+
+/*
+|--------------------------------------------------------------------------
+| Savings Routes
+|--------------------------------------------------------------------------
+*/
+Route::prefix('savings')->middleware('auth:sanctum')->group(function () {
+  // Information endpoints
+  Route::get('/accounts', [SavingController::class, 'getSavingAccounts']);
+  Route::get('/accounts/{account_id}', [SavingController::class, 'getSavingAccountDetail']);
+  Route::get('/total-balance', [SavingController::class, 'getTotalBalance']);
+
+  // Transaction endpoints
+  Route::post('/deposit', [SavingController::class, 'deposit']);
+  Route::get('/transactions', [SavingController::class, 'getTransactions']);
+  Route::get('/transactions/{transaction_id}', [SavingController::class, 'getTransactionDetail']);
 });

@@ -1,0 +1,152 @@
+# 📚 API Documentation Index
+
+Daftar lengkap dokumentasi API untuk sistem koperasi.
+
+## 🚀 Quick Links
+
+### 🔐 [Authentication API](./authentication.md)
+
+Endpoint untuk autentikasi dan registrasi pengguna:
+
+-   Login/Logout
+-   Registrasi anggota
+-   Verifikasi anggota
+-   Data lokasi
+
+### 🏦 [Savings API](./savings.md)
+
+Endpoint untuk fitur simpanan:
+
+-   Daftar rekening tabungan
+-   Detail rekening
+-   Total saldo
+-   Setoran tabungan
+-   Riwayat transaksi
+-   Detail transaksi
+
+### 📱 [Postman Setup](./postman-setup.md)
+
+Panduan setup Postman untuk testing:
+
+-   Environment variables
+-   Collection structure
+-   Test scripts
+-   Mobile app integration tips
+
+### 🎯 [Error Handling](./error-handling.md)
+
+Panduan error handling:
+
+-   HTTP status codes
+-   Error response format
+-   Common error scenarios
+-   Mobile app error handling
+
+---
+
+## 📋 API Overview
+
+### Base URL
+
+```
+http://127.0.0.1:8000/api
+```
+
+### Authentication
+
+Semua API (kecuali login dan register) memerlukan Bearer Token:
+
+```
+Authorization: Bearer {access_token}
+```
+
+### Response Format
+
+```json
+{
+    "success": true|false,
+    "message": "Pesan response",
+    "data": {
+        // Response data
+    },
+    "errors": {
+        // Validation errors (optional)
+    }
+}
+```
+
+---
+
+## 🎯 API Endpoints Summary
+
+### Authentication Endpoints
+
+| Method | Endpoint                           | Description         | Auth Required |
+| ------ | ---------------------------------- | ------------------- | ------------- |
+| POST   | `/auth/login`                      | Login pengguna      | ❌            |
+| POST   | `/auth/register`                   | Registrasi pengguna | ❌            |
+| POST   | `/auth/logout`                     | Logout pengguna     | ✅            |
+| GET    | `/auth/profile`                    | Profil pengguna     | ✅            |
+| POST   | `/auth/verify-member`              | Verifikasi anggota  | ✅            |
+| GET    | `/auth/member-verification-status` | Status verifikasi   | ✅            |
+
+### Location Data Endpoints
+
+| Method | Endpoint                     | Description            | Auth Required |
+| ------ | ---------------------------- | ---------------------- | ------------- |
+| GET    | `/auth/provinces`            | Daftar provinsi        | ❌            |
+| GET    | `/auth/regencies`            | Daftar kabupaten/kota  | ❌            |
+| GET    | `/auth/districts`            | Daftar kecamatan       | ❌            |
+| GET    | `/auth/villages`             | Daftar kelurahan/desa  | ❌            |
+| GET    | `/auth/cooperatives`         | Daftar koperasi        | ❌            |
+| GET    | `/auth/cooperative-location` | Detail lokasi koperasi | ❌            |
+
+### Savings Endpoints
+
+| Method | Endpoint                     | Description              | Auth Required |
+| ------ | ---------------------------- | ------------------------ | ------------- |
+| GET    | `/savings/accounts`          | Daftar rekening tabungan | ✅            |
+| GET    | `/savings/accounts/{id}`     | Detail rekening tabungan | ✅            |
+| GET    | `/savings/total-balance`     | Total saldo              | ✅            |
+| POST   | `/savings/deposit`           | Setoran tabungan         | ✅            |
+| GET    | `/savings/transactions`      | Riwayat transaksi        | ✅            |
+| GET    | `/savings/transactions/{id}` | Detail transaksi         | ✅            |
+
+---
+
+## 🛠️ Development Workflow
+
+### 1. Setup Environment
+
+1. Install dependencies: `composer install`
+2. Setup database: `php artisan migrate`
+3. Start server: `php artisan serve`
+
+### 2. Testing with Postman
+
+1. Import collection dari [Postman Setup](./postman-setup.md)
+2. Setup environment variables
+3. Test authentication flow
+4. Test savings endpoints
+
+### 3. Mobile App Integration
+
+1. Implement authentication flow
+2. Handle token management
+3. Implement error handling
+4. Test with real data
+
+---
+
+## 📞 Support
+
+Untuk pertanyaan atau bantuan:
+
+-   Dokumentasi: Lihat file-file di folder ini
+-   Issues: Buat issue di repository
+-   Contact: Hubungi tim development
+
+---
+
+**Last Updated:** October 2024  
+**Version:** 1.0.0

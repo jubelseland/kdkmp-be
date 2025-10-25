@@ -63,4 +63,9 @@ Route::prefix('savings')->middleware('auth:sanctum')->group(function () {
   Route::post('/deposit', [SavingController::class, 'deposit']);
   Route::get('/transactions', [SavingController::class, 'getTransactions']);
   Route::get('/transactions/{transaction_id}', [SavingController::class, 'getTransactionDetail']);
+
+  // Obligation endpoints
+  Route::get('/obligations', [SavingController::class, 'getSavingObligations']);
+  Route::get('/obligations/{obligation_id}', [SavingController::class, 'getSavingObligationDetail']);
+  Route::post('/obligations/pay', [SavingController::class, 'paySavingObligation']);
 });

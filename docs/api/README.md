@@ -23,6 +23,9 @@ Endpoint untuk fitur simpanan:
 -   Setoran tabungan
 -   Riwayat transaksi
 -   Detail transaksi
+-   Daftar tagihan wajib
+-   Detail tagihan wajib
+-   Bayar tagihan wajib (single & bulk)
 
 ### 📱 [Postman Setup](./postman-setup.md)
 
@@ -111,6 +114,9 @@ Authorization: Bearer {access_token}
 | POST   | `/savings/deposit`           | Setoran tabungan         | ✅            |
 | GET    | `/savings/transactions`      | Riwayat transaksi        | ✅            |
 | GET    | `/savings/transactions/{id}` | Detail transaksi         | ✅            |
+| GET    | `/savings/obligations`       | Daftar tagihan wajib     | ✅            |
+| GET    | `/savings/obligations/{id}`  | Detail tagihan wajib     | ✅            |
+| POST   | `/savings/obligations/pay`   | Bayar tagihan wajib      | ✅            |
 
 ---
 

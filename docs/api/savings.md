@@ -10,6 +10,9 @@ Dokumentasi lengkap untuk endpoint fitur simpanan anggota.
 -   [Setoran Tabungan](#4-setoran-tabungan)
 -   [Riwayat Transaksi](#5-riwayat-transaksi)
 -   [Detail Transaksi](#6-detail-transaksi)
+-   [Daftar Tagihan Wajib](#7-daftar-tagihan-wajib)
+-   [Detail Tagihan Wajib](#8-detail-tagihan-wajib)
+-   [Bayar Tagihan Wajib](#9-bayar-tagihan-wajib)
 
 ---
 
@@ -608,6 +611,461 @@ Format reference number untuk transaksi: **`TRX{DDMMYYYY}{ABCD}`**
 
 ---
 
+---
+
+## 7. Daftar Tagihan Wajib
+
+**GET** `/api/savings/obligations`
+
+Mendapatkan daftar tagihan wajib dengan filter dan pagination.
+
+### Headers
+
+```
+Authorization: Bearer {access_token}
+Content-Type: application/json
+```
+
+### Query Parameters
+
+| Parameter        | Type    | Required | Description                          |
+| ---------------- | ------- | -------- | ------------------------------------ |
+| `status`         | string  | ❌       | Filter status (pending/paid/overdue) |
+| `period_year`    | integer | ❌       | Filter berdasarkan tahun             |
+| `period_month`   | integer | ❌       | Filter berdasarkan bulan             |
+| `saving_type_id` | integer | ❌       | Filter berdasarkan jenis tabungan    |
+| `per_page`       | integer | ❌       | Jumlah data per halaman (15)         |
+| `page`           | integer | ❌       | Nomor halaman                        |
+
+### Response (200)
+
+```json
+{
+    "success": true,
+    "message": "Daftar tagihan wajib berhasil diambil",
+    "data": {
+        "obligations": [
+            {
+                "id": 1,
+                "period_year": 2024,
+                "period_month": 10,
+                "period_display": "Oktober 2024",
+                "obligated_amount": "100.000,00",
+                "obligated_amount_raw": 100000.0,
+                "paid_amount": "50.000,00",
+                "paid_amount_raw": 50000.0,
+                "remaining_amount": "50.000,00",
+                "remaining_amount_raw": 50000.0,
+                "status": "pending",
+                "status_display": "Belum Lunas",
+                "paid_off_date": null,
+                "saving_type": {
+                    "id": 2,
+                    "name": "Tabungan Wajib",
+                    "code": "WAJIB",
+                    "description": "Tabungan wajib bulanan"
+                },
+                "created_at": "2024-10-01T00:00:00.000000Z",
+                "updated_at": "2024-10-15T10:30:00.000000Z"
+            }
+        ],
+        "summary": {
+            "total_obligations": 12,
+            "total_obligated_amount": "1.200.000,00",
+            "total_obligated_amount_raw": 1200000.0,
+            "total_paid_amount": "600.000,00",
+            "total_paid_amount_raw": 600000.0,
+            "total_remaining_amount": "600.000,00",
+            "total_remaining_amount_raw": 600000.0
+        },
+        "pagination": {
+            "current_page": 1,
+            "last_page": 2,
+            "per_page": 15,
+            "total": 12,
+            "from": 1,
+            "to": 12
+        }
+    }
+}
+```
+
+---
+
+## 8. Detail Tagihan Wajib
+
+**GET** `/api/savings/obligations/{obligation_id}`
+
+Mendapatkan detail lengkap tagihan wajib beserta riwayat pembayaran.
+
+### Headers
+
+```
+Authorization: Bearer {access_token}
+Content-Type: application/json
+```
+
+### Response (200)
+
+```json
+{
+    "success": true,
+    "message": "Detail tagihan wajib berhasil diambil",
+    "data": {
+        "id": 1,
+        "period_year": 2024,
+        "period_month": 10,
+        "period_display": "Oktober 2024",
+        "obligated_amount": "100.000,00",
+        "obligated_amount_raw": 100000.0,
+        "paid_amount": "50.000,00",
+        "paid_amount_raw": 50000.0,
+        "remaining_amount": "50.000,00",
+        "remaining_amount_raw": 50000.0,
+        "status": "pending",
+        "status_display": "Belum Lunas",
+        "paid_off_date": null,
+        "saving_type": {
+            "id": 2,
+            "name": "Tabungan Wajib",
+            "code": "WAJIB",
+            "description": "Tabungan wajib bulanan",
+            "is_mandatory": true,
+            "is_withdrawable": false
+        },
+        "member": {
+            "id": 1,
+            "member_number": "KOPKSB-0001",
+            "full_name": "John Doe"
+        },
+        "transactions": [
+            {
+                "id": 1,
+                "reference_number": "TRX15102024ABCD",
+                "amount": "50.000,00",
+                "amount_raw": 50000.0,
+                "confirmation_status": "confirmed",
+                "description": "Pembayaran tagihan wajib",
+                "transaction_date": "2024-10-15",
+                "payment_method": {
+                    "id": 1,
+                    "name": "Transfer Bank"
+                },
+                "created_at": "2024-10-15T10:30:00.000000Z"
+            }
+        ],
+        "created_at": "2024-10-01T00:00:00.000000Z",
+        "updated_at": "2024-10-15T10:30:00.000000Z"
+    }
+}
+```
+
+---
+
+## 9. Bayar Tagihan Wajib
+
+**POST** `/api/savings/obligations/pay`
+
+Melakukan pembayaran tagihan wajib (satu atau multiple tagihan) dengan upload bukti transfer.
+
+### Headers
+
+```
+Authorization: Bearer {access_token}
+Content-Type: multipart/form-data
+```
+
+### Request Body (Form Data)
+
+| Parameter           | Type    | Required | Description                    |
+| ------------------- | ------- | -------- | ------------------------------ |
+| `obligation_ids`    | array   | ✅       | Array ID tagihan wajib (min 1) |
+| `payment_method_id` | integer | ✅       | ID metode pembayaran           |
+| `transfer_proof`    | file    | ❌       | Bukti transfer (max 5MB)       |
+| `description`       | string  | ❌       | Deskripsi pembayaran           |
+
+**Note:**
+
+-   Untuk **single payment**: `obligation_ids: [6]`
+-   Untuk **bulk payment**: `obligation_ids: [6, 7, 8]`
+
+### Response (Berhasil - 201)
+
+#### Single Payment Response
+
+```json
+{
+    "success": true,
+    "message": "Pembayaran tagihan wajib berhasil dilakukan. Menunggu konfirmasi admin.",
+    "data": {
+        "transaction": {
+            "id": 2,
+            "reference_number": "TRX24102024EFGH",
+            "amount": "50.000,00",
+            "amount_raw": 50000.0,
+            "confirmation_status": "pending",
+            "description": "Pembayaran tagihan wajib",
+            "transaction_date": "2024-10-24",
+            "created_at": "2024-10-24T14:30:00.000000Z"
+        },
+        "obligation": {
+            "id": 1,
+            "period_display": "Oktober 2024",
+            "paid_amount": "100.000,00",
+            "paid_amount_raw": 100000.0,
+            "remaining_amount": "0,00",
+            "remaining_amount_raw": 0.0,
+            "status": "paid",
+            "status_display": "Lunas",
+            "paid_off_date": "2024-10-24"
+        },
+        "saving_account": {
+            "id": 2,
+            "account_number": "TAB-002-2024",
+            "new_balance": "100.000,00",
+            "new_balance_raw": 100000.0
+        }
+    }
+}
+```
+
+#### Bulk Payment Response
+
+```json
+{
+    "success": true,
+    "message": "Pembayaran multiple tagihan wajib berhasil dilakukan. Menunggu konfirmasi admin.",
+    "data": {
+        "transactions": [
+            {
+                "id": 2,
+                "reference_number": "TRX24102024EFGH",
+                "amount": "20.000,00",
+                "amount_raw": 20000.0,
+                "confirmation_status": "pending",
+                "description": "Pembayaran tagihan wajib",
+                "transaction_date": "2024-10-24",
+                "created_at": "2024-10-24T14:30:00.000000Z"
+            },
+            {
+                "id": 3,
+                "reference_number": "TRX24102024IJKL",
+                "amount": "20.000,00",
+                "amount_raw": 20000.0,
+                "confirmation_status": "pending",
+                "description": "Pembayaran tagihan wajib",
+                "transaction_date": "2024-10-24",
+                "created_at": "2024-10-24T14:30:00.000000Z"
+            }
+        ],
+        "obligations": [
+            {
+                "id": 6,
+                "period_display": "Oktober 2025",
+                "paid_amount": "20.000,00",
+                "paid_amount_raw": 20000.0,
+                "remaining_amount": "0,00",
+                "remaining_amount_raw": 0.0,
+                "status": "paid",
+                "status_display": "Lunas",
+                "paid_off_date": "2024-10-24"
+            },
+            {
+                "id": 7,
+                "period_display": "Oktober 2025",
+                "paid_amount": "20.000,00",
+                "paid_amount_raw": 20000.0,
+                "remaining_amount": "0,00",
+                "remaining_amount_raw": 0.0,
+                "status": "paid",
+                "status_display": "Lunas",
+                "paid_off_date": "2024-10-24"
+            }
+        ],
+        "saving_accounts": [
+            {
+                "id": 1,
+                "account_number": "TAB-001-2024",
+                "new_balance": "20.000,00",
+                "new_balance_raw": 20000.0
+            },
+            {
+                "id": 2,
+                "account_number": "TAB-002-2024",
+                "new_balance": "20.000,00",
+                "new_balance_raw": 20000.0
+            }
+        ],
+        "summary": {
+            "total_obligations_paid": 2,
+            "total_amount": "40.000,00",
+            "total_amount_raw": 40000.0,
+            "total_transactions": 2
+        }
+    }
+}
+```
+
+### Response (Error - 422)
+
+```json
+{
+    "success": false,
+    "message": "Jumlah pembayaran tidak boleh melebihi sisa tagihan"
+}
+```
+
+---
+
+## 📊 Data Structure
+
+### Saving Obligation Object
+
+| Field                  | Type    | Description                      |
+| ---------------------- | ------- | -------------------------------- |
+| `id`                   | integer | ID tagihan wajib                 |
+| `period_year`          | integer | Tahun periode                    |
+| `period_month`         | integer | Bulan periode                    |
+| `period_display`       | string  | Periode dalam format Indonesia   |
+| `obligated_amount`     | string  | Jumlah wajib (formatted)         |
+| `obligated_amount_raw` | float   | Jumlah wajib (raw)               |
+| `paid_amount`          | string  | Jumlah sudah dibayar (formatted) |
+| `paid_amount_raw`      | float   | Jumlah sudah dibayar (raw)       |
+| `remaining_amount`     | string  | Sisa tagihan (formatted)         |
+| `remaining_amount_raw` | float   | Sisa tagihan (raw)               |
+| `status`               | string  | Status tagihan                   |
+| `status_display`       | string  | Status dalam bahasa Indonesia    |
+| `paid_off_date`        | date    | Tanggal lunas                    |
+
+### Saving Account Object
+
+| Field                   | Type    | Description                 |
+| ----------------------- | ------- | --------------------------- |
+| `id`                    | integer | ID rekening tabungan        |
+| `account_number`        | string  | Nomor rekening tabungan     |
+| `balance`               | string  | Saldo saat ini (formatted)  |
+| `balance_raw`           | float   | Saldo saat ini (raw)        |
+| `total_deposits`        | string  | Total setoran (formatted)   |
+| `total_deposits_raw`    | float   | Total setoran (raw)         |
+| `total_withdrawals`     | string  | Total penarikan (formatted) |
+| `total_withdrawals_raw` | float   | Total penarikan (raw)       |
+
+### Saving Type Object
+
+| Field                | Type    | Description                |
+| -------------------- | ------- | -------------------------- |
+| `id`                 | integer | ID jenis tabungan          |
+| `name`               | string  | Nama jenis tabungan        |
+| `code`               | string  | Kode jenis tabungan        |
+| `minimum_amount`     | string  | Jumlah minimum (formatted) |
+| `minimum_amount_raw` | float   | Jumlah minimum (raw)       |
+| `is_mandatory`       | boolean | Apakah wajib               |
+| `is_withdrawable`    | boolean | Apakah bisa ditarik        |
+| `description`        | string  | Deskripsi jenis tabungan   |
+
+### Transaction Object
+
+| Field                 | Type    | Description                                      |
+| --------------------- | ------- | ------------------------------------------------ |
+| `id`                  | integer | ID transaksi                                     |
+| `reference_number`    | string  | Nomor referensi transaksi                        |
+| `transaction_type`    | string  | Jenis transaksi (pokok/wajib/sukarela/penarikan) |
+| `amount`              | string  | Jumlah transaksi (formatted)                     |
+| `amount_raw`          | float   | Jumlah transaksi (raw)                           |
+| `balance_after`       | string  | Saldo setelah transaksi (formatted)              |
+| `balance_after_raw`   | float   | Saldo setelah transaksi (raw)                    |
+| `confirmation_status` | string  | Status konfirmasi (pending/confirmed/rejected)   |
+| `description`         | string  | Deskripsi transaksi                              |
+| `transaction_date`    | date    | Tanggal transaksi                                |
+
+### Payment Method Object
+
+| Field         | Type    | Description            |
+| ------------- | ------- | ---------------------- |
+| `id`          | integer | ID metode pembayaran   |
+| `name`        | string  | Nama metode pembayaran |
+| `description` | string  | Deskripsi metode       |
+
+---
+
+## 🎯 Jenis Tabungan
+
+### 1. Tabungan Pokok
+
+-   **Wajib** untuk semua anggota
+-   **Tidak bisa ditarik** (locked)
+-   Minimum amount sesuai aturan koperasi
+
+### 2. Tabungan Wajib
+
+-   **Wajib** dibayar setiap bulan
+-   **Bisa ditarik** dengan syarat tertentu
+-   Auto-generate setiap bulan
+
+### 3. Tabungan Sukarela
+
+-   **Opsional** untuk anggota
+-   **Bisa ditarik** kapan saja
+-   Minimum amount sesuai aturan koperasi
+
+---
+
+## 🎯 Status Konfirmasi Transaksi
+
+1. **`pending`** - Menunggu konfirmasi admin
+2. **`confirmed`** - Disetujui admin
+3. **`rejected`** - Ditolak admin
+
+---
+
+## 🎯 Status Tagihan Wajib
+
+1. **`pending`** - Belum lunas
+2. **`paid`** - Lunas
+3. **`overdue`** - Terlambat
+
+---
+
+## 🎯 Validasi Minimum Amount
+
+Validasi minimum amount berdasarkan **`minimum_amount`** dari tabel `saving_types`:
+
+-   ✅ **Tabungan Pokok:** Sesuai `minimum_amount` di saving type
+-   ✅ **Tabungan Wajib:** Sesuai `minimum_amount` di saving type
+-   ✅ **Tabungan Sukarela:** Sesuai `minimum_amount` di saving type
+-   ✅ **Jika `minimum_amount = 0`:** Tidak ada validasi minimum
+
+**Contoh:**
+
+-   Saving Type "Tabungan Pokok" dengan `minimum_amount = 100000`
+-   Setoran minimal: **Rp 100.000**
+-   Error jika setoran < Rp 100.000
+
+---
+
+## 🎯 Format Reference Number
+
+Format reference number untuk transaksi: **`TRX{DDMMYYYY}{ABCD}`**
+
+-   **`TRX`** - Prefix tetap
+-   **`DD`** - Tanggal (2 digit)
+-   **`MM`** - Bulan (2 digit)
+-   **`YYYY`** - Tahun (4 digit)
+-   **`ABCD`** - Random string 4 karakter
+
+**Contoh:** `TRX24102024ABCD` (24 Oktober 2024)
+
+---
+
+## 🎯 Jenis Transaksi
+
+1. **`pokok`** - Transaksi tabungan pokok
+2. **`wajib`** - Transaksi tabungan wajib
+3. **`sukarela`** - Transaksi tabungan sukarela
+4. **`penarikan`** - Transaksi penarikan
+
+---
+
 ## 🚀 Ready to Use!
 
-API fitur simpanan fase 2 sudah siap digunakan! Endpoint transaksi setoran memberikan kemampuan lengkap untuk melakukan setoran dan melihat riwayat transaksi. 🎉
+API fitur simpanan fase 3 sudah siap digunakan! Endpoint simpanan wajib memberikan kemampuan lengkap untuk melihat tagihan wajib dan melakukan pembayaran. 🎉

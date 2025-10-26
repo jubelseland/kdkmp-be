@@ -7,9 +7,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Filament\Notifications\Notification;
 use Filament\Actions\Action;
 use Illuminate\Support\Facades\Log;
+use App\Services\NotificationService;
 
 class Member extends Model
 {
@@ -63,29 +63,10 @@ class Member extends Model
 
         static::created(function ($member) {
             // Send notification to admin saat ada member baru
-            $member->notifyAdminsNewMember();
+            NotificationService::notifyAdminsNewMember($member);
         });
     }
 
-    /**
-     * Notify admins about new member registration
-     */
-    public function notifyAdminsNewMember()
-    {
-        $admins = User::where('cooperative_id', $this->cooperative_id)
-            ->whereHas('roles', function ($q) {
-                $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
-            })
-            ->get();
-
-        foreach ($admins as $admin) {
-            Notification::make()
-                ->title('Pendaftaran Anggota Baru')
-                ->icon('heroicon-o-user-plus')
-                ->body("Anggota baru '{$this->full_name}' menunggu persetujuan")
-                ->sendToDatabase($admin, isEventDispatched: true);
-        }
-    }
 
     /**
      * Approve member and create saving accounts
@@ -104,7 +85,7 @@ class Member extends Model
         $this->createSimpananPokokObligation();
 
         // Notify member about approval
-        $this->notifyMemberApproved();
+        NotificationService::notifyMemberApproved($this);
 
         return $this;
     }
@@ -120,48 +101,17 @@ class Member extends Model
         ]);
 
         // Notify member about rejection
-        $this->notifyMemberRejected($reason);
+        NotificationService::notifyMemberRejected($this, $reason);
 
         return $this;
     }
 
-    /**
-     * Notify member about approval
-     */
-    public function notifyMemberApproved()
-    {
-        if ($this->user) {
-            // Cari Simpanan Pokok untuk mendapatkan amount
-            $pokokSavingType = SavingType::where('cooperative_id', $this->cooperative_id)
-                ->where('name', 'LIKE', '%pokok%')
-                ->where('is_active', true)
-                ->first();
 
-            $pokokAmount = $pokokSavingType ? number_format($pokokSavingType->minimum_amount, 0, ',', '.') : '0';
 
-            Notification::make()
-                ->title('Pendaftaran Disetujui')
-                ->icon('heroicon-o-check-circle')
-                ->success()
-                ->body("Selamat! Pendaftaran Anda sebagai member telah disetujui. Rekening simpanan telah dibuat. Anda memiliki kewajiban Simpanan Pokok sebesar Rp {$pokokAmount}.")
-                ->sendToDatabase($this->user, isEventDispatched: true);
-        }
-    }
 
-    /**
-     * Notify member about rejection
-     */
-    public function notifyMemberRejected($reason = null)
-    {
-        if ($this->user) {
-            Notification::make()
-                ->title('Pendaftaran Ditolak')
-                ->icon('heroicon-o-x-circle')
-                ->danger()
-                ->body("Maaf, pendaftaran Anda ditolak." . ($reason ? " Alasan: {$reason}" : ""))
-                ->sendToDatabase($this->user, isEventDispatched: true);
-        }
-    }
+
+
+
 
     /**
      * Buat semua rekening simpanan otomatis (Pokok, Wajib, Sukarela)

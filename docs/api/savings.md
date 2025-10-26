@@ -40,18 +40,16 @@ Content-Type: application/json
             {
                 "id": 1,
                 "account_number": "TAB-001-2024",
-                "balance": "1.500.000,00",
-                "balance_raw": 1500000.0,
-                "total_deposits": "2.000.000,00",
-                "total_deposits_raw": 2000000.0,
-                "total_withdrawals": "500.000,00",
-                "total_withdrawals_raw": 500000.0,
+                "balance": 1500000.0,
+                "total_deposits": 2000000.0,
+                "total_withdrawals": 500000.0,
+                "total_withdrawals": 500000.0,
                 "saving_type": {
                     "id": 1,
                     "name": "Tabungan Pokok",
                     "code": "POKOK",
-                    "minimum_amount": "100.000,00",
-                    "minimum_amount_raw": 100000.0,
+                    "minimum_amount": 100000.0,
+                    "minimum_amount": 100000.0,
                     "is_mandatory": true,
                     "is_withdrawable": false,
                     "description": "Tabungan pokok anggota koperasi"
@@ -66,8 +64,8 @@ Content-Type: application/json
             }
         ],
         "total_accounts": 3,
-        "total_balance": "5.250.000,00",
-        "total_balance_raw": 5250000.0
+        "total_balance": 5250000.0,
+        "total_balance": 5250000.0
     }
 }
 ```
@@ -96,18 +94,16 @@ Content-Type: application/json
     "data": {
         "id": 1,
         "account_number": "TAB-001-2024",
-        "balance": "1.500.000,00",
-        "balance_raw": 1500000.0,
-        "total_deposits": "2.000.000,00",
-        "total_deposits_raw": 2000000.0,
-        "total_withdrawals": "500.000,00",
-        "total_withdrawals_raw": 500000.0,
+        "balance": 1500000.0,
+        "total_deposits": 2000000.0,
+        "total_withdrawals": 500000.0,
+        "total_withdrawals": 500000.0,
         "saving_type": {
             "id": 1,
             "name": "Tabungan Pokok",
             "code": "POKOK",
-            "minimum_amount": "100.000,00",
-            "minimum_amount_raw": 100000.0,
+            "minimum_amount": 100000.0,
+            "minimum_amount": 100000.0,
             "is_mandatory": true,
             "is_withdrawable": false,
             "description": "Tabungan pokok anggota koperasi"
@@ -126,9 +122,9 @@ Content-Type: application/json
                 "reference_number": "TXN-001-2024",
                 "transaction_type": "pokok",
                 "amount": "500.000,00",
-                "amount_raw": 500000.0,
+                "amount": 500000.0,
                 "balance_after": "1.500.000,00",
-                "balance_after_raw": 1500000.0,
+                "balance_after": 1500000.0,
                 "confirmation_status": "confirmed",
                 "description": "Setoran tabungan pokok",
                 "transaction_date": "2024-01-15",
@@ -163,12 +159,11 @@ Content-Type: application/json
     "success": true,
     "message": "Total saldo berhasil diambil",
     "data": {
-        "total_balance": "5.250.000,00",
-        "total_balance_raw": 5250000.0,
-        "total_deposits": "6.000.000,00",
-        "total_deposits_raw": 6000000.0,
-        "total_withdrawals": "750.000,00",
-        "total_withdrawals_raw": 750000.0,
+        "total_balance": 5250000.0,
+        "total_balance": 5250000.0,
+        "total_deposits": 6000000.0,
+        "total_withdrawals": 750000.0,
+        "total_withdrawals": 750000.0,
         "total_accounts": 3,
         "balance_by_type": [
             {
@@ -177,8 +172,7 @@ Content-Type: application/json
                     "name": "Tabungan Pokok",
                     "code": "POKOK"
                 },
-                "balance": "1.500.000,00",
-                "balance_raw": 1500000.0,
+                "balance": 1500000.0,
                 "account_count": 1
             },
             {
@@ -188,7 +182,7 @@ Content-Type: application/json
                     "code": "WAJIB"
                 },
                 "balance": "2.000.000,00",
-                "balance_raw": 2000000.0,
+                "balance": 2000000.0,
                 "account_count": 1
             },
             {
@@ -198,7 +192,7 @@ Content-Type: application/json
                     "code": "SUKARELA"
                 },
                 "balance": "1.750.000,00",
-                "balance_raw": 1750000.0,
+                "balance": 1750000.0,
                 "account_count": 1
             }
         ],
@@ -221,29 +215,29 @@ Content-Type: application/json
 
 ### Saving Account Object
 
-| Field                   | Type    | Description                 |
-| ----------------------- | ------- | --------------------------- |
-| `id`                    | integer | ID rekening tabungan        |
-| `account_number`        | string  | Nomor rekening tabungan     |
-| `balance`               | string  | Saldo saat ini (formatted)  |
-| `balance_raw`           | float   | Saldo saat ini (raw)        |
-| `total_deposits`        | string  | Total setoran (formatted)   |
-| `total_deposits_raw`    | float   | Total setoran (raw)         |
-| `total_withdrawals`     | string  | Total penarikan (formatted) |
-| `total_withdrawals_raw` | float   | Total penarikan (raw)       |
+| Field               | Type    | Description                 |
+| ------------------- | ------- | --------------------------- |
+| `id`                | integer | ID rekening tabungan        |
+| `account_number`    | string  | Nomor rekening tabungan     |
+| `balance`           | string  | Saldo saat ini (formatted)  |
+| `balance`           | float   | Saldo saat ini (raw)        |
+| `total_deposits`    | string  | Total setoran (formatted)   |
+| `total_deposits`    | float   | Total setoran (raw)         |
+| `total_withdrawals` | string  | Total penarikan (formatted) |
+| `total_withdrawals` | float   | Total penarikan (raw)       |
 
 ### Saving Type Object
 
-| Field                | Type    | Description                |
-| -------------------- | ------- | -------------------------- |
-| `id`                 | integer | ID jenis tabungan          |
-| `name`               | string  | Nama jenis tabungan        |
-| `code`               | string  | Kode jenis tabungan        |
-| `minimum_amount`     | string  | Jumlah minimum (formatted) |
-| `minimum_amount_raw` | float   | Jumlah minimum (raw)       |
-| `is_mandatory`       | boolean | Apakah wajib               |
-| `is_withdrawable`    | boolean | Apakah bisa ditarik        |
-| `description`        | string  | Deskripsi jenis tabungan   |
+| Field             | Type    | Description                |
+| ----------------- | ------- | -------------------------- |
+| `id`              | integer | ID jenis tabungan          |
+| `name`            | string  | Nama jenis tabungan        |
+| `code`            | string  | Kode jenis tabungan        |
+| `minimum_amount`  | string  | Jumlah minimum (formatted) |
+| `minimum_amount`  | float   | Jumlah minimum (raw)       |
+| `is_mandatory`    | boolean | Apakah wajib               |
+| `is_withdrawable` | boolean | Apakah bisa ditarik        |
+| `description`     | string  | Deskripsi jenis tabungan   |
 
 ### Transaction Object
 
@@ -253,9 +247,9 @@ Content-Type: application/json
 | `reference_number`    | string  | Nomor referensi transaksi                        |
 | `transaction_type`    | string  | Jenis transaksi (pokok/wajib/sukarela/penarikan) |
 | `amount`              | string  | Jumlah transaksi (formatted)                     |
-| `amount_raw`          | float   | Jumlah transaksi (raw)                           |
+| `amount`              | float   | Jumlah transaksi (raw)                           |
 | `balance_after`       | string  | Saldo setelah transaksi (formatted)              |
-| `balance_after_raw`   | float   | Saldo setelah transaksi (raw)                    |
+| `balance_after`       | float   | Saldo setelah transaksi (raw)                    |
 | `confirmation_status` | string  | Status konfirmasi (pending/confirmed/rejected)   |
 | `description`         | string  | Deskripsi transaksi                              |
 | `transaction_date`    | date    | Tanggal transaksi                                |
@@ -320,9 +314,9 @@ Content-Type: multipart/form-data
             "id": 1,
             "reference_number": "TRX24102024ABCD",
             "amount": "500.000,00",
-            "amount_raw": 500000.0,
+            "amount": 500000.0,
             "balance_after": "2.000.000,00",
-            "balance_after_raw": 2000000.0,
+            "balance_after": 2000000.0,
             "confirmation_status": "pending",
             "description": "Setoran tabungan",
             "transaction_date": "2024-10-24",
@@ -332,7 +326,7 @@ Content-Type: multipart/form-data
             "id": 1,
             "account_number": "TAB-001-2024",
             "new_balance": "2.000.000,00",
-            "new_balance_raw": 2000000.0
+            "new_balance": 2000000.0
         }
     }
 }
@@ -391,9 +385,9 @@ Content-Type: application/json
                 "reference_number": "TRX24102024ABCD",
                 "transaction_type": "sukarela",
                 "amount": "500.000,00",
-                "amount_raw": 500000.0,
+                "amount": 500000.0,
                 "balance_after": "2.000.000,00",
-                "balance_after_raw": 2000000.0,
+                "balance_after": 2000000.0,
                 "confirmation_status": "confirmed",
                 "description": "Setoran tabungan",
                 "transaction_date": "2024-10-24",
@@ -450,11 +444,11 @@ Content-Type: application/json
         "reference_number": "TRX24102024ABCD",
         "transaction_type": "sukarela",
         "amount": "500.000,00",
-        "amount_raw": 500000.0,
+        "amount": 500000.0,
         "balance_before": "1.500.000,00",
-        "balance_before_raw": 1500000.0,
+        "balance_before": 1500000.0,
         "balance_after": "2.000.000,00",
-        "balance_after_raw": 2000000.0,
+        "balance_after": 2000000.0,
         "confirmation_status": "confirmed",
         "rejection_reason": null,
         "description": "Setoran tabungan",
@@ -492,29 +486,29 @@ Content-Type: application/json
 
 ### Saving Account Object
 
-| Field                   | Type    | Description                 |
-| ----------------------- | ------- | --------------------------- |
-| `id`                    | integer | ID rekening tabungan        |
-| `account_number`        | string  | Nomor rekening tabungan     |
-| `balance`               | string  | Saldo saat ini (formatted)  |
-| `balance_raw`           | float   | Saldo saat ini (raw)        |
-| `total_deposits`        | string  | Total setoran (formatted)   |
-| `total_deposits_raw`    | float   | Total setoran (raw)         |
-| `total_withdrawals`     | string  | Total penarikan (formatted) |
-| `total_withdrawals_raw` | float   | Total penarikan (raw)       |
+| Field               | Type    | Description                 |
+| ------------------- | ------- | --------------------------- |
+| `id`                | integer | ID rekening tabungan        |
+| `account_number`    | string  | Nomor rekening tabungan     |
+| `balance`           | string  | Saldo saat ini (formatted)  |
+| `balance`           | float   | Saldo saat ini (raw)        |
+| `total_deposits`    | string  | Total setoran (formatted)   |
+| `total_deposits`    | float   | Total setoran (raw)         |
+| `total_withdrawals` | string  | Total penarikan (formatted) |
+| `total_withdrawals` | float   | Total penarikan (raw)       |
 
 ### Saving Type Object
 
-| Field                | Type    | Description                |
-| -------------------- | ------- | -------------------------- |
-| `id`                 | integer | ID jenis tabungan          |
-| `name`               | string  | Nama jenis tabungan        |
-| `code`               | string  | Kode jenis tabungan        |
-| `minimum_amount`     | string  | Jumlah minimum (formatted) |
-| `minimum_amount_raw` | float   | Jumlah minimum (raw)       |
-| `is_mandatory`       | boolean | Apakah wajib               |
-| `is_withdrawable`    | boolean | Apakah bisa ditarik        |
-| `description`        | string  | Deskripsi jenis tabungan   |
+| Field             | Type    | Description                |
+| ----------------- | ------- | -------------------------- |
+| `id`              | integer | ID jenis tabungan          |
+| `name`            | string  | Nama jenis tabungan        |
+| `code`            | string  | Kode jenis tabungan        |
+| `minimum_amount`  | string  | Jumlah minimum (formatted) |
+| `minimum_amount`  | float   | Jumlah minimum (raw)       |
+| `is_mandatory`    | boolean | Apakah wajib               |
+| `is_withdrawable` | boolean | Apakah bisa ditarik        |
+| `description`     | string  | Deskripsi jenis tabungan   |
 
 ### Transaction Object
 
@@ -524,9 +518,9 @@ Content-Type: application/json
 | `reference_number`    | string  | Nomor referensi transaksi                        |
 | `transaction_type`    | string  | Jenis transaksi (pokok/wajib/sukarela/penarikan) |
 | `amount`              | string  | Jumlah transaksi (formatted)                     |
-| `amount_raw`          | float   | Jumlah transaksi (raw)                           |
+| `amount`              | float   | Jumlah transaksi (raw)                           |
 | `balance_after`       | string  | Saldo setelah transaksi (formatted)              |
-| `balance_after_raw`   | float   | Saldo setelah transaksi (raw)                    |
+| `balance_after`       | float   | Saldo setelah transaksi (raw)                    |
 | `confirmation_status` | string  | Status konfirmasi (pending/confirmed/rejected)   |
 | `description`         | string  | Deskripsi transaksi                              |
 | `transaction_date`    | date    | Tanggal transaksi                                |
@@ -651,11 +645,11 @@ Content-Type: application/json
                 "period_month": 10,
                 "period_display": "Oktober 2024",
                 "obligated_amount": "100.000,00",
-                "obligated_amount_raw": 100000.0,
+                "obligated_amount": 100000.0,
                 "paid_amount": "50.000,00",
-                "paid_amount_raw": 50000.0,
+                "paid_amount": 50000.0,
                 "remaining_amount": "50.000,00",
-                "remaining_amount_raw": 50000.0,
+                "remaining_amount": 50000.0,
                 "status": "pending",
                 "status_display": "Belum Lunas",
                 "paid_off_date": null,
@@ -672,11 +666,11 @@ Content-Type: application/json
         "summary": {
             "total_obligations": 12,
             "total_obligated_amount": "1.200.000,00",
-            "total_obligated_amount_raw": 1200000.0,
+            "total_obligated_amount": 1200000.0,
             "total_paid_amount": "600.000,00",
-            "total_paid_amount_raw": 600000.0,
+            "total_paid_amount": 600000.0,
             "total_remaining_amount": "600.000,00",
-            "total_remaining_amount_raw": 600000.0
+            "total_remaining_amount": 600000.0
         },
         "pagination": {
             "current_page": 1,
@@ -717,11 +711,11 @@ Content-Type: application/json
         "period_month": 10,
         "period_display": "Oktober 2024",
         "obligated_amount": "100.000,00",
-        "obligated_amount_raw": 100000.0,
+        "obligated_amount": 100000.0,
         "paid_amount": "50.000,00",
-        "paid_amount_raw": 50000.0,
+        "paid_amount": 50000.0,
         "remaining_amount": "50.000,00",
-        "remaining_amount_raw": 50000.0,
+        "remaining_amount": 50000.0,
         "status": "pending",
         "status_display": "Belum Lunas",
         "paid_off_date": null,
@@ -743,7 +737,7 @@ Content-Type: application/json
                 "id": 1,
                 "reference_number": "TRX15102024ABCD",
                 "amount": "50.000,00",
-                "amount_raw": 50000.0,
+                "amount": 50000.0,
                 "confirmation_status": "confirmed",
                 "description": "Pembayaran tagihan wajib",
                 "transaction_date": "2024-10-15",
@@ -802,7 +796,7 @@ Content-Type: multipart/form-data
             "id": 2,
             "reference_number": "TRX24102024EFGH",
             "amount": "50.000,00",
-            "amount_raw": 50000.0,
+            "amount": 50000.0,
             "confirmation_status": "pending",
             "description": "Pembayaran tagihan wajib",
             "transaction_date": "2024-10-24",
@@ -812,9 +806,9 @@ Content-Type: multipart/form-data
             "id": 1,
             "period_display": "Oktober 2024",
             "paid_amount": "100.000,00",
-            "paid_amount_raw": 100000.0,
+            "paid_amount": 100000.0,
             "remaining_amount": "0,00",
-            "remaining_amount_raw": 0.0,
+            "remaining_amount": 0.0,
             "status": "paid",
             "status_display": "Lunas",
             "paid_off_date": "2024-10-24"
@@ -823,7 +817,7 @@ Content-Type: multipart/form-data
             "id": 2,
             "account_number": "TAB-002-2024",
             "new_balance": "100.000,00",
-            "new_balance_raw": 100000.0
+            "new_balance": 100000.0
         }
     }
 }
@@ -841,7 +835,7 @@ Content-Type: multipart/form-data
                 "id": 2,
                 "reference_number": "TRX24102024EFGH",
                 "amount": "20.000,00",
-                "amount_raw": 20000.0,
+                "amount": 20000.0,
                 "confirmation_status": "pending",
                 "description": "Pembayaran tagihan wajib",
                 "transaction_date": "2024-10-24",
@@ -851,7 +845,7 @@ Content-Type: multipart/form-data
                 "id": 3,
                 "reference_number": "TRX24102024IJKL",
                 "amount": "20.000,00",
-                "amount_raw": 20000.0,
+                "amount": 20000.0,
                 "confirmation_status": "pending",
                 "description": "Pembayaran tagihan wajib",
                 "transaction_date": "2024-10-24",
@@ -863,9 +857,9 @@ Content-Type: multipart/form-data
                 "id": 6,
                 "period_display": "Oktober 2025",
                 "paid_amount": "20.000,00",
-                "paid_amount_raw": 20000.0,
+                "paid_amount": 20000.0,
                 "remaining_amount": "0,00",
-                "remaining_amount_raw": 0.0,
+                "remaining_amount": 0.0,
                 "status": "paid",
                 "status_display": "Lunas",
                 "paid_off_date": "2024-10-24"
@@ -874,9 +868,9 @@ Content-Type: multipart/form-data
                 "id": 7,
                 "period_display": "Oktober 2025",
                 "paid_amount": "20.000,00",
-                "paid_amount_raw": 20000.0,
+                "paid_amount": 20000.0,
                 "remaining_amount": "0,00",
-                "remaining_amount_raw": 0.0,
+                "remaining_amount": 0.0,
                 "status": "paid",
                 "status_display": "Lunas",
                 "paid_off_date": "2024-10-24"
@@ -887,19 +881,19 @@ Content-Type: multipart/form-data
                 "id": 1,
                 "account_number": "TAB-001-2024",
                 "new_balance": "20.000,00",
-                "new_balance_raw": 20000.0
+                "new_balance": 20000.0
             },
             {
                 "id": 2,
                 "account_number": "TAB-002-2024",
                 "new_balance": "20.000,00",
-                "new_balance_raw": 20000.0
+                "new_balance": 20000.0
             }
         ],
         "summary": {
             "total_obligations_paid": 2,
             "total_amount": "40.000,00",
-            "total_amount_raw": 40000.0,
+            "total_amount": 40000.0,
             "total_transactions": 2
         }
     }
@@ -921,47 +915,46 @@ Content-Type: multipart/form-data
 
 ### Saving Obligation Object
 
-| Field                  | Type    | Description                      |
-| ---------------------- | ------- | -------------------------------- |
-| `id`                   | integer | ID tagihan wajib                 |
-| `period_year`          | integer | Tahun periode                    |
-| `period_month`         | integer | Bulan periode                    |
-| `period_display`       | string  | Periode dalam format Indonesia   |
-| `obligated_amount`     | string  | Jumlah wajib (formatted)         |
-| `obligated_amount_raw` | float   | Jumlah wajib (raw)               |
-| `paid_amount`          | string  | Jumlah sudah dibayar (formatted) |
-| `paid_amount_raw`      | float   | Jumlah sudah dibayar (raw)       |
-| `remaining_amount`     | string  | Sisa tagihan (formatted)         |
-| `remaining_amount_raw` | float   | Sisa tagihan (raw)               |
-| `status`               | string  | Status tagihan                   |
-| `status_display`       | string  | Status dalam bahasa Indonesia    |
-| `paid_off_date`        | date    | Tanggal lunas                    |
+| Field              | Type    | Description                      |
+| ------------------ | ------- | -------------------------------- |
+| `id`               | integer | ID tagihan wajib                 |
+| `period_year`      | integer | Tahun periode                    |
+| `period_month`     | integer | Bulan periode                    |
+| `period_display`   | string  | Periode dalam format Indonesia   |
+| `obligated_amount` | string  | Jumlah wajib (formatted)         |
+| `obligated_amount` | float   | Jumlah wajib (raw)               |
+| `paid_amount`      | string  | Jumlah sudah dibayar (formatted) |
+| `paid_amount`      | float   | Jumlah sudah dibayar (raw)       |
+| `remaining_amount` | string  | Sisa tagihan (formatted)         |
+| `remaining_amount` | float   | Sisa tagihan (raw)               |
+| `status`           | string  | Status tagihan                   |
+| `paid_off_date`    | date    | Tanggal lunas                    |
 
 ### Saving Account Object
 
-| Field                   | Type    | Description                 |
-| ----------------------- | ------- | --------------------------- |
-| `id`                    | integer | ID rekening tabungan        |
-| `account_number`        | string  | Nomor rekening tabungan     |
-| `balance`               | string  | Saldo saat ini (formatted)  |
-| `balance_raw`           | float   | Saldo saat ini (raw)        |
-| `total_deposits`        | string  | Total setoran (formatted)   |
-| `total_deposits_raw`    | float   | Total setoran (raw)         |
-| `total_withdrawals`     | string  | Total penarikan (formatted) |
-| `total_withdrawals_raw` | float   | Total penarikan (raw)       |
+| Field               | Type    | Description                 |
+| ------------------- | ------- | --------------------------- |
+| `id`                | integer | ID rekening tabungan        |
+| `account_number`    | string  | Nomor rekening tabungan     |
+| `balance`           | string  | Saldo saat ini (formatted)  |
+| `balance`           | float   | Saldo saat ini (raw)        |
+| `total_deposits`    | string  | Total setoran (formatted)   |
+| `total_deposits`    | float   | Total setoran (raw)         |
+| `total_withdrawals` | string  | Total penarikan (formatted) |
+| `total_withdrawals` | float   | Total penarikan (raw)       |
 
 ### Saving Type Object
 
-| Field                | Type    | Description                |
-| -------------------- | ------- | -------------------------- |
-| `id`                 | integer | ID jenis tabungan          |
-| `name`               | string  | Nama jenis tabungan        |
-| `code`               | string  | Kode jenis tabungan        |
-| `minimum_amount`     | string  | Jumlah minimum (formatted) |
-| `minimum_amount_raw` | float   | Jumlah minimum (raw)       |
-| `is_mandatory`       | boolean | Apakah wajib               |
-| `is_withdrawable`    | boolean | Apakah bisa ditarik        |
-| `description`        | string  | Deskripsi jenis tabungan   |
+| Field             | Type    | Description                |
+| ----------------- | ------- | -------------------------- |
+| `id`              | integer | ID jenis tabungan          |
+| `name`            | string  | Nama jenis tabungan        |
+| `code`            | string  | Kode jenis tabungan        |
+| `minimum_amount`  | string  | Jumlah minimum (formatted) |
+| `minimum_amount`  | float   | Jumlah minimum (raw)       |
+| `is_mandatory`    | boolean | Apakah wajib               |
+| `is_withdrawable` | boolean | Apakah bisa ditarik        |
+| `description`     | string  | Deskripsi jenis tabungan   |
 
 ### Transaction Object
 
@@ -971,9 +964,9 @@ Content-Type: multipart/form-data
 | `reference_number`    | string  | Nomor referensi transaksi                        |
 | `transaction_type`    | string  | Jenis transaksi (pokok/wajib/sukarela/penarikan) |
 | `amount`              | string  | Jumlah transaksi (formatted)                     |
-| `amount_raw`          | float   | Jumlah transaksi (raw)                           |
+| `amount`              | float   | Jumlah transaksi (raw)                           |
 | `balance_after`       | string  | Saldo setelah transaksi (formatted)              |
-| `balance_after_raw`   | float   | Saldo setelah transaksi (raw)                    |
+| `balance_after`       | float   | Saldo setelah transaksi (raw)                    |
 | `confirmation_status` | string  | Status konfirmasi (pending/confirmed/rejected)   |
 | `description`         | string  | Deskripsi transaksi                              |
 | `transaction_date`    | date    | Tanggal transaksi                                |

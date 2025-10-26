@@ -53,18 +53,14 @@ class SavingController extends Controller
         return [
           'id' => $account->id,
           'account_number' => $account->account_number,
-          'balance' => number_format($account->balance, 2, ',', '.'),
-          'balance_raw' => $account->balance,
-          'total_deposits' => number_format($account->total_deposits, 2, ',', '.'),
-          'total_deposits_raw' => $account->total_deposits,
-          'total_withdrawals' => number_format($account->total_withdrawals, 2, ',', '.'),
-          'total_withdrawals_raw' => $account->total_withdrawals,
+          'balance' => (float) $account->balance,
+          'total_deposits' => (float) $account->total_deposits,
+          'total_withdrawals' => (float) $account->total_withdrawals,
           'saving_type' => [
             'id' => $account->savingType->id,
             'name' => $account->savingType->name,
             'code' => $account->savingType->code,
-            'minimum_amount' => number_format($account->savingType->minimum_amount, 2, ',', '.'),
-            'minimum_amount_raw' => $account->savingType->minimum_amount,
+            'minimum_amount' => (float) $account->savingType->minimum_amount,
             'is_mandatory' => $account->savingType->is_mandatory,
             'is_withdrawable' => $account->savingType->is_withdrawable,
             'description' => $account->savingType->description,
@@ -85,8 +81,7 @@ class SavingController extends Controller
         'data' => [
           'accounts' => $formattedAccounts,
           'total_accounts' => $savingAccounts->count(),
-          'total_balance' => number_format($savingAccounts->sum('balance'), 2, ',', '.'),
-          'total_balance_raw' => $savingAccounts->sum('balance'),
+          'total_balance' => (float) $savingAccounts->sum('balance'),
         ]
       ]);
     } catch (\Exception $e) {
@@ -145,10 +140,8 @@ class SavingController extends Controller
           'id' => $transaction->id,
           'reference_number' => $transaction->reference_number,
           'transaction_type' => $transaction->transaction_type,
-          'amount' => number_format($transaction->amount, 2, ',', '.'),
-          'amount_raw' => $transaction->amount,
-          'balance_after' => number_format($transaction->balance_after, 2, ',', '.'),
-          'balance_after_raw' => $transaction->balance_after,
+          'amount' => (float) $transaction->amount,
+          'balance_after' => (float) $transaction->balance_after,
           'confirmation_status' => $transaction->confirmation_status,
           'description' => $transaction->description,
           'transaction_date' => $transaction->transaction_date,
@@ -160,18 +153,14 @@ class SavingController extends Controller
       $formattedAccount = [
         'id' => $savingAccount->id,
         'account_number' => $savingAccount->account_number,
-        'balance' => number_format($savingAccount->balance, 2, ',', '.'),
-        'balance_raw' => $savingAccount->balance,
-        'total_deposits' => number_format($savingAccount->total_deposits, 2, ',', '.'),
-        'total_deposits_raw' => $savingAccount->total_deposits,
-        'total_withdrawals' => number_format($savingAccount->total_withdrawals, 2, ',', '.'),
-        'total_withdrawals_raw' => $savingAccount->total_withdrawals,
+        'balance' => (float) $savingAccount->balance,
+        'total_deposits' => (float) $savingAccount->total_deposits,
+        'total_withdrawals' => (float) $savingAccount->total_withdrawals,
         'saving_type' => [
           'id' => $savingAccount->savingType->id,
           'name' => $savingAccount->savingType->name,
           'code' => $savingAccount->savingType->code,
-          'minimum_amount' => number_format($savingAccount->savingType->minimum_amount, 2, ',', '.'),
-          'minimum_amount_raw' => $savingAccount->savingType->minimum_amount,
+          'minimum_amount' => (float) $savingAccount->savingType->minimum_amount,
           'is_mandatory' => $savingAccount->savingType->is_mandatory,
           'is_withdrawable' => $savingAccount->savingType->is_withdrawable,
           'description' => $savingAccount->savingType->description,
@@ -248,8 +237,7 @@ class SavingController extends Controller
             'name' => $savingType->name,
             'code' => $savingType->code,
           ],
-          'balance' => number_format($accounts->sum('balance'), 2, ',', '.'),
-          'balance_raw' => $accounts->sum('balance'),
+          'balance' => (float) $accounts->sum('balance'),
           'account_count' => $accounts->count(),
         ];
       })->values();
@@ -258,12 +246,9 @@ class SavingController extends Controller
         'success' => true,
         'message' => 'Total saldo berhasil diambil',
         'data' => [
-          'total_balance' => number_format($totalBalance, 2, ',', '.'),
-          'total_balance_raw' => $totalBalance,
-          'total_deposits' => number_format($totalDeposits, 2, ',', '.'),
-          'total_deposits_raw' => $totalDeposits,
-          'total_withdrawals' => number_format($totalWithdrawals, 2, ',', '.'),
-          'total_withdrawals_raw' => $totalWithdrawals,
+          'total_balance' => (float) $totalBalance,
+          'total_deposits' => (float) $totalDeposits,
+          'total_withdrawals' => (float) $totalWithdrawals,
           'total_accounts' => $savingAccounts->count(),
           'balance_by_type' => $balanceByType,
           'member' => [
@@ -346,7 +331,7 @@ class SavingController extends Controller
       if ($minimumAmount > 0 && $request->amount < $minimumAmount) {
         return response()->json([
           'success' => false,
-          'message' => 'Jumlah setoran minimal ' . number_format($minimumAmount, 2, ',', '.')
+          'message' => 'Jumlah setoran minimal Rp' . (float) $minimumAmount
         ], 422);
       }
 
@@ -365,7 +350,7 @@ class SavingController extends Controller
         'cooperative_id' => $user->cooperative_id,
         'saving_account_id' => $savingAccount->id,
         'reference_number' => $referenceNumber,
-        'transaction_type' => $this->getTransactionTypeFromSavingType($savingAccount->savingType->code),
+        'transaction_type' => $this->getTransactionTypeFromSavingType($savingAccount->savingType->name),
         'amount' => $request->amount,
         'balance_before' => $savingAccount->balance,
         'balance_after' => $savingAccount->balance + $request->amount,
@@ -389,10 +374,8 @@ class SavingController extends Controller
           'transaction' => [
             'id' => $transaction->id,
             'reference_number' => $transaction->reference_number,
-            'amount' => number_format($transaction->amount, 2, ',', '.'),
-            'amount_raw' => $transaction->amount,
-            'balance_after' => number_format($transaction->balance_after, 2, ',', '.'),
-            'balance_after_raw' => $transaction->balance_after,
+            'amount' => (float) $transaction->amount,
+            'balance_after' => (float) $transaction->balance_after,
             'confirmation_status' => $transaction->confirmation_status,
             'description' => $transaction->description,
             'transaction_date' => $transaction->transaction_date,
@@ -401,8 +384,7 @@ class SavingController extends Controller
           'saving_account' => [
             'id' => $savingAccount->id,
             'account_number' => $savingAccount->account_number,
-            'new_balance' => number_format($savingAccount->balance, 2, ',', '.'),
-            'new_balance_raw' => $savingAccount->balance,
+            'new_balance' => (float) $savingAccount->balance,
           ]
         ]
       ], 201);
@@ -481,10 +463,8 @@ class SavingController extends Controller
           'id' => $transaction->id,
           'reference_number' => $transaction->reference_number,
           'transaction_type' => $transaction->transaction_type,
-          'amount' => number_format($transaction->amount, 2, ',', '.'),
-          'amount_raw' => $transaction->amount,
-          'balance_after' => number_format($transaction->balance_after, 2, ',', '.'),
-          'balance_after_raw' => $transaction->balance_after,
+          'amount' => (float) $transaction->amount,
+          'balance_after' => (float) $transaction->balance_after,
           'confirmation_status' => $transaction->confirmation_status,
           'description' => $transaction->description,
           'transaction_date' => $transaction->transaction_date,
@@ -583,12 +563,9 @@ class SavingController extends Controller
         'id' => $transaction->id,
         'reference_number' => $transaction->reference_number,
         'transaction_type' => $transaction->transaction_type,
-        'amount' => number_format($transaction->amount, 2, ',', '.'),
-        'amount_raw' => $transaction->amount,
-        'balance_before' => number_format($transaction->balance_before, 2, ',', '.'),
-        'balance_before_raw' => $transaction->balance_before,
-        'balance_after' => number_format($transaction->balance_after, 2, ',', '.'),
-        'balance_after_raw' => $transaction->balance_after,
+        'amount' => (float) $transaction->amount,
+        'balance_before' => (float) $transaction->balance_before,
+        'balance_after' => (float) $transaction->balance_after,
         'confirmation_status' => $transaction->confirmation_status,
         'rejection_reason' => $transaction->rejection_reason,
         'description' => $transaction->description,
@@ -652,19 +629,20 @@ class SavingController extends Controller
   }
 
   /**
-   * Get transaction type from saving type code
+   * Get transaction type from saving type name
    */
-  private function getTransactionTypeFromSavingType($savingTypeCode): string
+  private function getTransactionTypeFromSavingType($savingTypeName): string
   {
-    switch (strtoupper($savingTypeCode)) {
-      case 'POKOK':
-        return 'pokok';
-      case 'WAJIB':
-        return 'wajib';
-      case 'SUKARELA':
-        return 'sukarela';
-      default:
-        return 'sukarela';
+    $name = strtoupper(trim($savingTypeName));
+
+    if (strpos($name, 'POKOK') !== false) {
+      return 'pokok';
+    } elseif (strpos($name, 'WAJIB') !== false) {
+      return 'wajib';
+    } elseif (strpos($name, 'SUKARELA') !== false) {
+      return 'sukarela';
+    } else {
+      return 'sukarela';
     }
   }
 
@@ -730,14 +708,10 @@ class SavingController extends Controller
           'period_year' => $obligation->period_year,
           'period_month' => $obligation->period_month,
           'period_display' => $this->formatPeriod($obligation->period_year, $obligation->period_month),
-          'obligated_amount' => number_format($obligation->obligated_amount, 2, ',', '.'),
-          'obligated_amount_raw' => (float) $obligation->obligated_amount,
-          'paid_amount' => number_format($obligation->paid_amount, 2, ',', '.'),
-          'paid_amount_raw' => (float) $obligation->paid_amount,
-          'remaining_amount' => number_format($obligation->remaining_amount, 2, ',', '.'),
-          'remaining_amount_raw' => (float) $obligation->remaining_amount,
+          'obligated_amount' => (float) $obligation->obligated_amount,
+          'paid_amount' => (float) $obligation->paid_amount,
+          'remaining_amount' => (float) $obligation->remaining_amount,
           'status' => $obligation->status,
-          'status_display' => $this->getStatusDisplay($obligation->status),
           'paid_off_date' => $obligation->paid_off_date,
           'saving_type' => [
             'id' => $obligation->savingType->id,
@@ -763,12 +737,9 @@ class SavingController extends Controller
           'obligations' => $formattedObligations,
           'summary' => [
             'total_obligations' => $totalObligations,
-            'total_obligated_amount' => number_format($totalObligatedAmount, 2, ',', '.'),
-            'total_obligated_amount_raw' => (float) $totalObligatedAmount,
-            'total_paid_amount' => number_format($totalPaidAmount, 2, ',', '.'),
-            'total_paid_amount_raw' => (float) $totalPaidAmount,
-            'total_remaining_amount' => number_format($totalRemainingAmount, 2, ',', '.'),
-            'total_remaining_amount_raw' => (float) $totalRemainingAmount,
+            'total_obligated_amount' => (float) $totalObligatedAmount,
+            'total_paid_amount' => (float) $totalPaidAmount,
+            'total_remaining_amount' => (float) $totalRemainingAmount,
           ],
           'pagination' => [
             'current_page' => $obligations->currentPage(),
@@ -844,14 +815,10 @@ class SavingController extends Controller
         'period_year' => $obligation->period_year,
         'period_month' => $obligation->period_month,
         'period_display' => $this->formatPeriod($obligation->period_year, $obligation->period_month),
-        'obligated_amount' => number_format($obligation->obligated_amount, 2, ',', '.'),
-        'obligated_amount_raw' => (float) $obligation->obligated_amount,
-        'paid_amount' => number_format($obligation->paid_amount, 2, ',', '.'),
-        'paid_amount_raw' => (float) $obligation->paid_amount,
-        'remaining_amount' => number_format($obligation->remaining_amount, 2, ',', '.'),
-        'remaining_amount_raw' => (float) $obligation->remaining_amount,
+        'obligated_amount' => (float) $obligation->obligated_amount,
+        'paid_amount' => (float) $obligation->paid_amount,
+        'remaining_amount' => (float) $obligation->remaining_amount,
         'status' => $obligation->status,
-        'status_display' => $this->getStatusDisplay($obligation->status),
         'paid_off_date' => $obligation->paid_off_date,
         'saving_type' => [
           'id' => $obligation->savingType->id,
@@ -870,8 +837,7 @@ class SavingController extends Controller
           return [
             'id' => $transaction->id,
             'reference_number' => $transaction->reference_number,
-            'amount' => number_format($transaction->amount, 2, ',', '.'),
-            'amount_raw' => (float) $transaction->amount,
+            'amount' => (float) $transaction->amount,
             'confirmation_status' => $transaction->confirmation_status,
             'description' => $transaction->description,
             'transaction_date' => $transaction->transaction_date,
@@ -1034,7 +1000,7 @@ class SavingController extends Controller
           'saving_account_id' => $savingAccount->id,
           'saving_obligation_id' => $obligation->id,
           'reference_number' => $referenceNumber,
-          'transaction_type' => $this->getTransactionTypeFromSavingType($obligation->savingType->code),
+          'transaction_type' => $this->getTransactionTypeFromSavingType($obligation->savingType->name),
           'amount' => $paymentAmount,
           'balance_before' => $balanceBefore,
           'balance_after' => $balanceBefore + $totalAmount,
@@ -1073,8 +1039,7 @@ class SavingController extends Controller
       return [
         'id' => $transaction->id,
         'reference_number' => $transaction->reference_number,
-        'amount' => number_format($transaction->amount, 2, ',', '.'),
-        'amount_raw' => (float) $transaction->amount,
+        'amount' => (float) $transaction->amount,
         'confirmation_status' => $transaction->confirmation_status,
         'description' => $transaction->description,
         'transaction_date' => $transaction->transaction_date,
@@ -1086,12 +1051,9 @@ class SavingController extends Controller
       return [
         'id' => $obligation->id,
         'period_display' => $this->formatPeriod($obligation->period_year, $obligation->period_month),
-        'paid_amount' => number_format($obligation->paid_amount, 2, ',', '.'),
-        'paid_amount_raw' => (float) $obligation->paid_amount,
-        'remaining_amount' => number_format($obligation->remaining_amount, 2, ',', '.'),
-        'remaining_amount_raw' => (float) $obligation->remaining_amount,
+        'paid_amount' => (float) $obligation->paid_amount,
+        'remaining_amount' => (float) $obligation->remaining_amount,
         'status' => $obligation->status,
-        'status_display' => $this->getStatusDisplay($obligation->status),
         'paid_off_date' => $obligation->paid_off_date,
       ];
     });
@@ -1100,8 +1062,7 @@ class SavingController extends Controller
       return [
         'id' => $account->id,
         'account_number' => $account->account_number,
-        'new_balance' => number_format($account->balance, 2, ',', '.'),
-        'new_balance_raw' => (float) $account->balance,
+        'new_balance' => (float) $account->balance,
       ];
     });
 
@@ -1116,8 +1077,7 @@ class SavingController extends Controller
         'saving_accounts' => $formattedSavingAccounts,
         'summary' => [
           'total_obligations_paid' => count($updatedObligations),
-          'total_amount' => number_format($totalPaidAmount, 2, ',', '.'),
-          'total_amount_raw' => (float) $totalPaidAmount,
+          'total_amount' => (float) $totalPaidAmount,
           'total_transactions' => count($transactions),
         ]
       ]
@@ -1145,19 +1105,5 @@ class SavingController extends Controller
     ];
 
     return $monthNames[$month] . ' ' . $year;
-  }
-
-  /**
-   * Get status display
-   */
-  private function getStatusDisplay($status): string
-  {
-    $statusMap = [
-      'pending' => 'Belum Lunas',
-      'paid' => 'Lunas',
-      'overdue' => 'Terlambat'
-    ];
-
-    return $statusMap[$status] ?? $status;
   }
 }

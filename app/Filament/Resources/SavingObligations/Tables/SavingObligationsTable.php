@@ -203,6 +203,9 @@ class SavingObligationsTable
                         ->action(function ($records) {
                             $records->each(function ($record) {
                                 $record->update(['is_release' => true]);
+
+                                // Send notification to member about new obligation
+                                \App\Services\NotificationService::notifyMemberObligationReleased($record->member, $record);
                             });
 
                             Notification::make()

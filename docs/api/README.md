@@ -27,6 +27,15 @@ Endpoint untuk fitur simpanan:
 -   Detail tagihan wajib
 -   Bayar tagihan wajib (single & bulk)
 
+### 💳 [Payment Methods API](./payment-methods.md)
+
+Endpoint untuk metode pembayaran:
+
+-   Daftar metode pembayaran
+-   Detail metode pembayaran
+-   Support berbagai jenis pembayaran
+-   Informasi akun pembayaran
+
 ### 📱 [Postman Setup](./postman-setup.md)
 
 Panduan setup Postman untuk testing:

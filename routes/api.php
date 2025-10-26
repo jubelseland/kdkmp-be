@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\SavingController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\PaymentMethodController;
 
 /*
 |--------------------------------------------------------------------------
@@ -69,6 +70,12 @@ Route::prefix('savings')->middleware('auth:sanctum')->group(function () {
   Route::get('/obligations', [SavingController::class, 'getSavingObligations']);
   Route::get('/obligations/{obligation_id}', [SavingController::class, 'getSavingObligationDetail']);
   Route::post('/obligations/pay', [SavingController::class, 'paySavingObligation']);
+});
+
+// Payment method endpoints (All users)
+Route::prefix('payment-methods')->middleware('auth:sanctum')->group(function () {
+  Route::get('/', [PaymentMethodController::class, 'index']);
+  Route::get('/{id}', [PaymentMethodController::class, 'show']);
 });
 
 // Notification endpoints (All users)

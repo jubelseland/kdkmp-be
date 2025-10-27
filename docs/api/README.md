@@ -26,6 +26,10 @@ Endpoint untuk fitur simpanan:
 -   Daftar tagihan wajib
 -   Detail tagihan wajib
 -   Bayar tagihan wajib (single & bulk)
+-   Daftar permintaan penarikan
+-   Detail permintaan penarikan
+-   Buat permintaan penarikan
+-   Batalkan permintaan penarikan
 
 ### 💳 [Payment Methods API](./payment-methods.md)
 
@@ -35,6 +39,16 @@ Endpoint untuk metode pembayaran:
 -   Detail metode pembayaran
 -   Support berbagai jenis pembayaran
 -   Informasi akun pembayaran
+
+### 🏦 [Member Bank Accounts API](./member-bank-accounts.md)
+
+Endpoint untuk mengelola rekening bank anggota:
+
+-   Daftar rekening bank
+-   Detail rekening bank
+-   Tambah rekening bank
+-   Update rekening bank
+-   Hapus rekening bank
 
 ### 📱 [Postman Setup](./postman-setup.md)
 

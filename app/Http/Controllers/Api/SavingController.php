@@ -345,7 +345,7 @@ class SavingController extends Controller
         $transferProofPath = $file->store('transfer-proofs/' . $member->id, 'public');
       }
 
-      // Create transaction
+      // Create transaction - balance_before and balance_after should be the same until admin confirms
       $transaction = SavingTransaction::create([
         'cooperative_id' => $user->cooperative_id,
         'saving_account_id' => $savingAccount->id,
@@ -353,7 +353,7 @@ class SavingController extends Controller
         'transaction_type' => $this->getTransactionTypeFromSavingType($savingAccount->savingType->name),
         'amount' => $request->amount,
         'balance_before' => $savingAccount->balance,
-        'balance_after' => $savingAccount->balance + $request->amount,
+        'balance_after' => $savingAccount->balance, // Same as balance_before until admin confirms
         'payment_method_id' => $request->payment_method_id,
         'transfer_proof' => $transferProofPath,
         'confirmation_status' => 'pending',
@@ -361,11 +361,8 @@ class SavingController extends Controller
         'transaction_date' => now()->toDateString(),
       ]);
 
-      // Update saving account balance
-      $savingAccount->update([
-        'balance' => $savingAccount->balance + $request->amount,
-        'total_deposits' => $savingAccount->total_deposits + $request->amount,
-      ]);
+      // Don't update saving account balance until admin confirms transaction
+      // Balance will be updated when transaction is confirmed
 
       return response()->json([
         'success' => true,
@@ -384,7 +381,9 @@ class SavingController extends Controller
           'saving_account' => [
             'id' => $savingAccount->id,
             'account_number' => $savingAccount->account_number,
-            'new_balance' => (float) $savingAccount->balance,
+            'current_balance' => (float) $savingAccount->balance, // Current balance (not updated yet)
+            'expected_balance' => (float) $savingAccount->balance + $request->amount, // Expected balance after confirmation
+            'note' => 'Balance akan diupdate setelah admin mengkonfirmasi transaksi',
           ]
         ]
       ], 201);
@@ -955,6 +954,28 @@ class SavingController extends Controller
       ], 422);
     }
 
+    // Check if any obligation already has pending transactions that would cover the full amount
+    foreach ($obligations as $obligation) {
+      // Calculate total confirmed payments
+      $confirmedPaidAmount = SavingTransaction::where('saving_obligation_id', $obligation->id)
+        ->where('confirmation_status', 'confirmed')
+        ->sum('amount');
+
+      // Calculate total pending payments
+      $pendingAmount = SavingTransaction::where('saving_obligation_id', $obligation->id)
+        ->where('confirmation_status', 'pending')
+        ->sum('amount');
+
+      // Check if confirmed + pending already covers the obligated amount
+      if (($confirmedPaidAmount + $pendingAmount) >= $obligation->obligated_amount) {
+        $period = $this->formatPeriod($obligation->period_year, $obligation->period_month);
+        return response()->json([
+          'success' => false,
+          'message' => "Tagihan wajib {$period} sudah memiliki transaksi pembayaran yang mencukupi. Silakan tunggu konfirmasi admin atau hubungi admin jika ada kesalahan."
+        ], 422);
+      }
+    }
+
     // Group obligations by saving type
     $obligationsBySavingType = $obligations->groupBy('saving_type_id');
 
@@ -1003,7 +1024,7 @@ class SavingController extends Controller
           'transaction_type' => $this->getTransactionTypeFromSavingType($obligation->savingType->name),
           'amount' => $paymentAmount,
           'balance_before' => $balanceBefore,
-          'balance_after' => $balanceBefore + $totalAmount,
+          'balance_after' => $balanceBefore, // Same as balance_before until admin confirms
           'payment_method_id' => $request->payment_method_id,
           'transfer_proof' => $transferProofPath,
           'confirmation_status' => 'pending',
@@ -1013,23 +1034,11 @@ class SavingController extends Controller
 
         $transactions[] = $transaction;
 
-        // Update obligation
-        $obligation->update([
-          'paid_amount' => $obligation->obligated_amount,
-          'remaining_amount' => 0,
-          'status' => 'paid',
-          'paid_off_date' => now()->toDateString(),
-        ]);
-
         $updatedObligations[] = $obligation;
-        $balanceBefore += $paymentAmount;
       }
 
-      // Update saving account balance
-      $savingAccount->update([
-        'balance' => $savingAccount->balance + $totalAmount,
-        'total_deposits' => $savingAccount->total_deposits + $totalAmount,
-      ]);
+      // Don't update saving account balance until admin confirms transaction
+      // Balance will be updated when transaction is confirmed
 
       $updatedSavingAccounts[] = $savingAccount;
     }
@@ -1053,8 +1062,8 @@ class SavingController extends Controller
         'period_display' => $this->formatPeriod($obligation->period_year, $obligation->period_month),
         'paid_amount' => (float) $obligation->paid_amount,
         'remaining_amount' => (float) $obligation->remaining_amount,
-        'status' => $obligation->status,
-        'paid_off_date' => $obligation->paid_off_date,
+        'status' => $obligation->status, // Will be 'pending' until admin confirms
+        'paid_off_date' => $obligation->paid_off_date, // Will be null until confirmed
       ];
     });
 
@@ -1062,7 +1071,8 @@ class SavingController extends Controller
       return [
         'id' => $account->id,
         'account_number' => $account->account_number,
-        'new_balance' => (float) $account->balance,
+        'current_balance' => (float) $account->balance, // Current balance (not updated yet)
+        'note' => 'Balance akan diupdate setelah admin mengkonfirmasi transaksi',
       ];
     });
 

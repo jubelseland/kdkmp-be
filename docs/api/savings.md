@@ -303,6 +303,12 @@ Content-Type: multipart/form-data
 | `transfer_proof`    | file    | ❌       | Bukti transfer (max 5MB)                    |
 | `description`       | string  | ❌       | Deskripsi setoran                           |
 
+**Note:**
+
+-   **Saldo rekening tabungan akan diupdate setelah admin mengkonfirmasi transaksi**
+-   **Transaksi akan memiliki status `pending` sampai admin mengkonfirmasi**
+-   **Jika admin menolak transaksi, saldo tidak akan berubah**
+
 ### Response (Berhasil - 201)
 
 ```json
@@ -325,8 +331,11 @@ Content-Type: multipart/form-data
         "saving_account": {
             "id": 1,
             "account_number": "TAB-001-2024",
-            "new_balance": "2.000.000,00",
-            "new_balance": 2000000.0
+            "current_balance": "1.500.000,00",
+            "current_balance": 1500000.0,
+            "expected_balance": "2.000.000,00",
+            "expected_balance": 2000000.0,
+            "note": "Balance akan diupdate setelah admin mengkonfirmasi transaksi"
         }
     }
 }
@@ -782,6 +791,8 @@ Content-Type: multipart/form-data
 
 -   Untuk **single payment**: `obligation_ids: [6]`
 -   Untuk **bulk payment**: `obligation_ids: [6, 7, 8]`
+-   **Status obligation akan tetap "pending" sampai admin mengkonfirmasi transaksi**
+-   **Saldo rekening tabungan akan diupdate setelah admin mengkonfirmasi transaksi**
 
 ### Response (Berhasil - 201)
 
@@ -860,9 +871,8 @@ Content-Type: multipart/form-data
                 "paid_amount": 20000.0,
                 "remaining_amount": "0,00",
                 "remaining_amount": 0.0,
-                "status": "paid",
-                "status_display": "Lunas",
-                "paid_off_date": "2024-10-24"
+                "status": "pending",
+                "paid_off_date": null
             },
             {
                 "id": 7,
@@ -871,23 +881,24 @@ Content-Type: multipart/form-data
                 "paid_amount": 20000.0,
                 "remaining_amount": "0,00",
                 "remaining_amount": 0.0,
-                "status": "paid",
-                "status_display": "Lunas",
-                "paid_off_date": "2024-10-24"
+                "status": "pending",
+                "paid_off_date": null
             }
         ],
         "saving_accounts": [
             {
                 "id": 1,
                 "account_number": "TAB-001-2024",
-                "new_balance": "20.000,00",
-                "new_balance": 20000.0
+                "current_balance": "20.000,00",
+                "current_balance": 20000.0,
+                "note": "Balance akan diupdate setelah admin mengkonfirmasi transaksi"
             },
             {
                 "id": 2,
                 "account_number": "TAB-002-2024",
-                "new_balance": "20.000,00",
-                "new_balance": 20000.0
+                "current_balance": "20.000,00",
+                "current_balance": 20000.0,
+                "note": "Balance akan diupdate setelah admin mengkonfirmasi transaksi"
             }
         ],
         "summary": {

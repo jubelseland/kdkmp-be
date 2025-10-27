@@ -96,10 +96,12 @@ class SavingObligation extends Model
             if ($obligation->isDirty('paid_amount')) {
                 $obligation->remaining_amount = max(0, $obligation->obligated_amount - $obligation->paid_amount);
 
-                // Update status berdasarkan remaining_amount
+                // Don't auto-update status to 'paid' - let admin confirm first
+                // Status will be updated manually when admin confirms the transaction
                 if ($obligation->remaining_amount <= 0) {
-                    $obligation->status = 'paid';
-                    $obligation->paid_off_date = now();
+                    // Keep status as 'pending' until admin confirms
+                    // $obligation->status = 'paid';
+                    // $obligation->paid_off_date = now();
                 } else {
                     $obligation->status = 'pending';
                     $obligation->paid_off_date = null;

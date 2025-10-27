@@ -4,6 +4,9 @@ namespace App\Filament\Resources\SavingTransactions\Tables;
 
 use App\Filament\Exports\SavingTransactionExporter;
 use App\Filament\Imports\SavingTransactionImporter;
+use App\Models\SavingTransaction;
+use App\Models\SavingAccount;
+use Illuminate\Support\Facades\DB;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -217,40 +220,72 @@ class SavingTransactionsTable
                         ->modalHeading('Approve Transaksi')
                         ->modalDescription('Apakah Anda yakin ingin menyetujui transaksi ini?')
                         ->action(function ($record) {
-                            $savingAccount = $record->savingAccount;
-                            $balanceBefore = $record->balance_before;
-                            $amount = $record->amount;
+                            DB::transaction(function () use ($record) {
+                                // Lock saving account untuk mencegah race condition
+                                $savingAccount = SavingAccount::lockForUpdate()
+                                    ->find($record->saving_account_id);
 
-                            // Hitung balance_after berdasarkan jenis transaksi
-                            $balanceAfter = $balanceBefore;
-                            if ($record->transaction_type === 'pokok' || $record->transaction_type === 'wajib' || $record->transaction_type === 'sukarela') {
-                                $balanceAfter = $balanceBefore + $amount;
-                            } elseif ($record->transaction_type === 'penarikan') {
-                                // Validasi saldo cukup untuk penarikan
-                                if ($balanceBefore < $amount) {
-                                    Notification::make()
-                                        ->title('Gagal Approve')
-                                        ->body('Saldo tidak mencukupi untuk penarikan')
-                                        ->danger()
-                                        ->send();
-                                    return;
+                                // Hitung balance_before berdasarkan transaksi terakhir yang sudah dikonfirmasi
+                                // Gunakan updated_at untuk mendapatkan transaksi yang benar-benar terakhir dikonfirmasi
+                                $lastConfirmedTransaction = SavingTransaction::where('saving_account_id', $savingAccount->id)
+                                    ->where('confirmation_status', 'confirmed')
+                                    ->orderBy('updated_at', 'desc')
+                                    ->first();
+
+                                $balanceBefore = $lastConfirmedTransaction
+                                    ? $lastConfirmedTransaction->balance_after
+                                    : $savingAccount->balance;
+
+                                $amount = $record->amount;
+
+                                // Hitung balance_after berdasarkan jenis transaksi
+                                $balanceAfter = $balanceBefore;
+                                if ($record->transaction_type === 'pokok' || $record->transaction_type === 'wajib' || $record->transaction_type === 'sukarela') {
+                                    $balanceAfter = $balanceBefore + $amount;
+                                } elseif ($record->transaction_type === 'penarikan') {
+                                    // Validasi saldo cukup untuk penarikan
+                                    if ($balanceBefore < $amount) {
+                                        Notification::make()
+                                            ->title('Gagal Approve')
+                                            ->body('Saldo tidak mencukupi untuk penarikan')
+                                            ->danger()
+                                            ->send();
+                                        return;
+                                    }
+                                    $balanceAfter = $balanceBefore - $amount;
                                 }
-                                $balanceAfter = $balanceBefore - $amount;
-                            }
 
-                            // Update transaksi
-                            $record->update([
-                                'confirmation_status' => 'confirmed',
-                                'balance_after' => $balanceAfter,
-                                'processed_by' => Auth::id(),
-                            ]);
+                                // Update transaksi dengan balance yang benar
+                                $record->update([
+                                    'balance_before' => $balanceBefore, // Update balance_before yang benar
+                                    'confirmation_status' => 'confirmed',
+                                    'balance_after' => $balanceAfter,
+                                    'processed_by' => Auth::id(),
+                                ]);
 
-                            // Update saldo rekening
-                            $savingAccount->update([
-                                'balance' => $balanceAfter,
-                                'total_deposits' => $savingAccount->total_deposits + (in_array($record->transaction_type, ['pokok', 'wajib', 'sukarela']) ? $amount : 0),
-                                'total_withdrawals' => $savingAccount->total_withdrawals + ($record->transaction_type === 'penarikan' ? $amount : 0),
-                            ]);
+                                // Update saldo rekening
+                                $savingAccount->update([
+                                    'balance' => $balanceAfter,
+                                    'total_deposits' => $savingAccount->total_deposits + (in_array($record->transaction_type, ['pokok', 'wajib', 'sukarela']) ? $amount : 0),
+                                    'total_withdrawals' => $savingAccount->total_withdrawals + ($record->transaction_type === 'penarikan' ? $amount : 0),
+                                ]);
+
+                                // Update saving obligation jika transaksi terkait dengan obligation
+                                if ($record->saving_obligation_id) {
+                                    $obligation = \App\Models\SavingObligation::find($record->saving_obligation_id);
+                                    if ($obligation) {
+                                        $obligation->updatePaidAmount();
+
+                                        // Update status dan paid_off_date jika sudah lunas
+                                        if ($obligation->remaining_amount <= 0) {
+                                            $obligation->update([
+                                                'status' => 'paid',
+                                                'paid_off_date' => now(),
+                                            ]);
+                                        }
+                                    }
+                                }
+                            });
 
                             Notification::make()
                                 ->title('Transaksi Disetujui')

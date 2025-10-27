@@ -6,6 +6,8 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\SavingController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PaymentMethodController;
+use App\Http\Controllers\Api\SavingWithdrawalController;
+use App\Http\Controllers\Api\MemberBankAccountController;
 
 /*
 |--------------------------------------------------------------------------
@@ -70,12 +72,27 @@ Route::prefix('savings')->middleware('auth:sanctum')->group(function () {
   Route::get('/obligations', [SavingController::class, 'getSavingObligations']);
   Route::get('/obligations/{obligation_id}', [SavingController::class, 'getSavingObligationDetail']);
   Route::post('/obligations/pay', [SavingController::class, 'paySavingObligation']);
+
+  // Withdrawal endpoints
+  Route::get('/withdrawals', [SavingWithdrawalController::class, 'index']);
+  Route::get('/withdrawals/{id}', [SavingWithdrawalController::class, 'show']);
+  Route::post('/withdrawals', [SavingWithdrawalController::class, 'store']);
+  Route::put('/withdrawals/{id}/cancel', [SavingWithdrawalController::class, 'cancel']);
 });
 
 // Payment method endpoints (All users)
 Route::prefix('payment-methods')->middleware('auth:sanctum')->group(function () {
   Route::get('/', [PaymentMethodController::class, 'index']);
   Route::get('/{id}', [PaymentMethodController::class, 'show']);
+});
+
+// Member bank account endpoints (All users)
+Route::prefix('member-bank-accounts')->middleware('auth:sanctum')->group(function () {
+  Route::get('/', [MemberBankAccountController::class, 'index']);
+  Route::get('/{id}', [MemberBankAccountController::class, 'show']);
+  Route::post('/', [MemberBankAccountController::class, 'store']);
+  Route::put('/{id}', [MemberBankAccountController::class, 'update']);
+  Route::delete('/{id}', [MemberBankAccountController::class, 'destroy']);
 });
 
 // Notification endpoints (All users)

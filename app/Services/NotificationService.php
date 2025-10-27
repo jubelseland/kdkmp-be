@@ -338,4 +338,171 @@ class NotificationService
       Log::error("Failed to send obligation release notification: " . $e->getMessage());
     }
   }
+
+  /**
+   * Send notification to member when withdrawal request is created
+   */
+  public static function notifyMemberWithdrawalRequested($member, $withdrawal)
+  {
+    try {
+      if (!$member->user) {
+        return;
+      }
+
+      $amount = number_format($withdrawal->amount, 0, ',', '.');
+      $bankName = $withdrawal->memberBankAccount->bank_name ?? 'Bank';
+      $accountNumber = $withdrawal->memberBankAccount->account_number ?? '';
+
+      Notification::make()
+        ->title('Permintaan Penarikan Dibuat')
+        ->icon('heroicon-o-banknotes')
+        ->info()
+        ->body("Permintaan penarikan sebesar Rp {$amount} ke {$bankName} {$accountNumber} telah dibuat dan sedang menunggu persetujuan")
+        ->sendToDatabase($member->user, isEventDispatched: true);
+
+      Log::info("Withdrawal request notification sent to member {$member->id}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send withdrawal request notification: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Send notification to member when withdrawal request is approved
+   */
+  public static function notifyMemberWithdrawalApproved($member, $withdrawal)
+  {
+    try {
+      if (!$member->user) {
+        return;
+      }
+
+      $amount = number_format($withdrawal->amount, 0, ',', '.');
+      $bankName = $withdrawal->memberBankAccount->bank_name ?? 'Bank';
+      $accountNumber = $withdrawal->memberBankAccount->account_number ?? '';
+
+      Notification::make()
+        ->title('Permintaan Penarikan Disetujui')
+        ->icon('heroicon-o-check-circle')
+        ->success()
+        ->body("Permintaan penarikan sebesar Rp {$amount} ke {$bankName} {$accountNumber} telah disetujui dan akan segera diproses")
+        ->sendToDatabase($member->user, isEventDispatched: true);
+
+      Log::info("Withdrawal approval notification sent to member {$member->id}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send withdrawal approval notification: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Send notification to member when withdrawal request is rejected
+   */
+  public static function notifyMemberWithdrawalRejected($member, $withdrawal)
+  {
+    try {
+      if (!$member->user) {
+        return;
+      }
+
+      $amount = number_format($withdrawal->amount, 0, ',', '.');
+      $notes = $withdrawal->approval_notes ? " Alasan: {$withdrawal->approval_notes}" : '';
+
+      Notification::make()
+        ->title('Permintaan Penarikan Ditolak')
+        ->icon('heroicon-o-x-circle')
+        ->danger()
+        ->body("Permintaan penarikan sebesar Rp {$amount} telah ditolak{$notes}")
+        ->sendToDatabase($member->user, isEventDispatched: true);
+
+      Log::info("Withdrawal rejection notification sent to member {$member->id}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send withdrawal rejection notification: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Send notification to member when withdrawal is disbursed
+   */
+  public static function notifyMemberWithdrawalDisbursed($member, $withdrawal)
+  {
+    try {
+      if (!$member->user) {
+        return;
+      }
+
+      $amount = number_format($withdrawal->amount, 0, ',', '.');
+      $bankName = $withdrawal->memberBankAccount->bank_name ?? 'Bank';
+      $accountNumber = $withdrawal->memberBankAccount->account_number ?? '';
+      $method = $withdrawal->disbursement_method === 'transfer' ? 'transfer bank' : 'tunai';
+
+      Notification::make()
+        ->title('Penarikan Berhasil Dicairkan')
+        ->icon('heroicon-o-banknotes')
+        ->success()
+        ->body("Penarikan sebesar Rp {$amount} telah berhasil dicairkan ke {$bankName} {$accountNumber} melalui {$method}")
+        ->sendToDatabase($member->user, isEventDispatched: true);
+
+      Log::info("Withdrawal disbursement notification sent to member {$member->id}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send withdrawal disbursement notification: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Send notification to member when withdrawal is cancelled
+   */
+  public static function notifyMemberWithdrawalCancelled($member, $withdrawal)
+  {
+    try {
+      if (!$member->user) {
+        return;
+      }
+
+      $amount = number_format($withdrawal->amount, 0, ',', '.');
+
+      Notification::make()
+        ->title('Permintaan Penarikan Dibatalkan')
+        ->icon('heroicon-o-x-mark')
+        ->warning()
+        ->body("Permintaan penarikan sebesar Rp {$amount} telah dibatalkan")
+        ->sendToDatabase($member->user, isEventDispatched: true);
+
+      Log::info("Withdrawal cancellation notification sent to member {$member->id}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send withdrawal cancellation notification: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Send notification to admins when new withdrawal request is created
+   */
+  public static function notifyAdminsNewWithdrawal($withdrawal)
+  {
+    try {
+      $admins = User::whereHas('roles', function ($q) {
+        $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
+      })->get();
+
+      if ($admins->isEmpty()) {
+        return;
+      }
+
+      $member = $withdrawal->member;
+      $amount = number_format($withdrawal->amount, 0, ',', '.');
+      $bankName = $withdrawal->memberBankAccount->bank_name ?? 'Bank';
+      $accountNumber = $withdrawal->memberBankAccount->account_number ?? '';
+
+      foreach ($admins as $admin) {
+        Notification::make()
+          ->title('Permintaan Penarikan Baru')
+          ->icon('heroicon-o-banknotes')
+          ->info()
+          ->body("Anggota {$member->user->name} ({$member->member_number}) mengajukan penarikan sebesar Rp {$amount} ke {$bankName} {$accountNumber}")
+          ->sendToDatabase($admin, isEventDispatched: true);
+      }
+
+      Log::info("New withdrawal notification sent to {$admins->count()} admins");
+    } catch (\Exception $e) {
+      Log::error("Failed to send new withdrawal notification to admins: " . $e->getMessage());
+    }
+  }
 }

@@ -6,8 +6,10 @@ use App\Models\Loan;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\SavingTransaction;
+use App\Models\SavingWithdrawal;
 use App\Observers\LoanObserver;
 use App\Observers\SavingTransactionObserver;
+use App\Observers\SavingWithdrawalObserver;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Gate;
 
@@ -33,6 +35,7 @@ class AppServiceProvider extends ServiceProvider
         // Register model observers
         Loan::observe(LoanObserver::class);
         SavingTransaction::observe(SavingTransactionObserver::class);
+        SavingWithdrawal::observe(SavingWithdrawalObserver::class);
 
         // Super admin bypass untuk semua permissions
         Gate::before(function ($user, $ability) {

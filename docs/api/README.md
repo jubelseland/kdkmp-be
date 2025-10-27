@@ -50,6 +50,41 @@ Endpoint untuk mengelola rekening bank anggota:
 -   Update rekening bank
 -   Hapus rekening bank
 
+### 💰 [Loan Types API](./loan-types.md)
+
+Endpoint untuk jenis pinjaman:
+
+-   Daftar jenis pinjaman
+-   Detail jenis pinjaman
+-   Informasi bunga dan biaya
+-   Dokumen yang diperlukan
+
+### 📋 [Loan Applications API](./loan-applications.md)
+
+Endpoint untuk pengajuan pinjaman:
+
+-   Daftar pengajuan pinjaman
+-   Detail pengajuan pinjaman
+-   Buat pengajuan pinjaman
+-   Update pengajuan pinjaman
+-   Batalkan pengajuan pinjaman
+
+### 📅 [Loan Schedules API](./loan-schedules.md)
+
+Endpoint untuk jadwal angsuran pinjaman:
+
+-   Daftar jadwal angsuran
+-   Detail jadwal angsuran
+-   Riwayat pembayaran per jadwal
+
+### 💰 [Loan Payments API](./loan-payments.md)
+
+Endpoint untuk pembayaran angsuran pinjaman:
+
+-   Daftar pembayaran angsuran
+-   Detail pembayaran angsuran
+-   Buat pembayaran angsuran
+
 ### 📱 [Postman Setup](./postman-setup.md)
 
 Panduan setup Postman untuk testing:

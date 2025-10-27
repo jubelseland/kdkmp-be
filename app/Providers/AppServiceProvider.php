@@ -8,6 +8,7 @@ use App\Models\Role;
 use App\Models\SavingTransaction;
 use App\Models\SavingWithdrawal;
 use App\Observers\LoanObserver;
+use App\Observers\LoanPaymentObserver;
 use App\Observers\SavingTransactionObserver;
 use App\Observers\SavingWithdrawalObserver;
 use Illuminate\Support\ServiceProvider;
@@ -34,6 +35,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Register model observers
         Loan::observe(LoanObserver::class);
+        \App\Models\LoanPayment::observe(LoanPaymentObserver::class);
         SavingTransaction::observe(SavingTransactionObserver::class);
         SavingWithdrawal::observe(SavingWithdrawalObserver::class);
 

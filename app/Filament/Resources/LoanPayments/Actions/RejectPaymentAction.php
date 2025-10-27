@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\LoanPayments\Actions;
 
+use App\Services\NotificationService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
@@ -31,6 +32,9 @@ class RejectPaymentAction
           'processed_at' => now(),
           'notes' => $data['rejection_notes'],
         ]);
+
+        // Send notification to member
+        NotificationService::notifyMemberLoanPaymentRejected($record->loan, $record, $data['rejection_notes']);
 
         Notification::make()
           ->title('Pembayaran Ditolak')

@@ -8,6 +8,10 @@ use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PaymentMethodController;
 use App\Http\Controllers\Api\SavingWithdrawalController;
 use App\Http\Controllers\Api\MemberBankAccountController;
+use App\Http\Controllers\Api\LoanTypeController;
+use App\Http\Controllers\Api\LoanController;
+use App\Http\Controllers\Api\LoanScheduleController;
+use App\Http\Controllers\Api\LoanPaymentController;
 
 /*
 |--------------------------------------------------------------------------
@@ -93,6 +97,30 @@ Route::prefix('member-bank-accounts')->middleware('auth:sanctum')->group(functio
   Route::post('/', [MemberBankAccountController::class, 'store']);
   Route::put('/{id}', [MemberBankAccountController::class, 'update']);
   Route::delete('/{id}', [MemberBankAccountController::class, 'destroy']);
+});
+
+// Loan type endpoints (All users)
+Route::prefix('loan-types')->middleware('auth:sanctum')->group(function () {
+  Route::get('/', [LoanTypeController::class, 'index']);
+  Route::get('/{id}', [LoanTypeController::class, 'show']);
+});
+
+// Loan application endpoints (All users)
+Route::prefix('loans')->middleware('auth:sanctum')->group(function () {
+  Route::get('/', [LoanController::class, 'index']);
+  Route::get('/{id}', [LoanController::class, 'show']);
+  Route::post('/', [LoanController::class, 'store']);
+  Route::put('/{id}', [LoanController::class, 'update']);
+  Route::put('/{id}/cancel', [LoanController::class, 'cancel']);
+
+  // Loan schedules endpoints
+  Route::get('/{loan_id}/schedules', [LoanScheduleController::class, 'index']);
+  Route::get('/{loan_id}/schedules/{schedule_id}', [LoanScheduleController::class, 'show']);
+
+  // Loan payments endpoints
+  Route::get('/{loan_id}/payments', [LoanPaymentController::class, 'index']);
+  Route::get('/{loan_id}/payments/{payment_id}', [LoanPaymentController::class, 'show']);
+  Route::post('/{loan_id}/payments', [LoanPaymentController::class, 'store']);
 });
 
 // Notification endpoints (All users)

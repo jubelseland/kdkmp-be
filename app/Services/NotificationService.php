@@ -3,9 +3,11 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Filament\Resources\Loans\LoanResource;
 use App\Models\SavingTransaction;
 use App\Models\SavingObligation;
 use App\Models\SavingType;
+use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Log;
 
@@ -503,6 +505,285 @@ class NotificationService
       Log::info("New withdrawal notification sent to {$admins->count()} admins");
     } catch (\Exception $e) {
       Log::error("Failed to send new withdrawal notification to admins: " . $e->getMessage());
+    }
+  }
+
+  // ==================== LOAN NOTIFICATIONS ====================
+
+  /**
+   * Notify admins about new loan application
+   */
+  public static function notifyAdminsNewLoanApplication($loan): void
+  {
+    try {
+      $member = $loan->member;
+      $loanType = $loan->loanType;
+      $amount = number_format($loan->amount, 0, ',', '.');
+
+      // Get cooperative admins
+      $admins = User::whereHas('roles', function ($q) {
+        $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
+      })->where('cooperative_id', $member->cooperative_id)->get();
+
+      foreach ($admins as $admin) {
+        Notification::make()
+          ->title('Pengajuan Pinjaman Baru')
+          ->icon('heroicon-o-document-text')
+          ->info()
+          ->body("Anggota {$member->user->name} ({$member->member_number}) mengajukan pinjaman {$loanType->name} sebesar Rp {$amount}")
+          ->actions([
+            Action::make('view')
+              ->label('Lihat Pinjaman')
+              ->icon('heroicon-o-eye')
+              ->color('info')
+              ->url(route('filament.admin.resources.loans.view', ['record' => $loan->id, 'tenant' => $loan->member->cooperative->slug]))
+              ->markAsRead()
+              ->button(),
+          ])
+          ->sendToDatabase($admin, isEventDispatched: true);
+      }
+
+      Log::info("New loan application notification sent to {$admins->count()} admins");
+    } catch (\Exception $e) {
+      Log::error("Failed to send loan application notification: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Notify member when loan is approved
+   */
+  public static function notifyMemberLoanApproved($loan): void
+  {
+    try {
+      $member = $loan->member;
+      $loanType = $loan->loanType;
+      $amount = number_format($loan->amount, 0, ',', '.');
+
+      Notification::make()
+        ->title('Pinjaman Disetujui')
+        ->icon('heroicon-o-check-circle')
+        ->success()
+        ->body("Pengajuan pinjaman {$loanType->name} sebesar Rp {$amount} dengan nomor {$loan->loan_number} telah disetujui")
+        ->sendToDatabase($member->user, isEventDispatched: true);
+
+      Log::info("Loan approved notification sent to member {$member->member_number}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send loan approved notification: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Notify member when loan is rejected
+   */
+  public static function notifyMemberLoanRejected($loan): void
+  {
+    try {
+      $member = $loan->member;
+      $loanType = $loan->loanType;
+      $amount = number_format($loan->amount, 0, ',', '.');
+
+      Notification::make()
+        ->title('Pinjaman Ditolak')
+        ->icon('heroicon-o-x-circle')
+        ->danger()
+        ->body("Pengajuan pinjaman {$loanType->name} sebesar Rp {$amount} dengan nomor {$loan->loan_number} telah ditolak")
+        ->sendToDatabase($member->user, isEventDispatched: true);
+
+      Log::info("Loan rejected notification sent to member {$member->member_number}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send loan rejected notification: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Notify member when loan is disbursed (active)
+   */
+  public static function notifyMemberLoanDisbursed($loan): void
+  {
+    try {
+      $member = $loan->member;
+      $loanType = $loan->loanType;
+      $amount = number_format($loan->amount, 0, ',', '.');
+      $bankName = $loan->memberBankAccount->bank_name ?? 'Bank';
+      $accountNumber = $loan->memberBankAccount->account_number ?? '';
+
+      Notification::make()
+        ->title('Pinjaman Dicairkan')
+        ->icon('heroicon-o-banknotes')
+        ->success()
+        ->body("Pinjaman {$loanType->name} sebesar Rp {$amount} telah dicairkan ke {$bankName} {$accountNumber}")
+        ->sendToDatabase($member->user, isEventDispatched: true);
+
+      Log::info("Loan disbursed notification sent to member {$member->member_number}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send loan disbursed notification: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Notify member when loan is cancelled
+   */
+  public static function notifyMemberLoanCancelled($loan): void
+  {
+    try {
+      $member = $loan->member;
+      $loanType = $loan->loanType;
+      $amount = number_format($loan->amount, 0, ',', '.');
+
+      Notification::make()
+        ->title('Pinjaman Dibatalkan')
+        ->icon('heroicon-o-x-mark')
+        ->warning()
+        ->body("Pengajuan pinjaman {$loanType->name} sebesar Rp {$amount} dengan nomor {$loan->loan_number} telah dibatalkan")
+        ->sendToDatabase($member->user, isEventDispatched: true);
+
+      Log::info("Loan cancelled notification sent to member {$member->member_number}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send loan cancelled notification: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Notify member when loan is completed
+   */
+  public static function notifyMemberLoanCompleted($loan): void
+  {
+    try {
+      $member = $loan->member;
+      $loanType = $loan->loanType;
+      $amount = number_format($loan->amount, 0, ',', '.');
+
+      Notification::make()
+        ->title('Pinjaman Lunas')
+        ->icon('heroicon-o-check-badge')
+        ->success()
+        ->body("Pinjaman {$loanType->name} sebesar Rp {$amount} dengan nomor {$loan->loan_number} telah lunas")
+        ->sendToDatabase($member->user, isEventDispatched: true);
+
+      Log::info("Loan completed notification sent to member {$member->member_number}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send loan completed notification: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Notify member when loan is defaulted
+   */
+  public static function notifyMemberLoanDefaulted($loan): void
+  {
+    try {
+      $member = $loan->member;
+      $loanType = $loan->loanType;
+      $amount = number_format($loan->amount, 0, ',', '.');
+
+      Notification::make()
+        ->title('Pinjaman Macet')
+        ->icon('heroicon-o-exclamation-triangle')
+        ->danger()
+        ->body("Pinjaman {$loanType->name} sebesar Rp {$amount} dengan nomor {$loan->loan_number} telah dinyatakan macet")
+        ->sendToDatabase($member->user, isEventDispatched: true);
+
+      Log::info("Loan defaulted notification sent to member {$member->member_number}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send loan defaulted notification: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Notify member when loan payment is confirmed
+   */
+  public static function notifyMemberLoanPaymentConfirmed($loan, $payment): void
+  {
+    try {
+      $member = $loan->member;
+      $loanType = $loan->loanType;
+      $schedule = $payment->loanSchedule;
+
+      $amount = number_format($payment->amount, 0, ',', '.');
+      $referenceNumber = $payment->reference_number;
+      $installmentNumber = $schedule->installment_number;
+
+      Notification::make()
+        ->title('Pembayaran Angsuran Dikonfirmasi')
+        ->icon('heroicon-o-check-circle')
+        ->success()
+        ->body("Pembayaran angsuran ke-{$installmentNumber} pinjaman {$loanType->name} sebesar Rp {$amount} dengan nomor referensi {$referenceNumber} telah dikonfirmasi")
+        ->sendToDatabase($member->user, isEventDispatched: true);
+
+      Log::info("Loan payment confirmed notification sent to member {$member->member_number}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send loan payment confirmed notification: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Notify member when loan payment is rejected
+   */
+  public static function notifyMemberLoanPaymentRejected($loan, $payment, $rejectionNotes): void
+  {
+    try {
+      $member = $loan->member;
+      $loanType = $loan->loanType;
+      $schedule = $payment->loanSchedule;
+
+      $amount = number_format($payment->amount, 0, ',', '.');
+      $referenceNumber = $payment->reference_number;
+      $installmentNumber = $schedule->installment_number;
+
+      Notification::make()
+        ->title('Pembayaran Angsuran Ditolak')
+        ->icon('heroicon-o-x-circle')
+        ->danger()
+        ->body("Pembayaran angsuran ke-{$installmentNumber} pinjaman {$loanType->name} sebesar Rp {$amount} dengan nomor referensi {$referenceNumber} telah ditolak. Alasan: {$rejectionNotes}")
+        ->sendToDatabase($member->user, isEventDispatched: true);
+
+      Log::info("Loan payment rejected notification sent to member {$member->member_number}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send loan payment rejected notification: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Notify admins when new loan payment is created
+   */
+  public static function notifyAdminsNewLoanPayment($payment): void
+  {
+    try {
+      $loan = $payment->loan;
+      $member = $loan->member;
+      $loanType = $loan->loanType;
+      $schedule = $payment->loanSchedule;
+
+      $amount = number_format($payment->amount, 0, ',', '.');
+      $referenceNumber = $payment->reference_number;
+      $installmentNumber = $schedule->installment_number;
+
+      // Get admin users
+      $admins = \App\Models\User::whereHas('roles', function ($q) {
+        $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
+      })->get();
+
+      foreach ($admins as $admin) {
+        Notification::make()
+          ->title('Pembayaran Angsuran Baru')
+          ->icon('heroicon-o-banknotes')
+          ->info()
+          ->body("{$member->full_name} ({$member->member_number}) melakukan pembayaran angsuran ke-{$installmentNumber} pinjaman {$loanType->name} sebesar Rp {$amount} dengan nomor referensi {$referenceNumber}")
+          ->actions([
+            Action::make('view')
+              ->label('Lihat Pembayaran')
+              ->icon('heroicon-o-eye')
+              ->color('info')
+              ->url(route('filament.admin.resources.loan-payments.view', ['record' => $payment->id, 'tenant' => $loan->member->cooperative->slug]))
+              ->button()
+              ->markAsRead()
+          ])
+          ->sendToDatabase($admin, isEventDispatched: true);
+      }
+
+      Log::info("New loan payment notification sent to {$admins->count()} admins");
+    } catch (\Exception $e) {
+      Log::error("Failed to send new loan payment notification: " . $e->getMessage());
     }
   }
 }

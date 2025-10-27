@@ -3,6 +3,7 @@
 namespace App\Observers;
 
 use App\Models\Loan;
+use App\Services\NotificationService;
 
 class LoanObserver
 {
@@ -11,7 +12,8 @@ class LoanObserver
    */
   public function created(Loan $loan): void
   {
-    // Schedule akan di-generate ketika status berubah menjadi active
+    // Notify admins about new loan application
+    NotificationService::notifyAdminsNewLoanApplication($loan);
   }
 
   /**
@@ -19,9 +21,33 @@ class LoanObserver
    */
   public function updated(Loan $loan): void
   {
-    // Generate schedule ketika status berubah menjadi 'active' dan belum ada schedule
-    if ($loan->status === 'active' && !$loan->hasSchedules()) {
-      $loan->generateSchedules();
+    // Check if status changed
+    if ($loan->isDirty('status')) {
+      $oldStatus = $loan->getOriginal('status');
+      $newStatus = $loan->status;
+
+      switch ($newStatus) {
+        case 'approved':
+          NotificationService::notifyMemberLoanApproved($loan);
+          break;
+        case 'rejected':
+          NotificationService::notifyMemberLoanRejected($loan);
+          break;
+        case 'active':
+          // Generate loan schedules when loan is disbursed
+          $loan->generateSchedules();
+          NotificationService::notifyMemberLoanDisbursed($loan);
+          break;
+        case 'cancelled':
+          NotificationService::notifyMemberLoanCancelled($loan);
+          break;
+        case 'completed':
+          NotificationService::notifyMemberLoanCompleted($loan);
+          break;
+        case 'defaulted':
+          NotificationService::notifyMemberLoanDefaulted($loan);
+          break;
+      }
     }
   }
 
@@ -30,8 +56,7 @@ class LoanObserver
    */
   public function deleted(Loan $loan): void
   {
-    // Hapus semua schedule terkait
-    $loan->loanSchedules()->delete();
+    // Handle loan deletion if needed
   }
 
   /**
@@ -39,7 +64,7 @@ class LoanObserver
    */
   public function restored(Loan $loan): void
   {
-    // Restore schedule jika diperlukan
+    // Handle loan restoration if needed
   }
 
   /**
@@ -47,7 +72,6 @@ class LoanObserver
    */
   public function forceDeleted(Loan $loan): void
   {
-    // Force delete schedule jika diperlukan
-    $loan->loanSchedules()->forceDelete();
+    // Handle force deletion if needed
   }
 }

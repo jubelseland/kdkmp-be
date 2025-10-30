@@ -28,7 +28,7 @@ class SavingReport extends Page implements HasTable, HasActions
 
   protected static ?string $navigationLabel = 'Laporan Simpanan';
 
-  protected static ?int $navigationSort = 1;
+  protected static ?int $navigationSort = 9;
 
   public static function getNavigationIcon(): ?string
   {
@@ -37,7 +37,7 @@ class SavingReport extends Page implements HasTable, HasActions
 
   public static function getNavigationGroup(): ?string
   {
-    return 'Laporan';
+    return 'Simpanan';
   }
 
   protected function getHeaderWidgets(): array

@@ -55,9 +55,9 @@ class AdminPanelProvider extends PanelProvider
                     ->label('Pinjaman'),
                 NavigationGroup::make()
                     ->label('Marketplace'),
-                NavigationGroup::make()
-                    ->label('Laporan')
-                    ->icon('heroicon-o-chart-bar'),
+                // NavigationGroup::make()
+                //     ->label('Laporan')
+                //     ->icon('heroicon-o-chart-bar'),
                 NavigationGroup::make()
                     ->label('Data Wilayah')
                     ->icon('heroicon-o-map'),

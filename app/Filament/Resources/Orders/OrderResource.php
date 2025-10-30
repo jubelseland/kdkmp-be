@@ -28,9 +28,9 @@ class OrderResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'order_number';
 
-    protected static ?string $pluralModelLabel = 'pesanan';
+    protected static ?string $pluralModelLabel = 'Laporan Pesanan';
 
-    protected static ?string $navigationLabel = 'Pesanan';
+    protected static ?string $navigationLabel = 'Laporan Pesanan';
 
     protected static string | UnitEnum | null $navigationGroup = 'Marketplace';
 

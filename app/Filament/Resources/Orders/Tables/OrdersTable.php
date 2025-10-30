@@ -3,12 +3,14 @@
 namespace App\Filament\Resources\Orders\Tables;
 
 use App\Filament\Resources\Orders\Actions\UpdateOrderStatusAction;
+use App\Filament\Exports\OrderExporter;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
+use Filament\Actions\ExportAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
@@ -124,6 +126,9 @@ class OrdersTable
                     ]),
 
                 TrashedFilter::make(),
+            ])
+            ->headerActions([
+                ExportAction::make()->exporter(OrderExporter::class)->label('Export Excel')->icon('heroicon-m-arrow-up-tray'),
             ])
             ->recordActions([
                 ViewAction::make(),

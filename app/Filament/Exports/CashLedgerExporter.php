@@ -20,6 +20,9 @@ class CashLedgerExporter extends Exporter
                 ->label('Tanggal Transaksi')
                 ->formatStateUsing(fn($state) => $state ? \Carbon\Carbon::parse($state)->format('d/m/Y H:i') : ''),
 
+            ExportColumn::make('reference_number')
+                ->label('No. Referensi'),
+
             ExportColumn::make('reference_type')
                 ->label('Sumber')
                 ->formatStateUsing(fn($state) => match ($state) {
@@ -31,8 +34,8 @@ class CashLedgerExporter extends Exporter
                     default => ucfirst(str_replace('_', ' ', $state)),
                 }),
 
-            ExportColumn::make('reference_number')
-                ->label('No. Referensi'),
+            ExportColumn::make('description')
+                ->label('Keterangan'),
 
             ExportColumn::make('inflow')
                 ->label('Debit (Masuk)')
@@ -63,9 +66,6 @@ class CashLedgerExporter extends Exporter
 
                     return 'Rp ' . number_format((float) $balance, 0, ',', '.');
                 }),
-
-            ExportColumn::make('description')
-                ->label('Keterangan'),
 
             ExportColumn::make('status')
                 ->label('Status')

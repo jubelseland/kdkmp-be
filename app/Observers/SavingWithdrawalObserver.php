@@ -4,6 +4,7 @@ namespace App\Observers;
 
 use App\Models\SavingWithdrawal;
 use App\Services\NotificationService;
+use App\Services\CashLedgerService;
 
 class SavingWithdrawalObserver
 {
@@ -47,12 +48,21 @@ class SavingWithdrawalObserver
           if ($oldStatus === 'approved') {
             NotificationService::notifyMemberWithdrawalDisbursed($withdrawal->member, $withdrawal);
           }
+          // Post to cash ledger when funds are disbursed (cash out)
+          CashLedgerService::post('saving_withdrawal', $withdrawal);
           break;
 
         case 'cancelled':
           if ($oldStatus === 'requested') {
             NotificationService::notifyMemberWithdrawalCancelled($withdrawal->member, $withdrawal);
           }
+          // Ensure any existing ledger entry is reversed
+          CashLedgerService::reverse('saving_withdrawal', $withdrawal);
+          break;
+
+        case 'rejected':
+          // Rejection should also reverse any previous posting (safety)
+          CashLedgerService::reverse('saving_withdrawal', $withdrawal);
           break;
       }
     }

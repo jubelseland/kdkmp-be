@@ -5,6 +5,7 @@ namespace App\Observers;
 use App\Models\SavingTransaction;
 use App\Models\SavingObligation;
 use App\Services\NotificationService;
+use App\Services\CashLedgerService;
 
 class SavingTransactionObserver
 {
@@ -31,6 +32,12 @@ class SavingTransactionObserver
                 SavingObligation::find($savingTransaction->saving_obligation_id) : null;
 
             NotificationService::notifyMemberPaymentSuccess($member, $savingTransaction, $obligation);
+
+            // Post to cash ledger only for deposit-like transactions (pokok/wajib/sukarela)
+            $type = strtolower((string) $savingTransaction->transaction_type);
+            if (in_array($type, ['pokok', 'wajib', 'sukarela'], true)) {
+                CashLedgerService::post('saving_transaction', $savingTransaction);
+            }
         }
     }
 
@@ -51,10 +58,22 @@ class SavingTransactionObserver
                 $obligation = $savingTransaction->saving_obligation_id ?
                     SavingObligation::find($savingTransaction->saving_obligation_id) : null;
                 NotificationService::notifyMemberPaymentSuccess($member, $savingTransaction, $obligation);
+
+                // Post to cash ledger only for deposit-like transactions (pokok/wajib/sukarela)
+                $type = strtolower((string) $savingTransaction->transaction_type);
+                if (in_array($type, ['pokok', 'wajib', 'sukarela'], true)) {
+                    CashLedgerService::post('saving_transaction', $savingTransaction);
+                }
             } elseif ($savingTransaction->confirmation_status === 'rejected') {
                 // Notify member about transaction rejection
                 $reason = $savingTransaction->rejection_reason ?? null;
                 NotificationService::notifyMemberTransactionRejected($member, $savingTransaction, $reason);
+
+                // Reverse ledger if previously posted
+                CashLedgerService::reverse('saving_transaction', $savingTransaction);
+            } else {
+                // Any non-confirmed state should ensure ledger is reversed
+                CashLedgerService::reverse('saving_transaction', $savingTransaction);
             }
         }
     }

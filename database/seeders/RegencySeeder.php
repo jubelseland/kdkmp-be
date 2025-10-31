@@ -22,10 +22,10 @@ class RegencySeeder extends Seeder
     }
 
     $regencies = [
-      ['code' => '3601', 'name' => 'Pandeglang'],
-      ['code' => '3602', 'name' => 'Lebak'],
-      ['code' => '3603', 'name' => 'Tangerang'],
-      ['code' => '3604', 'name' => 'Serang'],
+      ['code' => '3601', 'name' => 'Kab. Pandeglang'],
+      ['code' => '3602', 'name' => 'Kab. Lebak'],
+      ['code' => '3603', 'name' => 'Kab. Tangerang'],
+      ['code' => '3604', 'name' => 'Kab. Serang'],
       ['code' => '3671', 'name' => 'Kota Tangerang'],
       ['code' => '3672', 'name' => 'Kota Cilegon'],
       ['code' => '3673', 'name' => 'Kota Serang'],

@@ -35,18 +35,6 @@ class CooperativeSeeder extends Seeder
         'logo' => null,
         'status' => 'active',
       ],
-      [
-        'village_id' => $kosambi->id,
-        'legal_number' => 'AHU-0030970.AH.01.29.TAHUN 2025',
-        'name' => 'KDMP MEKAR KONDANG',
-        'slug' => 'kdmp-mekar-kondang',
-        'address' => 'Jalan Lingkar Sdn Tuis I, Mekar Kondang, Sukadiri, Kab. Tangerang, Banten, 15530',
-        'phone' => '081234567890',
-        'email' => 'info@kdmpmekarkondang.co.id',
-        'established_date' => '2025-10-10',
-        'logo' => null,
-        'status' => 'active',
-      ],
     ];
 
     foreach ($cooperatives as $cooperative) {

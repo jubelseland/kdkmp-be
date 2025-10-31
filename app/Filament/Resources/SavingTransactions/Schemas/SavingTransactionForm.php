@@ -64,7 +64,6 @@ class SavingTransactionForm
                                 ->label('Rekening Simpanan')
                                 ->options(function () {
                                     return SavingAccount::with(['member', 'savingType'])
-                                        ->where('cooperative_id', Auth::user()->cooperative_id)
                                         ->get()
                                         ->mapWithKeys(function ($account) {
                                             return [

@@ -85,6 +85,24 @@ Endpoint untuk pembayaran angsuran pinjaman:
 -   Detail pembayaran angsuran
 -   Buat pembayaran angsuran
 
+### 🏪 [Marketplace Store API](./marketplace-stores.md)
+
+Endpoint untuk mengelola toko dalam marketplace:
+
+-   Daftar toko dengan filter
+-   Detail toko
+-   Produk berdasarkan toko
+-   Jenis toko yang tersedia
+
+### 🛍️ [Marketplace Product API](./marketplace-products.md)
+
+Endpoint untuk mengelola produk dalam marketplace:
+
+-   Daftar produk dengan filter & sorting
+-   Detail produk (by ID atau slug)
+-   Filter by store, category, type, price range
+-   Search produk
+
 ### 📱 [Postman Setup](./postman-setup.md)
 
 Panduan setup Postman untuk testing:

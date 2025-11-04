@@ -11,6 +11,8 @@ use App\Http\Controllers\Api\MemberBankAccountController;
 use App\Http\Controllers\Api\LoanTypeController;
 use App\Http\Controllers\Api\LoanController;
 use App\Http\Controllers\Api\LoanScheduleController;
+use App\Http\Controllers\Api\StoreController;
+use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\LoanPaymentController;
 
 /*
@@ -121,6 +123,20 @@ Route::prefix('loans')->middleware('auth:sanctum')->group(function () {
   Route::get('/{loan_id}/payments', [LoanPaymentController::class, 'index']);
   Route::get('/{loan_id}/payments/{payment_id}', [LoanPaymentController::class, 'show']);
   Route::post('/{loan_id}/payments', [LoanPaymentController::class, 'store']);
+});
+
+// Store endpoints (All users)
+Route::prefix('stores')->middleware('auth:sanctum')->group(function () {
+  Route::get('/', [StoreController::class, 'index']);
+  Route::get('/types', [StoreController::class, 'types']);
+  Route::get('/{id}', [StoreController::class, 'show']);
+  Route::get('/{id}/products', [StoreController::class, 'products']);
+});
+
+// Product endpoints (All users)
+Route::prefix('products')->middleware('auth:sanctum')->group(function () {
+  Route::get('/', [ProductController::class, 'index']);
+  Route::get('/{id}', [ProductController::class, 'show']);
 });
 
 // Notification endpoints (All users)

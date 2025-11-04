@@ -55,13 +55,14 @@ class DistrictSeeder extends Seeder
     ];
 
     foreach ($districts as $district) {
-      District::updateOrCreate(
-        [
-          'code' => $district['code'],
-          'regency_id' => $tangerang->id,
-        ],
-        ['name' => $district['name']]
+      // Gunakan firstOrNew untuk menghindari duplicate key error
+      $districtModel = District::firstOrNew(
+        ['code' => $district['code']]
       );
+
+      $districtModel->name = $district['name'];
+      $districtModel->regency_id = $tangerang->id;
+      $districtModel->save();
     }
 
     $this->command->info("✅ District seeder selesai! Total: " . count($districts) . " kecamatan.");

@@ -33,11 +33,15 @@ class RegencySeeder extends Seeder
     ];
 
     foreach ($regencies as $regency) {
-      Regency::create([
-        'code' => $regency['code'],
-        'name' => $regency['name'],
-        'province_id' => $banten->id,
-      ]);
+      Regency::updateOrCreate(
+        [
+          'code' => $regency['code'],
+          'province_id' => $banten->id,
+        ],
+        ['name' => $regency['name']]
+      );
     }
+
+    $this->command->info("✅ Regency seeder selesai! Total: " . count($regencies) . " kabupaten/kota.");
   }
 }

@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\LoanScheduleController;
 use App\Http\Controllers\Api\StoreController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ProductCategoryController;
+use App\Http\Controllers\Api\CartController;
 use App\Http\Controllers\Api\LoanPaymentController;
 
 /*
@@ -143,6 +144,14 @@ Route::prefix('products')->middleware('auth:sanctum')->group(function () {
 Route::prefix('categories')->middleware('auth:sanctum')->group(function () {
   Route::get('/', [ProductCategoryController::class, 'index']);
   Route::get('/{id}', [ProductCategoryController::class, 'show']);
+});
+
+// Cart endpoints (All users)
+Route::prefix('cart')->middleware('auth:sanctum')->group(function () {
+  Route::get('/', [CartController::class, 'index']);
+  Route::post('/', [CartController::class, 'store']);
+  Route::put('/{id}', [CartController::class, 'update']);
+  Route::delete('/{id}', [CartController::class, 'destroy']);
 });
 
 // Notification endpoints (All users)

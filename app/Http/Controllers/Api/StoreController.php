@@ -182,11 +182,10 @@ class StoreController extends Controller
 
       $perPage = $request->get('per_page', 15);
       $isFeatured = $request->get('is_featured');
-      $isActive = $request->get('is_active', true);
       $inStock = $request->get('in_stock', true);
 
       $query = Product::where('store_id', $id)
-        ->where('is_active', $isActive)
+        ->where('is_active', true)
         ->with(['categories']);
 
       // Filter by featured
@@ -259,69 +258,5 @@ class StoreController extends Controller
         'error' => $e->getMessage(),
       ], 500);
     }
-  }
-
-  /**
-   * Get available store types
-   * 
-   * @return JsonResponse
-   */
-  public function types(): JsonResponse
-  {
-    try {
-      $user = Auth::user();
-      $member = $user->member;
-
-      if (!$member) {
-        return response()->json([
-          'success' => false,
-          'message' => 'Data anggota tidak ditemukan',
-        ], 404);
-      }
-
-      // Get available store types from database
-      $storeTypes = Store::where('cooperative_id', $member->cooperative_id)
-        ->where('is_active', true)
-        ->distinct()
-        ->pluck('store_type')
-        ->map(function ($type) {
-          return [
-            'value' => $type,
-            'label' => $this->getStoreTypeLabel($type),
-          ];
-        })
-        ->values();
-
-      return response()->json([
-        'success' => true,
-        'message' => 'Jenis toko berhasil diambil',
-        'data' => [
-          'store_types' => $storeTypes,
-        ],
-      ], 200);
-    } catch (\Exception $e) {
-      return response()->json([
-        'success' => false,
-        'message' => 'Gagal mengambil jenis toko',
-        'error' => $e->getMessage(),
-      ], 500);
-    }
-  }
-
-  /**
-   * Get store type label in Indonesian
-   * 
-   * @param string $type
-   * @return string
-   */
-  private function getStoreTypeLabel(string $type): string
-  {
-    $labels = [
-      'grocery' => 'Toko Sembako',
-      'pharmacy' => 'Apotek',
-      'general' => 'Toko Umum',
-    ];
-
-    return $labels[$type] ?? ucfirst($type);
   }
 }

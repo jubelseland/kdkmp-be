@@ -85,23 +85,29 @@ Endpoint untuk pembayaran angsuran pinjaman:
 -   Detail pembayaran angsuran
 -   Buat pembayaran angsuran
 
-### 🏪 [Marketplace Store API](./marketplace-stores.md)
+### 🛒 [Marketplace API](./marketplace.md)
 
-Endpoint untuk mengelola toko dalam marketplace:
+API endpoints lengkap untuk marketplace cooperative yang menggabungkan fitur sembako (grocery) dan apotek (pharmacy):
+
+**Store Management:**
 
 -   Daftar toko dengan filter
 -   Detail toko
 -   Produk berdasarkan toko
--   Jenis toko yang tersedia
 
-### 🛍️ [Marketplace Product API](./marketplace-products.md)
-
-Endpoint untuk mengelola produk dalam marketplace:
+**Product Management:**
 
 -   Daftar produk dengan filter & sorting
 -   Detail produk (by ID atau slug)
 -   Filter by store, category, type, price range
 -   Search produk
+
+**Category Management:**
+
+-   Daftar kategori dengan filter type & parent/children
+-   Detail kategori (by ID atau slug)
+-   Support hierarchical categories (parent-child)
+-   Filter by grocery, pharmacy, general
 
 ### 📱 [Postman Setup](./postman-setup.md)
 

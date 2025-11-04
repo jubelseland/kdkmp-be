@@ -55,14 +55,52 @@ class DistrictSeeder extends Seeder
     ];
 
     foreach ($districts as $district) {
-      // Gunakan firstOrNew untuk menghindari duplicate key error
-      $districtModel = District::firstOrNew(
-        ['code' => $district['code']]
-      );
+      try {
+        // Cek termasuk soft deleted records
+        $districtModel = District::withTrashed()
+          ->where('code', $district['code'])
+          ->first();
 
-      $districtModel->name = $district['name'];
-      $districtModel->regency_id = $tangerang->id;
-      $districtModel->save();
+        if ($districtModel) {
+          // Update jika sudah ada (restore jika soft deleted)
+          if ($districtModel->trashed()) {
+            $districtModel->restore();
+          }
+          $districtModel->update([
+            'name' => $district['name'],
+            'regency_id' => $tangerang->id,
+          ]);
+        } else {
+          // Create jika belum ada
+          District::create([
+            'code' => $district['code'],
+            'name' => $district['name'],
+            'regency_id' => $tangerang->id,
+          ]);
+        }
+      } catch (\Illuminate\Database\QueryException $e) {
+        // Handle duplicate entry error (code 23000)
+        if ($e->getCode() == 23000 && str_contains($e->getMessage(), 'Duplicate entry')) {
+          // Record sudah ada, update saja
+          $existing = District::withTrashed()
+            ->where('code', $district['code'])
+            ->first();
+
+          if ($existing) {
+            if ($existing->trashed()) {
+              $existing->restore();
+            }
+            $existing->update([
+              'name' => $district['name'],
+              'regency_id' => $tangerang->id,
+            ]);
+            $this->command->info("Updated district: {$district['code']} - {$district['name']}");
+          }
+        } else {
+          // Re-throw jika bukan duplicate error
+          throw $e;
+        }
+      }
     }
 
     $this->command->info("✅ District seeder selesai! Total: " . count($districts) . " kecamatan.");

@@ -73,6 +73,13 @@ class LoanController extends Controller
           'approval_date' => $loan->approval_date,
           'disbursement_date' => $loan->disbursement_date,
           'notes' => $loan->notes,
+          'collateral_file' => $loan->collateral_file ? array_map(function ($file) {
+            return [
+              'filename' => basename($file),
+              'url' => Storage::url($file),
+              'path' => $file,
+            ];
+          }, $loan->collateral_file) : null,
         ];
       });
 
@@ -156,6 +163,13 @@ class LoanController extends Controller
         'approval_date' => $loan->approval_date,
         'disbursement_date' => $loan->disbursement_date,
         'notes' => $loan->notes,
+        'collateral_file' => $loan->collateral_file ? array_map(function ($file) {
+          return [
+            'filename' => basename($file),
+            'url' => Storage::url($file),
+            'path' => $file,
+          ];
+        }, $loan->collateral_file) : null,
         'loan_schedules' => $loan->loanSchedules->map(function ($schedule) {
           return [
             'id' => $schedule->id,

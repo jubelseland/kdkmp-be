@@ -109,6 +109,13 @@ API endpoints lengkap untuk marketplace cooperative yang menggabungkan fitur sem
 -   Support hierarchical categories (parent-child)
 -   Filter by grocery, pharmacy, general
 
+**Cart Management:**
+
+-   Get cart items (grouped by store)
+-   Add item to cart
+-   Update cart item quantity
+-   Remove item from cart
+
 ### 📱 [Postman Setup](./postman-setup.md)
 
 Panduan setup Postman untuk testing:

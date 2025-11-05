@@ -71,6 +71,10 @@ php artisan serve
 php artisan test
 ```
 
+### Code Structure
+
+Project ini menggunakan **domain-based folder structure**. Lihat [Code Structure Documentation](./CODE_STRUCTURE.md) untuk detail lengkap tentang organisasi kode.
+
 ## 📞 Support
 
 Untuk pertanyaan atau bantuan, silakan hubungi tim development.

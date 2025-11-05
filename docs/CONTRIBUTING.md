@@ -98,6 +98,79 @@ docs/
     └── error-handling.md   # Error handling guide
 ```
 
+### Code Structure (Updated November 2025)
+
+**API Controllers** - Organized by domain:
+```
+app/Http/Controllers/Api/
+├── Auth/                    # Authentication & User Management
+│   └── AuthController.php
+├── Loan/                    # Pinjaman (Loans)
+│   ├── LoanController.php
+│   ├── LoanPaymentController.php
+│   ├── LoanScheduleController.php
+│   └── LoanTypeController.php
+├── Order/                   # Belanja/Transaksi (Shopping/Transactions)
+│   ├── CartController.php
+│   └── OrderController.php
+├── Saving/                  # Simpanan (Savings)
+│   ├── SavingController.php
+│   └── SavingWithdrawalController.php
+├── Store/                   # Toko & Produk (Store & Products)
+│   ├── StoreController.php
+│   ├── ProductController.php
+│   └── ProductCategoryController.php
+└── Member/                  # Data Anggota (Member Data)
+    ├── MemberBankAccountController.php
+    ├── NotificationController.php
+    └── PaymentMethodController.php
+```
+
+**API Resources** - Organized by domain:
+```
+app/Http/Resources/
+├── Auth/
+│   ├── UserResource.php
+│   └── MemberResource.php
+├── Loan/
+│   ├── LoanResource.php
+│   ├── LoanPaymentResource.php
+│   ├── LoanScheduleResource.php
+│   └── LoanTypeResource.php
+├── Order/
+│   ├── OrderResource.php
+│   └── OrderDetailResource.php
+├── Saving/
+│   ├── SavingAccountResource.php
+│   └── SavingTransactionResource.php
+├── Store/
+│   ├── StoreResource.php
+│   ├── ProductResource.php
+│   └── ProductCategoryResource.php
+└── Member/
+    └── NotificationResource.php
+```
+
+**Form Requests** - Organized by domain:
+```
+app/Http/Requests/
+├── Auth/
+│   ├── CompleteMemberDataRequest.php
+│   ├── LoginRequest.php
+│   └── RegisterRequest.php
+├── Loan/
+│   ├── PayLoanRequest.php
+│   ├── StoreLoanRequest.php
+│   └── UpdateLoanRequest.php
+├── Order/
+│   ├── CancelOrderRequest.php
+│   └── CheckoutRequest.php
+└── Saving/
+    ├── DepositRequest.php
+    ├── PayObligationRequest.php
+    └── WithdrawalRequest.php
+```
+
 ### Writing Guidelines
 
 #### 1. Language

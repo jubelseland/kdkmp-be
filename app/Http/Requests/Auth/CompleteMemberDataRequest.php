@@ -1,0 +1,75 @@
+<?php
+
+namespace App\Http\Requests\Auth;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class CompleteMemberDataRequest extends FormRequest
+{
+  /**
+   * Determine if the user is authorized to make this request.
+   */
+  public function authorize(): bool
+  {
+    return true;
+  }
+
+  /**
+   * Get the validation rules that apply to the request.
+   *
+   * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+   */
+  public function rules(): array
+  {
+    return [
+      'nik' => ['required', 'string', 'unique:members,nik'],
+      'full_name' => ['required', 'string', 'max:255'],
+      'birth_place' => ['nullable', 'string', 'max:255'],
+      'birth_date' => ['nullable', 'date'],
+      'gender' => ['required', 'in:male,female'],
+      'address' => ['required', 'string'],
+      'phone' => ['required', 'string'],
+      'occupation' => ['nullable', 'string', 'max:255'],
+      'education' => ['nullable', 'string', 'max:255'],
+      'monthly_income' => ['nullable', 'numeric', 'min:0'],
+      'emergency_contact_name' => ['nullable', 'string', 'max:255'],
+      'emergency_contact_phone' => ['nullable', 'string', 'max:255'],
+      'profile_photo' => ['nullable', 'image', 'mimes:jpeg,png,jpg', 'max:5120'],
+      'ktp_photo' => ['required', 'image', 'mimes:jpeg,png,jpg', 'max:5120'],
+      'selfie_photo' => ['required', 'image', 'mimes:jpeg,png,jpg', 'max:5120'],
+    ];
+  }
+
+  /**
+   * Get custom messages for validator errors.
+   *
+   * @return array<string, string>
+   */
+  public function messages(): array
+  {
+    return [
+      'nik.required' => 'NIK wajib diisi',
+      'nik.unique' => 'NIK sudah terdaftar',
+      'full_name.required' => 'Nama lengkap wajib diisi',
+      'full_name.max' => 'Nama lengkap maksimal 255 karakter',
+      'gender.required' => 'Jenis kelamin wajib dipilih',
+      'gender.in' => 'Jenis kelamin tidak valid',
+      'address.required' => 'Alamat wajib diisi',
+      'phone.required' => 'Nomor telepon wajib diisi',
+      'monthly_income.numeric' => 'Pendapatan bulanan harus berupa angka',
+      'monthly_income.min' => 'Pendapatan bulanan tidak boleh negatif',
+      'profile_photo.image' => 'Foto profil harus berupa gambar',
+      'profile_photo.mimes' => 'Foto profil harus berformat jpeg, png, atau jpg',
+      'profile_photo.max' => 'Foto profil maksimal 5MB',
+      'ktp_photo.required' => 'Foto KTP wajib diunggah',
+      'ktp_photo.image' => 'Foto KTP harus berupa gambar',
+      'ktp_photo.mimes' => 'Foto KTP harus berformat jpeg, png, atau jpg',
+      'ktp_photo.max' => 'Foto KTP maksimal 5MB',
+      'selfie_photo.required' => 'Foto selfie wajib diunggah',
+      'selfie_photo.image' => 'Foto selfie harus berupa gambar',
+      'selfie_photo.mimes' => 'Foto selfie harus berformat jpeg, png, atau jpg',
+      'selfie_photo.max' => 'Foto selfie maksimal 5MB',
+    ];
+  }
+}
+

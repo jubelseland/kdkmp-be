@@ -5,6 +5,44 @@ Semua perubahan penting pada dokumentasi API akan didokumentasikan di file ini.
 Format berdasarkan [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2025-11-05
+
+### Changed
+
+-   **BREAKING:** Reorganized folder structure from flat to domain-based organization
+-   Controllers moved to domain folders: `app/Http/Controllers/Api/{Domain}/`
+-   Resources moved to domain folders: `app/Http/Resources/{Domain}/`
+-   Updated all namespaces and import statements
+-   Updated routes file with organized imports by domain
+
+### Added
+
+-   New documentation: `CODE_STRUCTURE.md` - Complete guide to folder organization
+-   Domain-based folder structure for better code organization
+-   6 business domains: Auth, Loan, Order, Saving, Store, Member
+-   Updated `CONTRIBUTING.md` with new code structure information
+
+### Migration Guide
+
+**Before:**
+```php
+use App\Http\Controllers\Api\LoanController;
+use App\Http\Resources\LoanResource;
+```
+
+**After:**
+```php
+use App\Http\Controllers\Api\Loan\LoanController;
+use App\Http\Resources\Loan\LoanResource;
+```
+
+**Steps:**
+1. Update all imports in your code
+2. Run `php artisan optimize:clear` to clear cache
+3. Test all endpoints
+
+---
+
 ## [1.0.0] - 2024-10-24
 
 ### Added
@@ -51,9 +89,10 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## 📋 Version History
 
-| Version | Date       | Description                                                  |
-| ------- | ---------- | ------------------------------------------------------------ |
-| 1.0.0   | 2024-10-24 | Initial release dengan Authentication dan Savings API Fase 1 |
+| Version | Date       | Description                                                                |
+| ------- | ---------- | -------------------------------------------------------------------------- |
+| 2.0.0   | 2025-01-27 | Major refactoring: Domain-based folder structure & code organization       |
+| 1.0.0   | 2024-10-24 | Initial release dengan Authentication dan Savings API Fase 1               |
 
 ---
 

@@ -4,6 +4,7 @@ namespace App\Observers;
 
 use App\Models\Loan;
 use App\Services\NotificationService;
+use App\Services\CashLedgerService;
 
 class LoanObserver
 {
@@ -37,6 +38,8 @@ class LoanObserver
           // Generate loan schedules when loan is disbursed
           $loan->generateSchedules();
           NotificationService::notifyMemberLoanDisbursed($loan);
+          // Post to cash ledger when loan is disbursed
+          CashLedgerService::post('loan', $loan);
           break;
         case 'cancelled':
           NotificationService::notifyMemberLoanCancelled($loan);
@@ -56,7 +59,10 @@ class LoanObserver
    */
   public function deleted(Loan $loan): void
   {
-    // Handle loan deletion if needed
+    // Reverse ledger entry if loan was disbursed
+    if ($loan->status === 'active' && $loan->disbursement_date !== null) {
+      CashLedgerService::reverse('loan', $loan);
+    }
   }
 
   /**

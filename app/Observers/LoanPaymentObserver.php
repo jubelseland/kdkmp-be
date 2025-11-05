@@ -4,6 +4,7 @@ namespace App\Observers;
 
 use App\Models\LoanPayment;
 use App\Services\NotificationService;
+use App\Services\CashLedgerService;
 
 class LoanPaymentObserver
 {
@@ -14,6 +15,11 @@ class LoanPaymentObserver
   {
     // Notify admins about new loan payment
     NotificationService::notifyAdminsNewLoanPayment($loanPayment);
+
+    // Post to cash ledger if payment is immediately confirmed
+    if ($loanPayment->status === 'confirmed') {
+      CashLedgerService::post('loan_payment', $loanPayment);
+    }
   }
 
   /**
@@ -29,9 +35,21 @@ class LoanPaymentObserver
       switch ($newStatus) {
         case 'confirmed':
           // Payment was approved - notification already sent in ApprovePaymentAction
+          // Post to cash ledger when payment is confirmed
+          CashLedgerService::post('loan_payment', $loanPayment);
           break;
         case 'rejected':
           // Payment was rejected - notification already sent in RejectPaymentAction
+          // Reverse ledger if payment was previously confirmed
+          if ($oldStatus === 'confirmed') {
+            CashLedgerService::reverse('loan_payment', $loanPayment);
+          }
+          break;
+        default:
+          // For any other status change from confirmed, reverse the ledger
+          if ($oldStatus === 'confirmed') {
+            CashLedgerService::reverse('loan_payment', $loanPayment);
+          }
           break;
       }
     }
@@ -42,7 +60,10 @@ class LoanPaymentObserver
    */
   public function deleted(LoanPayment $loanPayment): void
   {
-    // Handle payment deletion if needed
+    // Reverse ledger entry if payment was confirmed
+    if ($loanPayment->status === 'confirmed') {
+      CashLedgerService::reverse('loan_payment', $loanPayment);
+    }
   }
 
   /**

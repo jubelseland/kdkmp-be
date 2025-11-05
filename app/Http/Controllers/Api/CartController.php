@@ -151,14 +151,6 @@ class CartController extends Controller
         ], 404);
       }
 
-      // Check stock availability
-      if ($product->stock_quantity < $request->quantity) {
-        return response()->json([
-          'success' => false,
-          'message' => 'Stok produk tidak mencukupi. Stok tersedia: ' . $product->stock_quantity,
-        ], 422);
-      }
-
       DB::beginTransaction();
 
       // Check if product already in cart (using withTrashed to check soft deleted)
@@ -167,24 +159,29 @@ class CartController extends Controller
         ->where('product_id', $request->product_id)
         ->first();
 
+      $currentQuantity = 0;
+      if ($existingCart && !$existingCart->trashed()) {
+        $currentQuantity = $existingCart->quantity;
+      }
+
+      $totalQuantity = $currentQuantity + $request->quantity;
+
+      // Check stock availability (considering existing cart quantity)
+      if ($totalQuantity > $product->stock_quantity) {
+        DB::rollBack();
+        return response()->json([
+          'success' => false,
+          'message' => 'Jumlah melebihi stok yang tersedia. Stok tersedia: ' . $product->stock_quantity,
+        ], 422);
+      }
+
       if ($existingCart) {
         if ($existingCart->trashed()) {
           // Restore if soft deleted
           $existingCart->restore();
         }
 
-        $newQuantity = $existingCart->quantity + $request->quantity;
-
-        // Check if new quantity exceeds stock
-        if ($newQuantity > $product->stock_quantity) {
-          DB::rollBack();
-          return response()->json([
-            'success' => false,
-            'message' => 'Jumlah melebihi stok yang tersedia. Stok tersedia: ' . $product->stock_quantity,
-          ], 422);
-        }
-
-        $existingCart->update(['quantity' => $newQuantity]);
+        $existingCart->update(['quantity' => $totalQuantity]);
         $cartItem = $existingCart;
       } else {
         $cartItem = Cart::create([

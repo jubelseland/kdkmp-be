@@ -1137,211 +1137,6 @@ DELETE /api/cart/1
 
 ---
 
-## Integration Examples
-
-### Store APIs
-
-#### Get Grocery Stores Only
-
-```javascript
-const groceryStores = await fetch("/api/stores?type=grocery", {
-    headers: {
-        Authorization: `Bearer ${token}`,
-    },
-});
-```
-
-#### Get Pharmacy Stores Only
-
-```javascript
-const pharmacyStores = await fetch("/api/stores?type=pharmacy", {
-    headers: {
-        Authorization: `Bearer ${token}`,
-    },
-});
-```
-
-#### Get Products by Store
-
-```javascript
-const storeProducts = await fetch("/api/stores/1/products", {
-    headers: {
-        Authorization: `Bearer ${token}`,
-    },
-});
-```
-
----
-
-### Product APIs
-
-#### Get Grocery Products Only
-
-```javascript
-const groceryProducts = await fetch(
-    "/api/products?type=grocery&in_stock=true",
-    {
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    }
-);
-```
-
-#### Get Pharmacy Products Only
-
-```javascript
-const pharmacyProducts = await fetch(
-    "/api/products?type=pharmacy&in_stock=true",
-    {
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    }
-);
-```
-
-#### Search Products
-
-```javascript
-const searchResults = await fetch(
-    "/api/products?search=paracetamol&type=pharmacy",
-    {
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    }
-);
-```
-
-#### Filter by Store and Category
-
-```javascript
-const storeProducts = await fetch("/api/products?store_id=1&category_id=1", {
-    headers: {
-        Authorization: `Bearer ${token}`,
-    },
-});
-```
-
-#### Filter by Price Range
-
-```javascript
-const products = await fetch(
-    "/api/products?min_price=10000&max_price=100000&sort_by=price_asc",
-    {
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    }
-);
-```
-
----
-
-### Category APIs
-
-#### Get Grocery Categories Only
-
-```javascript
-const groceryCategories = await fetch("/api/categories?type=grocery", {
-    headers: {
-        Authorization: `Bearer ${token}`,
-    },
-});
-```
-
-#### Get Pharmacy Categories Only
-
-```javascript
-const pharmacyCategories = await fetch("/api/categories?type=pharmacy", {
-    headers: {
-        Authorization: `Bearer ${token}`,
-    },
-});
-```
-
-#### Get Root Categories (Parent Categories)
-
-```javascript
-const rootCategories = await fetch("/api/categories?parent_id=null", {
-    headers: {
-        Authorization: `Bearer ${token}`,
-    },
-});
-```
-
-#### Get Categories with Children
-
-```javascript
-const categoriesWithChildren = await fetch(
-    "/api/categories?include_children=true",
-    {
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    }
-);
-```
-
----
-
-### Cart APIs
-
-#### Get Cart Items
-
-```javascript
-const cart = await fetch("/api/cart", {
-    headers: {
-        Authorization: `Bearer ${token}`,
-    },
-});
-```
-
-#### Add Item to Cart
-
-```javascript
-const addToCart = await fetch("/api/cart", {
-    method: "POST",
-    headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-        product_id: 1,
-        quantity: 2,
-    }),
-});
-```
-
-#### Update Cart Item
-
-```javascript
-const updateCart = await fetch("/api/cart/1", {
-    method: "PUT",
-    headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-        quantity: 5,
-    }),
-});
-```
-
-#### Remove Item from Cart
-
-```javascript
-const removeItem = await fetch("/api/cart/1", {
-    method: "DELETE",
-    headers: {
-        Authorization: `Bearer ${token}`,
-    },
-});
-```
-
----
-
 ## Notes
 
 ### Store APIs
@@ -1387,3 +1182,479 @@ const removeItem = await fetch("/api/cart/1", {
 4. **Availability Check**: Cart items include `is_available` flag to indicate if product is still active and in stock.
 5. **Max Quantity**: Cart items include `max_quantity` which reflects current stock availability.
 6. **Soft Delete**: Removed items use soft delete, allowing restoration if the same product is added again.
+
+### Checkout APIs
+
+1. **Cart to Order**: Checkout mengkonversi semua item dalam keranjang menjadi pesanan.
+2. **Stock Management**: Stok produk otomatis dikurangi saat checkout berhasil.
+3. **Cart Clearing**: Keranjang otomatis dikosongkan setelah checkout berhasil.
+4. **Prescription Validation**: Untuk produk farmasi yang memerlukan resep, file resep wajib diupload.
+5. **Transfer Proof**: File bukti transfer dapat diupload langsung saat checkout (opsional).
+6. **Delivery Address**: Alamat pengiriman wajib jika `delivery_type` = `delivery`.
+7. **Pickup Orders**: Untuk `delivery_type` = `pickup`, tidak perlu alamat pengiriman.
+8. **Order Number**: Nomor pesanan otomatis dibuat dengan format `ORD-YYYYMMDD-XXXX`.
+9. **Multiple Stores**: Satu pesanan dapat berisi produk dari multiple stores, dikelompokkan dalam response.
+10. **Transaction Safety**: Semua operasi dilakukan dalam database transaction untuk memastikan konsistensi data.
+11. **Fee Calculation**: Total amount = subtotal + delivery_fee + admin_fee - discount.
+
+### Order Management APIs
+
+1. **Order List**: Mendukung filter status, delivery type, date range, dan pencarian nomor pesanan.
+2. **Order Detail**: Menampilkan detail lengkap pesanan termasuk semua item, dikelompokkan per store.
+3. **Cancel Order**: Hanya dapat dilakukan untuk pesanan dengan status `pending` atau `confirmed`. Stok otomatis dikembalikan.
+4. **Confirm Delivery**: Member dapat mengkonfirmasi pesanan diterima hanya saat status `on_delivery`.
+
+---
+
+## Checkout
+
+### 1. Checkout
+
+**POST** `/api/orders/checkout`
+
+Membuat pesanan dari item-item dalam keranjang. Setelah checkout berhasil, keranjang akan dikosongkan dan stok produk akan dikurangi.
+
+#### Request Body
+
+| Parameter             | Type    | Required | Description                                                                                         |
+| --------------------- | ------- | -------- | --------------------------------------------------------------------------------------------------- |
+| `delivery_type`       | string  | Yes      | Tipe pengiriman: `pickup` atau `delivery`                                                           |
+| `delivery_address_id` | integer | Yes\*    | ID alamat pengiriman (wajib jika `delivery_type` = `delivery`)                                      |
+| `payment_method_id`   | integer | Yes      | ID metode pembayaran                                                                                |
+| `prescription_file`   | file    | No       | File resep dokter (jpg, jpeg, png, pdf, max 5MB) - wajib untuk produk farmasi yang memerlukan resep |
+| `transfer_proof`      | file    | No       | File bukti transfer (jpg, jpeg, png, pdf, max 5MB)                                                  |
+| `order_notes`         | string  | No       | Catatan pesanan (max 1000 karakter)                                                                 |
+| `delivery_fee`        | decimal | No       | Biaya pengiriman (default: 0)                                                                       |
+| `admin_fee`           | decimal | No       | Biaya admin (default: 0)                                                                            |
+| `discount`            | decimal | No       | Diskon (default: 0)                                                                                 |
+
+#### Example Request
+
+```json
+{
+    "delivery_type": "delivery",
+    "delivery_address_id": 1,
+    "payment_method_id": 1,
+    "order_notes": "Tolong diantar pagi hari",
+    "delivery_fee": 0,
+    "admin_fee": 0,
+    "discount": 0
+}
+```
+
+#### Request dengan Prescription File (Form Data)
+
+```
+POST /api/orders/checkout
+Content-Type: multipart/form-data
+
+delivery_type: delivery
+delivery_address_id: 1
+payment_method_id: 1
+prescription_file: [file]
+order_notes: Tolong diantar pagi hari
+```
+
+#### Request dengan Transfer Proof (Form Data)
+
+```
+POST /api/orders/checkout
+Content-Type: multipart/form-data
+
+delivery_type: delivery
+delivery_address_id: 1
+payment_method_id: 1
+transfer_proof: [file]
+order_notes: Tolong diantar pagi hari
+```
+
+#### Request dengan Prescription File dan Transfer Proof (Form Data)
+
+```
+POST /api/orders/checkout
+Content-Type: multipart/form-data
+
+delivery_type: delivery
+delivery_address_id: 1
+payment_method_id: 1
+prescription_file: [file]
+transfer_proof: [file]
+order_notes: Tolong diantar pagi hari
+```
+
+#### Response
+
+```json
+{
+    "success": true,
+    "message": "Pesanan berhasil dibuat",
+    "data": {
+        "id": 1,
+        "order_number": "ORD-20250127-0001",
+        "status": "pending",
+        "delivery_type": "delivery",
+        "subtotal": 195000,
+        "discount": 0,
+        "delivery_fee": 0,
+        "admin_fee": 0,
+        "total_amount": 195000,
+        "delivery_address": {
+            "id": 1,
+            "label": "Rumah",
+            "recipient_name": "John Doe",
+            "recipient_phone": "081234567890",
+            "address": "Jl. Merdeka No. 123",
+            "village": "Kelurahan Contoh",
+            "postal_code": "12345"
+        },
+        "payment_method": {
+            "id": 1,
+            "name": "Transfer Bank",
+            "type": "bank_transfer"
+        },
+        "prescription_file": null,
+        "transfer_proof": "http://localhost:8000/storage/orders/transfer_proof/xxx.jpg",
+        "order_notes": "Tolong diantar pagi hari",
+        "order_date": "2025-01-27",
+        "stores": [
+            {
+                "store": {
+                    "id": 1,
+                    "name": "Toko Sembako Sejahtera",
+                    "store_type": "grocery"
+                },
+                "items": [
+                    {
+                        "id": 1,
+                        "product": {
+                            "id": 1,
+                            "name": "Beras Premium 5kg",
+                            "sku": "BER001"
+                        },
+                        "quantity": 2,
+                        "unit_price": 75000,
+                        "subtotal": 150000
+                    }
+                ],
+                "store_subtotal": 150000
+            },
+            {
+                "store": {
+                    "id": 2,
+                    "name": "Apotek Sehat",
+                    "store_type": "pharmacy"
+                },
+                "items": [
+                    {
+                        "id": 2,
+                        "product": {
+                            "id": 2,
+                            "name": "Paracetamol 500mg",
+                            "sku": "OBT001"
+                        },
+                        "quantity": 3,
+                        "unit_price": 15000,
+                        "subtotal": 45000
+                    }
+                ],
+                "store_subtotal": 45000
+            }
+        ],
+        "created_at": "2025-01-27 10:30:00"
+    }
+}
+```
+
+---
+
+## Error Responses
+
+### 422 Validation Error
+
+```json
+{
+    "success": false,
+    "message": "Keranjang kosong. Tidak dapat melakukan checkout"
+}
+```
+
+```json
+{
+    "success": false,
+    "message": "Validasi gagal",
+    "errors": [
+        "Produk 'Beras Premium 5kg' tidak aktif lagi",
+        "Stok 'Paracetamol 500mg' tidak mencukupi. Stok tersedia: 2"
+    ]
+}
+```
+
+```json
+{
+    "success": false,
+    "message": "Resep dokter diperlukan untuk produk farmasi yang memerlukan resep"
+}
+```
+
+### 404 Not Found
+
+```json
+{
+    "success": false,
+    "message": "Alamat pengiriman tidak ditemukan atau tidak aktif"
+}
+```
+
+```json
+{
+    "success": false,
+    "message": "Metode pembayaran tidak ditemukan atau tidak aktif"
+}
+```
+
+---
+
+## Order Management
+
+### 1. List Orders
+
+**GET** `/api/orders`
+
+Mendapatkan daftar pesanan untuk anggota yang sedang login dengan berbagai filter.
+
+#### Query Parameters
+
+| Parameter       | Type   | Required | Description                                                                                                            |
+| --------------- | ------ | -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `per_page`      | int    | No       | Jumlah item per halaman (default: 15)                                                                                  |
+| `status`        | string | No       | Filter status (pending, confirmed, processed, on_delivery, delivered, completed, cancelled). Bisa multiple dengan koma |
+| `delivery_type` | string | No       | Filter tipe pengiriman (`pickup` atau `delivery`)                                                                      |
+| `start_date`    | string | No       | Filter tanggal mulai (format: YYYY-MM-DD)                                                                              |
+| `end_date`      | string | No       | Filter tanggal akhir (format: YYYY-MM-DD)                                                                              |
+| `search`        | string | No       | Pencarian berdasarkan nomor pesanan                                                                                    |
+
+#### Example Request
+
+```
+GET /api/orders?status=pending,confirmed&delivery_type=delivery&per_page=10
+```
+
+#### Response
+
+```json
+{
+    "success": true,
+    "message": "Daftar pesanan berhasil diambil",
+    "data": {
+        "orders": [
+            {
+                "id": 1,
+                "order_number": "ORD-20250127-0001",
+                "status": "pending",
+                "delivery_type": "delivery",
+                "total_amount": 205000,
+                "delivery_address": {
+                    "id": 1,
+                    "label": "Rumah",
+                    "address": "Jl. Merdeka No. 123",
+                    "village": "Kelurahan Contoh"
+                },
+                "payment_method": {
+                    "id": 1,
+                    "name": "Transfer Bank"
+                },
+                "order_date": "2025-01-27",
+                "created_at": "2025-01-27 10:30:00"
+            }
+        ],
+        "pagination": {
+            "current_page": 1,
+            "last_page": 1,
+            "per_page": 15,
+            "total": 1,
+            "from": 1,
+            "to": 1
+        }
+    }
+}
+```
+
+---
+
+### 2. Get Order Detail
+
+**GET** `/api/orders/{id}`
+
+Mendapatkan detail lengkap pesanan termasuk semua item dan informasi pengiriman.
+
+#### Example Request
+
+```
+GET /api/orders/1
+```
+
+#### Response
+
+```json
+{
+    "success": true,
+    "message": "Detail pesanan berhasil diambil",
+    "data": {
+        "id": 1,
+        "order_number": "ORD-20250127-0001",
+        "status": "pending",
+        "delivery_type": "delivery",
+        "subtotal": 195000,
+        "discount": 0,
+        "delivery_fee": 0,
+        "admin_fee": 0,
+        "total_amount": 195000,
+        "delivery_address": {
+            "id": 1,
+            "label": "Rumah",
+            "recipient_name": "John Doe",
+            "recipient_phone": "081234567890",
+            "address": "Jl. Merdeka No. 123",
+            "village": "Kelurahan Contoh",
+            "postal_code": "12345"
+        },
+        "payment_method": {
+            "id": 1,
+            "name": "Transfer Bank",
+            "type": "bank_transfer"
+        },
+        "prescription_file": null,
+        "transfer_proof": null,
+        "order_notes": "Tolong diantar pagi hari",
+        "cancellation_reason": null,
+        "order_date": "2025-01-27",
+        "confirmation_date": null,
+        "delivery_date": null,
+        "completed_date": null,
+        "stores": [
+            {
+                "store": {
+                    "id": 1,
+                    "name": "Toko Sembako Sejahtera",
+                    "store_type": "grocery",
+                    "logo": "http://localhost:8000/storage/stores/logo-1.png"
+                },
+                "items": [
+                    {
+                        "id": 1,
+                        "product": {
+                            "id": 1,
+                            "name": "Beras Premium 5kg",
+                            "sku": "BER001",
+                            "images": [
+                                "http://localhost:8000/storage/products/beras-1.jpg"
+                            ]
+                        },
+                        "quantity": 2,
+                        "unit_price": 75000,
+                        "subtotal": 150000
+                    }
+                ],
+                "store_subtotal": 150000
+            }
+        ],
+        "created_at": "2025-01-27 10:30:00",
+        "updated_at": "2025-01-27 10:30:00"
+    }
+}
+```
+
+---
+
+### 3. Cancel Order
+
+**PUT** `/api/orders/{id}/cancel`
+
+Membatalkan pesanan. Hanya dapat dilakukan untuk pesanan dengan status `pending` atau `confirmed`. Stok produk akan dikembalikan otomatis.
+
+#### Request Body
+
+| Parameter             | Type   | Required | Description                          |
+| --------------------- | ------ | -------- | ------------------------------------ |
+| `cancellation_reason` | string | No       | Alasan pembatalan (max 500 karakter) |
+
+#### Example Request
+
+```json
+{
+    "cancellation_reason": "Tidak jadi membeli"
+}
+```
+
+#### Response
+
+```json
+{
+    "success": true,
+    "message": "Pesanan berhasil dibatalkan",
+    "data": {
+        "id": 1,
+        "order_number": "ORD-20250127-0001",
+        "status": "cancelled",
+        "cancellation_reason": "Tidak jadi membeli"
+    }
+}
+```
+
+---
+
+### 4. Confirm Delivery
+
+**PUT** `/api/orders/{id}/confirm-delivery`
+
+Mengkonfirmasi bahwa pesanan telah diterima. Hanya dapat dilakukan untuk pesanan dengan status `on_delivery`.
+
+#### Example Request
+
+```
+PUT /api/orders/1/confirm-delivery
+```
+
+#### Response
+
+```json
+{
+    "success": true,
+    "message": "Pesanan berhasil dikonfirmasi sebagai diterima",
+    "data": {
+        "id": 1,
+        "order_number": "ORD-20250127-0001",
+        "status": "delivered",
+        "delivery_date": "2025-01-27"
+    }
+}
+```
+
+---
+
+## Error Responses
+
+### 422 Validation Error
+
+```json
+{
+    "success": false,
+    "message": "Pesanan tidak dapat dibatalkan karena sudah diproses"
+}
+```
+
+```json
+{
+    "success": false,
+    "message": "Pesanan hanya dapat dikonfirmasi saat status \"on_delivery\""
+}
+```
+
+### 404 Not Found
+
+```json
+{
+    "success": false,
+    "message": "Pesanan tidak ditemukan"
+}
+```

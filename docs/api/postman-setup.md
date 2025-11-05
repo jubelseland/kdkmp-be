@@ -39,10 +39,32 @@ Buat collection dengan struktur berikut:
 │   ├── GET Villages
 │   ├── GET Cooperatives
 │   └── GET Cooperative Location
-└── 📁 Savings
-    ├── GET Accounts
-    ├── GET Account Detail
-    └── GET Total Balance
+├── 📁 Savings
+│   ├── GET Accounts
+│   ├── GET Account Detail
+│   └── GET Total Balance
+└── 📁 Marketplace
+    ├── 📁 Stores
+    │   ├── GET List Stores
+    │   ├── GET Store Detail
+    │   └── GET Products by Store
+    ├── 📁 Products
+    │   ├── GET List Products
+    │   └── GET Product Detail
+    ├── 📁 Categories
+    │   ├── GET List Categories
+    │   └── GET Category Detail
+    ├── 📁 Cart
+    │   ├── GET Cart Items
+    │   ├── POST Add to Cart
+    │   ├── PUT Update Cart Item
+    │   └── DELETE Remove from Cart
+    └── 📁 Orders
+        ├── POST Checkout
+        ├── GET List Orders
+        ├── GET Order Detail
+        ├── PUT Cancel Order
+        ├── PUT Confirm Delivery
 ```
 
 ---
@@ -233,6 +255,260 @@ Content-Type: application/json
 4. **Villages** - Pilih kelurahan/desa
 5. **Cooperatives** - Pilih koperasi
 
+### 4. Marketplace Flow
+
+1. **List Stores** - Lihat daftar toko
+2. **Store Detail** - Lihat detail toko
+3. **List Products** - Lihat daftar produk
+4. **Product Detail** - Lihat detail produk
+5. **Add to Cart** - Tambahkan produk ke keranjang
+6. **Checkout** - Buat pesanan dari keranjang
+7. **List Orders** - Lihat daftar pesanan
+8. **Order Detail** - Lihat detail pesanan
+
+---
+
+## 🛒 Marketplace API Examples
+
+### List Stores Request
+
+```http
+GET {{base_url}}/stores?type=grocery,pharmacy&per_page=10
+Authorization: Bearer {{token}}
+Content-Type: application/json
+```
+
+### List Products Request
+
+```http
+GET {{base_url}}/products?store_id=1&category_id=1&in_stock=true&per_page=15
+Authorization: Bearer {{token}}
+Content-Type: application/json
+```
+
+### Get Cart Items Request
+
+```http
+GET {{base_url}}/cart
+Authorization: Bearer {{token}}
+Content-Type: application/json
+```
+
+### Add to Cart Request
+
+```http
+POST {{base_url}}/cart
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "product_id": 1,
+    "quantity": 2
+}
+```
+
+### Checkout Request
+
+```http
+POST {{base_url}}/orders/checkout
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "delivery_type": "delivery",
+    "delivery_address_id": 1,
+    "payment_method_id": 1,
+    "order_notes": "Tolong diantar pagi hari",
+    "delivery_fee": 0
+}
+```
+
+### Checkout dengan Prescription File (Form Data)
+
+```http
+POST {{base_url}}/orders/checkout
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data
+
+Form Data:
+- delivery_type: delivery
+- delivery_address_id: 1
+- payment_method_id: 1
+- prescription_file: [file]
+- order_notes: Tolong diantar pagi hari
+```
+
+### Checkout dengan Transfer Proof (Form Data)
+
+```http
+POST {{base_url}}/orders/checkout
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data
+
+Form Data:
+- delivery_type: delivery
+- delivery_address_id: 1
+- payment_method_id: 1
+- transfer_proof: [file]
+- order_notes: Tolong diantar pagi hari
+```
+
+### Checkout dengan Prescription File dan Transfer Proof (Form Data)
+
+```http
+POST {{base_url}}/orders/checkout
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data
+
+Form Data:
+- delivery_type: delivery
+- delivery_address_id: 1
+- payment_method_id: 1
+- prescription_file: [file]
+- transfer_proof: [file]
+- order_notes: Tolong diantar pagi hari
+```
+
+### List Orders Request
+
+```http
+GET {{base_url}}/orders?status=pending,confirmed&delivery_type=delivery&per_page=10
+Authorization: Bearer {{token}}
+Content-Type: application/json
+```
+
+### Get Order Detail Request
+
+```http
+GET {{base_url}}/orders/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+```
+
+### Cancel Order Request
+
+```http
+PUT {{base_url}}/orders/1/cancel
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "cancellation_reason": "Tidak jadi membeli"
+}
+```
+
+### Upload Transfer Proof Request
+
+```http
+POST {{base_url}}/orders/1/upload-transfer-proof
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data
+
+Form Data:
+- transfer_proof: [file]
+```
+
+### Confirm Delivery Request
+
+```http
+PUT {{base_url}}/orders/1/confirm-delivery
+Authorization: Bearer {{token}}
+Content-Type: application/json
+```
+
+---
+
+## 🧪 Marketplace Test Scripts
+
+### Pre-request Script (untuk semua Marketplace endpoints)
+
+```javascript
+// Set authorization header
+pm.request.headers.add({
+    key: "Authorization",
+    value: "Bearer " + pm.environment.get("token"),
+});
+
+// Set content type (jika bukan multipart/form-data)
+if (
+    !pm.request.headers.get("Content-Type") ||
+    pm.request.headers.get("Content-Type") !== "multipart/form-data"
+) {
+    pm.request.headers.add({
+        key: "Content-Type",
+        value: "application/json",
+    });
+}
+```
+
+### Test Script (untuk semua Marketplace endpoints)
+
+```javascript
+pm.test("Status code is 200 OK", function () {
+    pm.response.to.have.status(200);
+});
+
+pm.test("Response has success field", function () {
+    const response = pm.response.json();
+    pm.expect(response).to.have.property("success");
+    pm.expect(response.success).to.be.true;
+});
+
+pm.test("Response has message field", function () {
+    const response = pm.response.json();
+    pm.expect(response).to.have.property("message");
+});
+
+pm.test("Response has data field", function () {
+    const response = pm.response.json();
+    pm.expect(response).to.have.property("data");
+});
+```
+
+### Checkout - Test Script (untuk auto-save order_id)
+
+```javascript
+pm.test("Status code is 201 Created", function () {
+    pm.response.to.have.status(201);
+});
+
+// Auto-save order_id dan order_number ke environment
+if (pm.response.code === 201) {
+    const response = pm.response.json();
+
+    if (response.data.id) {
+        pm.environment.set("order_id", response.data.id);
+        console.log("Order ID saved:", response.data.id);
+    }
+
+    if (response.data.order_number) {
+        pm.environment.set("order_number", response.data.order_number);
+        console.log("Order Number saved:", response.data.order_number);
+    }
+}
+```
+
+### List Orders - Test Script (untuk validasi pagination)
+
+```javascript
+pm.test("Status code is 200 OK", function () {
+    pm.response.to.have.status(200);
+});
+
+pm.test("Response has pagination", function () {
+    const response = pm.response.json();
+    pm.expect(response.data).to.have.property("pagination");
+    pm.expect(response.data.pagination).to.have.property("current_page");
+    pm.expect(response.data.pagination).to.have.property("total");
+});
+
+pm.test("Response has orders array", function () {
+    const response = pm.response.json();
+    pm.expect(response.data).to.have.property("orders");
+    pm.expect(response.data.orders).to.be.an("array");
+});
+```
+
 ---
 
 ## 🔧 Environment Management
@@ -311,6 +587,87 @@ const displayBalance = response.data.balance; // "1.500.000,00"
 
 ---
 
+## 📝 Environment Variables untuk Marketplace
+
+Tambahkan variable berikut ke environment untuk testing Marketplace APIs:
+
+```json
+{
+    "base_url": "http://127.0.0.1:8000/api",
+    "token": "",
+    "user_id": "",
+    "user_name": "",
+    "user_email": "",
+    "cooperative_id": "",
+    "order_id": "",
+    "order_number": "",
+    "store_id": "",
+    "product_id": "",
+    "cart_item_id": ""
+}
+```
+
+---
+
+## 🎯 Complete Testing Workflow
+
+### Marketplace Complete Flow
+
+1. **Authentication**
+
+    - Login untuk mendapatkan token
+
+2. **Browse Marketplace**
+
+    - List stores (grocery/pharmacy)
+    - List products dengan filter
+    - Get product detail
+
+3. **Shopping Cart**
+
+    - Add products to cart
+    - Update cart item quantity
+    - View cart items (grouped by store)
+
+4. **Checkout**
+
+    - Create order from cart
+    - Upload prescription file (jika diperlukan)
+    - Order akan otomatis dibuat dengan status `pending`
+
+5. **Order Management**
+
+    - View order list dengan filter
+    - Get order detail
+
+6. **Order Actions**
+    - Cancel order (hanya untuk pending/confirmed)
+    - Confirm delivery (saat status on_delivery)
+
+### Testing Tips
+
+1. **Gunakan Environment Variables**
+
+    - Simpan `order_id` setelah checkout untuk testing order management
+
+2. **File Upload Testing**
+
+    - Untuk prescription file: gunakan file jpg/png/pdf (max 5MB)
+    - Untuk transfer proof: gunakan file jpg/png/pdf (max 5MB)
+    - Pastikan Content-Type adalah `multipart/form-data`
+
+3. **Filter Testing**
+
+    - Test dengan multiple status: `status=pending,confirmed,processed`
+    - Test dengan date range: `start_date=2025-01-01&end_date=2025-01-31`
+    - Test dengan search: `search=ORD-20250127`
+
+4. **Error Scenarios**
+    - Test cancel order yang sudah diproses (should fail)
+    - Test confirm delivery untuk order yang bukan `on_delivery` (should fail)
+
+---
+
 ## 🚀 Ready to Test!
 
-Setup Postman sudah lengkap! Anda bisa langsung mulai testing API dengan collection dan environment yang sudah dikonfigurasi. 🎉
+Setup Postman sudah lengkap! Anda bisa langsung mulai testing API dengan collection dan environment yang sudah dikonfigurasi, termasuk Marketplace APIs dan Order Management APIs. 🎉

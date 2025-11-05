@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\StoreController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ProductCategoryController;
 use App\Http\Controllers\Api\CartController;
+use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\LoanPaymentController;
 
 /*
@@ -152,6 +153,15 @@ Route::prefix('cart')->middleware('auth:sanctum')->group(function () {
   Route::post('/', [CartController::class, 'store']);
   Route::put('/{id}', [CartController::class, 'update']);
   Route::delete('/{id}', [CartController::class, 'destroy']);
+});
+
+// Order endpoints (All users)
+Route::prefix('orders')->middleware('auth:sanctum')->group(function () {
+  Route::post('/checkout', [OrderController::class, 'checkout']);
+  Route::get('/', [OrderController::class, 'index']);
+  Route::get('/{id}', [OrderController::class, 'show']);
+  Route::put('/{id}/cancel', [OrderController::class, 'cancel']);
+  Route::put('/{id}/confirm-delivery', [OrderController::class, 'confirmDelivery']);
 });
 
 // Notification endpoints (All users)

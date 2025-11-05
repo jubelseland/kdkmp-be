@@ -116,6 +116,21 @@ API endpoints lengkap untuk marketplace cooperative yang menggabungkan fitur sem
 -   Update cart item quantity
 -   Remove item from cart
 
+**Checkout:**
+
+-   Create order from cart
+-   Support delivery & pickup
+-   Prescription file upload for pharmacy products
+-   Automatic stock reduction
+-   Cart clearing after checkout
+
+**Order Management:**
+
+-   List orders with filters (status, date range, delivery type)
+-   Get order detail (grouped by store)
+-   Cancel order (with stock restoration)
+-   Confirm delivery (mark as received)
+
 ### 📱 [Postman Setup](./postman-setup.md)
 
 Panduan setup Postman untuk testing:

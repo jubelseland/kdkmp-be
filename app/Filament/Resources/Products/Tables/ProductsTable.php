@@ -27,7 +27,8 @@ class ProductsTable
                     ->imageHeight(40)
                     ->circular()
                     ->stacked()
-                    ->defaultImageUrl('/assets/images/placeholder/cube.png'),
+                    ->disk('public')
+                    ->defaultImageUrl(asset('assets/images/placeholder/cube.png')),
 
                 TextColumn::make('name')
                     ->label('Nama Produk')

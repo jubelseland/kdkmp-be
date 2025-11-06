@@ -202,7 +202,7 @@ class ProductForm
                                             ->maxFiles(10)
                                             ->maxSize(2048)
                                             ->directory('products/images')
-                                            ->visibility('private')
+                                            ->disk('public')
                                             ->helperText('Format: JPG, PNG, WEBP. Maksimal 2MB per file. Rekomendasi: 16:9 atau 4:3')
                                             ->columnSpanFull(),
                                     ]),

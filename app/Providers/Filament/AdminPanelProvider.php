@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use Filament\Actions\Action;
 use Filament\Http\Middleware\Authenticate;
 use App\Models\Cooperative;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -55,9 +56,9 @@ class AdminPanelProvider extends PanelProvider
                     ->label('Pinjaman'),
                 NavigationGroup::make()
                     ->label('Marketplace'),
-                // NavigationGroup::make()
-                //     ->label('Laporan')
-                //     ->icon('heroicon-o-chart-bar'),
+                NavigationGroup::make()
+                    ->label('Laporan Keuangan')
+                    ->icon('heroicon-o-chart-bar'),
                 NavigationGroup::make()
                     ->label('Data Wilayah')
                     ->icon('heroicon-o-map'),
@@ -108,6 +109,11 @@ class AdminPanelProvider extends PanelProvider
                 FilamentShieldPlugin::make()
                     ->scopeToTenant(false)
                     ->navigationGroup('Manajemen Pengguna'),
+            ])
+            ->userMenuItems([
+                'logout' => fn(Action $action) => $action
+                    ->label('Keluar')
+                    ->url(route('logout')),
             ]);
     }
 }

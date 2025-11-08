@@ -15,6 +15,9 @@ use App\Observers\SavingTransactionObserver;
 use App\Observers\SavingWithdrawalObserver;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -47,6 +50,40 @@ class AppServiceProvider extends ServiceProvider
             if ($user && $user->isSuperAdmin()) {
                 return true;
             }
+        });
+
+        // Configure rate limiters
+        $this->configureRateLimiting();
+    }
+
+    /**
+     * Configure the rate limiters for the application.
+     */
+    protected function configureRateLimiting(): void
+    {
+        // General API rate limiter - 60 requests per minute
+        RateLimiter::for('api', function (Request $request) {
+            return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
+        });
+
+        // Auth endpoints - 5 login attempts per minute
+        RateLimiter::for('auth', function (Request $request) {
+            return Limit::perMinute(5)->by($request->ip());
+        });
+
+        // Transaction endpoints (deposit, withdrawal, loan payment) - 10 per minute
+        RateLimiter::for('transactions', function (Request $request) {
+            return Limit::perMinute(10)->by($request->user()?->id ?: $request->ip());
+        });
+
+        // Order checkout - 5 per minute
+        RateLimiter::for('checkout', function (Request $request) {
+            return Limit::perMinute(5)->by($request->user()?->id ?: $request->ip());
+        });
+
+        // File uploads - 20 per minute
+        RateLimiter::for('uploads', function (Request $request) {
+            return Limit::perMinute(20)->by($request->user()?->id ?: $request->ip());
         });
     }
 }

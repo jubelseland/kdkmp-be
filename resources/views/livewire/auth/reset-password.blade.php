@@ -81,8 +81,7 @@ new #[Layout('components.layouts.auth')] class extends Component {
             :label="__('Email')"
             type="email"
             required
-            autocomplete="email"
-        />
+            autocomplete="email" />
 
         <!-- Password -->
         <flux:input
@@ -92,8 +91,7 @@ new #[Layout('components.layouts.auth')] class extends Component {
             required
             autocomplete="new-password"
             :placeholder="__('Password')"
-            viewable
-        />
+            viewable />
 
         <!-- Confirm Password -->
         <flux:input
@@ -103,11 +101,14 @@ new #[Layout('components.layouts.auth')] class extends Component {
             required
             autocomplete="new-password"
             :placeholder="__('Confirm password')"
-            viewable
-        />
+            viewable />
 
         <div class="flex items-center justify-end">
-            <flux:button type="submit" variant="primary" class="w-full" data-test="reset-password-button">
+            <flux:button
+                type="submit"
+                variant="primary"
+                class="w-full bg-red-600 text-white shadow-sm hover:bg-red-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                data-test="reset-password-button">
                 {{ __('Reset password') }}
             </flux:button>
         </div>

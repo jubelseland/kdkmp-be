@@ -289,7 +289,7 @@ class OrderController extends Controller
 
   /**
    * List orders for authenticated member
-   * 
+   *
    * @param Request $request
    * @return JsonResponse
    */
@@ -374,7 +374,7 @@ class OrderController extends Controller
 
   /**
    * Get order detail
-   * 
+   *
    * @param string $id
    * @return JsonResponse
    */
@@ -548,8 +548,8 @@ class OrderController extends Controller
   }
 
   /**
-   * Confirm delivery (mark as delivered by member)
-   * 
+   * Confirm delivery (mark as completed by member)
+   *
    * @param string $id
    * @return JsonResponse
    */
@@ -576,11 +576,11 @@ class OrderController extends Controller
         ], 404);
       }
 
-      // Only allow confirmation for on_delivery status
-      if ($order->status !== 'on_delivery') {
+      // Allow confirmation for both 'on_delivery' and 'delivered' statuses
+      if (!in_array($order->status, ['on_delivery', 'delivered'])) {
         return response()->json([
           'success' => false,
-          'message' => 'Pesanan hanya dapat dikonfirmasi saat status "on_delivery"',
+          'message' => 'Pesanan hanya dapat dikonfirmasi saat status on_delivery atau delivered',
         ], 422);
       }
 
@@ -589,12 +589,12 @@ class OrderController extends Controller
 
       return response()->json([
         'success' => true,
-        'message' => 'Pesanan berhasil dikonfirmasi sebagai diterima',
+        'message' => 'Pesanan telah berhasil dikonfirmasi sebagai selesai oleh anggota',
         'data' => [
           'id' => $order->id,
           'order_number' => $order->order_number,
-          'status' => 'delivered',
-          'delivery_date' => now()->format('Y-m-d'),
+          'status' => 'completed',
+          'completed_date' => now()->format('Y-m-d'),
         ],
       ], 200);
     } catch (\Exception $e) {

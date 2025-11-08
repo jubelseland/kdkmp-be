@@ -80,7 +80,7 @@ class OrderRepository implements OrderRepositoryInterface
   {
     return $order->update([
       'status' => 'completed',
-      'completed_date' => now(),
+      'completed_date' => now()->toDateString(),
     ]);
   }
 

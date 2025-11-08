@@ -82,6 +82,22 @@ class Cooperative extends Model implements HasAvatar
     }
 
     /**
+     * Get the chart of accounts for the cooperative.
+     */
+    public function chartOfAccounts(): HasMany
+    {
+        return $this->hasMany(ChartOfAccount::class);
+    }
+
+    /**
+     * Get the journal entries for the cooperative.
+     */
+    public function journalEntries(): HasMany
+    {
+        return $this->hasMany(JournalEntry::class);
+    }
+
+    /**
      * Return the URL used by Filament for the tenant avatar.
      * Falls back to a placeholder when no logo is set.
      */

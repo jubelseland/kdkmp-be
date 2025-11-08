@@ -29,6 +29,8 @@ class CashLedgerResource extends Resource
 
     protected static string | UnitEnum | null $navigationGroup = 'Laporan Keuangan';
 
+    protected static ?int $navigationSort = 3;
+
     public static function form(Schema $schema): Schema
     {
         return CashLedgerForm::configure($schema);

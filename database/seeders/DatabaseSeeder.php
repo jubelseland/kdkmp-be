@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
             UserSeeder::class,
             SavingTypeSeeder::class,
             PaymentMethodSeeder::class,
+            ChartOfAccountSeeder::class,
         ]);
     }
 }

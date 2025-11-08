@@ -57,7 +57,8 @@ test('user can delete their account', function () {
         ->assertRedirect('/');
 
     // Check that user is soft deleted
-    expect($user->fresh())->toBeNull();
+    expect(User::find($user->id))->toBeNull();
+    expect(User::withTrashed()->find($user->id))->not->toBeNull();
     expect(User::withTrashed()->find($user->id)->trashed())->toBeTrue();
     expect(auth()->check())->toBeFalse();
 });

@@ -18,11 +18,16 @@ return new class extends Migration
         });
 
         // Populate cooperative_id from member relationship
-        DB::statement('
-            UPDATE member_bank_accounts mba
-            INNER JOIN members m ON mba.member_id = m.id
-            SET mba.cooperative_id = m.cooperative_id
-        ');
+        // Use Eloquent to be compatible with both MySQL and SQLite
+        $bankAccounts = DB::table('member_bank_accounts')->get();
+        foreach ($bankAccounts as $bankAccount) {
+            $member = DB::table('members')->where('id', $bankAccount->member_id)->first();
+            if ($member) {
+                DB::table('member_bank_accounts')
+                    ->where('id', $bankAccount->id)
+                    ->update(['cooperative_id' => $member->cooperative_id]);
+            }
+        }
 
         // Make cooperative_id NOT NULL after populating data
         Schema::table('member_bank_accounts', function (Blueprint $table) {

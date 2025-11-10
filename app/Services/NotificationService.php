@@ -32,9 +32,14 @@ class NotificationService
         return;
       }
 
+      // Load relationships if not loaded
+      if (!$transaction->relationLoaded('savingAccount')) {
+        $transaction->load('savingAccount.member.user');
+      }
+
       // Get transaction details
-      $memberName = $transaction->savingAccount->member->user->name ?? 'Unknown';
-      $memberNumber = $transaction->savingAccount->member->member_number ?? 'N/A';
+      $memberName = $transaction->savingAccount?->member?->user?->name ?? 'Unknown';
+      $memberNumber = $transaction->savingAccount?->member?->member_number ?? 'N/A';
       $amount = number_format($transaction->amount, 0, ',', '.');
       $type = self::getTransactionTypeDisplay($transaction->transaction_type);
 
@@ -72,12 +77,17 @@ class NotificationService
         return;
       }
 
+      // Load relationships if not loaded
+      if (!$obligation->relationLoaded('member')) {
+        $obligation->load('member.user', 'savingType');
+      }
+
       // Get obligation payment details
-      $memberName = $obligation->member->user->name ?? 'Unknown';
-      $memberNumber = $obligation->member->member_number ?? 'N/A';
+      $memberName = $obligation->member?->user?->name ?? 'Unknown';
+      $memberNumber = $obligation->member?->member_number ?? 'N/A';
       $amount = number_format($transaction->amount, 0, ',', '.');
       $period = self::formatPeriod($obligation->period_year, $obligation->period_month);
-      $savingType = $obligation->savingType->name ?? 'Simpanan';
+      $savingType = $obligation->savingType?->name ?? 'Simpanan';
 
       // Send Filament notification to each admin
       foreach ($adminUsers as $admin) {

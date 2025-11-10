@@ -27,11 +27,19 @@ class SavingTransactionObserver
 
         // If transaction is immediately confirmed, notify member about successful payment
         if ($savingTransaction->confirmation_status === 'confirmed') {
-            $member = $savingTransaction->savingAccount->member;
-            $obligation = $savingTransaction->saving_obligation_id ?
-                SavingObligation::find($savingTransaction->saving_obligation_id) : null;
+            // Load savingAccount relationship if not loaded
+            if (!$savingTransaction->relationLoaded('savingAccount')) {
+                $savingTransaction->load('savingAccount.member');
+            }
 
-            NotificationService::notifyMemberPaymentSuccess($member, $savingTransaction, $obligation);
+            $member = $savingTransaction->savingAccount?->member;
+
+            if ($member) {
+                $obligation = $savingTransaction->saving_obligation_id ?
+                    SavingObligation::find($savingTransaction->saving_obligation_id) : null;
+
+                NotificationService::notifyMemberPaymentSuccess($member, $savingTransaction, $obligation);
+            }
 
             // Post to cash ledger only for deposit-like transactions (pokok/wajib/sukarela)
             $type = strtolower((string) $savingTransaction->transaction_type);
@@ -48,9 +56,14 @@ class SavingTransactionObserver
     {
         // Check if confirmation status changed
         if ($savingTransaction->isDirty('confirmation_status')) {
-            $member = $savingTransaction->savingAccount->member;
+            // Load savingAccount relationship if not loaded
+            if (!$savingTransaction->relationLoaded('savingAccount')) {
+                $savingTransaction->load('savingAccount.member');
+            }
 
-            if ($savingTransaction->confirmation_status === 'confirmed') {
+            $member = $savingTransaction->savingAccount?->member;
+
+            if ($savingTransaction->confirmation_status === 'confirmed' && $member) {
                 // Notify member about transaction confirmation
                 NotificationService::notifyMemberTransactionConfirmed($member, $savingTransaction);
 
@@ -64,7 +77,7 @@ class SavingTransactionObserver
                 if (in_array($type, ['pokok', 'wajib', 'sukarela'], true)) {
                     CashLedgerService::post('saving_transaction', $savingTransaction);
                 }
-            } elseif ($savingTransaction->confirmation_status === 'rejected') {
+            } elseif ($savingTransaction->confirmation_status === 'rejected' && $member) {
                 // Notify member about transaction rejection
                 $reason = $savingTransaction->rejection_reason ?? null;
                 NotificationService::notifyMemberTransactionRejected($member, $savingTransaction, $reason);

@@ -103,7 +103,7 @@ class CacheService
   public function getPaymentMethodsByCooperative(int $cooperativeId)
   {
     return Cache::remember("payment_methods.cooperative.{$cooperativeId}", self::SHORT_CACHE_DURATION, function () use ($cooperativeId) {
-      return PaymentMethod::select('id', 'name', 'type', 'account_number', 'account_name', 'description', 'is_active')
+      return PaymentMethod::select('id', 'name', 'type', 'account_details', 'is_active')
         ->where('cooperative_id', $cooperativeId)
         ->where('is_active', true)
         ->orderBy('name')
@@ -117,7 +117,7 @@ class CacheService
   public function clearLocationCaches(): void
   {
     Cache::forget('provinces');
-    
+
     // Clear regencies cache (you might want to be more specific)
     $provinces = Province::pluck('id');
     foreach ($provinces as $provinceId) {
@@ -131,7 +131,7 @@ class CacheService
   public function clearCooperativeCaches(): void
   {
     Cache::forget('cooperatives');
-    
+
     $cooperatives = Cooperative::pluck('id');
     foreach ($cooperatives as $cooperativeId) {
       Cache::forget("cooperative.{$cooperativeId}");

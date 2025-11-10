@@ -36,7 +36,7 @@ class SavingController extends Controller
   {
     try {
       // Member is injected by EnsureMemberExists middleware
-      $member = $request->member;
+      $member = $request->attributes->get('member');
       $user = Auth::user();
 
       // Use repository
@@ -68,7 +68,7 @@ class SavingController extends Controller
   {
     try {
       // Member is injected by EnsureMemberExists middleware
-      $member = $request->member;
+      $member = $request->attributes->get('member');
       $user = Auth::user();
 
       // Use repository
@@ -208,7 +208,7 @@ class SavingController extends Controller
   {
     try {
       // Member is injected by EnsureMemberExists middleware
-      $member = $request->member;
+      $member = $request->attributes->get('member');
       $user = Auth::user();
 
       // Verify saving account belongs to member using relationship (optimized)

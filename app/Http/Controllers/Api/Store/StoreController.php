@@ -23,7 +23,7 @@ class StoreController extends Controller
   {
     try {
       // Member is injected by EnsureMemberExists middleware
-      $member = $request->member;
+      $member = $request->attributes->get('member');
 
       $perPage = $request->get('per_page', 15);
       $storeType = $request->get('type'); // grocery, pharmacy, general
@@ -77,7 +77,7 @@ class StoreController extends Controller
   {
     try {
       // Member is injected by EnsureMemberExists middleware
-      $member = $request->member;
+      $member = $request->attributes->get('member');
 
       $store = Store::where('cooperative_id', $member->cooperative_id)
         ->where('is_active', true)
@@ -115,7 +115,7 @@ class StoreController extends Controller
   {
     try {
       // Member is injected by EnsureMemberExists middleware
-      $member = $request->member;
+      $member = $request->attributes->get('member');
 
       // Check if store exists and belongs to cooperative
       $store = Store::where('cooperative_id', $member->cooperative_id)

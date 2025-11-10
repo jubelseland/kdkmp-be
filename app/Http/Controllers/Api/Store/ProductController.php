@@ -23,7 +23,7 @@ class ProductController extends Controller
   {
     try {
       // Member is injected by EnsureMemberExists middleware
-      $member = $request->member;
+      $member = $request->attributes->get('member');
 
       $perPage = $request->get('per_page', 15);
       $storeId = $request->get('store_id');
@@ -140,7 +140,7 @@ class ProductController extends Controller
   {
     try {
       // Member is injected by EnsureMemberExists middleware
-      $member = $request->member;
+      $member = $request->attributes->get('member');
 
       // Try to find by ID first, then by slug
       $product = Product::where('cooperative_id', $member->cooperative_id)

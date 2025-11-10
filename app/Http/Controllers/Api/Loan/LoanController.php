@@ -189,7 +189,7 @@ class LoanController extends Controller
   {
     try {
       // Member is injected by EnsureMemberExists middleware
-      $member = $request->member;
+      $member = $request->attributes->get('member');
       $user = Auth::user();
 
       // Check if loan type exists and is active
@@ -314,7 +314,7 @@ class LoanController extends Controller
   {
     try {
       // Member is injected by EnsureMemberExists middleware
-      $member = $request->member;
+      $member = $request->attributes->get('member');
 
       $loan = Loan::where('member_id', $member->id)
         ->where('status', 'pending')
@@ -433,7 +433,7 @@ class LoanController extends Controller
 
   /**
    * Cancel loan application
-   * 
+   *
    * @param int $id
    * @return JsonResponse
    */
@@ -485,7 +485,7 @@ class LoanController extends Controller
 
   /**
    * Generate unique loan number
-   * 
+   *
    * @param int $cooperativeId
    * @return string
    */

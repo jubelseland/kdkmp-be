@@ -21,7 +21,7 @@ class ProductCategoryController extends Controller
   {
     try {
       // Member is injected by EnsureMemberExists middleware
-      $member = $request->member;
+      $member = $request->attributes->get('member');
 
       $categoryType = $request->get('type'); // grocery, pharmacy, general
       $parentId = $request->get('parent_id'); // null for root categories, or specific parent_id
@@ -82,7 +82,7 @@ class ProductCategoryController extends Controller
   {
     try {
       // Member is injected by EnsureMemberExists middleware
-      $member = $request->member;
+      $member = $request->attributes->get('member');
 
       // Try to find by ID first, then by slug
       $category = ProductCategory::where('cooperative_id', $member->cooperative_id)

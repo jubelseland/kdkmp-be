@@ -21,7 +21,7 @@ class LoanTypeController extends Controller
   {
     try {
       // Member is injected by EnsureMemberExists middleware
-      $member = $request->member;
+      $member = $request->attributes->get('member');
 
       $perPage = $request->get('per_page', 15);
       $status = $request->get('status'); // active, inactive, all
@@ -72,7 +72,7 @@ class LoanTypeController extends Controller
   {
     try {
       // Member is injected by EnsureMemberExists middleware
-      $member = $request->member;
+      $member = $request->attributes->get('member');
 
       $loanType = LoanType::where('cooperative_id', $member->cooperative_id)
         ->find($id);

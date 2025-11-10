@@ -35,8 +35,8 @@ class EnsureMemberExists
       ], 404);
     }
 
-    // Inject member into request for easy access in controllers
-    $request->merge(['member' => $member]);
+    // Inject member into request attributes for easy access in controllers
+    $request->attributes->set('member', $member);
 
     return $next($request);
   }

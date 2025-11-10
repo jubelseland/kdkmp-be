@@ -37,7 +37,7 @@ class OrderController extends Controller
   {
     try {
       // Member is injected by EnsureMemberExists middleware
-      $member = $request->member;
+      $member = $request->attributes->get('member');
       $user = Auth::user();
 
       // Get cart items using relationship (optimized)
@@ -492,7 +492,7 @@ class OrderController extends Controller
   {
     try {
       // Member is injected by EnsureMemberExists middleware
-      $member = $request->member;
+      $member = $request->attributes->get('member');
 
       $order = Order::where('member_id', $member->id)
         ->find($id);

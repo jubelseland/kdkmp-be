@@ -16,6 +16,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Forms\Components\Radio;
 use Filament\Support\RawJs;
+use Filament\Forms\Get;
 
 class MemberForm
 {
@@ -236,7 +237,11 @@ class MemberForm
                                         FileUpload::make('profile_photo')
                                             ->label('Foto Profil')
                                             ->image()
-                                            ->directory('member-photos')
+                                            ->directory(function (Get $get) {
+                                                // Get member ID from the current record
+                                                $memberId = $get('id');
+                                                return 'member-documents/' . ($memberId ?? 'temp');
+                                            })
                                             ->visibility('public'),
                                     ])->columns(2),
 
@@ -292,7 +297,11 @@ class MemberForm
                                                     ->acceptedFileTypes(['application/pdf', 'image/*'])
                                                     ->maxSize(2048)
                                                     ->helperText('Maksimal 2MB. Format yang diperbolehkan: PDF, JPG, PNG, JPEG.')
-                                                    ->directory('member-documents')
+                                                    ->directory(function (Get $get) {
+                                                        // Get member ID from the parent record
+                                                        $livewire = $get('../../id');
+                                                        return 'member-documents/' . ($livewire ?? 'temp');
+                                                    })
                                                     ->visibility('public')
                                                     ->required(fn($get) => !empty($get('document_type'))),
                                             ])

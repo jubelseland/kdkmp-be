@@ -14,7 +14,7 @@ class MemberBankAccountController extends Controller
 {
   /**
    * Get list of member bank accounts
-   * 
+   *
    * @param Request $request
    * @return JsonResponse
    */
@@ -87,7 +87,7 @@ class MemberBankAccountController extends Controller
 
   /**
    * Get member bank account detail by ID
-   * 
+   *
    * @param int $id
    * @return JsonResponse
    */
@@ -142,7 +142,7 @@ class MemberBankAccountController extends Controller
 
   /**
    * Create new member bank account
-   * 
+   *
    * @param Request $request
    * @return JsonResponse
    */
@@ -176,8 +176,8 @@ class MemberBankAccountController extends Controller
         ], 422);
       }
 
-      // Check if account number already exists for this member
-      $existingAccount = $member->memberBankAccounts()
+      // Check if account number already exists in this cooperative
+      $existingAccount = MemberBankAccount::where('cooperative_id', $member->cooperative_id)
         ->where('account_number', $request->account_number)
         ->where('bank_name', $request->bank_name)
         ->first();
@@ -185,7 +185,7 @@ class MemberBankAccountController extends Controller
       if ($existingAccount) {
         return response()->json([
           'success' => false,
-          'message' => 'Rekening bank dengan nomor tersebut sudah terdaftar',
+          'message' => 'Rekening bank dengan nomor tersebut sudah terdaftar di koperasi ini',
         ], 422);
       }
 
@@ -200,6 +200,7 @@ class MemberBankAccountController extends Controller
         }
 
         $bankAccount = MemberBankAccount::create([
+          'cooperative_id' => $member->cooperative_id,
           'member_id' => $member->id,
           'bank_name' => $request->bank_name,
           'account_number' => $request->account_number,
@@ -239,7 +240,7 @@ class MemberBankAccountController extends Controller
 
   /**
    * Update member bank account
-   * 
+   *
    * @param Request $request
    * @param int $id
    * @return JsonResponse
@@ -284,9 +285,9 @@ class MemberBankAccountController extends Controller
         ], 422);
       }
 
-      // Check if account number already exists for this member (excluding current account)
+      // Check if account number already exists in this cooperative (excluding current account)
       if ($request->has('account_number') || $request->has('bank_name')) {
-        $existingAccount = $member->memberBankAccounts()
+        $existingAccount = MemberBankAccount::where('cooperative_id', $member->cooperative_id)
           ->where('id', '!=', $id)
           ->where('account_number', $request->account_number ?? $bankAccount->account_number)
           ->where('bank_name', $request->bank_name ?? $bankAccount->bank_name)
@@ -295,7 +296,7 @@ class MemberBankAccountController extends Controller
         if ($existingAccount) {
           return response()->json([
             'success' => false,
-            'message' => 'Rekening bank dengan nomor tersebut sudah terdaftar',
+            'message' => 'Rekening bank dengan nomor tersebut sudah terdaftar di koperasi ini',
           ], 422);
         }
       }
@@ -351,7 +352,7 @@ class MemberBankAccountController extends Controller
 
   /**
    * Delete member bank account
-   * 
+   *
    * @param int $id
    * @return JsonResponse
    */

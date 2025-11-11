@@ -104,7 +104,7 @@ class PaymentMethodForm
                                     ->label('Gambar QRIS')
                                     ->image()
                                     ->directory('qris')
-                                    ->visibility('private')
+                                    ->disk('public')
                                     ->columnSpanFull(),
                             ])
                             ->columnSpanFull(),
@@ -149,7 +149,7 @@ class PaymentMethodForm
                             ->label('Logo Metode Pembayaran')
                             ->image()
                             ->directory('payment_methods')
-                            ->visibility('private')
+                            ->disk('public')
                             ->columnSpanFull(),
 
                         Toggle::make('requires_proof')

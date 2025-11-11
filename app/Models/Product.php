@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 class Product extends Model
@@ -16,6 +17,7 @@ class Product extends Model
         'cooperative_id',
         'store_id',
         'sku',
+        'barcode',
         'name',
         'slug',
         'description',
@@ -78,6 +80,22 @@ class Product extends Model
     public function categories(): BelongsToMany
     {
         return $this->belongsToMany(ProductCategory::class, 'product_category', 'product_id', 'category_id');
+    }
+
+    /**
+     * Get the POS transaction details for the product.
+     */
+    public function posTransactionDetails(): HasMany
+    {
+        return $this->hasMany(PosTransactionDetail::class);
+    }
+
+    /**
+     * Get the inventory items for the product.
+     */
+    public function inventoryItems(): HasMany
+    {
+        return $this->hasMany(InventoryItem::class);
     }
 
     /**
@@ -150,5 +168,24 @@ class Product extends Model
     public function scopeGeneral($query)
     {
         return $query->where('type', 'general');
+    }
+
+    /**
+     * Scope a query to search product by barcode.
+     */
+    public function scopeByBarcode($query, $barcode)
+    {
+        return $query->where('barcode', $barcode);
+    }
+
+    /**
+     * Scope a query to search product by SKU or barcode.
+     */
+    public function scopeBySkuOrBarcode($query, $code)
+    {
+        return $query->where(function ($q) use ($code) {
+            $q->where('sku', $code)
+                ->orWhere('barcode', $code);
+        });
     }
 }

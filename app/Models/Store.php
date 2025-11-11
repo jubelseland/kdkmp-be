@@ -24,12 +24,14 @@ class Store extends Model
         'phone',
         'operating_hours',
         'is_active',
+        'is_official',
         'display_order',
     ];
 
     protected $casts = [
         'operating_hours' => 'array',
         'is_active' => 'boolean',
+        'is_official' => 'boolean',
         'display_order' => 'integer',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
@@ -77,6 +79,22 @@ class Store extends Model
     }
 
     /**
+     * Get the POS transactions for the store.
+     */
+    public function posTransactions(): HasMany
+    {
+        return $this->hasMany(PosTransaction::class);
+    }
+
+    /**
+     * Get the inventories for the store.
+     */
+    public function inventories(): HasMany
+    {
+        return $this->hasMany(Inventory::class);
+    }
+
+    /**
      * Scope a query to only include active stores.
      */
     public function scopeActive($query)
@@ -90,5 +108,13 @@ class Store extends Model
     public function scopeByType($query, $type)
     {
         return $query->where('store_type', $type);
+    }
+
+    /**
+     * Scope a query to only include official store.
+     */
+    public function scopeOfficial($query)
+    {
+        return $query->where('is_official', true);
     }
 }

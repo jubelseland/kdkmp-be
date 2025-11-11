@@ -36,7 +36,10 @@ class ProductsTable
                     ->searchable()
                     ->sortable()
                     ->weight('bold')
-                    ->description(fn($record) => $record->sku ? "{$record->sku}" : null),
+                    ->description(fn($record) => collect([
+                        $record->sku ? "SKU: {$record->sku}" : null,
+                        $record->barcode ? "Barcode: {$record->barcode}" : null,
+                    ])->filter()->implode(' | ')),
 
                 TextColumn::make('type')
                     ->label('Tipe')
@@ -128,10 +131,8 @@ class ProductsTable
                     ->icon(fn($state) => $state ? 'heroicon-o-star' : 'heroicon-o-star')
                     ->color(fn($state) => $state ? 'warning' : 'gray'),
 
-                IconColumn::make('is_active')
-                    ->label('Status')
-                    ->boolean()
-                    ->alignCenter(),
+                ToggleColumn::make('is_active')
+                    ->label('Status'),
 
                 TextColumn::make('created_at')
                     ->label('Dibuat')

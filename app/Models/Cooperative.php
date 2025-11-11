@@ -34,6 +34,11 @@ class Cooperative extends Model implements HasAvatar
     ];
 
     /**
+     * Append code attribute to JSON response (alias for legal_number)
+     */
+    protected $appends = ['code'];
+
+    /**
      * Get the village that owns the cooperative.
      */
     public function village(): BelongsTo
@@ -113,5 +118,14 @@ class Cooperative extends Model implements HasAvatar
     {
         $this->attributes['name'] = $value;
         $this->attributes['slug'] = Str::slug($value);
+    }
+
+    /**
+     * Get code attribute (alias for legal_number)
+     * This is for backward compatibility with API responses
+     */
+    public function getCodeAttribute(): ?string
+    {
+        return $this->legal_number;
     }
 }

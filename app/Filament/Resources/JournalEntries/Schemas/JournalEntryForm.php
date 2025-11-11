@@ -141,24 +141,4 @@ class JournalEntryForm
             ])
             ->columns(1);
     }
-
-    /**
-     * Validate that total debit equals total credit.
-     */
-    private static function validateBalance(callable $get): void
-    {
-        $details = $get('details') ?? [];
-
-        if (empty($details) || count($details) < 2) {
-            return;
-        }
-
-        $totalDebit = collect($details)->sum(fn($detail) => (float) ($detail['debit_amount'] ?? 0));
-        $totalCredit = collect($details)->sum(fn($detail) => (float) ($detail['credit_amount'] ?? 0));
-
-        $difference = abs($totalDebit - $totalCredit);
-
-        // Validasi akan dilakukan di Page saat save
-        // Di sini kita hanya memberikan visual feedback
-    }
 }

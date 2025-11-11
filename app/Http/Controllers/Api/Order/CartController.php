@@ -14,7 +14,7 @@ class CartController extends Controller
 {
   /**
    * Get cart items
-   * 
+   *
    * @return JsonResponse
    */
   public function index(): JsonResponse
@@ -31,7 +31,7 @@ class CartController extends Controller
       }
 
       // Use relationship for better query optimization
-      $cartItems = $member->carts()
+      $cartItems = $member->cartItems()
         ->with(['product.store', 'product.categories'])
         ->get();
 
@@ -119,7 +119,7 @@ class CartController extends Controller
 
   /**
    * Add item to cart
-   * 
+   *
    * @param Request $request
    * @return JsonResponse
    */
@@ -230,7 +230,7 @@ class CartController extends Controller
 
   /**
    * Update cart item quantity
-   * 
+   *
    * @param Request $request
    * @param int $id
    * @return JsonResponse
@@ -316,7 +316,7 @@ class CartController extends Controller
 
   /**
    * Remove item from cart
-   * 
+   *
    * @param int $id
    * @return JsonResponse
    */

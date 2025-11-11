@@ -41,7 +41,7 @@ class OrderController extends Controller
       $user = Auth::user();
 
       // Get cart items using relationship (optimized)
-      $cartItems = $member->carts()
+      $cartItems = $member->cartItems()
         ->with(['product.store'])
         ->get();
 

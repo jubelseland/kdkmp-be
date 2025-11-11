@@ -22,7 +22,8 @@ class PaymentMethodsTable
         return $table
             ->columns([
                 ImageColumn::make('icon')
-                    ->label('Logo'),
+                    ->label('Logo')
+                    ->disk('public'),
                 TextColumn::make('name')
                     ->label('Nama')
                     ->searchable()

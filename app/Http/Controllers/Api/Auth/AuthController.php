@@ -51,18 +51,15 @@ class AuthController extends Controller
         }
 
         $user = Auth::user();
+        $user->load(['cooperative', 'member', 'roles']);
+
         $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
             'success' => true,
             'message' => 'Login berhasil',
             'data' => [
-                'user' => [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                    'email' => $user->email,
-                    'cooperative_id' => $user->cooperative_id,
-                ],
+                'user' => new UserResource($user),
                 'access_token' => $token,
                 'token_type' => 'Bearer'
             ]

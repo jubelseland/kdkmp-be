@@ -23,7 +23,7 @@ class StoresTable
             ->columns([
                 ImageColumn::make('logo')
                     ->label('Logo')
-                    // ->circular()
+                    ->disk('public')
                     ->defaultImageUrl('/assets/images/placeholder/building-storefront.png'),
 
                 TextColumn::make('name')
@@ -72,7 +72,16 @@ class StoresTable
                     ->label('Urutan')
                     ->alignCenter()
                     ->badge()
-                    ->color('gray'),
+                    ->color('gray')
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('is_official')
+                    ->label('Official POS')
+                    ->badge()
+                    ->formatStateUsing(fn($state) => $state ? 'Official' : 'Regular')
+                    ->color(fn($state) => $state ? 'success' : 'gray')
+                    ->icon(fn($state) => $state ? 'heroicon-o-check-circle' : 'heroicon-o-x-circle')
+                    ->alignCenter(),
 
                 ToggleColumn::make('is_active')
                     ->label('Status'),

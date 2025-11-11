@@ -82,6 +82,19 @@ class StoreForm
                                             ->rows(3)
                                             ->columnSpanFull()
                                             ->placeholder('Deskripsikan toko Anda secara singkat...'),
+                                        Grid::make(2)
+                                            ->schema([
+                                                Toggle::make('is_active')
+                                                    ->label('Status Aktif')
+                                                    ->helperText('Aktifkan atau nonaktifkan toko')
+                                                    ->default(true),
+
+                                                Toggle::make('is_official')
+                                                    ->label('Toko Official POS')
+                                                    ->helperText('Tandai sebagai toko official untuk sistem kasir dan inventory.')
+                                                    ->default(false)
+                                                    ->reactive(),
+                                            ]),
                                     ])
                                     ->collapsible(),
 
@@ -106,7 +119,7 @@ class StoreForm
                                             ])
                                             ->maxSize(2048)
                                             ->directory('stores/logos')
-                                            ->visibility('private')
+                                            ->disk('public')
                                             ->helperText('Format: JPG, PNG, WEBP. Maksimal 2MB. Rekomendasi: 1:1 untuk logo'),
                                     ])
                                     ->collapsible(),

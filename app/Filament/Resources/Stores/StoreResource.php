@@ -37,14 +37,12 @@ class StoreResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        // return static::getModel()::count();
-        return 'NEW';
+        return static::getModel()::count();
     }
 
     public static function getNavigationBadgeTooltip(): ?string
     {
-        // return 'Jumlah total toko';
-        return 'Fitur baru! Katalog Toko';
+        return 'Jumlah total toko';
     }
 
     public static function form(Schema $schema): Schema

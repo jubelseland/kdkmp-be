@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Products\Schemas;
 
+use App\Models\Store;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\DatePicker;
@@ -32,25 +33,19 @@ class ProductForm
                                     ->schema([
                                         Grid::make(2)
                                             ->schema([
-                                                TextInput::make('name')
-                                                    ->label('Nama Produk')
-                                                    ->placeholder('Contoh: Beras Premium 5kg')
+                                                Select::make('store_id')
+                                                    ->label('Toko')
+                                                    ->relationship('store', 'name', modifyQueryUsing: function ($query, $get) {
+                                                        $type = $get('type');
+                                                        if ($type) {
+                                                            return $query->where('store_type', $type);
+                                                        }
+                                                        return $query;
+                                                    })
+                                                    ->searchable()
+                                                    ->preload()
                                                     ->required()
-                                                    ->maxLength(200)
-                                                    ->columnSpan(2),
-
-                                                TextInput::make('sku')
-                                                    ->label('SKU')
-                                                    ->placeholder('BR-001-2024')
-                                                    ->unique()
-                                                    ->maxLength(100)
-                                                    ->helperText('Kode unik produk (opsional)'),
-
-                                                TextInput::make('unit')
-                                                    ->label('Satuan')
-                                                    ->placeholder('pcs, kg, liter, dll')
-                                                    ->required()
-                                                    ->maxLength(50),
+                                                    ->live(),
 
                                                 ToggleButtons::make('type')
                                                     ->label('Tipe Produk')
@@ -73,22 +68,35 @@ class ProductForm
                                                     ->inline()
                                                     ->required()
                                                     ->live()
-                                                    ->columnSpan(2),
+                                                    ->afterStateUpdated(function ($state, callable $set) {
+                                                        $set('store_id', null);
+                                                    }),
 
-                                                Select::make('store_id')
-                                                    ->label('Toko')
-                                                    ->relationship('store', 'name', modifyQueryUsing: function ($query, $get) {
-                                                        $type = $get('type');
-                                                        if ($type) {
-                                                            return $query->where('store_type', $type);
-                                                        }
-                                                        return $query;
-                                                    })
-                                                    ->searchable()
-                                                    ->preload()
+                                                TextInput::make('name')
+                                                    ->label('Nama Produk')
+                                                    ->placeholder('Contoh: Beras Premium 5kg')
                                                     ->required()
-                                                    ->live()
-                                                    ->columnSpan(2),
+                                                    ->maxLength(200),
+
+                                                TextInput::make('sku')
+                                                    ->label('SKU')
+                                                    ->placeholder('Auto-generate jika kosong')
+                                                    ->unique()
+                                                    ->maxLength(100)
+                                                    ->helperText('Kode unik produk. Otomatis di-generate jika tidak diisi.'),
+
+                                                TextInput::make('barcode')
+                                                    ->label('Barcode')
+                                                    ->placeholder('Auto-generate jika kosong')
+                                                    ->unique()
+                                                    ->maxLength(100)
+                                                    ->helperText('Barcode 13 digit untuk scan di POS. Otomatis di-generate jika tidak diisi.'),
+
+                                                TextInput::make('unit')
+                                                    ->label('Satuan')
+                                                    ->placeholder('pcs, kg, liter, dll')
+                                                    ->required()
+                                                    ->maxLength(50),
 
                                                 RichEditor::make('description')
                                                     ->label('Deskripsi Produk')
@@ -153,11 +161,48 @@ class ProductForm
                                                     ->helperText('Berat produk untuk pengiriman'),
 
                                                 TextInput::make('stock_quantity')
-                                                    ->label('Stok Awal')
+                                                    ->label(function ($get, $record) {
+                                                        $storeId = $get('store_id') ?? $record?->store_id;
+                                                        if ($storeId) {
+                                                            $store = Store::find($storeId);
+                                                            if ($store?->is_official) {
+                                                                return $record ? 'Stok Saat Ini' : 'Stok Awal';
+                                                            }
+                                                        }
+                                                        return 'Stok';
+                                                    })
                                                     ->numeric()
                                                     ->required()
                                                     ->default(0)
-                                                    ->helperText('Jumlah stok awal produk'),
+                                                    ->disabled(function ($get, $record) {
+                                                        // Toko official: stock disabled (hanya via inventory)
+                                                        $storeId = $get('store_id') ?? $record?->store_id;
+                                                        if ($storeId) {
+                                                            $store = Store::find($storeId);
+                                                            return $store?->is_official ?? false;
+                                                        }
+                                                        return false;
+                                                    })
+                                                    ->helperText(function ($get, $record) {
+                                                        $storeId = $get('store_id') ?? $record?->store_id;
+                                                        if ($storeId) {
+                                                            $store = Store::find($storeId);
+                                                            if ($store?->is_official) {
+                                                                return '🔒 Stok toko official dikelola via menu Inventory';
+                                                            }
+                                                        }
+                                                        return 'Jumlah stok produk (bisa diubah kapan saja untuk toko reguler)';
+                                                    })
+                                                    ->suffix(function ($get, $record) {
+                                                        $storeId = $get('store_id') ?? $record?->store_id;
+                                                        if ($storeId) {
+                                                            $store = Store::find($storeId);
+                                                            if ($store?->is_official) {
+                                                                return '🔒';
+                                                            }
+                                                        }
+                                                        return 'unit';
+                                                    }),
                                             ]),
                                     ]),
                             ]),

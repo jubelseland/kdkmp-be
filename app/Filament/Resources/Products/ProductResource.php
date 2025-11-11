@@ -29,7 +29,7 @@ class ProductResource extends Resource
 
     protected static ?string $navigationLabel = 'Produk';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Marketplace';
+    protected static string | UnitEnum | null $navigationGroup = 'Manajemen Produk';
 
     protected static ?int $navigationSort = 3;
 

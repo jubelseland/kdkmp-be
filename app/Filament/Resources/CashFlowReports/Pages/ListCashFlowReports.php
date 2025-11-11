@@ -1,0 +1,127 @@
+<?php
+
+namespace App\Filament\Resources\CashFlowReports\Pages;
+
+use App\Exports\CashFlowExport;
+use App\Filament\Resources\CashFlowReports\CashFlowReportResource;
+use App\Models\ChartOfAccount;
+use App\Models\JournalEntry;
+use App\Models\JournalEntryDetail;
+use Carbon\Carbon;
+use Filament\Forms\Components\DatePicker;
+use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
+use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+use Maatwebsite\Excel\Facades\Excel;
+
+class ListCashFlowReports extends ListRecords
+{
+    use HasFiltersForm;
+
+    protected static string $resource = CashFlowReportResource::class;
+
+    public function filtersForm(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Section::make('Filter Laporan')
+                    ->description('Pilih periode untuk melihat laporan arus kas')
+                    ->schema([
+                        DatePicker::make('start_date')
+                            ->label('Tanggal Mulai')
+                            ->default(Carbon::now()->startOfMonth())
+                            ->maxDate(fn($get) => $get('end_date') ?? Carbon::now())
+                            ->native(false)
+                            ->displayFormat('d/m/Y')
+                            ->required()
+                            ->live(),
+                        DatePicker::make('end_date')
+                            ->label('Tanggal Akhir')
+                            ->default(Carbon::now())
+                            ->minDate(fn($get) => $get('start_date'))
+                            ->maxDate(Carbon::now())
+                            ->native(false)
+                            ->displayFormat('d/m/Y')
+                            ->required()
+                            ->live(),
+                    ])
+                    ->columns(2),
+            ]);
+    }
+
+    protected function getTableQuery(): Builder
+    {
+        $cooperativeId = filament()->getTenant()?->id;
+        $startDate = $this->filters['start_date'] ?? Carbon::now()->startOfMonth()->format('Y-m-d');
+        $endDate = $this->filters['end_date'] ?? Carbon::now()->format('Y-m-d');
+
+        // Get Kas account (111)
+        $kasAccount = \App\Models\ChartOfAccount::where('cooperative_id', $cooperativeId)
+            ->where('code', '111')
+            ->first();
+
+        if (!$kasAccount) {
+            // Return empty query if Kas account not found
+            return \App\Models\JournalEntryDetail::query()->whereRaw('1 = 0');
+        }
+
+        // Query: Get all journal entry details that have Kas (111) as contra account
+        // We focus on the NON-KAS account in the transaction to get the category
+        return \App\Models\JournalEntryDetail::query()
+            ->select([
+                'journal_entry_details.id',
+                'chart_of_accounts.code as account_code',
+                'chart_of_accounts.name as account_name',
+                'chart_of_accounts.cash_flow_category as category',
+                'journal_entries.journal_date',
+                'journal_entries.journal_number',
+                'journal_entries.description as journal_description',
+                DB::raw('CASE
+                    WHEN kas_detail.debit_amount > 0 THEN kas_detail.debit_amount
+                    ELSE -kas_detail.credit_amount
+                END as amount'),
+            ])
+            ->join('journal_entries', 'journal_entry_details.journal_entry_id', '=', 'journal_entries.id')
+            ->join('chart_of_accounts', 'journal_entry_details.chart_of_account_id', '=', 'chart_of_accounts.id')
+            // Self join to get Kas detail in the same journal entry
+            ->join('journal_entry_details as kas_detail', function($join) use ($kasAccount) {
+                $join->on('journal_entry_details.journal_entry_id', '=', 'kas_detail.journal_entry_id')
+                     ->where('kas_detail.chart_of_account_id', '=', $kasAccount->id);
+            })
+            ->where('journal_entries.cooperative_id', $cooperativeId)
+            ->where('journal_entries.status', 'posted')
+            ->whereBetween('journal_entries.journal_date', [$startDate, $endDate])
+            ->where('journal_entry_details.chart_of_account_id', '!=', $kasAccount->id) // Exclude Kas itself
+            ->whereNotNull('chart_of_accounts.cash_flow_category')
+            ->orderByRaw("FIELD(chart_of_accounts.cash_flow_category, 'Operasional', 'Investasi', 'Pendanaan')")
+            ->orderBy('journal_entries.journal_date')
+            ->orderBy('chart_of_accounts.code');
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            \Filament\Actions\Action::make('export_excel')
+                ->label('Export Excel')
+                ->icon('heroicon-o-table-cells')
+                ->color('success')
+                ->action('exportToExcel'),
+        ];
+    }
+
+    public function exportToExcel()
+    {
+        $cooperativeId = filament()->getTenant()?->id;
+        $startDate = $this->filters['start_date'] ?? Carbon::now()->startOfMonth()->format('Y-m-d');
+        $endDate = $this->filters['end_date'] ?? Carbon::now()->format('Y-m-d');
+        $fileName = 'Laporan_Arus_Kas_' . Carbon::parse($startDate)->format('Y-m-d') . '_to_' . Carbon::parse($endDate)->format('Y-m-d') . '.xlsx';
+
+        return Excel::download(
+            new CashFlowExport($cooperativeId, $startDate, $endDate),
+            $fileName
+        );
+    }
+}

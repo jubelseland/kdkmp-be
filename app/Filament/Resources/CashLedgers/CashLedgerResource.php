@@ -23,13 +23,13 @@ class CashLedgerResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'reference_number';
 
-    protected static ?string $navigationLabel = 'Buku Besar';
+    protected static ?string $navigationLabel = 'Buku Kas';
 
-    protected static ?string $pluralModelLabel = 'Buku Besar';
+    protected static ?string $pluralModelLabel = 'Buku Kas';
 
     protected static string | UnitEnum | null $navigationGroup = 'Laporan Keuangan';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 10;
 
     public static function form(Schema $schema): Schema
     {

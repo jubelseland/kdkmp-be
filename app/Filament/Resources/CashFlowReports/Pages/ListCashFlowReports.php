@@ -67,8 +67,26 @@ class ListCashFlowReports extends ListRecords
             ->first();
 
         if (!$kasAccount) {
-            // Return empty query if Kas account not found
-            return \App\Models\JournalEntryDetail::query()->whereRaw('1 = 0');
+            // Return empty query with same structure as main query
+            $emptySubQuery = DB::table('journal_entry_details')
+                ->select([
+                    DB::raw('NULL as id'),
+                    DB::raw('NULL as journal_entry_id'),
+                    DB::raw('NULL as journal_date'),
+                    DB::raw('NULL as journal_number'),
+                    DB::raw('NULL as account_name'),
+                    DB::raw('NULL as category'),
+                    DB::raw('NULL as cash_amount'),
+                ])
+                ->whereRaw('1 = 0');
+
+            // Create anonymous model with custom table
+            $model = new class extends \Illuminate\Database\Eloquent\Model {
+                protected $table = 'cash_flow_data';
+                public $timestamps = false;
+            };
+
+            return $model->newQuery()->fromSub($emptySubQuery, 'cash_flow_data');
         }
 
         // Query: Focus on Kas (111) details, then join to non-Kas details to get category

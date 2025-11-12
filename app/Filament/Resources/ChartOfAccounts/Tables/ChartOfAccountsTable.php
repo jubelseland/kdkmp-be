@@ -77,6 +77,28 @@ class ChartOfAccountsTable
                         default => 'gray',
                     }),
 
+                TextColumn::make('category')
+                    ->label('Kategori')
+                    ->sortable()
+                    ->searchable()
+                    ->badge()
+                    ->color('info')
+                    ->placeholder('-')
+                    ->toggleable(isToggledHiddenByDefault: false),
+
+                TextColumn::make('cash_flow_category')
+                    ->label('Arus Kas')
+                    ->sortable()
+                    ->badge()
+                    ->color(fn($state) => match ($state) {
+                        'Operasional' => 'success',
+                        'Investasi' => 'warning',
+                        'Pendanaan' => 'info',
+                        default => 'gray',
+                    })
+                    ->placeholder('-')
+                    ->toggleable(isToggledHiddenByDefault: true),
+
                 TextColumn::make('parent.name')
                     ->label('Akun Induk')
                     ->sortable()
@@ -87,7 +109,8 @@ class ChartOfAccountsTable
                         }
                         return '-';
                     })
-                    ->placeholder('-'),
+                    ->placeholder('-')
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('level')
                     ->label('Level')

@@ -50,8 +50,9 @@ class ListTrialBalanceReports extends ListRecords
                 'chart_of_accounts.id',
                 'chart_of_accounts.code',
                 'chart_of_accounts.name',
-                DB::raw('COALESCE(SUM(CASE WHEN journal_entries.journal_date <= ? THEN journal_entry_details.debit_amount ELSE 0 END), 0) as debit'),
-                DB::raw('COALESCE(SUM(CASE WHEN journal_entries.journal_date <= ? THEN journal_entry_details.credit_amount ELSE 0 END), 0) as credit'),
+                'chart_of_accounts.account_type',
+                DB::raw('COALESCE(SUM(CASE WHEN journal_entries.journal_date <= ? THEN journal_entry_details.debit_amount ELSE 0 END), 0) as total_debit'),
+                DB::raw('COALESCE(SUM(CASE WHEN journal_entries.journal_date <= ? THEN journal_entry_details.credit_amount ELSE 0 END), 0) as total_credit'),
             ])
             ->leftJoin('journal_entry_details', 'chart_of_accounts.id', '=', 'journal_entry_details.chart_of_account_id')
             ->leftJoin('journal_entries', function ($join) {
@@ -60,7 +61,7 @@ class ListTrialBalanceReports extends ListRecords
             })
             ->where('chart_of_accounts.cooperative_id', $cooperativeId)
             ->where('chart_of_accounts.is_active', true)
-            ->groupBy('chart_of_accounts.id', 'chart_of_accounts.code', 'chart_of_accounts.name')
+            ->groupBy('chart_of_accounts.id', 'chart_of_accounts.code', 'chart_of_accounts.name', 'chart_of_accounts.account_type')
             ->orderBy('chart_of_accounts.code')
             ->setBindings([$reportDate, $reportDate], 'select');
     }

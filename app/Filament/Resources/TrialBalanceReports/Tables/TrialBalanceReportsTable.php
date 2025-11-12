@@ -2,7 +2,10 @@
 
 namespace App\Filament\Resources\TrialBalanceReports\Tables;
 
+use Carbon\Carbon;
+use Filament\Forms\Components\DatePicker;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
 
 class TrialBalanceReportsTable
@@ -83,6 +86,23 @@ class TrialBalanceReportsTable
                         return $isNegative ? "({$formatted})" : $formatted;
                     })
                     ->placeholder('-'),
+            ])
+            ->filters([
+                Filter::make('report_date')
+                    ->form([
+                        DatePicker::make('report_date')
+                            ->label('Tanggal Laporan')
+                            ->default(Carbon::now())
+                            ->native(false)
+                            ->displayFormat('d/m/Y'),
+                    ])
+                    ->indicateUsing(function (array $data): ?string {
+                        if (!$data['report_date']) {
+                            return null;
+                        }
+
+                        return 'Per Tanggal: ' . Carbon::parse($data['report_date'])->format('d/m/Y');
+                    }),
             ])
             ->paginated(false)
             ->defaultSort('code');

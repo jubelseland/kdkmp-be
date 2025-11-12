@@ -43,7 +43,10 @@ class ListTrialBalanceReports extends ListRecords
     protected function getTableQuery(): Builder
     {
         $cooperativeId = filament()->getTenant()?->id;
-        $reportDate = $this->filters['report_date'] ?? Carbon::now()->format('Y-m-d');
+
+        // Get filter values from table filters
+        $tableFilters = $this->tableFilters;
+        $reportDate = $tableFilters['report_date']['report_date'] ?? Carbon::now()->format('Y-m-d');
 
         return parent::getTableQuery()
             ->select([
@@ -80,7 +83,10 @@ class ListTrialBalanceReports extends ListRecords
     public function exportToExcel()
     {
         $cooperativeId = filament()->getTenant()?->id;
-        $reportDate = $this->filters['report_date'] ?? Carbon::now()->format('Y-m-d');
+
+        // Get filter values from table filters
+        $tableFilters = $this->tableFilters;
+        $reportDate = $tableFilters['report_date']['report_date'] ?? Carbon::now()->format('Y-m-d');
         $fileName = 'Neraca_Saldo_' . Carbon::parse($reportDate)->format('Y-m-d') . '.xlsx';
 
         return Excel::download(

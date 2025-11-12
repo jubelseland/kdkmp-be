@@ -55,8 +55,11 @@ class ListCashFlowReports extends ListRecords
     protected function getTableQuery(): Builder
     {
         $cooperativeId = filament()->getTenant()?->id;
-        $startDate = $this->filters['start_date'] ?? Carbon::now()->startOfMonth()->format('Y-m-d');
-        $endDate = $this->filters['end_date'] ?? Carbon::now()->format('Y-m-d');
+
+        // Get filter values from table filters
+        $tableFilters = $this->tableFilters;
+        $startDate = $tableFilters['date_range']['start_date'] ?? Carbon::now()->startOfMonth()->format('Y-m-d');
+        $endDate = $tableFilters['date_range']['end_date'] ?? Carbon::now()->format('Y-m-d');
 
         // Get Kas account (111)
         $kasAccount = \App\Models\ChartOfAccount::where('cooperative_id', $cooperativeId)
@@ -79,10 +82,10 @@ class ListCashFlowReports extends ListRecords
                 'journal_entries.journal_date',
                 'journal_entries.journal_number',
                 'journal_entries.description as journal_description',
-                DB::raw('CASE
+                DB::raw('SUM(CASE
                     WHEN kas_detail.debit_amount > 0 THEN kas_detail.debit_amount
                     ELSE -kas_detail.credit_amount
-                END as amount'),
+                END) as amount'),
             ])
             ->join('journal_entries', 'journal_entry_details.journal_entry_id', '=', 'journal_entries.id')
             ->join('chart_of_accounts', 'journal_entry_details.chart_of_account_id', '=', 'chart_of_accounts.id')
@@ -96,6 +99,15 @@ class ListCashFlowReports extends ListRecords
             ->whereBetween('journal_entries.journal_date', [$startDate, $endDate])
             ->where('journal_entry_details.chart_of_account_id', '!=', $kasAccount->id) // Exclude Kas itself
             ->whereNotNull('chart_of_accounts.cash_flow_category')
+            ->groupBy(
+                'journal_entry_details.id',
+                'chart_of_accounts.code',
+                'chart_of_accounts.name',
+                'chart_of_accounts.cash_flow_category',
+                'journal_entries.journal_date',
+                'journal_entries.journal_number',
+                'journal_entries.description'
+            )
             ->orderByRaw("FIELD(chart_of_accounts.cash_flow_category, 'Operasional', 'Investasi', 'Pendanaan')")
             ->orderBy('journal_entries.journal_date')
             ->orderBy('chart_of_accounts.code');
@@ -115,8 +127,11 @@ class ListCashFlowReports extends ListRecords
     public function exportToExcel()
     {
         $cooperativeId = filament()->getTenant()?->id;
-        $startDate = $this->filters['start_date'] ?? Carbon::now()->startOfMonth()->format('Y-m-d');
-        $endDate = $this->filters['end_date'] ?? Carbon::now()->format('Y-m-d');
+
+        // Get filter values from table filters
+        $tableFilters = $this->tableFilters;
+        $startDate = $tableFilters['date_range']['start_date'] ?? Carbon::now()->startOfMonth()->format('Y-m-d');
+        $endDate = $tableFilters['date_range']['end_date'] ?? Carbon::now()->format('Y-m-d');
         $fileName = 'Laporan_Arus_Kas_' . Carbon::parse($startDate)->format('Y-m-d') . '_to_' . Carbon::parse($endDate)->format('Y-m-d') . '.xlsx';
 
         return Excel::download(

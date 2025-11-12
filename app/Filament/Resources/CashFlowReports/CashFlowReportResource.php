@@ -3,10 +3,14 @@
 namespace App\Filament\Resources\CashFlowReports;
 
 use App\Filament\Resources\CashFlowReports\Pages\ListCashFlowReports;
+use Carbon\Carbon;
+use Filament\Forms\Components\DatePicker;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 class CashFlowReportResource extends Resource
@@ -47,6 +51,33 @@ class CashFlowReportResource extends Resource
                     ->alignEnd()
                     ->color(fn ($state): string => $state < 0 ? 'danger' : 'success'),
             ])
+            ->filters([
+                Filter::make('date_range')
+                    ->form([
+                        DatePicker::make('start_date')
+                            ->label('Tanggal Mulai')
+                            ->default(Carbon::now()->startOfMonth())
+                            ->native(false)
+                            ->displayFormat('d/m/Y'),
+                        DatePicker::make('end_date')
+                            ->label('Tanggal Akhir')
+                            ->default(Carbon::now())
+                            ->native(false)
+                            ->displayFormat('d/m/Y'),
+                    ])
+                    ->indicateUsing(function (array $data): ?string {
+                        if (!$data['start_date'] && !$data['end_date']) {
+                            return null;
+                        }
+
+                        $start = $data['start_date'] ? Carbon::parse($data['start_date'])->format('d/m/Y') : '-';
+                        $end = $data['end_date'] ? Carbon::parse($data['end_date'])->format('d/m/Y') : '-';
+
+                        return "Periode: {$start} - {$end}";
+                    })
+                    ->columnSpan(2),
+            ])
+            ->filtersFormColumns(2)
             ->paginated(false)
             ->defaultGroup('category');
     }

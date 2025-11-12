@@ -53,8 +53,11 @@ class ListGeneralLedgerReports extends ListRecords
     protected function getTableQuery(): Builder
     {
         $cooperativeId = filament()->getTenant()?->id;
-        $startDate = $this->filters['start_date'] ?? Carbon::now()->startOfMonth()->format('Y-m-d');
-        $endDate = $this->filters['end_date'] ?? Carbon::now()->format('Y-m-d');
+
+        // Get filter values from table filters
+        $tableFilters = $this->tableFilters;
+        $startDate = $tableFilters['date_range']['start_date'] ?? Carbon::now()->startOfMonth()->format('Y-m-d');
+        $endDate = $tableFilters['date_range']['end_date'] ?? Carbon::now()->format('Y-m-d');
 
         return ChartOfAccount::query()
             ->select([
@@ -91,8 +94,11 @@ class ListGeneralLedgerReports extends ListRecords
     public function exportToExcel()
     {
         $cooperativeId = filament()->getTenant()?->id;
-        $startDate = $this->filters['start_date'] ?? Carbon::now()->startOfMonth()->format('Y-m-d');
-        $endDate = $this->filters['end_date'] ?? Carbon::now()->format('Y-m-d');
+
+        // Get filter values from table filters
+        $tableFilters = $this->tableFilters;
+        $startDate = $tableFilters['date_range']['start_date'] ?? Carbon::now()->startOfMonth()->format('Y-m-d');
+        $endDate = $tableFilters['date_range']['end_date'] ?? Carbon::now()->format('Y-m-d');
         $fileName = 'Buku_Besar_' . Carbon::parse($startDate)->format('Y-m-d') . '_to_' . Carbon::parse($endDate)->format('Y-m-d') . '.xlsx';
 
         return Excel::download(

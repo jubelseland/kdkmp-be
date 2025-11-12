@@ -4,9 +4,12 @@ namespace App\Filament\Resources\GeneralLedgerReports;
 
 use App\Filament\Resources\GeneralLedgerReports\Pages\ListGeneralLedgerReports;
 use App\Models\ChartOfAccount;
+use Carbon\Carbon;
+use Filament\Forms\Components\DatePicker;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
 use UnitEnum;
 
@@ -60,6 +63,33 @@ class GeneralLedgerReportResource extends Resource
                     })
                     ->color(fn ($state): string => $state > 0 ? 'success' : 'gray'),
             ])
+            ->filters([
+                Filter::make('date_range')
+                    ->form([
+                        DatePicker::make('start_date')
+                            ->label('Tanggal Mulai')
+                            ->default(Carbon::now()->startOfMonth())
+                            ->native(false)
+                            ->displayFormat('d/m/Y'),
+                        DatePicker::make('end_date')
+                            ->label('Tanggal Akhir')
+                            ->default(Carbon::now())
+                            ->native(false)
+                            ->displayFormat('d/m/Y'),
+                    ])
+                    ->indicateUsing(function (array $data): ?string {
+                        if (!$data['start_date'] && !$data['end_date']) {
+                            return null;
+                        }
+
+                        $start = $data['start_date'] ? Carbon::parse($data['start_date'])->format('d/m/Y') : '-';
+                        $end = $data['end_date'] ? Carbon::parse($data['end_date'])->format('d/m/Y') : '-';
+
+                        return "Periode: {$start} - {$end}";
+                    })
+                    ->columnSpan(2),
+            ])
+            ->filtersFormColumns(2)
             ->paginated(false)
             ->defaultSort('code');
     }

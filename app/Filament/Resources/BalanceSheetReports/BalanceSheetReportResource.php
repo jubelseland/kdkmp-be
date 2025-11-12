@@ -4,9 +4,12 @@ namespace App\Filament\Resources\BalanceSheetReports;
 
 use App\Filament\Resources\BalanceSheetReports\Pages\ListBalanceSheetReports;
 use App\Models\ChartOfAccount;
+use Carbon\Carbon;
+use Filament\Forms\Components\DatePicker;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
 use UnitEnum;
 
@@ -59,6 +62,23 @@ class BalanceSheetReportResource extends Resource
                         return $balance;
                     })
                     ->color(fn ($state): string => $state < 0 ? 'danger' : 'success'),
+            ])
+            ->filters([
+                Filter::make('report_date')
+                    ->form([
+                        DatePicker::make('report_date')
+                            ->label('Tanggal Laporan')
+                            ->default(Carbon::now())
+                            ->native(false)
+                            ->displayFormat('d/m/Y'),
+                    ])
+                    ->indicateUsing(function (array $data): ?string {
+                        if (!$data['report_date']) {
+                            return null;
+                        }
+
+                        return 'Per Tanggal: ' . Carbon::parse($data['report_date'])->format('d/m/Y');
+                    }),
             ])
             ->paginated(false)
             ->defaultGroup('section');

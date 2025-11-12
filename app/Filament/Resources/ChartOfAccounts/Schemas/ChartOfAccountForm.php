@@ -113,7 +113,7 @@ class ChartOfAccountForm
                                 'Pendanaan' => 'Pendanaan',
                             ])
                             ->searchable()
-                            ->helperText('Kategori untuk Laporan Arus Kas (opsional)'),
+                            ->helperText('⚠️ WAJIB diisi jika akun ini terlibat dalam transaksi KAS. Pilih: Operasional (usaha sehari-hari), Investasi (aset tetap), atau Pendanaan (modal/simpanan/utang).'),
                     ])
                     ->columns(1),
 

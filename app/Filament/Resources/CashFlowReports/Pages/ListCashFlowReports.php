@@ -71,46 +71,47 @@ class ListCashFlowReports extends ListRecords
             return \App\Models\JournalEntryDetail::query()->whereRaw('1 = 0');
         }
 
-        // Query: Get all journal entry details that have Kas (111) as contra account
-        // We focus on the NON-KAS account in the transaction to get the category
-        return \App\Models\JournalEntryDetail::query()
+        // Query: Focus on Kas (111) details, then join to non-Kas details to get category
+        // Use subquery to avoid GROUP BY issues with strict mode
+        $subQuery = DB::table('journal_entry_details')
             ->select([
-                'journal_entry_details.id',
-                'chart_of_accounts.code as account_code',
-                'chart_of_accounts.name as account_name',
-                'chart_of_accounts.cash_flow_category as category',
+                DB::raw('MIN(journal_entry_details.id) as id'),
+                'journal_entry_details.journal_entry_id',
                 'journal_entries.journal_date',
                 'journal_entries.journal_number',
-                'journal_entries.description as journal_description',
-                DB::raw('SUM(CASE
-                    WHEN kas_detail.debit_amount > 0 THEN kas_detail.debit_amount
-                    ELSE -kas_detail.credit_amount
-                END) as amount'),
+                'journal_entries.description as account_name',
+                'other_detail_coa.cash_flow_category as category',
+                DB::raw('(journal_entry_details.debit_amount - journal_entry_details.credit_amount) as cash_amount'),
             ])
             ->join('journal_entries', 'journal_entry_details.journal_entry_id', '=', 'journal_entries.id')
-            ->join('chart_of_accounts', 'journal_entry_details.chart_of_account_id', '=', 'chart_of_accounts.id')
-            // Self join to get Kas detail in the same journal entry
-            ->join('journal_entry_details as kas_detail', function($join) use ($kasAccount) {
-                $join->on('journal_entry_details.journal_entry_id', '=', 'kas_detail.journal_entry_id')
-                     ->where('kas_detail.chart_of_account_id', '=', $kasAccount->id);
+            ->join('journal_entry_details as other_detail', function($join) use ($kasAccount) {
+                $join->on('journal_entry_details.journal_entry_id', '=', 'other_detail.journal_entry_id')
+                     ->where('other_detail.chart_of_account_id', '!=', $kasAccount->id);
             })
+            ->join('chart_of_accounts as other_detail_coa', 'other_detail.chart_of_account_id', '=', 'other_detail_coa.id')
+            ->where('journal_entry_details.chart_of_account_id', $kasAccount->id)
             ->where('journal_entries.cooperative_id', $cooperativeId)
             ->where('journal_entries.status', 'posted')
             ->whereBetween('journal_entries.journal_date', [$startDate, $endDate])
-            ->where('journal_entry_details.chart_of_account_id', '!=', $kasAccount->id) // Exclude Kas itself
-            ->whereNotNull('chart_of_accounts.cash_flow_category')
-            ->groupBy(
-                'journal_entry_details.id',
-                'chart_of_accounts.code',
-                'chart_of_accounts.name',
-                'chart_of_accounts.cash_flow_category',
-                'journal_entries.journal_date',
-                'journal_entries.journal_number',
-                'journal_entries.description'
-            )
-            ->orderByRaw("FIELD(chart_of_accounts.cash_flow_category, 'Operasional', 'Investasi', 'Pendanaan')")
+            ->whereNotNull('other_detail_coa.cash_flow_category')
+            ->groupBy('journal_entry_details.journal_entry_id', 'other_detail_coa.cash_flow_category', 'journal_entry_details.debit_amount', 'journal_entry_details.credit_amount', 'journal_entries.journal_date', 'journal_entries.journal_number', 'journal_entries.description')
+            ->orderByRaw("FIELD(other_detail_coa.cash_flow_category, 'Operasional', 'Investasi', 'Pendanaan')")
             ->orderBy('journal_entries.journal_date')
-            ->orderBy('chart_of_accounts.code');
+            ->orderBy('journal_entries.journal_number');
+
+        // Wrap in Eloquent query builder for Filament compatibility
+        // Use DB::table to avoid Eloquent's default ordering behavior
+        $query = DB::table(DB::raw("({$subQuery->toSql()}) as cash_flow_data"))
+            ->mergeBindings($subQuery);
+
+        // Convert to Eloquent builder for Filament
+        // Create a new model instance with custom table
+        $model = new class extends \Illuminate\Database\Eloquent\Model {
+            protected $table = 'cash_flow_data';
+            public $timestamps = false;
+        };
+
+        return $model->newQuery()->fromSub($subQuery, 'cash_flow_data');
     }
 
     protected function getHeaderActions(): array

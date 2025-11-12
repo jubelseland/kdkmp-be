@@ -121,7 +121,7 @@ class IncomeStatementExport implements FromCollection, WithHeadings, WithStyles,
 
     public function title(): string
     {
-        return 'Laporan SHU';
+        return 'Laporan PHU';
     }
 }
 

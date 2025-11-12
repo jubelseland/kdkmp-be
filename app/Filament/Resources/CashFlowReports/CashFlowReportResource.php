@@ -7,8 +7,10 @@ use Carbon\Carbon;
 use Filament\Forms\Components\DatePicker;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
@@ -39,17 +41,28 @@ class CashFlowReportResource extends Resource
                         'Investasi' => 'warning',
                         'Pendanaan' => 'info',
                         default => 'gray',
-                    })
-                    ->sortable(),
+                    }),
                 TextColumn::make('account_name')
                     ->label('Nama Akun')
                     ->searchable()
                     ->wrap(),
-                TextColumn::make('amount')
+                TextColumn::make('cash_amount')
                     ->label('Jumlah')
                     ->money('IDR')
                     ->alignEnd()
-                    ->color(fn ($state): string => $state < 0 ? 'danger' : 'success'),
+                    ->color(fn ($state): string => $state < 0 ? 'danger' : 'success')
+                    ->summarize([
+                        Sum::make()
+                            ->money('IDR')
+                            ->label('Total'),
+                    ]),
+            ])
+            ->defaultGroup('category')
+            ->groups([
+                Group::make('category')
+                    ->label('Kategori')
+                    ->collapsible()
+                    ->titlePrefixedWithLabel(false),
             ])
             ->filters([
                 Filter::make('date_range')
@@ -78,8 +91,8 @@ class CashFlowReportResource extends Resource
                     ->columnSpan(2),
             ])
             ->filtersFormColumns(2)
-            ->paginated(false)
-            ->defaultGroup('category');
+            ->defaultSort(null)
+            ->paginated(false);
     }
 
     public static function getPages(): array

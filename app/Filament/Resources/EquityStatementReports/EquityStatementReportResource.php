@@ -37,12 +37,12 @@ class EquityStatementReportResource extends Resource
                     ->searchable()
                     ->sortable()
                     ->wrap(),
-                TextColumn::make('debit')
+                TextColumn::make('credit')
                     ->label('Penambahan')
                     ->money('IDR')
                     ->alignEnd()
                     ->placeholder('-'),
-                TextColumn::make('credit')
+                TextColumn::make('debit')
                     ->label('Pengurangan')
                     ->money('IDR')
                     ->alignEnd()

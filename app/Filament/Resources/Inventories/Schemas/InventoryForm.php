@@ -150,15 +150,16 @@ class InventoryForm
                                     ->columnSpan(2),
 
                                 TextInput::make('cost_price')
-                                    ->label('Harga Modal')
+                                    ->label('Harga Beli')
                                     ->numeric()
-                                    ->required()
-                                    ->disabled()
+                                    ->required(fn(callable $get) => $get('../../type') === 'in')
                                     ->prefix('Rp')
+                                    ->step(0.01)
                                     ->live()
                                     ->afterStateUpdated(function ($state, callable $get, callable $set) {
                                         self::recalculateTotals($get, $set);
                                     })
+                                    ->visible(fn(callable $get) => in_array($get('../../type'), ['in', 'out']))
                                     ->columnSpan(1),
 
                                 TextInput::make('stock')

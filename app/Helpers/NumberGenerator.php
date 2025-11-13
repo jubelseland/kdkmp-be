@@ -4,17 +4,10 @@ namespace App\Helpers;
 
 use App\Models\PosTransaction;
 use App\Models\Inventory;
+use App\Models\Member;
 
 class NumberGenerator
 {
-  /**
-   * Generate unique POS Transaction number.
-   * Format: TRX-{STORE_CODE}-{YYYYMMDD}-{SEQUENCE}
-   * Example: TRX-ST01-20241110-0001
-   * 
-   * @param int $storeId
-   * @return string
-   */
   public static function generateTransactionNumber(int $storeId): string
   {
     $date = date('Ymd');
@@ -37,15 +30,6 @@ class NumberGenerator
     return $prefix . str_pad((string)$sequence, 4, '0', STR_PAD_LEFT);
   }
 
-  /**
-   * Generate unique Inventory Reference number.
-   * Format: INV-{TYPE}-{YYYYMMDD}-{SEQUENCE}
-   * Example: INV-IN-20241110-0001
-   * 
-   * @param string $type (in, out, adjustment)
-   * @param int $cooperativeId
-   * @return string
-   */
   public static function generateInventoryNumber(string $type, int $cooperativeId): string
   {
     $date = date('Ymd');
@@ -66,5 +50,35 @@ class NumberGenerator
     }
 
     return $prefix . str_pad((string)$sequence, 4, '0', STR_PAD_LEFT);
+  }
+
+  public static function generateMemberNumber(int $cooperativeId): string
+  {
+    $year = date('Y'); // 2025
+    $coopCode = str_pad((string)$cooperativeId, 3, '0', STR_PAD_LEFT); // 001, 010, 100
+    $prefix = $year . $coopCode; // 2025001, 2025010, 2025100
+
+    // Get last member for this cooperative in current year
+    $lastMember = Member::where('cooperative_id', $cooperativeId)
+      ->where('member_number', 'LIKE', $prefix . '%')
+      ->whereNotNull('member_number')
+      ->orderBy('member_number', 'desc')
+      ->lockForUpdate()
+      ->first();
+
+    if ($lastMember && preg_match('/^' . preg_quote($prefix, '/') . '(\d{4})$/', $lastMember->member_number, $matches)) {
+      $sequence = intval($matches[1]) + 1;
+    } else {
+      $sequence = 1;
+    }
+
+    // Validate maximum sequence (9999 per year per cooperative)
+    if ($sequence > 9999) {
+      throw new \OverflowException("Maximum member number reached for cooperative {$cooperativeId} in year {$year}");
+    }
+
+    $sequencePart = str_pad((string)$sequence, 4, '0', STR_PAD_LEFT);
+
+    return $prefix . $sequencePart; // 20250010001, 20250010002, etc.
   }
 }

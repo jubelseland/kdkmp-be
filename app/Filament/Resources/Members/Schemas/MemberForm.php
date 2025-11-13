@@ -73,12 +73,6 @@ class MemberForm
                             ->schema([
                                 Section::make('Data Diri')
                                     ->schema([
-                                        TextInput::make('member_number')
-                                            ->label('Nomor Anggota')
-                                            ->placeholder('Contoh: KOPKSB-001')
-                                            ->unique()
-                                            ->maxLength(50)
-                                            ->required(),
                                         TextInput::make('nik')
                                             ->label('NIK')
                                             ->placeholder('Contoh: 3201234567890123')
@@ -236,7 +230,8 @@ class MemberForm
                                         FileUpload::make('profile_photo')
                                             ->label('Foto Profil')
                                             ->image()
-                                            ->directory('member-photos')
+                                            ->directory('members/profile_photos')
+                                            ->disk('public')
                                             ->visibility('public'),
                                     ])->columns(2),
 
@@ -292,7 +287,8 @@ class MemberForm
                                                     ->acceptedFileTypes(['application/pdf', 'image/*'])
                                                     ->maxSize(2048)
                                                     ->helperText('Maksimal 2MB. Format yang diperbolehkan: PDF, JPG, PNG, JPEG.')
-                                                    ->directory('member-documents')
+                                                    ->directory('members/documents')
+                                                    ->disk('public')
                                                     ->visibility('public')
                                                     ->required(fn($get) => !empty($get('document_type'))),
                                             ])

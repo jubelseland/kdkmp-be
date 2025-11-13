@@ -294,6 +294,22 @@ Authorization: Bearer {{token}}
 Content-Type: application/json
 ```
 
+**Filter by Product Type (Optional):**
+
+```http
+# Get only grocery cart items
+GET {{base_url}}/cart?type=grocery
+Authorization: Bearer {{token}}
+Content-Type: application/json
+```
+
+```http
+# Get only pharmacy cart items
+GET {{base_url}}/cart?type=pharmacy
+Authorization: Bearer {{token}}
+Content-Type: application/json
+```
+
 ### Add to Cart Request
 
 ```http
@@ -307,7 +323,7 @@ Content-Type: application/json
 }
 ```
 
-### Checkout Request
+### Checkout Request (Semua Cart)
 
 ```http
 POST {{base_url}}/orders/checkout
@@ -315,6 +331,40 @@ Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
+    "delivery_type": "delivery",
+    "delivery_address_id": 1,
+    "payment_method_id": 1,
+    "order_notes": "Tolong diantar pagi hari",
+    "delivery_fee": 0
+}
+```
+
+### Checkout Request (Hanya Cart Sembako)
+
+```http
+POST {{base_url}}/orders/checkout
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "type": "grocery",
+    "delivery_type": "delivery",
+    "delivery_address_id": 1,
+    "payment_method_id": 1,
+    "order_notes": "Tolong diantar pagi hari",
+    "delivery_fee": 0
+}
+```
+
+### Checkout Request (Hanya Cart Apotek)
+
+```http
+POST {{base_url}}/orders/checkout
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "type": "pharmacy",
     "delivery_type": "delivery",
     "delivery_address_id": 1,
     "payment_method_id": 1,

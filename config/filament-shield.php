@@ -173,7 +173,8 @@ return [
             ],
         ],
         'exclude' => [
-            //
+            \App\Filament\Resources\CashFlowReports\CashFlowReportResource::class,
+            \App\Filament\Resources\EquityStatementReports\EquityStatementReportResource::class,
         ],
     ],
 

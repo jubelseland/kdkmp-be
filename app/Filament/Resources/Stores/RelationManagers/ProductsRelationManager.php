@@ -184,7 +184,6 @@ class ProductsRelationManager extends RelationManager
 
                                         DatePicker::make('expiry_date')
                                             ->label('Tanggal Kadaluarsa')
-                                            ->format('d/m/Y')
                                             ->native(false)
                                             ->displayFormat('d/m/Y')
                                             ->helperText('Tanggal kadaluarsa produk (opsional)'),

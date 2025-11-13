@@ -1,22 +1,22 @@
 <?php
 
+use App\Http\Controllers\Api\Auth\AuthController;
+use App\Http\Controllers\Api\Loan\LoanController;
+use App\Http\Controllers\Api\Loan\LoanPaymentController;
+use App\Http\Controllers\Api\Loan\LoanScheduleController;
+use App\Http\Controllers\Api\Loan\LoanTypeController;
+use App\Http\Controllers\Api\Member\MemberBankAccountController;
+use App\Http\Controllers\Api\Member\NotificationController;
+use App\Http\Controllers\Api\Member\PaymentMethodController;
+use App\Http\Controllers\Api\Order\CartController;
+use App\Http\Controllers\Api\Order\OrderController;
+use App\Http\Controllers\Api\Saving\SavingController;
+use App\Http\Controllers\Api\Saving\SavingWithdrawalController;
+use App\Http\Controllers\Api\Store\ProductCategoryController;
+use App\Http\Controllers\Api\Store\ProductController;
+use App\Http\Controllers\Api\Store\StoreController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\AuthController;
-use App\Http\Controllers\Api\SavingController;
-use App\Http\Controllers\Api\NotificationController;
-use App\Http\Controllers\Api\PaymentMethodController;
-use App\Http\Controllers\Api\SavingWithdrawalController;
-use App\Http\Controllers\Api\MemberBankAccountController;
-use App\Http\Controllers\Api\LoanTypeController;
-use App\Http\Controllers\Api\LoanController;
-use App\Http\Controllers\Api\LoanScheduleController;
-use App\Http\Controllers\Api\StoreController;
-use App\Http\Controllers\Api\ProductController;
-use App\Http\Controllers\Api\ProductCategoryController;
-use App\Http\Controllers\Api\CartController;
-use App\Http\Controllers\Api\OrderController;
-use App\Http\Controllers\Api\LoanPaymentController;
 
 /*
 |--------------------------------------------------------------------------
@@ -29,145 +29,128 @@ use App\Http\Controllers\Api\LoanPaymentController;
 |
 */
 
-Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
-  return $request->user();
-});
+Route::middleware('auth:sanctum')->get('/user', fn (Request $request) => $request->user());
 
 /*
 |--------------------------------------------------------------------------
 | Authentication Routes
 |--------------------------------------------------------------------------
 */
-Route::prefix('auth')->group(function () {
-  // Public routes (no authentication required)
-  Route::post('/login', [AuthController::class, 'login']);
-  Route::post('/register', [AuthController::class, 'register']);
+Route::controller(AuthController::class)->prefix('auth')->group(function () {
+    // Public routes (no authentication required)
+    Route::middleware('throttle:auth')->group(function () {
+        Route::post('/login', 'login');
+        Route::post('/register', 'register');
+    });
 
-  // Location data endpoints for registration form
-  Route::get('/provinces', [AuthController::class, 'getProvinces']);
-  Route::get('/regencies', [AuthController::class, 'getRegencies']);
-  Route::get('/districts', [AuthController::class, 'getDistricts']);
-  Route::get('/villages', [AuthController::class, 'getVillages']);
-  Route::get('/cooperatives', [AuthController::class, 'getCooperatives']);
-  Route::get('/cooperative-location', [AuthController::class, 'getCooperativeLocation']);
+    // Location data for registration form
+    Route::get('/provinces', 'getProvinces');
+    Route::get('/regencies', 'getRegencies');
+    Route::get('/districts', 'getDistricts');
+    Route::get('/villages', 'getVillages');
+    Route::get('/cooperatives', 'getCooperatives');
+    Route::get('/cooperative-location', 'getCooperativeLocation');
 
-  // Protected routes (authentication required)
-  Route::middleware('auth:sanctum')->group(function () {
-    Route::post('/logout', [AuthController::class, 'logout']);
-    Route::get('/profile', [AuthController::class, 'profile']);
-
-    Route::post('/verify-member', [AuthController::class, 'verifyMember']);
-    Route::get('/member-verification-status', [AuthController::class, 'getMemberVerificationStatus']);
-  });
+    // Protected routes (authentication required)
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::post('/logout', 'logout');
+        Route::get('/profile', 'profile');
+        Route::post('/verify-member', 'verifyMember');
+        Route::get('/member-verification-status', 'getMemberVerificationStatus');
+    });
 });
 
 /*
 |--------------------------------------------------------------------------
-| Savings Routes
+| Authenticated Routes
 |--------------------------------------------------------------------------
 */
-Route::prefix('savings')->middleware('auth:sanctum')->group(function () {
-  // Information endpoints
-  Route::get('/accounts', [SavingController::class, 'getSavingAccounts']);
-  Route::get('/accounts/{account_id}', [SavingController::class, 'getSavingAccountDetail']);
-  Route::get('/total-balance', [SavingController::class, 'getTotalBalance']);
+Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
 
-  // Transaction endpoints
-  Route::post('/deposit', [SavingController::class, 'deposit']);
-  Route::get('/transactions', [SavingController::class, 'getTransactions']);
-  Route::get('/transactions/{transaction_id}', [SavingController::class, 'getTransactionDetail']);
+    // Routes available to all authenticated users
+    Route::apiResource('payment-methods', PaymentMethodController::class)->only(['index', 'show']);
 
-  // Obligation endpoints
-  Route::get('/obligations', [SavingController::class, 'getSavingObligations']);
-  Route::get('/obligations/{obligation_id}', [SavingController::class, 'getSavingObligationDetail']);
-  Route::post('/obligations/pay', [SavingController::class, 'paySavingObligation']);
+    Route::controller(NotificationController::class)->prefix('notifications')->group(function () {
+        Route::get('/', 'index');
+        Route::get('/unread-count', 'unreadCount');
+        Route::put('/{id}/read', 'markAsRead');
+        Route::put('/mark-all-read', 'markAllAsRead');
+    });
 
-  // Withdrawal endpoints
-  Route::get('/withdrawals', [SavingWithdrawalController::class, 'index']);
-  Route::get('/withdrawals/{id}', [SavingWithdrawalController::class, 'show']);
-  Route::post('/withdrawals', [SavingWithdrawalController::class, 'store']);
-  Route::put('/withdrawals/{id}/cancel', [SavingWithdrawalController::class, 'cancel']);
-});
+    // Routes requiring member verification
+    Route::middleware('member.exists')->group(function () {
 
-// Payment method endpoints (All users)
-Route::prefix('payment-methods')->middleware('auth:sanctum')->group(function () {
-  Route::get('/', [PaymentMethodController::class, 'index']);
-  Route::get('/{id}', [PaymentMethodController::class, 'show']);
-});
+        // Savings
+        Route::prefix('savings')->group(function () {
+            Route::controller(SavingController::class)->group(function () {
+                Route::get('/accounts', 'getSavingAccounts');
+                Route::get('/accounts/{account_id}', 'getSavingAccountDetail');
+                Route::get('/total-balance', 'getTotalBalance');
+                Route::get('/transactions', 'getTransactions');
+                Route::get('/transactions/{transaction_id}', 'getTransactionDetail');
+                Route::get('/obligations', 'getSavingObligations');
+                Route::get('/obligations/{obligation_id}', 'getSavingObligationDetail');
 
-// Member bank account endpoints (All users)
-Route::prefix('member-bank-accounts')->middleware('auth:sanctum')->group(function () {
-  Route::get('/', [MemberBankAccountController::class, 'index']);
-  Route::get('/{id}', [MemberBankAccountController::class, 'show']);
-  Route::post('/', [MemberBankAccountController::class, 'store']);
-  Route::put('/{id}', [MemberBankAccountController::class, 'update']);
-  Route::delete('/{id}', [MemberBankAccountController::class, 'destroy']);
-});
+                Route::middleware('throttle:transactions')->group(function () {
+                    Route::post('/deposit', 'deposit');
+                    Route::post('/obligations/pay', 'paySavingObligation');
+                });
+            });
 
-// Loan type endpoints (All users)
-Route::prefix('loan-types')->middleware('auth:sanctum')->group(function () {
-  Route::get('/', [LoanTypeController::class, 'index']);
-  Route::get('/{id}', [LoanTypeController::class, 'show']);
-});
+            Route::controller(SavingWithdrawalController::class)->prefix('withdrawals')->group(function () {
+                Route::get('/', 'index');
+                Route::get('/{id}', 'show');
+                Route::put('/{id}/cancel', 'cancel');
+                Route::middleware('throttle:transactions')->post('/', 'store');
+            });
+        });
 
-// Loan application endpoints (All users)
-Route::prefix('loans')->middleware('auth:sanctum')->group(function () {
-  Route::get('/', [LoanController::class, 'index']);
-  Route::get('/{id}', [LoanController::class, 'show']);
-  Route::post('/', [LoanController::class, 'store']);
-  Route::put('/{id}', [LoanController::class, 'update']);
-  Route::put('/{id}/cancel', [LoanController::class, 'cancel']);
+        // Member Bank Accounts
+        Route::apiResource('member-bank-accounts', MemberBankAccountController::class);
 
-  // Loan schedules endpoints
-  Route::get('/{loan_id}/schedules', [LoanScheduleController::class, 'index']);
-  Route::get('/{loan_id}/schedules/{schedule_id}', [LoanScheduleController::class, 'show']);
+        // Loans
+        Route::apiResource('loan-types', LoanTypeController::class)->only(['index', 'show']);
 
-  // Loan payments endpoints
-  Route::get('/{loan_id}/payments', [LoanPaymentController::class, 'index']);
-  Route::get('/{loan_id}/payments/{payment_id}', [LoanPaymentController::class, 'show']);
-  Route::post('/{loan_id}/payments', [LoanPaymentController::class, 'store']);
-});
+        Route::prefix('loans')->group(function () {
+            Route::controller(LoanController::class)->group(function () {
+                Route::get('/', 'index');
+                Route::get('/{id}', 'show');
+                Route::put('/{id}/cancel', 'cancel');
 
-// Store endpoints (All users)
-Route::prefix('stores')->middleware('auth:sanctum')->group(function () {
-  Route::get('/', [StoreController::class, 'index']);
-  Route::get('/{id}', [StoreController::class, 'show']);
-  Route::get('/{id}/products', [StoreController::class, 'products']);
-});
+                Route::middleware('throttle:transactions')->group(function () {
+                    Route::post('/', 'store');
+                    Route::put('/{id}', 'update');
+                });
+            });
 
-// Product endpoints (All users)
-Route::prefix('products')->middleware('auth:sanctum')->group(function () {
-  Route::get('/', [ProductController::class, 'index']);
-  Route::get('/{id}', [ProductController::class, 'show']);
-});
+            Route::controller(LoanScheduleController::class)->prefix('{loan_id}/schedules')->group(function () {
+                Route::get('/', 'index');
+                Route::get('/{schedule_id}', 'show');
+            });
 
-// Product Category endpoints (All users)
-Route::prefix('categories')->middleware('auth:sanctum')->group(function () {
-  Route::get('/', [ProductCategoryController::class, 'index']);
-  Route::get('/{id}', [ProductCategoryController::class, 'show']);
-});
+            Route::controller(LoanPaymentController::class)->prefix('{loan_id}/payments')->group(function () {
+                Route::get('/', 'index');
+                Route::get('/{payment_id}', 'show');
+                Route::middleware('throttle:transactions')->post('/', 'store');
+            });
+        });
 
-// Cart endpoints (All users)
-Route::prefix('cart')->middleware('auth:sanctum')->group(function () {
-  Route::get('/', [CartController::class, 'index']);
-  Route::post('/', [CartController::class, 'store']);
-  Route::put('/{id}', [CartController::class, 'update']);
-  Route::delete('/{id}', [CartController::class, 'destroy']);
-});
+        // Store, Products, and Categories
+        Route::apiResource('stores', StoreController::class)->only(['index', 'show']);
+        Route::get('stores/{id}/products', [StoreController::class, 'products']);
 
-// Order endpoints (All users)
-Route::prefix('orders')->middleware('auth:sanctum')->group(function () {
-  Route::post('/checkout', [OrderController::class, 'checkout']);
-  Route::get('/', [OrderController::class, 'index']);
-  Route::get('/{id}', [OrderController::class, 'show']);
-  Route::put('/{id}/cancel', [OrderController::class, 'cancel']);
-  Route::put('/{id}/confirm-delivery', [OrderController::class, 'confirmDelivery']);
-});
+        Route::apiResource('products', ProductController::class)->only(['index', 'show']);
+        Route::apiResource('categories', ProductCategoryController::class)->only(['index', 'show']);
 
-// Notification endpoints (All users)
-Route::prefix('notifications')->middleware('auth:sanctum')->group(function () {
-  Route::get('/', [NotificationController::class, 'index']);
-  Route::get('/unread-count', [NotificationController::class, 'unreadCount']);
-  Route::put('/{id}/read', [NotificationController::class, 'markAsRead']);
-  Route::put('/mark-all-read', [NotificationController::class, 'markAllAsRead']);
+        // Cart & Orders
+        Route::apiResource('cart', CartController::class)->except(['create', 'edit', 'show']);
+
+        Route::controller(OrderController::class)->prefix('orders')->group(function () {
+            Route::get('/', 'index');
+            Route::get('/{id}', 'show');
+            Route::put('/{id}/cancel', 'cancel');
+            Route::put('/{id}/confirm-delivery', 'confirmDelivery');
+            Route::middleware('throttle:checkout')->post('/checkout', 'checkout');
+        });
+    });
 });

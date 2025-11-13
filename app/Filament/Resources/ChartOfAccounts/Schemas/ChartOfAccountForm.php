@@ -89,6 +89,31 @@ class ChartOfAccountForm
                             ->required()
                             ->disabled(fn($get) => !$get('account_type'))
                             ->helperText('Saldo normal akan otomatis diset berdasarkan tipe akun'),
+
+                        Select::make('category')
+                            ->label('Kategori Laporan')
+                            ->options([
+                                'Aset Lancar' => 'Aset Lancar',
+                                'Aset Tetap' => 'Aset Tetap',
+                                'Kewajiban Jk Pendek' => 'Kewajiban Jk Pendek',
+                                'Kewajiban Jk Panjang' => 'Kewajiban Jk Panjang',
+                                'Modal' => 'Modal',
+                                'Pendapatan' => 'Pendapatan',
+                                'HPP' => 'HPP',
+                                'Beban' => 'Beban',
+                            ])
+                            ->searchable()
+                            ->helperText('Kategori untuk pengelompokan di laporan keuangan'),
+
+                        Select::make('cash_flow_category')
+                            ->label('Kategori Arus Kas')
+                            ->options([
+                                'Operasional' => 'Operasional',
+                                'Investasi' => 'Investasi',
+                                'Pendanaan' => 'Pendanaan',
+                            ])
+                            ->searchable()
+                            ->helperText('⚠️ WAJIB diisi jika akun ini terlibat dalam transaksi KAS. Pilih: Operasional (usaha sehari-hari), Investasi (aset tetap), atau Pendanaan (modal/simpanan/utang).'),
                     ])
                     ->columns(1),
 

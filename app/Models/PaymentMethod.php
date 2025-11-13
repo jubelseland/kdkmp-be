@@ -14,13 +14,10 @@ class PaymentMethod extends Model
     protected $fillable = [
         'cooperative_id',
         'name',
-        'code',
         'type',
-        'description',
         'account_details',
         'is_active',
         'requires_proof',
-        'display_order',
         'icon',
     ];
 

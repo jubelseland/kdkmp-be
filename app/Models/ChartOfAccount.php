@@ -16,6 +16,8 @@ class ChartOfAccount extends Model
     'code',
     'name',
     'account_type',
+    'category',
+    'cash_flow_category',
     'normal_balance',
     'parent_id',
     'level',
@@ -57,6 +59,14 @@ class ChartOfAccount extends Model
   public function children(): HasMany
   {
     return $this->hasMany(ChartOfAccount::class, 'parent_id')->orderBy('order');
+  }
+
+  /**
+   * Get the journal entry details for this account.
+   */
+  public function journalEntryDetails(): HasMany
+  {
+    return $this->hasMany(JournalEntryDetail::class);
   }
 
   /**

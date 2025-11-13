@@ -50,12 +50,12 @@ class Product extends Model
     ];
 
     /**
-     * Set the name attribute and auto-generate slug.
+     * Set the name attribute.
+     * Note: Slug is now auto-generated in ProductObserver to ensure uniqueness.
      */
     public function setNameAttribute($value)
     {
         $this->attributes['name'] = $value;
-        $this->attributes['slug'] = Str::slug($value);
     }
 
     /**
@@ -187,5 +187,20 @@ class Product extends Model
             $q->where('sku', $code)
                 ->orWhere('barcode', $code);
         });
+    }
+
+    /**
+     * Get the full URLs for the product images.
+     */
+    public function getImageUrlsAttribute(): array
+    {
+        $imagePaths = $this->images;
+        if (is_null($imagePaths) || !is_array($imagePaths)) {
+            return [];
+        }
+
+        return array_map(function ($path) {
+            return \Illuminate\Support\Facades\Storage::disk('public')->url($path);
+        }, $imagePaths);
     }
 }

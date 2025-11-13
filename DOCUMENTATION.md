@@ -30,6 +30,10 @@ Panduan error handling dan response format.
 
 Panduan untuk berkontribusi pada project ini.
 
+### 📁 [Code Structure](./docs/CODE_STRUCTURE.md)
+
+Dokumentasi lengkap tentang struktur folder dan organisasi kode (Updated November 2025).
+
 ### 📝 [Changelog](./docs/CHANGELOG.md)
 
 Riwayat perubahan dan update dokumentasi.

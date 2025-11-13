@@ -19,8 +19,9 @@ class NotificationService
   public static function notifyNewTransaction(SavingTransaction $transaction)
   {
     try {
-      // Get all admin users for this cooperative using role-based approach
-      $adminUsers = User::where('cooperative_id', $transaction->cooperative_id)
+      // Get all admin users for this cooperative using role-based approach (optimized)
+      $adminUsers = User::select('id', 'name', 'email', 'cooperative_id')
+        ->where('cooperative_id', $transaction->cooperative_id)
         ->whereHas('roles', function ($q) {
           $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
         })
@@ -31,9 +32,14 @@ class NotificationService
         return;
       }
 
+      // Load relationships if not loaded
+      if (!$transaction->relationLoaded('savingAccount')) {
+        $transaction->load('savingAccount.member.user');
+      }
+
       // Get transaction details
-      $memberName = $transaction->savingAccount->member->user->name ?? 'Unknown';
-      $memberNumber = $transaction->savingAccount->member->member_number ?? 'N/A';
+      $memberName = $transaction->savingAccount?->member?->user?->name ?? 'Unknown';
+      $memberNumber = $transaction->savingAccount?->member?->member_number ?? 'N/A';
       $amount = number_format($transaction->amount, 0, ',', '.');
       $type = self::getTransactionTypeDisplay($transaction->transaction_type);
 
@@ -58,8 +64,9 @@ class NotificationService
   public static function notifyObligationPayment(SavingObligation $obligation, SavingTransaction $transaction)
   {
     try {
-      // Get all admin users for this cooperative using role-based approach
-      $adminUsers = User::where('cooperative_id', $obligation->cooperative_id)
+      // Get all admin users for this cooperative using role-based approach (optimized)
+      $adminUsers = User::select('id', 'name', 'email', 'cooperative_id')
+        ->where('cooperative_id', $obligation->cooperative_id)
         ->whereHas('roles', function ($q) {
           $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
         })
@@ -70,12 +77,17 @@ class NotificationService
         return;
       }
 
+      // Load relationships if not loaded
+      if (!$obligation->relationLoaded('member')) {
+        $obligation->load('member.user', 'savingType');
+      }
+
       // Get obligation payment details
-      $memberName = $obligation->member->user->name ?? 'Unknown';
-      $memberNumber = $obligation->member->member_number ?? 'N/A';
+      $memberName = $obligation->member?->user?->name ?? 'Unknown';
+      $memberNumber = $obligation->member?->member_number ?? 'N/A';
       $amount = number_format($transaction->amount, 0, ',', '.');
       $period = self::formatPeriod($obligation->period_year, $obligation->period_month);
-      $savingType = $obligation->savingType->name ?? 'Simpanan';
+      $savingType = $obligation->savingType?->name ?? 'Simpanan';
 
       // Send Filament notification to each admin
       foreach ($adminUsers as $admin) {
@@ -235,7 +247,9 @@ class NotificationService
   public static function notifyAdminsNewMember($member)
   {
     try {
-      $admins = User::where('cooperative_id', $member->cooperative_id)
+      // Optimized query with select specific columns
+      $admins = User::select('id', 'name', 'email', 'cooperative_id')
+        ->where('cooperative_id', $member->cooperative_id)
         ->whereHas('roles', function ($q) {
           $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
         })
@@ -481,9 +495,12 @@ class NotificationService
   public static function notifyAdminsNewWithdrawal($withdrawal)
   {
     try {
-      $admins = User::whereHas('roles', function ($q) {
-        $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
-      })->get();
+      // Optimized query with select specific columns
+      $admins = User::select('id', 'name', 'email', 'cooperative_id')
+        ->whereHas('roles', function ($q) {
+          $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
+        })
+        ->get();
 
       if ($admins->isEmpty()) {
         return;
@@ -521,10 +538,13 @@ class NotificationService
       $loanType = $loan->loanType;
       $amount = number_format($loan->amount, 0, ',', '.');
 
-      // Get cooperative admins
-      $admins = User::whereHas('roles', function ($q) {
-        $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
-      })->where('cooperative_id', $member->cooperative_id)->get();
+      // Get cooperative admins (optimized)
+      $admins = User::select('id', 'name', 'email', 'cooperative_id')
+        ->whereHas('roles', function ($q) {
+          $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
+        })
+        ->where('cooperative_id', $member->cooperative_id)
+        ->get();
 
       foreach ($admins as $admin) {
         Notification::make()
@@ -759,10 +779,12 @@ class NotificationService
       $referenceNumber = $payment->reference_number;
       $installmentNumber = $schedule->installment_number;
 
-      // Get admin users
-      $admins = \App\Models\User::whereHas('roles', function ($q) {
-        $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
-      })->get();
+      // Get admin users (optimized)
+      $admins = \App\Models\User::select('id', 'name', 'email', 'cooperative_id')
+        ->whereHas('roles', function ($q) {
+          $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
+        })
+        ->get();
 
       foreach ($admins as $admin) {
         Notification::make()

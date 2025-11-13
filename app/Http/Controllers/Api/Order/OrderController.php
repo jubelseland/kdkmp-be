@@ -52,15 +52,6 @@ class OrderController extends Controller
         ], 422);
       }
 
-      // Validate product type consistency - prevent mixed category checkout
-      $productTypes = $cartItems->pluck('product.type')->unique();
-      if ($productTypes->count() > 1) {
-        return response()->json([
-          'success' => false,
-          'message' => 'Checkout gagal. Keranjang mengandung campuran produk dari kategori berbeda. Silakan pisahkan transaksi sembako dan apotek.',
-        ], 422);
-      }
-
       // Validate delivery address if delivery
       $deliveryAddress = null;
       if ($request->delivery_type === 'delivery') {

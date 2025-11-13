@@ -69,7 +69,6 @@ class CartController extends Controller
               'selling_price' => (float) $product->selling_price,
               'unit' => $product->unit,
               'stock_quantity' => $product->stock_quantity,
-              'type' => $product->type,
               'images' => $product->images ? array_map(function ($image) {
                 return asset('storage/' . $image);
               }, $product->images) : [],
@@ -97,9 +96,6 @@ class CartController extends Controller
         ];
       }
 
-      // Get cart product type for summary
-      $cartType = Cart::getCartProductType($member->id);
-
       return response()->json([
         'success' => true,
         'message' => 'Keranjang berhasil diambil',
@@ -109,8 +105,6 @@ class CartController extends Controller
             'total_items' => $totalItems,
             'total_amount' => (float) $totalAmount,
             'total_stores' => count($formattedItems),
-            'cart_type' => $cartType,
-            'cart_type_label' => $cartType ? Cart::getProductTypeLabel($cartType) : null,
           ],
         ],
       ], 200);
@@ -156,18 +150,6 @@ class CartController extends Controller
           'success' => false,
           'message' => 'Produk tidak ditemukan atau tidak aktif',
         ], 404);
-      }
-
-      // Validate product type - prevent mixing grocery and pharmacy products
-      if (!Cart::canAddProductType($member->id, $product->type)) {
-        $currentType = Cart::getCartProductType($member->id);
-        $currentTypeLabel = Cart::getProductTypeLabel($currentType);
-        $newTypeLabel = Cart::getProductTypeLabel($product->type);
-
-        return response()->json([
-          'success' => false,
-          'message' => "Tidak dapat menambahkan produk {$newTypeLabel}. Keranjang Anda sudah berisi produk {$currentTypeLabel}. Silakan checkout terlebih dahulu atau kosongkan keranjang untuk menambahkan produk dari kategori berbeda.",
-        ], 422);
       }
 
       DB::beginTransaction();

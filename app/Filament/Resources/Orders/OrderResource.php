@@ -10,6 +10,7 @@ use App\Filament\Resources\Orders\Schemas\OrderForm;
 use App\Filament\Resources\Orders\Schemas\OrderInfolist;
 use App\Filament\Resources\Orders\Tables\OrdersTable;
 use App\Filament\Resources\Orders\RelationManagers\OrderDetailsRelationManager;
+use App\Filament\Resources\Orders\RelationManagers\DeliveryTrackingsRelationManager;
 use App\Models\Order;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -60,6 +61,7 @@ class OrderResource extends Resource
     {
         return [
             OrderDetailsRelationManager::class,
+            DeliveryTrackingsRelationManager::class,
         ];
     }
 

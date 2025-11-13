@@ -2,7 +2,8 @@
 
 namespace App\Filament\Resources\Orders\Tables;
 
-use App\Filament\Resources\Orders\Actions\UpdateOrderStatusAction;
+use App\Filament\Resources\Orders\Actions\ApproveOrderAction;
+use App\Filament\Resources\Orders\Actions\AssignCourierAction;
 use App\Filament\Exports\OrderExporter;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -27,6 +28,16 @@ class OrdersTable
                     ->searchable()
                     ->sortable()
                     ->weight('bold'),
+
+                TextColumn::make('tracking_number')
+                    ->label('No. Resi')
+                    ->searchable()
+                    ->sortable()
+                    ->placeholder('-')
+                    ->toggleable(isToggledHiddenByDefault: false)
+                    ->copyable()
+                    ->copyMessage('Nomor resi disalin!')
+                    ->icon('heroicon-o-truck'),
 
                 TextColumn::make('member.full_name')
                     ->label('Anggota')
@@ -90,14 +101,34 @@ class OrdersTable
                         default => 'gray',
                     }),
 
+                TextColumn::make('courier.name')
+                    ->label('Driver')
+                    ->searchable()
+                    ->sortable()
+                    ->placeholder('-')
+                    ->toggleable(isToggledHiddenByDefault: false)
+                    ->formatStateUsing(
+                        fn($record) => $record->courier
+                            ? $record->courier->name . ' (' . $record->courier->code . ')'
+                            : '-'
+                    )
+                    ->icon('heroicon-o-user'),
+
                 TextColumn::make('paymentMethod.name')
-                    ->label('Pembayaran')
+                    ->label('Metode Pembayaran')
                     ->toggleable(isToggledHiddenByDefault: false),
 
                 TextColumn::make('order_date')
                     ->label('Tanggal Pesan')
                     ->date('d M Y')
                     ->sortable(),
+
+                TextColumn::make('courier_assigned_at')
+                    ->label('Tgl Assign Driver')
+                    ->dateTime('d M Y H:i')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true)
+                    ->placeholder('-'),
 
                 TextColumn::make('created_at')
                     ->label('Dibuat')
@@ -132,7 +163,8 @@ class OrdersTable
             ])
             ->recordActions([
                 ViewAction::make(),
-                UpdateOrderStatusAction::make(),
+                ApproveOrderAction::make(),
+                AssignCourierAction::make(),
                 EditAction::make(),
             ])
             ->toolbarActions([

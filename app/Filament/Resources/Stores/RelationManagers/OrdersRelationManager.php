@@ -2,7 +2,8 @@
 
 namespace App\Filament\Resources\Stores\RelationManagers;
 
-use App\Filament\Resources\Orders\Actions\UpdateOrderStatusAction;
+use App\Filament\Resources\Orders\Actions\ApproveOrderAction;
+use App\Filament\Resources\Orders\Actions\AssignCourierAction;
 use App\Filament\Resources\Orders\Tables\OrdersTable;
 use App\Models\OrderDetail;
 use Filament\Actions\BulkActionGroup;
@@ -261,9 +262,8 @@ class OrdersRelationManager extends RelationManager
                             ->collapsible(),
                     ])
                     ->modalHeading(fn($record) => 'Detail Pesanan ' . $record->order_number),
-                UpdateOrderStatusAction::make()
-                    ->label('Update Status')
-                    ->icon('heroicon-o-arrow-path'),
+                ApproveOrderAction::make(),
+                AssignCourierAction::make(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

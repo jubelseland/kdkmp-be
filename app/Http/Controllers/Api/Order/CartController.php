@@ -17,7 +17,7 @@ class CartController extends Controller
    *
    * @return JsonResponse
    */
-  public function index(): JsonResponse
+  public function index(Request $request): JsonResponse
   {
     try {
       $user = Auth::user();
@@ -30,10 +30,22 @@ class CartController extends Controller
         ], 404);
       }
 
+      // Filter by product type (optional) - untuk memisahkan cart sembako dan apotek
+      $productType = $request->get('type'); // grocery, pharmacy, general
+
       // Use relationship for better query optimization
       $cartItems = $member->cartItems()
-        ->with(['product.store', 'product.categories'])
-        ->get();
+        ->with(['product.store', 'product.categories']);
+
+      // Filter by product type jika ada
+      if ($productType) {
+        $types = is_array($productType) ? $productType : [$productType];
+        $cartItems->whereHas('product', function ($q) use ($types) {
+          $q->whereIn('type', $types);
+        });
+      }
+
+      $cartItems = $cartItems->get();
 
       $groupedByStore = $cartItems->groupBy(function ($item) {
         return $item->product->store_id;
@@ -69,6 +81,7 @@ class CartController extends Controller
               'selling_price' => (float) $product->selling_price,
               'unit' => $product->unit,
               'stock_quantity' => $product->stock_quantity,
+              'type' => $product->type, // grocery, pharmacy, general
               'images' => $product->images ? array_map(function ($image) {
                 return asset('storage/' . $image);
               }, $product->images) : [],

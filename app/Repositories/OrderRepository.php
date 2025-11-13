@@ -15,7 +15,13 @@ class OrderRepository implements OrderRepositoryInterface
    */
   public function getPaginatedByMember(int $memberId, array $filters = [], int $perPage = 10): LengthAwarePaginator
   {
-    $query = Order::with(['orderDetails.product', 'paymentMethod', 'deliveryAddress'])
+    $query = Order::with([
+      'orderDetails.product',
+      'paymentMethod',
+      'deliveryAddress',
+      'courier',
+      'latestDeliveryTracking'
+    ])
       ->where('member_id', $memberId);
 
     // Apply filters
@@ -35,6 +41,13 @@ class OrderRepository implements OrderRepositoryInterface
       $query->where('order_date', '<=', $filters['to_date']);
     }
 
+    // Filter by product type (grocery, pharmacy, general)
+    if (isset($filters['product_type'])) {
+      $query->whereHas('orderDetails.product', function ($q) use ($filters) {
+        $q->where('type', $filters['product_type']);
+      });
+    }
+
     return $query->orderBy('order_date', 'desc')
       ->paginate($perPage);
   }
@@ -47,7 +60,10 @@ class OrderRepository implements OrderRepositoryInterface
     return Order::with([
       'orderDetails.product.store',
       'paymentMethod',
-      'deliveryAddress.village'
+      'deliveryAddress.village',
+      'courier',
+      'latestDeliveryTracking',
+      'deliveryTrackings.courier'
     ])
       ->where('id', $orderId)
       ->where('member_id', $memberId)
@@ -75,9 +91,23 @@ class OrderRepository implements OrderRepositoryInterface
 
   /**
    * Confirm delivery of an order
+   * If order status is still 'on_delivery', it will be updated to 'delivered' first
+   * to ensure total_deliveries is incremented, then to 'completed'
    */
   public function confirmDelivery(Order $order): bool
   {
+    // If status is still 'on_delivery', update to 'delivered' first
+    // This ensures total_deliveries is incremented before going to 'completed'
+    if ($order->status === 'on_delivery' && $order->courier_id) {
+      // Update order status to 'delivered' first (this will trigger total_deliveries increment via OrderObserver)
+      $order->update([
+        'status' => 'delivered',
+      ]);
+      // Refresh to get updated status
+      $order->refresh();
+    }
+
+    // Now update to completed
     return $order->update([
       'status' => 'completed',
       'completed_date' => now()->toDateString(),
@@ -138,4 +168,3 @@ class OrderRepository implements OrderRepositoryInterface
       ->get();
   }
 }
-

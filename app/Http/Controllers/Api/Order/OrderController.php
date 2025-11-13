@@ -41,14 +41,28 @@ class OrderController extends Controller
       $user = Auth::user();
 
       // Get cart items using relationship (optimized)
+      // Filter by product type if provided (untuk memisahkan checkout sembako dan apotek)
       $cartItems = $member->cartItems()
-        ->with(['product.store'])
-        ->get();
+        ->with(['product.store']);
+
+      // Filter by product type jika ada (opsional)
+      if ($request->has('type')) {
+        $productType = $request->get('type');
+        $cartItems->whereHas('product', function ($q) use ($productType) {
+          $q->where('type', $productType);
+        });
+      }
+
+      $cartItems = $cartItems->get();
 
       if ($cartItems->isEmpty()) {
+        $typeMessage = $request->has('type')
+          ? "Keranjang {$request->type} kosong. Tidak dapat melakukan checkout"
+          : 'Keranjang kosong. Tidak dapat melakukan checkout';
+
         return response()->json([
           'success' => false,
-          'message' => 'Keranjang kosong. Tidak dapat melakukan checkout',
+          'message' => $typeMessage,
         ], 422);
       }
 
@@ -63,7 +77,7 @@ class OrderController extends Controller
         }
 
         // Use relationship for better query optimization
-        $deliveryAddress = $member->memberAddresses()
+        $deliveryAddress = $member->addresses()
           ->where('id', $request->delivery_address_id)
           ->where('is_active', true)
           ->first();
@@ -172,6 +186,9 @@ class OrderController extends Controller
         'order_notes' => $request->order_notes,
       ]);
 
+      // Collect cart item IDs untuk dihapus setelah checkout
+      $cartItemIds = $cartItems->pluck('id')->toArray();
+
       // Create order details and reduce stock
       foreach ($cartItems as $cartItem) {
         $product = $cartItem->product;
@@ -192,8 +209,10 @@ class OrderController extends Controller
         $product->decrement('stock_quantity', $cartItem->quantity);
       }
 
-      // Clear cart (soft delete)
-      Cart::where('member_id', $member->id)->delete();
+      // Clear only checked out cart items (soft delete)
+      // Jika ada filter type, hanya hapus cart items dengan type tersebut
+      // Jika tidak ada filter, hapus semua cart items (backward compatibility)
+      Cart::whereIn('id', $cartItemIds)->delete();
 
       DB::commit();
 
@@ -223,6 +242,7 @@ class OrderController extends Controller
                 'id' => $detail->product->id,
                 'name' => $detail->product_name,
                 'sku' => $detail->product_sku,
+                'type' => $detail->product->type ?? null, // grocery, pharmacy, general
               ],
               'quantity' => $detail->quantity,
               'unit_price' => (float) $detail->unit_price,
@@ -322,17 +342,45 @@ class OrderController extends Controller
       if ($request->has('end_date')) {
         $filters['to_date'] = $request->get('end_date');
       }
+      if ($request->has('type')) {
+        $filters['product_type'] = $request->get('type'); // Filter by product type (grocery, pharmacy, general)
+      }
 
       // Use repository
       $orders = $this->orderRepository->getPaginatedByMember($member->id, $filters, $perPage);
 
-      $formattedOrders = $orders->map(function ($order) {
+      $formattedOrders = collect($orders->items())->map(function ($order) {
+        // Get unique product types in this order
+        $productTypes = $order->orderDetails
+          ->map(function ($detail) {
+            return $detail->product->type ?? null;
+          })
+          ->filter()
+          ->unique()
+          ->values()
+          ->toArray();
+
         return [
           'id' => $order->id,
           'order_number' => $order->order_number,
           'status' => $order->status,
           'delivery_type' => $order->delivery_type,
           'total_amount' => (float) $order->total_amount,
+          'product_types' => $productTypes, // Array of product types: ['grocery'], ['pharmacy'], or ['grocery', 'pharmacy']
+          'tracking_number' => $order->tracking_number, // Nomor resi
+          'courier' => $order->courier ? [
+            'id' => $order->courier->id,
+            'name' => $order->courier->name,
+            'phone' => $order->courier->phone,
+          ] : null,
+          'latest_tracking' => $order->latestDeliveryTracking ? [
+            'status' => $order->latestDeliveryTracking->status,
+            'notes' => $order->latestDeliveryTracking->notes,
+            'latitude' => $order->latestDeliveryTracking->latitude,
+            'longitude' => $order->latestDeliveryTracking->longitude,
+            'photo' => $order->latestDeliveryTracking->photo ? asset('storage/' . $order->latestDeliveryTracking->photo) : null,
+            'updated_at' => $order->latestDeliveryTracking->updated_at->format('Y-m-d H:i:s'),
+          ] : null,
           'delivery_address' => $order->deliveryAddress ? [
             'id' => $order->deliveryAddress->id,
             'label' => $order->deliveryAddress->label,
@@ -419,6 +467,7 @@ class OrderController extends Controller
                 'id' => $detail->product->id,
                 'name' => $detail->product_name,
                 'sku' => $detail->product_sku,
+                'type' => $detail->product->type ?? null, // grocery, pharmacy, general
                 'images' => $detail->product->images ? array_map(fn($image) => asset('storage/' . $image), $detail->product->images) : [],
               ],
               'quantity' => $detail->quantity,
@@ -430,6 +479,25 @@ class OrderController extends Controller
         ];
       })->values();
 
+      // Format delivery tracking history
+      $trackingHistory = $order->deliveryTrackings->map(function ($tracking) {
+        return [
+          'id' => $tracking->id,
+          'status' => $tracking->status,
+          'notes' => $tracking->notes,
+          'latitude' => $tracking->latitude,
+          'longitude' => $tracking->longitude,
+          'photo' => $tracking->photo ? asset('storage/' . $tracking->photo) : null,
+          'courier' => $tracking->courier ? [
+            'id' => $tracking->courier->id,
+            'name' => $tracking->courier->name,
+            'phone' => $tracking->courier->phone,
+          ] : null,
+          'created_at' => $tracking->created_at->format('Y-m-d H:i:s'),
+          'updated_at' => $tracking->updated_at->format('Y-m-d H:i:s'),
+        ];
+      })->sortBy('created_at')->values();
+
       $responseData = [
         'id' => $order->id,
         'order_number' => $order->order_number,
@@ -440,6 +508,23 @@ class OrderController extends Controller
         'delivery_fee' => (float) $order->delivery_fee,
         'admin_fee' => (float) $order->admin_fee,
         'total_amount' => (float) $order->total_amount,
+        'tracking_number' => $order->tracking_number, // Nomor resi
+        'courier' => $order->courier ? [
+          'id' => $order->courier->id,
+          'name' => $order->courier->name,
+          'phone' => $order->courier->phone,
+        ] : null,
+        'courier_assigned_at' => $order->courier_assigned_at ? $order->courier_assigned_at->format('Y-m-d H:i:s') : null,
+        'courier_notes' => $order->courier_notes,
+        'latest_tracking' => $order->latestDeliveryTracking ? [
+          'status' => $order->latestDeliveryTracking->status,
+          'notes' => $order->latestDeliveryTracking->notes,
+          'latitude' => $order->latestDeliveryTracking->latitude,
+          'longitude' => $order->latestDeliveryTracking->longitude,
+          'photo' => $order->latestDeliveryTracking->photo ? asset('storage/' . $order->latestDeliveryTracking->photo) : null,
+          'updated_at' => $order->latestDeliveryTracking->updated_at->format('Y-m-d H:i:s'),
+        ] : null,
+        'tracking_history' => $trackingHistory, // History lengkap tracking
         'delivery_address' => $order->deliveryAddress ? [
           'id' => $order->deliveryAddress->id,
           'label' => $order->deliveryAddress->label,

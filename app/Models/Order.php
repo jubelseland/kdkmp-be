@@ -3,9 +3,10 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
 class Order extends Model
@@ -34,6 +35,10 @@ class Order extends Model
         'delivery_date',
         'completed_date',
         'processed_by',
+        'courier_id',
+        'tracking_number',
+        'courier_assigned_at',
+        'courier_notes',
     ];
 
     protected $casts = [
@@ -46,6 +51,7 @@ class Order extends Model
         'confirmation_date' => 'date',
         'delivery_date' => 'date',
         'completed_date' => 'date',
+        'courier_assigned_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',
@@ -138,6 +144,21 @@ class Order extends Model
     public function processedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'processed_by');
+    }
+
+    public function courier(): BelongsTo
+    {
+        return $this->belongsTo(Courier::class);
+    }
+
+    public function deliveryTrackings(): HasMany
+    {
+        return $this->hasMany(DeliveryTracking::class);
+    }
+
+    public function latestDeliveryTracking(): HasOne
+    {
+        return $this->hasOne(DeliveryTracking::class)->latestOfMany();
     }
 
     /**

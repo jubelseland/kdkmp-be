@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\DeliveryTracking;
 use App\Models\Inventory;
 use App\Models\InventoryItem;
 use App\Models\Loan;
@@ -14,6 +15,7 @@ use App\Models\LoanPayment;
 use App\Models\Role;
 use App\Models\SavingTransaction;
 use App\Models\SavingWithdrawal;
+use App\Observers\DeliveryTrackingObserver;
 use App\Observers\InventoryObserver;
 use App\Observers\InventoryItemObserver;
 use App\Observers\LoanObserver;
@@ -50,6 +52,7 @@ class AppServiceProvider extends ServiceProvider
             ->setRoleClass(Role::class);
 
         // Register model observers
+        DeliveryTracking::observe(DeliveryTrackingObserver::class);
         Loan::observe(LoanObserver::class);
         LoanPayment::observe(LoanPaymentObserver::class);
         Order::observe(OrderObserver::class);

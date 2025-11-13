@@ -34,12 +34,12 @@ class ProductCategory extends Model
     ];
 
     /**
-     * Set the name attribute and auto-generate slug.
+     * Set the name attribute.
+     * Note: Slug is now auto-generated in ProductCategoryObserver to ensure uniqueness.
      */
     public function setNameAttribute($value)
     {
         $this->attributes['name'] = $value;
-        $this->attributes['slug'] = Str::slug($value);
     }
 
     /**

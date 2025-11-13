@@ -4,12 +4,13 @@ namespace App\Observers;
 
 use App\Models\Product;
 use App\Models\Store;
+use Illuminate\Support\Str;
 
 class ProductObserver
 {
     /**
      * Handle the Product "creating" event.
-     * Auto-generate SKU dan barcode jika kosong.
+     * Auto-generate SKU, barcode, and slug jika kosong.
      */
     public function creating(Product $product): void
     {
@@ -23,11 +24,16 @@ class ProductObserver
         if (empty($product->barcode) && $cooperativeId) {
             $product->barcode = $this->generateBarcode($cooperativeId);
         }
+
+        // Auto-generate unique slug if empty or ensure uniqueness
+        if ($cooperativeId && $product->name) {
+            $product->slug = $this->generateUniqueSlug($product->name, $cooperativeId);
+        }
     }
 
     /**
      * Handle the Product "updating" event.
-     * Auto-generate SKU dan barcode jika di-hapus/kosong.
+     * Auto-generate SKU, barcode, and slug jika di-hapus/kosong.
      */
     public function updating(Product $product): void
     {
@@ -41,11 +47,16 @@ class ProductObserver
         if (empty($product->barcode) && $cooperativeId) {
             $product->barcode = $this->generateBarcode($cooperativeId);
         }
+
+        // Regenerate slug if name changed to ensure uniqueness
+        if ($cooperativeId && $product->isDirty('name') && $product->name) {
+            $product->slug = $this->generateUniqueSlug($product->name, $cooperativeId, $product->id);
+        }
     }
 
     /**
      * Get cooperative_id from product or its store.
-     * 
+     *
      * @param Product $product
      * @return int|null
      */
@@ -69,7 +80,7 @@ class ProductObserver
      * Generate unique SKU untuk product.
      * Format: {TYPE}-{YYYYMMDD}-{SEQUENCE}
      * Example: GRO-20241110-0001, PHR-20241110-0002
-     * 
+     *
      * @param string $type
      * @param int $cooperativeId
      * @return string
@@ -109,7 +120,7 @@ class ProductObserver
     /**
      * Generate unique barcode untuk product.
      * Format: 13 digit numeric (EAN-13 compatible)
-     * 
+     *
      * @param int $cooperativeId
      * @return string
      */
@@ -144,6 +155,50 @@ class ProductObserver
         // Fallback: jika masih duplikat setelah 10 attempts, gunakan microtime
         $microPart = str_pad((string)mt_rand(0, 999), 3, '0', STR_PAD_LEFT);
         return '2' . $cooperativePart . substr((string)time(), -7) . $microPart;
+    }
+
+    /**
+     * Generate unique slug untuk product.
+     * Jika slug sudah ada, tambahkan suffix -2, -3, dst.
+     *
+     * @param string $name
+     * @param int $cooperativeId
+     * @param int|null $excludeId ID produk yang di-exclude (untuk update)
+     * @return string
+     */
+    protected function generateUniqueSlug(string $name, int $cooperativeId, ?int $excludeId = null): string
+    {
+        $baseSlug = Str::slug($name);
+        $slug = $baseSlug;
+        $counter = 2;
+
+        // Loop sampai menemukan slug yang unik
+        while ($this->slugExists($slug, $cooperativeId, $excludeId)) {
+            $slug = $baseSlug . '-' . $counter;
+            $counter++;
+        }
+
+        return $slug;
+    }
+
+    /**
+     * Check apakah slug sudah ada di cooperative yang sama.
+     *
+     * @param string $slug
+     * @param int $cooperativeId
+     * @param int|null $excludeId ID produk yang di-exclude (untuk update)
+     * @return bool
+     */
+    protected function slugExists(string $slug, int $cooperativeId, ?int $excludeId = null): bool
+    {
+        $query = Product::where('cooperative_id', $cooperativeId)
+            ->where('slug', $slug);
+
+        if ($excludeId) {
+            $query->where('id', '!=', $excludeId);
+        }
+
+        return $query->exists();
     }
 
     /**

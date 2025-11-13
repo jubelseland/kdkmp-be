@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Models\Permission;
 use App\Models\Product;
+use App\Models\ProductCategory;
 use App\Models\LoanPayment;
 use App\Models\Role;
 use App\Models\SavingTransaction;
@@ -20,6 +21,7 @@ use App\Observers\LoanPaymentObserver;
 use App\Observers\OrderObserver;
 use App\Observers\PaymentMethodObserver;
 use App\Observers\ProductObserver;
+use App\Observers\ProductCategoryObserver;
 use App\Observers\SavingTransactionObserver;
 use App\Observers\SavingWithdrawalObserver;
 use Illuminate\Support\ServiceProvider;
@@ -55,6 +57,7 @@ class AppServiceProvider extends ServiceProvider
         SavingTransaction::observe(SavingTransactionObserver::class);
         SavingWithdrawal::observe(SavingWithdrawalObserver::class);
         Product::observe(ProductObserver::class);
+        ProductCategory::observe(ProductCategoryObserver::class);
         Inventory::observe(InventoryObserver::class);
         InventoryItem::observe(InventoryItemObserver::class);
 

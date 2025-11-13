@@ -2,13 +2,13 @@
 
 namespace App\Models;
 
+use App\Helpers\NumberGenerator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Filament\Actions\Action;
 use Illuminate\Support\Facades\Log;
+use App\Models\Cooperative;
 use App\Services\NotificationService;
 
 class Member extends Model
@@ -67,13 +67,19 @@ class Member extends Model
         });
     }
 
-
     /**
      * Approve member and create saving accounts
      */
     public function approve($approvedBy = null)
     {
+        // Generate member_number jika belum ada (hanya untuk yang approved)
+        // Format: 11 digit {YYYY}{COOP}{SEQ} via NumberGenerator
+        if (!$this->member_number) {
+            $this->member_number = NumberGenerator::generateMemberNumber($this->cooperative_id);
+        }
+
         $this->update([
+            'member_number' => $this->member_number,
             'membership_status' => 'active',
             'join_date' => now(),
         ]);
@@ -105,13 +111,6 @@ class Member extends Model
 
         return $this;
     }
-
-
-
-
-
-
-
 
     /**
      * Buat semua rekening simpanan otomatis (Pokok, Wajib, Sukarela)

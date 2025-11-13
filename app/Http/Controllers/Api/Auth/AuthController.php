@@ -23,7 +23,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\Password;
 use App\Models\Member;
 use App\Models\MemberDocument;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Database\QueryException;
 
@@ -338,65 +337,100 @@ class AuthController extends Controller
 
         // Cek apakah user sudah memiliki data anggota
         $existingMember = Member::where('user_id', $user->id)->first();
+
+        // Jika ada existing member, cek statusnya
         if ($existingMember) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Data anggota sudah ada'
-            ], 400);
+            // Jika status pending atau active, tidak bisa verifikasi ulang
+            if (in_array($existingMember->membership_status, ['pending', 'active'])) {
+                $statusMessage = $existingMember->membership_status === 'pending'
+                    ? 'Verifikasi anggota Anda sedang dalam proses review oleh admin.'
+                    : 'Anda sudah menjadi anggota aktif.';
+
+                return response()->json([
+                    'success' => false,
+                    'message' => $statusMessage
+                ], 400);
+            }
         }
 
         try {
+            $isReVerification = $existingMember && $existingMember->membership_status === 'inactive';
+
             // Gunakan DB::transaction. Angka '5' berarti otomatis retry 5x jika terjadi deadlock.
-            $member = DB::transaction(function () use ($request, $user) {
+            $member = DB::transaction(function () use ($request, $user, $existingMember, $isReVerification) {
 
-                // 1. Generate member number DI DALAM transaksi
-                $memberNumber = $this->generateMemberNumber($user->cooperative_id);
+                if ($isReVerification) {
+                    // Verifikasi ulang: Update data anggota yang sudah ada
+                    $existingMember->update([
+                        'nik' => $request->nik,
+                        'full_name' => $request->full_name,
+                        'birth_place' => $request->birth_place,
+                        'birth_date' => $request->birth_date,
+                        'gender' => $request->gender,
+                        'address' => $request->address,
+                        'phone' => $request->phone,
+                        'occupation' => $request->occupation,
+                        'education' => $request->education,
+                        'monthly_income' => $request->monthly_income,
+                        'emergency_contact_name' => $request->emergency_contact_name,
+                        'emergency_contact_phone' => $request->emergency_contact_phone,
+                        'membership_status' => 'pending', // Reset ke pending untuk review ulang
+                        'resign_date' => null, // Clear resign_date
+                        'join_date' => now(), // Update join_date
+                    ]);
 
-                // 2. Buat data anggota
-                $newMember = Member::create([
-                    'cooperative_id' => $user->cooperative_id,
-                    'user_id' => $user->id,
-                    'member_number' => $memberNumber,
-                    'nik' => $request->nik,
-                    'full_name' => $request->full_name,
-                    'birth_place' => $request->birth_place,
-                    'birth_date' => $request->birth_date,
-                    'gender' => $request->gender,
-                    'address' => $request->address,
-                    'phone' => $request->phone,
-                    'occupation' => $request->occupation,
-                    'education' => $request->education,
-                    'monthly_income' => $request->monthly_income,
-                    'emergency_contact_name' => $request->emergency_contact_name,
-                    'emergency_contact_phone' => $request->emergency_contact_phone,
-                    'membership_status' => 'pending',
-                    'join_date' => now(),
-                ]);
+                    return $existingMember;
+                } else {
+                    // Verifikasi pertama kali: Buat data anggota baru
+                    // member_number akan di-generate saat admin approve
+                    $newMember = Member::create([
+                        'cooperative_id' => $user->cooperative_id,
+                        'user_id' => $user->id,
+                        'member_number' => null, // Akan di-generate saat approve
+                        'nik' => $request->nik,
+                        'full_name' => $request->full_name,
+                        'birth_place' => $request->birth_place,
+                        'birth_date' => $request->birth_date,
+                        'gender' => $request->gender,
+                        'address' => $request->address,
+                        'phone' => $request->phone,
+                        'occupation' => $request->occupation,
+                        'education' => $request->education,
+                        'monthly_income' => $request->monthly_income,
+                        'emergency_contact_name' => $request->emergency_contact_name,
+                        'emergency_contact_phone' => $request->emergency_contact_phone,
+                        'membership_status' => 'pending',
+                        'join_date' => now(),
+                    ]);
 
-                // 3. Kembalikan member yang baru dibuat
-                return $newMember;
-
+                    // Kembalikan member yang baru dibuat
+                    return $newMember;
+                }
             }, 5); // Angka 5 adalah jumlah percobaan retry
 
             if (!$member) {
-                throw new \Exception('Gagal membuat anggota setelah beberapa kali percobaan.');
+                throw new \Exception('Gagal membuat/mengupdate anggota setelah beberapa kali percobaan.');
             }
 
-            // --- Logika Upload File (dijalankan SETELAH transaksi berhasil) ---
+            // Jika verifikasi ulang, hapus dokumen lama terlebih dahulu
+            if ($isReVerification) {
+                // Hapus dokumen lama (KTP dan selfie)
+                MemberDocument::where('member_id', $member->id)
+                    ->whereIn('document_type', ['ktp', 'selfie_photo'])
+                    ->delete();
+            }
 
             // Upload foto profil (opsional)
             if ($request->hasFile('profile_photo')) {
                 $profilePhoto = $request->file('profile_photo');
-                $profilePath = $profilePhoto->store('member-documents/' . $member->id, 'public');
+                $profilePath = $profilePhoto->store('members/profile_photos', 'public');
                 $member->update(['profile_photo' => $profilePath]);
             }
 
             // Upload KTP (wajib)
             if ($request->hasFile('ktp_photo')) {
                 $ktpPhoto = $request->file('ktp_photo');
-
-                // INI BAGIAN YANG DIPERBAIKI:
-                $ktpPath = $ktpPhoto->store('member-documents/' . $member->id, 'public');
+                $ktpPath = $ktpPhoto->store('members/documents', 'public');
 
                 MemberDocument::create([
                     'member_id' => $member->id,
@@ -408,7 +442,7 @@ class AuthController extends Controller
             // Upload selfie (wajib)
             if ($request->hasFile('selfie_photo')) {
                 $selfiePhoto = $request->file('selfie_photo');
-                $selfiePath = $selfiePhoto->store('member-documents/' . $member->id, 'public');
+                $selfiePath = $selfiePhoto->store('members/documents', 'public');
                 MemberDocument::create([
                     'member_id' => $member->id,
                     'document_type' => 'selfie_photo',
@@ -416,17 +450,18 @@ class AuthController extends Controller
                 ]);
             }
 
-            // -----------------------------------------------------------------
-
             // Load relasi untuk response
             $member->load(['cooperative', 'user']);
 
+            $message = $isReVerification
+                ? 'Verifikasi ulang anggota berhasil. Data sedang menunggu persetujuan admin.'
+                : 'Verifikasi anggota berhasil. Data sedang menunggu persetujuan admin.';
+
             return response()->json([
                 'success' => true,
-                'message' => 'Verifikasi anggota berhasil. Data sedang menunggu persetujuan admin.',
+                'message' => $message,
                 'data' => new MemberResource($member)
             ]);
-
         } catch (QueryException $e) {
             // Tangani jika masih gagal setelah 5x retry
             if ($e->errorInfo[1] == 1062) {
@@ -500,36 +535,5 @@ class AuthController extends Controller
                 ]
             ]
         ]);
-    }
-
-    /**
-     * Generate member number dengan format KOPKSB-{nomor urut}
-     */
-    private function generateMemberNumber($cooperativeId): string
-    {
-        // Dapatkan slug koperasi untuk prefix
-        $cooperative = Cooperative::findOrFail($cooperativeId);
-        $prefix = strtoupper(Str::slug($cooperative->name));
-
-        // Cari nomor urut terakhir untuk cooperative ini
-        $lastMember = Member::where('cooperative_id', $cooperativeId)
-            ->where('member_number', 'like', $prefix . '-%')
-            ->orderBy('member_number', 'desc')
-            ->lockForUpdate() // <-- KUNCI BARIS UNTUK MENCEGAH RACE CONDITION
-            ->first();
-
-        if ($lastMember) {
-            // Ambil nomor urut dari member_number terakhir
-            $lastNumber = (int) str_replace($prefix . '-', '', $lastMember->member_number);
-            $nextNumber = $lastNumber + 1;
-        } else {
-            // Jika belum ada member, mulai dari 1
-            $nextNumber = 1;
-        }
-
-        // Format dengan padding 4 digit
-        $sequenceNumber = str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
-
-        return $prefix . '-' . $sequenceNumber;
     }
 }

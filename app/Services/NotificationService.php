@@ -291,12 +291,13 @@ class NotificationService
         ->first();
 
       $pokokAmount = $pokokSavingType ? number_format($pokokSavingType->minimum_amount, 0, ',', '.') : '0';
+      $memberNumber = $member->member_number ?? 'N/A';
 
       Notification::make()
         ->title('Pendaftaran Disetujui')
         ->icon('heroicon-o-check-circle')
         ->success()
-        ->body("Selamat! Pendaftaran Anda sebagai anggota telah disetujui. Rekening simpanan telah dibuat dan Anda memiliki kewajiban Simpanan Pokok sebesar Rp {$pokokAmount}")
+        ->body("Selamat! Pendaftaran Anda sebagai anggota telah disetujui. Nomor anggota Anda: {$memberNumber}. Rekening simpanan telah dibuat dan Anda memiliki kewajiban Simpanan Pokok sebesar Rp {$pokokAmount}")
         ->sendToDatabase($member->user, isEventDispatched: true);
 
       Log::info("Member approval notification sent to member {$member->id}");

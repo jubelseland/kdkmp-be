@@ -3,6 +3,8 @@
 namespace App\Http\Requests\Auth;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use App\Models\Member;
 
 class CompleteMemberDataRequest extends FormRequest
 {
@@ -21,8 +23,16 @@ class CompleteMemberDataRequest extends FormRequest
    */
   public function rules(): array
   {
+    $user = $this->user();
+    $existingMember = $user ? Member::where('user_id', $user->id)->first() : null;
+
     return [
-      'nik' => ['required', 'string', 'unique:members,nik'],
+      'nik' => [
+        'required',
+        'string',
+        Rule::unique('members', 'nik')
+          ->ignore($existingMember?->id) // Abaikan NIK dari member yang sama saat verifikasi ulang
+      ],
       'full_name' => ['required', 'string', 'max:255'],
       'birth_place' => ['nullable', 'string', 'max:255'],
       'birth_date' => ['nullable', 'date'],
@@ -72,4 +82,3 @@ class CompleteMemberDataRequest extends FormRequest
     ];
   }
 }
-

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\JournalEntries\Pages;
 
+use App\Filament\Resources\JournalEntries\Actions\GenerateClosingEntriesAction;
 use App\Filament\Resources\JournalEntries\JournalEntryResource;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
@@ -17,6 +18,7 @@ class ListJournalEntries extends ListRecords
                 ->label('Tambah Jurnal')
                 ->icon('heroicon-o-plus-circle')
                 ->modalHeading('Tambah Jurnal'),
+            GenerateClosingEntriesAction::make(),
         ];
     }
 }

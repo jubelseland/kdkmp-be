@@ -22,12 +22,11 @@ class ProductsTable
     {
         return $table
             ->columns([
-                ImageColumn::make('images')
+                ImageColumn::make('image_urls')
                     ->label('Gambar')
                     ->imageHeight(40)
                     ->circular()
                     ->stacked()
-                    ->disk('public')
                     ->defaultImageUrl(asset('assets/images/placeholder/cube.png')),
 
                 TextColumn::make('name')

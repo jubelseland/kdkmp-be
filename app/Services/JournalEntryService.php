@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\JournalEntry;
+use App\Models\JournalEntryDetail;
+use App\Models\ChartOfAccount;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 
@@ -129,6 +131,207 @@ class JournalEntryService
       ]);
 
       return $reverseJournal;
+    });
+  }
+
+  /**
+   * Generate closing entries for a period.
+   * Creates 3 journal entries:
+   * 1. Close Revenue accounts to SHU
+   * 2. Close COGS accounts to SHU
+   * 3. Close Expense accounts to SHU
+   *
+   * @param int $cooperativeId
+   * @param string $startDate
+   * @param string $endDate
+   * @return array ['journals' => array, 'shu_amount' => float]
+   * @throws \Exception
+   */
+  public function generateClosingEntries(int $cooperativeId, string $startDate, string $endDate): array
+  {
+    return DB::transaction(function () use ($cooperativeId, $startDate, $endDate) {
+      // Get SHU account (315)
+      $shuAccount = ChartOfAccount::where('cooperative_id', $cooperativeId)
+        ->where('code', '315')
+        ->where('is_active', true)
+        ->first();
+
+      if (!$shuAccount) {
+        throw new \Exception("Akun SHU (315) tidak ditemukan. Pastikan akun SHU sudah dibuat.");
+      }
+
+      // Get all income statement accounts with their balances
+      $accounts = ChartOfAccount::query()
+        ->select([
+          'chart_of_accounts.id',
+          'chart_of_accounts.code',
+          'chart_of_accounts.name',
+          'chart_of_accounts.category',
+          DB::raw('COALESCE(SUM(CASE WHEN journal_entries.journal_date BETWEEN ? AND ? THEN journal_entry_details.debit_amount ELSE 0 END), 0) as debit'),
+          DB::raw('COALESCE(SUM(CASE WHEN journal_entries.journal_date BETWEEN ? AND ? THEN journal_entry_details.credit_amount ELSE 0 END), 0) as credit'),
+        ])
+        ->leftJoin('journal_entry_details', 'chart_of_accounts.id', '=', 'journal_entry_details.chart_of_account_id')
+        ->leftJoin('journal_entries', function ($join) {
+          $join->on('journal_entry_details.journal_entry_id', '=', 'journal_entries.id')
+            ->where('journal_entries.status', '=', 'posted');
+        })
+        ->where('chart_of_accounts.cooperative_id', $cooperativeId)
+        ->where('chart_of_accounts.is_active', true)
+        ->whereIn('chart_of_accounts.category', ['Pendapatan', 'HPP', 'Beban'])
+        ->groupBy('chart_of_accounts.id', 'chart_of_accounts.code', 'chart_of_accounts.name', 'chart_of_accounts.category')
+        ->orderByRaw("FIELD(chart_of_accounts.category, 'Pendapatan', 'HPP', 'Beban')")
+        ->orderBy('chart_of_accounts.code')
+        ->setBindings([$startDate, $endDate, $startDate, $endDate], 'select')
+        ->get();
+
+      $revenueAccounts = $accounts->where('category', 'Pendapatan');
+      $cogsAccounts = $accounts->where('category', 'HPP');
+      $expenseAccounts = $accounts->where('category', 'Beban');
+
+      $journals = [];
+      $totalRevenue = 0;
+      $totalCogs = 0;
+      $totalExpense = 0;
+
+      // Journal 1: Close Revenue to SHU
+      if ($revenueAccounts->count() > 0) {
+        $journal1 = new JournalEntry();
+        $journal1->cooperative_id = $cooperativeId;
+        $journal1->journal_date = $endDate;
+        $journal1->description = "Penutupan Akun Pendapatan ke SHU";
+        $journal1->journal_type = 'closing';
+        $journal1->status = 'draft';
+        $journal1->save();
+
+        foreach ($revenueAccounts as $account) {
+          $balance = $account->credit - $account->debit;
+          if ($balance > 0) {
+            // Debit Revenue account
+            $detail = new JournalEntryDetail();
+            $detail->journal_entry_id = $journal1->id;
+            $detail->chart_of_account_id = $account->id;
+            $detail->debit_amount = $balance;
+            $detail->credit_amount = 0;
+            $detail->save();
+
+            $totalRevenue += $balance;
+          }
+        }
+
+        // Credit SHU
+        if ($totalRevenue > 0) {
+          $detail = new JournalEntryDetail();
+          $detail->journal_entry_id = $journal1->id;
+          $detail->chart_of_account_id = $shuAccount->id;
+          $detail->debit_amount = 0;
+          $detail->credit_amount = $totalRevenue;
+          $detail->save();
+
+          $journals[] = $journal1->fresh();
+        } else {
+          $journal1->delete();
+        }
+      }
+
+      // Journal 2: Close COGS to SHU
+      if ($cogsAccounts->count() > 0) {
+        $journal2 = new JournalEntry();
+        $journal2->cooperative_id = $cooperativeId;
+        $journal2->journal_date = $endDate;
+        $journal2->description = "Penutupan Akun HPP ke SHU";
+        $journal2->journal_type = 'closing';
+        $journal2->status = 'draft';
+        $journal2->save();
+
+        // Debit SHU first (will be calculated)
+        foreach ($cogsAccounts as $account) {
+          $balance = $account->debit - $account->credit;
+          if ($balance > 0) {
+            $totalCogs += $balance;
+          }
+        }
+
+        if ($totalCogs > 0) {
+          $detail = new JournalEntryDetail();
+          $detail->journal_entry_id = $journal2->id;
+          $detail->chart_of_account_id = $shuAccount->id;
+          $detail->debit_amount = $totalCogs;
+          $detail->credit_amount = 0;
+          $detail->save();
+
+          // Credit COGS accounts
+          foreach ($cogsAccounts as $account) {
+            $balance = $account->debit - $account->credit;
+            if ($balance > 0) {
+              $detail = new JournalEntryDetail();
+              $detail->journal_entry_id = $journal2->id;
+              $detail->chart_of_account_id = $account->id;
+              $detail->debit_amount = 0;
+              $detail->credit_amount = $balance;
+              $detail->save();
+            }
+          }
+
+          $journals[] = $journal2->fresh();
+        } else {
+          $journal2->delete();
+        }
+      }
+
+      // Journal 3: Close Expenses to SHU
+      if ($expenseAccounts->count() > 0) {
+        $journal3 = new JournalEntry();
+        $journal3->cooperative_id = $cooperativeId;
+        $journal3->journal_date = $endDate;
+        $journal3->description = "Penutupan Akun Beban ke SHU";
+        $journal3->journal_type = 'closing';
+        $journal3->status = 'draft';
+        $journal3->save();
+
+        // Debit SHU first (will be calculated)
+        foreach ($expenseAccounts as $account) {
+          $balance = $account->debit - $account->credit;
+          if ($balance > 0) {
+            $totalExpense += $balance;
+          }
+        }
+
+        if ($totalExpense > 0) {
+          $detail = new JournalEntryDetail();
+          $detail->journal_entry_id = $journal3->id;
+          $detail->chart_of_account_id = $shuAccount->id;
+          $detail->debit_amount = $totalExpense;
+          $detail->credit_amount = 0;
+          $detail->save();
+
+          // Credit Expense accounts
+          foreach ($expenseAccounts as $account) {
+            $balance = $account->debit - $account->credit;
+            if ($balance > 0) {
+              $detail = new JournalEntryDetail();
+              $detail->journal_entry_id = $journal3->id;
+              $detail->chart_of_account_id = $account->id;
+              $detail->debit_amount = 0;
+              $detail->credit_amount = $balance;
+              $detail->save();
+            }
+          }
+
+          $journals[] = $journal3->fresh();
+        } else {
+          $journal3->delete();
+        }
+      }
+
+      $shuAmount = $totalRevenue - $totalCogs - $totalExpense;
+
+      return [
+        'journals' => $journals,
+        'shu_amount' => $shuAmount,
+        'total_revenue' => $totalRevenue,
+        'total_cogs' => $totalCogs,
+        'total_expense' => $totalExpense,
+      ];
     });
   }
 }

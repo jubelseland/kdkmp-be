@@ -188,4 +188,19 @@ class Product extends Model
                 ->orWhere('barcode', $code);
         });
     }
+
+    /**
+     * Get the full URLs for the product images.
+     */
+    public function getImageUrlsAttribute(): array
+    {
+        $imagePaths = $this->images;
+        if (is_null($imagePaths) || !is_array($imagePaths)) {
+            return [];
+        }
+
+        return array_map(function ($path) {
+            return \Illuminate\Support\Facades\Storage::disk('public')->url($path);
+        }, $imagePaths);
+    }
 }

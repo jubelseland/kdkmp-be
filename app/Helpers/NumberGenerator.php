@@ -5,6 +5,8 @@ namespace App\Helpers;
 use App\Models\PosTransaction;
 use App\Models\Inventory;
 use App\Models\Member;
+use App\Models\Order;
+use Illuminate\Support\Str;
 
 class NumberGenerator
 {
@@ -80,5 +82,37 @@ class NumberGenerator
     $sequencePart = str_pad((string)$sequence, 4, '0', STR_PAD_LEFT);
 
     return $prefix . $sequencePart; // 20250010001, 20250010002, etc.
+  }
+
+  public static function generateTrackingNumber(int $cooperativeId): string
+  {
+    $prefix = 'KDM'; // Koperasi Digital Marketplace
+    $date = now()->format('Ymd'); // YYYYMMDD format (e.g., 20251120)
+
+    // Ensure uniqueness with a safety loop
+    $attempts = 0;
+    $maxAttempts = 50; // Increased because random can have more collisions
+
+    do {
+      // Generate random alphanumeric suffix (4 characters, uppercase)
+      $suffix = strtoupper(Str::random(4));
+
+      // Combine: prefix + date + suffix
+      $candidate = $prefix . $date . $suffix;
+
+      // Check if this tracking number already exists (global check, not per cooperative)
+      $exists = Order::where('tracking_number', $candidate)
+        ->withTrashed()
+        ->exists();
+
+      if (!$exists) {
+        return $candidate;
+      }
+
+      $attempts++;
+    } while ($attempts < $maxAttempts);
+
+    // If we still have collisions after max attempts, throw exception
+    throw new \RuntimeException('Unable to generate unique tracking number after ' . $maxAttempts . ' attempts. Date: ' . $date);
   }
 }

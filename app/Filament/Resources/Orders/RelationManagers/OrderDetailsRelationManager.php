@@ -25,6 +25,8 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Database\Eloquent\Model;
+use Filament\Schemas\Components\Tabs\Tab;
+use App\Models\OrderDetail;
 
 class OrderDetailsRelationManager extends RelationManager
 {
@@ -33,6 +35,13 @@ class OrderDetailsRelationManager extends RelationManager
     public static function getTitle(Model $ownerRecord, string $pageClass): string
     {
         return "Detail Pesanan";
+    }
+
+    public static function gettabComponent(Model $ownerRecord, string $pageClass): Tab
+    {
+        return Tab::make('Detail Pesanan')
+            ->icon('heroicon-o-shopping-cart')
+            ->badge(OrderDetail::where('order_id', $ownerRecord->id)->count());
     }
 
     protected static bool $isLazy = false;

@@ -2,6 +2,7 @@
 
 namespace App\Observers;
 
+use App\Models\Courier;
 use App\Models\Order;
 use App\Services\CashLedgerService;
 
@@ -28,6 +29,22 @@ class OrderObserver
             $newStatus = $order->status;
             $oldStatus = $order->getOriginal('status');
 
+            // Increment courier total_deliveries when order is delivered
+            // Only for delivery orders that have a courier assigned
+            // We only increment when status becomes 'delivered' (not 'completed' to avoid double counting)
+            if (
+                $newStatus === 'delivered'
+                && $oldStatus !== 'delivered'
+                && $order->delivery_type === 'delivery'
+                && $order->courier_id
+            ) {
+
+                $courier = Courier::find($order->courier_id);
+                if ($courier) {
+                    $courier->increment('total_deliveries');
+                }
+            }
+
             // Post to cash ledger when order is completed
             if ($newStatus === 'completed' && $oldStatus !== 'completed') {
                 CashLedgerService::post('order', $order);
@@ -51,4 +68,3 @@ class OrderObserver
         }
     }
 }
-

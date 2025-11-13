@@ -112,6 +112,8 @@ API endpoints lengkap untuk marketplace cooperative yang menggabungkan fitur sem
 **Cart Management:**
 
 -   Get cart items (grouped by store)
+-   Filter cart by product type (grocery, pharmacy, general)
+-   Support multiple product types in one cart
 -   Add item to cart
 -   Update cart item quantity
 -   Remove item from cart

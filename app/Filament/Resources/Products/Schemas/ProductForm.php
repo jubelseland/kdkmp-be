@@ -139,9 +139,26 @@ class ProductForm
                                                     ->prefix('Rp')
                                                     ->mask(RawJs::make('$money($input)'))
                                                     ->stripCharacters(',')
-                                                    ->required()
                                                     ->step(0.01)
-                                                    ->helperText('Harga beli dari supplier'),
+                                                    ->disabled(function ($get, $record) {
+                                                        // Toko official: purchase_price disabled (hanya via inventory)
+                                                        $storeId = $get('store_id') ?? $record?->store_id;
+                                                        if ($storeId) {
+                                                            $store = Store::find($storeId);
+                                                            return $store?->is_official ?? false;
+                                                        }
+                                                        return false;
+                                                    })
+                                                    ->helperText(function ($get, $record) {
+                                                        $storeId = $get('store_id') ?? $record?->store_id;
+                                                        if ($storeId) {
+                                                            $store = Store::find($storeId);
+                                                            if ($store?->is_official) {
+                                                                return '🔒 Harga beli untuk toko official hanya bisa diinput melalui menu Inventory.';
+                                                            }
+                                                        }
+                                                        return 'Harga beli produk untuk toko reguler.';
+                                                    }),
 
                                                 TextInput::make('selling_price')
                                                     ->label('Harga Jual')

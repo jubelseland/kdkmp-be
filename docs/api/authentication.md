@@ -195,7 +195,14 @@ Registrasi pengguna baru dengan data lokasi cascading.
 
 **POST** `/api/auth/verify-member`
 
-Verifikasi data anggota dengan upload dokumen KTP dan selfie.
+Verifikasi data anggota dengan upload dokumen KTP dan selfie. Endpoint ini mendukung verifikasi pertama kali dan verifikasi ulang untuk anggota yang ditolak (status `inactive`).
+
+### Catatan Penting
+
+-   **Verifikasi Pertama Kali**: Untuk user yang belum pernah verifikasi, akan membuat data anggota baru dengan status `pending`.
+-   **Verifikasi Ulang**: Untuk anggota dengan status `inactive` (ditolak admin), dapat melakukan verifikasi ulang. Data anggota akan diupdate dan status direset ke `pending`.
+-   **Tidak Bisa Verifikasi Ulang**: Anggota dengan status `pending` atau `active` tidak dapat melakukan verifikasi ulang.
+-   **Member Number**: `member_number` akan `null` saat verifikasi dan akan di-generate otomatis saat admin approve.
 
 ### Headers
 
@@ -224,7 +231,7 @@ Content-Type: multipart/form-data
 | `ktp_photo`               | file    | ✅       | Foto KTP (max 5MB)          |
 | `selfie_photo`            | file    | ✅       | Foto selfie (max 5MB)       |
 
-### Response (Berhasil - 201)
+### Response (Berhasil - Verifikasi Pertama Kali - 201)
 
 ```json
 {
@@ -233,7 +240,7 @@ Content-Type: multipart/form-data
     "data": {
         "member": {
             "id": 1,
-            "member_number": "KOPKSB-0001",
+            "member_number": null,
             "nik": "1234567890123456",
             "full_name": "John Doe",
             "membership_status": "pending",
@@ -243,17 +250,81 @@ Content-Type: multipart/form-data
             {
                 "id": 1,
                 "document_type": "ktp",
-                "file_path": "member-documents/1/ktp_1234567890.jpg"
+                "file_path": "members/documents/ktp_1234567890.jpg"
             },
             {
                 "id": 2,
-                "document_type": "selfie",
-                "file_path": "member-documents/1/selfie_1234567890.jpg"
+                "document_type": "selfie_photo",
+                "file_path": "members/documents/selfie_1234567890.jpg"
             }
         ]
     }
 }
 ```
+
+### Response (Berhasil - Verifikasi Ulang - 201)
+
+```json
+{
+    "success": true,
+    "message": "Verifikasi ulang anggota berhasil. Data sedang menunggu persetujuan admin.",
+    "data": {
+        "member": {
+            "id": 1,
+            "member_number": null,
+            "nik": "1234567890123456",
+            "full_name": "John Doe",
+            "membership_status": "pending",
+            "join_date": "2024-01-01T00:00:00.000000Z",
+            "resign_date": null
+        },
+        "documents": [
+            {
+                "id": 3,
+                "document_type": "ktp",
+                "file_path": "members/documents/ktp_1234567890.jpg"
+            },
+            {
+                "id": 4,
+                "document_type": "selfie_photo",
+                "file_path": "members/documents/selfie_1234567890.jpg"
+            }
+        ]
+    }
+}
+```
+
+### Response (Error - Sudah Pending/Active - 400)
+
+```json
+{
+    "success": false,
+    "message": "Verifikasi anggota Anda sedang dalam proses review oleh admin."
+}
+```
+
+atau
+
+```json
+{
+    "success": false,
+    "message": "Anda sudah menjadi anggota aktif."
+}
+```
+
+### Response (Error - Validasi NIK - 422)
+
+```json
+{
+    "success": false,
+    "message": "Validasi gagal",
+    "errors": {
+        "nik": ["NIK sudah terdaftar."]
+    }
+}
+```
+
+**Catatan**: NIK validation akan mengabaikan NIK anggota yang sama saat re-verification, sehingga anggota yang ditolak dapat menggunakan NIK yang sama saat verifikasi ulang.
 
 ---
 
@@ -290,7 +361,7 @@ Authorization: Bearer {access_token}
         "membership_status": "pending",
         "member": {
             "id": 1,
-            "member_number": "KOPKSB-0001",
+            "member_number": null,
             "full_name": "John Doe",
             "membership_status": "pending",
             "join_date": "2024-01-01T00:00:00.000000Z",
@@ -298,13 +369,15 @@ Authorization: Bearer {access_token}
                 {
                     "id": 1,
                     "document_type": "ktp",
-                    "file_path": "member-documents/1/ktp_1234567890.jpg"
+                    "file_path": "members/documents/ktp_1234567890.jpg"
                 }
             ]
         }
     }
 }
 ```
+
+**Catatan**: `member_number` akan `null` jika status masih `pending` dan akan terisi otomatis setelah admin approve.
 
 ---
 
@@ -369,11 +442,17 @@ Mendapatkan detail lokasi koperasi.
 ## 🎯 Status Member yang Tersedia
 
 1. **`not_verified`** - Belum melakukan verifikasi
-2. **`pending`** - Menunggu approval admin (default setelah verifikasi)
-3. **`active`** - Disetujui admin, anggota aktif
-4. **`inactive`** - Nonaktif
+2. **`pending`** - Menunggu approval admin (default setelah verifikasi atau verifikasi ulang)
+3. **`active`** - Disetujui admin, anggota aktif (memiliki `member_number`)
+4. **`inactive`** - Nonaktif atau ditolak admin (dapat melakukan verifikasi ulang)
 5. **`suspended`** - Ditangguhkan
 6. **`resigned`** - Keluar dari koperasi
+
+### Catatan Status
+
+-   **Verifikasi Ulang**: Anggota dengan status `inactive` dapat melakukan verifikasi ulang melalui endpoint `/api/auth/verify-member`. Data akan diupdate dan status direset ke `pending`.
+-   **Member Number**: Hanya di-generate saat admin approve (status menjadi `active`). Saat verifikasi, `member_number` akan `null`.
+-   **Tidak Bisa Verifikasi Ulang**: Anggota dengan status `pending` atau `active` tidak dapat melakukan verifikasi ulang.
 
 ---
 

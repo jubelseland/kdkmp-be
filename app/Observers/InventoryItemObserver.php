@@ -116,15 +116,24 @@ class InventoryItemObserver
         }
 
         $product = $inventoryItem->product;
+        $inventory = $inventoryItem->inventory;
 
-        DB::transaction(function () use ($product, $delta) {
+        DB::transaction(function () use ($product, $delta, $inventory, $inventoryItem) {
             $product->refresh();
             $currentStock = (int) ($product->stock_quantity ?? 0);
             $newStock = max(0, $currentStock + $delta);
 
-            $product->forceFill([
+            $updateData = [
                 'stock_quantity' => $newStock,
-            ])->save();
+            ];
+
+            // Update purchase_price dengan harga terakhir saat stock masuk (type 'in')
+            // Ini akan menjadi referensi untuk transaksi inventory berikutnya
+            if ($inventory && $inventory->type === 'in' && $inventoryItem->cost_price > 0) {
+                $updateData['purchase_price'] = $inventoryItem->cost_price;
+            }
+
+            $product->forceFill($updateData)->save();
         });
     }
 }

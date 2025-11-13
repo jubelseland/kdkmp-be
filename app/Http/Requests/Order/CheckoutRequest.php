@@ -22,6 +22,7 @@ class CheckoutRequest extends FormRequest
   public function rules(): array
   {
     return [
+      'type' => ['nullable', 'string', 'in:grocery,pharmacy,general'], // Filter cart by product type
       'delivery_type' => ['required', 'in:pickup,delivery'],
       'delivery_address_id' => ['required_if:delivery_type,delivery', 'nullable', 'exists:member_addresses,id'],
       'payment_method_id' => ['required', 'exists:payment_methods,id'],
@@ -64,4 +65,3 @@ class CheckoutRequest extends FormRequest
     ];
   }
 }
-

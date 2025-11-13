@@ -1,0 +1,131 @@
+<?php
+
+namespace App\Filament\Resources\Couriers\Schemas;
+
+use App\Models\User;
+use Filament\Forms\Components\FileUpload;
+use Filament\Schemas\Components\Section;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Schema;
+use Filament\Forms\Get;
+
+class CourierForm
+{
+    public static function configure(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Section::make('Informasi Kurir')
+                    ->columns(2)
+                    ->icon('heroicon-o-user')
+                    ->schema([
+                        TextInput::make('name')
+                            ->label('Nama Kurir')
+                            ->placeholder('Nama Kurir')
+                            ->required()
+                            ->maxLength(100),
+                        TextInput::make('nik')
+                            ->label('NIK')
+                            ->placeholder('3201234567890123')
+                            ->required()
+                            ->maxLength(20)
+                            ->unique(ignoreRecord: true),
+                        TextInput::make('phone')
+                            ->label('Nomor Telepon')
+                            ->placeholder('081234567890')
+                            ->required()
+                            ->maxLength(20),
+                        Select::make('vehicle_type')
+                            ->label('Jenis Kendaraan')
+                            ->placeholder('Pilih Jenis Kendaraan')
+                            ->required()
+                            ->options([
+                                'motorcycle' => 'Motor',
+                                'bicycle' => 'Sepeda',
+                                'car' => 'Mobil',
+                            ])
+                            ->native(false),
+                        TextInput::make('vehicle_number')
+                            ->label('Nomor Kendaraan')
+                            ->placeholder('Contoh: B 1234 ABC')
+                            ->maxLength(20),
+                        TextInput::make('vehicle_brand')
+                            ->label('Merk Kendaraan')
+                            ->placeholder('Contoh: Honda, Yamaha, Toyota')
+                            ->maxLength(100),
+                        TextInput::make('vehicle_year')
+                            ->label('Tahun Pembuatan')
+                            ->placeholder('Contoh: 2020')
+                            ->numeric()
+                            ->minValue(1900)
+                            ->maxValue(now()->year)
+                            ->helperText('Tahun pembuatan kendaraan'),
+                    ]),
+
+                Section::make('Akun Login Kurir')
+                    ->description(fn($context, $record) => $context === 'edit' && $record?->user_id
+                        ? 'Akun kurir sudah terhubung. Data akun tidak dapat diubah dari sini.'
+                        : 'Kosongkan jika tidak ingin membuat akun login untuk kurir. Akun ini digunakan untuk akses aplikasi mobile kurir.')
+                    ->columns(2)
+                    ->icon('heroicon-o-key')
+                    ->schema([
+                        TextInput::make('user.name')
+                            ->label('Nama Pengguna')
+                            ->placeholder('Contoh: Budi Santoso')
+                            ->maxLength(255)
+                            ->required(fn($get) => !empty($get('user.email')) || !empty($get('user.password')))
+                            ->readOnly(fn($context, $record) => $context === 'edit' && $record?->user_id),
+                        TextInput::make('user.email')
+                            ->label('Email')
+                            ->placeholder('Contoh: budi.santoso@example.com')
+                            ->email()
+                            ->maxLength(255)
+                            ->required(fn($get) => !empty($get('user.name')) || !empty($get('user.password')))
+                            ->readOnly(fn($context, $record) => $context === 'edit' && $record?->user_id)
+                            ->rules(fn($context, $record) => [
+                                'nullable',
+                                'email',
+                                \Illuminate\Validation\Rule::unique('users', 'email')
+                                    ->whereNull('deleted_at')
+                                    ->ignore($context === 'edit' && $record?->user?->id ? $record->user->id : null),
+                            ]),
+                        TextInput::make('user.password')
+                            ->label('Kata Sandi')
+                            ->password()
+                            ->revealable()
+                            ->maxLength(255)
+                            ->minLength(8)
+                            ->hiddenOn('edit')
+                            ->autocomplete('new-password')
+                            ->required(fn($get) => !empty($get('user.name')) || !empty($get('user.email')))
+                            ->dehydrated(fn($state) => filled($state))
+                            ->helperText('Minimal 8 karakter.'),
+                    ]),
+
+                Section::make('Dokumen Mitra Kurir')
+                    ->columns(2)
+                    ->icon('heroicon-o-clipboard-document')
+                    ->schema([
+                        FileUpload::make('photo')
+                            ->label('Foto Kurir')
+                            ->image()
+                            ->directory('couriers/photos')
+                            ->imageEditor()
+                            ->disk('public')
+                            ->maxSize(2048)
+                            ->required()
+                            ->imagePreviewHeight('150')
+                            ->helperText('Unggah foto profil kurir (maksimal 2MB).'),
+                        FileUpload::make('ktp')
+                            ->label('Foto KTP')
+                            ->directory('couriers/ktp')
+                            ->disk('public')
+                            ->maxSize(4096)
+                            ->required()
+                            ->helperText('Simpan berkas KTP sebagai bukti identitas.'),
+                    ]),
+            ])->columns(1);
+    }
+}

@@ -853,12 +853,20 @@ const categoriesWithChildren = await fetch(
 
 **GET** `/api/cart`
 
-Mendapatkan semua item dalam keranjang, dikelompokkan berdasarkan toko.
+Mendapatkan semua item dalam keranjang, dikelompokkan berdasarkan toko. Satu cart dapat menampung produk sembako (grocery) dan apotek (pharmacy) sekaligus. Anda dapat memfilter berdasarkan tipe produk untuk memisahkan cart sembako dan apotek di frontend.
+
+#### Query Parameters
+
+| Parameter | Type         | Required | Description                                              |
+| --------- | ------------ | -------- | -------------------------------------------------------- |
+| `type`    | string/array | No       | Filter by product type: `grocery`, `pharmacy`, `general` |
 
 #### Example Request
 
 ```
 GET /api/cart
+GET /api/cart?type=grocery   # Hanya cart sembako
+GET /api/cart?type=pharmacy  # Hanya cart apotek
 ```
 
 #### Response
@@ -888,6 +896,7 @@ GET /api/cart
                             "selling_price": 75000,
                             "unit": "pack",
                             "stock_quantity": 50,
+                            "type": "grocery",
                             "images": [
                                 "http://localhost:8000/storage/products/beras-1.jpg"
                             ],
@@ -922,6 +931,7 @@ GET /api/cart
                             "selling_price": 15000,
                             "unit": "strip",
                             "stock_quantity": 100,
+                            "type": "pharmacy",
                             "images": [
                                 "http://localhost:8000/storage/products/paracetamol-1.jpg"
                             ],
@@ -1177,32 +1187,43 @@ DELETE /api/cart/1
 ### Cart APIs
 
 1. **Unified Cart**: Cart supports multiple stores in one cart, grouped by store in the response.
-2. **Auto Merge**: Adding the same product again will increase the quantity instead of creating duplicate items.
-3. **Stock Validation**: Cart validates stock availability when adding or updating items.
-4. **Availability Check**: Cart items include `is_available` flag to indicate if product is still active and in stock.
-5. **Max Quantity**: Cart items include `max_quantity` which reflects current stock availability.
-6. **Soft Delete**: Removed items use soft delete, allowing restoration if the same product is added again.
+2. **Multi-Type Products**: One cart can hold both grocery (sembako) and pharmacy (apotek) products simultaneously. Use the `type` query parameter to filter by product type if needed.
+3. **Type Filtering**: Filter cart items by product type using `?type=grocery` or `?type=pharmacy` query parameter. This is useful for separating grocery and pharmacy carts in the frontend.
+4. **Product Type Field**: Each product in cart response includes a `type` field (`grocery`, `pharmacy`, or `general`) for easy frontend filtering.
+5. **Auto Merge**: Adding the same product again will increase the quantity instead of creating duplicate items.
+6. **Stock Validation**: Cart validates stock availability when adding or updating items.
+7. **Availability Check**: Cart items include `is_available` flag to indicate if product is still active and in stock.
+8. **Max Quantity**: Cart items include `max_quantity` which reflects current stock availability.
+9. **Soft Delete**: Removed items use soft delete, allowing restoration if the same product is added again.
 
 ### Checkout APIs
 
-1. **Cart to Order**: Checkout mengkonversi semua item dalam keranjang menjadi pesanan.
-2. **Stock Management**: Stok produk otomatis dikurangi saat checkout berhasil.
-3. **Cart Clearing**: Keranjang otomatis dikosongkan setelah checkout berhasil.
-4. **Prescription Validation**: Untuk produk farmasi yang memerlukan resep, file resep wajib diupload.
-5. **Transfer Proof**: File bukti transfer dapat diupload langsung saat checkout (opsional).
-6. **Delivery Address**: Alamat pengiriman wajib jika `delivery_type` = `delivery`.
-7. **Pickup Orders**: Untuk `delivery_type` = `pickup`, tidak perlu alamat pengiriman.
-8. **Order Number**: Nomor pesanan otomatis dibuat dengan format `ORD-YYYYMMDD-XXXX`.
-9. **Multiple Stores**: Satu pesanan dapat berisi produk dari multiple stores, dikelompokkan dalam response.
-10. **Transaction Safety**: Semua operasi dilakukan dalam database transaction untuk memastikan konsistensi data.
-11. **Fee Calculation**: Total amount = subtotal + delivery_fee + admin_fee - discount.
+1. **Cart to Order**: Checkout mengkonversi item dalam keranjang menjadi pesanan.
+2. **Type Filtering**: Gunakan parameter `type` untuk checkout hanya produk sembako (`grocery`) atau apotek (`pharmacy`). Memungkinkan checkout terpisah untuk cart sembako dan apotek.
+3. **Selective Cart Clearing**: Hanya cart items yang di-checkout yang akan dihapus. Cart items dengan type berbeda tetap tersimpan di keranjang.
+4. **Stock Management**: Stok produk otomatis dikurangi saat checkout berhasil.
+5. **Prescription Validation**: Untuk produk farmasi yang memerlukan resep, file resep wajib diupload.
+6. **Transfer Proof**: File bukti transfer dapat diupload langsung saat checkout (opsional).
+7. **Delivery Address**: Alamat pengiriman wajib jika `delivery_type` = `delivery`.
+8. **Pickup Orders**: Untuk `delivery_type` = `pickup`, tidak perlu alamat pengiriman.
+9. **Order Number**: Nomor pesanan otomatis dibuat dengan format `ORD-YYYYMMDD-XXXX`.
+10. **Multiple Stores**: Satu pesanan dapat berisi produk dari multiple stores, dikelompokkan dalam response.
+11. **Transaction Safety**: Semua operasi dilakukan dalam database transaction untuk memastikan konsistensi data.
+12. **Fee Calculation**: Total amount = subtotal + delivery_fee + admin_fee - discount.
 
 ### Order Management APIs
 
-1. **Order List**: Mendukung filter status, delivery type, date range, dan pencarian nomor pesanan.
-2. **Order Detail**: Menampilkan detail lengkap pesanan termasuk semua item, dikelompokkan per store.
-3. **Cancel Order**: Hanya dapat dilakukan untuk pesanan dengan status `pending` atau `confirmed`. Stok otomatis dikembalikan.
-4. **Confirm Delivery**: Member dapat mengkonfirmasi pesanan diterima hanya saat status `on_delivery`.
+1. **Order List**: Mendukung filter status, delivery type, product type, date range, dan pencarian nomor pesanan.
+2. **Product Type Filtering**: Filter orders berdasarkan product type (`grocery`, `pharmacy`, `general`) untuk memisahkan order sembako dan apotek.
+3. **Product Types Field**: Setiap order di list response menyertakan field `product_types` (array) yang berisi unique product types dalam order tersebut.
+4. **Order Detail**: Menampilkan detail lengkap pesanan termasuk semua item, dikelompokkan per store.
+5. **Tracking Information**: Order detail menyertakan informasi tracking lengkap:
+    - `tracking_number`: Nomor resi pengiriman
+    - `courier`: Informasi kurir (nama, telepon)
+    - `latest_tracking`: Status tracking terbaru (status, notes, lokasi, foto)
+    - `tracking_history`: History lengkap semua status tracking dari awal sampai terbaru
+6. **Cancel Order**: Hanya dapat dilakukan untuk pesanan dengan status `pending` atau `confirmed`. Stok otomatis dikembalikan.
+7. **Confirm Delivery**: Member dapat mengkonfirmasi pesanan diterima hanya saat status `on_delivery`.
 
 ---
 
@@ -1214,10 +1235,17 @@ DELETE /api/cart/1
 
 Membuat pesanan dari item-item dalam keranjang. Setelah checkout berhasil, keranjang akan dikosongkan dan stok produk akan dikurangi.
 
+**Catatan Penting:**
+
+-   **Filter by Type**: Gunakan parameter `type` untuk checkout hanya produk sembako (`grocery`) atau apotek (`pharmacy`). Ini memungkinkan checkout terpisah untuk cart sembako dan apotek.
+-   **Tanpa Filter Type**: Jika tidak menyertakan parameter `type`, semua item dalam cart akan di-checkout (backward compatibility).
+-   **Cart Clearing**: Hanya cart items yang di-checkout yang akan dihapus dari keranjang. Cart items dengan type berbeda tetap tersimpan.
+
 #### Request Body
 
 | Parameter             | Type    | Required | Description                                                                                         |
 | --------------------- | ------- | -------- | --------------------------------------------------------------------------------------------------- |
+| `type`                | string  | No       | Filter cart by product type: `grocery`, `pharmacy`, `general` (untuk checkout terpisah)             |
 | `delivery_type`       | string  | Yes      | Tipe pengiriman: `pickup` atau `delivery`                                                           |
 | `delivery_address_id` | integer | Yes\*    | ID alamat pengiriman (wajib jika `delivery_type` = `delivery`)                                      |
 | `payment_method_id`   | integer | Yes      | ID metode pembayaran                                                                                |
@@ -1228,13 +1256,44 @@ Membuat pesanan dari item-item dalam keranjang. Setelah checkout berhasil, keran
 | `admin_fee`           | decimal | No       | Biaya admin (default: 0)                                                                            |
 | `discount`            | decimal | No       | Diskon (default: 0)                                                                                 |
 
-#### Example Request
+#### Example Request (Checkout Semua Cart)
 
 ```json
 {
     "delivery_type": "delivery",
     "delivery_address_id": 1,
     "payment_method_id": 1,
+    "order_notes": "Tolong diantar pagi hari",
+    "delivery_fee": 0,
+    "admin_fee": 0,
+    "discount": 0
+}
+```
+
+#### Example Request (Checkout Hanya Cart Sembako)
+
+```json
+{
+    "type": "grocery",
+    "delivery_type": "delivery",
+    "delivery_address_id": 1,
+    "payment_method_id": 1,
+    "order_notes": "Tolong diantar pagi hari",
+    "delivery_fee": 0,
+    "admin_fee": 0,
+    "discount": 0
+}
+```
+
+#### Example Request (Checkout Hanya Cart Apotek)
+
+```json
+{
+    "type": "pharmacy",
+    "delivery_type": "delivery",
+    "delivery_address_id": 1,
+    "payment_method_id": 1,
+    "prescription_file": "[file]",
     "order_notes": "Tolong diantar pagi hari",
     "delivery_fee": 0,
     "admin_fee": 0,
@@ -1378,6 +1437,15 @@ order_notes: Tolong diantar pagi hari
 }
 ```
 
+atau (jika menggunakan filter type):
+
+```json
+{
+    "success": false,
+    "message": "Keranjang grocery kosong. Tidak dapat melakukan checkout"
+}
+```
+
 ```json
 {
     "success": false,
@@ -1429,6 +1497,7 @@ Mendapatkan daftar pesanan untuk anggota yang sedang login dengan berbagai filte
 | `per_page`      | int    | No       | Jumlah item per halaman (default: 15)                                                                                  |
 | `status`        | string | No       | Filter status (pending, confirmed, processed, on_delivery, delivered, completed, cancelled). Bisa multiple dengan koma |
 | `delivery_type` | string | No       | Filter tipe pengiriman (`pickup` atau `delivery`)                                                                      |
+| `type`          | string | No       | Filter berdasarkan product type (`grocery`, `pharmacy`, `general`) untuk memisahkan order sembako dan apotek           |
 | `start_date`    | string | No       | Filter tanggal mulai (format: YYYY-MM-DD)                                                                              |
 | `end_date`      | string | No       | Filter tanggal akhir (format: YYYY-MM-DD)                                                                              |
 | `search`        | string | No       | Pencarian berdasarkan nomor pesanan                                                                                    |
@@ -1437,6 +1506,8 @@ Mendapatkan daftar pesanan untuk anggota yang sedang login dengan berbagai filte
 
 ```
 GET /api/orders?status=pending,confirmed&delivery_type=delivery&per_page=10
+GET /api/orders?type=grocery   # Hanya order sembako
+GET /api/orders?type=pharmacy  # Hanya order apotek
 ```
 
 #### Response
@@ -1453,6 +1524,21 @@ GET /api/orders?status=pending,confirmed&delivery_type=delivery&per_page=10
                 "status": "pending",
                 "delivery_type": "delivery",
                 "total_amount": 205000,
+                "product_types": ["grocery"],
+                "tracking_number": "RESI123456789",
+                "courier": {
+                    "id": 1,
+                    "name": "John Courier",
+                    "phone": "081234567890"
+                },
+                "latest_tracking": {
+                    "status": "on_the_way",
+                    "notes": "Sedang dalam perjalanan",
+                    "latitude": -6.2088,
+                    "longitude": 106.8456,
+                    "photo": "http://localhost:8000/storage/delivery-tracking/photo.jpg",
+                    "updated_at": "2025-01-27 14:30:00"
+                },
                 "delivery_address": {
                     "id": 1,
                     "label": "Rumah",
@@ -1509,6 +1595,69 @@ GET /api/orders/1
         "delivery_fee": 0,
         "admin_fee": 0,
         "total_amount": 195000,
+        "tracking_number": "RESI123456789",
+        "courier": {
+            "id": 1,
+            "name": "John Courier",
+            "phone": "081234567890"
+        },
+        "courier_assigned_at": "2025-01-27 10:00:00",
+        "courier_notes": "Kurir akan mengambil paket pagi hari",
+        "latest_tracking": {
+            "status": "on_the_way",
+            "notes": "Sedang dalam perjalanan",
+            "latitude": -6.2088,
+            "longitude": 106.8456,
+            "photo": "http://localhost:8000/storage/delivery-tracking/photo.jpg",
+            "updated_at": "2025-01-27 14:30:00"
+        },
+        "tracking_history": [
+            {
+                "id": 1,
+                "status": "assigned",
+                "notes": "Kurir telah ditugaskan",
+                "latitude": null,
+                "longitude": null,
+                "photo": null,
+                "courier": {
+                    "id": 1,
+                    "name": "John Courier",
+                    "phone": "081234567890"
+                },
+                "created_at": "2025-01-27 10:00:00",
+                "updated_at": "2025-01-27 10:00:00"
+            },
+            {
+                "id": 2,
+                "status": "picked_up",
+                "notes": "Paket telah diambil",
+                "latitude": -6.2088,
+                "longitude": 106.8456,
+                "photo": "http://localhost:8000/storage/delivery-tracking/pickup.jpg",
+                "courier": {
+                    "id": 1,
+                    "name": "John Courier",
+                    "phone": "081234567890"
+                },
+                "created_at": "2025-01-27 11:00:00",
+                "updated_at": "2025-01-27 11:00:00"
+            },
+            {
+                "id": 3,
+                "status": "on_the_way",
+                "notes": "Sedang dalam perjalanan",
+                "latitude": -6.2088,
+                "longitude": 106.8456,
+                "photo": null,
+                "courier": {
+                    "id": 1,
+                    "name": "John Courier",
+                    "phone": "081234567890"
+                },
+                "created_at": "2025-01-27 14:30:00",
+                "updated_at": "2025-01-27 14:30:00"
+            }
+        ],
         "delivery_address": {
             "id": 1,
             "label": "Rumah",
@@ -1546,6 +1695,7 @@ GET /api/orders/1
                             "id": 1,
                             "name": "Beras Premium 5kg",
                             "sku": "BER001",
+                            "type": "grocery",
                             "images": [
                                 "http://localhost:8000/storage/products/beras-1.jpg"
                             ]

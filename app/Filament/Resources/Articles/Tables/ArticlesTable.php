@@ -24,6 +24,7 @@ class ArticlesTable
             ->columns([
                 ImageColumn::make('featured_image')
                     ->label('Gambar')
+                    ->disk('public')
                     ->circular()
                     ->defaultImageUrl(url('/assets/images/placeholder.png'))
                     ->size(60),

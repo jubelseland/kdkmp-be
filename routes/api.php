@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\Article\ArticleController;
 use App\Http\Controllers\Api\Auth\AuthController;
 use App\Http\Controllers\Api\Loan\LoanController;
 use App\Http\Controllers\Api\Loan\LoanPaymentController;
@@ -151,6 +152,12 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
             Route::put('/{id}/cancel', 'cancel');
             Route::put('/{id}/confirm-delivery', 'confirmDelivery');
             Route::middleware('throttle:checkout')->post('/checkout', 'checkout');
+        });
+
+        // Articles & News
+        Route::controller(ArticleController::class)->prefix('articles')->group(function () {
+            Route::get('/', 'index');
+            Route::get('/{slug}', 'show');
         });
     });
 });

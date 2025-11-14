@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\Loan\LoanController;
 use App\Http\Controllers\Api\Loan\LoanPaymentController;
 use App\Http\Controllers\Api\Loan\LoanScheduleController;
 use App\Http\Controllers\Api\Loan\LoanTypeController;
+use App\Http\Controllers\Api\Member\MemberAddressController;
 use App\Http\Controllers\Api\Member\MemberBankAccountController;
 use App\Http\Controllers\Api\Member\NotificationController;
 use App\Http\Controllers\Api\Member\PaymentMethodController;
@@ -103,6 +104,18 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
                 Route::get('/{id}', 'show');
                 Route::put('/{id}/cancel', 'cancel');
                 Route::middleware('throttle:transactions')->post('/', 'store');
+            });
+        });
+
+        // Member Addresses
+        Route::prefix('member-addresses')->group(function () {
+            Route::controller(MemberAddressController::class)->group(function () {
+                Route::get('/', 'index');
+                Route::get('/{id}', 'show');
+                Route::post('/', 'store');
+                Route::put('/{id}', 'update');
+                Route::delete('/{id}', 'destroy');
+                Route::post('/{id}/set-primary', 'setPrimary');
             });
         });
 

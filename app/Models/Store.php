@@ -26,6 +26,8 @@ class Store extends Model
         'is_active',
         'is_official',
         'display_order',
+        'latitude',
+        'longitude',
     ];
 
     protected $casts = [
@@ -33,6 +35,8 @@ class Store extends Model
         'is_active' => 'boolean',
         'is_official' => 'boolean',
         'display_order' => 'integer',
+        'latitude' => 'decimal:8',
+        'longitude' => 'decimal:8',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',

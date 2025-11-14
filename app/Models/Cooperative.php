@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 class Cooperative extends Model implements HasAvatar
@@ -100,6 +101,14 @@ class Cooperative extends Model implements HasAvatar
     public function journalEntries(): HasMany
     {
         return $this->hasMany(JournalEntry::class);
+    }
+
+    /**
+     * Get the delivery setting for the cooperative.
+     */
+    public function deliverySetting(): HasOne
+    {
+        return $this->hasOne(DeliverySetting::class);
     }
 
     /**

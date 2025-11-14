@@ -1,0 +1,88 @@
+<?php
+
+namespace App\Filament\Resources\DeliverySettings\Schemas;
+
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+
+class DeliverySettingForm
+{
+    public static function configure(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Section::make('Pengaturan Tarif Ongkir')
+                    ->description('Atur tarif pengiriman berdasarkan jarak dan berat produk')
+                    ->icon('heroicon-o-cog-6-tooth')
+                    ->schema([
+                        Section::make('Tarif Berdasarkan Jarak')
+                            ->description('Pengaturan tarif berdasarkan jarak dari toko ke alamat pengiriman')
+                            ->schema([
+                                TextInput::make('price_per_km')
+                                    ->label('Harga per Kilometer')
+                                    ->prefix('Rp')
+                                    ->suffix('per km')
+                                    ->numeric()
+                                    ->default(0)
+                                    ->required()
+                                    ->minValue(0)
+                                    ->step(100)
+                                    ->helperText('Tarif yang dikenakan per kilometer jarak pengiriman')
+                                    ->columnSpan(1),
+
+                                TextInput::make('minimum_distance_km')
+                                    ->label('Jarak Minimal')
+                                    ->suffix('km')
+                                    ->numeric()
+                                    ->default(0)
+                                    ->required()
+                                    ->minValue(0)
+                                    ->step(0.1)
+                                    ->helperText('Jarak minimal untuk menerapkan biaya minimal (contoh: 4 km)')
+                                    ->columnSpan(1),
+
+                                TextInput::make('minimum_fee')
+                                    ->label('Biaya Minimal')
+                                    ->prefix('Rp')
+                                    ->numeric()
+                                    ->default(0)
+                                    ->required()
+                                    ->minValue(0)
+                                    ->step(100)
+                                    ->helperText('Biaya minimal yang dikenakan jika jarak < jarak minimal (contoh: Rp 2.000)')
+                                    ->columnSpan(1),
+                            ])
+                            ->columns(3),
+
+                        Section::make('Charge Tambahan Berat')
+                            ->description('Pengaturan charge tambahan jika berat produk melebihi threshold')
+                            ->schema([
+                                TextInput::make('weight_threshold_kg')
+                                    ->label('Threshold Berat')
+                                    ->suffix('kg')
+                                    ->numeric()
+                                    ->default(0)
+                                    ->required()
+                                    ->minValue(0)
+                                    ->step(0.1)
+                                    ->helperText('Berat minimal untuk dikenakan charge tambahan (contoh: 5 kg)')
+                                    ->columnSpan(1),
+
+                                TextInput::make('additional_fee')
+                                    ->label('Charge Tambahan')
+                                    ->prefix('Rp')
+                                    ->numeric()
+                                    ->default(0)
+                                    ->required()
+                                    ->minValue(0)
+                                    ->step(100)
+                                    ->helperText('Charge tambahan jika berat produk > threshold (contoh: Rp 5.000)')
+                                    ->columnSpan(1),
+                            ])
+                            ->columns(2),
+                    ])
+            ])->columns(1);
+    }
+}

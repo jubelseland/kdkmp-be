@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Stores\Schemas;
 
+use Dotswan\MapPicker\Fields\Map;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -107,6 +108,55 @@ class StoreForm
                                             ->columnSpanFull()
                                             ->placeholder('Jl. Merdeka No. 123, RT/RW 01/01, Kelurahan, Kecamatan, Kabupaten/Kota')
                                             ->required(),
+
+                                        Map::make('location')
+                                            ->label('Lokasi Toko (Pilih di Peta)')
+                                            ->columnSpanFull()
+                                            ->defaultLocation(latitude: -6.2088, longitude: 106.8456) // Jakarta default
+                                            ->afterStateUpdated(function ($state, callable $set) {
+                                                $set('latitude', $state['lat']);
+                                                $set('longitude', $state['lng']);
+                                            })
+                                            ->afterStateHydrated(function ($state, $record, callable $set) {
+                                                if ($record && $record->latitude && $record->longitude) {
+                                                    $set('location', [
+                                                        'lat' => (float) $record->latitude,
+                                                        'lng' => (float) $record->longitude,
+                                                    ]);
+                                                }
+                                            })
+                                            ->liveLocation()
+                                            ->showMarker()
+                                            ->markerColor('#3b82f6')
+                                            ->showFullscreenControl()
+                                            ->showZoomControl()
+                                            ->draggable()
+                                            ->tilesUrl('https://tile.openstreetmap.org/{z}/{x}/{y}.png')
+                                            ->zoom(15)
+                                            ->detectRetina()
+                                            ->showMyLocationButton()
+                                            ->extraStyles([
+                                                'min-height: 50vh',
+                                                'border-radius: 10px'
+                                            ])
+                                            ->helperText('Klik atau drag marker untuk menentukan lokasi toko. Koordinat akan otomatis tersimpan.'),
+
+                                        Grid::make(2)
+                                            ->schema([
+                                                TextInput::make('latitude')
+                                                    ->label('Latitude')
+                                                    ->numeric()
+                                                    ->disabled()
+                                                    ->dehydrated()
+                                                    ->helperText('Otomatis terisi dari peta'),
+
+                                                TextInput::make('longitude')
+                                                    ->label('Longitude')
+                                                    ->numeric()
+                                                    ->disabled()
+                                                    ->dehydrated()
+                                                    ->helperText('Otomatis terisi dari peta'),
+                                            ]),
 
                                         FileUpload::make('logo')
                                             ->label('Logo Toko')

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\Article\ArticleController;
 use App\Http\Controllers\Api\Auth\AuthController;
+use App\Http\Controllers\Api\GeocodingController;
 use App\Http\Controllers\Api\Loan\LoanController;
 use App\Http\Controllers\Api\Loan\LoanPaymentController;
 use App\Http\Controllers\Api\Loan\LoanScheduleController;
@@ -179,6 +180,13 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         Route::controller(ReportController::class)->prefix('reports')->group(function () {
             Route::get('/summary', 'summary');
             Route::get('/download-ad-art', 'downloadAdArt');
+        });
+
+        // Geocoding
+        Route::controller(GeocodingController::class)->prefix('geocoding')->group(function () {
+            Route::post('/geocode', 'geocode');
+            Route::post('/reverse-geocode', 'reverseGeocode');
+            Route::post('/validate-coordinates', 'validateCoordinates');
         });
     });
 });

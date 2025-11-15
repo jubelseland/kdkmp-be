@@ -24,6 +24,7 @@ class Cooperative extends Model implements HasAvatar
         'email',
         'established_date',
         'logo',
+        'ad_art_file',
         'status',
     ];
 

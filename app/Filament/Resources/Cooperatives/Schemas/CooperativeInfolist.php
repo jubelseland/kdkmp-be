@@ -49,6 +49,22 @@ class CooperativeInfolist
                     ])
                     ->collapsible(),
 
+                Section::make('Dokumen AD/ART')
+                    ->description('Anggaran Dasar dan Anggaran Rumah Tangga')
+                    ->icon('heroicon-o-document-text')
+                    ->schema([
+                        TextEntry::make('ad_art_file')
+                            ->label('File AD/ART')
+                            ->formatStateUsing(fn($state) => $state ? 'File tersedia' : 'Belum ada file')
+                            ->badge()
+                            ->color(fn($state) => $state ? 'success' : 'gray')
+                            ->icon(fn($state) => $state ? 'heroicon-o-document-check' : 'heroicon-o-document-minus')
+                            ->url(fn($record) => $record->ad_art_file ? asset('storage/' . $record->ad_art_file) : null)
+                            ->openUrlInNewTab()
+                            ->helperText(fn($record) => $record->ad_art_file ? 'Klik untuk membuka file AD/ART' : null),
+                    ])
+                    ->collapsible(),
+
                 Section::make('Lokasi')
                     ->description('Informasi geografis koperasi')
                     ->icon('heroicon-o-map-pin')

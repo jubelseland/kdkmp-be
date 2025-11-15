@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\Member\NotificationController;
 use App\Http\Controllers\Api\Member\PaymentMethodController;
 use App\Http\Controllers\Api\Order\CartController;
 use App\Http\Controllers\Api\Order\OrderController;
+use App\Http\Controllers\Api\Report\ReportController;
 use App\Http\Controllers\Api\Saving\SavingController;
 use App\Http\Controllers\Api\Saving\SavingWithdrawalController;
 use App\Http\Controllers\Api\Store\ProductCategoryController;
@@ -171,6 +172,12 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         Route::controller(ArticleController::class)->prefix('articles')->group(function () {
             Route::get('/', 'index');
             Route::get('/{slug}', 'show');
+        });
+
+        // Reports
+        Route::controller(ReportController::class)->prefix('reports')->group(function () {
+            Route::get('/summary', 'summary');
+            Route::get('/download-ad-art', 'downloadAdArt');
         });
     });
 });

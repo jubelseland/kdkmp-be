@@ -128,6 +128,22 @@ class CooperativeForm
                             ->columnSpanFull(),
                         FileUpload::make('logo')
                             ->label('Logo Koperasi')
+                            ->image()
+                            ->directory('cooperatives/logos')
+                            ->disk('public')
+                            ->imageEditor()
+                            ->maxSize(2048)
+                            ->helperText('Upload logo koperasi (maksimal 2MB)')
+                            ->columnSpanFull(),
+                        FileUpload::make('ad_art_file')
+                            ->label('File AD/ART (Anggaran Dasar/Anggaran Rumah Tangga)')
+                            ->directory('cooperatives/ad-art')
+                            ->disk('public')
+                            ->acceptedFileTypes(['application/pdf'])
+                            ->maxSize(5120)
+                            ->helperText('Upload file AD/ART dalam format PDF (maksimal 5MB)')
+                            ->downloadable()
+                            ->openable()
                             ->columnSpanFull(),
                     ])
             ])->columns(1);

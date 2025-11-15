@@ -13,6 +13,7 @@ use App\Models\OrderDetail;
 use App\Models\Product;
 use App\Models\MemberAddress;
 use App\Models\PaymentMethod;
+use App\Services\DeliveryFeeCalculator;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
@@ -150,6 +151,40 @@ class OrderController extends Controller
 
       // Calculate fees
       $deliveryFee = $request->delivery_fee ?? 0;
+
+      // Auto-calculate delivery fee jika delivery_type = 'delivery' dan belum di-set manual
+      if (empty($deliveryFee) && $request->delivery_type === 'delivery' && $request->delivery_address_id) {
+        try {
+          // Ambil store_id dari produk pertama di cart
+          $storeId = $cartItems->first()->product->store_id;
+
+          // Ambil alamat pengiriman
+          $deliveryAddress = MemberAddress::find($request->delivery_address_id);
+
+          if ($deliveryAddress && $deliveryAddress->latitude && $deliveryAddress->longitude) {
+            // Hitung total berat dari semua produk di cart
+            $totalWeight = $cartItems->sum(function ($item) {
+              return ($item->product->weight ?? 0) * $item->quantity;
+            });
+
+            // Hitung ongkir menggunakan DeliveryFeeCalculator
+            $feeCalculator = new DeliveryFeeCalculator();
+            $feeResult = $feeCalculator->calculate(
+              $storeId,
+              (float) $deliveryAddress->latitude,
+              (float) $deliveryAddress->longitude,
+              $totalWeight
+            );
+
+            $deliveryFee = $feeResult['total_fee'];
+          }
+        } catch (\Exception $e) {
+          // Jika terjadi error, tetap lanjutkan dengan delivery_fee = 0
+          // Log error untuk debugging
+          \Log::warning('Auto-calculate delivery fee failed: ' . $e->getMessage());
+        }
+      }
+
       $adminFee = $request->admin_fee ?? 0;
       $discount = $request->discount ?? 0;
       $totalAmount = max(0, $subtotal + $deliveryFee + $adminFee - $discount);
@@ -687,6 +722,111 @@ class OrderController extends Controller
         'success' => false,
         'message' => 'Gagal mengonfirmasi pesanan',
         'error' => $e->getMessage(),
+      ], 500);
+    }
+  }
+
+  /**
+   * Calculate shipping fee (preview ongkir sebelum checkout)
+   *
+   * @param Request $request
+   * @return JsonResponse
+   */
+  public function calculateShipping(Request $request): JsonResponse
+  {
+    try {
+      // Validasi input
+      $request->validate([
+        'store_id' => 'required|integer|exists:stores,id',
+        'delivery_address_id' => 'required|integer|exists:member_addresses,id',
+        'cart_item_ids' => 'nullable|array',
+        'cart_item_ids.*' => 'integer|exists:carts,id',
+      ]);
+
+      $user = Auth::user();
+      $member = $user->member;
+
+      if (!$member) {
+        return response()->json([
+          'success' => false,
+          'message' => 'Data anggota tidak ditemukan',
+        ], 404);
+      }
+
+      // Ambil alamat pengiriman
+      $deliveryAddress = MemberAddress::where('id', $request->delivery_address_id)
+        ->where('member_id', $member->id)
+        ->first();
+
+      if (!$deliveryAddress) {
+        return response()->json([
+          'success' => false,
+          'message' => 'Alamat pengiriman tidak ditemukan',
+        ], 404);
+      }
+
+      // Validasi koordinat alamat
+      if (empty($deliveryAddress->latitude) || empty($deliveryAddress->longitude)) {
+        return response()->json([
+          'success' => false,
+          'message' => 'Koordinat alamat pengiriman belum diatur. Silakan update alamat dengan koordinat GPS.',
+        ], 422);
+      }
+
+      // Hitung total berat
+      $totalWeight = 0;
+
+      if ($request->has('cart_item_ids') && !empty($request->cart_item_ids)) {
+        // Hitung dari cart items yang dipilih
+        $cartItems = Cart::whereIn('id', $request->cart_item_ids)
+          ->where('member_id', $member->id)
+          ->with('product')
+          ->get();
+
+        $totalWeight = $cartItems->sum(function ($item) {
+          return ($item->product->weight ?? 0) * $item->quantity;
+        });
+      } else {
+        // Hitung dari semua cart items member
+        $cartItems = Cart::where('member_id', $member->id)
+          ->with('product')
+          ->get();
+
+        $totalWeight = $cartItems->sum(function ($item) {
+          return ($item->product->weight ?? 0) * $item->quantity;
+        });
+      }
+
+      // Hitung ongkir
+      $feeCalculator = new DeliveryFeeCalculator();
+      $feeResult = $feeCalculator->calculate(
+        $request->store_id,
+        (float) $deliveryAddress->latitude,
+        (float) $deliveryAddress->longitude,
+        $totalWeight
+      );
+
+      return response()->json([
+        'success' => true,
+        'message' => 'Perhitungan ongkir berhasil',
+        'data' => [
+          'distance' => $feeResult['distance'],
+          'base_fee' => $feeResult['base_fee'],
+          'weight_fee' => $feeResult['weight_fee'],
+          'total_fee' => $feeResult['total_fee'],
+          'breakdown' => $feeResult['breakdown'],
+          'formatted' => [
+            'distance' => number_format($feeResult['distance'], 2, ',', '.') . ' km',
+            'base_fee' => 'Rp ' . number_format($feeResult['base_fee'], 0, ',', '.'),
+            'weight_fee' => 'Rp ' . number_format($feeResult['weight_fee'], 0, ',', '.'),
+            'total_fee' => 'Rp ' . number_format($feeResult['total_fee'], 0, ',', '.'),
+          ],
+        ],
+      ]);
+    } catch (\Exception $e) {
+      return response()->json([
+        'success' => false,
+        'message' => 'Gagal menghitung ongkir: ' . $e->getMessage(),
       ], 500);
     }
   }

@@ -165,6 +165,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
             Route::get('/{id}', 'show');
             Route::put('/{id}/cancel', 'cancel');
             Route::put('/{id}/confirm-delivery', 'confirmDelivery');
+            Route::post('/calculate-shipping', 'calculateShipping');
             Route::middleware('throttle:checkout')->post('/checkout', 'checkout');
         });
 

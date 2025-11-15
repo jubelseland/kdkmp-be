@@ -1,7 +1,8 @@
 # 📦 Dokumentasi Sistem Perhitungan Ongkir Berbasis GPS
 
-**Tanggal Dibuat:** 14 November 2025  
-**Status:** Planning Phase
+**Tanggal Dibuat:** 14 November 2025
+**Tanggal Implementasi:** 15 November 2025
+**Status:** ✅ IMPLEMENTED
 
 ---
 
@@ -423,39 +424,39 @@ if (empty($request->delivery_fee) && $request->delivery_type === 'delivery') {
 
 ## 📝 Urutan Implementasi
 
-### Fase 1: Database ✅
+### Fase 1: Database ✅ DONE
 
-1. Migration: `add_coordinates_to_stores_table.php`
-2. Migration: `create_delivery_settings_table.php`
+1. ✅ Migration: `add_coordinates_to_stores_table.php`
+2. ✅ Migration: `create_delivery_settings_table.php`
 
-### Fase 2: Models & Relationships ✅
+### Fase 2: Models & Relationships ✅ DONE
 
-1. Update model `Store` (tambah latitude, longitude)
-2. Buat model `DeliverySetting`
-3. Update model `Cooperative` (tambah relationship)
+1. ✅ Update model `Store` (tambah latitude, longitude)
+2. ✅ Buat model `DeliverySetting`
+3. ✅ Update model `Cooperative` (tambah relationship)
 
-### Fase 3: Helper & Service ✅
+### Fase 3: Helper & Service ✅ DONE
 
-1. Buat helper `DistanceCalculator`
-2. Buat service `DeliveryFeeCalculator`
-3. Helper untuk hitung total berat (opsional)
+1. ✅ Buat helper `DistanceCalculator` - `app/Helpers/DistanceCalculator.php`
+2. ✅ Buat service `DeliveryFeeCalculator` - `app/Services/DeliveryFeeCalculator.php`
+3. ✅ Helper untuk hitung total berat (integrated di OrderController)
 
-### Fase 4: Integrasi API ✅
+### Fase 4: Integrasi API ✅ DONE
 
-1. Update `OrderController@checkout`
-2. Buat endpoint preview ongkir (opsional)
+1. ✅ Update `OrderController@checkout` - Auto-calculate ongkir
+2. ✅ Buat endpoint preview ongkir - `POST /api/orders/calculate-shipping`
 
-### Fase 5: Admin Panel ✅
+### Fase 5: Admin Panel ✅ DONE
 
-1. Update form `Store` (tambah koordinat)
-2. Buat resource `DeliverySetting`
-3. Preview ongkir di `OrderForm` (opsional)
+1. ✅ Update form `Store` (tambah koordinat)
+2. ✅ Buat resource `DeliverySetting`
+3. ⏳ Preview ongkir di `OrderForm` (opsional - belum)
 
-### Fase 6: Testing & Refinement ✅
+### Fase 6: Testing & Refinement ⏳ PENDING
 
-1. Test perhitungan ongkir
-2. Test validasi koordinat
-3. Test edge cases
+1. ⏳ Test perhitungan ongkir
+2. ⏳ Test validasi koordinat
+3. ⏳ Test edge cases
 
 ---
 

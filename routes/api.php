@@ -81,6 +81,13 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         Route::put('/mark-all-read', 'markAllAsRead');
     });
 
+    // Geocoding - Available to all authenticated users (no member.exists middleware)
+    Route::controller(GeocodingController::class)->prefix('geocoding')->group(function () {
+        Route::post('/geocode', 'geocode');
+        Route::post('/reverse-geocode', 'reverseGeocode');
+        Route::post('/validate-coordinates', 'validateCoordinates');
+    });
+
     // Routes requiring member verification
     Route::middleware('member.exists')->group(function () {
 
@@ -180,13 +187,6 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         Route::controller(ReportController::class)->prefix('reports')->group(function () {
             Route::get('/summary', 'summary');
             Route::get('/download-ad-art', 'downloadAdArt');
-        });
-
-        // Geocoding
-        Route::controller(GeocodingController::class)->prefix('geocoding')->group(function () {
-            Route::post('/geocode', 'geocode');
-            Route::post('/reverse-geocode', 'reverseGeocode');
-            Route::post('/validate-coordinates', 'validateCoordinates');
         });
     });
 });

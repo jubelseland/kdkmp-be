@@ -735,74 +735,107 @@ class OrderController extends Controller
   public function calculateShipping(Request $request): JsonResponse
   {
     try {
-      // Validasi input
+      // Validasi input - support 2 mode: delivery_address_id OR direct coordinates
       $request->validate([
         'store_id' => 'required|integer|exists:stores,id',
-        'delivery_address_id' => 'required|integer|exists:member_addresses,id',
+        'delivery_address_id' => 'required_without_all:destination_latitude,destination_longitude|integer|exists:member_addresses,id',
+        'destination_latitude' => 'required_without:delivery_address_id|numeric|between:-90,90',
+        'destination_longitude' => 'required_without:delivery_address_id|numeric|between:-180,180',
+        'total_weight' => 'nullable|numeric|min:0',
         'cart_item_ids' => 'nullable|array',
         'cart_item_ids.*' => 'integer|exists:carts,id',
       ]);
 
       $user = Auth::user();
-      $member = $user->member;
 
-      if (!$member) {
-        return response()->json([
-          'success' => false,
-          'message' => 'Data anggota tidak ditemukan',
-        ], 404);
-      }
+      // Determine destination coordinates
+      $destinationLat = null;
+      $destinationLon = null;
 
-      // Ambil alamat pengiriman
-      $deliveryAddress = MemberAddress::where('id', $request->delivery_address_id)
-        ->where('member_id', $member->id)
-        ->first();
+      if ($request->has('delivery_address_id')) {
+        // Mode 1: Using delivery_address_id (requires member)
+        $member = $user->member;
 
-      if (!$deliveryAddress) {
-        return response()->json([
-          'success' => false,
-          'message' => 'Alamat pengiriman tidak ditemukan',
-        ], 404);
-      }
+        if (!$member) {
+          return response()->json([
+            'success' => false,
+            'message' => 'Data anggota tidak ditemukan',
+          ], 404);
+        }
 
-      // Validasi koordinat alamat
-      if (empty($deliveryAddress->latitude) || empty($deliveryAddress->longitude)) {
-        return response()->json([
-          'success' => false,
-          'message' => 'Koordinat alamat pengiriman belum diatur. Silakan update alamat dengan koordinat GPS.',
-        ], 422);
+        // Ambil alamat pengiriman
+        $deliveryAddress = MemberAddress::where('id', $request->delivery_address_id)
+          ->where('member_id', $member->id)
+          ->first();
+
+        if (!$deliveryAddress) {
+          return response()->json([
+            'success' => false,
+            'message' => 'Alamat pengiriman tidak ditemukan',
+          ], 404);
+        }
+
+        // Validasi koordinat alamat
+        if (empty($deliveryAddress->latitude) || empty($deliveryAddress->longitude)) {
+          return response()->json([
+            'success' => false,
+            'message' => 'Koordinat alamat pengiriman belum diatur. Silakan update alamat dengan koordinat GPS.',
+          ], 422);
+        }
+
+        $destinationLat = (float) $deliveryAddress->latitude;
+        $destinationLon = (float) $deliveryAddress->longitude;
+      } else {
+        // Mode 2: Using direct coordinates (for testing/preview)
+        $destinationLat = (float) $request->destination_latitude;
+        $destinationLon = (float) $request->destination_longitude;
       }
 
       // Hitung total berat
       $totalWeight = 0;
 
-      if ($request->has('cart_item_ids') && !empty($request->cart_item_ids)) {
-        // Hitung dari cart items yang dipilih
-        $cartItems = Cart::whereIn('id', $request->cart_item_ids)
-          ->where('member_id', $member->id)
-          ->with('product')
-          ->get();
+      if ($request->has('total_weight')) {
+        // Mode: Direct weight input (for preview/testing)
+        $totalWeight = (float) $request->total_weight;
+      } elseif ($request->has('delivery_address_id')) {
+        // Mode: Calculate from cart (requires member)
+        $member = $user->member;
 
-        $totalWeight = $cartItems->sum(function ($item) {
-          return ($item->product->weight ?? 0) * $item->quantity;
-        });
-      } else {
-        // Hitung dari semua cart items member
-        $cartItems = Cart::where('member_id', $member->id)
-          ->with('product')
-          ->get();
+        if (!$member) {
+          return response()->json([
+            'success' => false,
+            'message' => 'Data anggota tidak ditemukan',
+          ], 404);
+        }
 
-        $totalWeight = $cartItems->sum(function ($item) {
-          return ($item->product->weight ?? 0) * $item->quantity;
-        });
+        if ($request->has('cart_item_ids') && !empty($request->cart_item_ids)) {
+          // Hitung dari cart items yang dipilih
+          $cartItems = Cart::whereIn('id', $request->cart_item_ids)
+            ->where('member_id', $member->id)
+            ->with('product')
+            ->get();
+
+          $totalWeight = $cartItems->sum(function ($item) {
+            return ($item->product->weight ?? 0) * $item->quantity;
+          });
+        } else {
+          // Hitung dari semua cart items member
+          $cartItems = Cart::where('member_id', $member->id)
+            ->with('product')
+            ->get();
+
+          $totalWeight = $cartItems->sum(function ($item) {
+            return ($item->product->weight ?? 0) * $item->quantity;
+          });
+        }
       }
 
       // Hitung ongkir
       $feeCalculator = new DeliveryFeeCalculator();
       $feeResult = $feeCalculator->calculate(
         $request->store_id,
-        (float) $deliveryAddress->latitude,
-        (float) $deliveryAddress->longitude,
+        $destinationLat,
+        $destinationLon,
         $totalWeight
       );
 

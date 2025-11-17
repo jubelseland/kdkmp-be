@@ -41,8 +41,11 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarCollapsibleOnDesktop()
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->spa()
+            ->spaUrlExceptions([
+                '*/pos'
+            ])
             ->brandName('KDKMP APP')
-            ->brandLogo(asset('assets/images/logo-new.png'))
+            ->brandLogo(asset('assets/images/logo-main.svg'))
             ->brandLogoHeight('3rem')
             ->colors([
                 'primary' => Color::Red,
@@ -58,7 +61,11 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make()
                     ->label('Manajemen Produk'),
                 NavigationGroup::make()
+                    ->label('Point of Sale'),
+                NavigationGroup::make()
                     ->label('Marketplace'),
+                NavigationGroup::make()
+                    ->label('Program Tabungan'),
                 NavigationGroup::make()
                     ->label('Laporan Keuangan')
                     ->icon('heroicon-o-chart-bar'),
@@ -117,6 +124,8 @@ class AdminPanelProvider extends PanelProvider
                 'logout' => fn(Action $action) => $action
                     ->label('Keluar')
                     ->url(route('logout')),
-            ]);
+            ])
+            ->topbar(!request()->is('*/pos'))
+            ->navigation(!request()->is('*/pos'));
     }
 }

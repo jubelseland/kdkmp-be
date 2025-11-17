@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             DistrictSeeder::class,
             VillageSeeder::class,
             CooperativeSeeder::class,
+            ProgramTypeSeeder::class,
             UserSeeder::class,
             SavingTypeSeeder::class,
             PaymentMethodSeeder::class,

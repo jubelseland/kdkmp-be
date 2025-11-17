@@ -113,6 +113,22 @@ class Cooperative extends Model implements HasAvatar
     }
 
     /**
+     * Get the partners for the cooperative.
+     */
+    public function partners(): HasMany
+    {
+        return $this->hasMany(Partner::class);
+    }
+
+    /**
+     * Get the program packages for the cooperative.
+     */
+    public function programPackages(): HasMany
+    {
+        return $this->hasMany(ProgramPackage::class);
+    }
+
+    /**
      * Return the URL used by Filament for the tenant avatar.
      * Falls back to a placeholder when no logo is set.
      */

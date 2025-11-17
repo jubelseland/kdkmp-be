@@ -5,6 +5,8 @@ namespace App\Providers;
 use App\Models\DeliveryTracking;
 use App\Models\Inventory;
 use App\Models\InventoryItem;
+use App\Models\PosTransaction;
+use App\Models\PosTransactionDetail;
 use App\Models\Loan;
 use App\Models\Order;
 use App\Models\PaymentMethod;
@@ -18,6 +20,8 @@ use App\Models\SavingWithdrawal;
 use App\Observers\DeliveryTrackingObserver;
 use App\Observers\InventoryObserver;
 use App\Observers\InventoryItemObserver;
+use App\Observers\PosTransactionObserver;
+use App\Observers\PosTransactionDetailObserver;
 use App\Observers\LoanObserver;
 use App\Observers\LoanPaymentObserver;
 use App\Observers\OrderObserver;
@@ -63,6 +67,8 @@ class AppServiceProvider extends ServiceProvider
         ProductCategory::observe(ProductCategoryObserver::class);
         Inventory::observe(InventoryObserver::class);
         InventoryItem::observe(InventoryItemObserver::class);
+        PosTransaction::observe(PosTransactionObserver::class);
+        PosTransactionDetail::observe(PosTransactionDetailObserver::class);
 
         // Super admin bypass untuk semua permissions
         Gate::before(function ($user, $ability) {

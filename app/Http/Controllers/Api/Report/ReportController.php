@@ -95,6 +95,199 @@ class ReportController extends Controller
     }
 
     /**
+     * Get all transactions for authenticated member
+     *
+     * @param Request $request
+     * @return JsonResponse
+     */
+    public function getAllTransactions(Request $request): JsonResponse
+    {
+        try {
+            $user = Auth::user();
+            $member = $user->member;
+
+            if (!$member) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Data anggota tidak ditemukan',
+                ], 404);
+            }
+
+            // Get query parameters
+            $perPage = $request->get('per_page', 15);
+            $type = $request->get('type'); // savings, loans, orders, withdrawals
+            $status = $request->get('status');
+            $dateFrom = $request->get('date_from');
+            $dateTo = $request->get('date_to');
+
+            $transactions = collect();
+
+            // Get Saving Transactions
+            if (!$type || $type === 'savings') {
+                $savingTransactions = \App\Models\SavingTransaction::with(['savingAccount.savingType', 'paymentMethod'])
+                    ->whereHas('savingAccount', function ($q) use ($member) {
+                        $q->where('member_id', $member->id);
+                    })
+                    ->where('cooperative_id', $user->cooperative_id)
+                    ->when($status, function ($q) use ($status) {
+                        $q->where('confirmation_status', $status);
+                    })
+                    ->when($dateFrom, function ($q) use ($dateFrom) {
+                        $q->where('transaction_date', '>=', $dateFrom);
+                    })
+                    ->when($dateTo, function ($q) use ($dateTo) {
+                        $q->where('transaction_date', '<=', $dateTo);
+                    })
+                    ->get()
+                    ->map(function ($transaction) {
+                        return [
+                            'id' => $transaction->id,
+                            'type' => 'savings',
+                            'type_label' => 'Simpanan',
+                            'reference_number' => $transaction->reference_number,
+                            'amount' => (float) $transaction->amount,
+                            'description' => $transaction->description ?? $transaction->savingAccount->savingType->name,
+                            'status' => $transaction->confirmation_status,
+                            'status_label' => $this->getStatusLabel($transaction->confirmation_status),
+                            'transaction_date' => $transaction->transaction_date->format('Y-m-d'),
+                            'created_at' => $transaction->created_at->toISOString(),
+                        ];
+                    });
+
+                $transactions = $transactions->merge($savingTransactions);
+            }
+
+            // Get Loan Payments
+            if (!$type || $type === 'loans') {
+                $loanPayments = \App\Models\LoanPayment::with(['loan.loanType', 'paymentMethod'])
+                    ->whereHas('loan', function ($q) use ($member) {
+                        $q->where('member_id', $member->id);
+                    })
+                    ->where('cooperative_id', $user->cooperative_id)
+                    ->when($status, function ($q) use ($status) {
+                        $q->where('status', $status);
+                    })
+                    ->when($dateFrom, function ($q) use ($dateFrom) {
+                        $q->where('payment_date', '>=', $dateFrom);
+                    })
+                    ->when($dateTo, function ($q) use ($dateTo) {
+                        $q->where('payment_date', '<=', $dateTo);
+                    })
+                    ->get()
+                    ->map(function ($payment) {
+                        return [
+                            'id' => $payment->id,
+                            'type' => 'loan_payment',
+                            'type_label' => 'Pembayaran Pinjaman',
+                            'reference_number' => $payment->reference_number,
+                            'amount' => (float) $payment->amount,
+                            'description' => 'Pembayaran Angsuran - ' . $payment->loan->loanType->name,
+                            'status' => $payment->status,
+                            'status_label' => $this->getStatusLabel($payment->status),
+                            'transaction_date' => $payment->payment_date->format('Y-m-d'),
+                            'created_at' => $payment->created_at->toISOString(),
+                        ];
+                    });
+
+                $transactions = $transactions->merge($loanPayments);
+            }
+
+            // Get Orders
+            if (!$type || $type === 'orders') {
+                $orders = \App\Models\Order::with(['paymentMethod'])
+                    ->where('member_id', $member->id)
+                    ->where('cooperative_id', $user->cooperative_id)
+                    ->when($status, function ($q) use ($status) {
+                        $q->where('status', $status);
+                    })
+                    ->when($dateFrom, function ($q) use ($dateFrom) {
+                        $q->where('order_date', '>=', $dateFrom);
+                    })
+                    ->when($dateTo, function ($q) use ($dateTo) {
+                        $q->where('order_date', '<=', $dateTo);
+                    })
+                    ->get()
+                    ->map(function ($order) {
+                        return [
+                            'id' => $order->id,
+                            'type' => 'order',
+                            'type_label' => 'Belanja',
+                            'reference_number' => $order->order_number,
+                            'amount' => (float) $order->total_amount,
+                            'description' => 'Pesanan Marketplace',
+                            'status' => $order->status,
+                            'status_label' => $this->getOrderStatusLabel($order->status),
+                            'transaction_date' => $order->order_date->format('Y-m-d'),
+                            'created_at' => $order->created_at->toISOString(),
+                        ];
+                    });
+
+                $transactions = $transactions->merge($orders);
+            }
+
+            // Get Withdrawals
+            if (!$type || $type === 'withdrawals') {
+                $withdrawals = \App\Models\SavingWithdrawal::with(['savingAccount.savingType', 'memberBankAccount'])
+                    ->where('member_id', $member->id)
+                    ->where('cooperative_id', $user->cooperative_id)
+                    ->when($status, function ($q) use ($status) {
+                        $q->where('status', $status);
+                    })
+                    ->when($dateFrom, function ($q) use ($dateFrom) {
+                        $q->where('request_date', '>=', $dateFrom);
+                    })
+                    ->when($dateTo, function ($q) use ($dateTo) {
+                        $q->where('request_date', '<=', $dateTo);
+                    })
+                    ->get()
+                    ->map(function ($withdrawal) {
+                        return [
+                            'id' => $withdrawal->id,
+                            'type' => 'withdrawal',
+                            'type_label' => 'Penarikan Simpanan',
+                            'reference_number' => $withdrawal->bank_reference_number,
+                            'amount' => (float) $withdrawal->amount,
+                            'description' => 'Penarikan - ' . $withdrawal->savingAccount->savingType->name,
+                            'status' => $withdrawal->status,
+                            'status_label' => $this->getWithdrawalStatusLabel($withdrawal->status),
+                            'transaction_date' => $withdrawal->request_date->format('Y-m-d'),
+                            'created_at' => $withdrawal->created_at->toISOString(),
+                        ];
+                    });
+
+                $transactions = $transactions->merge($withdrawals);
+            }
+
+            // Sort by transaction_date descending
+            $transactions = $transactions->sortByDesc('transaction_date')->values();
+
+            // Manual pagination
+            $total = $transactions->count();
+            $page = $request->get('page', 1);
+            $offset = ($page - 1) * $perPage;
+            $paginatedTransactions = $transactions->slice($offset, $perPage)->values();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Daftar transaksi berhasil diambil',
+                'data' => $paginatedTransactions,
+                'meta' => [
+                    'current_page' => (int) $page,
+                    'last_page' => (int) ceil($total / $perPage),
+                    'per_page' => (int) $perPage,
+                    'total' => $total,
+                ],
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal mengambil daftar transaksi',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
      * Download AD/ART file
      *
      * @param Request $request
@@ -151,5 +344,53 @@ class ReportController extends Controller
                 'message' => 'Terjadi kesalahan server: ' . $e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * Helper method to get status label
+     */
+    private function getStatusLabel(string $status): string
+    {
+        $labels = [
+            'pending' => 'Menunggu Konfirmasi',
+            'confirmed' => 'Dikonfirmasi',
+            'rejected' => 'Ditolak',
+        ];
+
+        return $labels[$status] ?? ucfirst($status);
+    }
+
+    /**
+     * Helper method to get order status label
+     */
+    private function getOrderStatusLabel(string $status): string
+    {
+        $labels = [
+            'pending' => 'Menunggu Konfirmasi',
+            'confirmed' => 'Dikonfirmasi',
+            'processing' => 'Diproses',
+            'shipped' => 'Dikirim',
+            'delivered' => 'Terkirim',
+            'completed' => 'Selesai',
+            'cancelled' => 'Dibatalkan',
+        ];
+
+        return $labels[$status] ?? ucfirst($status);
+    }
+
+    /**
+     * Helper method to get withdrawal status label
+     */
+    private function getWithdrawalStatusLabel(string $status): string
+    {
+        $labels = [
+            'requested' => 'Diajukan',
+            'approved' => 'Disetujui',
+            'rejected' => 'Ditolak',
+            'disbursed' => 'Dicairkan',
+            'cancelled' => 'Dibatalkan',
+        ];
+
+        return $labels[$status] ?? ucfirst($status);
     }
 }

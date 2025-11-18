@@ -186,6 +186,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         // Reports
         Route::controller(ReportController::class)->prefix('reports')->group(function () {
             Route::get('/summary', 'summary');
+            Route::get('/transactions', 'getAllTransactions');
             Route::get('/download-ad-art', 'downloadAdArt');
         });
     });

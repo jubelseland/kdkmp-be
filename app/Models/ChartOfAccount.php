@@ -12,7 +12,6 @@ class ChartOfAccount extends Model
   use SoftDeletes;
 
   protected $fillable = [
-    'cooperative_id',
     'code',
     'name',
     'account_type',
@@ -36,14 +35,6 @@ class ChartOfAccount extends Model
     'updated_at' => 'datetime',
     'deleted_at' => 'datetime',
   ];
-
-  /**
-   * Get the cooperative that owns the chart of account.
-   */
-  public function cooperative(): BelongsTo
-  {
-    return $this->belongsTo(Cooperative::class);
-  }
 
   /**
    * Get the parent account.

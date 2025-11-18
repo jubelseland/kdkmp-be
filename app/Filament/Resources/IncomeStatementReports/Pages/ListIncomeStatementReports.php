@@ -69,11 +69,11 @@ class ListIncomeStatementReports extends ListRecords
                 DB::raw('COALESCE(SUM(CASE WHEN journal_entries.journal_date BETWEEN ? AND ? THEN journal_entry_details.credit_amount ELSE 0 END), 0) as credit'),
             ])
             ->leftJoin('journal_entry_details', 'chart_of_accounts.id', '=', 'journal_entry_details.chart_of_account_id')
-            ->leftJoin('journal_entries', function ($join) {
+            ->leftJoin('journal_entries', function ($join) use ($cooperativeId) {
                 $join->on('journal_entry_details.journal_entry_id', '=', 'journal_entries.id')
-                    ->where('journal_entries.status', '=', 'posted');
+                    ->where('journal_entries.status', '=', 'posted')
+                    ->where('journal_entries.cooperative_id', '=', $cooperativeId);
             })
-            ->where('chart_of_accounts.cooperative_id', $cooperativeId)
             ->where('chart_of_accounts.is_active', true)
             ->whereIn('chart_of_accounts.category', ['Pendapatan', 'HPP', 'Beban'])
             ->groupBy('chart_of_accounts.id', 'chart_of_accounts.code', 'chart_of_accounts.name', 'chart_of_accounts.category')

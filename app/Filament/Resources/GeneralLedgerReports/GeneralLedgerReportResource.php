@@ -17,6 +17,8 @@ class GeneralLedgerReportResource extends Resource
 {
     protected static ?string $model = ChartOfAccount::class;
 
+    protected static bool $isScopedToTenant = false;
+
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedBookOpen;
 
     protected static ?string $navigationLabel = 'Buku Besar';

@@ -17,6 +17,8 @@ class IncomeStatementReportResource extends Resource
 {
     protected static ?string $model = ChartOfAccount::class;
 
+    protected static bool $isScopedToTenant = false;
+
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentChartBar;
 
     protected static ?string $navigationLabel = 'Laporan PHU';

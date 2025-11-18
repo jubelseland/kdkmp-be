@@ -38,9 +38,9 @@ class EquityStatementExport implements FromCollection, WithHeadings, WithStyles,
             ->leftJoin('journal_entry_details', 'chart_of_accounts.id', '=', 'journal_entry_details.chart_of_account_id')
             ->leftJoin('journal_entries', function ($join) {
                 $join->on('journal_entry_details.journal_entry_id', '=', 'journal_entries.id')
-                    ->where('journal_entries.status', '=', 'posted');
+                    ->where('journal_entries.status', '=', 'posted')
+                    ->where('journal_entries.cooperative_id', '=', $this->cooperativeId);
             })
-            ->where('chart_of_accounts.cooperative_id', $this->cooperativeId)
             ->where('chart_of_accounts.is_active', true)
             ->where('chart_of_accounts.category', 'Modal')
             ->groupBy('chart_of_accounts.id', 'chart_of_accounts.code', 'chart_of_accounts.name', 'chart_of_accounts.category', 'chart_of_accounts.normal_balance')
@@ -147,4 +147,3 @@ class EquityStatementExport implements FromCollection, WithHeadings, WithStyles,
         return 'Laporan Perubahan Ekuitas';
     }
 }
-

@@ -61,9 +61,8 @@ class ListCashFlowReports extends ListRecords
         $startDate = $tableFilters['date_range']['start_date'] ?? Carbon::now()->startOfMonth()->format('Y-m-d');
         $endDate = $tableFilters['date_range']['end_date'] ?? Carbon::now()->format('Y-m-d');
 
-        // Get Kas account (111)
-        $kasAccount = \App\Models\ChartOfAccount::where('cooperative_id', $cooperativeId)
-            ->where('code', '111')
+        // Get Kas account (111) - COA is now global, no cooperative_id filter needed
+        $kasAccount = \App\Models\ChartOfAccount::where('code', '111')
             ->first();
 
         if (!$kasAccount) {

@@ -45,12 +45,35 @@ class ReportController extends Controller
                 ->where('membership_status', 'active')
                 ->count();
 
+            // Get total members by gender
+            $totalMaleMember = Member::where('cooperative_id', $cooperativeId)
+                ->where('membership_status', 'active')
+                ->where('gender', 'male')
+                ->count();
+
+            $totalFemaleMember = Member::where('cooperative_id', $cooperativeId)
+                ->where('membership_status', 'active')
+                ->where('gender', 'female')
+                ->count();
+
             // Get total savings from all saving accounts
             $totalSavings = SavingAccount::where('cooperative_id', $cooperativeId)
                 ->sum('balance');
 
             // Format total savings to float
             $totalSavings = (float) $totalSavings;
+
+            // Get savings by type (Simpanan Pokok, Wajib, Sukarela)
+            $savingsByType = SavingAccount::join('saving_types', 'saving_accounts.saving_type_id', '=', 'saving_types.id')
+                ->where('saving_accounts.cooperative_id', $cooperativeId)
+                ->selectRaw('saving_types.code, saving_types.name, SUM(saving_accounts.balance) as total_balance')
+                ->groupBy('saving_types.code', 'saving_types.name')
+                ->get();
+
+            // Format savings by type
+            $simpananPokok = (float) ($savingsByType->firstWhere('code', 'PK')->total_balance ?? 0);
+            $simpananWajib = (float) ($savingsByType->firstWhere('code', 'WJ')->total_balance ?? 0);
+            $simpananSukarela = (float) ($savingsByType->firstWhere('code', 'SK')->total_balance ?? 0);
 
             // Get AD file info
             $adFileUrl = null;
@@ -78,8 +101,17 @@ class ReportController extends Controller
                 'success' => true,
                 'message' => 'Laporan berhasil diambil',
                 'data' => [
-                    'total_members' => $totalMembers,
-                    'total_savings' => $totalSavings,
+                    'members' => [
+                        'total' => $totalMembers,
+                        'male' => $totalMaleMember,
+                        'female' => $totalFemaleMember,
+                    ],
+                    'savings' => [
+                        'total' => $totalSavings,
+                        'simpanan_pokok' => $simpananPokok,
+                        'simpanan_wajib' => $simpananWajib,
+                        'simpanan_sukarela' => $simpananSukarela,
+                    ],
                     'cooperative' => [
                         'id' => $cooperative->id,
                         'name' => $cooperative->name,

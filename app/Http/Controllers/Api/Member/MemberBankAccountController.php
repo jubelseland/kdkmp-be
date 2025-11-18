@@ -176,8 +176,8 @@ class MemberBankAccountController extends Controller
         ], 422);
       }
 
-      // Check if account number already exists in this cooperative
-      $existingAccount = MemberBankAccount::where('cooperative_id', $member->cooperative_id)
+      // Check if account number already exists for this member
+      $existingAccount = MemberBankAccount::where('member_id', $member->id)
         ->where('account_number', $request->account_number)
         ->where('bank_name', $request->bank_name)
         ->first();
@@ -185,7 +185,7 @@ class MemberBankAccountController extends Controller
       if ($existingAccount) {
         return response()->json([
           'success' => false,
-          'message' => 'Rekening bank dengan nomor tersebut sudah terdaftar di koperasi ini',
+          'message' => 'Rekening bank dengan nomor tersebut sudah terdaftar',
         ], 422);
       }
 
@@ -200,7 +200,6 @@ class MemberBankAccountController extends Controller
         }
 
         $bankAccount = MemberBankAccount::create([
-          'cooperative_id' => $member->cooperative_id,
           'member_id' => $member->id,
           'bank_name' => $request->bank_name,
           'account_number' => $request->account_number,
@@ -285,9 +284,9 @@ class MemberBankAccountController extends Controller
         ], 422);
       }
 
-      // Check if account number already exists in this cooperative (excluding current account)
+      // Check if account number already exists for this member (excluding current account)
       if ($request->has('account_number') || $request->has('bank_name')) {
-        $existingAccount = MemberBankAccount::where('cooperative_id', $member->cooperative_id)
+        $existingAccount = MemberBankAccount::where('member_id', $member->id)
           ->where('id', '!=', $id)
           ->where('account_number', $request->account_number ?? $bankAccount->account_number)
           ->where('bank_name', $request->bank_name ?? $bankAccount->bank_name)
@@ -296,7 +295,7 @@ class MemberBankAccountController extends Controller
         if ($existingAccount) {
           return response()->json([
             'success' => false,
-            'message' => 'Rekening bank dengan nomor tersebut sudah terdaftar di koperasi ini',
+            'message' => 'Rekening bank dengan nomor tersebut sudah terdaftar',
           ], 422);
         }
       }

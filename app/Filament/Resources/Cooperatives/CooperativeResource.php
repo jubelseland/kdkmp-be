@@ -23,7 +23,7 @@ class CooperativeResource extends Resource
 {
     protected static ?string $model = Cooperative::class;
 
-    protected static bool $isScopedToTenant = true;
+    protected static bool $isScopedToTenant = false;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBuildingOffice2;
 

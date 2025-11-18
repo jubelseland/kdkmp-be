@@ -17,6 +17,8 @@ class BalanceSheetReportResource extends Resource
 {
     protected static ?string $model = ChartOfAccount::class;
 
+    protected static bool $isScopedToTenant = false;
+
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentText;
 
     protected static ?string $navigationLabel = 'Laporan Posisi Keuangan';
@@ -34,7 +36,7 @@ class BalanceSheetReportResource extends Resource
                 TextColumn::make('section')
                     ->label('Bagian')
                     ->badge()
-                    ->color(fn (string $state): string => match ($state) {
+                    ->color(fn(string $state): string => match ($state) {
                         'ASET' => 'info',
                         'LIABILITAS' => 'warning',
                         'EKUITAS' => 'success',
@@ -61,7 +63,7 @@ class BalanceSheetReportResource extends Resource
                         $balance = $record->normal_balance === 'debit' ? $debit - $credit : $credit - $debit;
                         return $balance;
                     })
-                    ->color(fn ($state): string => $state < 0 ? 'danger' : 'success'),
+                    ->color(fn($state): string => $state < 0 ? 'danger' : 'success'),
             ])
             ->filters([
                 Filter::make('report_date')

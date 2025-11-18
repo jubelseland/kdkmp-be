@@ -17,6 +17,8 @@ class IncomeStatementReportResource extends Resource
 {
     protected static ?string $model = ChartOfAccount::class;
 
+    protected static bool $isScopedToTenant = false;
+
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentChartBar;
 
     protected static ?string $navigationLabel = 'Laporan PHU';
@@ -34,7 +36,7 @@ class IncomeStatementReportResource extends Resource
                 TextColumn::make('category')
                     ->label('Kategori')
                     ->badge()
-                    ->color(fn (string $state): string => match ($state) {
+                    ->color(fn(string $state): string => match ($state) {
                         'Pendapatan' => 'success',
                         'HPP' => 'warning',
                         'Beban' => 'danger',
@@ -70,9 +72,9 @@ class IncomeStatementReportResource extends Resource
                         $credit = $record->credit ?? 0;
                         return abs($credit - $debit);
                     })
-                    ->color(fn ($record): string =>
-                        $record->category === 'Pendapatan' ? 'success' :
-                        ($record->category === 'Beban' ? 'danger' : 'warning')
+                    ->color(
+                        fn($record): string =>
+                        $record->category === 'Pendapatan' ? 'success' : ($record->category === 'Beban' ? 'danger' : 'warning')
                     ),
             ])
             ->filters([

@@ -37,9 +37,9 @@ class GeneralLedgerExport implements FromCollection, WithHeadings, WithStyles, W
             ->leftJoin('journal_entry_details', 'chart_of_accounts.id', '=', 'journal_entry_details.chart_of_account_id')
             ->leftJoin('journal_entries', function ($join) {
                 $join->on('journal_entry_details.journal_entry_id', '=', 'journal_entries.id')
-                    ->where('journal_entries.status', '=', 'posted');
+                    ->where('journal_entries.status', '=', 'posted')
+                    ->where('journal_entries.cooperative_id', '=', $this->cooperativeId);
             })
-            ->where('chart_of_accounts.cooperative_id', $this->cooperativeId)
             ->where('chart_of_accounts.is_active', true)
             ->groupBy('chart_of_accounts.id', 'chart_of_accounts.code', 'chart_of_accounts.name', 'chart_of_accounts.normal_balance')
             ->orderBy('chart_of_accounts.code')
@@ -47,8 +47,8 @@ class GeneralLedgerExport implements FromCollection, WithHeadings, WithStyles, W
             ->get();
 
         return $accounts->map(function ($account) {
-            $balance = $account->normal_balance === 'debit' 
-                ? $account->total_debit - $account->total_credit 
+            $balance = $account->normal_balance === 'debit'
+                ? $account->total_debit - $account->total_credit
                 : $account->total_credit - $account->total_debit;
 
             return [
@@ -104,4 +104,3 @@ class GeneralLedgerExport implements FromCollection, WithHeadings, WithStyles, W
         return 'Buku Besar';
     }
 }
-

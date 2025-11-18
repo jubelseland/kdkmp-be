@@ -63,17 +63,22 @@ class ReportController extends Controller
             // Format total savings to float
             $totalSavings = (float) $totalSavings;
 
-            // Get savings by type (Simpanan Pokok, Wajib, Sukarela)
+            // Get savings by type (Dynamic - works with any saving types)
             $savingsByType = SavingAccount::join('saving_types', 'saving_accounts.saving_type_id', '=', 'saving_types.id')
                 ->where('saving_accounts.cooperative_id', $cooperativeId)
-                ->selectRaw('saving_types.code, saving_types.name, SUM(saving_accounts.balance) as total_balance')
-                ->groupBy('saving_types.code', 'saving_types.name')
+                ->selectRaw('saving_types.id, saving_types.code, saving_types.name, SUM(saving_accounts.balance) as total_balance')
+                ->groupBy('saving_types.id', 'saving_types.code', 'saving_types.name')
                 ->get();
 
-            // Format savings by type
-            $simpananPokok = (float) ($savingsByType->firstWhere('code', 'PK')->total_balance ?? 0);
-            $simpananWajib = (float) ($savingsByType->firstWhere('code', 'WJ')->total_balance ?? 0);
-            $simpananSukarela = (float) ($savingsByType->firstWhere('code', 'SK')->total_balance ?? 0);
+            // Format savings by type - Dynamic array
+            $savingsByTypeFormatted = $savingsByType->map(function ($item) {
+                return [
+                    'id' => $item->id,
+                    'code' => $item->code,
+                    'name' => $item->name,
+                    'total_balance' => (float) $item->total_balance,
+                ];
+            })->toArray();
 
             // Get AD file info
             $adFileUrl = null;
@@ -108,9 +113,7 @@ class ReportController extends Controller
                     ],
                     'savings' => [
                         'total' => $totalSavings,
-                        'simpanan_pokok' => $simpananPokok,
-                        'simpanan_wajib' => $simpananWajib,
-                        'simpanan_sukarela' => $simpananSukarela,
+                        'by_type' => $savingsByTypeFormatted,
                     ],
                     'cooperative' => [
                         'id' => $cooperative->id,

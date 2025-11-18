@@ -101,9 +101,9 @@ class ListCashFlowReports extends ListRecords
                 DB::raw('(journal_entry_details.debit_amount - journal_entry_details.credit_amount) as cash_amount'),
             ])
             ->join('journal_entries', 'journal_entry_details.journal_entry_id', '=', 'journal_entries.id')
-            ->join('journal_entry_details as other_detail', function($join) use ($kasAccount) {
+            ->join('journal_entry_details as other_detail', function ($join) use ($kasAccount) {
                 $join->on('journal_entry_details.journal_entry_id', '=', 'other_detail.journal_entry_id')
-                     ->where('other_detail.chart_of_account_id', '!=', $kasAccount->id);
+                    ->where('other_detail.chart_of_account_id', '!=', $kasAccount->id);
             })
             ->join('chart_of_accounts as other_detail_coa', 'other_detail.chart_of_account_id', '=', 'other_detail_coa.id')
             ->where('journal_entry_details.chart_of_account_id', $kasAccount->id)

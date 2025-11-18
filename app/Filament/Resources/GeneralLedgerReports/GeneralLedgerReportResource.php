@@ -63,7 +63,7 @@ class GeneralLedgerReportResource extends Resource
                         $balance = $record->normal_balance === 'debit' ? $debit - $credit : $credit - $debit;
                         return abs($balance);
                     })
-                    ->color(fn ($state): string => $state > 0 ? 'success' : 'gray'),
+                    ->color(fn($state): string => $state > 0 ? 'success' : 'gray'),
             ])
             ->filters([
                 Filter::make('date_range')

@@ -52,14 +52,25 @@ class ReportController extends Controller
             // Format total savings to float
             $totalSavings = (float) $totalSavings;
 
-            // Get AD/ART file info
-            $adArtFileUrl = null;
-            $adArtFileExists = false;
+            // Get AD file info
+            $adFileUrl = null;
+            $adFileExists = false;
 
-            if ($cooperative->ad_art_file) {
-                $adArtFileExists = Storage::disk('public')->exists($cooperative->ad_art_file);
-                if ($adArtFileExists) {
-                    $adArtFileUrl = asset('storage/' . $cooperative->ad_art_file);
+            if ($cooperative->ad_file) {
+                $adFileExists = Storage::disk('public')->exists($cooperative->ad_file);
+                if ($adFileExists) {
+                    $adFileUrl = asset('storage/' . $cooperative->ad_file);
+                }
+            }
+
+            // Get ART file info
+            $artFileUrl = null;
+            $artFileExists = false;
+
+            if ($cooperative->art_file) {
+                $artFileExists = Storage::disk('public')->exists($cooperative->art_file);
+                if ($artFileExists) {
+                    $artFileUrl = asset('storage/' . $cooperative->art_file);
                 }
             }
 
@@ -79,10 +90,15 @@ class ReportController extends Controller
                         'established_date' => $cooperative->established_date->format('Y-m-d'),
                         'logo' => $cooperative->logo ? asset('storage/' . $cooperative->logo) : null,
                     ],
-                    'ad_art' => [
-                        'file_exists' => $adArtFileExists,
-                        'file_url' => $adArtFileUrl,
-                        'file_name' => $cooperative->ad_art_file ? basename($cooperative->ad_art_file) : null,
+                    'ad' => [
+                        'file_exists' => $adFileExists,
+                        'file_url' => $adFileUrl,
+                        'file_name' => $cooperative->ad_file ? basename($cooperative->ad_file) : null,
+                    ],
+                    'art' => [
+                        'file_exists' => $artFileExists,
+                        'file_url' => $artFileUrl,
+                        'file_name' => $cooperative->art_file ? basename($cooperative->art_file) : null,
                     ],
                 ],
             ]);
@@ -288,12 +304,12 @@ class ReportController extends Controller
     }
 
     /**
-     * Download AD/ART file
+     * Download AD file
      *
      * @param Request $request
      * @return JsonResponse|\Symfony\Component\HttpFoundation\BinaryFileResponse
      */
-    public function downloadAdArt(Request $request)
+    public function downloadAd(Request $request)
     {
         try {
             $user = Auth::user();
@@ -315,24 +331,24 @@ class ReportController extends Controller
                 ], 404);
             }
 
-            if (!$cooperative->ad_art_file) {
+            if (!$cooperative->ad_file) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'File AD/ART tidak tersedia',
+                    'message' => 'File AD tidak tersedia',
                 ], 404);
             }
 
             // Check if file exists
-            if (!Storage::disk('public')->exists($cooperative->ad_art_file)) {
+            if (!Storage::disk('public')->exists($cooperative->ad_file)) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'File AD/ART tidak ditemukan di server',
+                    'message' => 'File AD tidak ditemukan di server',
                 ], 404);
             }
 
             // Get file path
-            $filePath = Storage::disk('public')->path($cooperative->ad_art_file);
-            $fileName = 'AD_ART_' . str_replace(' ', '_', $cooperative->name) . '.pdf';
+            $filePath = Storage::disk('public')->path($cooperative->ad_file);
+            $fileName = 'AD_' . str_replace(' ', '_', $cooperative->name) . '.pdf';
 
             // Return file download response
             return response()->download($filePath, $fileName, [
@@ -344,6 +360,78 @@ class ReportController extends Controller
                 'message' => 'Terjadi kesalahan server: ' . $e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * Download ART file
+     *
+     * @param Request $request
+     * @return JsonResponse|\Symfony\Component\HttpFoundation\BinaryFileResponse
+     */
+    public function downloadArt(Request $request)
+    {
+        try {
+            $user = Auth::user();
+            $cooperativeId = $user->cooperative_id;
+
+            if (!$cooperativeId) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'User tidak terhubung dengan koperasi',
+                ], 404);
+            }
+
+            $cooperative = $user->cooperative;
+
+            if (!$cooperative) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Data koperasi tidak ditemukan',
+                ], 404);
+            }
+
+            if (!$cooperative->art_file) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'File ART tidak tersedia',
+                ], 404);
+            }
+
+            // Check if file exists
+            if (!Storage::disk('public')->exists($cooperative->art_file)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'File ART tidak ditemukan di server',
+                ], 404);
+            }
+
+            // Get file path
+            $filePath = Storage::disk('public')->path($cooperative->art_file);
+            $fileName = 'ART_' . str_replace(' ', '_', $cooperative->name) . '.pdf';
+
+            // Return file download response
+            return response()->download($filePath, $fileName, [
+                'Content-Type' => 'application/pdf',
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Terjadi kesalahan server: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Download AD/ART file (deprecated - kept for backward compatibility)
+     * Use downloadAd() or downloadArt() instead
+     *
+     * @param Request $request
+     * @return JsonResponse|\Symfony\Component\HttpFoundation\BinaryFileResponse
+     */
+    public function downloadAdArt(Request $request)
+    {
+        // For backward compatibility, try to download AD file first
+        return $this->downloadAd($request);
     }
 
     /**

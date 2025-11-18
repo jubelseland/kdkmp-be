@@ -187,7 +187,9 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         Route::controller(ReportController::class)->prefix('reports')->group(function () {
             Route::get('/summary', 'summary');
             Route::get('/transactions', 'getAllTransactions');
-            Route::get('/download-ad-art', 'downloadAdArt');
+            Route::get('/download-ad', 'downloadAd');
+            Route::get('/download-art', 'downloadArt');
+            Route::get('/download-ad-art', 'downloadAdArt'); // Deprecated - kept for backward compatibility
         });
     });
 });

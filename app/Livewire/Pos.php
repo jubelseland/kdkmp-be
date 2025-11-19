@@ -22,7 +22,7 @@ class Pos extends Component
     public $categories;
     public $selectedCategory;
     public $search = '';
-    public $print_via_bluetooth = false;
+    public $print_via_bluetooth = true;
     public $barcode = '';
     public $name = 'Umum';
     public $member_id = null;
@@ -56,7 +56,7 @@ class Pos extends Component
         }
 
         // Default: cetak via bluetooth dimatikan jika tidak ada konfigurasi
-        $this->print_via_bluetooth = false;
+        $this->print_via_bluetooth = true;
 
         // Mengambil data kategori dan menambahkan data 'Semua' sebagai pilihan pertama
         $this->categories = collect([['id' => null, 'name' => 'Semua']])

@@ -62,4 +62,12 @@ class ProgramPackage extends Model
     {
         return $this->hasMany(ProgramPackageVariant::class);
     }
+
+    /**
+     * Get the program accounts for the program package.
+     */
+    public function programAccounts(): HasMany
+    {
+        return $this->hasMany(ProgramAccount::class);
+    }
 }

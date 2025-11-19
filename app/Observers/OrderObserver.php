@@ -4,7 +4,9 @@ namespace App\Observers;
 
 use App\Models\Courier;
 use App\Models\Order;
+use App\Services\AutoJournalService;
 use App\Services\CashLedgerService;
+use Illuminate\Support\Facades\Log;
 
 class OrderObserver
 {
@@ -16,6 +18,14 @@ class OrderObserver
         // Post to cash ledger if order is immediately completed
         if ($order->status === 'completed') {
             CashLedgerService::post('order', $order);
+
+            // Create auto journal entry
+            $journal = AutoJournalService::createFromOrder($order);
+            if ($journal) {
+                Log::info("OrderObserver: Auto journal created successfully for order #{$order->id}: {$journal->journal_number}");
+            } else {
+                Log::error("OrderObserver: Failed to create auto journal for order #{$order->id}");
+            }
         }
     }
 
@@ -48,11 +58,27 @@ class OrderObserver
             // Post to cash ledger when order is completed
             if ($newStatus === 'completed' && $oldStatus !== 'completed') {
                 CashLedgerService::post('order', $order);
+
+                // Create auto journal entry
+                $journal = AutoJournalService::createFromOrder($order);
+                if ($journal) {
+                    Log::info("OrderObserver: Auto journal created successfully for order #{$order->id}: {$journal->journal_number}");
+                } else {
+                    Log::error("OrderObserver: Failed to create auto journal for order #{$order->id}");
+                }
             }
 
-            // Reverse ledger if order is cancelled after being completed
+            // Reverse ledger and journal if order is cancelled after being completed
             if ($newStatus === 'cancelled' && $oldStatus === 'completed') {
                 CashLedgerService::reverse('order', $order);
+
+                // Create reversal journal entry
+                $reversalJournal = AutoJournalService::reverseFromOrder($order);
+                if ($reversalJournal) {
+                    Log::info("OrderObserver: Reversal journal created successfully for order #{$order->id}: {$reversalJournal->journal_number}");
+                } else {
+                    Log::warning("OrderObserver: Failed to create reversal journal for order #{$order->id}");
+                }
             }
         }
     }
@@ -65,6 +91,12 @@ class OrderObserver
         // Reverse ledger entry if order was completed
         if ($order->status === 'completed') {
             CashLedgerService::reverse('order', $order);
+
+            // Create reversal journal entry
+            $reversalJournal = AutoJournalService::reverseFromOrder($order);
+            if ($reversalJournal) {
+                Log::info("OrderObserver: Reversal journal created for deleted order #{$order->id}: {$reversalJournal->journal_number}");
+            }
         }
     }
 }

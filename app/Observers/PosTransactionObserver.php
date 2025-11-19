@@ -3,7 +3,9 @@
 namespace App\Observers;
 
 use App\Models\PosTransaction;
+use App\Services\AutoJournalService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 
 class PosTransactionObserver
 {
@@ -48,8 +50,12 @@ class PosTransactionObserver
      */
     public function created(PosTransaction $transaction): void
     {
-        // No external posting (cash ledger/journal) per request.
-        // Keep this hook reserved for future internal side-effects if needed.
+        // Don't create journal here - details are created after transaction
+        // Journal creation will be handled by PosTransactionDetailObserver
+        // after all details are created
+        if ($transaction->status === 'completed') {
+            Log::info("PosTransactionObserver: POS transaction #{$transaction->id} created with status 'completed'. Journal will be created by PosTransactionDetailObserver.");
+        }
     }
 
     /**
@@ -57,7 +63,29 @@ class PosTransactionObserver
      */
     public function updated(PosTransaction $transaction): void
     {
-        // Do not post or reverse to external systems.
+        // Check if status changed
+        if ($transaction->isDirty('status')) {
+            $oldStatus = $transaction->getOriginal('status');
+            $newStatus = $transaction->status;
+
+            if ($newStatus === 'completed' && $oldStatus !== 'completed') {
+                // Transaction was completed - create journal
+                $journal = AutoJournalService::createFromPosTransaction($transaction);
+                if ($journal) {
+                    Log::info("PosTransactionObserver: Auto journal created successfully for POS transaction #{$transaction->id}: {$journal->journal_number}");
+                } else {
+                    Log::error("PosTransactionObserver: Failed to create auto journal for POS transaction #{$transaction->id}");
+                }
+            } elseif (in_array($newStatus, ['cancelled', 'refunded']) && $oldStatus === 'completed') {
+                // Transaction was cancelled or refunded - create reversal journal
+                $reversalJournal = AutoJournalService::reverseFromPosTransaction($transaction);
+                if ($reversalJournal) {
+                    Log::info("PosTransactionObserver: Reversal journal created successfully for POS transaction #{$transaction->id}: {$reversalJournal->journal_number}");
+                } else {
+                    Log::warning("PosTransactionObserver: Failed to create reversal journal for POS transaction #{$transaction->id}");
+                }
+            }
+        }
     }
 
     /**
@@ -65,9 +93,18 @@ class PosTransactionObserver
      */
     public function deleted(PosTransaction $transaction): void
     {
+        // Restore stock
         foreach ($transaction->details as $item) {
             if ($item->product) {
                 $item->product->increment('stock_quantity', $item->quantity);
+            }
+        }
+
+        // Create reversal journal entry if transaction was completed
+        if ($transaction->status === 'completed') {
+            $reversalJournal = AutoJournalService::reverseFromPosTransaction($transaction);
+            if ($reversalJournal) {
+                Log::info("PosTransactionObserver: Reversal journal created for deleted POS transaction #{$transaction->id}: {$reversalJournal->journal_number}");
             }
         }
     }
@@ -82,7 +119,6 @@ class PosTransactionObserver
                 $item->product->decrement('stock_quantity', $item->quantity);
             }
         }
-
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Orders\Pages;
 
+use App\Filament\Resources\Orders\Actions\UpdateOrderStatusAction;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Filament\Resources\Orders\Schemas\OrderInfolist;
 use Filament\Actions\DeleteAction;
@@ -16,6 +17,7 @@ class ViewOrder extends ViewRecord
   protected function getHeaderActions(): array
   {
     return [
+      UpdateOrderStatusAction::make(),
       EditAction::make(),
       DeleteAction::make(),
     ];

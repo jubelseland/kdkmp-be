@@ -34,12 +34,47 @@ class ProductCategory extends Model
     ];
 
     /**
-     * Set the name attribute.
-     * Note: Slug is now auto-generated in ProductCategoryObserver to ensure uniqueness.
+     * Set the name attribute and auto-generate unique slug.
+     * Slug akan selalu di-generate dari name (untuk create dan update).
      */
     public function setNameAttribute($value)
     {
         $this->attributes['name'] = $value;
+
+        // Generate slug otomatis dari name (selalu regenerate untuk memastikan konsistensi)
+        if (!empty($value)) {
+            $this->attributes['slug'] = $this->generateUniqueSlug($value);
+        }
+    }
+
+    /**
+     * Generate unique slug untuk category.
+     * Jika slug sudah ada, tambahkan suffix -2, -3, dst.
+     */
+    protected function generateUniqueSlug(string $name): string
+    {
+        $cooperativeId = $this->attributes['cooperative_id'] ?? $this->cooperative_id ?? null;
+
+        // Jika cooperative_id belum ada, gunakan 1 sebagai fallback
+        if (empty($cooperativeId)) {
+            $cooperativeId = 1;
+        }
+
+        $baseSlug = Str::slug($name);
+        $slug = $baseSlug;
+        $counter = 2;
+
+        // Loop sampai menemukan slug yang unik
+        while (static::where('cooperative_id', $cooperativeId)
+            ->where('slug', $slug)
+            ->where('id', '!=', $this->id ?? 0)
+            ->exists()
+        ) {
+            $slug = $baseSlug . '-' . $counter;
+            $counter++;
+        }
+
+        return $slug;
     }
 
     /**

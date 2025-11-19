@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Orders\Tables;
 
 use App\Filament\Resources\Orders\Actions\ApproveOrderAction;
 use App\Filament\Resources\Orders\Actions\AssignCourierAction;
+use App\Filament\Resources\Orders\Actions\UpdateOrderStatusAction;
 use App\Filament\Exports\OrderExporter;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -163,6 +164,7 @@ class OrdersTable
             ])
             ->recordActions([
                 ViewAction::make(),
+                UpdateOrderStatusAction::make(),
                 ApproveOrderAction::make(),
                 AssignCourierAction::make(),
                 EditAction::make(),

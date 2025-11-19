@@ -22,6 +22,7 @@ class CooperativesTable
             ->columns([
                 ImageColumn::make('logo')
                     ->label('Logo')
+                    ->disk('public')
                     ->imageHeight(40)
                     ->circular(),
                 TextColumn::make('name')

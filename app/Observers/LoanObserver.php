@@ -5,6 +5,8 @@ namespace App\Observers;
 use App\Models\Loan;
 use App\Services\NotificationService;
 use App\Services\CashLedgerService;
+use App\Services\AutoJournalService;
+use Illuminate\Support\Facades\Log;
 
 class LoanObserver
 {
@@ -40,6 +42,13 @@ class LoanObserver
           NotificationService::notifyMemberLoanDisbursed($loan);
           // Post to cash ledger when loan is disbursed
           CashLedgerService::post('loan', $loan);
+          // Create auto journal entry (draft status)
+          $journal = AutoJournalService::createFromLoan($loan);
+          if ($journal) {
+            Log::info("LoanObserver: Auto journal created successfully for loan #{$loan->id}: {$journal->journal_number}");
+          } else {
+            Log::error("LoanObserver: Failed to create auto journal for loan #{$loan->id}");
+          }
           break;
         case 'cancelled':
           NotificationService::notifyMemberLoanCancelled($loan);
@@ -62,6 +71,13 @@ class LoanObserver
     // Reverse ledger entry if loan was disbursed
     if ($loan->status === 'active' && $loan->disbursement_date !== null) {
       CashLedgerService::reverse('loan', $loan);
+      // Create reversal journal entry
+      $reversalJournal = AutoJournalService::reverseFromLoan($loan);
+      if ($reversalJournal) {
+        Log::info("LoanObserver: Reversal journal created successfully for loan #{$loan->id}: {$reversalJournal->journal_number}");
+      } else {
+        Log::warning("LoanObserver: Failed to create reversal journal for loan #{$loan->id}");
+      }
     }
   }
 

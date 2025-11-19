@@ -316,6 +316,14 @@ class Member extends Model
     }
 
     /**
+     * Get the program accounts for the member.
+     */
+    public function programAccounts(): HasMany
+    {
+        return $this->hasMany(ProgramAccount::class);
+    }
+
+    /**
      * Get the addresses for the member.
      */
     public function addresses(): HasMany

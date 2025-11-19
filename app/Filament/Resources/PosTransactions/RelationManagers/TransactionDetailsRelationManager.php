@@ -122,8 +122,14 @@ class TransactionDetailsRelationManager extends RelationManager
                 TextColumn::make('sku')
                     ->label('SKU')
                     ->searchable(),
+                TextColumn::make('cost_price')
+                    ->label('Harga Modal')
+                    ->numeric()
+                    ->prefix('Rp ')
+                    ->formatStateUsing(fn($state) => number_format((float) $state, 0, ',', '.'))
+                    ->sortable(),
                 TextColumn::make('unit_price')
-                    ->label('Harga Satuan')
+                    ->label('Harga Jual')
                     ->numeric()
                     ->prefix('Rp ')
                     ->formatStateUsing(fn($state) => number_format((float) $state, 0, ',', '.'))
@@ -153,11 +159,13 @@ class TransactionDetailsRelationManager extends RelationManager
                 TextColumn::make('created_at')
                     ->label('Dibuat')
                     ->dateTime()
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('updated_at')
                     ->label('Diubah')
                     ->dateTime()
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->headerActions([
                 CreateAction::make()

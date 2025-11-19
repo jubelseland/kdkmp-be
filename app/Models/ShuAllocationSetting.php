@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class ShuAllocationSetting extends Model
+{
+    use SoftDeletes;
+
+    protected $fillable = [
+        'cooperative_id',
+        'is_active',
+        'description',
+    ];
+
+    protected $casts = [
+        'is_active' => 'boolean',
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime',
+        'deleted_at' => 'datetime',
+    ];
+
+    /**
+     * Get the cooperative that owns this setting.
+     */
+    public function cooperative(): BelongsTo
+    {
+        return $this->belongsTo(Cooperative::class);
+    }
+
+    /**
+     * Get the allocation items for this setting.
+     */
+    public function items(): HasMany
+    {
+        return $this->hasMany(ShuAllocationItem::class)->orderBy('order');
+    }
+
+    /**
+     * Get total percentage of all items.
+     */
+    public function getTotalPercentageAttribute(): float
+    {
+        return $this->items()->sum('percentage');
+    }
+
+    /**
+     * Scope a query to only include active settings.
+     */
+    public function scopeActive($query)
+    {
+        return $query->where('is_active', true);
+    }
+}

@@ -70,6 +70,8 @@ class AdminPanelProvider extends PanelProvider
                     ->label('Laporan Keuangan')
                     ->icon('heroicon-o-chart-bar'),
                 NavigationGroup::make()
+                    ->label('SHU'),
+                NavigationGroup::make()
                     ->label('Data Wilayah')
                     ->icon('heroicon-o-map'),
                 NavigationGroup::make()

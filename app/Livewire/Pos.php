@@ -518,6 +518,15 @@ class Pos extends Component
                 $qty = (int)$item['quantity'];
                 $unit = (float)$item['price'];
                 $cost = (float)($item['cost_price'] ?? 0);
+
+                // Fallback: if cost_price is 0 or null, try to get from product
+                if ($cost <= 0) {
+                    $product = Product::find($item['product_id']);
+                    if ($product && $product->purchase_price) {
+                        $cost = (float)$product->purchase_price;
+                    }
+                }
+
                 PosTransactionDetail::create([
                     'pos_transaction_id' => $order->id,
                     'product_id' => $item['product_id'],
@@ -530,6 +539,11 @@ class Pos extends Component
                     'profit' => ($unit - $cost) * $qty,
                 ]);
             }
+
+            // Create journal after all details are created
+            $order->refresh();
+            $order->load('details.product');
+            \App\Services\AutoJournalService::createFromPosTransaction($order);
 
             // Simpan ID order untuk cetak
             $this->orderToPrint = $order->id;

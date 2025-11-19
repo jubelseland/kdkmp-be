@@ -3,7 +3,9 @@
 namespace App\Observers;
 
 use App\Models\InventoryItem;
+use App\Services\AutoJournalService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class InventoryItemObserver
 {
@@ -13,6 +15,9 @@ class InventoryItemObserver
     public function created(InventoryItem $inventoryItem): void
     {
         $this->applyStockChange($inventoryItem, $this->resolveDeltaForType($inventoryItem));
+
+        // Trigger journal creation after item is created
+        $this->triggerJournalCreation($inventoryItem);
     }
 
     /**
@@ -135,5 +140,47 @@ class InventoryItemObserver
 
             $product->forceFill($updateData)->save();
         });
+    }
+
+    /**
+     * Trigger journal creation for inventory after items are added
+     */
+    protected function triggerJournalCreation(InventoryItem $inventoryItem): void
+    {
+        $inventory = $inventoryItem->inventory;
+
+        if (!$inventory) {
+            return;
+        }
+
+        // Skip adjustment type
+        if ($inventory->type === 'adjustment') {
+            return;
+        }
+
+        // Check if journal already exists
+        $existingJournal = \App\Models\JournalEntry::where('reference_type', \App\Models\Inventory::class)
+            ->where('reference_id', $inventory->id)
+            ->first();
+
+        if ($existingJournal) {
+            return;
+        }
+
+        // Calculate total from all items
+        $inventory->refresh();
+        $total = $inventory->inventoryItems->sum(function ($item) {
+            return ($item->cost_price ?? 0) * ($item->quantity ?? 0);
+        });
+
+        // Only create journal if total > 0
+        if ($total > 0) {
+            $journal = AutoJournalService::createFromInventory($inventory);
+            if ($journal) {
+                Log::info("InventoryItemObserver: Auto journal created successfully for inventory #{$inventory->id}: {$journal->journal_number}");
+            } else {
+                Log::error("InventoryItemObserver: Failed to create auto journal for inventory #{$inventory->id}");
+            }
+        }
     }
 }

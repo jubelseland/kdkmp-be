@@ -5,6 +5,8 @@ namespace App\Observers;
 use App\Models\LoanPayment;
 use App\Services\NotificationService;
 use App\Services\CashLedgerService;
+use App\Services\AutoJournalService;
+use Illuminate\Support\Facades\Log;
 
 class LoanPaymentObserver
 {
@@ -19,6 +21,13 @@ class LoanPaymentObserver
     // Post to cash ledger if payment is immediately confirmed
     if ($loanPayment->status === 'confirmed') {
       CashLedgerService::post('loan_payment', $loanPayment);
+      // Create auto journal entry (draft status)
+      $journal = AutoJournalService::createFromLoanPayment($loanPayment);
+      if ($journal) {
+        Log::info("LoanPaymentObserver: Auto journal created successfully for loan payment #{$loanPayment->id}: {$journal->journal_number}");
+      } else {
+        Log::error("LoanPaymentObserver: Failed to create auto journal for loan payment #{$loanPayment->id}");
+      }
     }
   }
 
@@ -37,18 +46,37 @@ class LoanPaymentObserver
           // Payment was approved - notification already sent in ApprovePaymentAction
           // Post to cash ledger when payment is confirmed
           CashLedgerService::post('loan_payment', $loanPayment);
+          // Create auto journal entry (draft status)
+          $journal = AutoJournalService::createFromLoanPayment($loanPayment);
+          if ($journal) {
+            Log::info("LoanPaymentObserver: Auto journal created successfully for loan payment #{$loanPayment->id}: {$journal->journal_number}");
+          } else {
+            Log::error("LoanPaymentObserver: Failed to create auto journal for loan payment #{$loanPayment->id}");
+          }
           break;
         case 'rejected':
           // Payment was rejected - notification already sent in RejectPaymentAction
           // Reverse ledger if payment was previously confirmed
           if ($oldStatus === 'confirmed') {
             CashLedgerService::reverse('loan_payment', $loanPayment);
+            // Create reversal journal entry
+            $reversalJournal = AutoJournalService::reverseFromLoanPayment($loanPayment);
+            if ($reversalJournal) {
+              Log::info("LoanPaymentObserver: Reversal journal created successfully for loan payment #{$loanPayment->id}: {$reversalJournal->journal_number}");
+            } else {
+              Log::warning("LoanPaymentObserver: Failed to create reversal journal for loan payment #{$loanPayment->id}");
+            }
           }
           break;
         default:
           // For any other status change from confirmed, reverse the ledger
           if ($oldStatus === 'confirmed') {
             CashLedgerService::reverse('loan_payment', $loanPayment);
+            // Create reversal journal entry
+            $reversalJournal = AutoJournalService::reverseFromLoanPayment($loanPayment);
+            if ($reversalJournal) {
+              Log::info("LoanPaymentObserver: Reversal journal created for non-confirmed state for loan payment #{$loanPayment->id}: {$reversalJournal->journal_number}");
+            }
           }
           break;
       }
@@ -63,6 +91,11 @@ class LoanPaymentObserver
     // Reverse ledger entry if payment was confirmed
     if ($loanPayment->status === 'confirmed') {
       CashLedgerService::reverse('loan_payment', $loanPayment);
+      // Create reversal journal entry
+      $reversalJournal = AutoJournalService::reverseFromLoanPayment($loanPayment);
+      if ($reversalJournal) {
+        Log::info("LoanPaymentObserver: Reversal journal created for deleted loan payment #{$loanPayment->id}: {$reversalJournal->journal_number}");
+      }
     }
   }
 

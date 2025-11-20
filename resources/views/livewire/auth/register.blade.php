@@ -3,7 +3,6 @@
 use App\Models\User;
 use App\Models\Cooperative;
 use Illuminate\Auth\Events\Registered;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rules;
@@ -83,6 +82,7 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
 
         $validated['password'] = Hash::make($validated['password']);
         $validated['cooperative_id'] = (int) $validated['cooperative_id'];
+        $validated['status'] = User::STATUS_PENDING;
 
         event(new Registered(($user = User::create($validated))));
 
@@ -92,11 +92,20 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
             config('permission.column_names.team_foreign_key', 'team_id') => $teamId,
         ]);
 
-        Auth::login($user);
+        Session::flash('status', 'Pengajuan registrasi berhasil dikirim. Tunggu persetujuan admin.');
 
-        Session::regenerate();
+        $this->reset([
+            'name',
+            'email',
+            'password',
+            'password_confirmation',
+            'cooperative_id',
+            'role_id',
+            'cooperativeSearch',
+            'roleSearch',
+        ]);
 
-        $this->redirectIntended('/admin', navigate: false);
+        $this->redirectRoute('login', navigate: true);
     }
 }; ?>
 

@@ -33,6 +33,12 @@ new #[Layout('components.layouts.auth')] class extends Component {
 
         $user = $this->validateCredentials();
 
+        if ($user->status !== User::STATUS_APPROVED) {
+            throw ValidationException::withMessages([
+                'email' => 'Akun Anda belum disetujui administrator.',
+            ]);
+        }
+
         if (Features::canManageTwoFactorAuthentication() && $user->hasEnabledTwoFactorAuthentication()) {
             Session::put([
                 'login.id' => $user->getKey(),

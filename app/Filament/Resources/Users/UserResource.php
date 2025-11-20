@@ -36,7 +36,9 @@ class UserResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        return static::getModel()::count();
+        $pending = static::getModel()::where('status', User::STATUS_PENDING)->count();
+
+        return $pending > 0 ? (string) $pending : null;
     }
 
     public static function form(Schema $schema): Schema

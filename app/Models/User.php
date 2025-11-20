@@ -34,6 +34,9 @@ class User extends Authenticatable implements FilamentUser, HasTenants
         'name',
         'email',
         'password',
+        'status',
+        'approved_by',
+        'approved_at',
     ];
 
     /**
@@ -56,8 +59,13 @@ class User extends Authenticatable implements FilamentUser, HasTenants
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'approved_at' => 'datetime',
         ];
     }
+
+    public const STATUS_PENDING = 'pending';
+    public const STATUS_APPROVED = 'approved';
+    public const STATUS_REJECTED = 'rejected';
 
     /**
      * Get the user's initials
@@ -79,6 +87,11 @@ class User extends Authenticatable implements FilamentUser, HasTenants
         return $this->belongsTo(Cooperative::class);
     }
 
+    public function approvedBy(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'approved_by');
+    }
+
     /**
      * Get the member associated with the user.
      */
@@ -92,7 +105,7 @@ class User extends Authenticatable implements FilamentUser, HasTenants
      */
     public function canAccessPanel(Panel $panel): bool
     {
-        return true; // Allow all users to access the panel
+        return $this->status === self::STATUS_APPROVED;
     }
 
     /**

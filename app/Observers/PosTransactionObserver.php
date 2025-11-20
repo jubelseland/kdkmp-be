@@ -14,24 +14,22 @@ class PosTransactionObserver
      */
     public function creating(PosTransaction $transaction): void
     {
-        // Auto-generate transaction number if missing: POS-YYYYMMDD-XXXX
+        // Auto-generate transaction number if missing: TRX202411190001 (urut berdasarkan hari)
         if (empty($transaction->transaction_number)) {
-            $datePart = now()->format('Ymd');
-            $prefix = 'POS-' . $datePart . '-';
+            $today = now();
+            $datePart = $today->format('Ymd');
+            $transactionCount = PosTransaction::whereDate('created_at', $today->toDateString())->count();
+            $transactionNumber = 'TRX' . $datePart . str_pad($transactionCount + 1, 4, '0', STR_PAD_LEFT);
 
-            $sequence = (int) PosTransaction::whereDate('created_at', today())->count() + 1;
+            // Check for uniqueness (handle race conditions)
             $attempts = 0;
-            do {
-                $seqPart = str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
-                $candidate = $prefix . $seqPart;
-                $exists = PosTransaction::where('transaction_number', $candidate)->withTrashed()->exists();
-                if (! $exists) {
-                    $transaction->transaction_number = $candidate;
-                    break;
-                }
-                $sequence++;
+            while (PosTransaction::where('transaction_number', $transactionNumber)->withTrashed()->exists() && $attempts < 25) {
+                $transactionCount++;
+                $transactionNumber = 'TRX' . $datePart . str_pad($transactionCount + 1, 4, '0', STR_PAD_LEFT);
                 $attempts++;
-            } while ($attempts < 25);
+            }
+
+            $transaction->transaction_number = $transactionNumber;
         }
 
         // Set transaction date to today if not provided

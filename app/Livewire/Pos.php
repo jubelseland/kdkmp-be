@@ -498,9 +498,14 @@ class Pos extends Component
                 return;
             }
 
+            // Generate nomor transaksi dengan format: TRX202411190001 (urut berdasarkan hari)
+            $today = now();
+            $transactionCount = PosTransaction::whereDate('created_at', $today->toDateString())->count();
+            $transactionNumber = 'TRX' . $today->format('Ymd') . str_pad($transactionCount + 1, 4, '0', STR_PAD_LEFT);
+
             $order = PosTransaction::create([
                 'payment_method_id' => $payment_method_id_temp,
-                'transaction_number' => strtoupper('POS-' . now()->format('YmdHis') . '-' . random_int(100, 999)),
+                'transaction_number' => $transactionNumber,
                 'member_id' => $this->member_id,
                 'customer_name' => $this->name,
                 'subtotal' => $this->total_price,
@@ -582,7 +587,7 @@ class Pos extends Component
             store: $order->store,
             order: $order,
             items: $items,
-            date: ($order->transaction_date ?? $order->created_at)->format('d-m-Y H:i:s')
+            date: $order->created_at->format('d-m-Y H:i:s')
         );
 
         $this->showConfirmationModal = false;

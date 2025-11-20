@@ -73,7 +73,7 @@ class DirectPrintService
             $printer->setJustification(Printer::JUSTIFY_LEFT);
             $printer->text("No.Transaksi: " . $order->transaction_number . "\n");
             $printer->text("Pembayaran: " . ($order->paymentMethod->name ?? '-') . "\n");
-            $printer->text("Tanggal: " . ($order->transaction_date ?? $order->created_at)->format('d-m-Y H:i:s') . "\n");
+            $printer->text("Tanggal: " . $order->created_at->format('d-m-Y H:i:s') . "\n");
             $printer->text("================================\n");
             $printer->text($formatRow("Nama Barang", "Qty", "Harga") . "\n");
             $printer->text("--------------------------------\n");

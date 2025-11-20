@@ -4,7 +4,6 @@ namespace App\Filament\Resources\PosTransactions\Tables;
 
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
@@ -27,20 +26,11 @@ class PosTransactionsTable
                 TextColumn::make('store.name')
                     ->label('Toko')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
-                TextColumn::make('cooperative.name')
-                    ->label('Koperasi')
-                    ->searchable()
-                    ->sortable(),
-
-                TextColumn::make('cashier.name')
-                    ->label('Kasir')
-                    ->searchable()
-                    ->sortable(),
-
-                TextColumn::make('member.full_name')
-                    ->label('Anggota')
+                TextColumn::make('member.member_number')
+                    ->label('No. Anggota')
                     ->placeholder('-')
                     ->searchable()
                     ->toggleable(isToggledHiddenByDefault: true),
@@ -58,13 +48,14 @@ class PosTransactionsTable
                     ->weight('bold'),
 
                 TextColumn::make('paymentMethod.name')
-                    ->label('Metode Bayar')
+                    ->label('Metode Pembayaran')
                     ->toggleable(isToggledHiddenByDefault: false),
 
-                TextColumn::make('transaction_date')
-                    ->label('Tanggal Transaksi')
-                    ->date('d M Y')
-                    ->sortable(),
+                TextColumn::make('cashier.name')
+                    ->label('Kasir')
+                    ->searchable()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: false),
 
                 TextColumn::make('status')
                     ->label('Status')
@@ -89,10 +80,9 @@ class PosTransactionsTable
                     }),
 
                 TextColumn::make('created_at')
-                    ->label('Dibuat')
+                    ->label('Tanggal Transaksi')
                     ->dateTime('d M Y H:i')
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->sortable(),
 
                 TextColumn::make('deleted_at')
                     ->label('Dihapus')
@@ -113,7 +103,6 @@ class PosTransactionsTable
             ])
             ->recordActions([
                 ViewAction::make(),
-                EditAction::make(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

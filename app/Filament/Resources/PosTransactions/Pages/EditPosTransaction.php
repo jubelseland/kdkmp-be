@@ -12,11 +12,6 @@ class EditPosTransaction extends EditRecord
 {
     protected static string $resource = PosTransactionResource::class;
 
-    protected function getRedirectUrl(): string
-    {
-        return $this->getResource()::getUrl('index');
-    }
-
     protected function getHeaderActions(): array
     {
         return [
@@ -24,10 +19,5 @@ class EditPosTransaction extends EditRecord
             ForceDeleteAction::make(),
             RestoreAction::make(),
         ];
-    }
-
-    protected function getSavedNotificationTitle(): ?string
-    {
-        return 'Transaksi POS berhasil diperbarui';
     }
 }

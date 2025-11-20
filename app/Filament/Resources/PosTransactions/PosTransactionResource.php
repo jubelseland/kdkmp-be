@@ -3,8 +3,6 @@
 namespace App\Filament\Resources\PosTransactions;
 
 use App\Filament\Resources\PosTransactions\RelationManagers\TransactionDetailsRelationManager;
-use App\Filament\Resources\PosTransactions\Pages\CreatePosTransaction;
-use App\Filament\Resources\PosTransactions\Pages\EditPosTransaction;
 use App\Filament\Resources\PosTransactions\Pages\ListPosTransactions;
 use App\Filament\Resources\PosTransactions\Schemas\PosTransactionForm;
 use App\Filament\Resources\PosTransactions\Tables\PosTransactionsTable;
@@ -58,9 +56,7 @@ class PosTransactionResource extends Resource
     {
         return [
             'index' => ListPosTransactions::route('/'),
-            'create' => CreatePosTransaction::route('/create'),
             'view' => \App\Filament\Resources\PosTransactions\Pages\ViewPosTransaction::route('/{record}'),
-            'edit' => EditPosTransaction::route('/{record}/edit'),
         ];
     }
 

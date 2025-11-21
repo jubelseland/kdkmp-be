@@ -293,12 +293,21 @@ class NotificationService
       $pokokAmount = $pokokSavingType ? number_format($pokokSavingType->minimum_amount, 0, ',', '.') : '0';
       $memberNumber = $member->member_number ?? 'N/A';
 
+      // Send in-app notification
       Notification::make()
         ->title('Pendaftaran Disetujui')
         ->icon('heroicon-o-check-circle')
         ->success()
         ->body("Selamat! Pendaftaran Anda sebagai anggota telah disetujui. Nomor anggota Anda: {$memberNumber}. Rekening simpanan telah dibuat dan Anda memiliki kewajiban Simpanan Pokok sebesar Rp {$pokokAmount}")
         ->sendToDatabase($member->user, isEventDispatched: true);
+
+      // Send email notification
+      if ($member->user->email) {
+        \Illuminate\Support\Facades\Mail::to($member->user->email)
+          ->send(new \App\Mail\MemberApprovedMail($member, $pokokAmount));
+
+        Log::info("Member approval email sent to {$member->user->email}");
+      }
 
       Log::info("Member approval notification sent to member {$member->id}");
     } catch (\Exception $e) {
@@ -316,12 +325,21 @@ class NotificationService
         return;
       }
 
+      // Send in-app notification
       Notification::make()
         ->title('Pendaftaran Ditolak')
         ->icon('heroicon-o-x-circle')
         ->danger()
         ->body("Maaf, pendaftaran Anda ditolak" . ($reason ? ". Alasan: {$reason}" : ""))
         ->sendToDatabase($member->user, isEventDispatched: true);
+
+      // Send email notification
+      if ($member->user->email) {
+        \Illuminate\Support\Facades\Mail::to($member->user->email)
+          ->send(new \App\Mail\MemberRejectedMail($member, $reason));
+
+        Log::info("Member rejection email sent to {$member->user->email}");
+      }
 
       Log::info("Member rejection notification sent to member {$member->id}");
     } catch (\Exception $e) {

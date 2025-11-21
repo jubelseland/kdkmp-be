@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\Members\Pages;
 
+use App\Filament\Resources\Members\Actions\ApproveMemberAction;
+use App\Filament\Resources\Members\Actions\RejectMemberAction;
 use App\Filament\Resources\Members\MemberResource;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -14,6 +16,8 @@ class ViewMember extends ViewRecord
   protected function getHeaderActions(): array
   {
     return [
+      ApproveMemberAction::make(),
+      RejectMemberAction::make(),
       EditAction::make(),
       DeleteAction::make(),
     ];

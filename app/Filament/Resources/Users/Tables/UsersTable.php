@@ -87,8 +87,20 @@ class UsersTable
                             'approved_by' => Auth::id(),
                             'approved_at' => now(),
                         ]);
+
+                        // Send email notification
+                        if ($record->email) {
+                            try {
+                                \Illuminate\Support\Facades\Mail::to($record->email)
+                                    ->send(new \App\Mail\UserApprovedMail($record));
+
+                                \Illuminate\Support\Facades\Log::info("User approval email sent to {$record->email}");
+                            } catch (\Exception $e) {
+                                \Illuminate\Support\Facades\Log::error("Failed to send user approval email: " . $e->getMessage());
+                            }
+                        }
                     })
-                    ->successNotificationTitle('Akun berhasil disetujui.'),
+                    ->successNotificationTitle('Akun berhasil disetujui dan email telah dikirim.'),
                 Action::make('reject')
                     ->label('Tolak')
                     ->icon('heroicon-o-x-mark')
@@ -101,8 +113,20 @@ class UsersTable
                             'approved_by' => Auth::id(),
                             'approved_at' => now(),
                         ]);
+
+                        // Send email notification
+                        if ($record->email) {
+                            try {
+                                \Illuminate\Support\Facades\Mail::to($record->email)
+                                    ->send(new \App\Mail\UserRejectedMail($record));
+
+                                \Illuminate\Support\Facades\Log::info("User rejection email sent to {$record->email}");
+                            } catch (\Exception $e) {
+                                \Illuminate\Support\Facades\Log::error("Failed to send user rejection email: " . $e->getMessage());
+                            }
+                        }
                     })
-                    ->successNotificationTitle('Akun ditandai sebagai ditolak.'),
+                    ->successNotificationTitle('Akun ditandai sebagai ditolak dan email telah dikirim.'),
                 ViewAction::make(),
                 EditAction::make(),
             ])

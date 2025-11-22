@@ -35,7 +35,7 @@ class MemberAddressController extends Controller
       $status = $request->get('status'); // active, inactive, all
 
       $query = $member->addresses()
-        ->with('village')
+        ->with('village.district.regency.province')
         ->orderBy('is_primary', 'desc')
         ->orderBy('is_active', 'desc')
         ->orderBy('created_at', 'desc');
@@ -55,6 +55,18 @@ class MemberAddressController extends Controller
           'recipient_name' => $address->recipient_name,
           'recipient_phone' => $address->recipient_phone,
           'address' => $address->address,
+          'province' => $address->village && $address->village->district && $address->village->district->regency && $address->village->district->regency->province ? [
+            'id' => $address->village->district->regency->province->id,
+            'name' => $address->village->district->regency->province->name,
+          ] : null,
+          'regency' => $address->village && $address->village->district && $address->village->district->regency ? [
+            'id' => $address->village->district->regency->id,
+            'name' => $address->village->district->regency->name,
+          ] : null,
+          'district' => $address->village && $address->village->district ? [
+            'id' => $address->village->district->id,
+            'name' => $address->village->district->name,
+          ] : null,
           'village' => $address->village ? [
             'id' => $address->village->id,
             'name' => $address->village->name,
@@ -115,7 +127,7 @@ class MemberAddressController extends Controller
       }
 
       $address = $member->addresses()
-        ->with('village')
+        ->with('village.district.regency.province')
         ->find($id);
 
       if (!$address) {
@@ -134,6 +146,18 @@ class MemberAddressController extends Controller
           'recipient_name' => $address->recipient_name,
           'recipient_phone' => $address->recipient_phone,
           'address' => $address->address,
+          'province' => $address->village && $address->village->district && $address->village->district->regency && $address->village->district->regency->province ? [
+            'id' => $address->village->district->regency->province->id,
+            'name' => $address->village->district->regency->province->name,
+          ] : null,
+          'regency' => $address->village && $address->village->district && $address->village->district->regency ? [
+            'id' => $address->village->district->regency->id,
+            'name' => $address->village->district->regency->name,
+          ] : null,
+          'district' => $address->village && $address->village->district ? [
+            'id' => $address->village->district->id,
+            'name' => $address->village->district->name,
+          ] : null,
           'village' => $address->village ? [
             'id' => $address->village->id,
             'name' => $address->village->name,
@@ -220,7 +244,7 @@ class MemberAddressController extends Controller
         'is_primary' => $request->is_primary ?? false,
       ]);
 
-      $address->load('village');
+      $address->load('village.district.regency.province');
 
       DB::commit();
 
@@ -233,6 +257,18 @@ class MemberAddressController extends Controller
           'recipient_name' => $address->recipient_name,
           'recipient_phone' => $address->recipient_phone,
           'address' => $address->address,
+          'province' => $address->village && $address->village->district && $address->village->district->regency && $address->village->district->regency->province ? [
+            'id' => $address->village->district->regency->province->id,
+            'name' => $address->village->district->regency->province->name,
+          ] : null,
+          'regency' => $address->village && $address->village->district && $address->village->district->regency ? [
+            'id' => $address->village->district->regency->id,
+            'name' => $address->village->district->regency->name,
+          ] : null,
+          'district' => $address->village && $address->village->district ? [
+            'id' => $address->village->district->id,
+            'name' => $address->village->district->name,
+          ] : null,
           'village' => $address->village ? [
             'id' => $address->village->id,
             'name' => $address->village->name,
@@ -330,7 +366,7 @@ class MemberAddressController extends Controller
         'is_primary',
       ]));
 
-      $address->load('village');
+      $address->load('village.district.regency.province');
 
       DB::commit();
 
@@ -343,6 +379,18 @@ class MemberAddressController extends Controller
           'recipient_name' => $address->recipient_name,
           'recipient_phone' => $address->recipient_phone,
           'address' => $address->address,
+          'province' => $address->village && $address->village->district && $address->village->district->regency && $address->village->district->regency->province ? [
+            'id' => $address->village->district->regency->province->id,
+            'name' => $address->village->district->regency->province->name,
+          ] : null,
+          'regency' => $address->village && $address->village->district && $address->village->district->regency ? [
+            'id' => $address->village->district->regency->id,
+            'name' => $address->village->district->regency->name,
+          ] : null,
+          'district' => $address->village && $address->village->district ? [
+            'id' => $address->village->district->id,
+            'name' => $address->village->district->name,
+          ] : null,
           'village' => $address->village ? [
             'id' => $address->village->id,
             'name' => $address->village->name,
@@ -466,7 +514,7 @@ class MemberAddressController extends Controller
       // Set this address as primary
       $address->update(['is_primary' => true]);
 
-      $address->load('village');
+      $address->load('village.district.regency.province');
 
       DB::commit();
 
@@ -479,6 +527,18 @@ class MemberAddressController extends Controller
           'recipient_name' => $address->recipient_name,
           'recipient_phone' => $address->recipient_phone,
           'address' => $address->address,
+          'province' => $address->village && $address->village->district && $address->village->district->regency && $address->village->district->regency->province ? [
+            'id' => $address->village->district->regency->province->id,
+            'name' => $address->village->district->regency->province->name,
+          ] : null,
+          'regency' => $address->village && $address->village->district && $address->village->district->regency ? [
+            'id' => $address->village->district->regency->id,
+            'name' => $address->village->district->regency->name,
+          ] : null,
+          'district' => $address->village && $address->village->district ? [
+            'id' => $address->village->district->id,
+            'name' => $address->village->district->name,
+          ] : null,
           'village' => $address->village ? [
             'id' => $address->village->id,
             'name' => $address->village->name,

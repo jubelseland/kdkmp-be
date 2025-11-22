@@ -57,4 +57,44 @@ class Courier extends Model
   {
     return $this->hasMany(DeliveryTracking::class);
   }
+
+  public function wallet()
+  {
+    return $this->hasOne(CourierWallet::class);
+  }
+
+  public function withdrawals(): HasMany
+  {
+    return $this->hasMany(CourierWithdrawal::class);
+  }
+
+  public function bankAccounts(): HasMany
+  {
+    return $this->hasMany(CourierBankAccount::class);
+  }
+
+  /**
+   * Get primary bank account
+   */
+  public function primaryBankAccount()
+  {
+    return $this->hasOne(CourierBankAccount::class)->where('is_primary', true);
+  }
+
+  /**
+   * Get or create wallet for courier
+   */
+  public function getOrCreateWallet(): CourierWallet
+  {
+    if (!$this->wallet) {
+      return CourierWallet::create([
+        'courier_id' => $this->id,
+        'balance' => 0,
+        'total_earned' => 0,
+        'total_withdrawn' => 0,
+      ]);
+    }
+
+    return $this->wallet;
+  }
 }

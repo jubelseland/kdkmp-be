@@ -66,6 +66,17 @@ class OrderObserver
                 } else {
                     Log::error("OrderObserver: Failed to create auto journal for order #{$order->id}");
                 }
+
+                // Auto-transfer delivery fee to courier wallet when order is completed
+                // Only for delivery orders that have a courier assigned
+                if ($order->delivery_type === 'delivery' && $order->courier_id && $order->delivery_fee > 0) {
+                    $courier = Courier::find($order->courier_id);
+                    if ($courier) {
+                        $wallet = $courier->getOrCreateWallet();
+                        $wallet->credit($order->delivery_fee);
+                        Log::info("OrderObserver: Delivery fee Rp " . number_format($order->delivery_fee, 0, ',', '.') . " credited to courier #{$courier->id} wallet for order #{$order->id}");
+                    }
+                }
             }
 
             // Reverse ledger and journal if order is cancelled after being completed

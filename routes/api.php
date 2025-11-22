@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\Article\ArticleController;
 use App\Http\Controllers\Api\Auth\AuthController;
+use App\Http\Controllers\Api\Courier\CourierController;
 use App\Http\Controllers\Api\GeocodingController;
 use App\Http\Controllers\Api\Loan\LoanController;
 use App\Http\Controllers\Api\Loan\LoanPaymentController;
@@ -191,5 +192,31 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
             Route::get('/download-art', 'downloadArt');
             Route::get('/download-ad-art', 'downloadAdArt'); // Deprecated - kept for backward compatibility
         });
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | Courier Routes
+    |--------------------------------------------------------------------------
+    */
+    Route::controller(CourierController::class)->prefix('courier')->group(function () {
+        Route::get('/profile', 'profile');
+
+        // Availability Management
+        Route::put('/toggle-availability', 'toggleAvailability');
+        Route::put('/set-availability', 'setAvailability');
+
+        Route::get('/orders', 'getOrders');
+        Route::get('/orders/{id}', 'getOrderDetail');
+        Route::post('/orders/{id}/update-status', 'updateDeliveryStatus');
+        Route::get('/wallet', 'getWallet');
+        Route::post('/wallet/withdraw', 'requestWithdrawal');
+        Route::get('/wallet/withdrawals', 'getWithdrawals');
+
+        // Bank Account Management
+        Route::get('/bank-accounts', 'getBankAccounts');
+        Route::post('/bank-accounts', 'addBankAccount');
+        Route::put('/bank-accounts/{id}/set-primary', 'setPrimaryBankAccount');
+        Route::delete('/bank-accounts/{id}', 'deleteBankAccount');
     });
 });

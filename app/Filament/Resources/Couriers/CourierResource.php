@@ -31,9 +31,9 @@ class CourierResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Data Mitra Driver';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Marketplace';
+    protected static string | UnitEnum | null $navigationGroup = 'Kurir';
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 1;
 
     public static function getNavigationBadge(): ?string
     {

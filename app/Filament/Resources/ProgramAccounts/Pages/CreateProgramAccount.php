@@ -13,6 +13,11 @@ class CreateProgramAccount extends CreateRecord
 {
     protected static string $resource = ProgramAccountResource::class;
 
+    public function getTitle(): string
+    {
+        return 'Buat Rekening Tabungan Baru';
+    }
+
     protected function mutateFormDataBeforeCreate(array $data): array
     {
         // Auto-generate account_number jika belum ada

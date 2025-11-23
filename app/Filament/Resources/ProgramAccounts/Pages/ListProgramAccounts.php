@@ -70,7 +70,9 @@ class ListProgramAccounts extends ListRecords
                     );
                 }),
 
-            CreateAction::make(),
+            CreateAction::make()
+                ->label('Buat Rekening Tabungan Baru')
+                ->icon('heroicon-o-plus-circle'),
         ];
     }
 

@@ -14,6 +14,11 @@ use App\Http\Controllers\Api\Member\NotificationController;
 use App\Http\Controllers\Api\Member\PaymentMethodController;
 use App\Http\Controllers\Api\Order\CartController;
 use App\Http\Controllers\Api\Order\OrderController;
+use App\Http\Controllers\Api\ProgramTabungan\ProgramPackageController;
+use App\Http\Controllers\Api\ProgramTabungan\ProgramAccountController;
+use App\Http\Controllers\Api\ProgramTabungan\ProgramObligationController;
+use App\Http\Controllers\Api\ProgramTabungan\ProgramTransactionController;
+use App\Http\Controllers\Api\ProgramTabungan\ProgramTypeController;
 use App\Http\Controllers\Api\Report\ReportController;
 use App\Http\Controllers\Api\Saving\SavingController;
 use App\Http\Controllers\Api\Saving\SavingWithdrawalController;
@@ -34,7 +39,7 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::middleware('auth:sanctum')->get('/user', fn (Request $request) => $request->user());
+Route::middleware('auth:sanctum')->get('/user', fn(Request $request) => $request->user());
 
 /*
 |--------------------------------------------------------------------------
@@ -88,6 +93,10 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         Route::post('/reverse-geocode', 'reverseGeocode');
         Route::post('/validate-coordinates', 'validateCoordinates');
     });
+
+    // Program Tabungan - Available to all authenticated users (no member.exists middleware)
+    // Public endpoints for browsing program types and packages
+    Route::apiResource('program-types', ProgramTypeController::class)->only(['index', 'show']);
 
     // Routes requiring member verification
     Route::middleware('member.exists')->group(function () {
@@ -191,6 +200,36 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
             Route::get('/download-ad', 'downloadAd');
             Route::get('/download-art', 'downloadArt');
             Route::get('/download-ad-art', 'downloadAdArt'); // Deprecated - kept for backward compatibility
+        });
+
+        // Program Tabungan - Packages Management (requires member)
+        Route::controller(ProgramPackageController::class)->prefix('program-packages')->group(function () {
+            Route::get('/', 'index');
+            Route::get('/{id}', 'show');
+            Route::post('/{id}/calculate-tenor', 'calculateTenor');
+        });
+
+        // Program Tabungan - Account Management (requires member)
+        Route::controller(ProgramAccountController::class)->prefix('program-accounts')->group(function () {
+            Route::get('/', 'index');
+            Route::middleware('throttle:transactions')->post('/', 'store');
+            Route::get('/{id}', 'show');
+            Route::get('/{id}/dashboard', 'dashboard');
+            Route::get('/{id}/summary', 'summary');
+        });
+
+        // Program Tabungan - Obligations (requires member)
+        Route::controller(ProgramObligationController::class)->prefix('program-accounts/{account_id}/obligations')->group(function () {
+            Route::get('/', 'index'); // List dengan filter (status, period_year, period_month)
+            Route::get('/current', 'current'); // Tagihan bulan ini
+            Route::get('/{id}', 'show'); // Detail tagihan
+        });
+
+        // Program Tabungan - Transactions (requires member)
+        Route::controller(ProgramTransactionController::class)->prefix('program-accounts/{account_id}/transactions')->group(function () {
+            Route::get('/', 'index'); // List dengan filter (transaction_type, confirmation_status, start_date, end_date)
+            Route::middleware('throttle:transactions')->post('/deposit', 'deposit'); // Bayar tagihan
+            Route::get('/{id}', 'show'); // Detail transaksi
         });
     });
 

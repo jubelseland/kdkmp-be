@@ -21,13 +21,13 @@ class ProgramTransactionResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'reference_number';
 
-    protected static ?string $navigationLabel = 'Transaksi Tabungan';
+    protected static ?string $navigationLabel = 'Laporan Transaksi';
 
-    protected static ?string $pluralModelLabel = 'Transaksi Tabungan';
+    protected static ?string $pluralModelLabel = 'Laporan Transaksi';
 
     protected static string | UnitEnum | null $navigationGroup = 'Program Tabungan';
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 6;
 
     public static function getNavigationBadge(): ?string
     {

@@ -7,8 +7,8 @@
     background-color: #e20e1a;
 }
 
-/* Icon notification bell di topbar */
-.fi-topbar button:has(.fi-badge) .fi-icon {
+/* Icon notification bell di topbar - dengan atau tanpa badge */
+.fi-topbar-database-notifications-btn .fi-icon {
     color: white;
 }
 

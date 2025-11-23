@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources\ProgramAccounts\Schemas;
 
+use App\Helpers\NumberGenerator;
 use App\Models\Member;
+use App\Models\ProgramAccount;
 use App\Models\ProgramPackage;
 use App\Models\ProgramPackageVariant;
 use Filament\Forms\Components\DatePicker;
@@ -141,8 +143,9 @@ class ProgramAccountForm
                             ->afterStateUpdated(function ($set, $get, $state) {
                                 $targetAmount = (float) ($get('target_amount') ?? 0);
                                 if ($targetAmount > 0 && $state) {
-                                    $monthlyDeposit = $targetAmount / $state;
-                                    $set('monthly_deposit', round($monthlyDeposit, 2));
+                                    // Hitung setoran per bulan dengan bulatkan ke atas (seperti loan_schedule)
+                                    $monthlyDeposit = ceil($targetAmount / $state);
+                                    $set('monthly_deposit', $monthlyDeposit);
                                 }
 
                                 // Update end_date saat tenor_months berubah
@@ -227,30 +230,6 @@ class ProgramAccountForm
      */
     public static function generateAccountNumber($programPackageId): string
     {
-        $package = ProgramPackage::with('programType')->find($programPackageId);
-        if (!$package || !$package->programType) {
-            return '';
-        }
-
-        $programTypeCode = strtoupper($package->programType->code);
-        $currentYear = date('Y');
-
-        // Cari nomor urut terakhir untuk program type ini di tahun ini
-        $lastAccount = \App\Models\ProgramAccount::where('account_number', 'like', "{$programTypeCode}-{$currentYear}-%")
-            ->orderBy('account_number', 'desc')
-            ->first();
-
-        if ($lastAccount) {
-            // Ambil 3 digit terakhir dan tambah 1
-            $lastNumber = (int) substr($lastAccount->account_number, -3);
-            $nextNumber = $lastNumber + 1;
-        } else {
-            $nextNumber = 1;
-        }
-
-        // Format dengan padding 3 digit
-        $sequenceNumber = str_pad($nextNumber, 3, '0', STR_PAD_LEFT);
-
-        return "{$programTypeCode}-{$currentYear}-{$sequenceNumber}";
+        return NumberGenerator::generateProgramAccountNumber((int) $programPackageId);
     }
 }

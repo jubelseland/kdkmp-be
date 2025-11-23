@@ -16,6 +16,8 @@ class TransactionsRelationManager extends RelationManager
 {
   protected static string $relationship = 'programTransactions';
 
+  protected static bool $isLazy = false;
+
   public static function getTitle(Model $ownerRecord, string $pageClass): string
   {
     return 'Riwayat Transaksi';
@@ -63,19 +65,19 @@ class TransactionsRelationManager extends RelationManager
 
         TextColumn::make('amount')
           ->label('Jumlah')
-          ->money('IDR')
+          ->money('IDR', decimalPlaces: 0)
           ->weight('bold')
           ->sortable(),
 
         TextColumn::make('balance_before')
           ->label('Saldo Sebelum')
-          ->money('IDR')
+          ->money('IDR', decimalPlaces: 0)
           ->sortable()
           ->toggleable(isToggledHiddenByDefault: true),
 
         TextColumn::make('balance_after')
           ->label('Saldo Sesudah')
-          ->money('IDR')
+          ->money('IDR', decimalPlaces: 0)
           ->weight('medium')
           ->color('success')
           ->sortable(),

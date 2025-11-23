@@ -16,9 +16,11 @@ class ObligationsRelationManager extends RelationManager
 {
   protected static string $relationship = 'programObligations';
 
+  protected static bool $isLazy = false;
+
   public static function getTitle(Model $ownerRecord, string $pageClass): string
   {
-    return 'Tagihan Bulanan';
+    return 'Jadwal Cicilan';
   }
 
   public function table(Table $table): Table
@@ -43,18 +45,18 @@ class ObligationsRelationManager extends RelationManager
 
         TextColumn::make('obligated_amount')
           ->label('Jumlah Tagihan')
-          ->money('IDR')
+          ->money('IDR', decimalPlaces: 0)
           ->sortable(),
 
         TextColumn::make('paid_amount')
           ->label('Sudah Dibayar')
-          ->money('IDR')
+          ->money('IDR', decimalPlaces: 0)
           ->color('success')
           ->sortable(),
 
         TextColumn::make('remaining_amount')
           ->label('Sisa Tagihan')
-          ->money('IDR')
+          ->money('IDR', decimalPlaces: 0)
           ->color('warning')
           ->sortable(),
 

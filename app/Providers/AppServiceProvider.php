@@ -16,6 +16,7 @@ use App\Models\LoanPayment;
 use App\Models\Role;
 use App\Models\SavingTransaction;
 use App\Models\SavingWithdrawal;
+use App\Models\ProgramTransaction;
 use App\Observers\DeliveryTrackingObserver;
 use App\Observers\InventoryObserver;
 use App\Observers\InventoryItemObserver;
@@ -28,6 +29,7 @@ use App\Observers\PaymentMethodObserver;
 use App\Observers\ProductObserver;
 use App\Observers\SavingTransactionObserver;
 use App\Observers\SavingWithdrawalObserver;
+use App\Observers\ProgramTransactionObserver;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
@@ -66,6 +68,7 @@ class AppServiceProvider extends ServiceProvider
         InventoryItem::observe(InventoryItemObserver::class);
         PosTransaction::observe(PosTransactionObserver::class);
         PosTransactionDetail::observe(PosTransactionDetailObserver::class);
+        ProgramTransaction::observe(ProgramTransactionObserver::class);
 
         // Super admin bypass untuk semua permissions
         Gate::before(function ($user, $ability) {

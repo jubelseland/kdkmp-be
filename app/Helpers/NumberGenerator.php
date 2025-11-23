@@ -6,6 +6,9 @@ use App\Models\PosTransaction;
 use App\Models\Inventory;
 use App\Models\Member;
 use App\Models\Order;
+use App\Models\ProgramAccount;
+use App\Models\ProgramPackage;
+use App\Models\ProgramTransaction;
 use Illuminate\Support\Str;
 
 class NumberGenerator
@@ -114,5 +117,64 @@ class NumberGenerator
 
     // If we still have collisions after max attempts, throw exception
     throw new \RuntimeException('Unable to generate unique tracking number after ' . $maxAttempts . ' attempts. Date: ' . $date);
+  }
+
+  /**
+   * Generate account number for program tabungan
+   * Format: {PROGRAM_TYPE}-{YEAR}-{NUMBER}
+   * Contoh: UMRAH-2025-001
+   */
+  public static function generateProgramAccountNumber(int $programPackageId): string
+  {
+    $package = ProgramPackage::with('programType')->find($programPackageId);
+    if (!$package || !$package->programType) {
+      return '';
+    }
+
+    $programTypeCode = strtoupper($package->programType->code);
+    $currentYear = date('Y');
+
+    $lastAccount = ProgramAccount::where('account_number', 'like', "{$programTypeCode}-{$currentYear}-%")
+      ->orderBy('account_number', 'desc')
+      ->lockForUpdate()
+      ->first();
+
+    if ($lastAccount) {
+      $lastNumber = (int) substr($lastAccount->account_number, -3);
+      $nextNumber = $lastNumber + 1;
+    } else {
+      $nextNumber = 1;
+    }
+
+    $sequenceNumber = str_pad($nextNumber, 3, '0', STR_PAD_LEFT);
+
+    return "{$programTypeCode}-{$currentYear}-{$sequenceNumber}";
+  }
+
+  /**
+   * Generate reference number for program transaction
+   * Format: TRX-PRG-{YEAR}-{NUMBER}
+   * Contoh: TRX-PRG-2025-001
+   */
+  public static function generateProgramTransactionReferenceNumber(int $cooperativeId): string
+  {
+    $prefix = 'TRX-PRG';
+    $currentYear = date('Y');
+    $fullPrefix = "{$prefix}-{$currentYear}-";
+
+    $lastTransaction = ProgramTransaction::where('reference_number', 'like', $fullPrefix . '%')
+      ->orderBy('reference_number', 'desc')
+      ->lockForUpdate()
+      ->first();
+
+    if ($lastTransaction && preg_match('/-(\d+)$/', $lastTransaction->reference_number, $matches)) {
+      $sequence = intval($matches[1]) + 1;
+    } else {
+      $sequence = 1;
+    }
+
+    $sequenceNumber = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+
+    return "{$fullPrefix}{$sequenceNumber}";
   }
 }

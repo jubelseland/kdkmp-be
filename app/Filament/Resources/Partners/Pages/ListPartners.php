@@ -2,13 +2,16 @@
 
 namespace App\Filament\Resources\Partners\Pages;
 
+use App\Exports\ProgramTabungan\PartnerExport;
 use App\Filament\Resources\Partners\PartnerResource;
 use App\Models\Partner;
 use App\Models\ProgramType;
+use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Database\Eloquent\Builder;
+use Maatwebsite\Excel\Facades\Excel;
 
 class ListPartners extends ListRecords
 {
@@ -17,6 +20,20 @@ class ListPartners extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('export')
+                ->label('Export Excel')
+                ->icon('heroicon-o-document-arrow-up')
+                ->color('primary')
+                ->action(function () {
+                    $cooperativeId = \Filament\Facades\Filament::getTenant()?->id;
+                    $filename = 'daftar-mitra-' . now()->format('Y-m-d-His') . '.xlsx';
+
+                    return Excel::download(
+                        new PartnerExport($cooperativeId),
+                        $filename
+                    );
+                }),
+
             CreateAction::make()
                 ->label('Registrasi Mitra Baru')
                 ->icon('heroicon-o-user-plus'),

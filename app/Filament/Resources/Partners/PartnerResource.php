@@ -33,16 +33,6 @@ class PartnerResource extends Resource
 
     protected static ?int $navigationSort = 2;
 
-    public static function getNavigationBadge(): ?string
-    {
-        return static::getModel()::count();
-    }
-
-    public static function getNavigationBadgeTooltip(): ?string
-    {
-        return 'Jumlah total mitra tabungan yang terdaftar';
-    }
-
     public static function form(Schema $schema): Schema
     {
         return PartnerForm::configure($schema);

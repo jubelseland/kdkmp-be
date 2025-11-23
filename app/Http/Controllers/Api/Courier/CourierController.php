@@ -3,19 +3,48 @@
 namespace App\Http\Controllers\Api\Courier;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Courier\UpdateDeliveryStatusRequest;
+use App\Http\Requests\Courier\RequestWithdrawalRequest;
+use App\Http\Requests\Courier\AddBankAccountRequest;
+use App\Http\Requests\Courier\SetAvailabilityRequest;
+use App\Http\Resources\Courier\CourierProfileResource;
+use App\Http\Resources\Courier\CourierOrderResource;
+use App\Http\Resources\Courier\CourierOrderDetailResource;
+use App\Http\Resources\Courier\CourierWalletResource;
+use App\Http\Resources\Courier\CourierBankAccountResource;
+use App\Http\Resources\Courier\CourierWithdrawalResource;
+use App\Http\Resources\Courier\DeliveryTrackingResource;
+use App\Repositories\Contracts\CourierRepositoryInterface;
 use App\Models\Courier;
 use App\Models\CourierBankAccount;
-use App\Models\Order;
 use App\Models\DeliveryTracking;
 use App\Models\CourierWithdrawal;
+use App\Traits\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 class CourierController extends Controller
 {
+    use ApiResponse;
+
+    protected $courierRepository;
+
+    public function __construct(CourierRepositoryInterface $courierRepository)
+    {
+        $this->courierRepository = $courierRepository;
+    }
+
+    /**
+     * Get authenticated courier or return 404
+     */
+    protected function getCourier(): ?Courier
+    {
+        $user = Auth::user();
+        return $this->courierRepository->findByUserId($user->id);
+    }
+
     /**
      * Get courier profile
      * GET /api/courier/profile
@@ -23,44 +52,22 @@ class CourierController extends Controller
     public function profile(): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $courier = $user->courier;
+            $courier = $this->getCourier();
 
             if (!$courier) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data kurir tidak ditemukan',
-                ], 404);
+                return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
             // Get or create wallet
             $wallet = $courier->getOrCreateWallet();
+            $courier->load('wallet');
 
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'id' => $courier->id,
-                    'code' => $courier->code,
-                    'name' => $courier->name,
-                    'phone' => $courier->phone,
-                    'vehicle_type' => $courier->vehicle_type,
-                    'vehicle_number' => $courier->vehicle_number,
-                    'photo' => $courier->photo ? asset('storage/' . $courier->photo) : null,
-                    'is_available' => $courier->is_available,
-                    'total_deliveries' => $courier->total_deliveries,
-                    'wallet' => [
-                        'balance' => (float) $wallet->balance,
-                        'total_earned' => (float) $wallet->total_earned,
-                        'total_withdrawn' => (float) $wallet->total_withdrawn,
-                    ],
-                ],
-            ], 200);
+            return $this->resourceResponse(
+                new CourierProfileResource($courier),
+                'Data profil berhasil diambil'
+            );
         } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal mengambil data profil',
-                'error' => $e->getMessage(),
-            ], 500);
+            return $this->serverErrorResponse('Gagal mengambil data profil', $e->getMessage());
         }
     }
 
@@ -71,82 +78,28 @@ class CourierController extends Controller
     public function getOrders(Request $request): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $courier = $user->courier;
+            $courier = $this->getCourier();
 
             if (!$courier) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data kurir tidak ditemukan',
-                ], 404);
+                return $this->notFoundResponse('Data kurir tidak ditemukan');
+            }
+
+            $filters = [];
+            if ($request->has('status')) {
+                $filters['status'] = $request->get('status');
             }
 
             $perPage = $request->get('per_page', 15);
-            $status = $request->get('status'); // Filter by delivery tracking status
+            $orders = $this->courierRepository->getPaginatedOrdersByCourier($courier->id, $filters, $perPage);
 
-            $query = Order::where('courier_id', $courier->id)
-                ->with([
-                    'member',
-                    'deliveryAddress',
-                    'orderDetails.product',
-                    'latestDeliveryTracking',
-                ])
-                ->orderBy('created_at', 'desc');
+            $resourceCollection = CourierOrderResource::collection($orders->items());
 
-            // Filter by delivery tracking status if provided
-            if ($status) {
-                $query->whereHas('latestDeliveryTracking', function ($q) use ($status) {
-                    $q->where('status', $status);
-                });
-            }
-
-            $orders = $query->paginate($perPage);
-
-            $data = $orders->map(function ($order) {
-                return [
-                    'id' => $order->id,
-                    'order_number' => $order->order_number,
-                    'tracking_number' => $order->tracking_number,
-                    'status' => $order->status,
-                    'delivery_fee' => (float) $order->delivery_fee,
-                    'total_amount' => (float) $order->total_amount,
-                    'order_date' => $order->order_date,
-                    'member' => [
-                        'name' => $order->member->full_name,
-                        'phone' => $order->member->phone,
-                    ],
-                    'delivery_address' => $order->deliveryAddress ? [
-                        'recipient_name' => $order->deliveryAddress->recipient_name,
-                        'phone' => $order->deliveryAddress->phone,
-                        'full_address' => $order->deliveryAddress->full_address,
-                        'latitude' => $order->deliveryAddress->latitude,
-                        'longitude' => $order->deliveryAddress->longitude,
-                    ] : null,
-                    'latest_tracking' => $order->latestDeliveryTracking ? [
-                        'status' => $order->latestDeliveryTracking->status,
-                        'notes' => $order->latestDeliveryTracking->notes,
-                        'updated_at' => $order->latestDeliveryTracking->updated_at->format('Y-m-d H:i:s'),
-                    ] : null,
-                    'items_count' => $order->orderDetails->count(),
-                ];
-            });
-
-            return response()->json([
-                'success' => true,
-                'data' => $data,
-                'pagination' => [
-                    'current_page' => $orders->currentPage(),
-                    'last_page' => $orders->lastPage(),
-                    'per_page' => $orders->perPage(),
-                    'total' => $orders->total(),
-                ],
-            ], 200);
+            return $this->paginatedResponse(
+                $resourceCollection,
+                'Daftar pesanan berhasil diambil'
+            );
         } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal mengambil data pesanan',
-                'error' => $e->getMessage(),
-            ], 500);
+            return $this->serverErrorResponse('Gagal mengambil data pesanan', $e->getMessage());
         }
     }
 
@@ -157,86 +110,27 @@ class CourierController extends Controller
     public function getOrderDetail(string $id): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $courier = $user->courier;
+            $courier = $this->getCourier();
 
             if (!$courier) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data kurir tidak ditemukan',
-                ], 404);
+                return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
-            $order = Order::where('courier_id', $courier->id)
-                ->with([
-                    'member',
-                    'deliveryAddress',
-                    'orderDetails.product',
-                    'deliveryTrackings',
-                ])
-                ->find($id);
+            $order = $this->courierRepository->findOrderByIdAndCourier((int) $id, $courier->id);
 
             if (!$order) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Pesanan tidak ditemukan',
-                ], 404);
+                return $this->notFoundResponse('Pesanan tidak ditemukan');
             }
 
-            // Format tracking history
-            $trackingHistory = $order->deliveryTrackings->map(function ($tracking) {
-                return [
-                    'id' => $tracking->id,
-                    'status' => $tracking->status,
-                    'notes' => $tracking->notes,
-                    'latitude' => $tracking->latitude,
-                    'longitude' => $tracking->longitude,
-                    'photo' => $tracking->photo ? asset('storage/' . $tracking->photo) : null,
-                    'created_at' => $tracking->created_at->format('Y-m-d H:i:s'),
-                ];
-            })->sortBy('created_at')->values();
+            // Sort tracking history by created_at
+            $order->deliveryTrackings = $order->deliveryTrackings->sortBy('created_at')->values();
 
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'id' => $order->id,
-                    'order_number' => $order->order_number,
-                    'tracking_number' => $order->tracking_number,
-                    'status' => $order->status,
-                    'delivery_fee' => (float) $order->delivery_fee,
-                    'total_amount' => (float) $order->total_amount,
-                    'order_date' => $order->order_date,
-                    'order_notes' => $order->order_notes,
-                    'courier_notes' => $order->courier_notes,
-                    'member' => [
-                        'name' => $order->member->full_name,
-                        'phone' => $order->member->phone,
-                    ],
-                    'delivery_address' => $order->deliveryAddress ? [
-                        'recipient_name' => $order->deliveryAddress->recipient_name,
-                        'phone' => $order->deliveryAddress->phone,
-                        'full_address' => $order->deliveryAddress->full_address,
-                        'latitude' => $order->deliveryAddress->latitude,
-                        'longitude' => $order->deliveryAddress->longitude,
-                        'notes' => $order->deliveryAddress->notes,
-                    ] : null,
-                    'items' => $order->orderDetails->map(function ($detail) {
-                        return [
-                            'product_name' => $detail->product->name,
-                            'quantity' => $detail->quantity,
-                            'price' => (float) $detail->price,
-                            'subtotal' => (float) $detail->subtotal,
-                        ];
-                    }),
-                    'tracking_history' => $trackingHistory,
-                ],
-            ], 200);
+            return $this->resourceResponse(
+                new CourierOrderDetailResource($order),
+                'Detail pesanan berhasil diambil'
+            );
         } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal mengambil detail pesanan',
-                'error' => $e->getMessage(),
-            ], 500);
+            return $this->serverErrorResponse('Gagal mengambil detail pesanan', $e->getMessage());
         }
     }
 
@@ -244,34 +138,19 @@ class CourierController extends Controller
      * Update delivery status (pickup, on the way, arrived, delivered)
      * POST /api/courier/orders/{id}/update-status
      */
-    public function updateDeliveryStatus(Request $request, string $id): JsonResponse
+    public function updateDeliveryStatus(UpdateDeliveryStatusRequest $request, string $id): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $courier = $user->courier;
+            $courier = $this->getCourier();
 
             if (!$courier) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data kurir tidak ditemukan',
-                ], 404);
+                return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
-            $request->validate([
-                'status' => 'required|in:picked_up,on_the_way,arrived,delivered',
-                'notes' => 'nullable|string|max:500',
-                'latitude' => 'nullable|numeric|between:-90,90',
-                'longitude' => 'nullable|numeric|between:-180,180',
-                'photo' => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
-            ]);
-
-            $order = Order::where('courier_id', $courier->id)->find($id);
+            $order = $this->courierRepository->findOrderByIdAndCourier((int) $id, $courier->id);
 
             if (!$order) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Pesanan tidak ditemukan',
-                ], 404);
+                return $this->notFoundResponse('Pesanan tidak ditemukan');
             }
 
             DB::beginTransaction();
@@ -296,33 +175,17 @@ class CourierController extends Controller
 
                 DB::commit();
 
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Status pengiriman berhasil diupdate',
-                    'data' => [
-                        'tracking_id' => $tracking->id,
-                        'status' => $tracking->status,
-                        'notes' => $tracking->notes,
-                        'photo' => $tracking->photo ? asset('storage/' . $tracking->photo) : null,
-                        'created_at' => $tracking->created_at->format('Y-m-d H:i:s'),
-                    ],
-                ], 200);
+                return $this->resourceResponse(
+                    new DeliveryTrackingResource($tracking),
+                    'Status pengiriman berhasil diupdate',
+                    200
+                );
             } catch (\Exception $e) {
                 DB::rollBack();
                 throw $e;
             }
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validasi gagal',
-                'errors' => $e->errors(),
-            ], 422);
         } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal mengupdate status pengiriman',
-                'error' => $e->getMessage(),
-            ], 500);
+            return $this->serverErrorResponse('Gagal mengupdate status pengiriman', $e->getMessage());
         }
     }
 
@@ -333,32 +196,20 @@ class CourierController extends Controller
     public function getWallet(): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $courier = $user->courier;
+            $courier = $this->getCourier();
 
             if (!$courier) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data kurir tidak ditemukan',
-                ], 404);
+                return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
             $wallet = $courier->getOrCreateWallet();
 
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'balance' => (float) $wallet->balance,
-                    'total_earned' => (float) $wallet->total_earned,
-                    'total_withdrawn' => (float) $wallet->total_withdrawn,
-                ],
-            ], 200);
+            return $this->resourceResponse(
+                new CourierWalletResource($wallet),
+                'Data wallet berhasil diambil'
+            );
         } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal mengambil data wallet',
-                'error' => $e->getMessage(),
-            ], 500);
+            return $this->serverErrorResponse('Gagal mengambil data wallet', $e->getMessage());
         }
     }
 
@@ -366,52 +217,41 @@ class CourierController extends Controller
      * Request withdrawal
      * POST /api/courier/wallet/withdraw
      */
-    public function requestWithdrawal(Request $request): JsonResponse
+    public function requestWithdrawal(RequestWithdrawalRequest $request): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $courier = $user->courier;
+            $courier = $this->getCourier();
 
             if (!$courier) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data kurir tidak ditemukan',
-                ], 404);
+                return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
-
-            $request->validate([
-                'amount' => 'required|numeric|min:10000',
-                'courier_bank_id' => 'required|exists:courier_bank_accounts,id',
-                'notes' => 'nullable|string|max:500',
-            ]);
 
             $wallet = $courier->getOrCreateWallet();
 
             // Check if balance is sufficient
             if (!$wallet->hasSufficientBalance($request->amount)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Saldo tidak mencukupi',
-                    'data' => [
+                return $this->errorResponse(
+                    'Saldo tidak mencukupi',
+                    400,
+                    [
                         'current_balance' => (float) $wallet->balance,
                         'requested_amount' => (float) $request->amount,
-                    ],
-                ], 400);
+                    ]
+                );
             }
 
             DB::beginTransaction();
 
             try {
                 // Verify bank account belongs to courier
-                $bankAccount = CourierBankAccount::where('id', $request->courier_bank_id)
-                    ->where('courier_id', $courier->id)
-                    ->first();
+                $bankAccount = $this->courierRepository->findBankAccountByIdAndCourier(
+                    $request->courier_bank_id,
+                    $courier->id
+                );
 
                 if (!$bankAccount) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Rekening bank tidak ditemukan',
-                    ], 404);
+                    DB::rollBack();
+                    return $this->notFoundResponse('Rekening bank tidak ditemukan');
                 }
 
                 // Create withdrawal request
@@ -424,35 +264,21 @@ class CourierController extends Controller
                     'request_date' => now(),
                 ]);
 
+                $withdrawal->load('courierBank');
+
                 DB::commit();
 
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Permintaan penarikan berhasil dibuat',
-                    'data' => [
-                        'withdrawal_id' => $withdrawal->id,
-                        'withdrawal_number' => $withdrawal->withdrawal_number,
-                        'amount' => (float) $withdrawal->amount,
-                        'status' => $withdrawal->status,
-                        'request_date' => $withdrawal->request_date->format('Y-m-d'),
-                    ],
-                ], 201);
+                return $this->resourceResponse(
+                    new CourierWithdrawalResource($withdrawal),
+                    'Permintaan penarikan berhasil dibuat',
+                    201
+                );
             } catch (\Exception $e) {
                 DB::rollBack();
                 throw $e;
             }
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validasi gagal',
-                'errors' => $e->errors(),
-            ], 422);
         } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal membuat permintaan penarikan',
-                'error' => $e->getMessage(),
-            ], 500);
+            return $this->serverErrorResponse('Gagal membuat permintaan penarikan', $e->getMessage());
         }
     }
 
@@ -463,64 +289,28 @@ class CourierController extends Controller
     public function getWithdrawals(Request $request): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $courier = $user->courier;
+            $courier = $this->getCourier();
 
             if (!$courier) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data kurir tidak ditemukan',
-                ], 404);
+                return $this->notFoundResponse('Data kurir tidak ditemukan');
+            }
+
+            $filters = [];
+            if ($request->has('status')) {
+                $filters['status'] = $request->get('status');
             }
 
             $perPage = $request->get('per_page', 15);
-            $status = $request->get('status'); // Filter by status
+            $withdrawals = $this->courierRepository->getPaginatedWithdrawalsByCourier($courier->id, $filters, $perPage);
 
-            $query = CourierWithdrawal::with('courierBank')
-                ->where('courier_id', $courier->id)
-                ->orderBy('created_at', 'desc');
+            $resourceCollection = CourierWithdrawalResource::collection($withdrawals->items());
 
-            if ($status) {
-                $query->where('status', $status);
-            }
-
-            $withdrawals = $query->paginate($perPage);
-
-            $data = $withdrawals->map(function ($withdrawal) {
-                return [
-                    'id' => $withdrawal->id,
-                    'withdrawal_number' => $withdrawal->withdrawal_number,
-                    'amount' => (float) $withdrawal->amount,
-                    'status' => $withdrawal->status,
-                    'bank_account' => $withdrawal->courierBank ? [
-                        'bank_name' => $withdrawal->courierBank->bank_name,
-                        'account_number' => $withdrawal->courierBank->account_number,
-                        'account_holder_name' => $withdrawal->courierBank->account_holder_name,
-                    ] : null,
-                    'request_date' => $withdrawal->request_date->format('Y-m-d'),
-                    'approval_date' => $withdrawal->approval_date?->format('Y-m-d'),
-                    'disbursement_date' => $withdrawal->disbursement_date?->format('Y-m-d'),
-                    'approval_notes' => $withdrawal->approval_notes,
-                    'bank_reference_number' => $withdrawal->bank_reference_number,
-                ];
-            });
-
-            return response()->json([
-                'success' => true,
-                'data' => $data,
-                'pagination' => [
-                    'current_page' => $withdrawals->currentPage(),
-                    'last_page' => $withdrawals->lastPage(),
-                    'per_page' => $withdrawals->perPage(),
-                    'total' => $withdrawals->total(),
-                ],
-            ], 200);
+            return $this->paginatedResponse(
+                $resourceCollection,
+                'Riwayat penarikan berhasil diambil'
+            );
         } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal mengambil riwayat penarikan',
-                'error' => $e->getMessage(),
-            ], 500);
+            return $this->serverErrorResponse('Gagal mengambil riwayat penarikan', $e->getMessage());
         }
     }
 
@@ -531,42 +321,20 @@ class CourierController extends Controller
     public function getBankAccounts(): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $courier = $user->courier;
+            $courier = $this->getCourier();
 
             if (!$courier) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data kurir tidak ditemukan',
-                ], 404);
+                return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
-            $bankAccounts = CourierBankAccount::where('courier_id', $courier->id)
-                ->orderBy('is_primary', 'desc')
-                ->orderBy('created_at', 'desc')
-                ->get();
+            $bankAccounts = $this->courierRepository->getBankAccountsByCourier($courier->id);
 
-            $data = $bankAccounts->map(function ($account) {
-                return [
-                    'id' => $account->id,
-                    'bank_name' => $account->bank_name,
-                    'account_number' => $account->account_number,
-                    'account_holder_name' => $account->account_holder_name,
-                    'is_primary' => $account->is_primary,
-                    'created_at' => $account->created_at->format('Y-m-d H:i:s'),
-                ];
-            });
-
-            return response()->json([
-                'success' => true,
-                'data' => $data,
-            ], 200);
+            return $this->successResponse(
+                CourierBankAccountResource::collection($bankAccounts),
+                'Data rekening bank berhasil diambil'
+            );
         } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal mengambil data rekening bank',
-                'error' => $e->getMessage(),
-            ], 500);
+            return $this->serverErrorResponse('Gagal mengambil data rekening bank', $e->getMessage());
         }
     }
 
@@ -574,25 +342,14 @@ class CourierController extends Controller
      * Add new bank account
      * POST /api/courier/bank-accounts
      */
-    public function addBankAccount(Request $request): JsonResponse
+    public function addBankAccount(AddBankAccountRequest $request): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $courier = $user->courier;
+            $courier = $this->getCourier();
 
             if (!$courier) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data kurir tidak ditemukan',
-                ], 404);
+                return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
-
-            $request->validate([
-                'bank_name' => 'required|string|max:100',
-                'account_number' => 'required|string|max:50',
-                'account_holder_name' => 'required|string|max:255',
-                'is_primary' => 'nullable|boolean',
-            ]);
 
             DB::beginTransaction();
 
@@ -611,7 +368,7 @@ class CourierController extends Controller
                 }
 
                 // If this is the first bank account, set as primary
-                $totalAccounts = CourierBankAccount::where('courier_id', $courier->id)->count();
+                $totalAccounts = $this->courierRepository->getBankAccountsByCourier($courier->id)->count();
                 if ($totalAccounts === 1) {
                     $bankAccount->is_primary = true;
                     $bankAccount->save();
@@ -619,33 +376,17 @@ class CourierController extends Controller
 
                 DB::commit();
 
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Rekening bank berhasil ditambahkan',
-                    'data' => [
-                        'id' => $bankAccount->id,
-                        'bank_name' => $bankAccount->bank_name,
-                        'account_number' => $bankAccount->account_number,
-                        'account_holder_name' => $bankAccount->account_holder_name,
-                        'is_primary' => $bankAccount->is_primary,
-                    ],
-                ], 201);
+                return $this->resourceResponse(
+                    new CourierBankAccountResource($bankAccount),
+                    'Rekening bank berhasil ditambahkan',
+                    201
+                );
             } catch (\Exception $e) {
                 DB::rollBack();
                 throw $e;
             }
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validasi gagal',
-                'errors' => $e->errors(),
-            ], 422);
         } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal menambahkan rekening bank',
-                'error' => $e->getMessage(),
-            ], 500);
+            return $this->serverErrorResponse('Gagal menambahkan rekening bank', $e->getMessage());
         }
     }
 
@@ -656,39 +397,26 @@ class CourierController extends Controller
     public function setPrimaryBankAccount(string $id): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $courier = $user->courier;
+            $courier = $this->getCourier();
 
             if (!$courier) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data kurir tidak ditemukan',
-                ], 404);
+                return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
-            $bankAccount = CourierBankAccount::where('id', $id)
-                ->where('courier_id', $courier->id)
-                ->first();
+            $bankAccount = $this->courierRepository->findBankAccountByIdAndCourier((int) $id, $courier->id);
 
             if (!$bankAccount) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Rekening bank tidak ditemukan',
-                ], 404);
+                return $this->notFoundResponse('Rekening bank tidak ditemukan');
             }
 
             $bankAccount->setPrimary();
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Rekening bank berhasil diatur sebagai utama',
-            ], 200);
+            return $this->successResponse(
+                null,
+                'Rekening bank berhasil diatur sebagai utama'
+            );
         } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal mengatur rekening bank utama',
-                'error' => $e->getMessage(),
-            ], 500);
+            return $this->serverErrorResponse('Gagal mengatur rekening bank utama', $e->getMessage());
         }
     }
 
@@ -699,35 +427,24 @@ class CourierController extends Controller
     public function deleteBankAccount(string $id): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $courier = $user->courier;
+            $courier = $this->getCourier();
 
             if (!$courier) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data kurir tidak ditemukan',
-                ], 404);
+                return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
-            $bankAccount = CourierBankAccount::where('id', $id)
-                ->where('courier_id', $courier->id)
-                ->first();
+            $bankAccount = $this->courierRepository->findBankAccountByIdAndCourier((int) $id, $courier->id);
 
             if (!$bankAccount) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Rekening bank tidak ditemukan',
-                ], 404);
+                return $this->notFoundResponse('Rekening bank tidak ditemukan');
             }
 
             // Check if bank account is used in any withdrawal
-            $hasWithdrawals = CourierWithdrawal::where('courier_bank_id', $id)->exists();
-
-            if ($hasWithdrawals) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Rekening bank tidak dapat dihapus karena sudah digunakan untuk penarikan',
-                ], 400);
+            if ($this->courierRepository->isBankAccountUsedInWithdrawal((int) $id)) {
+                return $this->errorResponse(
+                    'Rekening bank tidak dapat dihapus karena sudah digunakan untuk penarikan',
+                    400
+                );
             }
 
             $wasPrimary = $bankAccount->is_primary;
@@ -735,22 +452,18 @@ class CourierController extends Controller
 
             // If deleted account was primary, set another as primary
             if ($wasPrimary) {
-                $newPrimary = CourierBankAccount::where('courier_id', $courier->id)->first();
+                $newPrimary = $this->courierRepository->getBankAccountsByCourier($courier->id)->first();
                 if ($newPrimary) {
                     $newPrimary->setPrimary();
                 }
             }
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Rekening bank berhasil dihapus',
-            ], 200);
+            return $this->successResponse(
+                null,
+                'Rekening bank berhasil dihapus'
+            );
         } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal menghapus rekening bank',
-                'error' => $e->getMessage(),
-            ], 500);
+            return $this->serverErrorResponse('Gagal menghapus rekening bank', $e->getMessage());
         }
     }
 
@@ -761,14 +474,10 @@ class CourierController extends Controller
     public function toggleAvailability(): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $courier = $user->courier;
+            $courier = $this->getCourier();
 
             if (!$courier) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data kurir tidak ditemukan',
-                ], 404);
+                return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
             // Toggle is_available
@@ -780,20 +489,15 @@ class CourierController extends Controller
                 ? 'Anda sekarang online dan dapat menerima orderan'
                 : 'Anda sekarang offline dan tidak akan menerima orderan baru';
 
-            return response()->json([
-                'success' => true,
-                'message' => $message,
-                'data' => [
+            return $this->successResponse(
+                [
                     'is_available' => $courier->is_available,
                     'status' => $status,
                 ],
-            ], 200);
+                $message
+            );
         } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal mengubah status ketersediaan',
-                'error' => $e->getMessage(),
-            ], 500);
+            return $this->serverErrorResponse('Gagal mengubah status ketersediaan', $e->getMessage());
         }
     }
 
@@ -801,22 +505,14 @@ class CourierController extends Controller
      * Set courier availability status
      * PUT /api/courier/set-availability
      */
-    public function setAvailability(Request $request): JsonResponse
+    public function setAvailability(SetAvailabilityRequest $request): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $courier = $user->courier;
+            $courier = $this->getCourier();
 
             if (!$courier) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data kurir tidak ditemukan',
-                ], 404);
+                return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
-
-            $request->validate([
-                'is_available' => 'required|boolean',
-            ]);
 
             $courier->is_available = $request->is_available;
             $courier->save();
@@ -826,26 +522,15 @@ class CourierController extends Controller
                 ? 'Anda sekarang online dan dapat menerima orderan'
                 : 'Anda sekarang offline dan tidak akan menerima orderan baru';
 
-            return response()->json([
-                'success' => true,
-                'message' => $message,
-                'data' => [
+            return $this->successResponse(
+                [
                     'is_available' => $courier->is_available,
                     'status' => $status,
                 ],
-            ], 200);
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validasi gagal',
-                'errors' => $e->errors(),
-            ], 422);
+                $message
+            );
         } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal mengubah status ketersediaan',
-                'error' => $e->getMessage(),
-            ], 500);
+            return $this->serverErrorResponse('Gagal mengubah status ketersediaan', $e->getMessage());
         }
     }
 }

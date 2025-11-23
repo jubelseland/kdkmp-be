@@ -248,6 +248,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         Route::get('/orders', 'getOrders');
         Route::get('/orders/{id}', 'getOrderDetail');
         Route::post('/orders/{id}/update-status', 'updateDeliveryStatus');
+
         Route::get('/wallet', 'getWallet');
         Route::post('/wallet/withdraw', 'requestWithdrawal');
         Route::get('/wallet/withdrawals', 'getWithdrawals');

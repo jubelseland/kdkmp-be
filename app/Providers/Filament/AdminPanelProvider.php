@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use AchyutN\FilamentLogViewer\FilamentLogViewer;
 use Filament\Actions\Action;
 use Filament\Http\Middleware\Authenticate;
 use App\Models\Cooperative;
@@ -40,7 +41,7 @@ class AdminPanelProvider extends PanelProvider
             ->searchableTenantMenu()
             ->sidebarCollapsibleOnDesktop()
             ->viteTheme('resources/css/filament/admin/theme.css')
-            ->spa()
+            // ->spa()
             ->spaUrlExceptions([
                 '*/pos'
             ])
@@ -65,6 +66,8 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make()
                     ->label('Marketplace'),
                 NavigationGroup::make()
+                    ->label('Kurir'),
+                NavigationGroup::make()
                     ->label('Program Tabungan'),
                 NavigationGroup::make()
                     ->label('Laporan Keuangan')
@@ -76,6 +79,8 @@ class AdminPanelProvider extends PanelProvider
                     ->icon('heroicon-o-map'),
                 NavigationGroup::make()
                     ->label('Manajemen Pengguna'),
+                NavigationGroup::make()
+                    ->label('System'),
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
@@ -121,6 +126,7 @@ class AdminPanelProvider extends PanelProvider
                 FilamentShieldPlugin::make()
                     ->scopeToTenant(false)
                     ->navigationGroup('Manajemen Pengguna'),
+                FilamentLogViewer::make(),
             ])
             ->userMenuItems([
                 'logout' => fn(Action $action) => $action

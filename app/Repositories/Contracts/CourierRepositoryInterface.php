@@ -72,4 +72,12 @@ interface CourierRepositoryInterface
      * @return bool
      */
     public function isBankAccountUsedInWithdrawal(int $bankAccountId): bool;
+
+    /**
+     * Get statistics for a courier
+     *
+     * @param int $courierId
+     * @return array
+     */
+    public function getCourierStatistics(int $courierId): array;
 }

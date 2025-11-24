@@ -19,15 +19,33 @@ class CourierOrderDetailResource extends JsonResource
             'order_number' => $this->order_number,
             'tracking_number' => $this->tracking_number,
             'status' => $this->status,
-            'delivery_fee' => (float) $this->delivery_fee,
-            'total_amount' => (float) $this->total_amount,
-            'order_date' => $this->order_date,
+            'delivery_fee' => (int) $this->delivery_fee,
+            'total_amount' => (int) $this->total_amount,
+            'order_date' => $this->order_date ? $this->order_date->format('Y-m-d H:i:s') : null,
+            'confirmation_date' => $this->confirmation_date ? $this->confirmation_date->format('Y-m-d H:i:s') : null,
+            'delivery_date' => $this->delivery_date ? $this->delivery_date->format('Y-m-d H:i:s') : null,
+            'completed_date' => $this->completed_date ? $this->completed_date->format('Y-m-d H:i:s') : null,
             'order_notes' => $this->order_notes,
             'courier_notes' => $this->courier_notes,
             'member' => $this->when($this->relationLoaded('member'), [
                 'name' => $this->member->full_name,
                 'phone' => $this->member->phone,
             ]),
+            'pickup_address' => $this->when($this->relationLoaded('orderDetails'), function () {
+                $firstDetail = $this->orderDetails->first();
+                if (!$firstDetail || !$firstDetail->store) {
+                    return null;
+                }
+                $store = $firstDetail->store;
+                return [
+                    'store_id' => $store->id,
+                    'store_name' => $store->name,
+                    'address' => $store->address,
+                    'phone' => $store->phone,
+                    'latitude' => $store->latitude,
+                    'longitude' => $store->longitude,
+                ];
+            }),
             'delivery_address' => $this->when($this->relationLoaded('deliveryAddress'), function () {
                 if (!$this->deliveryAddress) {
                     return null;
@@ -46,8 +64,8 @@ class CourierOrderDetailResource extends JsonResource
                     return [
                         'product_name' => $detail->product->name,
                         'quantity' => $detail->quantity,
-                        'price' => (float) $detail->price,
-                        'subtotal' => (float) $detail->subtotal,
+                        'price' => (int) $detail->price,
+                        'subtotal' => (int) $detail->subtotal,
                     ];
                 });
             }),

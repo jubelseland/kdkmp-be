@@ -26,9 +26,9 @@ class CourierProfileResource extends JsonResource
             'total_deliveries' => $this->total_deliveries,
             'wallet' => $this->when($this->relationLoaded('wallet'), function () {
                 return [
-                    'balance' => (float) $this->wallet->balance,
-                    'total_earned' => (float) $this->wallet->total_earned,
-                    'total_withdrawn' => (float) $this->wallet->total_withdrawn,
+                    'balance' => (int) $this->wallet->balance,
+                    'total_earned' => (int) $this->wallet->total_earned,
+                    'total_withdrawn' => (int) $this->wallet->total_withdrawn,
                 ];
             }),
         ];

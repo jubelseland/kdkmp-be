@@ -46,56 +46,7 @@ class DeliveryTrackingsRelationManager extends RelationManager
     {
         return $schema
             ->components([
-                Section::make('Informasi Tracking')
-                    ->schema([
-                        Select::make('courier_id')
-                            ->label('Kurir')
-                            ->relationship(
-                                'courier',
-                                'name',
-                                fn($query, $livewire) => $query->where('cooperative_id', $livewire->ownerRecord->cooperative_id)
-                            )
-                            ->searchable()
-                            ->preload()
-                            ->required()
-                            ->getOptionLabelFromRecordUsing(fn(Courier $record) => $record->name . ' (' . $record->code . ')'),
-                        Select::make('status')
-                            ->label('Status')
-                            ->options([
-                                DeliveryTracking::STATUS_ASSIGNED => 'Ditugaskan',
-                                DeliveryTracking::STATUS_PICKED_UP => 'Diambil',
-                                DeliveryTracking::STATUS_ON_THE_WAY => 'Dalam Perjalanan',
-                                DeliveryTracking::STATUS_ARRIVED => 'Tiba di Tujuan',
-                                DeliveryTracking::STATUS_DELIVERED => 'Terkirim',
-                            ])
-                            ->required()
-                            ->native(false),
-                        Textarea::make('notes')
-                            ->label('Catatan')
-                            ->rows(3)
-                            ->maxLength(500),
-                    ])->columns(2),
-                Section::make('Lokasi & Bukti')
-                    ->schema([
-                        TextInput::make('latitude')
-                            ->label('Latitude')
-                            ->numeric()
-                            ->step(0.00000001)
-                            ->helperText('Koordinat GPS latitude'),
-                        TextInput::make('longitude')
-                            ->label('Longitude')
-                            ->numeric()
-                            ->step(0.00000001)
-                            ->helperText('Koordinat GPS longitude'),
-                        FileUpload::make('photo')
-                            ->label('Foto Bukti')
-                            ->image()
-                            ->directory('delivery-tracking/photos')
-                            ->disk('public')
-                            ->maxSize(2048)
-                            ->imagePreviewHeight('150')
-                            ->helperText('Foto bukti pengiriman (maksimal 2MB)'),
-                    ])->columns(2),
+                // 
             ]);
     }
 
@@ -146,7 +97,8 @@ class DeliveryTrackingsRelationManager extends RelationManager
                 ImageColumn::make('photo')
                     ->label('Foto')
                     ->circular()
-                    ->placeholder('-'),
+                    ->disk('public')
+                    ->placeholder('Tidak ada foto'),
                 TextColumn::make('created_at')
                     ->label('Waktu')
                     ->dateTime('d M Y H:i')

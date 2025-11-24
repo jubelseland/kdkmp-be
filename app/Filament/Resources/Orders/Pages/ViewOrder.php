@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\Orders\Pages;
 
+use App\Filament\Resources\Orders\Actions\AssignCourierAction;
+use App\Filament\Resources\Orders\Actions\ReassignCourierAction;
 use App\Filament\Resources\Orders\Actions\UpdateOrderStatusAction;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Filament\Resources\Orders\Schemas\OrderInfolist;
@@ -18,6 +20,8 @@ class ViewOrder extends ViewRecord
   {
     return [
       UpdateOrderStatusAction::make(),
+      AssignCourierAction::make(),
+      ReassignCourierAction::make(),
       EditAction::make(),
       DeleteAction::make(),
     ];

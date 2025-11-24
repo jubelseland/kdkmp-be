@@ -6,11 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Courier\UpdateDeliveryStatusRequest;
 use App\Http\Requests\Courier\RequestWithdrawalRequest;
 use App\Http\Requests\Courier\AddBankAccountRequest;
-use App\Http\Requests\Courier\SetAvailabilityRequest;
+use App\Http\Requests\Courier\UpdateBankAccountRequest;
 use App\Http\Resources\Courier\CourierProfileResource;
 use App\Http\Resources\Courier\CourierOrderResource;
 use App\Http\Resources\Courier\CourierOrderDetailResource;
 use App\Http\Resources\Courier\CourierWalletResource;
+use App\Http\Resources\Courier\CourierWalletTransactionResource;
 use App\Http\Resources\Courier\CourierBankAccountResource;
 use App\Http\Resources\Courier\CourierWithdrawalResource;
 use App\Http\Resources\Courier\DeliveryTrackingResource;
@@ -96,7 +97,8 @@ class CourierController extends Controller
 
             return $this->paginatedResponse(
                 $resourceCollection,
-                'Daftar pesanan berhasil diambil'
+                'Daftar pesanan berhasil diambil',
+                $orders
             );
         } catch (\Exception $e) {
             return $this->serverErrorResponse('Gagal mengambil data pesanan', $e->getMessage());
@@ -153,31 +155,84 @@ class CourierController extends Controller
                 return $this->notFoundResponse('Pesanan tidak ditemukan');
             }
 
+            // Validation will be handled by UpdateDeliveryStatusRequest
+            // But we add additional check here for safety
+            $currentStatus = DeliveryTracking::getLatestStatusForOrder($order->id);
+
+            // If no tracking exists yet, consider it as 'assigned'
+            if ($currentStatus === null) {
+                $currentStatus = DeliveryTracking::STATUS_ASSIGNED;
+            }
+
+            // Validate status transition (additional safety check)
+            if (!DeliveryTracking::isValidStatusTransition($currentStatus, $request->status)) {
+                $validNextStatuses = DeliveryTracking::getValidNextStatuses($currentStatus);
+                $validNextStatusesText = implode('", "', $validNextStatuses);
+
+                return $this->errorResponse(
+                    "Status tidak dapat diubah. Status berikutnya yang valid: \"" . $validNextStatusesText . "\"",
+                    422
+                );
+            }
+
+            // Validate photo requirement (additional safety check)
+            if (DeliveryTracking::isPhotoRequired($request->status) && !$request->hasFile('photo')) {
+                $photoRequirement = match ($request->status) {
+                    'picked_up' => 'bukti pengambilan paket',
+                    'delivered' => 'bukti pengiriman',
+                    default => 'foto',
+                };
+
+                return $this->errorResponse(
+                    "Foto {$photoRequirement} wajib diupload untuk status \"{$request->status}\"",
+                    422
+                );
+            }
+
             DB::beginTransaction();
 
             try {
-                // Upload photo if provided
+                // Upload photo (required for picked_up and delivered)
                 $photoPath = null;
                 if ($request->hasFile('photo')) {
                     $photoPath = $request->file('photo')->store('delivery_tracking', 'public');
                 }
+
+                // Auto-generate notes based on status (notes is always auto-generated for consistency)
+                $notes = DeliveryTracking::getDefaultNotesForStatus($request->status);
 
                 // Create delivery tracking entry
                 $tracking = DeliveryTracking::create([
                     'order_id' => $order->id,
                     'courier_id' => $courier->id,
                     'status' => $request->status,
-                    'notes' => $request->notes,
+                    'notes' => $notes,
                     'latitude' => $request->latitude,
                     'longitude' => $request->longitude,
                     'photo' => $photoPath,
                 ]);
 
+                // Auto-update order status to 'delivered' if tracking status is 'delivered'
+                if ($request->status === DeliveryTracking::STATUS_DELIVERED) {
+                    // DeliveryTrackingObserver will handle this, but we ensure it here too
+                    if ($order->status !== 'delivered' && $order->status !== 'completed') {
+                        $order->update(['status' => 'delivered']);
+                    }
+                }
+
                 DB::commit();
+
+                $message = match ($request->status) {
+                    'picked_up' => 'Status berhasil diupdate: Paket telah diambil dari toko',
+                    'on_the_way' => 'Status berhasil diupdate: Sedang dalam perjalanan',
+                    'arrived' => 'Status berhasil diupdate: Sudah sampai di lokasi tujuan',
+                    'delivered' => 'Status berhasil diupdate: Paket telah diterima',
+                    default => 'Status pengiriman berhasil diupdate',
+                };
 
                 return $this->resourceResponse(
                     new DeliveryTrackingResource($tracking),
-                    'Status pengiriman berhasil diupdate',
+                    $message,
                     200
                 );
             } catch (\Exception $e) {
@@ -214,6 +269,62 @@ class CourierController extends Controller
     }
 
     /**
+     * Get wallet transaction history
+     * GET /api/courier/wallet/transactions
+     */
+    public function getWalletTransactions(Request $request): JsonResponse
+    {
+        try {
+            $courier = $this->getCourier();
+
+            if (!$courier) {
+                return $this->notFoundResponse('Data kurir tidak ditemukan');
+            }
+
+            $wallet = $courier->getOrCreateWallet();
+
+            // Build query
+            $query = $wallet->transactions();
+
+            // Filter by type if provided
+            if ($request->has('type') && in_array($request->get('type'), ['credit', 'debit'])) {
+                $query->where('type', $request->get('type'));
+            }
+
+            // Filter by reference_type if provided
+            if ($request->has('reference_type')) {
+                $query->where('reference_type', $request->get('reference_type'));
+            }
+
+            // Filter by date range if provided
+            if ($request->has('start_date')) {
+                $query->whereDate('created_at', '>=', $request->get('start_date'));
+            }
+
+            if ($request->has('end_date')) {
+                $query->whereDate('created_at', '<=', $request->get('end_date'));
+            }
+
+            // Order by latest first
+            $query->orderBy('created_at', 'desc');
+
+            // Paginate
+            $perPage = $request->get('per_page', 15);
+            $transactions = $query->paginate($perPage);
+
+            $resourceCollection = CourierWalletTransactionResource::collection($transactions->items());
+
+            return $this->paginatedResponse(
+                $resourceCollection,
+                'Riwayat transaksi wallet berhasil diambil',
+                $transactions
+            );
+        } catch (\Exception $e) {
+            return $this->serverErrorResponse('Gagal mengambil riwayat transaksi wallet', $e->getMessage());
+        }
+    }
+
+    /**
      * Request withdrawal
      * POST /api/courier/wallet/withdraw
      */
@@ -228,14 +339,19 @@ class CourierController extends Controller
 
             $wallet = $courier->getOrCreateWallet();
 
-            // Check if balance is sufficient
-            if (!$wallet->hasSufficientBalance($request->amount)) {
+            // Check if available balance is sufficient (considering pending withdrawals)
+            if (!$wallet->hasSufficientAvailableBalance($request->amount)) {
+                $availableBalance = $wallet->getAvailableBalance();
+                $pendingWithdrawals = $wallet->getPendingWithdrawalsTotal();
+
                 return $this->errorResponse(
-                    'Saldo tidak mencukupi',
+                    'Saldo tersedia tidak mencukupi',
                     400,
                     [
-                        'current_balance' => (float) $wallet->balance,
-                        'requested_amount' => (float) $request->amount,
+                        'current_balance' => (int) $wallet->balance,
+                        'pending_withdrawals' => (int) $pendingWithdrawals,
+                        'available_balance' => (int) $availableBalance,
+                        'requested_amount' => (int) $request->amount,
                     ]
                 );
             }
@@ -256,6 +372,7 @@ class CourierController extends Controller
 
                 // Create withdrawal request
                 $withdrawal = CourierWithdrawal::create([
+                    'cooperative_id' => $courier->cooperative_id,
                     'courier_id' => $courier->id,
                     'courier_bank_id' => $request->courier_bank_id,
                     'amount' => $request->amount,
@@ -307,7 +424,8 @@ class CourierController extends Controller
 
             return $this->paginatedResponse(
                 $resourceCollection,
-                'Riwayat penarikan berhasil diambil'
+                'Riwayat penarikan berhasil diambil',
+                $withdrawals
             );
         } catch (\Exception $e) {
             return $this->serverErrorResponse('Gagal mengambil riwayat penarikan', $e->getMessage());
@@ -387,6 +505,100 @@ class CourierController extends Controller
             }
         } catch (\Exception $e) {
             return $this->serverErrorResponse('Gagal menambahkan rekening bank', $e->getMessage());
+        }
+    }
+
+    /**
+     * Update bank account
+     * PUT /api/courier/bank-accounts/{id}
+     */
+    public function updateBankAccount(UpdateBankAccountRequest $request, string $id): JsonResponse
+    {
+        try {
+            $courier = $this->getCourier();
+
+            if (!$courier) {
+                return $this->notFoundResponse('Data kurir tidak ditemukan');
+            }
+
+            $bankAccount = $this->courierRepository->findBankAccountByIdAndCourier((int) $id, $courier->id);
+
+            if (!$bankAccount) {
+                return $this->notFoundResponse('Rekening bank tidak ditemukan');
+            }
+
+            // Check if bank account is used in any withdrawal and account_number is being changed
+            if ($request->has('account_number') && $request->account_number !== $bankAccount->account_number) {
+                if ($this->courierRepository->isBankAccountUsedInWithdrawal((int) $id)) {
+                    return $this->errorResponse(
+                        'Nomor rekening tidak dapat diubah karena rekening sudah digunakan untuk penarikan',
+                        400
+                    );
+                }
+            }
+
+            // Check for duplicate account number (same bank_name + account_number for this courier)
+            if ($request->has('account_number') || $request->has('bank_name')) {
+                $accountNumber = $request->account_number ?? $bankAccount->account_number;
+                $bankName = $request->bank_name ?? $bankAccount->bank_name;
+
+                $existingAccount = CourierBankAccount::where('courier_id', $courier->id)
+                    ->where('id', '!=', $id)
+                    ->where('account_number', $accountNumber)
+                    ->where('bank_name', $bankName)
+                    ->first();
+
+                if ($existingAccount) {
+                    return $this->errorResponse(
+                        'Rekening bank dengan nomor tersebut sudah terdaftar',
+                        422
+                    );
+                }
+            }
+
+            DB::beginTransaction();
+
+            try {
+                $updateData = [];
+
+                if ($request->has('bank_name')) {
+                    $updateData['bank_name'] = $request->bank_name;
+                }
+
+                if ($request->has('account_number')) {
+                    $updateData['account_number'] = $request->account_number;
+                }
+
+                if ($request->has('account_holder_name')) {
+                    $updateData['account_holder_name'] = $request->account_holder_name;
+                }
+
+                if ($request->has('is_primary')) {
+                    $updateData['is_primary'] = $request->is_primary ?? false;
+                }
+
+                $bankAccount->update($updateData);
+
+                // If set as primary, unset others
+                if (isset($updateData['is_primary']) && $updateData['is_primary']) {
+                    $bankAccount->setPrimary();
+                }
+
+                DB::commit();
+
+                // Refresh to get updated data
+                $bankAccount->refresh();
+
+                return $this->resourceResponse(
+                    new CourierBankAccountResource($bankAccount),
+                    'Rekening bank berhasil diperbarui'
+                );
+            } catch (\Exception $e) {
+                DB::rollBack();
+                throw $e;
+            }
+        } catch (\Exception $e) {
+            return $this->serverErrorResponse('Gagal memperbarui rekening bank', $e->getMessage());
         }
     }
 
@@ -502,10 +714,10 @@ class CourierController extends Controller
     }
 
     /**
-     * Set courier availability status
-     * PUT /api/courier/set-availability
+     * Get courier statistics for dashboard
+     * GET /api/courier/statistics
      */
-    public function setAvailability(SetAvailabilityRequest $request): JsonResponse
+    public function getStatistics(): JsonResponse
     {
         try {
             $courier = $this->getCourier();
@@ -514,23 +726,14 @@ class CourierController extends Controller
                 return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
-            $courier->is_available = $request->is_available;
-            $courier->save();
-
-            $status = $courier->is_available ? 'online' : 'offline';
-            $message = $courier->is_available
-                ? 'Anda sekarang online dan dapat menerima orderan'
-                : 'Anda sekarang offline dan tidak akan menerima orderan baru';
+            $statistics = $this->courierRepository->getCourierStatistics($courier->id);
 
             return $this->successResponse(
-                [
-                    'is_available' => $courier->is_available,
-                    'status' => $status,
-                ],
-                $message
+                $statistics,
+                'Statistik berhasil diambil'
             );
         } catch (\Exception $e) {
-            return $this->serverErrorResponse('Gagal mengubah status ketersediaan', $e->getMessage());
+            return $this->serverErrorResponse('Gagal mengambil statistik', $e->getMessage());
         }
     }
 }

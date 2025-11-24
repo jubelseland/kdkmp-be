@@ -126,21 +126,38 @@ trait ApiResponse
    *
    * @param ResourceCollection $collection
    * @param string $message
+   * @param \Illuminate\Contracts\Pagination\LengthAwarePaginator|null $paginator
    * @return JsonResponse
    */
-  protected function paginatedResponse(ResourceCollection $collection, string $message = 'Success'): JsonResponse
+  protected function paginatedResponse(ResourceCollection $collection, string $message = 'Success', $paginator = null): JsonResponse
   {
+    // If paginator is provided, use it for pagination metadata
+    if ($paginator) {
+      return response()->json([
+        'success' => true,
+        'message' => $message,
+        'data' => $collection->resolve(),
+        'pagination' => [
+          'current_page' => $paginator->currentPage(),
+          'last_page' => $paginator->lastPage(),
+          'per_page' => $paginator->perPage(),
+          'total' => $paginator->total(),
+          'from' => $paginator->firstItem(),
+          'to' => $paginator->lastItem(),
+        ],
+      ]);
+    }
+
+    // Fallback: try to get pagination from collection if it's a paginated resource collection
     return response()->json([
       'success' => true,
       'message' => $message,
-      'data' => $collection->items(),
+      'data' => $collection->resolve(),
       'pagination' => [
-        'current_page' => $collection->currentPage(),
-        'last_page' => $collection->lastPage(),
-        'per_page' => $collection->perPage(),
-        'total' => $collection->total(),
-        'from' => $collection->firstItem(),
-        'to' => $collection->lastItem(),
+        'current_page' => 1,
+        'last_page' => 1,
+        'per_page' => count($collection),
+        'total' => count($collection),
       ],
     ]);
   }
@@ -162,4 +179,3 @@ trait ApiResponse
     ], $code);
   }
 }
-

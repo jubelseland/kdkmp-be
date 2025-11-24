@@ -2,9 +2,9 @@
 
 namespace App\Filament\Resources\CourierWallets;
 
-use App\Filament\Resources\CourierWallets\Pages\CreateCourierWallet;
-use App\Filament\Resources\CourierWallets\Pages\EditCourierWallet;
 use App\Filament\Resources\CourierWallets\Pages\ListCourierWallets;
+use App\Filament\Resources\CourierWallets\Pages\ViewCourierWallet;
+use App\Filament\Resources\CourierWallets\RelationManagers\TransactionsRelationManager;
 use App\Filament\Resources\CourierWallets\Schemas\CourierWalletForm;
 use App\Filament\Resources\CourierWallets\Tables\CourierWalletsTable;
 use App\Models\CourierWallet;
@@ -19,27 +19,17 @@ class CourierWalletResource extends Resource
 {
     protected static ?string $model = CourierWallet::class;
 
-    protected static bool $isScopedToTenant = false;
+    protected static bool $isScopedToTenant = true;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCreditCard;
 
-    protected static ?string $navigationLabel = 'Wallet Kurir';
+    protected static ?string $navigationLabel = 'Dompet Kurir';
 
-    protected static ?string $pluralModelLabel = 'wallet kurir';
+    protected static ?string $pluralModelLabel = 'dompet kurir';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Kurir';
+    protected static string | UnitEnum | null $navigationGroup = 'Manajemen Kurir';
 
     protected static ?int $navigationSort = 2;
-
-    public static function getNavigationBadge(): ?string
-    {
-        return static::getModel()::count();
-    }
-
-    public static function getNavigationBadgeTooltip(): ?string
-    {
-        return 'Jumlah total wallet kurir';
-    }
 
     public static function form(Schema $schema): Schema
     {
@@ -54,7 +44,7 @@ class CourierWalletResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
+            TransactionsRelationManager::class,
         ];
     }
 
@@ -62,9 +52,7 @@ class CourierWalletResource extends Resource
     {
         return [
             'index' => ListCourierWallets::route('/'),
-            // Disable create/edit - wallet auto-created
-            // 'create' => CreateCourierWallet::route('/create'),
-            // 'edit' => EditCourierWallet::route('/{record}/edit'),
+            'view' => ViewCourierWallet::route('/{record}'),
         ];
     }
 }

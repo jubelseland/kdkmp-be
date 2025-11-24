@@ -2,11 +2,9 @@
 
 namespace App\Filament\Resources\CourierWallets\Tables;
 
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use App\Models\CourierWallet;
 
 class CourierWalletsTable
 {
@@ -15,41 +13,40 @@ class CourierWalletsTable
         return $table
             ->columns([
                 TextColumn::make('courier.code')
-                    ->label('Kode Kurir')
+                    ->label('ID Kurir')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->weight('bold'),
                 TextColumn::make('courier.name')
                     ->label('Nama Kurir')
+                    ->description(fn(CourierWallet $record) => $record->courier->phone)
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('courier.phone')
-                    ->label('No. HP')
-                    ->searchable(),
                 TextColumn::make('balance')
                     ->label('Saldo')
-                    ->money('IDR')
+                    ->money('IDR', decimalPlaces: 0)
                     ->sortable()
                     ->summarize([
                         \Filament\Tables\Columns\Summarizers\Sum::make()
-                            ->money('IDR')
+                            ->money('IDR', decimalPlaces: 0)
                             ->label('Total Saldo'),
                     ]),
                 TextColumn::make('total_earned')
                     ->label('Total Pendapatan')
-                    ->money('IDR')
+                    ->money('IDR', decimalPlaces: 0)
                     ->sortable()
                     ->summarize([
                         \Filament\Tables\Columns\Summarizers\Sum::make()
-                            ->money('IDR')
+                            ->money('IDR', decimalPlaces: 0)
                             ->label('Total Pendapatan'),
                     ]),
                 TextColumn::make('total_withdrawn')
                     ->label('Total Penarikan')
-                    ->money('IDR')
+                    ->money('IDR', decimalPlaces: 0)
                     ->sortable()
                     ->summarize([
                         \Filament\Tables\Columns\Summarizers\Sum::make()
-                            ->money('IDR')
+                            ->money('IDR', decimalPlaces: 0)
                             ->label('Total Penarikan'),
                     ]),
                 TextColumn::make('created_at')

@@ -65,6 +65,9 @@ Route::controller(AuthController::class)->prefix('auth')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/logout', 'logout');
         Route::get('/profile', 'profile');
+        Route::put('/profile', 'updateProfile');
+        Route::put('/email', 'updateEmail');
+        Route::put('/password', 'updatePassword');
         Route::post('/verify-member', 'verifyMember');
         Route::get('/member-verification-status', 'getMemberVerificationStatus');
     });

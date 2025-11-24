@@ -7,6 +7,9 @@ Dokumentasi lengkap untuk endpoint autentikasi dan registrasi pengguna.
 -   [Login](#1-login-pengguna)
 -   [Logout](#2-logout-pengguna)
 -   [Profil Pengguna](#3-profil-pengguna)
+-   [Update Profil](#3b-update-profil)
+-   [Update Email](#3c-update-email)
+-   [Update Password](#3d-update-password)
 -   [Registrasi](#4-registrasi-pengguna)
 -   [Verifikasi Anggota](#5-verifikasi-anggota)
 -   [Status Verifikasi](#6-status-verifikasi-anggota)
@@ -137,6 +140,247 @@ Authorization: Bearer {access_token}
             },
             "created_at": "2024-01-01T00:00:00.000000Z"
         }
+    }
+}
+```
+
+---
+
+## 3b. Update Profil
+
+**PUT** `/api/auth/profile`
+
+Mengupdate data profil anggota. Hanya anggota dengan status `active` yang dapat mengupdate profil mereka.
+
+### Catatan Penting
+
+-   **Hanya Anggota Aktif**: Hanya anggota dengan status `active` yang dapat mengupdate profil.
+-   **Field yang Dapat Diupdate**: `full_name`, `birth_place`, `birth_date`, `gender`, `address`, `phone`, `occupation`, `education`, `monthly_income`, `emergency_contact_name`, `emergency_contact_phone`, `profile_photo`.
+-   **Field yang Tidak Dapat Diupdate**: `nik` (perlu verifikasi ulang), `member_number` (auto-generated), `membership_status` (hanya admin), `cooperative_id` (tidak bisa pindah).
+-   **Semua Field Opsional**: Semua field bersifat opsional, hanya field yang dikirim yang akan diupdate.
+
+### Headers
+
+```
+Authorization: Bearer {access_token}
+Content-Type: multipart/form-data
+```
+
+### Request Body (Form Data)
+
+| Parameter                 | Type    | Required | Description                 |
+| ------------------------- | ------- | -------- | --------------------------- |
+| `full_name`               | string  | ❌       | Nama lengkap                |
+| `birth_place`             | string  | ❌       | Tempat lahir                |
+| `birth_date`              | date    | ❌       | Tanggal lahir               |
+| `gender`                  | enum    | ❌       | Jenis kelamin (male/female) |
+| `address`                 | string  | ❌       | Alamat lengkap              |
+| `phone`                   | string  | ❌       | Nomor telepon               |
+| `occupation`              | string  | ❌       | Pekerjaan                   |
+| `education`               | string  | ❌       | Pendidikan terakhir         |
+| `monthly_income`          | numeric | ❌       | Penghasilan bulanan         |
+| `emergency_contact_name`  | string  | ❌       | Nama kontak darurat         |
+| `emergency_contact_phone` | string  | ❌       | Telepon kontak darurat      |
+| `profile_photo`           | file    | ❌       | Foto profil (max 5MB)       |
+
+### Response (Berhasil - 200)
+
+```json
+{
+    "success": true,
+    "message": "Profil berhasil diperbarui",
+    "data": {
+        "user": {
+            "id": 1,
+            "name": "John Doe",
+            "email": "john@example.com",
+            "cooperative_id": 1,
+            "member": {
+                "id": 1,
+                "member_number": "20241234567",
+                "full_name": "John Doe Updated",
+                "phone": "081234567890",
+                "address": "Jl. Contoh No. 123",
+                "membership_status": "active"
+            }
+        }
+    }
+}
+```
+
+### Response (Error - 401)
+
+```json
+{
+    "success": false,
+    "message": "User tidak terautentikasi"
+}
+```
+
+### Response (Error - 403)
+
+```json
+{
+    "success": false,
+    "message": "Anda tidak dapat mengupdate profil. Status keanggotaan Anda: pending"
+}
+```
+
+### Response (Error - 404)
+
+```json
+{
+    "success": false,
+    "message": "Data anggota tidak ditemukan. Silakan lakukan verifikasi anggota terlebih dahulu."
+}
+```
+
+### Response (Error - 422)
+
+```json
+{
+    "success": false,
+    "message": "Validasi gagal",
+    "errors": {
+        "full_name": ["Nama lengkap maksimal 255 karakter"],
+        "gender": ["Jenis kelamin harus male atau female"],
+        "profile_photo": ["Foto profil maksimal 5MB"]
+    }
+}
+```
+
+### Response (Error - 500)
+
+```json
+{
+    "success": false,
+    "message": "Gagal memperbarui profil",
+    "error": "Error message details"
+}
+```
+
+---
+
+## 3c. Update Email
+
+**PUT** `/api/auth/email`
+
+Mengupdate email pengguna. Setelah email diupdate, email verification akan direset dan pengguna perlu memverifikasi email baru.
+
+### Headers
+
+```
+Authorization: Bearer {access_token}
+Content-Type: application/json
+```
+
+### Request Body
+
+```json
+{
+    "email": "newemail@example.com"
+}
+```
+
+### Response (Berhasil - 200)
+
+```json
+{
+    "success": true,
+    "message": "Email berhasil diperbarui. Silakan verifikasi email baru Anda.",
+    "data": {
+        "user": {
+            "id": 1,
+            "name": "John Doe",
+            "email": "newemail@example.com",
+            "email_verified_at": null,
+            "cooperative_id": 1
+        }
+    }
+}
+```
+
+### Response (Error - 422)
+
+```json
+{
+    "success": false,
+    "message": "Validasi gagal",
+    "errors": {
+        "email": ["Email sudah digunakan oleh pengguna lain"]
+    }
+}
+```
+
+### Response (Error - 422 - Email Sama)
+
+```json
+{
+    "success": false,
+    "message": "Email baru harus berbeda dengan email saat ini"
+}
+```
+
+---
+
+## 3d. Update Password
+
+**PUT** `/api/auth/password`
+
+Mengupdate password pengguna. Memerlukan konfirmasi password lama untuk keamanan.
+
+### Headers
+
+```
+Authorization: Bearer {access_token}
+Content-Type: application/json
+```
+
+### Request Body
+
+```json
+{
+    "current_password": "password_lama",
+    "password": "password_baru",
+    "password_confirmation": "password_baru"
+}
+```
+
+### Response (Berhasil - 200)
+
+```json
+{
+    "success": true,
+    "message": "Password berhasil diperbarui"
+}
+```
+
+### Response (Error - 422 - Password Lama Salah)
+
+```json
+{
+    "success": false,
+    "message": "Password lama tidak sesuai"
+}
+```
+
+### Response (Error - 422 - Password Sama)
+
+```json
+{
+    "success": false,
+    "message": "Password baru harus berbeda dengan password saat ini"
+}
+```
+
+### Response (Error - 422 - Validasi)
+
+```json
+{
+    "success": false,
+    "message": "Validasi gagal",
+    "errors": {
+        "password": ["Konfirmasi password tidak cocok"]
     }
 }
 ```

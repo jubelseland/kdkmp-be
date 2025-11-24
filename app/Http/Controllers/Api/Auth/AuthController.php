@@ -6,6 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Requests\Auth\CompleteMemberDataRequest;
+use App\Http\Requests\Auth\UpdateProfileRequest;
+use App\Http\Requests\Auth\UpdateEmailRequest;
+use App\Http\Requests\Auth\UpdatePasswordRequest;
 use App\Http\Resources\Auth\UserResource;
 use App\Http\Resources\Auth\MemberResource;
 use App\Services\CacheService;
@@ -20,6 +23,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rules\Password;
 use App\Models\Member;
 use App\Models\MemberDocument;
@@ -108,6 +113,296 @@ class AuthController extends Controller
             'success' => true,
             'data' => new UserResource($user)
         ]);
+    }
+
+    /**
+     * Update member profile
+     * PUT /api/auth/profile
+     */
+    public function updateProfile(UpdateProfileRequest $request): JsonResponse
+    {
+        try {
+            $user = $request->user();
+
+            if (!$user) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'User tidak terautentikasi'
+                ], 401);
+            }
+
+            $member = $user->member;
+
+            if (!$member) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Data anggota tidak ditemukan. Silakan lakukan verifikasi anggota terlebih dahulu.'
+                ], 404);
+            }
+
+            // Check if member is active (only active members can update their profile)
+            if ($member->membership_status !== 'active') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Anda tidak dapat mengupdate profil. Status keanggotaan Anda: ' . $member->membership_status
+                ], 403);
+            }
+
+            DB::beginTransaction();
+
+            try {
+                // Prepare update data (only include fields that are provided)
+                // IMPORTANT: Laravel doesn't automatically parse multipart/form-data for PUT requests
+                // We need to manually parse it for PUT method
+
+                $allInput = [];
+
+                // For PUT with multipart/form-data, manually parse from request body
+                if ($request->method() === 'PUT' && str_contains($request->header('Content-Type', ''), 'multipart/form-data')) {
+                    // Read raw content
+                    $content = $request->getContent();
+
+                    // Extract boundary from Content-Type
+                    $contentType = $request->header('Content-Type', '');
+                    $boundary = null;
+                    if (preg_match('/boundary=(.+)$/i', $contentType, $matches)) {
+                        $boundary = '--' . trim($matches[1]);
+                    }
+
+                    if ($boundary && $content) {
+                        // Split by boundary
+                        $parts = explode($boundary, $content);
+
+                        foreach ($parts as $part) {
+                            // Skip empty parts
+                            if (trim($part) === '' || trim($part) === '--') {
+                                continue;
+                            }
+
+                            // Extract field name and value
+                            if (preg_match('/name="([^"]+)"[^\\r\\n]*\\r?\\n\\r?\\n(.*?)(?=\\r?\\n--|$)/s', $part, $matches)) {
+                                $fieldName = $matches[1];
+                                $fieldValue = trim($matches[2]);
+
+                                // Skip file uploads (they have filename attribute)
+                                if (!preg_match('/filename="/', $part)) {
+                                    $allInput[$fieldName] = $fieldValue;
+                                }
+                            }
+                        }
+
+                        // Merge parsed data into request for validation
+                        if (!empty($allInput)) {
+                            $request->merge($allInput);
+                        }
+                    }
+                } else {
+                    // For POST or other methods, use normal all()
+                    $allInput = $request->all();
+                }
+
+                // Get validated data from FormRequest
+                $validated = $request->validated();
+
+                $updateData = [];
+
+                // Define allowed fields
+                $allowedFields = [
+                    'full_name',
+                    'birth_place',
+                    'birth_date',
+                    'gender',
+                    'address',
+                    'phone',
+                    'occupation',
+                    'education',
+                    'monthly_income',
+                    'emergency_contact_name',
+                    'emergency_contact_phone',
+                ];
+
+                // Check each allowed field
+                foreach ($allowedFields as $field) {
+                    // Try multiple methods to get the field value
+                    $rawValue = null;
+
+                    // Method 1: Check allInput array
+                    if (array_key_exists($field, $allInput)) {
+                        $rawValue = $allInput[$field];
+                    }
+                    // Method 2: Use input() method
+                    elseif ($request->has($field)) {
+                        $rawValue = $request->input($field);
+                    }
+                    // Method 3: Direct access
+                    elseif ($request->exists($field)) {
+                        $rawValue = $request->get($field);
+                    }
+
+                    // If we found a value, add it to updateData
+                    if ($rawValue !== null) {
+                        // Use validated value if available (for type safety), otherwise use raw input
+                        $finalValue = isset($validated[$field]) ? $validated[$field] : $rawValue;
+
+                        // Convert empty string to null for nullable fields
+                        $updateData[$field] = ($finalValue === '' || $finalValue === null) ? null : $finalValue;
+                    }
+                }
+
+                // Handle profile photo upload
+                if ($request->hasFile('profile_photo')) {
+                    // Delete old photo if exists
+                    if ($member->profile_photo) {
+                        Storage::disk('public')->delete($member->profile_photo);
+                    }
+
+                    // Upload new photo
+                    $profilePhoto = $request->file('profile_photo');
+                    $profilePath = $profilePhoto->store('members/profile_photos', 'public');
+                    $updateData['profile_photo'] = $profilePath;
+                }
+
+                // Update member data
+                if (!empty($updateData)) {
+                    $member->update($updateData);
+                }
+
+                DB::commit();
+
+                // Reload relationships
+                $member->refresh();
+                $user->load(['cooperative', 'member', 'roles']);
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Profil berhasil diperbarui',
+                    'data' => new UserResource($user)
+                ], 200);
+            } catch (\Exception $e) {
+                DB::rollBack();
+                throw $e;
+            }
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal memperbarui profil',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Update user email
+     * PUT /api/auth/email
+     */
+    public function updateEmail(UpdateEmailRequest $request): JsonResponse
+    {
+        try {
+            $user = $request->user();
+
+            if (!$user) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'User tidak terautentikasi'
+                ], 401);
+            }
+
+            // Check if email is the same
+            if ($user->email === $request->email) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Email baru harus berbeda dengan email saat ini'
+                ], 422);
+            }
+
+            DB::beginTransaction();
+
+            try {
+                // Update email
+                $user->email = $request->email;
+                // Reset email verification since email changed
+                $user->email_verified_at = null;
+                $user->save();
+
+                DB::commit();
+
+                // Reload relationships
+                $user->load(['cooperative', 'member', 'roles']);
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Email berhasil diperbarui. Silakan verifikasi email baru Anda.',
+                    'data' => new UserResource($user)
+                ], 200);
+            } catch (\Exception $e) {
+                DB::rollBack();
+                throw $e;
+            }
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal memperbarui email',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Update user password
+     * PUT /api/auth/password
+     */
+    public function updatePassword(UpdatePasswordRequest $request): JsonResponse
+    {
+        try {
+            $user = $request->user();
+
+            if (!$user) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'User tidak terautentikasi'
+                ], 401);
+            }
+
+            // Verify current password
+            if (!Hash::check($request->current_password, $user->password)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Password lama tidak sesuai'
+                ], 422);
+            }
+
+            // Check if new password is the same as current password
+            if (Hash::check($request->password, $user->password)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Password baru harus berbeda dengan password saat ini'
+                ], 422);
+            }
+
+            DB::beginTransaction();
+
+            try {
+                // Update password
+                $user->password = Hash::make($request->password);
+                $user->save();
+
+                DB::commit();
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Password berhasil diperbarui'
+                ], 200);
+            } catch (\Exception $e) {
+                DB::rollBack();
+                throw $e;
+            }
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal memperbarui password',
+                'error' => $e->getMessage()
+            ], 500);
+        }
     }
 
     /**

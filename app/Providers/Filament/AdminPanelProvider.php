@@ -66,7 +66,7 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make()
                     ->label('Marketplace'),
                 NavigationGroup::make()
-                    ->label('Kurir'),
+                    ->label('Manajemen Kurir'),
                 NavigationGroup::make()
                     ->label('Program Tabungan'),
                 NavigationGroup::make()

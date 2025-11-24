@@ -24,7 +24,7 @@ class CourierWithdrawalsTable
         return $table
             ->columns([
                 TextColumn::make('withdrawal_number')
-                    ->label('Nomor Penarikan')
+                    ->label('Kode Penarikan')
                     ->searchable()
                     ->sortable()
                     ->copyable()
@@ -44,11 +44,11 @@ class CourierWithdrawalsTable
                     ->sortable(),
                 TextColumn::make('amount')
                     ->label('Jumlah')
-                    ->money('IDR')
+                    ->money('IDR', decimalPlaces: 0)
                     ->sortable()
                     ->summarize([
                         \Filament\Tables\Columns\Summarizers\Sum::make()
-                            ->money('IDR')
+                            ->money('IDR', decimalPlaces: 0)
                             ->label('Total'),
                     ]),
                 TextColumn::make('courierBank.bank_name')
@@ -141,10 +141,9 @@ class CourierWithdrawalsTable
                         'rejected' => 'Ditolak',
                         'disbursed' => 'Dicairkan',
                         'cancelled' => 'Dibatalkan',
-                    ])
-                    ->default('requested'),
+                    ]),
                 TrashedFilter::make(),
-            ], layout: FiltersLayout::AboveContent)
+            ])
             ->recordActions([
                 ActionGroup::make([
                     self::approveAction(),
@@ -174,10 +173,6 @@ class CourierWithdrawalsTable
                     ->label('Tanggal Persetujuan')
                     ->default(now())
                     ->required(),
-                Textarea::make('approval_notes')
-                    ->label('Catatan Persetujuan')
-                    ->rows(3)
-                    ->placeholder('Opsional'),
             ])
             ->action(function ($record, array $data) {
                 if ($record->status !== 'requested') {
@@ -193,7 +188,6 @@ class CourierWithdrawalsTable
                     'status' => 'approved',
                     'approval_date' => $data['approval_date'],
                     'approved_by' => Auth::id(),
-                    'approval_notes' => $data['approval_notes'] ?? null,
                 ]);
 
                 Notification::make()
@@ -266,9 +260,11 @@ class CourierWithdrawalsTable
                     ->default(now())
                     ->required(),
                 TextInput::make('bank_reference_number')
-                    ->label('Nomor Referensi Bank')
-                    ->placeholder('Contoh: TRF20231201001')
-                    ->required(),
+                    ->label('Nomor Referensi Transfer Bank')
+                    ->placeholder('Contoh: TRF20231201001 atau 1234567890')
+                    ->required()
+                    ->helperText('Masukkan nomor referensi transfer dari bank setelah Anda melakukan transfer dana ke rekening kurir. Nomor ini biasanya muncul di bukti transfer atau notifikasi bank.')
+                    ->maxLength(50),
             ])
             ->action(function ($record, array $data) {
                 if ($record->status !== 'approved') {
@@ -280,14 +276,25 @@ class CourierWithdrawalsTable
                     return;
                 }
 
-                // Deduct from courier wallet
+                // Deduct from courier wallet with transaction logging
                 $courier = $record->courier;
                 $wallet = $courier->getOrCreateWallet();
 
-                if (!$wallet->debit($record->amount)) {
+                try {
+                    $transaction = $wallet->debit(
+                        (float) $record->amount,
+                        'withdrawal',
+                        $record->id,
+                        "Penarikan dana #{$record->withdrawal_number}"
+                    );
+
+                    if (!$transaction) {
+                        throw new \Exception("Failed to create debit transaction");
+                    }
+                } catch (\Exception $e) {
                     Notification::make()
                         ->title('Gagal')
-                        ->body('Saldo wallet kurir tidak mencukupi')
+                        ->body($e->getMessage() === 'Insufficient balance' ? 'Saldo wallet kurir tidak mencukupi' : 'Gagal melakukan penarikan: ' . $e->getMessage())
                         ->danger()
                         ->send();
                     return;

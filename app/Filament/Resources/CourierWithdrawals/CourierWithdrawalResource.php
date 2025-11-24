@@ -21,17 +21,17 @@ class CourierWithdrawalResource extends Resource
 {
     protected static ?string $model = CourierWithdrawal::class;
 
-    protected static bool $isScopedToTenant = false;
+    protected static bool $isScopedToTenant = true;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBanknotes;
 
-    protected static ?string $navigationLabel = 'Penarikan Kurir';
+    protected static ?string $navigationLabel = 'Pengajuan Tarik Saldo';
 
     protected static ?string $recordTitleAttribute = 'withdrawal_number';
 
-    protected static ?string $pluralModelLabel = 'penarikan kurir';
+    protected static ?string $pluralModelLabel = 'pengajuan tarik saldo';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Kurir';
+    protected static string | UnitEnum | null $navigationGroup = 'Manajemen Kurir';
 
     protected static ?int $navigationSort = 3;
 

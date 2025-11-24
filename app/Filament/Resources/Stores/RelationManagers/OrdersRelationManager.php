@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Stores\RelationManagers;
 
 use App\Filament\Resources\Orders\Actions\ApproveOrderAction;
 use App\Filament\Resources\Orders\Actions\AssignCourierAction;
+use App\Filament\Resources\Orders\Actions\ReassignCourierAction;
 use App\Filament\Resources\Orders\Tables\OrdersTable;
 use App\Models\OrderDetail;
 use Filament\Actions\BulkActionGroup;
@@ -264,6 +265,7 @@ class OrdersRelationManager extends RelationManager
                     ->modalHeading(fn($record) => 'Detail Pesanan ' . $record->order_number),
                 ApproveOrderAction::make(),
                 AssignCourierAction::make(),
+                ReassignCourierAction::make(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

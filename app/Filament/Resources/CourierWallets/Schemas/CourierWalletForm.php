@@ -12,21 +12,7 @@ class CourierWalletForm
     {
         return $schema
             ->components([
-                Select::make('courier_id')
-                    ->relationship('courier', 'name')
-                    ->required(),
-                TextInput::make('balance')
-                    ->required()
-                    ->numeric()
-                    ->default(0.0),
-                TextInput::make('total_earned')
-                    ->required()
-                    ->numeric()
-                    ->default(0.0),
-                TextInput::make('total_withdrawn')
-                    ->required()
-                    ->numeric()
-                    ->default(0.0),
+                // 
             ]);
     }
 }

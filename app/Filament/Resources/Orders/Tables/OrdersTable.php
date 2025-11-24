@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Orders\Tables;
 
 use App\Filament\Resources\Orders\Actions\ApproveOrderAction;
 use App\Filament\Resources\Orders\Actions\AssignCourierAction;
+use App\Filament\Resources\Orders\Actions\ReassignCourierAction;
 use App\Filament\Resources\Orders\Actions\UpdateOrderStatusAction;
 use App\Filament\Exports\OrderExporter;
 use Filament\Actions\BulkActionGroup;
@@ -167,6 +168,7 @@ class OrdersTable
                 UpdateOrderStatusAction::make(),
                 ApproveOrderAction::make(),
                 AssignCourierAction::make(),
+                ReassignCourierAction::make(),
                 EditAction::make(),
             ])
             ->toolbarActions([

@@ -89,10 +89,16 @@ class Courier extends Model
     if (!$this->wallet) {
       return CourierWallet::create([
         'courier_id' => $this->id,
+        'cooperative_id' => $this->cooperative_id,
         'balance' => 0,
         'total_earned' => 0,
         'total_withdrawn' => 0,
       ]);
+    }
+
+    // Update cooperative_id jika wallet sudah ada tapi cooperative_id belum di-set
+    if ($this->wallet && !$this->wallet->cooperative_id && $this->cooperative_id) {
+      $this->wallet->update(['cooperative_id' => $this->cooperative_id]);
     }
 
     return $this->wallet;

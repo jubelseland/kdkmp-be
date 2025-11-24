@@ -17,7 +17,7 @@ class CourierWithdrawalResource extends JsonResource
         return [
             'id' => $this->id,
             'withdrawal_number' => $this->withdrawal_number,
-            'amount' => (float) $this->amount,
+            'amount' => (int) $this->amount,
             'status' => $this->status,
             'bank_account' => $this->when($this->relationLoaded('courierBank'), function () {
                 if (!$this->courierBank) {

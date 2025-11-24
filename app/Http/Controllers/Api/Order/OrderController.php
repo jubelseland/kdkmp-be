@@ -18,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 class OrderController extends Controller
@@ -181,7 +182,7 @@ class OrderController extends Controller
         } catch (\Exception $e) {
           // Jika terjadi error, tetap lanjutkan dengan delivery_fee = 0
           // Log error untuk debugging
-          \Log::warning('Auto-calculate delivery fee failed: ' . $e->getMessage());
+          Log::warning('Auto-calculate delivery fee failed: ' . $e->getMessage());
         }
       }
 
@@ -523,11 +524,6 @@ class OrderController extends Controller
           'latitude' => $tracking->latitude,
           'longitude' => $tracking->longitude,
           'photo' => $tracking->photo ? asset('storage/' . $tracking->photo) : null,
-          'courier' => $tracking->courier ? [
-            'id' => $tracking->courier->id,
-            'name' => $tracking->courier->name,
-            'phone' => $tracking->courier->phone,
-          ] : null,
           'created_at' => $tracking->created_at->format('Y-m-d H:i:s'),
           'updated_at' => $tracking->updated_at->format('Y-m-d H:i:s'),
         ];

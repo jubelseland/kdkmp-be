@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\CourierWallets\Pages;
 
 use App\Filament\Resources\CourierWallets\CourierWalletResource;
-use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 
 class ListCourierWallets extends ListRecords
@@ -13,7 +12,7 @@ class ListCourierWallets extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make(),
+            // Wallet otomatis dibuat saat registrasi kurir
         ];
     }
 }

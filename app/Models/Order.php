@@ -47,10 +47,10 @@ class Order extends Model
         'delivery_fee' => 'decimal:2',
         'admin_fee' => 'decimal:2',
         'total_amount' => 'decimal:2',
-        'order_date' => 'date',
-        'confirmation_date' => 'date',
-        'delivery_date' => 'date',
-        'completed_date' => 'date',
+        'order_date' => 'datetime',
+        'confirmation_date' => 'datetime',
+        'delivery_date' => 'datetime',
+        'completed_date' => 'datetime',
         'courier_assigned_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
@@ -67,7 +67,7 @@ class Order extends Model
                 $order->order_number = self::generateOrderNumber();
             }
             if (empty($order->order_date)) {
-                $order->order_date = now()->toDateString();
+                $order->order_date = now();
             }
         });
     }

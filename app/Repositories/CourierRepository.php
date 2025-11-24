@@ -30,6 +30,7 @@ class CourierRepository implements CourierRepositoryInterface
                 'member',
                 'deliveryAddress',
                 'orderDetails.product',
+                'orderDetails.store',
                 'latestDeliveryTracking',
             ])
             ->orderBy('created_at', 'desc');
@@ -54,6 +55,7 @@ class CourierRepository implements CourierRepositoryInterface
                 'member',
                 'deliveryAddress',
                 'orderDetails.product',
+                'orderDetails.store',
                 'deliveryTrackings',
             ])
             ->find($orderId);
@@ -102,5 +104,80 @@ class CourierRepository implements CourierRepositoryInterface
     public function isBankAccountUsedInWithdrawal(int $bankAccountId): bool
     {
         return CourierWithdrawal::where('courier_bank_id', $bankAccountId)->exists();
+    }
+
+    /**
+     * Get statistics for a courier
+     */
+    public function getCourierStatistics(int $courierId): array
+    {
+        $courier = Courier::find($courierId);
+        if (!$courier) {
+            return [];
+        }
+
+        $wallet = $courier->getOrCreateWallet();
+
+        // Get orders statistics
+        $totalOrders = Order::where('courier_id', $courierId)->count();
+        $completedOrders = Order::where('courier_id', $courierId)
+            ->where('status', 'completed')
+            ->count();
+        $deliveredOrders = Order::where('courier_id', $courierId)
+            ->where('status', 'delivered')
+            ->count();
+        $onDeliveryOrders = Order::where('courier_id', $courierId)
+            ->where('status', 'on_delivery')
+            ->count();
+
+        // Get earnings statistics (from wallet transactions)
+        $totalEarnedThisMonth = $wallet->transactions()
+            ->where('type', 'credit')
+            ->whereMonth('created_at', now()->month)
+            ->whereYear('created_at', now()->year)
+            ->sum('amount');
+
+        $totalEarnedThisWeek = $wallet->transactions()
+            ->where('type', 'credit')
+            ->whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()])
+            ->sum('amount');
+
+        // Get withdrawals statistics
+        $totalWithdrawals = CourierWithdrawal::where('courier_id', $courierId)->count();
+        $pendingWithdrawals = CourierWithdrawal::where('courier_id', $courierId)
+            ->whereIn('status', ['requested', 'approved'])
+            ->count();
+        $pendingWithdrawalsAmount = $wallet->getPendingWithdrawalsTotal();
+
+        // Get recent activity (last 7 days)
+        $recentDeliveries = Order::where('courier_id', $courierId)
+            ->where('status', 'completed')
+            ->where('completed_date', '>=', now()->subDays(7))
+            ->count();
+
+        return [
+            'total_deliveries' => (int) $courier->total_deliveries,
+            'total_orders' => $totalOrders,
+            'completed_orders' => $completedOrders,
+            'delivered_orders' => $deliveredOrders,
+            'on_delivery_orders' => $onDeliveryOrders,
+            'wallet' => [
+                'balance' => (int) $wallet->balance,
+                'available_balance' => (int) $wallet->getAvailableBalance(),
+                'pending_withdrawals' => (int) $pendingWithdrawalsAmount,
+                'total_earned' => (int) $wallet->total_earned,
+                'total_withdrawn' => (int) $wallet->total_withdrawn,
+                'earned_this_month' => (int) $totalEarnedThisMonth,
+                'earned_this_week' => (int) $totalEarnedThisWeek,
+            ],
+            'withdrawals' => [
+                'total' => $totalWithdrawals,
+                'pending' => $pendingWithdrawals,
+                'pending_amount' => (int) $pendingWithdrawalsAmount,
+            ],
+            'recent_activity' => [
+                'deliveries_last_7_days' => $recentDeliveries,
+            ],
+        ];
     }
 }

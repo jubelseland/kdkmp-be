@@ -73,8 +73,30 @@ class OrderObserver
                     $courier = Courier::find($order->courier_id);
                     if ($courier) {
                         $wallet = $courier->getOrCreateWallet();
-                        $wallet->credit($order->delivery_fee);
-                        Log::info("OrderObserver: Delivery fee Rp " . number_format($order->delivery_fee, 0, ',', '.') . " credited to courier #{$courier->id} wallet for order #{$order->id}");
+
+                        // Duplicate credit protection: check if already credited
+                        if ($wallet->hasCreditForReference('order', $order->id)) {
+                            Log::warning("OrderObserver: Delivery fee for order #{$order->id} already credited to courier #{$courier->id}. Skipping duplicate credit.");
+                        } else {
+
+                            // Credit with transaction logging
+                            try {
+                                $transaction = $wallet->credit(
+                                    (float) $order->delivery_fee,
+                                    'order',
+                                    $order->id,
+                                    "Ongkir pesanan #{$order->order_number}"
+                                );
+
+                                if ($transaction) {
+                                    Log::info("OrderObserver: Delivery fee Rp " . number_format($order->delivery_fee, 0, ',', '.') . " credited to courier #{$courier->id} wallet for order #{$order->id} (Transaction ID: {$transaction->id})");
+                                } else {
+                                    Log::error("OrderObserver: Failed to create transaction record for delivery fee credit. Order #{$order->id}, Courier #{$courier->id}");
+                                }
+                            } catch (\Exception $e) {
+                                Log::error("OrderObserver: Error crediting delivery fee to courier wallet. Order #{$order->id}, Courier #{$courier->id}. Error: " . $e->getMessage());
+                            }
+                        }
                     }
                 }
             }

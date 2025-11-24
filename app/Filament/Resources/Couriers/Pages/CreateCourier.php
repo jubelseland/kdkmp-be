@@ -35,6 +35,7 @@ class CreateCourier extends CreateRecord
             }
 
             // Create courier first
+            // Wallet akan otomatis dibuat oleh CourierObserver saat courier created
             $courier = parent::handleRecordCreation($data);
 
             // Handle user creation if data provided

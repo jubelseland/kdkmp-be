@@ -15,9 +15,11 @@ class CourierWalletResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'balance' => (float) $this->balance,
-            'total_earned' => (float) $this->total_earned,
-            'total_withdrawn' => (float) $this->total_withdrawn,
+            'balance' => (int) $this->balance,
+            'available_balance' => (int) $this->getAvailableBalance(),
+            'pending_withdrawals' => (int) $this->getPendingWithdrawalsTotal(),
+            'total_earned' => (int) $this->total_earned,
+            'total_withdrawn' => (int) $this->total_withdrawn,
         ];
     }
 }

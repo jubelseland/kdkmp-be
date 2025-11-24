@@ -62,7 +62,7 @@ class CourierForm
                             ->minValue(1900)
                             ->maxValue(now()->year)
                             ->helperText('Tahun pembuatan kendaraan'),
-                    ]),
+                    ])->collapsible(),
 
                 Section::make('Akun Login Kurir')
                     ->description(fn($context, $record) => $context === 'edit' && $record?->user_id
@@ -102,7 +102,7 @@ class CourierForm
                             ->required(fn($get) => !empty($get('user.name')) || !empty($get('user.email')))
                             ->dehydrated(fn($state) => filled($state))
                             ->helperText('Minimal 8 karakter.'),
-                    ]),
+                    ])->collapsible(),
 
                 Section::make('Dokumen Mitra Kurir')
                     ->columns(2)
@@ -125,7 +125,7 @@ class CourierForm
                             ->maxSize(4096)
                             ->required()
                             ->helperText('Simpan berkas KTP sebagai bukti identitas.'),
-                    ]),
+                    ])->collapsible(),
             ])->columns(1);
     }
 }

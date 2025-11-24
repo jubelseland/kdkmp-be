@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Couriers;
 use App\Filament\Resources\Couriers\Pages\CreateCourier;
 use App\Filament\Resources\Couriers\Pages\EditCourier;
 use App\Filament\Resources\Couriers\Pages\ListCouriers;
+use App\Filament\Resources\Couriers\RelationManagers\BankAccountsRelationManager;
 use App\Filament\Resources\Couriers\Schemas\CourierForm;
 use App\Filament\Resources\Couriers\Tables\CouriersTable;
 use App\Models\Courier;
@@ -31,19 +32,9 @@ class CourierResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Data Mitra Driver';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Kurir';
+    protected static string | UnitEnum | null $navigationGroup = 'Manajemen Kurir';
 
     protected static ?int $navigationSort = 1;
-
-    public static function getNavigationBadge(): ?string
-    {
-        return static::getModel()::count();
-    }
-
-    public static function getNavigationBadgeTooltip(): ?string
-    {
-        return 'Jumlah total mitra driver';
-    }
 
     public static function form(Schema $schema): Schema
     {
@@ -58,7 +49,7 @@ class CourierResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
+            BankAccountsRelationManager::class,
         ];
     }
 

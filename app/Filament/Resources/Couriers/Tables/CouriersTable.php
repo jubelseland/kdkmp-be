@@ -55,12 +55,7 @@ class CouriersTable
                     ->colors([
                         'success' => 'motorcycle',
                         'warning' => 'bicycle',
-                        'danger' => 'car',
-                    ])
-                    ->icons([
-                        'heroicon-o-truck' => 'car',
-                        'heroicon-o-sparkles' => 'motorcycle',
-                        'heroicon-o-academic-cap' => 'bicycle',
+                        'info' => 'car',
                     ])
                     ->formatStateUsing(fn(string $state) => match ($state) {
                         'motorcycle' => 'Motor',
@@ -70,12 +65,15 @@ class CouriersTable
                     }),
                 TextColumn::make('vehicle_number')
                     ->label('Nomor Kendaraan')
+                    ->placeholder('Tidak diisi')
                     ->searchable(),
                 TextColumn::make('vehicle_brand')
                     ->label('Merk Kendaraan')
+                    ->placeholder('Tidak diisi')
                     ->searchable(),
                 TextColumn::make('vehicle_year')
                     ->label('Tahun Pembuatan')
+                    ->placeholder('Tidak diisi')
                     ->searchable(),
                 TextColumn::make('total_deliveries')
                     ->label('Total Pengantaran')

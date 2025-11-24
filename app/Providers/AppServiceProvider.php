@@ -12,11 +12,13 @@ use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Models\Permission;
 use App\Models\Product;
+use App\Models\Courier;
 use App\Models\LoanPayment;
 use App\Models\Role;
 use App\Models\SavingTransaction;
 use App\Models\SavingWithdrawal;
 use App\Models\ProgramTransaction;
+use App\Observers\CourierObserver;
 use App\Observers\DeliveryTrackingObserver;
 use App\Observers\InventoryObserver;
 use App\Observers\InventoryItemObserver;
@@ -56,6 +58,7 @@ class AppServiceProvider extends ServiceProvider
             ->setRoleClass(Role::class);
 
         // Register model observers
+        Courier::observe(CourierObserver::class);
         DeliveryTracking::observe(DeliveryTrackingObserver::class);
         Loan::observe(LoanObserver::class);
         LoanPayment::observe(LoanPaymentObserver::class);

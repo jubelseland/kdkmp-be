@@ -240,22 +240,24 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     */
     Route::controller(CourierController::class)->prefix('courier')->group(function () {
         Route::get('/profile', 'profile');
+        Route::get('/statistics', 'getStatistics');
 
         // Availability Management
         Route::put('/toggle-availability', 'toggleAvailability');
-        Route::put('/set-availability', 'setAvailability');
 
         Route::get('/orders', 'getOrders');
         Route::get('/orders/{id}', 'getOrderDetail');
         Route::post('/orders/{id}/update-status', 'updateDeliveryStatus');
 
         Route::get('/wallet', 'getWallet');
+        Route::get('/wallet/transactions', 'getWalletTransactions');
         Route::post('/wallet/withdraw', 'requestWithdrawal');
         Route::get('/wallet/withdrawals', 'getWithdrawals');
 
         // Bank Account Management
         Route::get('/bank-accounts', 'getBankAccounts');
         Route::post('/bank-accounts', 'addBankAccount');
+        Route::put('/bank-accounts/{id}', 'updateBankAccount');
         Route::put('/bank-accounts/{id}/set-primary', 'setPrimaryBankAccount');
         Route::delete('/bank-accounts/{id}', 'deleteBankAccount');
     });

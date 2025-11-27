@@ -25,10 +25,9 @@ class FinancialReportService
   {
     $date = Carbon::parse($date);
 
-    // Get all active accounts
-    $accounts = ChartOfAccount::where('cooperative_id', $cooperativeId)
-      ->active()
-      ->ordered()
+    // Get all active accounts (COA sekarang global, tidak ada cooperative_id)
+    $accounts = ChartOfAccount::where('is_active', true)
+      ->orderBy('code')
       ->get();
 
     $trialBalance = [];
@@ -38,8 +37,30 @@ class FinancialReportService
     foreach ($accounts as $account) {
       $balance = $this->getAccountBalance($cooperativeId, $account->id, $date);
 
+      // Calculate balance based on normal balance
+      $debitAmount = 0;
+      $creditAmount = 0;
+
+      if ($account->normal_balance === 'debit') {
+        // Normal balance debit: debit - credit
+        $netBalance = $balance['debit'] - $balance['credit'];
+        if ($netBalance > 0.01) {
+          $debitAmount = $netBalance;
+        } elseif ($netBalance < -0.01) {
+          $creditAmount = abs($netBalance);
+        }
+      } else {
+        // Normal balance credit: credit - debit
+        $netBalance = $balance['credit'] - $balance['debit'];
+        if ($netBalance > 0.01) {
+          $creditAmount = $netBalance;
+        } elseif ($netBalance < -0.01) {
+          $debitAmount = abs($netBalance);
+        }
+      }
+
       // Skip accounts with zero balance
-      if (abs($balance['debit']) < 0.01 && abs($balance['credit']) < 0.01) {
+      if ($debitAmount < 0.01 && $creditAmount < 0.01) {
         continue;
       }
 
@@ -47,13 +68,14 @@ class FinancialReportService
         'account_code' => $account->code,
         'account_name' => $account->name,
         'account_type' => $account->account_type,
+        'normal_balance' => $account->normal_balance,
         'category' => $account->category,
-        'debit' => $balance['debit'],
-        'credit' => $balance['credit'],
+        'debit' => $debitAmount,
+        'credit' => $creditAmount,
       ];
 
-      $totalDebit += $balance['debit'];
-      $totalCredit += $balance['credit'];
+      $totalDebit += $debitAmount;
+      $totalCredit += $creditAmount;
     }
 
     return [
@@ -78,12 +100,25 @@ class FinancialReportService
     $startDate = Carbon::parse($startDate);
     $endDate = Carbon::parse($endDate);
 
-    // Get all accounts with transactions in the period
-    $allAccounts = ChartOfAccount::where('cooperative_id', $cooperativeId)
-      ->where('is_active', true)
-      ->with(['journalEntryDetails' => function ($query) use ($startDate, $endDate) {
-        $query->whereHas('journalEntry', function ($q) use ($startDate, $endDate) {
+    // Get all accounts with transactions in the period (COA sekarang global, tidak ada cooperative_id)
+    $allAccounts = ChartOfAccount::where('is_active', true)
+      ->whereIn('category', [
+        'Pendapatan Operasional',
+        'Pendapatan Non Operasional',
+        'Harga Pokok Penjualan',
+        'Beban Operasional',
+        'Beban Non Operasional',
+        'Beban Perkoperasian',
+        'Beban Lain-lain',
+        // Fallback untuk kategori lama (jika ada)
+        'Pendapatan',
+        'HPP',
+        'Beban',
+      ])
+      ->with(['journalEntryDetails' => function ($query) use ($cooperativeId, $startDate, $endDate) {
+        $query->whereHas('journalEntry', function ($q) use ($cooperativeId, $startDate, $endDate) {
           $q->where('status', 'posted')
+            ->where('cooperative_id', $cooperativeId)
             ->whereBetween('journal_date', [$startDate, $endDate]);
         });
       }])
@@ -91,7 +126,7 @@ class FinancialReportService
 
     // Group revenues by business unit
     $revenuesByUnit = [];
-    $cogsData = [];
+    $cogsByUnit = []; // HPP juga dikelompokkan per unit
     $expensesData = [];
     $otherIncome = [];
     $otherExpenses = [];
@@ -109,36 +144,73 @@ class FinancialReportService
         'amount' => abs($amount),
       ];
 
-      // Categorize accounts
-      if ($account->category === 'Pendapatan') {
-        // Group by business unit
-        if (str_starts_with($account->code, '411')) {
+      // Categorize accounts berdasarkan COA 4 digit yang sebenarnya
+      if ($account->category === 'Pendapatan Operasional' || $account->category === 'Pendapatan') {
+        // Group by business unit berdasarkan kode akun 4 digit
+        if (str_starts_with($account->code, '4101') || str_starts_with($account->code, '4102')) {
+          // Gerai: 4101, 4102
           $revenuesByUnit['Gerai Sembako'][] = $accountData;
-        } elseif (str_starts_with($account->code, '412')) {
-          $revenuesByUnit['Apotek'][] = $accountData;
-        } elseif (str_starts_with($account->code, '413')) {
+        } elseif (str_starts_with($account->code, '4103') || str_starts_with($account->code, '4104')) {
+          // Pertanian: 4103, 4104
           $revenuesByUnit['Hasil Pertanian'][] = $accountData;
-        } elseif (str_starts_with($account->code, '414')) {
+        } elseif (str_starts_with($account->code, '4105') || str_starts_with($account->code, '4106')) {
+          // Perikanan/Perternakan: 4105, 4106
+          $revenuesByUnit['Hasil Pertanian'][] = $accountData; // Digabung dengan Pertanian
+        } elseif (str_starts_with($account->code, '4107') || str_starts_with($account->code, '4108')) {
+          // Perkebunan: 4107, 4108
+          $revenuesByUnit['Hasil Pertanian'][] = $accountData; // Digabung dengan Pertanian
+        } elseif (str_starts_with($account->code, '4109')) {
+          // Jasa Pinjaman: 4109
           $revenuesByUnit['Unit Simpan Pinjam'][] = $accountData;
-        } elseif (str_starts_with($account->code, '6')) {
+        } elseif (str_starts_with($account->code, '4110') || str_starts_with($account->code, '4111')) {
+          // Konsinyasi, Jasa Kurir: 4110, 4111
+          $revenuesByUnit['Gerai Sembako'][] = $accountData; // Digabung dengan Gerai
+        } elseif ($account->category === 'Pendapatan Non Operasional' || str_starts_with($account->code, '42')) {
+          // Pendapatan Non Operasional: 4201-4205
           $otherIncome[] = $accountData;
         } else {
           $revenuesByUnit['Lainnya'][] = $accountData;
         }
-      } elseif ($account->category === 'HPP') {
-        $cogsData[] = $accountData;
-      } elseif ($account->category === 'Beban') {
-        if (str_starts_with($account->code, '7')) {
-          $otherExpenses[] = $accountData;
+      } elseif ($account->category === 'Harga Pokok Penjualan' || $account->category === 'HPP') {
+        // HPP dikelompokkan per unit sesuai dengan pendapatan
+        if (str_starts_with($account->code, '5101')) {
+          // HPP Gerai: 5101
+          $cogsByUnit['Gerai Sembako'][] = $accountData;
+        } elseif (str_starts_with($account->code, '5102')) {
+          // HPP Pertanian: 5102
+          $cogsByUnit['Hasil Pertanian'][] = $accountData;
+        } elseif (str_starts_with($account->code, '5103')) {
+          // HPP Perikanan/Perternakan: 5103
+          $cogsByUnit['Hasil Pertanian'][] = $accountData; // Digabung dengan Pertanian
+        } elseif (str_starts_with($account->code, '5104')) {
+          // HPP Perkebunan: 5104
+          $cogsByUnit['Hasil Pertanian'][] = $accountData; // Digabung dengan Pertanian
+        } else {
+          // HPP lainnya: 5105
+          $cogsByUnit['Lainnya'][] = $accountData;
+        }
+      } elseif ($account->category === 'Beban Operasional' || $account->category === 'Beban') {
+        // Beban operasional: 5201-5223
+        if (str_starts_with($account->code, '52')) {
+          $expensesData[] = $accountData;
         } else {
           $expensesData[] = $accountData;
         }
+      } elseif ($account->category === 'Beban Perkoperasian') {
+        // Beban perkoperasian: 5301-5303
+        $expensesData[] = $accountData;
+      } elseif ($account->category === 'Beban Lain-lain') {
+        // Beban lain-lain: 5401
+        $expensesData[] = $accountData;
+      } elseif ($account->category === 'Beban Non Operasional' || str_starts_with($account->code, '7')) {
+        // Beban non operasional atau akun dengan kode 7xxx
+        $otherExpenses[] = $accountData;
       }
     }
 
     // Calculate totals
     $totalRevenue = collect($revenuesByUnit)->flatten(1)->sum('amount');
-    $totalCOGS = collect($cogsData)->sum('amount');
+    $totalCOGS = collect($cogsByUnit)->flatten(1)->sum('amount');
     $totalExpenses = collect($expensesData)->sum('amount');
     $totalOtherIncome = collect($otherIncome)->sum('amount');
     $totalOtherExpenses = collect($otherExpenses)->sum('amount');
@@ -167,7 +239,7 @@ class FinancialReportService
       'period_end' => $endDate->format('Y-m-d'),
       'revenues' => $revenuesByUnit,
       'total_revenue' => $totalRevenue,
-      'cogs' => $cogsData,
+      'cogs' => $cogsByUnit, // HPP dikelompokkan per unit
       'total_cogs' => $totalCOGS,
       'gross_profit' => $grossProfit,
       'expenses' => $expensesData,
@@ -257,8 +329,8 @@ class FinancialReportService
     $startDate = Carbon::parse($startDate);
     $endDate = Carbon::parse($endDate);
 
-    $account = ChartOfAccount::where('cooperative_id', $cooperativeId)
-      ->where('code', $accountCode)
+    // COA sekarang global, tidak ada cooperative_id
+    $account = ChartOfAccount::where('code', $accountCode)
       ->firstOrFail();
 
     // Get beginning balance (before start date)
@@ -546,9 +618,9 @@ class FinancialReportService
       ->join('journal_entries', 'journal_entry_details.journal_entry_id', '=', 'journal_entries.id')
       ->join('chart_of_accounts', 'journal_entry_details.chart_of_account_id', '=', 'chart_of_accounts.id')
       // Self join to get Kas detail in the same journal entry
-      ->join('journal_entry_details as kas_detail', function($join) use ($kasAccount) {
+      ->join('journal_entry_details as kas_detail', function ($join) use ($kasAccount) {
         $join->on('journal_entry_details.journal_entry_id', '=', 'kas_detail.journal_entry_id')
-             ->where('kas_detail.chart_of_account_id', '=', $kasAccount->id);
+          ->where('kas_detail.chart_of_account_id', '=', $kasAccount->id);
       })
       ->where('journal_entries.cooperative_id', $cooperativeId)
       ->where('journal_entries.status', 'posted')

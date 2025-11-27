@@ -55,4 +55,33 @@ class ShuAllocationSetting extends Model
     {
         return $query->where('is_active', true);
     }
+
+    /**
+     * Auto-create allocation items dari master data saat setting dibuat.
+     */
+    public static function createDefaultItems(int $cooperativeId): ShuAllocationSetting
+    {
+        $setting = self::create([
+            'cooperative_id' => $cooperativeId,
+            'is_active' => true,
+            'description' => 'Pengaturan alokasi SHU default dengan 9 kategori fixed',
+        ]);
+
+        // Ambil semua allocation types yang aktif (tidak di-soft delete, default 9 kategori dengan order 1-9)
+        $allocationTypes = \App\Models\ShuAllocationType::active()
+            ->orderBy('order')
+            ->get();
+
+        foreach ($allocationTypes as $type) {
+            $setting->items()->create([
+                'shu_allocation_type_id' => $type->id,
+                'is_active' => true, // Default aktif, bisa dinonaktifkan per koperasi untuk kategori opsional
+                'percentage' => 0, // Default 0%, admin harus set manual
+                'order' => $type->order,
+                'description' => null,
+            ]);
+        }
+
+        return $setting;
+    }
 }

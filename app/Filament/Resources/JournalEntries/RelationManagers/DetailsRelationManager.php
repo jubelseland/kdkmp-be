@@ -9,6 +9,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\RawJs;
+use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 
@@ -48,6 +49,7 @@ class DetailsRelationManager extends RelationManager
                     ->label('Debit')
                     ->prefix('Rp ')
                     ->formatStateUsing(fn($state) => $state > 0 ? number_format($state, 0, ',', '.') : '0')
+                    ->summarize(Sum::make('debit_amount'))
                     ->alignEnd()
                     ->sortable(),
 
@@ -55,6 +57,7 @@ class DetailsRelationManager extends RelationManager
                     ->label('Kredit')
                     ->prefix('Rp ')
                     ->formatStateUsing(fn($state) => $state > 0 ? number_format($state, 0, ',', '.') : '0')
+                    ->summarize(Sum::make('credit_amount'))
                     ->alignEnd()
                     ->sortable(),
 

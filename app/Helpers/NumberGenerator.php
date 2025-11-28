@@ -127,8 +127,13 @@ class NumberGenerator
   public static function generateProgramAccountNumber(int $programPackageId): string
   {
     $package = ProgramPackage::with('programType')->find($programPackageId);
-    if (!$package || !$package->programType) {
-      return '';
+
+    if (!$package) {
+      throw new \InvalidArgumentException("Program package dengan ID {$programPackageId} tidak ditemukan");
+    }
+
+    if (!$package->programType) {
+      throw new \InvalidArgumentException("Program package dengan ID {$programPackageId} tidak memiliki program type");
     }
 
     $programTypeCode = strtoupper($package->programType->code);

@@ -21,7 +21,7 @@ class ProgramAccountResource extends JsonResource
       'target_amount' => (float) $this->target_amount,
       'balance' => (float) $this->balance,
       'remaining_amount' => (float) $this->remaining_amount,
-      'progress_percentage' => (float) $this->progress_percentage,
+      'progress_percentage' => round((float) $this->progress_percentage, 2),
       'tenor_months' => $this->tenor_months,
       'monthly_deposit' => (float) $this->monthly_deposit,
       'start_date' => $this->start_date?->format('Y-m-d'),

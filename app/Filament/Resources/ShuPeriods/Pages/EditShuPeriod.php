@@ -12,6 +12,11 @@ class EditShuPeriod extends EditRecord
 {
     protected static string $resource = ShuPeriodResource::class;
 
+    protected function getRedirectUrl(): ?string
+    {
+        return $this->getResource()::getUrl('index');
+    }
+
     protected function getHeaderActions(): array
     {
         return [

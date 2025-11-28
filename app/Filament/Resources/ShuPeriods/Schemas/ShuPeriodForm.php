@@ -33,16 +33,21 @@ class ShuPeriodForm
                                     'required',
                                     'digits:4',
                                     // Custom unique rule for period_year per cooperative
-                                    fn($get) => function ($attribute, $value, $fail) use ($get) {
+                                    fn($context, $record) => function ($attribute, $value, $fail) use ($context, $record) {
                                         $cooperativeId = Filament::getTenant()?->id ?? Auth::user()?->cooperative_id;
-                                        $id = request()->route('record')?->id ?? null; // for edit scenario
+
+                                        // Get record ID saat edit
+                                        $recordId = ($context === 'edit' && $record?->id) ? $record->id : null;
+
                                         $query = \App\Models\ShuPeriod::query()
                                             ->where('cooperative_id', $cooperativeId)
                                             ->where('period_year', $value);
 
-                                        if ($id) {
-                                            $query->where('id', '!=', $id);
+                                        // Exclude current record saat edit
+                                        if ($recordId) {
+                                            $query->where('id', '!=', $recordId);
                                         }
+
                                         if ($query->exists()) {
                                             $fail('Tahun periode sudah ada.');
                                         }

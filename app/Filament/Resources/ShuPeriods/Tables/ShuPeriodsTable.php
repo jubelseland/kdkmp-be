@@ -1,0 +1,205 @@
+<?php
+
+namespace App\Filament\Resources\ShuPeriods\Tables;
+
+use App\Models\ShuPeriod;
+use App\Services\ShuCalculationService;
+use App\Services\ShuDistributionService;
+use App\Services\ShuJournalService;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\ForceDeleteBulkAction;
+use Filament\Actions\RestoreBulkAction;
+use Filament\Notifications\Notification;
+use Filament\Tables\Columns\Summarizers\Sum;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TrashedFilter;
+use Filament\Actions\Action;
+use Filament\Tables\Table;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+
+class ShuPeriodsTable
+{
+    public static function configure(Table $table): Table
+    {
+        return $table
+            ->defaultSort('period_year', 'desc')
+            ->columns([
+                TextColumn::make('period_year')
+                    ->label('Tahun')
+                    ->badge()
+                    ->sortable()
+                    ->searchable(),
+                TextColumn::make('period_start_date')
+                    ->label('Mulai')
+                    ->date('d/m/Y')
+                    ->sortable(),
+                TextColumn::make('period_end_date')
+                    ->label('Akhir')
+                    ->date('d/m/Y')
+                    ->sortable(),
+                TextColumn::make('total_revenue')
+                    ->label('Pendapatan')
+                    ->money('IDR', decimalPlaces: 0)
+                    ->summarize(Sum::make()->money('IDR', decimalPlaces: 0))
+                    ->sortable(),
+                TextColumn::make('total_cogs')
+                    ->label('HPP')
+                    ->money('IDR', decimalPlaces: 0)
+                    ->summarize(Sum::make()->money('IDR', decimalPlaces: 0))
+                    ->sortable(),
+                TextColumn::make('total_expense')
+                    ->label('Beban')
+                    ->money('IDR', decimalPlaces: 0)
+                    ->summarize(Sum::make()->money('IDR', decimalPlaces: 0))
+                    ->sortable(),
+                TextColumn::make('shu_before_tax')
+                    ->label('SHU Sebelum Pajak')
+                    ->money('IDR', decimalPlaces: 0)
+                    ->summarize(Sum::make()->money('IDR', decimalPlaces: 0))
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('tax_amount')
+                    ->label('Pajak (0,5%)')
+                    ->money('IDR', decimalPlaces: 0)
+                    ->summarize(Sum::make()->money('IDR', decimalPlaces: 0))
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('shu_amount')
+                    ->label('SHU Setelah Pajak')
+                    ->money('IDR', decimalPlaces: 0)
+                    ->summarize(Sum::make()->money('IDR', decimalPlaces: 0))
+                    ->sortable()
+                    ->color(fn($record) => $record->shu_amount < 0 ? 'danger' : 'success'),
+                TextColumn::make('status')
+                    ->label('Status')
+                    ->badge()
+                    ->color(fn($state) => match ($state) {
+                        'draft' => 'gray',
+                        'calculated' => 'info',
+                        'distributed' => 'success',
+                        'closed' => 'primary',
+                        default => 'gray',
+                    })
+                    ->formatStateUsing(fn($state) => ucwords(str_replace('_', ' ', $state)))
+                    ->sortable(),
+            ])
+            ->filters([
+                SelectFilter::make('status')
+                    ->label('Status')
+                    ->options([
+                        'draft' => 'Draft',
+                        'calculated' => 'Calculated',
+                        'distributed' => 'Distributed',
+                        'closed' => 'Closed',
+                    ]),
+                TrashedFilter::make(),
+            ])
+            ->recordActions([
+                Action::make('view-allocation')
+                    ->label('Lihat Alokasi')
+                    ->icon('heroicon-o-chart-pie')
+                    ->modalHeading(fn(ShuPeriod $record) => "Alokasi SHU {$record->period_year}")
+                    ->modalWidth('6xl')
+                    ->visible(fn(ShuPeriod $record) => $record->allocations()->exists())
+                    ->modalContent(fn(ShuPeriod $record) => view('filament.resources.shu-periods.components.allocation-summary', [
+                        'record' => $record,
+                        'allocations' => $record->allocations()->orderBy('order')->get(),
+                    ]))
+                    ->modalSubmitAction(false),
+                Action::make('calculate-shu')
+                    ->label('Hitung SHU')
+                    ->icon('heroicon-o-calculator')
+                    ->requiresConfirmation()
+                    ->visible(fn(ShuPeriod $record) => in_array($record->status, ['draft', 'calculated']))
+                    ->action(function (ShuPeriod $record) {
+                        try {
+                            app(ShuCalculationService::class)->recalculateShu($record, Auth::id());
+
+                            Notification::make()
+                                ->title('SHU berhasil dihitung')
+                                ->body("Periode {$record->period_year} telah diperbarui.")
+                                ->success()
+                                ->send();
+                        } catch (\Throwable $th) {
+                            Log::error('Failed to calculate SHU', [
+                                'period_id' => $record->id,
+                                'message' => $th->getMessage(),
+                            ]);
+
+                            Notification::make()
+                                ->title('Gagal menghitung SHU')
+                                ->body($th->getMessage())
+                                ->danger()
+                                ->send();
+                        }
+                    }),
+                Action::make('distribute-shu')
+                    ->label('Bagikan SHU')
+                    ->icon('heroicon-o-gift')
+                    ->requiresConfirmation()
+                    ->modalHeading('Bagikan SHU dan Buat Jurnal')
+                    ->modalDescription('Aksi ini akan membagikan SHU ke anggota dan membuat jurnal pembagian SHU secara otomatis.')
+                    ->visible(fn(ShuPeriod $record) => $record->status === 'calculated')
+                    ->action(function (ShuPeriod $record) {
+                        try {
+                            // 1. Bagikan SHU ke anggota
+                            $result = app(ShuDistributionService::class)->distributeShu($record, Auth::id());
+
+                            // 2. Refresh record untuk mendapatkan status terbaru
+                            $record->refresh();
+
+                            // 3. Buat jurnal pembagian SHU
+                            $journal = null;
+                            $journalError = null;
+                            try {
+                                $journal = app(ShuJournalService::class)->createDistributionJournal($record, Auth::id());
+                            } catch (\Throwable $journalTh) {
+                                $journalError = $journalTh->getMessage();
+                                Log::error('Failed to create SHU journal after distribution', [
+                                    'period_id' => $record->id,
+                                    'message' => $journalError,
+                                ]);
+                            }
+
+                            // 4. Notifikasi hasil
+                            if ($journal) {
+                                Notification::make()
+                                    ->title('SHU berhasil dibagikan dan jurnal dibuat')
+                                    ->body("Distribusi ke {$result['distributed']} anggota berhasil. Jurnal {$journal->journal_number} telah dibuat.")
+                                    ->success()
+                                    ->send();
+                            } else {
+                                Notification::make()
+                                    ->title('SHU berhasil dibagikan, tetapi jurnal gagal dibuat')
+                                    ->body("Distribusi ke {$result['distributed']} anggota berhasil. Namun, pembuatan jurnal gagal: {$journalError}")
+                                    ->warning()
+                                    ->send();
+                            }
+                        } catch (\Throwable $th) {
+                            Log::error('Failed to distribute SHU', [
+                                'period_id' => $record->id,
+                                'message' => $th->getMessage(),
+                            ]);
+
+                            Notification::make()
+                                ->title('Gagal membagikan SHU')
+                                ->body($th->getMessage())
+                                ->danger()
+                                ->send();
+                        }
+                    }),
+                EditAction::make(),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make(),
+                    ForceDeleteBulkAction::make(),
+                    RestoreBulkAction::make(),
+                ]),
+            ]);
+    }
+}

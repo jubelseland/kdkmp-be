@@ -23,11 +23,11 @@ class SavingWithdrawalResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
-    protected static ?string $navigationLabel = 'Penarikan';
+    protected static ?string $navigationLabel = 'Pengajuan Penarikan';
 
     protected static ?string $recordTitleAttribute = 'bank_reference_number';
 
-    protected static ?string $pluralModelLabel = 'penarikan simpanan';
+    protected static ?string $pluralModelLabel = 'pengajuan simpanan';
 
     protected static string | UnitEnum | null $navigationGroup = 'Simpanan';
 
@@ -35,12 +35,17 @@ class SavingWithdrawalResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        return static::getModel()::count();
+        return static::getModel()::where('status', 'requested')->count() ?: null;
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'warning';
     }
 
     public static function getNavigationBadgeTooltip(): ?string
     {
-        return 'Jumlah total penarikan simpanan';
+        return 'Permintaan penarikan menunggu persetujuan';
     }
 
     public static function form(Schema $schema): Schema

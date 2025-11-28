@@ -21,7 +21,7 @@ class ListSavingAccounts extends ListRecords
         return [
             CreateAction::make()
                 ->label('Tambah Rekening Simpanan')
-                ->icon(Heroicon::OutlinedPlus)
+                ->icon(Heroicon::OutlinedPlusCircle)
                 ->modalHeading('Tambah Rekening Simpanan'),
         ];
     }

@@ -23,11 +23,11 @@ class SavingObligationResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
-    protected static ?string $navigationLabel = 'Simpanan Wajib';
+    protected static ?string $navigationLabel = 'Data Simpanan Wajib';
 
-    protected static ?string $modelLabel = 'Simpanan Wajib';
+    protected static ?string $modelLabel = 'Data Simpanan Wajib';
 
-    protected static ?string $pluralModelLabel = 'Simpanan Wajib';
+    protected static ?string $pluralModelLabel = 'Data Simpanan Wajib';
 
     protected static string | UnitEnum | null $navigationGroup = 'Simpanan';
 
@@ -35,12 +35,17 @@ class SavingObligationResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        return static::getModel()::count();
+        return static::getModel()::where('status', 'pending')->count() ?: null;
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'warning';
     }
 
     public static function getNavigationBadgeTooltip(): ?string
     {
-        return 'Jumlah total simpanan wajib';
+        return 'Simpanan wajib yang belum dibayar';
     }
 
     public static function form(Schema $schema): Schema

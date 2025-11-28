@@ -17,9 +17,9 @@ class ListSavingObligations extends ListRecords
     {
         return [
             CreateAction::make()
-                ->label('Tambah Kewajiban Simpanan')
-                ->icon('heroicon-m-plus-circle')
-                ->modalHeading('Tambah Kewajiban Simpanan'),
+                ->label('Tambah Simpanan Wajib')
+                ->icon('heroicon-o-plus-circle')
+                ->modalHeading('Tambah Simpanan Wajib'),
         ];
     }
 

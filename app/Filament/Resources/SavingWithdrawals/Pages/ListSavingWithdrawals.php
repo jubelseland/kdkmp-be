@@ -17,9 +17,9 @@ class ListSavingWithdrawals extends ListRecords
     {
         return [
             CreateAction::make()
-                ->label('Tambah Penarikan Simpanan')
-                ->icon('heroicon-m-plus-circle')
-                ->modalHeading('Tambah Penarikan Simpanan'),
+                ->label('Ajukan Penarikan')
+                ->icon('heroicon-o-plus-circle')
+                ->modalHeading('Ajukan Penarikan'),
         ];
     }
 

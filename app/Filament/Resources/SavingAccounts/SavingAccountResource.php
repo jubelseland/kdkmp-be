@@ -26,23 +26,13 @@ class SavingAccountResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'account_number';
 
-    protected static ?string $pluralModelLabel = 'rekening simpanan';
+    protected static ?string $pluralModelLabel = 'Data Rekening Simpanan';
 
-    protected static ?string $navigationLabel = 'Rekening Simpanan';
+    protected static ?string $navigationLabel = 'Data Rekening Simpanan';
 
     protected static string | UnitEnum | null $navigationGroup = 'Simpanan';
 
     protected static ?int $navigationSort = 1;
-
-    public static function getNavigationBadge(): ?string
-    {
-        return static::getModel()::count();
-    }
-
-    public static function getNavigationBadgeTooltip(): ?string
-    {
-        return 'Jumlah total rekening simpanan';
-    }
 
     public static function form(Schema $schema): Schema
     {

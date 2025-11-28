@@ -7,6 +7,8 @@ use App\Models\SavingAccount;
 use App\Models\SavingType;
 use App\Models\SavingTransaction;
 use App\Models\Member;
+use App\Models\PaymentMethod;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -43,6 +45,9 @@ class ShuPayoutService
         // Generate reference number
         $referenceNumber = $this->generateReferenceNumber($distribution);
 
+        // Dapatkan payment method untuk pencairan SHU (transaksi internal)
+        $paymentMethod = $this->getPaymentMethodForShuPayout($cooperativeId);
+
         // Simpan balance sebelum transaksi
         $balanceBefore = $savingAccount->balance;
         $balanceAfter = $balanceBefore + $amount;
@@ -51,12 +56,12 @@ class ShuPayoutService
         $transaction = SavingTransaction::create([
           'cooperative_id' => $cooperativeId,
           'saving_account_id' => $savingAccount->id,
-          'processed_by' => auth()->id(),
+          'processed_by' => Auth::id(),
           'transaction_type' => 'sukarela',
           'amount' => $amount,
           'balance_before' => $balanceBefore,
           'balance_after' => $balanceAfter,
-          'payment_method_id' => null, // Pencairan SHU tidak melalui payment method
+          'payment_method_id' => $paymentMethod->id,
           'confirmation_status' => 'confirmed', // Langsung confirmed karena ini pencairan internal
           'description' => "Pencairan SHU Periode {$distribution->shuPeriod->period_year} - Jasa Modal: Rp " . number_format($distribution->jasa_modal_amount, 0, ',', '.') . ", Jasa Usaha: Rp " . number_format($distribution->jasa_usaha_amount, 0, ',', '.'),
           'reference_number' => $referenceNumber,
@@ -125,18 +130,70 @@ class ShuPayoutService
   }
 
   /**
+   * Dapatkan payment method untuk pencairan SHU (transaksi internal)
+   * 
+   * @param int $cooperativeId
+   * @return PaymentMethod
+   * @throws \Exception
+   */
+  private function getPaymentMethodForShuPayout(int $cooperativeId): PaymentMethod
+  {
+    // Cari payment method khusus untuk pencairan SHU atau transaksi internal
+    $paymentMethod = PaymentMethod::where('cooperative_id', $cooperativeId)
+      ->where('is_active', true)
+      ->where(function ($query) {
+        $query->where('name', 'LIKE', '%pencairan shu%')
+          ->orWhere('name', 'LIKE', '%transfer internal%')
+          ->orWhere('name', 'LIKE', '%internal%')
+          ->orWhere('name', 'LIKE', '%shu%');
+      })
+      ->first();
+
+    // Jika tidak ada, cari payment method dengan type "other" atau "cash"
+    if (!$paymentMethod) {
+      $paymentMethod = PaymentMethod::where('cooperative_id', $cooperativeId)
+        ->where('is_active', true)
+        ->whereIn('type', ['other', 'cash'])
+        ->orderByRaw("CASE WHEN type = 'other' THEN 1 ELSE 2 END")
+        ->first();
+    }
+
+    // Jika masih tidak ada, ambil payment method aktif pertama
+    if (!$paymentMethod) {
+      $paymentMethod = PaymentMethod::where('cooperative_id', $cooperativeId)
+        ->where('is_active', true)
+        ->first();
+    }
+
+    if (!$paymentMethod) {
+      throw new \Exception("Payment method tidak ditemukan untuk cooperative #{$cooperativeId}. Silakan buat payment method terlebih dahulu.");
+    }
+
+    return $paymentMethod;
+  }
+
+  /**
    * Generate reference number untuk transaksi pencairan SHU
+   * Format: SHU + DDMMYYYY + 4 karakter random
+   * Contoh: SHU25112025ZLDW
    * 
    * @param ShuDistribution $distribution
    * @return string
    */
   private function generateReferenceNumber(ShuDistribution $distribution): string
   {
+    // Prefix SHU
     $prefix = 'SHU';
-    $year = $distribution->shuPeriod->period_year;
-    $memberCode = $distribution->member->member_code ?? str_pad($distribution->member_id, 6, '0', STR_PAD_LEFT);
-    $sequence = str_pad($distribution->id, 4, '0', STR_PAD_LEFT);
 
-    return "{$prefix}-{$year}-{$memberCode}-{$sequence}";
+    // Tanggal saat ini
+    $date = now();
+    $day = $date->format('d');      // 2 digit tanggal
+    $month = $date->format('m');    // 2 digit bulan
+    $year = $date->format('Y');     // 4 digit tahun
+
+    // Generate random string 4 karakter
+    $random = strtoupper(substr(str_shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 4));
+
+    return $prefix . $day . $month . $year . $random;
   }
 }

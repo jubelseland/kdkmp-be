@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\SavingTypes\Schemas;
 
+use Filament\Forms\Components\Select;
 use Filament\Schemas\Schema;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -17,14 +18,27 @@ class SavingTypeForm
             ->components([
                 Section::make('Informasi Jenis Simpanan')
                     ->schema([
-                        TextInput::make('name')
+                        Select::make('name')
                             ->label('Jenis Simpanan')
-                            ->placeholder('Contoh: Simpanan Pokok')
-                            ->required()
-                            ->maxLength(255),
+                            ->options([
+                                'Simpanan Pokok' => 'Simpanan Pokok',
+                                'Simpanan Wajib' => 'Simpanan Wajib',
+                                'Simpanan Sukarela' => 'Simpanan Sukarela',
+                            ])
+                            ->live()
+                            ->afterStateUpdated(function ($state, $set) {
+                                $codeMap = [
+                                    'Simpanan Pokok' => 'simpanan-pokok',
+                                    'Simpanan Wajib' => 'simpanan-wajib',
+                                    'Simpanan Sukarela' => 'simpanan-sukarela',
+                                ];
+                                $set('code', $codeMap[$state] ?? '');
+                            })
+                            ->required(),
                         TextInput::make('code')
                             ->label('Kode Jenis Simpanan')
-                            ->placeholder('Contoh: SPK')
+                            ->readonly()
+                            ->placeholder('Kode otomatis')
                             ->required()
                             ->maxLength(255),
                         TextInput::make('minimum_amount')

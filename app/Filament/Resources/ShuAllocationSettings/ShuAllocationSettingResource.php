@@ -27,9 +27,9 @@ class ShuAllocationSettingResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Pengaturan Alokasi SHU';
 
-    protected static string | UnitEnum | null $navigationGroup = 'SHU';
+    protected static string | UnitEnum | null $navigationGroup = 'Sisa Hasil Usaha';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 4;
 
     public static function form(Schema $schema): Schema
     {
@@ -44,7 +44,7 @@ class ShuAllocationSettingResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
+            \App\Filament\Resources\ShuAllocationSettings\RelationManagers\ItemsRelationManager::class,
         ];
     }
 

@@ -30,21 +30,19 @@ class ShuAllocationSettingsTable
                     ->label('Jumlah Item')
                     ->counts('items')
                     ->badge()
+                    ->alignCenter()
                     ->color('info'),
                 TextColumn::make('total_percentage')
                     ->label('Total Persentase')
-                    ->formatStateUsing(fn($record) => number_format($record->total_percentage, 2) . '%')
+                    ->formatStateUsing(fn($record) => round($record->total_percentage) . '%')
                     ->badge()
+                    ->alignCenter()
                     ->color(fn($record) => abs($record->total_percentage - 100) < 0.01 ? 'success' : 'danger')
                     ->sortable(),
                 IconColumn::make('is_active')
                     ->label('Status')
                     ->boolean()
-                    ->trueIcon('heroicon-o-check-circle')
-                    ->falseIcon('heroicon-o-x-circle')
-                    ->trueColor('success')
-                    ->falseColor('danger')
-                    ->sortable(),
+                    ->alignCenter(),
                 TextColumn::make('created_at')
                     ->label('Dibuat')
                     ->dateTime('d/m/Y H:i')

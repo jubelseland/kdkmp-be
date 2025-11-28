@@ -25,23 +25,13 @@ class SavingTypeResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    protected static ?string $pluralModelLabel = 'Jenis Simpanan';
+    protected static ?string $pluralModelLabel = 'Data Jenis Simpanan';
 
-    protected static ?string $navigationLabel = 'Jenis Simpanan';
+    protected static ?string $navigationLabel = 'Data Jenis Simpanan';
 
     protected static string | UnitEnum | null $navigationGroup = 'Simpanan';
 
     protected static ?int $navigationSort = 0;
-
-    public static function getNavigationBadge(): ?string
-    {
-        return static::getModel()::count();
-    }
-
-    public static function getNavigationBadgeTooltip(): ?string
-    {
-        return 'Jumlah total jenis simpanan';
-    }
 
     public static function form(Schema $schema): Schema
     {

@@ -1,0 +1,217 @@
+<?php
+
+namespace App\Filament\Resources\JournalEntries\Actions;
+
+use App\Models\ChartOfAccount;
+use App\Models\JournalEntry;
+use App\Models\JournalEntryDetail;
+use Filament\Actions\Action;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Filament\Support\RawJs;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+
+class CreateOpeningBalanceAction
+{
+  public static function make(): Action
+  {
+    return Action::make('create_opening_balance')
+      ->label('Input Saldo Awal')
+      ->icon('heroicon-o-arrow-down-on-square')
+      ->color('info')
+      ->modalHeading('Input Saldo Awal Akun')
+      ->modalDescription('Masukkan saldo awal untuk setiap akun. Saldo awal akan dicatat sebagai jurnal dengan tipe "Saldo Awal".')
+      ->form([
+        DatePicker::make('opening_balance_date')
+          ->label('Tanggal Saldo Awal')
+          ->required()
+          ->default(now()->startOfYear())
+          ->helperText('Tanggal saldo awal biasanya tanggal 1 Januari tahun berjalan atau tanggal mulai menggunakan sistem.')
+          ->displayFormat('d/m/Y')
+          ->native(false),
+
+        Textarea::make('description')
+          ->label('Keterangan')
+          ->default('Jurnal Saldo Awal')
+          ->required()
+          ->rows(2)
+          ->helperText('Keterangan untuk jurnal saldo awal'),
+
+        Repeater::make('opening_balances')
+          ->label('Saldo Awal per Akun')
+          ->schema([
+            Select::make('account_id')
+              ->label('Akun')
+              ->options(function () {
+                return ChartOfAccount::query()
+                  ->where('is_active', true)
+                  ->orderBy('account_type')
+                  ->orderBy('code')
+                  ->get()
+                  ->mapWithKeys(function ($account) {
+                    return [$account->id => "{$account->code} - {$account->name} ({$account->account_type_label})"];
+                  });
+              })
+              ->searchable()
+              ->preload()
+              ->required()
+              ->live()
+              ->afterStateUpdated(function (callable $set, $state) {
+                // Auto-set debit/credit berdasarkan normal balance
+                if ($state) {
+                  $account = ChartOfAccount::find($state);
+                  if ($account) {
+                    // Set default 0, user akan input sendiri
+                    $set('debit_amount', 0);
+                    $set('credit_amount', 0);
+                  }
+                }
+              })
+              ->columnSpan(3),
+
+            TextInput::make('debit_amount')
+              ->label('Saldo Debit')
+              ->prefix('Rp')
+              ->mask(RawJs::make('$money($input)'))
+              ->stripCharacters(',')
+              ->numeric()
+              ->default(0)
+              ->required()
+              ->live(onBlur: true)
+              ->afterStateUpdated(function (callable $set, callable $get, $state) {
+                // Jika debit diisi, set credit ke 0
+                if ($state > 0) {
+                  $set('credit_amount', 0);
+                }
+              })
+              ->visible(function (callable $get) {
+                $accountId = $get('account_id');
+                if (!$accountId) return true;
+                $account = ChartOfAccount::find($accountId);
+                return $account && in_array($account->normal_balance, ['debit']);
+              })
+              ->columnSpan(3),
+
+            TextInput::make('credit_amount')
+              ->label('Saldo Kredit')
+              ->prefix('Rp')
+              ->mask(RawJs::make('$money($input)'))
+              ->stripCharacters(',')
+              ->numeric()
+              ->default(0)
+              ->required()
+              ->live(onBlur: true)
+              ->afterStateUpdated(function (callable $set, callable $get, $state) {
+                // Jika credit diisi, set debit ke 0
+                if ($state > 0) {
+                  $set('debit_amount', 0);
+                }
+              })
+              ->visible(function (callable $get) {
+                $accountId = $get('account_id');
+                if (!$accountId) return true;
+                $account = ChartOfAccount::find($accountId);
+                return $account && in_array($account->normal_balance, ['credit']);
+              })
+              ->columnSpan(3),
+
+            TextInput::make('description')
+              ->label('Keterangan')
+              ->placeholder('Opsional')
+              ->maxLength(255)
+              ->columnSpan(3),
+          ])
+          ->columns(12)
+          ->defaultItems(1)
+          ->minItems(1)
+          ->addActionLabel('Tambah Akun')
+          ->itemLabel(
+            fn(array $state): ?string =>
+            $state['account_id']
+              ? ChartOfAccount::find($state['account_id'])?->name
+              : 'Akun Baru'
+          )
+          ->reorderable()
+          ->collapsible()
+          ->helperText('Tambahkan akun yang memiliki saldo awal. Pastikan total debit = total kredit.'),
+      ])
+      ->action(function (array $data) {
+        // Validasi: Total debit harus sama dengan total kredit
+        $totalDebit = collect($data['opening_balances'])->sum('debit_amount');
+        $totalCredit = collect($data['opening_balances'])->sum('credit_amount');
+
+        if (abs($totalDebit - $totalCredit) > 0.01) {
+          Notification::make()
+            ->title('Jurnal Tidak Seimbang')
+            ->body('Total debit (' . number_format($totalDebit, 0, ',', '.') . ') harus sama dengan total kredit (' . number_format($totalCredit, 0, ',', '.') . ').')
+            ->danger()
+            ->send();
+          return;
+        }
+
+        // Cek apakah sudah ada jurnal saldo awal untuk tanggal tersebut
+        $existingOpeningBalance = JournalEntry::where('cooperative_id', Auth::user()->cooperative_id)
+          ->where('journal_type', 'opening_balance')
+          ->where('journal_date', $data['opening_balance_date'])
+          ->where('status', 'posted')
+          ->first();
+
+        if ($existingOpeningBalance) {
+          Notification::make()
+            ->title('Saldo Awal Sudah Ada')
+            ->body("Sudah ada jurnal saldo awal untuk tanggal {$data['opening_balance_date']} ({$existingOpeningBalance->journal_number}). Silakan hapus atau reverse jurnal tersebut terlebih dahulu jika ingin membuat saldo awal baru.")
+            ->warning()
+            ->send();
+          return;
+        }
+
+        DB::transaction(function () use ($data) {
+          // Create journal entry
+          $journalEntry = JournalEntry::create([
+            'cooperative_id' => Auth::user()->cooperative_id,
+            'journal_date' => $data['opening_balance_date'],
+            'description' => $data['description'],
+            'journal_type' => 'opening_balance',
+            'status' => 'draft',
+            'notes' => 'Jurnal Saldo Awal - Input manual oleh admin',
+          ]);
+
+          // Create journal details
+          foreach ($data['opening_balances'] as $index => $balance) {
+            if (empty($balance['account_id'])) {
+              continue;
+            }
+
+            $debitAmount = (float) ($balance['debit_amount'] ?? 0);
+            $creditAmount = (float) ($balance['credit_amount'] ?? 0);
+
+            // Skip jika kedua saldo 0
+            if ($debitAmount == 0 && $creditAmount == 0) {
+              continue;
+            }
+
+            JournalEntryDetail::create([
+              'journal_entry_id' => $journalEntry->id,
+              'chart_of_account_id' => $balance['account_id'],
+              'debit_amount' => $debitAmount,
+              'credit_amount' => $creditAmount,
+              'description' => $balance['description'] ?? 'Saldo Awal',
+              'order' => $index,
+            ]);
+          }
+
+          Notification::make()
+            ->title('Saldo Awal Berhasil Dibuat')
+            ->body("Jurnal saldo awal berhasil dibuat dengan nomor: {$journalEntry->journal_number}. Silakan posting jurnal untuk mengaktifkan saldo awal.")
+            ->success()
+            ->send();
+        });
+      })
+      ->successNotificationTitle('Saldo Awal Berhasil Dibuat');
+  }
+}

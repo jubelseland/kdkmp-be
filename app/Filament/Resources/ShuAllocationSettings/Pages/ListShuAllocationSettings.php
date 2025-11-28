@@ -3,7 +3,9 @@
 namespace App\Filament\Resources\ShuAllocationSettings\Pages;
 
 use App\Filament\Resources\ShuAllocationSettings\ShuAllocationSettingResource;
+use App\Models\ShuAllocationSetting;
 use Filament\Actions\CreateAction;
+use Filament\Facades\Filament;
 use Filament\Resources\Pages\ListRecords;
 
 class ListShuAllocationSettings extends ListRecords
@@ -13,7 +15,20 @@ class ListShuAllocationSettings extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make(),
+            CreateAction::make()
+                ->label('Buat Pengaturan')
+                ->icon('heroicon-o-cog-6-tooth')
+                ->visible(fn() => !$this->hasExistingSetting()),
         ];
+    }
+
+    protected function hasExistingSetting(): bool
+    {
+        $cooperativeId = Filament::getTenant()?->id;
+        if (!$cooperativeId) {
+            return false;
+        }
+
+        return ShuAllocationSetting::where('cooperative_id', $cooperativeId)->exists();
     }
 }

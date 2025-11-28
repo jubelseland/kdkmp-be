@@ -43,7 +43,7 @@ class ProgramAccountDetailResource extends JsonResource
       'target_amount' => (float) $this->target_amount,
       'balance' => (float) $this->balance,
       'remaining_amount' => (float) $this->remaining_amount,
-      'progress_percentage' => (float) $this->progress_percentage,
+      'progress_percentage' => round((float) $this->progress_percentage, 2),
       'tenor_months' => $this->tenor_months,
       'monthly_deposit' => (float) $this->monthly_deposit,
       'start_date' => $this->start_date?->format('Y-m-d'),
@@ -53,43 +53,59 @@ class ProgramAccountDetailResource extends JsonResource
         'total_obligations' => $this->total_obligations_count,
         'next_installment_number' => $currentObligation?->installment_number,
       ],
-      'program_package' => $this->when($this->relationLoaded('programPackage') && $this->programPackage, [
-        'id' => $this->programPackage->id,
-        'name' => $this->programPackage->name,
-        'description' => $this->programPackage->description,
-        'program_type' => $this->when(
-          $this->programPackage->relationLoaded('programType') && $this->programPackage->programType,
-          [
-            'id' => $this->programPackage->programType->id,
-            'code' => $this->programPackage->programType->code,
-            'name' => $this->programPackage->programType->name,
-            'icon' => $this->programPackage->programType->icon,
-          ]
-        ),
-        'partner' => $this->when(
-          $this->programPackage->relationLoaded('partner') && $this->programPackage->partner,
-          [
-            'id' => $this->programPackage->partner->id,
-            'name' => $this->programPackage->partner->name,
-            'phone' => $this->programPackage->partner->phone,
-            'email' => $this->programPackage->partner->email,
-          ]
-        ),
-      ]),
-      'variant' => $this->when($this->relationLoaded('programPackageVariant') && $this->programPackageVariant, [
-        'id' => $this->programPackageVariant->id,
-        'name' => $this->programPackageVariant->name,
-        'price' => (float) $this->programPackageVariant->price,
-      ]),
-      'current_obligation' => $this->when($currentObligation, [
-        'id' => $currentObligation->id,
-        'installment_number' => $currentObligation->installment_number,
-        'period_label' => $currentObligation->period_label,
-        'obligated_amount' => (float) $currentObligation->obligated_amount,
-        'remaining_amount' => (float) $currentObligation->remaining_amount,
-        'due_date' => $currentObligation->due_date?->format('Y-m-d'),
-        'status' => $currentObligation->status,
-      ]),
+      'program_package' => $this->when($this->relationLoaded('programPackage') && $this->programPackage !== null, function () {
+        $programType = $this->programPackage->programType ?? null;
+        $partner = $this->programPackage->partner ?? null;
+
+        return [
+          'id' => $this->programPackage->id,
+          'name' => $this->programPackage->name,
+          'description' => $this->programPackage->description,
+          'program_type' => $this->when(
+            $this->programPackage->relationLoaded('programType') && $programType !== null,
+            function () use ($programType) {
+              return [
+                'id' => $programType->id,
+                'code' => $programType->code,
+                'name' => $programType->name,
+                'icon' => $programType->icon,
+              ];
+            }
+          ),
+          'partner' => $this->when(
+            $this->programPackage->relationLoaded('partner') && $partner !== null,
+            function () use ($partner) {
+              return [
+                'id' => $partner->id,
+                'name' => $partner->name,
+                'phone' => $partner->phone,
+                'email' => $partner->email,
+              ];
+            }
+          ),
+        ];
+      }),
+      'variant' => $this->when(
+        $this->relationLoaded('programPackageVariant') && $this->programPackageVariant !== null,
+        function () {
+          return [
+            'id' => $this->programPackageVariant->id,
+            'name' => $this->programPackageVariant->name,
+            'price' => (float) $this->programPackageVariant->price,
+          ];
+        }
+      ),
+      'current_obligation' => $this->when($currentObligation !== null, function () use ($currentObligation) {
+        return [
+          'id' => $currentObligation->id,
+          'installment_number' => $currentObligation->installment_number,
+          'period_label' => $currentObligation->period_label,
+          'obligated_amount' => (float) $currentObligation->obligated_amount,
+          'remaining_amount' => (float) $currentObligation->remaining_amount,
+          'due_date' => $currentObligation->due_date?->format('Y-m-d'),
+          'status' => $currentObligation->status,
+        ];
+      }),
       'recent_transactions' => $recentTransactions,
       'created_at' => $this->created_at?->format('Y-m-d H:i:s'),
     ];

@@ -23,11 +23,20 @@ class DisburseLoanAction
           ->label('Tanggal Pencairan')
           ->default(now())
           ->required(),
+        \Filament\Forms\Components\Select::make('disbursement_method')
+          ->label('Metode Pencairan')
+          ->options([
+            'cash' => 'Tunai',
+            'transfer' => 'Transfer',
+          ])
+          ->default('cash')
+          ->required(),
       ])
       ->action(function (Loan $record, array $data): void {
         $record->update([
           'status' => 'active',
           'disbursement_date' => $data['disbursement_date'],
+          'disbursement_method' => $data['disbursement_method'] ?? 'cash',
         ]);
 
         // Schedule akan di-generate otomatis oleh observer

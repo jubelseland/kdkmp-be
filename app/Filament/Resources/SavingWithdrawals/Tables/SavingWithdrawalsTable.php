@@ -125,6 +125,7 @@ class SavingWithdrawalsTable
                     ->searchable()
                     ->sortable(),
             ])
+            ->defaultSort('created_at', 'desc')
             ->filters([
                 SelectFilter::make('status')
                     ->label('Status')
@@ -273,7 +274,10 @@ class SavingWithdrawalsTable
                             // Auto-create SavingTransaction
                             $referenceNumber = 'TRX' . date('dmY') . strtoupper(substr(md5(uniqid()), 0, 4));
 
-                            // Find active payment method for the cooperative
+                            // Get disbursement method
+                            $disbursementMethod = $data['disbursement_method'] ?? 'cash';
+
+                            // Find any active payment method (just for reference, not used for account mapping)
                             $paymentMethod = \App\Models\PaymentMethod::where('cooperative_id', $record->cooperative_id)
                                 ->where('is_active', true)
                                 ->orderBy('created_at')
@@ -292,7 +296,7 @@ class SavingWithdrawalsTable
                                     'balance_before' => $balanceBefore,
                                     'balance_after' => $balanceAfter,
                                     'processed_by' => Auth::id(),
-                                    'description' => 'Pencairan penarikan simpanan - ' . $record->bank_reference_number,
+                                    'description' => 'Pencairan penarikan simpanan - ' . $record->bank_reference_number . ' [DISBURSEMENT_METHOD:' . $disbursementMethod . ']',
                                 ]);
                             }
 

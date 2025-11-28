@@ -28,7 +28,8 @@ class SavingTypesTable
                 TextColumn::make('code')
                     ->label('Kode')
                     ->sortable()
-                    ->searchable(),
+                    ->searchable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('minimum_amount')
                     ->label('Jumlah Minimum')
                     ->sortable()
@@ -45,7 +46,9 @@ class SavingTypesTable
                     ->boolean(),
                 TextColumn::make('monthly_due_date')
                     ->label('Jatuh Tempo')
-                    ->prefix('Tanggal '),
+                    ->prefix('Tanggal ')
+                    ->placeholder('-')
+                    ->toggleable(isToggledHiddenByDefault: false),
                 ToggleColumn::make('is_active')
                     ->label('Status'),
             ])

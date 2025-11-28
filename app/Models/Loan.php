@@ -28,6 +28,7 @@ class Loan extends Model
         'application_date',
         'approval_date',
         'disbursement_date',
+        'disbursement_method',
         'collateral_description',
         'collateral_file',
         'purpose',

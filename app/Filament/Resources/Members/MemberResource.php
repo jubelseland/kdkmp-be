@@ -39,7 +39,18 @@ class MemberResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        return static::getModel()::count();
+        // Hanya tampilkan jumlah anggota yang status_nya 'pending' (menunggu verifikasi)
+        return static::getModel()::where('membership_status', 'pending')->count() ?: null;
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'warning';
+    }
+
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return 'Anggota yang menunggu verifikasi';
     }
 
     public static function form(Schema $schema): Schema

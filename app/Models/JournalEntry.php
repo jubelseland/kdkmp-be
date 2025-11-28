@@ -163,6 +163,7 @@ class JournalEntry extends Model
             'auto' => 'Jurnal Otomatis',
             'adjusting' => 'Jurnal Penyesuaian',
             'closing' => 'Jurnal Penutup',
+            'opening_balance' => 'Saldo Awal',
             default => $this->journal_type,
         };
     }

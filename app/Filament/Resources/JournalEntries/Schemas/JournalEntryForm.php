@@ -41,16 +41,19 @@ class JournalEntryForm
                                 'general' => 'Jurnal Umum',
                                 'adjusting' => 'Jurnal Penyesuaian',
                                 'closing' => 'Jurnal Penutup',
+                                'opening_balance' => 'Saldo Awal',
                             ])
                             ->colors([
                                 'general' => 'primary',
                                 'adjusting' => 'warning',
                                 'closing' => 'danger',
+                                'opening_balance' => 'success',
                             ])
                             ->icons([
                                 'general' => 'heroicon-o-document-text',
                                 'adjusting' => 'heroicon-o-adjustments-horizontal',
                                 'closing' => 'heroicon-o-lock-closed',
+                                'opening_balance' => 'heroicon-o-arrow-down-on-square',
                             ])
                             ->default('general')
                             ->required()

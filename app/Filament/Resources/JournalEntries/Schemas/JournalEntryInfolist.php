@@ -32,6 +32,7 @@ class JournalEntryInfolist
                 'auto' => 'Jurnal Otomatis',
                 'adjusting' => 'Jurnal Penyesuaian',
                 'closing' => 'Jurnal Penutup',
+                'opening_balance' => 'Saldo Awal',
                 default => $state,
               })
               ->color(fn($state) => match ($state) {
@@ -39,6 +40,7 @@ class JournalEntryInfolist
                 'auto' => 'info',
                 'adjusting' => 'warning',
                 'closing' => 'danger',
+                'opening_balance' => 'info',
                 default => 'gray',
               }),
 
@@ -66,31 +68,6 @@ class JournalEntryInfolist
               ->label('Catatan')
               ->placeholder('-')
               ->wrap(),
-          ])
-          ->columns(2),
-
-        Section::make('Ringkasan')
-          ->collapsible()
-          ->schema([
-            TextEntry::make('total_debit')
-              ->label('Total Debit')
-              ->prefix('Rp ')
-              ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
-              ->weight('bold')
-              ->size('lg'),
-
-            TextEntry::make('total_credit')
-              ->label('Total Kredit')
-              ->prefix('Rp ')
-              ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
-              ->weight('bold')
-              ->size('lg'),
-
-            TextEntry::make('balance_status')
-              ->label('Status Balance')
-              ->state(fn($record) => $record->isBalanced() ? 'Seimbang ✓' : 'Tidak Seimbang ✗')
-              ->badge()
-              ->color(fn($record) => $record->isBalanced() ? 'success' : 'danger'),
           ])
           ->columns(3),
 

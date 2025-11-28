@@ -35,12 +35,17 @@ class SavingTransactionResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        return static::getModel()::count();
+        return static::getModel()::where('confirmation_status', 'pending')->count() ?: null;
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'warning';
     }
 
     public static function getNavigationBadgeTooltip(): ?string
     {
-        return 'Jumlah total transaksi simpanan';
+        return 'Transaksi menunggu konfirmasi';
     }
 
     public static function form(Schema $schema): Schema

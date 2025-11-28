@@ -16,7 +16,7 @@ class ListSavingTypes extends ListRecords
         return [
             CreateAction::make()
                 ->label('Tambah Jenis Simpanan')
-                ->icon(Heroicon::OutlinedPlus)
+                ->icon(Heroicon::OutlinedPlusCircle)
                 ->modalHeading('Tambah Jenis Simpanan'),
         ];
     }

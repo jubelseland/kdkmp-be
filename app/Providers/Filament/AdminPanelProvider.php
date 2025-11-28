@@ -60,6 +60,8 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make()
                     ->label('Pinjaman'),
                 NavigationGroup::make()
+                    ->label('Pengeluaran'),
+                NavigationGroup::make()
                     ->label('Manajemen Produk'),
                 NavigationGroup::make()
                     ->label('Point of Sale'),
@@ -70,10 +72,10 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make()
                     ->label('Program Tabungan'),
                 NavigationGroup::make()
+                    ->label('Sisa Hasil Usaha'),
+                NavigationGroup::make()
                     ->label('Laporan Keuangan')
                     ->icon('heroicon-o-chart-bar'),
-                NavigationGroup::make()
-                    ->label('SHU'),
                 NavigationGroup::make()
                     ->label('Data Wilayah')
                     ->icon('heroicon-o-map'),

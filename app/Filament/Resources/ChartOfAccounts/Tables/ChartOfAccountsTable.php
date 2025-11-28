@@ -60,7 +60,17 @@ class ChartOfAccountsTable
                         'revenue' => 'primary',
                         'expense' => 'danger',
                         default => 'gray',
-                    }),
+                    })
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('category')
+                    ->label('Kategori')
+                    ->sortable()
+                    ->searchable()
+                    ->badge()
+                    ->color('info')
+                    ->placeholder('-')
+                    ->toggleable(isToggledHiddenByDefault: false),
 
                 TextColumn::make('normal_balance')
                     ->label('Saldo Normal')
@@ -77,27 +87,32 @@ class ChartOfAccountsTable
                         default => 'gray',
                     }),
 
-                TextColumn::make('category')
-                    ->label('Kategori')
-                    ->sortable()
-                    ->searchable()
-                    ->badge()
-                    ->color('info')
-                    ->placeholder('-')
-                    ->toggleable(isToggledHiddenByDefault: false),
-
                 TextColumn::make('cash_flow_category')
                     ->label('Arus Kas')
                     ->sortable()
                     ->badge()
+                    ->formatStateUsing(fn($state) => match ($state) {
+                        'cash_equivalent' => 'Kas / Setara Kas',
+                        'operating' => 'Operasi',
+                        'investing' => 'Investasi',
+                        'financing' => 'Pendanaan',
+                        default => $state,
+                    })
                     ->color(fn($state) => match ($state) {
-                        'Operasional' => 'success',
-                        'Investasi' => 'warning',
-                        'Pendanaan' => 'info',
+                        'cash_equivalent' => 'primary',
+                        'operating' => 'success',
+                        'investing' => 'warning',
+                        'financing' => 'info',
                         default => 'gray',
                     })
                     ->placeholder('-')
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->tooltip(fn($state) => match ($state) {
+                        'cash_equivalent' => 'Akun Kas/Bank itu sendiri (untuk validasi saldo akhir)',
+                        'operating' => 'Transaksi operasional yang berpasangan dengan Kas/Bank',
+                        'investing' => 'Transaksi investasi yang berpasangan dengan Kas/Bank',
+                        'financing' => 'Transaksi pendanaan yang berpasangan dengan Kas/Bank',
+                        default => null,
+                    }),
 
                 TextColumn::make('parent.name')
                     ->label('Akun Induk')
@@ -165,6 +180,33 @@ class ChartOfAccountsTable
                     )
                     ->searchable()
                     ->preload(),
+
+                SelectFilter::make('cash_flow_category')
+                    ->label('Kategori Arus Kas')
+                    ->options([
+                        'cash_equivalent' => 'Kas / Setara Kas',
+                        'operating' => 'Operasi',
+                        'investing' => 'Investasi',
+                        'financing' => 'Pendanaan',
+                    ]),
+
+                SelectFilter::make('category')
+                    ->label('Kategori Laporan')
+                    ->options([
+                        'Aset Lancar' => 'Aset Lancar',
+                        'Aset Tetap' => 'Aset Tetap',
+                        'Aset Tak Berwujud' => 'Aset Tak Berwujud',
+                        'Kewajiban Jk Pendek' => 'Kewajiban Jk Pendek',
+                        'Kewajiban Jk Panjang' => 'Kewajiban Jk Panjang',
+                        'Ekuitas' => 'Ekuitas',
+                        'Pendapatan Operasional' => 'Pendapatan Operasional',
+                        'Pendapatan Non Operasional' => 'Pendapatan Non Operasional',
+                        'Harga Pokok Penjualan' => 'Harga Pokok Penjualan',
+                        'Beban Operasional' => 'Beban Operasional',
+                        'Beban Perkoperasian' => 'Beban Perkoperasian',
+                        'Beban Lain-lain' => 'Beban Lain-lain',
+                    ])
+                    ->searchable(),
 
                 TrashedFilter::make(),
             ])

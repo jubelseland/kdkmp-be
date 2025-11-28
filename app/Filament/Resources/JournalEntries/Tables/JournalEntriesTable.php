@@ -51,6 +51,7 @@ class JournalEntriesTable
                         'auto' => 'Jurnal Otomatis',
                         'adjusting' => 'Jurnal Penyesuaian',
                         'closing' => 'Jurnal Penutup',
+                        'opening_balance' => 'Saldo Awal',
                         default => $state,
                     })
                     ->color(fn($state) => match ($state) {
@@ -58,6 +59,7 @@ class JournalEntriesTable
                         'auto' => 'info',
                         'adjusting' => 'warning',
                         'closing' => 'danger',
+                        'opening_balance' => 'info',
                         default => 'gray',
                     }),
 

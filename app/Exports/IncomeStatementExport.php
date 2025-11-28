@@ -2,28 +2,46 @@
 
 namespace App\Exports;
 
+use App\Models\Cooperative;
 use App\Services\FinancialReportService;
+use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
+use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
+use Maatwebsite\Excel\Concerns\WithColumnWidths;
+use Maatwebsite\Excel\Concerns\WithCustomStartCell;
+use Maatwebsite\Excel\Concerns\WithEvents;
+use Maatwebsite\Excel\Events\AfterSheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Color;
 
-class IncomeStatementExport implements FromCollection, WithHeadings, WithStyles, WithTitle
+class IncomeStatementExport implements FromCollection, WithHeadings, WithMapping, WithStyles, WithTitle, WithColumnWidths, WithCustomStartCell, WithEvents
 {
     protected int $cooperativeId;
     protected string $startDate;
     protected string $endDate;
     protected array $incomeStatementData;
+    protected ?Cooperative $cooperative = null;
 
     public function __construct(int $cooperativeId, string $startDate, string $endDate)
     {
         $this->cooperativeId = $cooperativeId;
         $this->startDate = $startDate;
         $this->endDate = $endDate;
+        $this->cooperative = Cooperative::find($cooperativeId);
 
         $service = new FinancialReportService();
         $this->incomeStatementData = $service->getIncomeStatement($cooperativeId, $startDate, $endDate);
+    }
+
+    public function startCell(): string
+    {
+        return 'A5'; // Start data from row 5 (after header rows)
     }
 
     public function collection()
@@ -31,54 +49,180 @@ class IncomeStatementExport implements FromCollection, WithHeadings, WithStyles,
         $rows = [];
 
         // PENDAPATAN
-        $rows[] = ['PENDAPATAN', '', ''];
-        foreach ($this->incomeStatementData['revenues'] as $category => $items) {
-            $rows[] = ['*' . $category, '', ''];
-            foreach ($items as $item) {
-                $rows[] = [$item['code'], $item['name'], $item['amount']];
-            }
-        }
-        $totalRevenue = collect($this->incomeStatementData['revenues'])->flatten(1)->sum('amount');
-        $rows[] = ['', 'Total Pendapatan', $totalRevenue];
-        $rows[] = ['', '', ''];
+        $rows[] = [
+            'type' => 'section',
+            'code' => '',
+            'name' => 'PENDAPATAN',
+            'amount' => null,
+        ];
 
-        // HPP
-        if (count($this->incomeStatementData['cogs']) > 0) {
-            $rows[] = ['HARGA POKOK PENJUALAN', '', ''];
-            foreach ($this->incomeStatementData['cogs'] as $item) {
-                $rows[] = [$item['code'], $item['name'], $item['amount']];
+        foreach ($this->incomeStatementData['revenues'] as $unitName => $revenues) {
+            // Unit header
+            $rows[] = [
+                'type' => 'unit',
+                'code' => '',
+                'name' => '* ' . $unitName,
+                'amount' => null,
+            ];
+
+            // Revenue items
+            foreach ($revenues as $revenue) {
+                $rows[] = [
+                    'type' => 'item',
+                    'code' => $revenue['code'],
+                    'name' => $revenue['name'],
+                    'amount' => (float) $revenue['amount'],
+                ];
             }
-            $rows[] = ['', 'Laba Kotor', $this->incomeStatementData['gross_profit']];
-            $rows[] = ['', '', ''];
+
+            // HPP items per unit (jika ada)
+            $unitCOGS = collect($this->incomeStatementData['cogs'][$unitName] ?? [])->sum('amount');
+            if ($unitCOGS > 0) {
+                foreach ($this->incomeStatementData['cogs'][$unitName] ?? [] as $cogs) {
+                    $rows[] = [
+                        'type' => 'item',
+                        'code' => $cogs['code'],
+                        'name' => $cogs['name'],
+                        'amount' => (float) $cogs['amount'],
+                    ];
+                }
+            }
+
+            // Laba Kotor per Unit (setelah HPP)
+            $unitRevenue = collect($revenues)->sum('amount');
+            $unitGrossProfit = $unitRevenue - $unitCOGS;
+
+            if ($unitCOGS > 0) {
+                // Ada HPP, tampilkan Laba Kotor
+                $rows[] = [
+                    'type' => 'subtotal',
+                    'code' => '',
+                    'name' => '  Laba Kotor ' . $unitName,
+                    'amount' => $unitGrossProfit,
+                ];
+            } else {
+                // Tidak ada HPP (seperti Unit Simpan Pinjam), tampilkan Laba Hasil
+                $rows[] = [
+                    'type' => 'subtotal',
+                    'code' => '',
+                    'name' => '  Laba Hasil ' . $unitName,
+                    'amount' => $unitRevenue,
+                ];
+            }
         }
+
+        // Total Pendapatan (sebelum dikurangi HPP)
+        $rows[] = [
+            'type' => 'total',
+            'code' => '',
+            'name' => 'Total Pendapatan',
+            'amount' => $this->incomeStatementData['total_revenue'],
+        ];
 
         // BEBAN
-        $rows[] = ['BEBAN', '', ''];
-        foreach ($this->incomeStatementData['expenses'] as $item) {
-            $rows[] = [$item['code'], $item['name'], $item['amount']];
+        $rows[] = [
+            'type' => 'section',
+            'code' => '',
+            'name' => 'BEBAN',
+            'amount' => null,
+        ];
+
+        foreach ($this->incomeStatementData['expenses'] as $expense) {
+            $rows[] = [
+                'type' => 'item',
+                'code' => $expense['code'],
+                'name' => $expense['name'],
+                'amount' => (float) $expense['amount'],
+            ];
         }
-        $totalExpenses = collect($this->incomeStatementData['expenses'])->sum('amount');
-        $rows[] = ['', 'Total Beban', $totalExpenses];
-        $rows[] = ['', '', ''];
+
+        // Total Beban
+        $rows[] = [
+            'type' => 'total',
+            'code' => '',
+            'name' => 'Total Beban',
+            'amount' => $this->incomeStatementData['total_expenses'],
+        ];
+
+        $rows[] = [
+            'type' => 'spacer',
+            'code' => '',
+            'name' => '',
+            'amount' => null,
+        ];
 
         // PENDAPATAN/BEBAN LAIN-LAIN
         if (count($this->incomeStatementData['other_income']) > 0 || count($this->incomeStatementData['other_expenses']) > 0) {
-            $rows[] = ['PENDAPATAN/BEBAN LAIN-LAIN', '', ''];
+            $rows[] = [
+                'type' => 'section',
+                'code' => '',
+                'name' => 'PENDAPATAN/BEBAN LAIN-LAIN',
+                'amount' => null,
+            ];
+
             foreach ($this->incomeStatementData['other_income'] as $item) {
-                $rows[] = [$item['code'], $item['name'], $item['amount']];
+                $rows[] = [
+                    'type' => 'item',
+                    'code' => $item['code'],
+                    'name' => $item['name'],
+                    'amount' => (float) $item['amount'],
+                ];
             }
+
             foreach ($this->incomeStatementData['other_expenses'] as $item) {
-                $rows[] = [$item['code'], $item['name'], $item['amount']];
+                $rows[] = [
+                    'type' => 'item',
+                    'code' => $item['code'],
+                    'name' => $item['name'],
+                    'amount' => (float) $item['amount'],
+                ];
             }
-            $rows[] = ['', '', ''];
+
+            $rows[] = [
+                'type' => 'spacer',
+                'code' => '',
+                'name' => '',
+                'amount' => null,
+            ];
         }
 
         // SUMMARY
-        $rows[] = ['', 'LABA BERSIH SEBELUM PAJAK', $this->incomeStatementData['income_before_tax']];
-        $rows[] = ['', 'PAJAK BADAN (0,5% dari Omset)', $this->incomeStatementData['tax']];
-        $rows[] = ['', 'LABA BERSIH SETELAH PAJAK', $this->incomeStatementData['net_income']];
-        $rows[] = ['', 'Penghasilan Komprehensif Lain', $this->incomeStatementData['other_comprehensive_income']];
-        $rows[] = ['', 'PENGHASILAN KOMPREHENSIF (SHU)', $this->incomeStatementData['comprehensive_income']];
+        $rows[] = [
+            'type' => 'summary',
+            'code' => '',
+            'name' => 'SHU BERSIH SEBELUM PAJAK',
+            'amount' => $this->incomeStatementData['income_before_tax'],
+        ];
+
+        $rows[] = [
+            'type' => 'summary',
+            'code' => '',
+            'name' => 'PAJAK BADAN (0,5% dari Omset)',
+            'amount' => $this->incomeStatementData['tax'],
+        ];
+
+        $rows[] = [
+            'type' => 'summary',
+            'code' => '',
+            'name' => 'SHU BERSIH SETELAH PAJAK',
+            'amount' => $this->incomeStatementData['net_income'],
+        ];
+
+        if ($this->incomeStatementData['other_comprehensive_income'] != 0) {
+            $rows[] = [
+                'type' => 'summary',
+                'code' => '',
+                'name' => 'Penghasilan Komprehensif Lain',
+                'amount' => $this->incomeStatementData['other_comprehensive_income'],
+            ];
+        }
+
+        $rows[] = [
+            'type' => 'summary',
+            'code' => '',
+            'name' => 'PENGHASILAN KOMPREHENSIF (SHU)',
+            'amount' => $this->incomeStatementData['comprehensive_income'],
+        ];
 
         return collect($rows);
     }
@@ -92,31 +236,281 @@ class IncomeStatementExport implements FromCollection, WithHeadings, WithStyles,
         ];
     }
 
+    public function map($row): array
+    {
+        return [
+            $row['code'],
+            $row['name'],
+            $row['amount'] !== null ? (float) $row['amount'] : '',
+        ];
+    }
+
+    public function columnWidths(): array
+    {
+        return [
+            'A' => 15,  // Kode Akun
+            'B' => 60,  // Nama Akun
+            'C' => 20,  // Jumlah
+        ];
+    }
+
     public function styles(Worksheet $sheet)
     {
-        // Header styling
-        $sheet->getStyle('A1:C1')->applyFromArray([
+        // Get cooperative name
+        $cooperativeName = $this->cooperative?->name ?? 'Koperasi';
+
+        // Format period
+        $startDateFormatted = Carbon::parse($this->startDate)->format('d/m/Y');
+        $endDateFormatted = Carbon::parse($this->endDate)->format('d/m/Y');
+        $periodText = 'Periode: ' . $startDateFormatted . ' - ' . $endDateFormatted;
+
+        // Add header rows
+        // Row 1: Title "LAPORAN PERHITUNGAN HASIL USAHA"
+        $sheet->setCellValue('A1', 'LAPORAN PERHITUNGAN HASIL USAHA');
+        $sheet->mergeCells('A1:C1');
+        $sheet->getStyle('A1')->applyFromArray([
             'font' => [
                 'bold' => true,
-                'size' => 12,
+                'size' => 16,
             ],
-            'fill' => [
-                'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
-                'startColor' => ['rgb' => 'E2E8F0'],
+            'alignment' => [
+                'horizontal' => Alignment::HORIZONTAL_CENTER,
+                'vertical' => Alignment::VERTICAL_CENTER,
             ],
         ]);
 
-        // Auto-size columns
-        foreach (range('A', 'C') as $col) {
-            $sheet->getColumnDimension($col)->setAutoSize(true);
-        }
+        // Row 2: Cooperative name
+        $sheet->setCellValue('A2', $cooperativeName);
+        $sheet->mergeCells('A2:C2');
+        $sheet->getStyle('A2')->applyFromArray([
+            'font' => [
+                'bold' => true,
+                'size' => 14,
+            ],
+            'alignment' => [
+                'horizontal' => Alignment::HORIZONTAL_CENTER,
+                'vertical' => Alignment::VERTICAL_CENTER,
+            ],
+        ]);
 
-        // Number format for amount column
-        $lastRow = $sheet->getHighestRow();
-        $sheet->getStyle('C2:C' . $lastRow)->getNumberFormat()
-            ->setFormatCode('#,##0');
+        // Row 3: Period
+        $sheet->setCellValue('A3', $periodText);
+        $sheet->mergeCells('A3:C3');
+        $sheet->getStyle('A3')->applyFromArray([
+            'font' => [
+                'size' => 12,
+            ],
+            'alignment' => [
+                'horizontal' => Alignment::HORIZONTAL_CENTER,
+                'vertical' => Alignment::VERTICAL_CENTER,
+            ],
+        ]);
+
+        // Row 4: Empty
+        $sheet->setCellValue('A4', '');
+        $sheet->mergeCells('A4:C4');
+
+        // Row 5: Headers (from WithHeadings)
+        $sheet->getStyle('A5:C5')->applyFromArray([
+            'font' => [
+                'bold' => true,
+                'size' => 12,
+                'color' => ['rgb' => 'FFFFFF'],
+            ],
+            'fill' => [
+                'fillType' => Fill::FILL_SOLID,
+                'startColor' => ['rgb' => 'DC2626'], // Red header like TrialBalanceExport
+            ],
+            'alignment' => [
+                'horizontal' => Alignment::HORIZONTAL_CENTER,
+                'vertical' => Alignment::VERTICAL_CENTER,
+            ],
+            'borders' => [
+                'allBorders' => [
+                    'borderStyle' => Border::BORDER_THIN,
+                    'color' => ['rgb' => '000000'],
+                ],
+            ],
+        ]);
+
+        // Set header row height
+        $sheet->getRowDimension(5)->setRowHeight(25);
 
         return [];
+    }
+
+    public function registerEvents(): array
+    {
+        return [
+            AfterSheet::class => function (AfterSheet $event) {
+                $sheet = $event->sheet->getDelegate();
+                $highestRow = $sheet->getHighestRow();
+
+                // Style data rows
+                $dataStartRow = 6; // After header row (row 5)
+                $currentRow = $dataStartRow;
+
+                // Get collection data
+                $collection = $this->collection();
+                foreach ($collection as $row) {
+                    $rowType = $row['type'];
+                    $rowStyle = $sheet->getStyle("A{$currentRow}:C{$currentRow}");
+
+                    // Apply borders to all rows
+                    $rowStyle->applyFromArray([
+                        'borders' => [
+                            'allBorders' => [
+                                'borderStyle' => Border::BORDER_THIN,
+                                'color' => ['rgb' => '000000'],
+                            ],
+                        ],
+                    ]);
+
+                    // Style based on row type
+                    switch ($rowType) {
+                        case 'section':
+                            // Section header (PENDAPATAN, BEBAN, etc.)
+                            $rowStyle->applyFromArray([
+                                'font' => [
+                                    'bold' => true,
+                                    'size' => 12,
+                                ],
+                                'fill' => [
+                                    'fillType' => Fill::FILL_SOLID,
+                                    'startColor' => ['rgb' => 'D1FAE5'], // Light green
+                                ],
+                            ]);
+                            break;
+
+                        case 'unit':
+                            // Unit header (* Gerai Sembako, etc.)
+                            $rowStyle->applyFromArray([
+                                'font' => [
+                                    'bold' => true,
+                                    'size' => 11,
+                                ],
+                                'fill' => [
+                                    'fillType' => Fill::FILL_SOLID,
+                                    'startColor' => ['rgb' => 'F3F4F6'], // Light gray
+                                ],
+                            ]);
+                            // Indent name column
+                            $sheet->getStyle("B{$currentRow}")->applyFromArray([
+                                'alignment' => [
+                                    'horizontal' => Alignment::HORIZONTAL_LEFT,
+                                    'indent' => 1,
+                                ],
+                            ]);
+                            break;
+
+                        case 'item':
+                            // Regular item row
+                            // Alternate row colors
+                            if ($currentRow % 2 == 0) {
+                                $rowStyle->applyFromArray([
+                                    'fill' => [
+                                        'fillType' => Fill::FILL_SOLID,
+                                        'startColor' => ['rgb' => 'FFFFFF'],
+                                    ],
+                                ]);
+                            } else {
+                                $rowStyle->applyFromArray([
+                                    'fill' => [
+                                        'fillType' => Fill::FILL_SOLID,
+                                        'startColor' => ['rgb' => 'F9FAFB'],
+                                    ],
+                                ]);
+                            }
+                            // Indent name column
+                            $sheet->getStyle("B{$currentRow}")->applyFromArray([
+                                'alignment' => [
+                                    'horizontal' => Alignment::HORIZONTAL_LEFT,
+                                    'indent' => 2,
+                                ],
+                            ]);
+                            break;
+
+                        case 'subtotal':
+                            // Subtotal (Laba Kotor per Unit)
+                            $rowStyle->applyFromArray([
+                                'font' => [
+                                    'bold' => true,
+                                    'size' => 11,
+                                ],
+                                'fill' => [
+                                    'fillType' => Fill::FILL_SOLID,
+                                    'startColor' => ['rgb' => 'FEF3C7'], // Light yellow
+                                ],
+                            ]);
+                            // Indent name column
+                            $sheet->getStyle("B{$currentRow}")->applyFromArray([
+                                'alignment' => [
+                                    'horizontal' => Alignment::HORIZONTAL_LEFT,
+                                    'indent' => 1,
+                                ],
+                            ]);
+                            break;
+
+                        case 'total':
+                            // Total row
+                            $rowStyle->applyFromArray([
+                                'font' => [
+                                    'bold' => true,
+                                    'size' => 12,
+                                ],
+                                'fill' => [
+                                    'fillType' => Fill::FILL_SOLID,
+                                    'startColor' => ['rgb' => 'E5E7EB'], // Gray
+                                ],
+                            ]);
+                            break;
+
+                        case 'summary':
+                            // Summary row (SHU, Pajak, etc.)
+                            $rowStyle->applyFromArray([
+                                'font' => [
+                                    'bold' => true,
+                                    'size' => 12,
+                                ],
+                                'fill' => [
+                                    'fillType' => Fill::FILL_SOLID,
+                                    'startColor' => ['rgb' => 'DBEAFE'], // Light blue
+                                ],
+                            ]);
+                            break;
+
+                        case 'spacer':
+                            // Empty row
+                            $rowStyle->applyFromArray([
+                                'fill' => [
+                                    'fillType' => Fill::FILL_SOLID,
+                                    'startColor' => ['rgb' => 'FFFFFF'],
+                                ],
+                            ]);
+                            break;
+                    }
+
+                    // Right align amount column for numeric rows
+                    if ($row['amount'] !== null) {
+                        $sheet->getStyle("C{$currentRow}")->applyFromArray([
+                            'alignment' => [
+                                'horizontal' => Alignment::HORIZONTAL_RIGHT,
+                            ],
+                            'numberFormat' => [
+                                'formatCode' => '#,##0',
+                            ],
+                        ]);
+                    }
+
+                    $currentRow++;
+                }
+
+                // Auto-size columns
+                foreach (range('A', 'C') as $col) {
+                    $sheet->getColumnDimension($col)->setAutoSize(false);
+                }
+            },
+        ];
     }
 
     public function title(): string
@@ -124,4 +518,3 @@ class IncomeStatementExport implements FromCollection, WithHeadings, WithStyles,
         return 'Laporan PHU';
     }
 }
-

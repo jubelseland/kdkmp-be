@@ -15,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Carbon;
 
 class ProgramAccountController extends Controller
@@ -46,6 +47,13 @@ class ProgramAccountController extends Controller
         'success' => false,
         'message' => 'Paket tabungan tidak ditemukan atau tidak aktif',
       ], 404);
+    }
+
+    if (!$package->programType) {
+      return response()->json([
+        'success' => false,
+        'message' => 'Paket tabungan tidak memiliki jenis program yang valid',
+      ], 400);
     }
 
     $variant = null;
@@ -137,10 +145,18 @@ class ProgramAccountController extends Controller
         'data' => new ProgramAccountDetailResource($account),
       ], 201);
     } catch (\Exception $e) {
+      Log::error('Error creating program account', [
+        'error' => $e->getMessage(),
+        'trace' => $e->getTraceAsString(),
+        'request_data' => $request->all(),
+      ]);
+
       return response()->json([
         'success' => false,
         'message' => 'Gagal membuat rekening program tabungan',
         'error' => $e->getMessage(),
+        'file' => $e->getFile(),
+        'line' => $e->getLine(),
       ], 500);
     }
   }
@@ -419,7 +435,7 @@ class ProgramAccountController extends Controller
           'target_amount' => (float) $account->target_amount,
           'balance' => (float) $account->balance,
           'remaining_amount' => (float) $account->remaining_amount,
-          'progress_percentage' => (float) $account->progress_percentage,
+          'progress_percentage' => round((float) $account->progress_percentage, 2),
           'monthly_deposit' => (float) $account->monthly_deposit,
           'next_obligation' => $nextObligation ? [
             'id' => $nextObligation->id,

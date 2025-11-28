@@ -146,7 +146,7 @@ class SavingTransactionsTable
                     })
                     ->visible(fn($record) => $record && $record->confirmation_status === 'rejected'),
             ])
-
+            ->defaultSort('created_at', 'desc')
             ->filters([
                 // Filter berdasarkan jenis transaksi
                 SelectFilter::make('transaction_type')

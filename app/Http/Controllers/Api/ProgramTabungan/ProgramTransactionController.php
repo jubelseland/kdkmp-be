@@ -47,7 +47,7 @@ class ProgramTransactionController extends Controller
       $endDate = $request->get('end_date');
 
       $query = ProgramTransaction::where('program_account_id', $account->id)
-        ->with(['paymentMethod:id,name', 'programObligation:id,period_label,installment_number'])
+        ->with(['paymentMethod:id,name', 'programObligation:id,installment_number,period_year,period_month'])
         ->orderByDesc('transaction_date')
         ->orderByDesc('created_at');
 

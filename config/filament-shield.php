@@ -121,8 +121,17 @@ return [
         'merge' => true,
         'generate' => true,
         'methods' => [
-            'viewAny', 'view', 'create', 'update', 'delete', 'restore',
-            'forceDelete', 'forceDeleteAny', 'restoreAny', 'replicate', 'reorder',
+            'viewAny',
+            'view',
+            'create',
+            'update',
+            'delete',
+            'restore',
+            'forceDelete',
+            'forceDeleteAny',
+            'restoreAny',
+            'replicate',
+            'reorder',
         ],
         'single_parameter_methods' => [
             'viewAny',
@@ -174,7 +183,6 @@ return [
         ],
         'exclude' => [
             \App\Filament\Resources\CashFlowReports\CashFlowReportResource::class,
-            \App\Filament\Resources\EquityStatementReports\EquityStatementReportResource::class,
         ],
     ],
 

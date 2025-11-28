@@ -459,34 +459,63 @@ class FinancialReportService
     $startDate = Carbon::parse($startDate);
     $endDate = Carbon::parse($endDate);
 
-    // Get all equity accounts
-    $equityAccounts = ChartOfAccount::where('cooperative_id', $cooperativeId)
-      ->where('account_type', 'equity')
-      ->active()
-      ->ordered()
+    // Get all equity accounts (COA is now global, no cooperative_id filter)
+    $equityAccounts = ChartOfAccount::where('account_type', 'equity')
+      ->where('category', 'Ekuitas')
+      ->where('is_active', true)
+      ->orderBy('code')
       ->get();
 
     $equityChanges = [];
     $totalBeginning = 0;
+    $totalAdditions = 0;
+    $totalReductions = 0;
     $totalEnding = 0;
 
     foreach ($equityAccounts as $account) {
+      // Get beginning balance (before start date)
       $beginningBalance = $this->getAccountBalance($cooperativeId, $account->id, $startDate->copy()->subDay());
+
+      // Get ending balance (up to end date)
       $endingBalance = $this->getAccountBalance($cooperativeId, $account->id, $endDate);
 
-      $beginning = $beginningBalance['credit'] - $beginningBalance['debit'];
-      $ending = $endingBalance['credit'] - $endingBalance['debit'];
-      $change = $ending - $beginning;
+      // Get period transactions (between start and end date)
+      $periodBalance = $this->getAccountBalanceForPeriod($cooperativeId, $account->id, $startDate, $endDate);
+
+      // Calculate balances based on normal balance
+      $beginning = $account->normal_balance === 'debit'
+        ? $beginningBalance['debit'] - $beginningBalance['credit']
+        : $beginningBalance['credit'] - $beginningBalance['debit'];
+
+      $ending = $account->normal_balance === 'debit'
+        ? $endingBalance['debit'] - $endingBalance['credit']
+        : $endingBalance['credit'] - $endingBalance['debit'];
+
+      // For equity accounts (normal_balance = credit):
+      // - Credit = Penambahan (increase)
+      // - Debit = Pengurangan (decrease)
+      $additions = $account->normal_balance === 'credit'
+        ? $periodBalance['credit']
+        : 0;
+
+      $reductions = $account->normal_balance === 'credit'
+        ? $periodBalance['debit']
+        : 0;
 
       $equityChanges[] = [
+        'account_id' => $account->id,
         'account_code' => $account->code,
         'account_name' => $account->name,
+        'normal_balance' => $account->normal_balance,
         'beginning_balance' => $beginning,
-        'changes' => $change,
+        'additions' => $additions,
+        'reductions' => $reductions,
         'ending_balance' => $ending,
       ];
 
       $totalBeginning += $beginning;
+      $totalAdditions += $additions;
+      $totalReductions += $reductions;
       $totalEnding += $ending;
     }
 
@@ -495,6 +524,8 @@ class FinancialReportService
       'period_end' => $endDate->format('Y-m-d'),
       'equity_accounts' => $equityChanges,
       'total_beginning_equity' => $totalBeginning,
+      'total_additions' => $totalAdditions,
+      'total_reductions' => $totalReductions,
       'total_ending_equity' => $totalEnding,
       'total_changes' => $totalEnding - $totalBeginning,
     ];
@@ -518,6 +549,32 @@ class FinancialReportService
       $query->where('cooperative_id', $cooperativeId)
         ->where('status', 'posted')
         ->where('journal_date', '<=', $date);
+    })
+      ->where('chart_of_account_id', $accountId)
+      ->selectRaw('SUM(debit_amount) as total_debit, SUM(credit_amount) as total_credit')
+      ->first();
+
+    return [
+      'debit' => (float) ($balance->total_debit ?? 0),
+      'credit' => (float) ($balance->total_credit ?? 0),
+    ];
+  }
+
+  /**
+   * Get account balance for a specific period (between start and end date)
+   *
+   * @param int $cooperativeId
+   * @param int $accountId
+   * @param Carbon $startDate
+   * @param Carbon $endDate
+   * @return array ['debit' => float, 'credit' => float]
+   */
+  protected function getAccountBalanceForPeriod(int $cooperativeId, int $accountId, Carbon $startDate, Carbon $endDate): array
+  {
+    $balance = JournalEntryDetail::whereHas('journalEntry', function ($query) use ($cooperativeId, $startDate, $endDate) {
+      $query->where('cooperative_id', $cooperativeId)
+        ->where('status', 'posted')
+        ->whereBetween('journal_date', [$startDate, $endDate]);
     })
       ->where('chart_of_account_id', $accountId)
       ->selectRaw('SUM(debit_amount) as total_debit, SUM(credit_amount) as total_credit')

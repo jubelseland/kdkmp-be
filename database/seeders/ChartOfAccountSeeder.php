@@ -10,432 +10,119 @@ class ChartOfAccountSeeder extends Seeder
 {
   /**
    * Run the database seeds.
+   * 
+   * COA bersifat global (shared) untuk semua cooperative.
+   * Data diambil dari file Excel: 1.3 DAFTAR COA APLIKASI.xlsx
+   * 
+   * Usage:
+   * - php artisan db:seed --class=ChartOfAccountSeeder
    */
   public function run(): void
   {
-    $accounts = [
-      // ========== ASET LANCAR (11x) ==========
-      [
-        'code' => '111',
-        'name' => 'Kas',
-        'account_type' => 'asset',
-        'category' => 'Aset Lancar',
-        'normal_balance' => 'debit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 1,
-        'is_active' => true,
-        'description' => 'Uang tunai yang ada di kas koperasi',
-      ],
-      [
-        'code' => '112',
-        'name' => 'Piutang Usaha',
-        'account_type' => 'asset',
-        'category' => 'Aset Lancar',
-        'normal_balance' => 'debit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 2,
-        'is_active' => true,
-        'description' => 'Piutang dari transaksi usaha',
-      ],
-      [
-        'code' => '113',
-        'name' => 'Persediaan Barang Dagang Gerai Sembako',
-        'account_type' => 'asset',
-        'category' => 'Aset Lancar',
-        'normal_balance' => 'debit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 3,
-        'is_active' => true,
-        'description' => 'Persediaan barang dagang di gerai sembako',
-      ],
-      [
-        'code' => '114',
-        'name' => 'Persediaan Obat Apotek',
-        'account_type' => 'asset',
-        'category' => 'Aset Lancar',
-        'normal_balance' => 'debit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 4,
-        'is_active' => true,
-        'description' => 'Persediaan obat di apotek',
-      ],
-      [
-        'code' => '115',
-        'name' => 'Persediaan Hasil Pertanian Logistik',
-        'account_type' => 'asset',
-        'category' => 'Aset Lancar',
-        'normal_balance' => 'debit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 5,
-        'is_active' => true,
-        'description' => 'Persediaan hasil pertanian di logistik',
-      ],
+    $this->command->info("Import COA Global (untuk semua cooperative)");
 
-      // ========== ASET TETAP (12x) ==========
-      [
-        'code' => '121',
-        'name' => 'Peralatan',
-        'account_type' => 'asset',
-        'category' => 'Aset Tetap',
-        'normal_balance' => 'debit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 6,
-        'is_active' => true,
-        'description' => 'Peralatan kantor dan operasional',
-      ],
-      [
-        'code' => '122',
-        'name' => 'Akumulasi Penyusutan Peralatan',
-        'account_type' => 'asset',
-        'category' => 'Aset Tetap',
-        'normal_balance' => 'credit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 7,
-        'is_active' => true,
-        'description' => 'Akumulasi penyusutan peralatan (contra account)',
-      ],
+    // Array data COA dari Excel (111 akun)
+    // Data di-hardcode dari file: 1.3 DAFTAR COA APLIKASI.xlsx
+    $accounts = require __DIR__ . '/chart_of_accounts_data.php';
 
-      // ========== KEWAJIBAN JK PENDEK (21x) ==========
-      [
-        'code' => '211',
-        'name' => 'Simpanan Sukarela',
-        'account_type' => 'liability',
-        'category' => 'Kewajiban Jk Pendek',
-        'normal_balance' => 'credit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 8,
-        'is_active' => true,
-        'description' => 'Simpanan sukarela dari anggota',
-      ],
-      [
-        'code' => '212',
-        'name' => 'Utang Usaha',
-        'account_type' => 'liability',
-        'category' => 'Kewajiban Jk Pendek',
-        'normal_balance' => 'credit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 9,
-        'is_active' => true,
-        'description' => 'Utang kepada supplier atau pihak ketiga',
-      ],
-      [
-        'code' => '213',
-        'name' => 'Dana-Dana SHU',
-        'account_type' => 'liability',
-        'category' => 'Kewajiban Jk Pendek',
-        'normal_balance' => 'credit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 10,
-        'is_active' => true,
-        'description' => 'Dana-dana yang berasal dari SHU',
-      ],
-      [
-        'code' => '214',
-        'name' => 'Utang Pajak',
-        'account_type' => 'liability',
-        'category' => 'Kewajiban Jk Pendek',
-        'normal_balance' => 'credit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 11,
-        'is_active' => true,
-        'description' => 'Utang pajak yang belum dibayar',
-      ],
+    $this->command->info("Total akun yang akan diimport: " . count($accounts));
 
-      // ========== KEWAJIBAN JK PANJANG (22x) ==========
-      [
-        'code' => '221',
-        'name' => 'Utang Bank',
-        'account_type' => 'liability',
-        'category' => 'Kewajiban Jk Panjang',
-        'normal_balance' => 'credit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 12,
-        'is_active' => true,
-        'description' => 'Utang kepada bank',
-      ],
+    // Import/Update dalam transaction
+    DB::beginTransaction();
 
-      // ========== MODAL (31x) ==========
-      [
-        'code' => '311',
-        'name' => 'Simpanan Pokok',
-        'account_type' => 'equity',
-        'category' => 'Modal',
-        'normal_balance' => 'credit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 13,
-        'is_active' => true,
-        'description' => 'Simpanan pokok dari anggota',
-      ],
-      [
-        'code' => '312',
-        'name' => 'Simpanan Wajib',
-        'account_type' => 'equity',
-        'category' => 'Modal',
-        'normal_balance' => 'credit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 14,
-        'is_active' => true,
-        'description' => 'Simpanan wajib dari anggota',
-      ],
-      [
-        'code' => '313',
-        'name' => 'Dana Cadangan',
-        'account_type' => 'equity',
-        'category' => 'Modal',
-        'normal_balance' => 'credit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 15,
-        'is_active' => true,
-        'description' => 'Dana cadangan koperasi',
-      ],
-      [
-        'code' => '314',
-        'name' => 'Hibah',
-        'account_type' => 'equity',
-        'category' => 'Modal',
-        'normal_balance' => 'credit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 16,
-        'is_active' => true,
-        'description' => 'Hibah yang diterima koperasi',
-      ],
-      [
-        'code' => '315',
-        'name' => 'SHU',
-        'account_type' => 'equity',
-        'category' => 'Modal',
-        'normal_balance' => 'credit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 17,
-        'is_active' => true,
-        'description' => 'Sisa Hasil Usaha',
-      ],
-      [
-        'code' => '316',
-        'name' => 'Ikhtisar Hasil Usaha',
-        'account_type' => 'equity',
-        'category' => 'Modal',
-        'normal_balance' => 'credit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 18,
-        'is_active' => true,
-        'description' => 'Ikhtisar hasil usaha (temporary account untuk closing entries)',
-      ],
+    try {
+      $created = 0;
+      $updated = 0;
+      $skipped = 0;
 
-      // ========== PENDAPATAN (41x, 61x) ==========
-      [
-        'code' => '411',
-        'name' => 'Penjualan Barang Dagangan Gerai Sembako',
-        'account_type' => 'revenue',
-        'category' => 'Pendapatan',
-        'normal_balance' => 'credit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 19,
-        'is_active' => true,
-        'description' => 'Penjualan barang dagangan di gerai sembako',
-      ],
-      [
-        'code' => '412',
-        'name' => 'Penjualan Obat Apotek',
-        'account_type' => 'revenue',
-        'category' => 'Pendapatan',
-        'normal_balance' => 'credit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 20,
-        'is_active' => true,
-        'description' => 'Penjualan obat di apotek',
-      ],
-      [
-        'code' => '413',
-        'name' => 'Penjualan Hasil Pertanian Logistik',
-        'account_type' => 'revenue',
-        'category' => 'Pendapatan',
-        'normal_balance' => 'credit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 21,
-        'is_active' => true,
-        'description' => 'Penjualan hasil pertanian di logistik',
-      ],
-      [
-        'code' => '414',
-        'name' => 'Pendapatan Jasa USP',
-        'account_type' => 'revenue',
-        'category' => 'Pendapatan',
-        'normal_balance' => 'credit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 22,
-        'is_active' => true,
-        'description' => 'Pendapatan jasa Unit Simpan Pinjam',
-      ],
-      [
-        'code' => '611',
-        'name' => 'Pendapatan Lain-lain',
-        'account_type' => 'revenue',
-        'category' => 'Pendapatan',
-        'normal_balance' => 'credit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 23,
-        'is_active' => true,
-        'description' => 'Pendapatan lain-lain di luar operasional utama',
-      ],
-      [
-        'code' => '612',
-        'name' => 'Penghasilan Komprehensif Lain',
-        'account_type' => 'revenue',
-        'category' => 'Pendapatan',
-        'normal_balance' => 'credit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 24,
-        'is_active' => true,
-        'description' => 'Penghasilan komprehensif lain',
-      ],
+      foreach ($accounts as $accountData) {
+        $code = $accountData['code'];
 
-      // ========== HPP (51x) ==========
-      [
-        'code' => '511',
-        'name' => 'Harga Pokok Penjualan Gerai Sembako',
-        'account_type' => 'expense',
-        'category' => 'HPP',
-        'normal_balance' => 'debit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 25,
-        'is_active' => true,
-        'description' => 'Harga pokok penjualan gerai sembako',
-      ],
-      [
-        'code' => '512',
-        'name' => 'Harga Pokok Penjualan Obat Apotek',
-        'account_type' => 'expense',
-        'category' => 'HPP',
-        'normal_balance' => 'debit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 26,
-        'is_active' => true,
-        'description' => 'Harga pokok penjualan obat apotek',
-      ],
-      [
-        'code' => '513',
-        'name' => 'Harga Pokok Penjualan Hasil Pertanian Logistik',
-        'account_type' => 'expense',
-        'category' => 'HPP',
-        'normal_balance' => 'debit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 27,
-        'is_active' => true,
-        'description' => 'Harga pokok penjualan hasil pertanian logistik',
-      ],
+        // Cek apakah akun sudah ada dengan kode yang sama
+        $existing = ChartOfAccount::where('code', $code)
+          ->first();
 
-      // ========== BEBAN (52x, 71x) ==========
-      [
-        'code' => '521',
-        'name' => 'Beban Operasional',
-        'account_type' => 'expense',
-        'category' => 'Beban',
-        'normal_balance' => 'debit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 28,
-        'is_active' => true,
-        'description' => 'Beban operasional koperasi',
-      ],
-      [
-        'code' => '522',
-        'name' => 'Beban Pemasaran',
-        'account_type' => 'expense',
-        'category' => 'Beban',
-        'normal_balance' => 'debit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 29,
-        'is_active' => true,
-        'description' => 'Beban pemasaran dan promosi',
-      ],
-      [
-        'code' => '523',
-        'name' => 'Beban Administrasi & Umum',
-        'account_type' => 'expense',
-        'category' => 'Beban',
-        'normal_balance' => 'debit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 30,
-        'is_active' => true,
-        'description' => 'Beban administrasi dan umum',
-      ],
-      [
-        'code' => '524',
-        'name' => 'Beban Perkoperasian',
-        'account_type' => 'expense',
-        'category' => 'Beban',
-        'normal_balance' => 'debit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 31,
-        'is_active' => true,
-        'description' => 'Beban perkoperasian',
-      ],
-      [
-        'code' => '525',
-        'name' => 'Beban Penyusutan Peralatan',
-        'account_type' => 'expense',
-        'category' => 'Beban',
-        'normal_balance' => 'debit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 32,
-        'is_active' => true,
-        'description' => 'Beban penyusutan peralatan',
-      ],
-      [
-        'code' => '711',
-        'name' => 'Beban Lain-lain',
-        'account_type' => 'expense',
-        'category' => 'Beban',
-        'normal_balance' => 'debit',
-        'parent_id' => null,
-        'level' => 1,
-        'order' => 33,
-        'is_active' => true,
-        'description' => 'Beban lain-lain di luar operasional utama',
-      ],
-    ];
+        // Cek juga apakah ada akun dengan nama yang sama (untuk mapping kode lama)
+        $existingByName = ChartOfAccount::where('name', $accountData['name'])
+          ->where('code', '!=', $code)
+          ->first();
 
-    // Delete existing accounts (cannot use truncate due to foreign key constraints)
-    // Disable foreign key checks temporarily
-    DB::statement('SET FOREIGN_KEY_CHECKS=0');
-    ChartOfAccount::truncate();
-    DB::statement('SET FOREIGN_KEY_CHECKS=1');
+        if ($existing) {
+          // Update jika ada perubahan
+          $hasChanges = false;
+          $updateData = [];
 
-    // Create accounts
-    foreach ($accounts as $account) {
-      ChartOfAccount::create($account);
+          foreach (['name', 'account_type', 'category', 'normal_balance', 'cash_flow_category', 'order'] as $field) {
+            if ($existing->$field != $accountData[$field]) {
+              $updateData[$field] = $accountData[$field];
+              $hasChanges = true;
+            }
+          }
+
+          if ($hasChanges) {
+            // Jangan update jika sudah locked dan ada transaksi
+            if ($existing->is_locked) {
+              $this->command->warn("Skipped (locked): $code - {$accountData['name']}");
+              $skipped++;
+              continue;
+            }
+
+            $existing->update($updateData);
+            $this->command->line("Updated: $code - {$accountData['name']}");
+            $updated++;
+          }
+        } elseif ($existingByName) {
+          // Ada akun dengan nama sama tapi kode berbeda (mungkin kode lama)
+          // Cek apakah akun lama sudah digunakan di transaksi
+          $hasTransactions = DB::table('journal_entry_details')
+            ->where('chart_of_account_id', $existingByName->id)
+            ->exists();
+
+          if ($hasTransactions) {
+            // Jika sudah ada transaksi, nonaktifkan akun lama dan buat akun baru
+            $this->command->warn("Akun dengan nama '{$accountData['name']}' sudah ada dengan kode '{$existingByName->code}' dan memiliki transaksi.");
+            $this->command->line("  Akan membuat akun baru dengan kode '$code' dan menonaktifkan akun lama.");
+
+            // Nonaktifkan akun lama
+            $existingByName->update(['is_active' => false]);
+
+            // Buat akun baru
+            ChartOfAccount::create($accountData);
+            $this->command->line("Created (new code): $code - {$accountData['name']} (old code: {$existingByName->code} deactivated)");
+            $created++;
+          } else {
+            // Tidak ada transaksi, bisa update kode
+            $existingByName->update([
+              'code' => $code,
+              'account_type' => $accountData['account_type'],
+              'category' => $accountData['category'],
+              'normal_balance' => $accountData['normal_balance'],
+              'cash_flow_category' => $accountData['cash_flow_category'],
+              'order' => $accountData['order'],
+            ]);
+            $this->command->line("Updated code: {$existingByName->code} -> $code - {$accountData['name']}");
+            $updated++;
+          }
+        } else {
+          // Create new
+          ChartOfAccount::create($accountData);
+          $this->command->line("Created: $code - {$accountData['name']}");
+          $created++;
+        }
+      }
+
+      DB::commit();
+
+      $this->command->info("\n" . str_repeat("=", 80));
+      $this->command->info("Import selesai!");
+      $this->command->info("  - Created: $created");
+      $this->command->info("  - Updated: $updated");
+      $this->command->info("  - Skipped (locked): $skipped");
+      $this->command->info("  - Total: " . ($created + $updated + $skipped));
+    } catch (\Exception $e) {
+      DB::rollBack();
+      $this->command->error("Error: " . $e->getMessage());
+      $this->command->error($e->getTraceAsString());
     }
   }
 }

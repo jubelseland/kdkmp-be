@@ -95,12 +95,16 @@ class ChartOfAccountForm
                             ->options([
                                 'Aset Lancar' => 'Aset Lancar',
                                 'Aset Tetap' => 'Aset Tetap',
+                                'Aset Tak Berwujud' => 'Aset Tak Berwujud',
                                 'Kewajiban Jk Pendek' => 'Kewajiban Jk Pendek',
                                 'Kewajiban Jk Panjang' => 'Kewajiban Jk Panjang',
-                                'Modal' => 'Modal',
-                                'Pendapatan' => 'Pendapatan',
-                                'HPP' => 'HPP',
-                                'Beban' => 'Beban',
+                                'Ekuitas' => 'Ekuitas',
+                                'Pendapatan Operasional' => 'Pendapatan Operasional',
+                                'Pendapatan Non Operasional' => 'Pendapatan Non Operasional',
+                                'Harga Pokok Penjualan' => 'Harga Pokok Penjualan',
+                                'Beban Operasional' => 'Beban Operasional',
+                                'Beban Perkoperasian' => 'Beban Perkoperasian',
+                                'Beban Lain-lain' => 'Beban Lain-lain',
                             ])
                             ->searchable()
                             ->helperText('Kategori untuk pengelompokan di laporan keuangan'),
@@ -108,12 +112,13 @@ class ChartOfAccountForm
                         Select::make('cash_flow_category')
                             ->label('Kategori Arus Kas')
                             ->options([
-                                'Operasional' => 'Operasional',
-                                'Investasi' => 'Investasi',
-                                'Pendanaan' => 'Pendanaan',
+                                'cash_equivalent' => 'Kas / Setara Kas (untuk akun Kas dan Bank)',
+                                'operating' => 'Operasi (transaksi operasional)',
+                                'investing' => 'Investasi (transaksi investasi)',
+                                'financing' => 'Pendanaan (transaksi pendanaan)',
                             ])
                             ->searchable()
-                            ->helperText('⚠️ WAJIB diisi jika akun ini terlibat dalam transaksi KAS. Pilih: Operasional (usaha sehari-hari), Investasi (aset tetap), atau Pendanaan (modal/simpanan/utang).'),
+                            ->helperText('⚠️ WAJIB diisi jika akun ini terlibat dalam transaksi KAS/BANK. Pilih "Kas / Setara Kas" hanya untuk akun Kas (1101) dan Bank (1102). Pilih Operasi/Investasi/Pendanaan untuk akun lain yang transaksinya berpasangan dengan Kas/Bank.'),
                     ])
                     ->columns(1),
 

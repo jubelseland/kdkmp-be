@@ -26,24 +26,43 @@ class ProgramAccountResource extends JsonResource
       'monthly_deposit' => (float) $this->monthly_deposit,
       'start_date' => $this->start_date?->format('Y-m-d'),
       'end_date' => $this->end_date?->format('Y-m-d'),
-      'program_package' => $this->when($this->relationLoaded('programPackage') && $this->programPackage, [
-        'id' => $this->programPackage->id,
-        'name' => $this->programPackage->name,
-        'program_type' => $this->when(
-          $this->programPackage->relationLoaded('programType') && $this->programPackage->programType,
-          [
-            'id' => $this->programPackage->programType->id,
-            'code' => $this->programPackage->programType->code,
-            'name' => $this->programPackage->programType->name,
-            'icon' => $this->programPackage->programType->icon,
-          ]
-        ),
-      ]),
-      'variant' => $this->when($this->relationLoaded('programPackageVariant') && $this->programPackageVariant, [
-        'id' => $this->programPackageVariant->id,
-        'name' => $this->programPackageVariant->name,
-        'price' => (float) $this->programPackageVariant->price,
-      ]),
+      'program_package' => $this->when(
+        $this->relationLoaded('programPackage') && $this->programPackage,
+        function () {
+          $package = $this->programPackage;
+          if (!$package) {
+            return null;
+          }
+
+          return [
+            'id' => $package->id,
+            'name' => $package->name,
+            'program_type' => $this->when(
+              $package->relationLoaded('programType') && $package->programType,
+              function () use ($package) {
+                $type = $package->programType;
+                return $type ? [
+                  'id' => $type->id,
+                  'code' => $type->code,
+                  'name' => $type->name,
+                  'icon' => $type->icon,
+                ] : null;
+              }
+            ),
+          ];
+        }
+      ),
+      'variant' => $this->when(
+        $this->relationLoaded('programPackageVariant') && $this->programPackageVariant,
+        function () {
+          $variant = $this->programPackageVariant;
+          return $variant ? [
+            'id' => $variant->id,
+            'name' => $variant->name,
+            'price' => (float) $variant->price,
+          ] : null;
+        }
+      ),
       'created_at' => $this->created_at?->format('Y-m-d H:i:s'),
     ];
   }

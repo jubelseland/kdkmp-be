@@ -177,6 +177,13 @@ class ProgramAccountController extends Controller
         ], 400);
       }
 
+      if (!$user->cooperative_id) {
+        return response()->json([
+          'success' => false,
+          'message' => 'User tidak memiliki cooperative_id',
+        ], 400);
+      }
+
       $perPage = $request->get('per_page', 15);
       $status = $request->get('status');
       $programPackageId = $request->get('program_package_id');
@@ -188,6 +195,7 @@ class ProgramAccountController extends Controller
       ])
         ->where('cooperative_id', $user->cooperative_id)
         ->where('member_id', $member->id)
+        ->whereHas('programPackage') // Pastikan programPackage ada
         ->orderByDesc('created_at');
 
       if ($status) {

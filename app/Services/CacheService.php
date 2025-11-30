@@ -103,8 +103,7 @@ class CacheService
   public function getPaymentMethodsByCooperative(int $cooperativeId)
   {
     return Cache::remember("payment_methods.cooperative.{$cooperativeId}", self::SHORT_CACHE_DURATION, function () use ($cooperativeId) {
-      return PaymentMethod::select('id', 'name', 'type', 'account_details', 'is_active')
-        ->where('cooperative_id', $cooperativeId)
+      return PaymentMethod::where('cooperative_id', $cooperativeId)
         ->where('is_active', true)
         ->orderBy('name')
         ->get();
@@ -157,4 +156,3 @@ class CacheService
     Cache::flush();
   }
 }
-

@@ -55,7 +55,8 @@ Content-Type: application/json
                     "branch": "Cabang Jakarta Pusat"
                 },
                 "requires_proof": true,
-                "icon": "bank-bca.svg"
+                "icon": "bank-bca.svg",
+                "allowed_transaction_types": ["simpanan", "marketplace", "pos"]
             },
             {
                 "id": 2,
@@ -67,7 +68,13 @@ Content-Type: application/json
                     "merchant_name": "Koperasi Sejahtera Bersama"
                 },
                 "requires_proof": false,
-                "icon": "qris.svg"
+                "icon": "qris.svg",
+                "allowed_transaction_types": [
+                    "simpanan",
+                    "marketplace",
+                    "pos",
+                    "pinjaman"
+                ]
             },
             {
                 "id": 3,
@@ -76,7 +83,8 @@ Content-Type: application/json
                 "description": "Pembayaran tunai di kantor koperasi",
                 "account_details": null,
                 "requires_proof": false,
-                "icon": "cash.svg"
+                "icon": "cash.svg",
+                "allowed_transaction_types": null
             }
         ],
         "total": 3
@@ -131,7 +139,8 @@ Content-Type: application/json
             "branch": "Cabang Jakarta Pusat"
         },
         "requires_proof": true,
-        "icon": "bank-bca.svg"
+        "icon": "bank-bca.svg",
+        "allowed_transaction_types": ["simpanan", "marketplace", "pos"]
     }
 }
 ```
@@ -161,15 +170,16 @@ Content-Type: application/json
 
 ### Payment Method Object
 
-| Field             | Type        | Description                                                            |
-| ----------------- | ----------- | ---------------------------------------------------------------------- |
-| `id`              | integer     | ID unik metode pembayaran                                              |
-| `name`            | string      | Nama metode pembayaran                                                 |
-| `type`            | string      | Jenis pembayaran (`cash`, `bank_transfer`, `qris`, `ewallet`, `other`) |
-| `description`     | string      | Deskripsi metode pembayaran                                            |
-| `account_details` | object/null | Detail akun pembayaran (bank, e-wallet, dll)                           |
-| `requires_proof`  | boolean     | Apakah perlu upload bukti pembayaran                                   |
-| `icon`            | string/null | Nama file icon metode pembayaran                                       |
+| Field                       | Type        | Description                                                                                                                                                                                         |
+| --------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                        | integer     | ID unik metode pembayaran                                                                                                                                                                           |
+| `name`                      | string      | Nama metode pembayaran                                                                                                                                                                              |
+| `type`                      | string      | Jenis pembayaran (`cash`, `bank_transfer`, `qris`, `ewallet`, `other`)                                                                                                                              |
+| `description`               | string      | Deskripsi metode pembayaran                                                                                                                                                                         |
+| `account_details`           | object/null | Detail akun pembayaran (bank, e-wallet, dll)                                                                                                                                                        |
+| `requires_proof`            | boolean     | Apakah perlu upload bukti pembayaran                                                                                                                                                                |
+| `icon`                      | string/null | Nama file icon metode pembayaran                                                                                                                                                                    |
+| `allowed_transaction_types` | array/null  | Array jenis transaksi yang diizinkan (`simpanan`, `pinjaman`, `pos`, `marketplace`, `tabungan_haji`, `tabungan_umrah`, `tabungan_kurban`). Jika `null`, dapat digunakan untuk semua jenis transaksi |
 
 ### Account Details Structure
 

@@ -182,4 +182,69 @@ class NumberGenerator
 
     return "{$fullPrefix}{$sequenceNumber}";
   }
+
+  /**
+   * Generate unique resignation number
+   * Format: RES-YYYYMMDD-XXXX
+   * 
+   * This method uses raw SQL to ensure all records (including soft deleted) are considered
+   * to prevent duplicate numbers even after soft delete
+   * 
+   * @param int|null $cooperativeId Optional cooperative ID for scoping (not used currently but kept for consistency)
+   * @return string
+   */
+  public static function generateResignationNumber(?int $cooperativeId = null): string
+  {
+    $datePart = now()->format('Ymd');
+    $prefix = 'RES-' . $datePart . '-';
+    $tableName = 'member_resignations';
+
+    // Use database transaction with lock to prevent race conditions
+    return \Illuminate\Support\Facades\DB::transaction(function () use ($prefix, $tableName) {
+      // Use raw SQL query to ensure we get ALL records including soft deleted
+      // Raw query bypasses Eloquent's soft delete scope
+      $lastResignation = \Illuminate\Support\Facades\DB::selectOne(
+        "SELECT resignation_number FROM {$tableName} 
+         WHERE resignation_number LIKE ? 
+         ORDER BY resignation_number DESC 
+         LIMIT 1 
+         FOR UPDATE",
+        [$prefix . '%']
+      );
+
+      if ($lastResignation && preg_match('/-(\d+)$/', $lastResignation->resignation_number, $matches)) {
+        $sequence = intval($matches[1]) + 1;
+      } else {
+        $sequence = 1;
+      }
+
+      $sequenceNumber = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+      $resignationNumber = $prefix . $sequenceNumber;
+
+      // Double-check uniqueness using raw query to include ALL records (including soft deleted)
+      $maxAttempts = 100; // Prevent infinite loop
+      $attempts = 0;
+      $exists = \Illuminate\Support\Facades\DB::selectOne(
+        "SELECT id FROM {$tableName} WHERE resignation_number = ? LIMIT 1",
+        [$resignationNumber]
+      );
+
+      while ($exists && $attempts < $maxAttempts) {
+        $sequence++;
+        $sequenceNumber = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+        $resignationNumber = $prefix . $sequenceNumber;
+        $exists = \Illuminate\Support\Facades\DB::selectOne(
+          "SELECT id FROM {$tableName} WHERE resignation_number = ? LIMIT 1",
+          [$resignationNumber]
+        );
+        $attempts++;
+      }
+
+      if ($attempts >= $maxAttempts) {
+        throw new \RuntimeException('Failed to generate unique resignation number after ' . $maxAttempts . ' attempts');
+      }
+
+      return $resignationNumber;
+    });
+  }
 }

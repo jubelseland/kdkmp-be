@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\Loan\LoanScheduleController;
 use App\Http\Controllers\Api\Loan\LoanTypeController;
 use App\Http\Controllers\Api\Member\MemberAddressController;
 use App\Http\Controllers\Api\Member\MemberBankAccountController;
+use App\Http\Controllers\Api\Member\MemberResignationController;
 use App\Http\Controllers\Api\Member\NotificationController;
 use App\Http\Controllers\Api\Member\PaymentMethodController;
 use App\Http\Controllers\Api\Order\CartController;
@@ -143,6 +144,16 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
 
         // Member Bank Accounts
         Route::apiResource('member-bank-accounts', MemberBankAccountController::class);
+
+        // Member Resignations
+        Route::prefix('resignations')->controller(MemberResignationController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::get('/{id}', 'show');
+            Route::middleware('throttle:transactions')->group(function () {
+                Route::post('/', 'store');
+                Route::put('/{id}/cancel', 'cancel');
+            });
+        });
 
         // Loans
         Route::apiResource('loan-types', LoanTypeController::class)->only(['index', 'show']);

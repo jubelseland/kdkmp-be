@@ -271,16 +271,23 @@ class FinancialReportService
     $currentAssets = $this->getAccountsByCategory($cooperativeId, 'Aset Lancar', null, $date);
     $fixedAssets = $this->getAccountsByCategory($cooperativeId, 'Aset Tetap', null, $date);
 
+    // Get accumulated depreciation accounts
+    $accumulatedDepreciation = $this->getAccumulatedDepreciation($cooperativeId, $date);
+
+    // Apply accumulated depreciation to fixed assets
+    $fixedAssets = $this->applyDepreciationToFixedAssets($cooperativeId, $fixedAssets, $accumulatedDepreciation);
+
     // Get liabilities
     $currentLiabilities = $this->getAccountsByCategory($cooperativeId, 'Kewajiban Jk Pendek', null, $date);
     $longTermLiabilities = $this->getAccountsByCategory($cooperativeId, 'Kewajiban Jk Panjang', null, $date);
 
-    // Get equity
-    $equity = $this->getAccountsByCategory($cooperativeId, 'Modal', null, $date);
+    // Get equity directly from account balances (point in time) - standar umum
+    // Mengambil saldo langsung dari Chart of Accounts + Journal Entries pada tanggal laporan
+    $equity = $this->getAccountsByCategory($cooperativeId, 'Ekuitas', null, $date);
 
     // Calculate totals
     $totalCurrentAssets = array_sum(array_column($currentAssets, 'amount'));
-    $totalFixedAssets = array_sum(array_column($fixedAssets, 'amount'));
+    $totalFixedAssets = array_sum(array_column($fixedAssets, 'net_amount'));
     $totalAssets = $totalCurrentAssets + $totalFixedAssets;
 
     $totalCurrentLiabilities = array_sum(array_column($currentLiabilities, 'amount'));
@@ -400,20 +407,32 @@ class FinancialReportService
     $startDate = Carbon::parse($startDate);
     $endDate = Carbon::parse($endDate);
 
-    // Get cash account (111 - Kas)
-    $cashAccount = ChartOfAccount::where('cooperative_id', $cooperativeId)
-      ->where('code', '111')
+    // Get cash and bank accounts (Kas 1101 dan Bank 1102) - COA sekarang global
+    // Hanya transaksi yang berpasangan dengan Kas atau Bank yang masuk laporan arus kas
+    $cashAccount = ChartOfAccount::where('code', '1101')
+      ->where('is_active', true)
       ->first();
 
-    if (!$cashAccount) {
-      throw new \Exception('Akun Kas (111) tidak ditemukan');
+    $bankAccount = ChartOfAccount::where('code', '1102')
+      ->where('is_active', true)
+      ->first();
+
+    if (!$cashAccount && !$bankAccount) {
+      throw new \Exception('Akun Kas (1101) atau Bank (1102) tidak ditemukan');
     }
 
-    // Get beginning cash balance
-    $beginningCash = $this->getAccountBalance($cooperativeId, $cashAccount->id, $startDate->copy()->subDay());
-    $beginningCashBalance = $beginningCash['debit'] - $beginningCash['credit'];
+    // Get beginning cash and bank balance (Kas + Bank)
+    $beginningCashBalance = 0;
+    if ($cashAccount) {
+      $beginningCash = $this->getAccountBalance($cooperativeId, $cashAccount->id, $startDate->copy()->subDay());
+      $beginningCashBalance += $beginningCash['debit'] - $beginningCash['credit'];
+    }
+    if ($bankAccount) {
+      $beginningBank = $this->getAccountBalance($cooperativeId, $bankAccount->id, $startDate->copy()->subDay());
+      $beginningCashBalance += $beginningBank['debit'] - $beginningBank['credit'];
+    }
 
-    // Get cash flows by category
+    // Get cash flows by category (hanya transaksi yang melibatkan Kas atau Bank)
     $operatingCashFlow = $this->getCashFlowByCategory($cooperativeId, 'Operasional', $startDate, $endDate);
     $investingCashFlow = $this->getCashFlowByCategory($cooperativeId, 'Investasi', $startDate, $endDate);
     $financingCashFlow = $this->getCashFlowByCategory($cooperativeId, 'Pendanaan', $startDate, $endDate);
@@ -424,6 +443,20 @@ class FinancialReportService
 
     $netCashFlow = $totalOperating + $totalInvesting + $totalFinancing;
     $endingCashBalance = $beginningCashBalance + $netCashFlow;
+
+    // Get ending cash and bank balance for validation (Kas + Bank dari Balance Sheet)
+    $endingCashFromBS = 0;
+    if ($cashAccount) {
+      $endingCash = $this->getAccountBalance($cooperativeId, $cashAccount->id, $endDate);
+      $endingCashFromBS += $endingCash['debit'] - $endingCash['credit'];
+    }
+    if ($bankAccount) {
+      $endingBank = $this->getAccountBalance($cooperativeId, $bankAccount->id, $endDate);
+      $endingCashFromBS += $endingBank['debit'] - $endingBank['credit'];
+    }
+
+    // Validasi: saldo akhir harus sama dengan Kas + Bank di Balance Sheet
+    $isBalanced = abs($endingCashBalance - $endingCashFromBS) < 0.01;
 
     return [
       'period_start' => $startDate->format('Y-m-d'),
@@ -443,6 +476,8 @@ class FinancialReportService
       ],
       'net_cash_flow' => $netCashFlow,
       'ending_cash_balance' => $endingCashBalance,
+      'ending_cash_from_balance_sheet' => $endingCashFromBS, // Untuk validasi
+      'is_balanced' => $isBalanced, // Validasi saldo akhir = Kas + Bank di Balance Sheet
     ];
   }
 
@@ -597,10 +632,10 @@ class FinancialReportService
    */
   protected function getAccountsByCategory(int $cooperativeId, string $category, ?Carbon $startDate, Carbon $endDate): array
   {
-    $accounts = ChartOfAccount::where('cooperative_id', $cooperativeId)
-      ->where('category', $category)
-      ->active()
-      ->ordered()
+    // COA sekarang global, tidak ada cooperative_id
+    $accounts = ChartOfAccount::where('category', $category)
+      ->where('is_active', true)
+      ->orderBy('code')
       ->get();
 
     $result = [];
@@ -643,6 +678,142 @@ class FinancialReportService
   }
 
   /**
+   * Get accumulated depreciation accounts and their balances
+   *
+   * @param int $cooperativeId
+   * @param Carbon $date
+   * @return array Array of accumulated depreciation accounts with balances
+   */
+  protected function getAccumulatedDepreciation(int $cooperativeId, Carbon $date): array
+  {
+    // Identify accumulated depreciation accounts by name or code pattern
+    // Common patterns: "Akumulasi Penyusutan", "Akumulasi Depresiasi", codes like 1202, 1204, 1206, 1208, 1211
+    $depreciationAccounts = ChartOfAccount::where('is_active', true)
+      ->where(function ($query) {
+        $query->where('name', 'like', '%Akumulasi%Penyusutan%')
+          ->orWhere('name', 'like', '%Akumulasi%Depresiasi%')
+          ->orWhere('name', 'like', '%Accumulated%Depreciation%')
+          ->orWhereIn('code', ['1202', '1204', '1206', '1208', '1211', '1205']);
+      })
+      ->orderBy('code')
+      ->get();
+
+    $result = [];
+    foreach ($depreciationAccounts as $account) {
+      $balance = $this->getAccountBalance($cooperativeId, $account->id, $date);
+
+      // Accumulated depreciation has normal_balance = 'credit'
+      // Balance = credit - debit (because it's a contra asset)
+      $amount = $account->normal_balance === 'credit'
+        ? $balance['credit'] - $balance['debit']
+        : $balance['debit'] - $balance['credit'];
+
+      // Only include if there's a balance
+      if (abs($amount) > 0.01) {
+        $result[] = [
+          'account_id' => $account->id,
+          'account_code' => $account->code,
+          'account_name' => $account->name,
+          'amount' => abs($amount),
+        ];
+      }
+    }
+
+    return $result;
+  }
+
+  /**
+   * Apply accumulated depreciation to fixed assets
+   * Maps depreciation accounts to fixed asset accounts and calculates net value
+   *
+   * @param int $cooperativeId
+   * @param array $fixedAssets
+   * @param array $accumulatedDepreciation
+   * @return array Fixed assets with net_amount (after depreciation)
+   */
+  protected function applyDepreciationToFixedAssets(int $cooperativeId, array $fixedAssets, array $accumulatedDepreciation): array
+  {
+    // Create a map of depreciation accounts by code prefix or name matching
+    // Strategy: Match depreciation account to fixed asset account
+    // Common pattern: If fixed asset is 1201 (Tanah), depreciation might be 1202 (Akumulasi Penyusutan Tanah)
+    // Or match by name similarity
+
+    $result = [];
+
+    foreach ($fixedAssets as $asset) {
+      $assetCode = $asset['account_code'];
+      $assetName = $asset['account_name'];
+      $grossAmount = $asset['amount'];
+
+      // Find matching depreciation account
+      $depreciationAmount = 0;
+      $depreciationAccount = null;
+
+      // Strategy 1: Match by code pattern (e.g., 1201 -> 1202, 1203 -> 1204)
+      // Try to find depreciation account with code that follows the pattern
+      foreach ($accumulatedDepreciation as $dep) {
+        // Check if depreciation account code is close to asset code
+        // Or check if names are related
+        $depCode = $dep['account_code'];
+        $depName = $dep['account_name'];
+
+        // Match by code proximity (e.g., 1201 asset -> 1202 depreciation)
+        $assetCodeNum = (int) $assetCode;
+        $depCodeNum = (int) $depCode;
+
+        // If depreciation code is asset code + 1, or if names match
+        if (
+          $depCodeNum === $assetCodeNum + 1 ||
+          stripos($depName, substr($assetName, 0, 10)) !== false ||
+          (stripos($depName, 'Akumulasi') !== false &&
+            (stripos($depName, $assetName) !== false ||
+              stripos($assetName, str_replace(['Akumulasi Penyusutan', 'Akumulasi Depresiasi'], '', $depName)) !== false))
+        ) {
+          $depreciationAmount = $dep['amount'];
+          $depreciationAccount = $dep;
+          break;
+        }
+      }
+
+      // Strategy 2: If no match found, try to match by FixedAsset model relationships
+      if ($depreciationAmount == 0) {
+        $assetAccount = ChartOfAccount::where('code', $assetCode)->first();
+        if ($assetAccount) {
+          // Try to find FixedAsset that uses this account
+          $fixedAsset = \App\Models\FixedAsset::where('chart_of_account_id', $assetAccount->id)
+            ->where('cooperative_id', $cooperativeId ?? null)
+            ->first();
+
+          if ($fixedAsset && $fixedAsset->accumulationAccount) {
+            // Find the depreciation amount for this accumulation account
+            foreach ($accumulatedDepreciation as $dep) {
+              if ($dep['account_id'] == $fixedAsset->accumulationAccount->id) {
+                $depreciationAmount = $dep['amount'];
+                $depreciationAccount = $dep;
+                break;
+              }
+            }
+          }
+        }
+      }
+
+      // Calculate net amount
+      $netAmount = max(0, $grossAmount - $depreciationAmount);
+
+      $result[] = [
+        'account_code' => $assetCode,
+        'account_name' => $assetName,
+        'gross_amount' => $grossAmount, // Nilai perolehan
+        'depreciation_amount' => $depreciationAmount, // Akumulasi penyusutan
+        'net_amount' => $netAmount, // Nilai bersih
+        'depreciation_account' => $depreciationAccount,
+      ];
+    }
+
+    return $result;
+  }
+
+  /**
    * Get cash flow by category (Direct Method - based on Kas transactions)
    *
    * @param int $cooperativeId
@@ -653,40 +824,65 @@ class FinancialReportService
    */
   protected function getCashFlowByCategory(int $cooperativeId, string $cashFlowCategory, Carbon $startDate, Carbon $endDate): array
   {
-    // Get Kas account (111)
-    $kasAccount = ChartOfAccount::where('cooperative_id', $cooperativeId)
-      ->where('code', '111')
+    // Get Kas (1101) and Bank (1102) accounts - COA sekarang global
+    // Hanya transaksi yang berpasangan dengan Kas atau Bank yang masuk laporan arus kas
+    $cashAccount = ChartOfAccount::where('code', '1101')
+      ->where('is_active', true)
       ->first();
 
-    if (!$kasAccount) {
+    $bankAccount = ChartOfAccount::where('code', '1102')
+      ->where('is_active', true)
+      ->first();
+
+    if (!$cashAccount && !$bankAccount) {
       return [];
     }
 
-    // Get all journal entries that involve Kas and have the specified cash flow category
-    $cashFlowItems = JournalEntryDetail::query()
+    // Collect cash equivalent account IDs (Kas dan Bank)
+    $cashEquivalentIds = [];
+    if ($cashAccount) {
+      $cashEquivalentIds[] = $cashAccount->id;
+    }
+    if ($bankAccount) {
+      $cashEquivalentIds[] = $bankAccount->id;
+    }
+
+    if (empty($cashEquivalentIds)) {
+      return [];
+    }
+
+    // Get all journal entries that involve Kas or Bank and have the specified cash flow category
+    // Logika: Cari transaksi jurnal yang memiliki detail dengan akun Kas/Bank DAN detail dengan akun lain yang memiliki cash_flow_category
+    // Query ini konsisten dengan query di ListCashFlowReports
+    $cashFlowItems = DB::table('journal_entry_details')
       ->select([
-        'chart_of_accounts.code as account_code',
-        'chart_of_accounts.name as account_name',
-        DB::raw('SUM(CASE
-          WHEN kas_detail.debit_amount > 0 THEN kas_detail.debit_amount
-          ELSE -kas_detail.credit_amount
-        END) as net_amount'),
+        'journal_entries.description as account_name',
+        'other_detail_coa.cash_flow_category as category',
+        DB::raw('(journal_entry_details.debit_amount - journal_entry_details.credit_amount) as net_amount'),
       ])
       ->join('journal_entries', 'journal_entry_details.journal_entry_id', '=', 'journal_entries.id')
-      ->join('chart_of_accounts', 'journal_entry_details.chart_of_account_id', '=', 'chart_of_accounts.id')
-      // Self join to get Kas detail in the same journal entry
-      ->join('journal_entry_details as kas_detail', function ($join) use ($kasAccount) {
-        $join->on('journal_entry_details.journal_entry_id', '=', 'kas_detail.journal_entry_id')
-          ->where('kas_detail.chart_of_account_id', '=', $kasAccount->id);
+      ->join('journal_entry_details as other_detail', function ($join) use ($cashEquivalentIds) {
+        $join->on('journal_entry_details.journal_entry_id', '=', 'other_detail.journal_entry_id')
+          ->whereNotIn('other_detail.chart_of_account_id', $cashEquivalentIds);
       })
+      ->join('chart_of_accounts as other_detail_coa', 'other_detail.chart_of_account_id', '=', 'other_detail_coa.id')
+      ->whereIn('journal_entry_details.chart_of_account_id', $cashEquivalentIds)
       ->where('journal_entries.cooperative_id', $cooperativeId)
       ->where('journal_entries.status', 'posted')
       ->whereBetween('journal_entries.journal_date', [$startDate, $endDate])
-      ->where('journal_entry_details.chart_of_account_id', '!=', $kasAccount->id) // Exclude Kas itself
-      ->where('chart_of_accounts.cash_flow_category', $cashFlowCategory)
-      ->groupBy('chart_of_accounts.code', 'chart_of_accounts.name')
-      ->orderBy('chart_of_accounts.code')
+      ->whereNotNull('other_detail_coa.cash_flow_category')
+      ->where('other_detail_coa.cash_flow_category', $cashFlowCategory)
+      ->groupBy('journal_entry_details.journal_entry_id', 'other_detail_coa.cash_flow_category', 'journal_entry_details.debit_amount', 'journal_entry_details.credit_amount', 'journal_entries.description')
       ->get()
+      ->groupBy('account_name')
+      ->map(function ($group) {
+        return [
+          'account_name' => $group->first()->account_name,
+          'description' => $group->first()->account_name,
+          'net_amount' => (float) $group->sum('net_amount'),
+        ];
+      })
+      ->values()
       ->toArray();
 
     return $cashFlowItems;

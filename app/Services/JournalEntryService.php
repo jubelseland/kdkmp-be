@@ -150,23 +150,24 @@ class JournalEntryService
   public function generateClosingEntries(int $cooperativeId, string $startDate, string $endDate): array
   {
     return DB::transaction(function () use ($cooperativeId, $startDate, $endDate) {
-      // Get SHU account (315)
-      $shuAccount = ChartOfAccount::where('cooperative_id', $cooperativeId)
-        ->where('code', '315')
+      // Get SHU account (3106 - Sisa Hasil Usaha) - COA sekarang global, tidak perlu filter cooperative_id
+      $shuAccount = ChartOfAccount::where('code', '3106')
         ->where('is_active', true)
         ->first();
 
       if (!$shuAccount) {
-        throw new \Exception("Akun SHU (315) tidak ditemukan. Pastikan akun SHU sudah dibuat.");
+        throw new \Exception("Akun SHU (3106 - Sisa Hasil Usaha) tidak ditemukan. Pastikan akun SHU sudah dibuat.");
       }
 
       // Get all income statement accounts with their balances
+      // Filter berdasarkan category atau account_type untuk memastikan semua akun income statement terambil
       $accounts = ChartOfAccount::query()
         ->select([
           'chart_of_accounts.id',
           'chart_of_accounts.code',
           'chart_of_accounts.name',
           'chart_of_accounts.category',
+          'chart_of_accounts.account_type',
           DB::raw('COALESCE(SUM(CASE WHEN journal_entries.journal_date BETWEEN ? AND ? THEN journal_entry_details.debit_amount ELSE 0 END), 0) as debit'),
           DB::raw('COALESCE(SUM(CASE WHEN journal_entries.journal_date BETWEEN ? AND ? THEN journal_entry_details.credit_amount ELSE 0 END), 0) as credit'),
         ])
@@ -177,16 +178,54 @@ class JournalEntryService
             ->where('journal_entries.cooperative_id', '=', $cooperativeId);
         })
         ->where('chart_of_accounts.is_active', true)
-        ->whereIn('chart_of_accounts.category', ['Pendapatan', 'HPP', 'Beban'])
-        ->groupBy('chart_of_accounts.id', 'chart_of_accounts.code', 'chart_of_accounts.name', 'chart_of_accounts.category')
-        ->orderByRaw("FIELD(chart_of_accounts.category, 'Pendapatan', 'HPP', 'Beban')")
+        ->where(function ($query) {
+          $query->whereIn('chart_of_accounts.category', [
+            'Pendapatan Operasional',
+            'Pendapatan Non Operasional',
+            'Harga Pokok Penjualan',
+            'Beban Operasional',
+            'Beban Non Operasional',
+            'Beban Perkoperasian',
+            'Beban Lain-lain',
+            // Fallback untuk kategori lama (jika ada)
+            'Pendapatan',
+            'HPP',
+            'Beban',
+          ])
+            ->orWhereIn('chart_of_accounts.account_type', ['revenue', 'expense', 'cogs']);
+        })
+        ->groupBy('chart_of_accounts.id', 'chart_of_accounts.code', 'chart_of_accounts.name', 'chart_of_accounts.category', 'chart_of_accounts.account_type')
+        ->orderByRaw("FIELD(chart_of_accounts.category, 'Pendapatan Operasional', 'Pendapatan Non Operasional', 'Harga Pokok Penjualan', 'Beban Operasional', 'Beban Non Operasional', 'Beban Perkoperasian', 'Beban Lain-lain', 'Pendapatan', 'HPP', 'Beban')")
         ->orderBy('chart_of_accounts.code')
         ->setBindings([$startDate, $endDate, $startDate, $endDate], 'select')
         ->get();
 
-      $revenueAccounts = $accounts->where('category', 'Pendapatan');
-      $cogsAccounts = $accounts->where('category', 'HPP');
-      $expenseAccounts = $accounts->where('category', 'Beban');
+      // Group accounts by type (revenue, COGS, expense)
+      // Gunakan account_type sebagai primary, category sebagai fallback
+      $revenueAccounts = $accounts->filter(function ($account) {
+        return $account->account_type === 'revenue' || in_array($account->category, [
+          'Pendapatan Operasional',
+          'Pendapatan Non Operasional',
+          'Pendapatan', // Fallback
+        ]);
+      });
+
+      $cogsAccounts = $accounts->filter(function ($account) {
+        return $account->account_type === 'cogs' || in_array($account->category, [
+          'Harga Pokok Penjualan',
+          'HPP', // Fallback
+        ]);
+      });
+
+      $expenseAccounts = $accounts->filter(function ($account) {
+        return $account->account_type === 'expense' || in_array($account->category, [
+          'Beban Operasional',
+          'Beban Non Operasional',
+          'Beban Perkoperasian',
+          'Beban Lain-lain',
+          'Beban', // Fallback
+        ]);
+      });
 
       $journals = [];
       $totalRevenue = 0;

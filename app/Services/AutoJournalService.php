@@ -73,9 +73,11 @@ class AutoJournalService
 
       // Handle withdrawal differently from deposit
       if ($transactionType === 'penarikan') {
-        // For withdrawal: Debit Simpanan, Credit Kas/Bank
-        $debitAccountCode = self::getCreditAccountCodeForSaving($transactionType); // Simpanan
-        // $creditAccountCode already set above
+        // For withdrawal: Debit Simpanan (based on saving type), Credit Kas/Bank
+        // Determine account code based on saving type (pokok/wajib/sukarela)
+        $savingTypeName = strtolower($transaction->savingAccount?->savingType?->name ?? '');
+        $debitAccountCode = self::getAccountCodeForSavingType($savingTypeName);
+        // $creditAccountCode already set above (Kas/Bank from payment method)
       } else {
         // For deposit: Debit Kas/Bank, Credit Simpanan
         $debitAccountCode = $creditAccountCode; // Kas/Bank (from payment method)
@@ -234,9 +236,29 @@ class AutoJournalService
       'pokok' => '3101', // Simpanan Pokok
       'wajib' => '3102', // Simpanan Wajib
       'sukarela' => '2101', // Simpanan Sukarela Anggota
-      'penarikan' => '2101', // Penarikan dari Simpanan Sukarela
+      'penarikan' => '2101', // Penarikan dari Simpanan Sukarela (fallback, should use getAccountCodeForSavingType instead)
       default => '2101', // Default to Simpanan Sukarela Anggota
     };
+  }
+
+  /**
+   * Get account code based on saving type name
+   * Used for withdrawal transactions to determine correct account
+   */
+  private static function getAccountCodeForSavingType(string $savingTypeName): string
+  {
+    // Check if name contains keywords
+    if (strpos($savingTypeName, 'pokok') !== false) {
+      return '3101'; // Simpanan Pokok
+    } elseif (strpos($savingTypeName, 'wajib') !== false) {
+      return '3102'; // Simpanan Wajib
+    } elseif (strpos($savingTypeName, 'sukarela') !== false) {
+      return '2101'; // Simpanan Sukarela Anggota
+    } else {
+      // Default to Simpanan Sukarela for safety
+      Log::warning("AutoJournalService: Unknown saving type name '{$savingTypeName}', defaulting to Simpanan Sukarela (2101)");
+      return '2101';
+    }
   }
 
   /**
@@ -286,7 +308,7 @@ class AutoJournalService
       // Account codes for loan disbursement
       // Debit: Pinjaman Anggota (1109) - pinjaman yang diberikan kepada anggota (full amount)
       // Credit: Kas/Bank (1101/1102) - uang yang dicairkan (amount - admin_fee)
-      // Credit: Pendapatan Jasa Pinjaman (4109) - admin_fee (pendapatan dari biaya admin)
+      // Credit: Pendapatan Lainnya (4205) - admin_fee (pendapatan dari biaya admin)
 
       $adminFee = (float) ($loan->admin_fee ?? 0);
       $disbursedAmount = $loan->amount - $adminFee;
@@ -303,7 +325,7 @@ class AutoJournalService
       };
 
       $debitAccountCode = '1109'; // Pinjaman Anggota (lebih tepat untuk pinjaman kepada anggota)
-      $revenueAccountCode = '4109'; // Pendapatan Jasa Pinjaman Anggota
+      $revenueAccountCode = '4205'; // Pendapatan Lainnya (untuk admin_fee)
 
       Log::info("AutoJournalService: Account codes - Debit: {$debitAccountCode}, Credit Cash: {$cashAccountCode}, Credit Revenue: {$revenueAccountCode}");
       Log::info("AutoJournalService: Loan amount: {$loan->amount}, Admin fee: {$adminFee}, Disbursed amount: {$disbursedAmount}");
@@ -366,7 +388,7 @@ class AutoJournalService
           'order' => 1,
         ]);
 
-        // 3. Credit: Pendapatan Jasa Pinjaman Anggota (admin_fee) - hanya jika ada admin_fee
+        // 3. Credit: Pendapatan Lainnya (admin_fee) - hanya jika ada admin_fee
         if ($adminFee > 0 && $revenueAccount) {
           JournalEntryDetail::create([
             'journal_entry_id' => $journalEntry->id,

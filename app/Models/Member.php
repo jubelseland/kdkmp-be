@@ -354,4 +354,12 @@ class Member extends Model
     {
         return $this->hasMany(Cart::class);
     }
+
+    /**
+     * Get the resignations for the member.
+     */
+    public function resignations(): HasMany
+    {
+        return $this->hasMany(MemberResignation::class);
+    }
 }

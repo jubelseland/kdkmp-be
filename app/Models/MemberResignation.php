@@ -1,0 +1,101 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
+use App\Helpers\NumberGenerator;
+
+class MemberResignation extends Model
+{
+    use SoftDeletes;
+
+    protected $fillable = [
+        'cooperative_id',
+        'member_id',
+        'resignation_number',
+        'reason',
+        'status',
+        'request_date',
+        'approval_date',
+        'approved_by',
+        'approval_notes',
+        'resign_date',
+    ];
+
+    protected $casts = [
+        'request_date' => 'date',
+        'approval_date' => 'date',
+        'resign_date' => 'date',
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime',
+        'deleted_at' => 'datetime',
+    ];
+
+    /**
+     * Boot method untuk auto-generate resignation number
+     */
+    protected static function boot()
+    {
+        parent::boot();
+
+        static::creating(function ($resignation) {
+            if (!$resignation->resignation_number) {
+                $resignation->resignation_number = NumberGenerator::generateResignationNumber($resignation->cooperative_id ?? null);
+            }
+            if (!$resignation->request_date) {
+                $resignation->request_date = now();
+            }
+        });
+    }
+
+    /**
+     * Get the cooperative that owns the resignation.
+     */
+    public function cooperative(): BelongsTo
+    {
+        return $this->belongsTo(Cooperative::class);
+    }
+
+    /**
+     * Get the member that owns the resignation.
+     */
+    public function member(): BelongsTo
+    {
+        return $this->belongsTo(Member::class);
+    }
+
+    /**
+     * Get the user that approved the resignation.
+     */
+    public function approvedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    /**
+     * Check if resignation is pending.
+     */
+    public function isPending(): bool
+    {
+        return $this->status === 'pending';
+    }
+
+    /**
+     * Check if resignation is approved.
+     */
+    public function isApproved(): bool
+    {
+        return $this->status === 'approved';
+    }
+
+    /**
+     * Check if resignation is rejected.
+     */
+    public function isRejected(): bool
+    {
+        return $this->status === 'rejected';
+    }
+}

@@ -484,6 +484,151 @@ class LoanController extends Controller
   }
 
   /**
+   * Calculate loan estimate before application
+   *
+   * @param Request $request
+   * @return JsonResponse
+   */
+  public function estimate(Request $request): JsonResponse
+  {
+    try {
+      $user = Auth::user();
+      $member = $user->member;
+
+      if (!$member) {
+        return response()->json([
+          'success' => false,
+          'message' => 'Data anggota tidak ditemukan',
+        ], 404);
+      }
+
+      // Validate input
+      $request->validate([
+        'loan_type_id' => ['required', 'exists:loan_types,id'],
+        'amount' => ['required', 'numeric', 'min:1'],
+        'term_months' => ['required', 'integer', 'min:1', 'max:60'],
+      ], [
+        'loan_type_id.required' => 'Jenis pinjaman wajib dipilih',
+        'loan_type_id.exists' => 'Jenis pinjaman tidak ditemukan',
+        'amount.required' => 'Jumlah pinjaman wajib diisi',
+        'amount.numeric' => 'Jumlah pinjaman harus berupa angka',
+        'amount.min' => 'Jumlah pinjaman minimal 1',
+        'term_months.required' => 'Jangka waktu pinjaman wajib diisi',
+        'term_months.integer' => 'Jangka waktu pinjaman harus berupa angka bulat',
+        'term_months.min' => 'Jangka waktu pinjaman minimal 1 bulan',
+        'term_months.max' => 'Jangka waktu pinjaman maksimal 60 bulan',
+      ]);
+
+      // Get loan type
+      $loanType = LoanType::where('cooperative_id', $member->cooperative_id)
+        ->where('is_active', true)
+        ->find($request->loan_type_id);
+
+      if (!$loanType) {
+        return response()->json([
+          'success' => false,
+          'message' => 'Jenis pinjaman tidak ditemukan atau tidak aktif',
+        ], 404);
+      }
+
+      // Validate amount range
+      if ($request->amount < $loanType->min_amount || $request->amount > $loanType->max_amount) {
+        return response()->json([
+          'success' => false,
+          'message' => "Jumlah pinjaman harus antara Rp " . number_format($loanType->min_amount, 0, ',', '.') . " - Rp " . number_format($loanType->max_amount, 0, ',', '.'),
+        ], 400);
+      }
+
+      $amount = (float) $request->amount;
+      $termMonths = (int) $request->term_months;
+      $interestRate = $loanType->interest_rate; // Stored as percentage in database (e.g., 2.0000 for 2%)
+      $adminFee = (float) $loanType->admin_fee;
+
+      // Calculate loan details (using same logic as generateSchedules in Loan model)
+      // Principal per month (rounded up) - same as generateSchedules
+      $principalPerMonth = ceil($amount / $termMonths);
+      $remainingPrincipal = $amount - ($principalPerMonth * $termMonths);
+
+      // Interest per month (flat rate) - same as generateSchedules
+      $interestPerMonth = ($amount * $interestRate) / 100;
+
+      // Monthly payment (using ceil for principal to match schedule calculation)
+      $monthlyPayment = $principalPerMonth + $interestPerMonth;
+
+      // Total calculations
+      $totalInterest = $interestPerMonth * $termMonths;
+      $totalPayment = ($principalPerMonth * $termMonths) + $remainingPrincipal + $totalInterest;
+
+      // Amount received after admin fee deduction
+      $amountReceived = $amount - $adminFee;
+
+      // For display purposes, calculate average monthly principal (without ceil)
+      $averageMonthlyPrincipal = $amount / $termMonths;
+
+      $disbursementDate = now();
+
+      $schedules = [];
+      for ($i = 1; $i <= $termMonths; $i++) {
+        $dueDate = $disbursementDate->copy()->addMonths($i);
+
+        $currentPrincipal = $principalPerMonth;
+        if ($i === $termMonths) {
+          $currentPrincipal += $remainingPrincipal;
+        }
+
+        $totalAmount = $currentPrincipal + $interestPerMonth;
+
+        $schedules[] = [
+          'installment_number' => $i,
+          'due_date' => $dueDate->format('Y-m-d'),
+          'principal_amount' => round($currentPrincipal, 2),
+          'interest_amount' => round($interestPerMonth, 2),
+          'total_amount' => round($totalAmount, 2),
+        ];
+      }
+
+      return response()->json([
+        'success' => true,
+        'message' => 'Estimasi pinjaman berhasil dihitung',
+        'data' => [
+          'loan_type' => [
+            'id' => $loanType->id,
+            'name' => $loanType->name,
+            'code' => $loanType->code,
+            'interest_rate' => round($interestRate, 4),
+            'admin_fee' => $adminFee,
+          ],
+          'loan_details' => [
+            'amount' => round($amount, 2),
+            'term_months' => $termMonths,
+            'interest_rate' => round($interestRate, 4),
+            'admin_fee' => $adminFee,
+            'amount_received' => round($amountReceived, 2), // Amount after admin fee
+            'monthly_principal' => round($principalPerMonth, 2), // Using ceil to match schedule
+            'monthly_interest' => round($interestPerMonth, 2),
+            'monthly_payment' => round($monthlyPayment, 2),
+            'total_interest' => round($totalInterest, 2),
+            'total_payment' => round($totalPayment, 2),
+          ],
+          'schedules' => $schedules,
+        ],
+      ], 200);
+    } catch (\Illuminate\Validation\ValidationException $e) {
+      return response()->json([
+        'success' => false,
+        'message' => 'Data tidak valid',
+        'errors' => $e->errors(),
+      ], 422);
+    } catch (\Exception $e) {
+      return response()->json([
+        'success' => false,
+        'message' => 'Gagal menghitung estimasi pinjaman',
+        'error' => $e->getMessage(),
+      ], 500);
+    }
+  }
+
+  /**
    * Generate unique loan number
    *
    * @param int $cooperativeId

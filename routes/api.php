@@ -150,6 +150,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         Route::prefix('loans')->group(function () {
             Route::controller(LoanController::class)->group(function () {
                 Route::get('/', 'index');
+                Route::get('/estimate', 'estimate');
                 Route::get('/{id}', 'show');
                 Route::put('/{id}/cancel', 'cancel');
 

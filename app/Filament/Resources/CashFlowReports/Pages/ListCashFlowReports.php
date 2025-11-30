@@ -4,6 +4,7 @@ namespace App\Filament\Resources\CashFlowReports\Pages;
 
 use App\Exports\CashFlowExport;
 use App\Filament\Resources\CashFlowReports\CashFlowReportResource;
+use App\Filament\Resources\CashFlowReports\Widgets\CashFlowStatsOverview;
 use App\Models\ChartOfAccount;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryDetail;
@@ -37,7 +38,10 @@ class ListCashFlowReports extends ListRecords
                             ->native(false)
                             ->displayFormat('d/m/Y')
                             ->required()
-                            ->live(),
+                            ->live()
+                            ->afterStateUpdated(function () {
+                                $this->dispatch('$refresh');
+                            }),
                         DatePicker::make('end_date')
                             ->label('Tanggal Akhir')
                             ->default(Carbon::now())
@@ -46,7 +50,10 @@ class ListCashFlowReports extends ListRecords
                             ->native(false)
                             ->displayFormat('d/m/Y')
                             ->required()
-                            ->live(),
+                            ->live()
+                            ->afterStateUpdated(function () {
+                                $this->dispatch('$refresh');
+                            }),
                     ])
                     ->columns(2),
             ]);
@@ -61,11 +68,17 @@ class ListCashFlowReports extends ListRecords
         $startDate = $tableFilters['date_range']['start_date'] ?? Carbon::now()->startOfMonth()->format('Y-m-d');
         $endDate = $tableFilters['date_range']['end_date'] ?? Carbon::now()->format('Y-m-d');
 
-        // Get Kas account (111) - COA is now global, no cooperative_id filter needed
-        $kasAccount = \App\Models\ChartOfAccount::where('code', '111')
+        // Get Kas (1101) and Bank (1102) accounts - COA is now global, no cooperative_id filter needed
+        // Hanya transaksi yang berpasangan dengan Kas atau Bank yang masuk laporan arus kas
+        $cashAccount = \App\Models\ChartOfAccount::where('code', '1101')
+            ->where('is_active', true)
             ->first();
 
-        if (!$kasAccount) {
+        $bankAccount = \App\Models\ChartOfAccount::where('code', '1102')
+            ->where('is_active', true)
+            ->first();
+
+        if (!$cashAccount && !$bankAccount) {
             // Return empty query with same structure as main query
             $emptySubQuery = DB::table('journal_entry_details')
                 ->select([
@@ -88,7 +101,16 @@ class ListCashFlowReports extends ListRecords
             return $model->newQuery()->fromSub($emptySubQuery, 'cash_flow_data');
         }
 
-        // Query: Focus on Kas (111) details, then join to non-Kas details to get category
+        // Collect cash equivalent account IDs (Kas dan Bank)
+        $cashEquivalentIds = [];
+        if ($cashAccount) {
+            $cashEquivalentIds[] = $cashAccount->id;
+        }
+        if ($bankAccount) {
+            $cashEquivalentIds[] = $bankAccount->id;
+        }
+
+        // Query: Focus on Kas/Bank details, then join to non-Kas/Bank details to get category
         // Use subquery to avoid GROUP BY issues with strict mode
         $subQuery = DB::table('journal_entry_details')
             ->select([
@@ -101,12 +123,12 @@ class ListCashFlowReports extends ListRecords
                 DB::raw('(journal_entry_details.debit_amount - journal_entry_details.credit_amount) as cash_amount'),
             ])
             ->join('journal_entries', 'journal_entry_details.journal_entry_id', '=', 'journal_entries.id')
-            ->join('journal_entry_details as other_detail', function ($join) use ($kasAccount) {
+            ->join('journal_entry_details as other_detail', function ($join) use ($cashEquivalentIds) {
                 $join->on('journal_entry_details.journal_entry_id', '=', 'other_detail.journal_entry_id')
-                    ->where('other_detail.chart_of_account_id', '!=', $kasAccount->id);
+                    ->whereNotIn('other_detail.chart_of_account_id', $cashEquivalentIds);
             })
             ->join('chart_of_accounts as other_detail_coa', 'other_detail.chart_of_account_id', '=', 'other_detail_coa.id')
-            ->where('journal_entry_details.chart_of_account_id', $kasAccount->id)
+            ->whereIn('journal_entry_details.chart_of_account_id', $cashEquivalentIds)
             ->where('journal_entries.cooperative_id', $cooperativeId)
             ->where('journal_entries.status', 'posted')
             ->whereBetween('journal_entries.journal_date', [$startDate, $endDate])
@@ -131,13 +153,19 @@ class ListCashFlowReports extends ListRecords
         return $model->newQuery()->fromSub($subQuery, 'cash_flow_data');
     }
 
+    protected function getHeaderWidgets(): array
+    {
+        return [
+            CashFlowStatsOverview::class,
+        ];
+    }
+
     protected function getHeaderActions(): array
     {
         return [
             \Filament\Actions\Action::make('export_excel')
                 ->label('Export Excel')
-                ->icon('heroicon-o-table-cells')
-                ->color('success')
+                ->icon('heroicon-o-document-arrow-up')
                 ->action('exportToExcel'),
         ];
     }

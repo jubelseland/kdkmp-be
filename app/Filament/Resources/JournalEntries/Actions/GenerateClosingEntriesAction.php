@@ -42,21 +42,60 @@ class GenerateClosingEntriesAction
             throw new \Exception("Cooperative ID tidak ditemukan. Pastikan Anda sudah login.");
           }
 
+          $startDate = \Carbon\Carbon::parse($data['start_date'])->format('Y-m-d');
+          $endDate = \Carbon\Carbon::parse($data['end_date'])->format('Y-m-d');
+
+          // Cek apakah jurnal penutup sudah ada untuk periode ini
+          $existingEntries = \App\Models\JournalEntry::where('cooperative_id', $cooperativeId)
+            ->where('journal_type', 'closing')
+            ->whereBetween('journal_date', [$startDate, $endDate])
+            ->count();
+
+          if ($existingEntries > 0) {
+            Notification::make()
+              ->title('Jurnal Penutup Sudah Ada')
+              ->body("Jurnal penutup untuk periode {$startDate} s/d {$endDate} sudah ada ({$existingEntries} jurnal). Silakan hapus jurnal penutup yang lama terlebih dahulu jika ingin membuat ulang.")
+              ->warning()
+              ->duration(10000)
+              ->send();
+            return;
+          }
+
+          // Cek dulu apakah ada transaksi posted dalam periode ini
+          $postedJournalCount = \App\Models\JournalEntry::where('cooperative_id', $cooperativeId)
+            ->where('status', 'posted')
+            ->whereBetween('journal_date', [$startDate, $endDate])
+            ->count();
+
+          if ($postedJournalCount === 0) {
+            Notification::make()
+              ->title('Tidak Ada Transaksi')
+              ->body("Tidak ada jurnal yang sudah di-post untuk periode {$startDate} s/d {$endDate}. Pastikan ada transaksi jurnal dengan status 'posted' dalam periode ini.")
+              ->warning()
+              ->duration(10000)
+              ->send();
+            return;
+          }
+
           $service = new JournalEntryService();
           $result = $service->generateClosingEntries(
             $cooperativeId,
-            $data['start_date'],
-            $data['end_date']
+            $startDate,
+            $endDate
           );
 
           $journalCount = count($result['journals']);
           $shuAmount = $result['shu_amount'];
+          $totalRevenue = $result['total_revenue'] ?? 0;
+          $totalCogs = $result['total_cogs'] ?? 0;
+          $totalExpense = $result['total_expense'] ?? 0;
 
           if ($journalCount === 0) {
             Notification::make()
               ->title('Tidak Ada Jurnal Penutup')
-              ->body('Tidak ada transaksi untuk periode yang dipilih.')
+              ->body("Tidak ada jurnal penutup yang dibuat.\n\nTotal Pendapatan: Rp " . number_format($totalRevenue, 0, ',', '.') . "\nTotal HPP: Rp " . number_format($totalCogs, 0, ',', '.') . "\nTotal Beban: Rp " . number_format($totalExpense, 0, ',', '.') . "\n\nKemungkinan: Tidak ada akun Pendapatan/HPP/Beban dengan saldo dalam periode ini.")
               ->warning()
+              ->duration(15000)
               ->send();
             return;
           }
@@ -65,16 +104,16 @@ class GenerateClosingEntriesAction
 
           Notification::make()
             ->title('Jurnal Penutup Berhasil Dibuat')
-            ->body("Berhasil membuat {$journalCount} jurnal penutup: {$journalNumbers}. SHU: Rp " . number_format($shuAmount, 0, ',', '.') . ". Status: DRAFT (silakan review dan posting).")
+            ->body("Berhasil membuat {$journalCount} jurnal penutup: {$journalNumbers}\n\nSHU: Rp " . number_format($shuAmount, 0, ',', '.') . "\nTotal Pendapatan: Rp " . number_format($totalRevenue, 0, ',', '.') . "\nTotal HPP: Rp " . number_format($totalCogs, 0, ',', '.') . "\nTotal Beban: Rp " . number_format($totalExpense, 0, ',', '.') . "\n\nStatus: DRAFT (silakan review dan posting).")
             ->success()
-            ->duration(10000)
+            ->duration(15000)
             ->send();
-
         } catch (\Exception $e) {
           Notification::make()
             ->title('Gagal Generate Jurnal Penutup')
             ->body($e->getMessage())
             ->danger()
+            ->duration(10000)
             ->send();
         }
       })
@@ -83,4 +122,3 @@ class GenerateClosingEntriesAction
       ->modalCancelActionLabel('Batal');
   }
 }
-

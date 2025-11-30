@@ -36,7 +36,7 @@ class CashFlowReportResource extends Resource
                 TextColumn::make('category')
                     ->label('Kategori')
                     ->badge()
-                    ->color(fn (string $state): string => match ($state) {
+                    ->color(fn(string $state): string => match ($state) {
                         'Operasional' => 'success',
                         'Investasi' => 'warning',
                         'Pendanaan' => 'info',
@@ -50,7 +50,7 @@ class CashFlowReportResource extends Resource
                     ->label('Jumlah')
                     ->money('IDR')
                     ->alignEnd()
-                    ->color(fn ($state): string => $state < 0 ? 'danger' : 'success')
+                    ->color(fn($state): string => $state < 0 ? 'danger' : 'success')
                     ->summarize([
                         Sum::make()
                             ->money('IDR')

@@ -31,11 +31,6 @@ class PaymentMethodResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Metode Pembayaran';
 
-    public static function getNavigationBadge(): ?string
-    {
-        return static::getModel()::count();
-    }
-
     public static function form(Schema $schema): Schema
     {
         return PaymentMethodForm::configure($schema);

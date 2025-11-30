@@ -156,6 +156,22 @@ class PaymentMethodForm
                             ->label('Perlu Bukti Pembayaran')
                             ->required()
                             ->default(false),
+
+                        Select::make('allowed_transaction_types')
+                            ->label('Jenis Transaksi yang Diizinkan')
+                            ->placeholder('Pilih jenis transaksi yang dapat menggunakan metode pembayaran ini')
+                            ->multiple()
+                            ->searchable()
+                            ->options([
+                                'simpanan' => 'Simpanan',
+                                'pinjaman' => 'Pinjaman',
+                                'pos' => 'POS',
+                                'marketplace' => 'Marketplace',
+                                'tabungan_haji' => 'Tabungan Haji',
+                                'tabungan_umrah' => 'Tabungan Umrah',
+                                'tabungan_kurban' => 'Tabungan Kurban',
+                            ])
+                            ->helperText('Pilih satu atau lebih jenis transaksi yang dapat menggunakan metode pembayaran ini. Kosongkan jika dapat digunakan untuk semua jenis transaksi.'),
                     ])
             ])->columns(1);
     }

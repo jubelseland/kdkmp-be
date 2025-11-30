@@ -31,3 +31,10 @@ Schedule::command('depreciation:process --mode=today')
     ->dailyAt('02:00')
     ->description('Proses penyusutan aset tetap berdasarkan tanggal hari ini (otomatis pada tanggal perolehan)')
     ->withoutOverlapping();
+
+// Schedule command untuk generate jurnal penutup otomatis pada 31 Desember setiap tahun
+// Jurnal penutup akan dibuat untuk tahun yang sedang berjalan (misal: pada 31 Des 2025, akan membuat jurnal penutup untuk tahun 2025)
+Schedule::command('journal:generate-closing-entries')
+    ->yearlyOn(12, 31, '23:59')
+    ->description('Generate jurnal penutup otomatis untuk tutup buku akhir tahun (31 Desember)')
+    ->withoutOverlapping();

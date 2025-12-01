@@ -82,6 +82,23 @@ class DeliverySettingForm
                                     ->columnSpan(1),
                             ])
                             ->columns(2),
+
+                        Section::make('Pembagian Profit Sharing')
+                            ->description('Atur pembagian ongkir antara koperasi dan kurir')
+                            ->schema([
+                                TextInput::make('courier_share_percentage')
+                                    ->label('Persentase untuk Kurir')
+                                    ->suffix('%')
+                                    ->numeric()
+                                    ->default(100.00)
+                                    ->required()
+                                    ->minValue(0)
+                                    ->maxValue(100)
+                                    ->step(1)
+                                    ->helperText('Persentase ongkir yang akan diterima kurir (0-100). Sisanya untuk koperasi. Contoh: 80 berarti kurir 80%, koperasi 20%')
+                                    ->columnSpan(1),
+                            ])
+                            ->columns(1),
                     ])
             ])->columns(1);
     }

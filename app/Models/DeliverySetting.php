@@ -14,6 +14,7 @@ class DeliverySetting extends Model
         'minimum_fee',
         'weight_threshold_kg',
         'additional_fee',
+        'courier_share_percentage',
         'is_active',
     ];
 
@@ -23,6 +24,7 @@ class DeliverySetting extends Model
         'minimum_fee' => 'decimal:2',
         'weight_threshold_kg' => 'decimal:2',
         'additional_fee' => 'decimal:2',
+        'courier_share_percentage' => 'decimal:2',
         'is_active' => 'boolean',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',

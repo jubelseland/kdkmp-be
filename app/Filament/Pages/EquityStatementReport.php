@@ -11,10 +11,11 @@ use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Section;
 use Filament\Forms\Components\DatePicker;
 use UnitEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 
 class EquityStatementReport extends Page
 {
-    use HasFiltersForm;
+    use HasFiltersForm, HasPageShield;
 
     protected string $view = 'filament.pages.equity-statement-report';
 

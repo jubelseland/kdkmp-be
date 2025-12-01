@@ -15,10 +15,11 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Facades\Filament;
 use UnitEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 
 class BalanceSheetReport extends Page
 {
-  use HasFiltersForm;
+  use HasFiltersForm, HasPageShield;
 
   protected string $view = 'filament.pages.balance-sheet-report';
 

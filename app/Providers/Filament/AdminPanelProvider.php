@@ -128,7 +128,7 @@ class AdminPanelProvider extends PanelProvider
                 FilamentShieldPlugin::make()
                     ->scopeToTenant(false)
                     ->navigationGroup('Manajemen Pengguna'),
-                FilamentLogViewer::make(),
+                // FilamentLogViewer::make(),
             ])
             ->userMenuItems([
                 'logout' => fn(Action $action) => $action

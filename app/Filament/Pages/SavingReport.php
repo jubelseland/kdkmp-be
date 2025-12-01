@@ -17,10 +17,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Number;
 use Filament\Support\Icons\Heroicon;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 
 class SavingReport extends Page implements HasTable, HasActions
 {
-  use InteractsWithTable, InteractsWithActions;
+  use InteractsWithTable, InteractsWithActions, HasPageShield;
 
   protected string $view = 'filament.pages.saving-report';
 

@@ -13,6 +13,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
 use UnitEnum;
 
 class CashFlowReportResource extends Resource
@@ -113,5 +114,27 @@ class CashFlowReportResource extends Resource
     public static function canCreate(): bool
     {
         return false;
+    }
+
+    public static function canViewAny(): bool
+    {
+        /** @var \App\Models\User|null $user */
+        $user = Auth::user();
+
+        if (!$user) {
+            return false;
+        }
+
+        // Super admin selalu bisa akses
+        if (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin()) {
+            return true;
+        }
+
+        // Cek custom permission untuk CashFlowReport
+        // Shield menyimpan custom permission sebagai snake_case di database
+        // Cek beberapa kemungkinan format untuk kompatibilitas
+        return $user->can('view_any:_cash_flow_report')
+            || $user->can('ViewAny:CashFlowReport')
+            || $user->hasPermissionTo('view_any:_cash_flow_report');
     }
 }

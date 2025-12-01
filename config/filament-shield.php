@@ -21,7 +21,7 @@ return [
             'pages' => true,
             'widgets' => true,
             'resources' => true,
-            'custom_permissions' => false,
+            'custom_permissions' => true,
         ],
     ],
 
@@ -183,6 +183,8 @@ return [
         ],
         'exclude' => [
             \App\Filament\Resources\CashFlowReports\CashFlowReportResource::class,
+            \App\Filament\Resources\GeneralLedgerReports\GeneralLedgerReportResource::class,
+            \App\Filament\Resources\TrialBalanceReports\TrialBalanceReportResource::class,
         ],
     ],
 
@@ -236,7 +238,11 @@ return [
     |
     */
 
-    'custom_permissions' => [],
+    'custom_permissions' => [
+        'ViewAny:CashFlowReport' => 'Lihat Laporan Arus Kas',
+        'ViewAny:GeneralLedgerReport' => 'Lihat Buku Besar',
+        'ViewAny:TrialBalanceReport' => 'Lihat Neraca Saldo',
+    ],
 
     /*
     |--------------------------------------------------------------------------

@@ -7,6 +7,7 @@ use App\Filament\Resources\TrialBalanceReports\Tables\TrialBalanceReportsTable;
 use App\Models\ChartOfAccount;
 use BackedEnum;
 use Filament\Resources\Resource;
+use Illuminate\Support\Facades\Auth;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use UnitEnum;
@@ -42,5 +43,25 @@ class TrialBalanceReportResource extends Resource
     public static function canCreate(): bool
     {
         return false;
+    }
+
+    public static function canViewAny(): bool
+    {
+        /** @var \App\Models\User|null $user */
+        $user = Auth::user();
+
+        if (!$user) {
+            return false;
+        }
+
+        // Super admin selalu bisa akses
+        if (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin()) {
+            return true;
+        }
+
+        // Cek custom permission untuk TrialBalanceReport (snake_case di database)
+        return $user->can('view_any:_trial_balance_report')
+            || $user->can('ViewAny:TrialBalanceReport')
+            || $user->hasPermissionTo('view_any:_trial_balance_report');
     }
 }

@@ -13,12 +13,31 @@ use Filament\Tables\Columns\SelectColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
 
 class CooperativesTable
 {
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(function (Builder $query) {
+                /** @var \App\Models\User|null $user */
+                $user = Auth::user();
+
+                if (!$user) {
+                    return;
+                }
+
+                // Superadmin (cooperative_id = null) atau user dengan role super_admin bisa melihat semua koperasi
+                $isSuperAdmin = (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin())
+                    || (method_exists($user, 'hasRole') && $user->hasRole('super_admin'));
+
+                // Admin koperasi hanya bisa melihat koperasinya sendiri
+                if (!$isSuperAdmin && $user->cooperative_id) {
+                    $query->where('id', $user->cooperative_id);
+                }
+            })
             ->columns([
                 ImageColumn::make('logo')
                     ->label('Logo')

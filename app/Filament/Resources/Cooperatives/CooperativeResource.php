@@ -37,16 +37,6 @@ class CooperativeResource extends Resource
 
     protected static string | UnitEnum | null $navigationGroup = 'Manajemen Koperasi';
 
-    public static function getNavigationBadge(): ?string
-    {
-        return static::getModel()::count();
-    }
-
-    public static function getNavigationBadgeTooltip(): ?string
-    {
-        return 'Jumlah total koperasi yang terdaftar';
-    }
-
     public static function form(Schema $schema): Schema
     {
         return CooperativeForm::configure($schema);

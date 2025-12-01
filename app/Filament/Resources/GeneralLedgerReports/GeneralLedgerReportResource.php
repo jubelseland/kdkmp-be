@@ -9,6 +9,7 @@ use Carbon\Carbon;
 use Filament\Forms\Components\DatePicker;
 use Filament\Resources\Resource;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Auth;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
@@ -206,5 +207,25 @@ class GeneralLedgerReportResource extends Resource
     public static function canCreate(): bool
     {
         return false;
+    }
+
+    public static function canViewAny(): bool
+    {
+        /** @var \App\Models\User|null $user */
+        $user = Auth::user();
+
+        if (!$user) {
+            return false;
+        }
+
+        // Super admin selalu bisa akses
+        if (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin()) {
+            return true;
+        }
+
+        // Cek custom permission untuk GeneralLedgerReport (snake_case di database)
+        return $user->can('view_any:_general_ledger_report')
+            || $user->can('ViewAny:GeneralLedgerReport')
+            || $user->hasPermissionTo('view_any:_general_ledger_report');
     }
 }

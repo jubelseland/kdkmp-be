@@ -278,7 +278,7 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
 
             <!-- Roles -->
             <div class="space-y-3 relative" x-data="{ open: false }">
-                <flux:label>Peran Pengguna</flux:label>
+                <flux:label>Jabatan</flux:label>
 
                 <button
                     type="button"
@@ -286,7 +286,7 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
                     class="flex w-full items-center justify-between rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-left text-sm text-zinc-800 transition hover:border-red-400 focus-visible:outline-none"
                     x-bind:class="open ? 'border-red-400 ring-2 ring-red-100 shadow-sm' : 'shadow-xs'">
                     <span class="truncate">
-                        {{ $roleOptions[$role_id] ?? 'Pilih peran...' }}
+                        {{ $roleOptions[$role_id] ?? 'Pilih jabatan...' }}
                     </span>
                     <flux:icon.chevron-up-down class="size-4 shrink-0 text-zinc-400" />
                 </button>
@@ -300,7 +300,7 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
                     <div class="border-b border-red-50/80 bg-red-50/40 p-3">
                         <flux:input
                             wire:model.live.debounce.200ms="roleSearch"
-                            placeholder="Cari peran..."
+                            placeholder="Cari jabatan..."
                             icon="magnifying-glass"
                             class="bg-white/90" />
                     </div>
@@ -323,7 +323,7 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
                         </button>
                         @empty
                         <p class="px-4 py-3 text-sm text-zinc-500">
-                            Tidak ada peran yang cocok.
+                            Tidak ada jabatan yang cocok.
                         </p>
                         @endforelse
                     </div>

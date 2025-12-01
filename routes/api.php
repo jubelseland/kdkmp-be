@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\Member\MemberBankAccountController;
 use App\Http\Controllers\Api\Member\MemberResignationController;
 use App\Http\Controllers\Api\Member\NotificationController;
 use App\Http\Controllers\Api\Member\PaymentMethodController;
+use App\Http\Controllers\Api\Member\ShuController;
 use App\Http\Controllers\Api\Order\CartController;
 use App\Http\Controllers\Api\Order\OrderController;
 use App\Http\Controllers\Api\ProgramTabungan\ProgramPackageController;
@@ -153,6 +154,13 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
                 Route::post('/', 'store');
                 Route::put('/{id}/cancel', 'cancel');
             });
+        });
+
+        // SHU (Sisa Hasil Usaha)
+        Route::prefix('member/shu')->controller(ShuController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::get('/summary', 'summary');
+            Route::get('/{id}', 'show');
         });
 
         // Loans

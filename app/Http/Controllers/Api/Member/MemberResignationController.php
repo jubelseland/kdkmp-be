@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Member;
 use App\Http\Controllers\Controller;
 use App\Models\MemberResignation;
 use App\Services\MemberResignationService;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
@@ -256,7 +257,8 @@ class MemberResignationController extends Controller
                 throw new \Exception('Gagal membuat pengajuan pengunduran diri');
             }
 
-            // TODO: Send notification to admin
+            // Send notification to admins about new resignation request
+            NotificationService::notifyAdminsMemberResignationRequested($member, $resignation);
 
             return response()->json([
                 'success' => true,

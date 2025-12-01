@@ -3,6 +3,7 @@
 namespace App\Observers;
 
 use App\Models\Courier;
+use App\Models\DeliverySetting;
 use App\Models\Order;
 use App\Services\AutoJournalService;
 use App\Services\CashLedgerService;
@@ -69,6 +70,7 @@ class OrderObserver
 
                 // Auto-transfer delivery fee to courier wallet when order is completed
                 // Only for delivery orders that have a courier assigned
+                // Now with profit sharing support
                 if ($order->delivery_type === 'delivery' && $order->courier_id && $order->delivery_fee > 0) {
                     $courier = Courier::find($order->courier_id);
                     if ($courier) {
@@ -78,23 +80,33 @@ class OrderObserver
                         if ($wallet->hasCreditForReference('order', $order->id)) {
                             Log::warning("OrderObserver: Delivery fee for order #{$order->id} already credited to courier #{$courier->id}. Skipping duplicate credit.");
                         } else {
+                            // Get delivery setting untuk profit sharing
+                            $deliverySetting = DeliverySetting::where('cooperative_id', $order->cooperative_id)
+                                ->where('is_active', true)
+                                ->first();
 
-                            // Credit with transaction logging
-                            try {
-                                $transaction = $wallet->credit(
-                                    (float) $order->delivery_fee,
-                                    'order',
-                                    $order->id,
-                                    "Ongkir pesanan #{$order->order_number}"
-                                );
+                            // Calculate courier share based on percentage
+                            $courierSharePercentage = $deliverySetting ? (float) $deliverySetting->courier_share_percentage : 100.00;
+                            $courierShare = ($order->delivery_fee * $courierSharePercentage) / 100;
 
-                                if ($transaction) {
-                                    Log::info("OrderObserver: Delivery fee Rp " . number_format($order->delivery_fee, 0, ',', '.') . " credited to courier #{$courier->id} wallet for order #{$order->id} (Transaction ID: {$transaction->id})");
-                                } else {
-                                    Log::error("OrderObserver: Failed to create transaction record for delivery fee credit. Order #{$order->id}, Courier #{$courier->id}");
+                            // Credit courier share to wallet (only if > 0)
+                            if ($courierShare > 0) {
+                                try {
+                                    $transaction = $wallet->credit(
+                                        $courierShare,
+                                        'order',
+                                        $order->id,
+                                        "Ongkir pesanan #{$order->order_number} ({$courierSharePercentage}%)"
+                                    );
+
+                                    if ($transaction) {
+                                        Log::info("OrderObserver: Courier share Rp " . number_format($courierShare, 0, ',', '.') . " ({$courierSharePercentage}% dari Rp " . number_format($order->delivery_fee, 0, ',', '.') . ") credited to courier #{$courier->id} wallet for order #{$order->id} (Transaction ID: {$transaction->id})");
+                                    } else {
+                                        Log::error("OrderObserver: Failed to create transaction record for delivery fee credit. Order #{$order->id}, Courier #{$courier->id}");
+                                    }
+                                } catch (\Exception $e) {
+                                    Log::error("OrderObserver: Error crediting delivery fee to courier wallet. Order #{$order->id}, Courier #{$courier->id}. Error: " . $e->getMessage());
                                 }
-                            } catch (\Exception $e) {
-                                Log::error("OrderObserver: Error crediting delivery fee to courier wallet. Order #{$order->id}, Courier #{$courier->id}. Error: " . $e->getMessage());
                             }
                         }
                     }

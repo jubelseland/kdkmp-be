@@ -10,6 +10,7 @@ use App\Models\SavingType;
 use App\Models\PaymentMethod;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use App\Services\NotificationService;
 
 class MemberResignationService
 {
@@ -113,7 +114,8 @@ class MemberResignationService
         Log::info("Created withdrawal transaction for resignation: {$referenceNumber} - Amount: {$transaction->amount}");
       }
 
-      // TODO: Send notification to member
+      // Send notification to member about resignation approval
+      NotificationService::notifyMemberResignationApproved($member, $resignation);
     });
   }
 
@@ -134,7 +136,9 @@ class MemberResignationService
       'approval_notes' => $notes,
     ]);
 
-    // TODO: Send notification to member
+    // Send notification to member about resignation rejection
+    $member = $resignation->member;
+    NotificationService::notifyMemberResignationRejected($member, $resignation);
   }
 
   /**

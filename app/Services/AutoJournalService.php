@@ -2,15 +2,18 @@
 
 namespace App\Services;
 
-use App\Models\JournalEntry;
-use App\Models\JournalEntryDetail;
 use App\Models\ChartOfAccount;
+use App\Models\CourierWithdrawal;
+use App\Models\DeliverySetting;
 use App\Models\FixedAsset;
 use App\Models\Inventory;
+use App\Models\JournalEntry;
+use App\Models\JournalEntryDetail;
 use App\Models\Loan;
 use App\Models\LoanPayment;
 use App\Models\Order;
 use App\Models\PosTransaction;
+use App\Models\ProgramTransaction;
 use App\Models\SavingTransaction;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -1190,12 +1193,33 @@ class AutoJournalService
       $hppAccount = ChartOfAccount::where('code', $accountCodes['hpp'])->first();
       $persediaanAccount = ChartOfAccount::where('code', $accountCodes['persediaan'])->first();
 
-      // Get Pendapatan Jasa Kurir account (4111) for delivery fee
+      // Get Pendapatan Jasa Kurir account (4111) for cooperative share
       $jasaKurirAccount = ChartOfAccount::where('code', '4111')->first();
+
+      // Get Hutang Kurir account (2116) for courier share liability
+      // Note: This account should be created manually if not exists
+      $hutangKurirAccount = ChartOfAccount::where(function ($query) {
+        $query->where('code', '2116')
+          ->where(function ($q) {
+            $q->where('name', 'like', '%Kurir%')
+              ->orWhere('name', 'like', '%kurir%')
+              ->orWhere('name', 'like', '%Courier%');
+          });
+      })->orWhere('code', '2116')->first();
 
       // Calculate subtotal and delivery fee
       $deliveryFee = (float) ($order->delivery_fee ?? 0);
       $subtotal = $order->total_amount - $deliveryFee - ($order->admin_fee ?? 0) + ($order->discount ?? 0);
+
+      // Get delivery setting untuk profit sharing
+      $deliverySetting = DeliverySetting::where('cooperative_id', $order->cooperative_id)
+        ->where('is_active', true)
+        ->first();
+
+      // Calculate profit sharing
+      $courierSharePercentage = $deliverySetting ? (float) $deliverySetting->courier_share_percentage : 100.00;
+      $courierShare = ($deliveryFee * $courierSharePercentage) / 100;
+      $cooperativeShare = $deliveryFee - $courierShare;
 
       if (!$kasAccount || !$penjualanAccount || !$hppAccount || !$persediaanAccount) {
         Log::error("AutoJournalService: One or more accounts not found for order #{$order->id}. Store type: {$storeType}, Payment method: {$paymentMethodType}");
@@ -1204,6 +1228,10 @@ class AutoJournalService
 
       if ($deliveryFee > 0 && !$jasaKurirAccount) {
         Log::warning("AutoJournalService: Pendapatan Jasa Kurir account (4111) not found, delivery fee will be included in penjualan");
+      }
+
+      if ($courierShare > 0 && !$hutangKurirAccount) {
+        Log::warning("AutoJournalService: Hutang Kurir account (2116) not found, courier share will not be journaled. Please create account with code 2116 and name containing 'Kurir'");
       }
 
       // Calculate total cost (HPP) from order details
@@ -1218,10 +1246,10 @@ class AutoJournalService
         return $total;
       });
 
-      Log::info("AutoJournalService: Found accounts for order #{$order->id}. Total amount: {$order->total_amount}, Subtotal: {$subtotal}, Delivery fee: {$deliveryFee}, Total cost: {$totalCost}");
+      Log::info("AutoJournalService: Found accounts for order #{$order->id}. Total amount: {$order->total_amount}, Subtotal: {$subtotal}, Delivery fee: {$deliveryFee}, Courier share: {$courierShare} ({$courierSharePercentage}%), Cooperative share: {$cooperativeShare}, Total cost: {$totalCost}");
 
       // Create journal entry
-      return DB::transaction(function () use ($order, $kasAccount, $penjualanAccount, $hppAccount, $persediaanAccount, $jasaKurirAccount, $totalCost, $subtotal, $deliveryFee) {
+      return DB::transaction(function () use ($order, $kasAccount, $penjualanAccount, $hppAccount, $persediaanAccount, $jasaKurirAccount, $hutangKurirAccount, $totalCost, $subtotal, $deliveryFee, $courierShare, $cooperativeShare, $courierSharePercentage) {
         $amount = number_format($order->total_amount, 0, ',', '.');
 
         $journalEntry = JournalEntry::create([
@@ -1237,8 +1265,8 @@ class AutoJournalService
 
         $orderIndex = 0;
 
-        // Jurnal: Debit Kas/Bank (total_amount), Credit Penjualan (subtotal) + Credit Jasa Kurir (delivery_fee)
-        // Debit: Bank/Kas = total_amount
+        // Jurnal: Debit Kas/Bank (total_amount), Credit Penjualan (subtotal) + Credit Pendapatan Jasa Kurir (cooperative_share)
+        // Debit: Bank/Kas = total_amount (penerimaan penuh dari customer)
         JournalEntryDetail::create([
           'journal_entry_id' => $journalEntry->id,
           'chart_of_account_id' => $kasAccount->id,
@@ -1262,20 +1290,42 @@ class AutoJournalService
           'order' => $orderIndex++,
         ]);
 
-        // Credit: Pendapatan Jasa Kurir = delivery_fee (hanya jika ada delivery_fee dan akun tersedia)
-        if ($deliveryFee > 0 && $jasaKurirAccount) {
-          JournalEntryDetail::create([
-            'journal_entry_id' => $journalEntry->id,
-            'chart_of_account_id' => $jasaKurirAccount->id,
-            'debit_amount' => 0,
-            'credit_amount' => $deliveryFee,
-            'description' => "Pendapatan Jasa Kurir/Distribusi",
-            'order' => $orderIndex++,
-          ]);
+        // Credit: Pendapatan Jasa Kurir = cooperative_share (bagian koperasi dari delivery_fee)
+        // Debit: Beban Jasa Kurir = courier_share (bagian kurir yang masuk ke wallet, dianggap sudah keluar)
+        if ($deliveryFee > 0) {
+          // Bagian koperasi masuk ke Pendapatan Jasa Kurir (4111)
+          if ($cooperativeShare > 0 && $jasaKurirAccount) {
+            JournalEntryDetail::create([
+              'journal_entry_id' => $journalEntry->id,
+              'chart_of_account_id' => $jasaKurirAccount->id,
+              'debit_amount' => 0,
+              'credit_amount' => $cooperativeShare,
+              'description' => "Pendapatan Jasa Kurir/Distribusi (Bagian Koperasi)",
+              'order' => $orderIndex++,
+            ]);
 
-          Log::info("AutoJournalService: Delivery fee Rp " . number_format($deliveryFee, 0, ',', '.') . " credited to Pendapatan Jasa Kurir (4111)");
-        } else if ($deliveryFee > 0 && !$jasaKurirAccount) {
-          Log::warning("AutoJournalService: Pendapatan Jasa Kurir account (4111) not found, delivery fee included in penjualan");
+            Log::info("AutoJournalService: Cooperative share Rp " . number_format($cooperativeShare, 0, ',', '.') . " credited to Pendapatan Jasa Kurir (4111)");
+          } else if ($cooperativeShare > 0 && !$jasaKurirAccount) {
+            Log::warning("AutoJournalService: Pendapatan Jasa Kurir account (4111) not found, cooperative share included in penjualan");
+          }
+
+          // Bagian kurir masuk ke Hutang Kurir (2116) - belum dibayar, masih di wallet
+          // Tidak ada beban di sini, beban baru terjadi saat withdrawal
+          if ($courierShare > 0 && $hutangKurirAccount) {
+            // Credit: Hutang Kurir (hutang yang belum dibayar, masih di wallet)
+            JournalEntryDetail::create([
+              'journal_entry_id' => $journalEntry->id,
+              'chart_of_account_id' => $hutangKurirAccount->id,
+              'debit_amount' => 0,
+              'credit_amount' => $courierShare,
+              'description' => "Hutang Kurir - Bagian Kurir ({$courierSharePercentage}%)",
+              'order' => $orderIndex++,
+            ]);
+
+            Log::info("AutoJournalService: Courier share Rp " . number_format($courierShare, 0, ',', '.') . " ({$courierSharePercentage}%) - Credit Hutang Kurir (2116)");
+          } else if ($courierShare > 0 && !$hutangKurirAccount && $courierSharePercentage < 100) {
+            Log::warning("AutoJournalService: Hutang Kurir account (2116) not found, courier share will not be journaled");
+          }
         }
 
         // Jurnal HPP: Debit HPP, Credit Persediaan (hanya jika ada cost)
@@ -1486,6 +1536,240 @@ class AutoJournalService
       });
     } catch (\Exception $e) {
       Log::error("AutoJournalService: Error creating journal entry for fixed asset #{$fixedAsset->id}: " . $e->getMessage());
+      return null;
+    }
+  }
+
+  /**
+   * Create journal entry from courier withdrawal when disbursed
+   * 
+   * @param CourierWithdrawal $withdrawal
+   * @return JournalEntry|null
+   */
+  public static function createFromCourierWithdrawal(CourierWithdrawal $withdrawal): ?JournalEntry
+  {
+    try {
+      Log::info("AutoJournalService: Starting journal creation for courier withdrawal #{$withdrawal->id}");
+
+      // Check if journal already exists for this withdrawal
+      $existingJournal = JournalEntry::where('reference_type', CourierWithdrawal::class)
+        ->where('reference_id', $withdrawal->id)
+        ->first();
+
+      if ($existingJournal) {
+        Log::info("AutoJournalService: Journal entry already exists for courier withdrawal #{$withdrawal->id}: {$existingJournal->journal_number}");
+        return $existingJournal;
+      }
+
+      // Load relationships
+      $withdrawal->load(['courier', 'courierBank']);
+      Log::info("AutoJournalService: Loaded relationships for courier withdrawal #{$withdrawal->id}");
+
+      // Account codes for courier withdrawal disbursement
+      // Debit: Hutang Kurir (2116) - mengurangi hutang
+      // Credit: Bank (1102) - transfer bank ke rekening kurir
+      // Catatan: Beban tidak dicatat saat withdrawal karena beban sudah diakui saat order (accrual basis)
+      // atau bisa dicatat sebagai expense saat order jika menggunakan accrual basis penuh
+
+      $hutangKurirAccountCode = '2116'; // Hutang Kurir
+      $bankAccountCode = '1102'; // Bank (karena withdrawal biasanya transfer bank)
+
+      $hutangKurirAccount = ChartOfAccount::where('code', $hutangKurirAccountCode)->first();
+      $bankAccount = ChartOfAccount::where('code', $bankAccountCode)->first();
+
+      if (!$hutangKurirAccount) {
+        Log::error("AutoJournalService: Hutang Kurir account (2116) not found for withdrawal #{$withdrawal->id}");
+        return null;
+      }
+
+      if (!$bankAccount) {
+        Log::error("AutoJournalService: Bank account (1102) not found for withdrawal #{$withdrawal->id}");
+        return null;
+      }
+
+      $amount = (float) $withdrawal->amount;
+
+      Log::info("AutoJournalService: Found accounts for withdrawal #{$withdrawal->id}. Amount: {$amount}");
+
+      // Create journal entry
+      return DB::transaction(function () use ($withdrawal, $hutangKurirAccount, $bankAccount, $amount) {
+        $courierName = $withdrawal->courier->name ?? 'Kurir';
+        $amountFormatted = number_format($amount, 0, ',', '.');
+
+        $journalEntry = JournalEntry::create([
+          'cooperative_id' => $withdrawal->cooperative_id,
+          'journal_date' => $withdrawal->disbursement_date ?? now()->toDateString(),
+          'description' => "Pencairan Penarikan Kurir - {$courierName} - Rp {$amountFormatted}",
+          'journal_type' => 'auto',
+          'reference_type' => CourierWithdrawal::class,
+          'reference_id' => $withdrawal->id,
+          'status' => 'draft',
+          'notes' => "Jurnal otomatis dari pencairan penarikan kurir #{$withdrawal->withdrawal_number}",
+        ]);
+
+        $orderIndex = 0;
+
+        // Debit: Hutang Kurir (mengurangi hutang)
+        JournalEntryDetail::create([
+          'journal_entry_id' => $journalEntry->id,
+          'chart_of_account_id' => $hutangKurirAccount->id,
+          'debit_amount' => $amount,
+          'credit_amount' => 0,
+          'description' => "Pembayaran Hutang Kurir - {$withdrawal->withdrawal_number}",
+          'order' => $orderIndex++,
+        ]);
+
+        // Credit: Bank (transfer ke rekening kurir)
+        JournalEntryDetail::create([
+          'journal_entry_id' => $journalEntry->id,
+          'chart_of_account_id' => $bankAccount->id,
+          'debit_amount' => 0,
+          'credit_amount' => $amount,
+          'description' => "Transfer ke Kurir - {$withdrawal->withdrawal_number}" . ($withdrawal->bank_reference_number ? " (Ref: {$withdrawal->bank_reference_number})" : ''),
+          'order' => $orderIndex++,
+        ]);
+
+        Log::info("AutoJournalService: Created journal entry #{$journalEntry->journal_number} for courier withdrawal #{$withdrawal->id}.");
+
+        return $journalEntry;
+      });
+    } catch (\Exception $e) {
+      Log::error("AutoJournalService: Error creating journal entry for courier withdrawal #{$withdrawal->id}: " . $e->getMessage());
+      return null;
+    }
+  }
+
+  /**
+   * Create journal entry from Program Transaction (Program Tabungan)
+   *
+   * Debit  : Kas/Bank (1101/1102) - setoran / pencairan tunai
+   * Credit : 2201 - Simpanan Berjangka Anggota (kewajiban program tabungan)
+   *
+   * - transaction_type = 'deposit'    -> Debit Kas/Bank, Credit 2201
+   * - transaction_type = 'withdrawal' -> Debit 2201, Credit Kas/Bank
+   */
+  public static function createFromProgramTransaction(ProgramTransaction $transaction): ?JournalEntry
+  {
+    try {
+      Log::info("AutoJournalService: Starting journal creation for program transaction #{$transaction->id}");
+
+      // Check if journal already exists for this transaction
+      $existingJournal = JournalEntry::where('reference_type', ProgramTransaction::class)
+        ->where('reference_id', $transaction->id)
+        ->first();
+
+      if ($existingJournal) {
+        Log::info("AutoJournalService: Journal entry already exists for program transaction #{$transaction->id}: {$existingJournal->journal_number}");
+        return $existingJournal;
+      }
+
+      // Hanya buat jurnal untuk transaksi yang sudah dikonfirmasi
+      if (!$transaction->isConfirmed()) {
+        Log::info("AutoJournalService: Program transaction #{$transaction->id} is not confirmed. Skipping journal creation.");
+        return null;
+      }
+
+      // Load relationships
+      $transaction->load(['paymentMethod', 'programAccount.member']);
+
+      $transactionType = strtolower((string) $transaction->transaction_type); // deposit / withdrawal
+      $amount = (float) $transaction->amount;
+
+      if ($amount <= 0) {
+        Log::warning("AutoJournalService: Program transaction #{$transaction->id} has non-positive amount ({$amount}). Skipping journal creation.");
+        return null;
+      }
+
+      // Tentukan akun kas/bank dari payment method type
+      $paymentMethodType = strtolower($transaction->paymentMethod?->type ?? 'cash');
+      $cashAccountCode = self::getDebitAccountCode($paymentMethodType); // 1101 / 1102
+
+      // Akun kewajiban program tabungan: 2201 - Simpanan Berjangka Anggota
+      $programLiabilityCode = '2201';
+
+      $cashAccount = ChartOfAccount::where('code', $cashAccountCode)->first();
+      $liabilityAccount = ChartOfAccount::where('code', $programLiabilityCode)->first();
+
+      if (!$cashAccount || !$liabilityAccount) {
+        Log::error("AutoJournalService: One or more accounts not found for program transaction #{$transaction->id}. Cash: {$cashAccountCode}, Liability: {$programLiabilityCode}");
+        return null;
+      }
+
+      Log::info("AutoJournalService: Found accounts for program transaction #{$transaction->id}. Cash: {$cashAccount->code}, Liability: {$liabilityAccount->code}, Type: {$transactionType}, Amount: {$amount}");
+
+      return DB::transaction(function () use ($transaction, $transactionType, $amount, $cashAccount, $liabilityAccount) {
+        $memberName = $transaction->programAccount?->member?->full_name ?? 'Anggota';
+        $amountFormatted = number_format($amount, 0, ',', '.');
+
+        $description = match ($transactionType) {
+          'deposit' => "Setoran Program Tabungan - {$memberName} - Rp {$amountFormatted}",
+          'withdrawal' => "Pencairan Program Tabungan - {$memberName} - Rp {$amountFormatted}",
+          default => "Transaksi Program Tabungan - {$memberName} - Rp {$amountFormatted}",
+        };
+
+        $journalEntry = JournalEntry::create([
+          'cooperative_id' => $transaction->cooperative_id,
+          'journal_date' => $transaction->transaction_date ?? now()->toDateString(),
+          'description' => $description,
+          'journal_type' => 'auto',
+          'reference_type' => ProgramTransaction::class,
+          'reference_id' => $transaction->id,
+          'status' => 'draft',
+          'notes' => "Jurnal otomatis dari transaksi program tabungan #{$transaction->reference_number}",
+        ]);
+
+        $order = 0;
+
+        if ($transactionType === 'deposit') {
+          // Debit: Kas/Bank
+          JournalEntryDetail::create([
+            'journal_entry_id' => $journalEntry->id,
+            'chart_of_account_id' => $cashAccount->id,
+            'debit_amount' => $amount,
+            'credit_amount' => 0,
+            'description' => 'Setoran Program Tabungan',
+            'order' => $order++,
+          ]);
+
+          // Credit: 2201 - Simpanan Berjangka Anggota
+          JournalEntryDetail::create([
+            'journal_entry_id' => $journalEntry->id,
+            'chart_of_account_id' => $liabilityAccount->id,
+            'debit_amount' => 0,
+            'credit_amount' => $amount,
+            'description' => 'Kewajiban Simpanan Berjangka Anggota',
+            'order' => $order++,
+          ]);
+        } elseif ($transactionType === 'withdrawal') {
+          // Debit: 2201 - Simpanan Berjangka Anggota
+          JournalEntryDetail::create([
+            'journal_entry_id' => $journalEntry->id,
+            'chart_of_account_id' => $liabilityAccount->id,
+            'debit_amount' => $amount,
+            'credit_amount' => 0,
+            'description' => 'Pengurangan Simpanan Berjangka Anggota',
+            'order' => $order++,
+          ]);
+
+          // Credit: Kas/Bank
+          JournalEntryDetail::create([
+            'journal_entry_id' => $journalEntry->id,
+            'chart_of_account_id' => $cashAccount->id,
+            'debit_amount' => 0,
+            'credit_amount' => $amount,
+            'description' => 'Pencairan Program Tabungan',
+            'order' => $order++,
+          ]);
+        } else {
+          Log::warning("AutoJournalService: Unsupported transaction_type '{$transactionType}' for program transaction #{$transaction->id}");
+        }
+
+        Log::info("Auto journal created for program transaction #{$transaction->id}: {$journalEntry->journal_number}");
+
+        return $journalEntry;
+      });
+    } catch (\Exception $e) {
+      Log::error("Failed to create auto journal for program transaction #{$transaction->id}: " . $e->getMessage());
       return null;
     }
   }

@@ -14,18 +14,32 @@ use Illuminate\Support\Facades\Log;
 class NotificationService
 {
   /**
+   * Get users who should receive admin-level notifications (permission-based, not role-based)
+   *
+   * Permission: receive_admin_notifications
+   */
+  private static function getAdminNotificationUsers(?int $cooperativeId = null)
+  {
+    $query = User::select('id', 'name', 'email', 'cooperative_id')
+      ->whereHas('permissions', function ($q) {
+        $q->where('name', 'receive_admin_notifications');
+      });
+
+    if ($cooperativeId !== null) {
+      $query->where('cooperative_id', $cooperativeId);
+    }
+
+    return $query->get();
+  }
+
+  /**
    * Send notification to cooperative admins about new transaction
    */
   public static function notifyNewTransaction(SavingTransaction $transaction)
   {
     try {
-      // Get all admin users for this cooperative using role-based approach (optimized)
-      $adminUsers = User::select('id', 'name', 'email', 'cooperative_id')
-        ->where('cooperative_id', $transaction->cooperative_id)
-        ->whereHas('roles', function ($q) {
-          $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
-        })
-        ->get();
+      // Get all admin users for this cooperative using permission-based approach
+      $adminUsers = self::getAdminNotificationUsers($transaction->cooperative_id);
 
       if ($adminUsers->isEmpty()) {
         Log::warning("No admin users found for cooperative {$transaction->cooperative_id}");
@@ -64,13 +78,8 @@ class NotificationService
   public static function notifyObligationPayment(SavingObligation $obligation, SavingTransaction $transaction)
   {
     try {
-      // Get all admin users for this cooperative using role-based approach (optimized)
-      $adminUsers = User::select('id', 'name', 'email', 'cooperative_id')
-        ->where('cooperative_id', $obligation->cooperative_id)
-        ->whereHas('roles', function ($q) {
-          $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
-        })
-        ->get();
+      // Get all admin users for this cooperative using permission-based approach
+      $adminUsers = self::getAdminNotificationUsers($obligation->cooperative_id);
 
       if ($adminUsers->isEmpty()) {
         Log::warning("No admin users found for cooperative {$obligation->cooperative_id}");
@@ -247,13 +256,8 @@ class NotificationService
   public static function notifyAdminsNewMember($member)
   {
     try {
-      // Optimized query with select specific columns
-      $admins = User::select('id', 'name', 'email', 'cooperative_id')
-        ->where('cooperative_id', $member->cooperative_id)
-        ->whereHas('roles', function ($q) {
-          $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
-        })
-        ->get();
+      // Get admin users (permission-based)
+      $admins = self::getAdminNotificationUsers($member->cooperative_id);
 
       if ($admins->isEmpty()) {
         Log::warning("No admin users found for cooperative {$member->cooperative_id}");
@@ -508,17 +512,96 @@ class NotificationService
   }
 
   /**
+   * Send notification to admins when member submits resignation request
+   */
+  public static function notifyAdminsMemberResignationRequested($member, $resignation)
+  {
+    try {
+      // Get all admin users for this cooperative (permission-based)
+      $admins = self::getAdminNotificationUsers($member->cooperative_id);
+
+      if ($admins->isEmpty()) {
+        Log::warning("No admin users found for cooperative {$member->cooperative_id} when sending resignation request notification");
+        return;
+      }
+
+      $memberName = $member->full_name ?? ($member->user->name ?? 'Anggota');
+      $memberNumber = $member->member_number ?? 'N/A';
+      $reason = $resignation->reason ?? '-';
+
+      foreach ($admins as $admin) {
+        Notification::make()
+          ->title('Pengajuan Pengunduran Diri Anggota')
+          ->icon('heroicon-o-user-minus')
+          ->warning()
+          ->body("Anggota {$memberName} ({$memberNumber}) mengajukan pengunduran diri. Alasan: {$reason}")
+          ->sendToDatabase($admin, isEventDispatched: true);
+      }
+
+      Log::info("Member resignation request notification sent to {$admins->count()} admins for member {$member->id}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send member resignation request notification: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Send notification to member when resignation is approved
+   */
+  public static function notifyMemberResignationApproved($member, $resignation)
+  {
+    try {
+      if (!$member->user) {
+        return;
+      }
+
+      $resignDate = optional($resignation->resign_date)->format('d-m-Y') ?? now()->format('d-m-Y');
+
+      Notification::make()
+        ->title('Pengunduran Diri Disetujui')
+        ->icon('heroicon-o-check-circle')
+        ->success()
+        ->body("Pengajuan pengunduran diri Anda telah disetujui. Tanggal efektif pengunduran diri: {$resignDate}.")
+        ->sendToDatabase($member->user, isEventDispatched: true);
+
+      Log::info("Member resignation approval notification sent to member {$member->id}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send member resignation approval notification: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Send notification to member when resignation is rejected
+   */
+  public static function notifyMemberResignationRejected($member, $resignation)
+  {
+    try {
+      if (!$member->user) {
+        return;
+      }
+
+      $reason = $resignation->approval_notes ? " Alasan: {$resignation->approval_notes}" : '';
+
+      Notification::make()
+        ->title('Pengunduran Diri Ditolak')
+        ->icon('heroicon-o-x-circle')
+        ->danger()
+        ->body("Pengajuan pengunduran diri Anda ditolak." . $reason)
+        ->sendToDatabase($member->user, isEventDispatched: true);
+
+      Log::info("Member resignation rejection notification sent to member {$member->id}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send member resignation rejection notification: " . $e->getMessage());
+    }
+  }
+
+  /**
    * Send notification to admins when new withdrawal request is created
    */
   public static function notifyAdminsNewWithdrawal($withdrawal)
   {
     try {
-      // Optimized query with select specific columns
-      $admins = User::select('id', 'name', 'email', 'cooperative_id')
-        ->whereHas('roles', function ($q) {
-          $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
-        })
-        ->get();
+      // Get admin users (permission-based)
+      $admins = self::getAdminNotificationUsers($withdrawal->cooperative_id ?? null);
 
       if ($admins->isEmpty()) {
         return;
@@ -556,13 +639,8 @@ class NotificationService
       $loanType = $loan->loanType;
       $amount = number_format($loan->amount, 0, ',', '.');
 
-      // Get cooperative admins (optimized)
-      $admins = User::select('id', 'name', 'email', 'cooperative_id')
-        ->whereHas('roles', function ($q) {
-          $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
-        })
-        ->where('cooperative_id', $member->cooperative_id)
-        ->get();
+      // Get cooperative admins (permission-based)
+      $admins = self::getAdminNotificationUsers($member->cooperative_id);
 
       foreach ($admins as $admin) {
         Notification::make()
@@ -797,12 +875,8 @@ class NotificationService
       $referenceNumber = $payment->reference_number;
       $installmentNumber = $schedule->installment_number;
 
-      // Get admin users (optimized)
-      $admins = \App\Models\User::select('id', 'name', 'email', 'cooperative_id')
-        ->whereHas('roles', function ($q) {
-          $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
-        })
-        ->get();
+      // Get admin users (permission-based)
+      $admins = self::getAdminNotificationUsers($member->cooperative_id);
 
       foreach ($admins as $admin) {
         Notification::make()

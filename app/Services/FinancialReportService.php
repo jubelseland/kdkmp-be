@@ -165,12 +165,12 @@ class FinancialReportService
         } elseif (str_starts_with($account->code, '4110') || str_starts_with($account->code, '4111')) {
           // Konsinyasi, Jasa Kurir: 4110, 4111
           $revenuesByUnit['Gerai Sembako'][] = $accountData; // Digabung dengan Gerai
-        } elseif ($account->category === 'Pendapatan Non Operasional' || str_starts_with($account->code, '42')) {
-          // Pendapatan Non Operasional: 4201-4205
-          $otherIncome[] = $accountData;
         } else {
           $revenuesByUnit['Lainnya'][] = $accountData;
         }
+      } elseif ($account->category === 'Pendapatan Non Operasional' || str_starts_with($account->code, '42')) {
+        // Pendapatan Non Operasional: 4201-4205 (termasuk 4205 - Pendapatan Lainnya)
+        $otherIncome[] = $accountData;
       } elseif ($account->category === 'Harga Pokok Penjualan' || $account->category === 'HPP') {
         // HPP dikelompokkan per unit sesuai dengan pendapatan
         if (str_starts_with($account->code, '5101')) {
@@ -200,7 +200,8 @@ class FinancialReportService
         // Beban perkoperasian: 5301-5303
         $expensesData[] = $accountData;
       } elseif ($account->category === 'Beban Lain-lain') {
-        // Beban lain-lain: 5401
+        // Beban lain-lain: 5401 tetap dicatat sebagai beban dalam daftar,
+        // tetapi akan dikecualikan dari Total Beban di tampilan (hanya di UI)
         $expensesData[] = $accountData;
       } elseif ($account->category === 'Beban Non Operasional' || str_starts_with($account->code, '7')) {
         // Beban non operasional atau akun dengan kode 7xxx
@@ -209,13 +210,19 @@ class FinancialReportService
     }
 
     // Calculate totals
-    $totalRevenue = collect($revenuesByUnit)->flatten(1)->sum('amount');
+    // Pendapatan usaha (operasional)
+    $totalOperatingRevenue = collect($revenuesByUnit)->flatten(1)->sum('amount');
+    // Pendapatan non operasional / lain-lain
     $totalCOGS = collect($cogsByUnit)->flatten(1)->sum('amount');
     $totalExpenses = collect($expensesData)->sum('amount');
     $totalOtherIncome = collect($otherIncome)->sum('amount');
     $totalOtherExpenses = collect($otherExpenses)->sum('amount');
 
-    $grossProfit = $totalRevenue - $totalCOGS;
+    // Total pendapatan = pendapatan usaha + pendapatan lain-lain (42xx)
+    $totalRevenue = $totalOperatingRevenue + $totalOtherIncome;
+
+    // Laba kotor tetap dihitung dari pendapatan usaha saja (standar umum)
+    $grossProfit = $totalOperatingRevenue - $totalCOGS;
     $operatingIncome = $grossProfit - $totalExpenses;
     $incomeBeforeTax = $operatingIncome + $totalOtherIncome - $totalOtherExpenses;
 

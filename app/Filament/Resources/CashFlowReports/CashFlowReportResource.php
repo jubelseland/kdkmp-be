@@ -36,10 +36,18 @@ class CashFlowReportResource extends Resource
                 TextColumn::make('category')
                     ->label('Kategori')
                     ->badge()
+                    ->formatStateUsing(fn(string $state): string => match ($state) {
+                        'cash_equivalent' => 'Kas / Setara Kas',
+                        'operating' => 'Operasi',
+                        'investing' => 'Investasi',
+                        'financing' => 'Pendanaan',
+                        default => ucwords(str_replace('_', ' ', $state)),
+                    })
                     ->color(fn(string $state): string => match ($state) {
-                        'Operasional' => 'success',
-                        'Investasi' => 'warning',
-                        'Pendanaan' => 'info',
+                        'cash_equivalent' => 'primary',
+                        'operating' => 'info',
+                        'investing' => 'warning',
+                        'financing' => 'success',
                         default => 'gray',
                     }),
                 TextColumn::make('account_name')
@@ -48,12 +56,12 @@ class CashFlowReportResource extends Resource
                     ->wrap(),
                 TextColumn::make('cash_amount')
                     ->label('Jumlah')
-                    ->money('IDR')
+                    ->money('IDR', decimalPlaces: 0)
                     ->alignEnd()
                     ->color(fn($state): string => $state < 0 ? 'danger' : 'success')
                     ->summarize([
                         Sum::make()
-                            ->money('IDR')
+                            ->money('IDR', decimalPlaces: 0)
                             ->label('Total'),
                     ]),
             ])

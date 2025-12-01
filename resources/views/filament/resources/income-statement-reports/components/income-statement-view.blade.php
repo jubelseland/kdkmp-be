@@ -75,26 +75,31 @@ count($incomeStatement['expenses']) > 0;
 <!-- Income Statement View -->
 <div class="space-y-6">
   <!-- Summary Cards -->
+  @php
+  // Total beban untuk tampilan: exclude 5401 (Beban Lainnya) karena sudah dihitung di blok Pendapatan/Beban Lain-lain
+  $displayTotalExpenses = collect($incomeStatement['expenses'] ?? [])
+  ->reject(fn($expense) => ($expense['code'] ?? null) === '5401')
+  ->sum('amount');
+  @endphp
+
   <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
     <x-filament::section>
       <x-slot name="heading">Total Pendapatan</x-slot>
-      <x-slot name="description">Pendapatan Kotor (Sebelum HPP)</x-slot>
-      <div class="text-2xl font-bold text-primary-600">
+      <div class="text-2xl font-bold text-info-600">
         Rp {{ number_format($incomeStatement['total_revenue'], 0, ',', '.') }}
       </div>
     </x-filament::section>
 
     <x-filament::section>
       <x-slot name="heading">Total HPP</x-slot>
-      <x-slot name="description">Harga Pokok Penjualan</x-slot>
-      <div class="text-2xl font-bold text-warning-600">
+      <div class="text-2xl font-bold text-danger-600">
         Rp {{ number_format($incomeStatement['total_cogs'], 0, ',', '.') }}
       </div>
     </x-filament::section>
 
     <x-filament::section>
       <x-slot name="heading">Total Beban</x-slot>
-      <x-slot name="description">Beban Operasional</x-slot>
+      {{-- Widget menampilkan total beban dari service (semua beban termasuk 5401) --}}
       <div class="text-2xl font-bold text-danger-600">
         Rp {{ number_format($incomeStatement['total_expenses'], 0, ',', '.') }}
       </div>
@@ -102,7 +107,6 @@ count($incomeStatement['expenses']) > 0;
 
     <x-filament::section>
       <x-slot name="heading">SHU Sebelum Pajak</x-slot>
-      <x-slot name="description">Laba Bersih Sebelum Pajak</x-slot>
       <div class="text-2xl font-bold {{ $incomeStatement['income_before_tax'] >= 0 ? 'text-success-600' : 'text-danger-600' }}">
         Rp {{ number_format($incomeStatement['income_before_tax'], 0, ',', '.') }}
       </div>
@@ -110,7 +114,6 @@ count($incomeStatement['expenses']) > 0;
 
     <x-filament::section>
       <x-slot name="heading">SHU Setelah Pajak</x-slot>
-      <x-slot name="description">Laba Bersih Setelah Pajak</x-slot>
       <div class="text-2xl font-bold {{ $incomeStatement['net_income'] >= 0 ? 'text-success-600' : 'text-danger-600' }}">
         Rp {{ number_format($incomeStatement['net_income'], 0, ',', '.') }}
       </div>
@@ -202,6 +205,8 @@ count($incomeStatement['expenses']) > 0;
           </tr>
 
           @foreach($incomeStatement['expenses'] as $expense)
+          {{-- Jangan tampilkan 5401 di blok BEBAN, karena sudah ditampilkan di blok Pendapatan/Beban Lain-lain --}}
+          @if(($expense['code'] ?? null) !== '5401')
           <tr>
             <td class="px-6 py-2 text-sm text-gray-900 dark:text-gray-100">{{ $expense['code'] }}</td>
             <td class="px-4 py-2 text-sm text-gray-700 dark:text-gray-300">{{ $expense['name'] }}</td>
@@ -209,41 +214,69 @@ count($incomeStatement['expenses']) > 0;
               Rp {{ number_format($expense['amount'], 0, ',', '.') }}
             </td>
           </tr>
+          @endif
           @endforeach
 
-          <!-- Total Beban -->
+          <!-- Total Beban (exclude 5401) -->
           <tr class="bg-danger-100 dark:bg-danger-900/30">
             <td colspan="2" class="px-4 py-2 font-bold text-danger-700 dark:text-danger-400">Total Beban</td>
             <td class="px-4 py-2 text-right font-bold text-danger-700 dark:text-danger-400">
-              Rp {{ number_format($incomeStatement['total_expenses'], 0, ',', '.') }}
+              Rp {{ number_format($displayTotalExpenses, 0, ',', '.') }}
             </td>
           </tr>
 
-          <!-- PENDAPATAN/BEBAN LAIN-LAIN -->
-          @if(count($incomeStatement['other_income']) > 0 || count($incomeStatement['other_expenses']) > 0)
+          <!-- PENDAPATAN/BEBAN LAIN-LAIN (hanya 4205 & 5401) -->
+          @php
+          $otherIncome4205 = collect($incomeStatement['other_income'] ?? [])->firstWhere('code', '4205');
+          $pendapatanLainLain = $otherIncome4205['amount'] ?? 0;
+
+          $bebanLainLain = 0;
+          $bebanLainLainName = 'Beban Lainnya';
+          foreach ($incomeStatement['expenses'] ?? [] as $expense) {
+          if (($expense['code'] ?? null) === '5401') {
+          $bebanLainLain = $expense['amount'] ?? 0;
+          $bebanLainLainName = $expense['name'] ?? 'Beban Lainnya';
+          break;
+          }
+          }
+
+          $netPendapatanBebanLainLain = $pendapatanLainLain - $bebanLainLain;
+          @endphp
+
+          @if($pendapatanLainLain > 0 || $bebanLainLain > 0)
           <tr class="bg-warning-50 dark:bg-warning-900/20">
             <td colspan="3" class="px-4 py-2 font-bold text-warning-700 dark:text-warning-400">PENDAPATAN/BEBAN LAIN-LAIN</td>
           </tr>
 
-          @foreach($incomeStatement['other_income'] as $other)
+          @if($pendapatanLainLain > 0)
           <tr>
-            <td class="px-6 py-2 text-sm text-gray-900 dark:text-gray-100">{{ $other['code'] }}</td>
-            <td class="px-4 py-2 text-sm text-gray-700 dark:text-gray-300">{{ $other['name'] }}</td>
+            <td class="px-6 py-2 text-sm text-gray-900 dark:text-gray-100">4205</td>
+            <td class="px-4 py-2 text-sm text-gray-700 dark:text-gray-300">{{ $otherIncome4205['name'] ?? 'Pendapatan Lainnya' }}</td>
             <td class="px-4 py-2 text-sm text-right text-success-600 dark:text-success-400 font-medium">
-              Rp {{ number_format($other['amount'], 0, ',', '.') }}
+              Rp {{ number_format($pendapatanLainLain, 0, ',', '.') }}
             </td>
           </tr>
-          @endforeach
+          @endif
 
-          @foreach($incomeStatement['other_expenses'] as $other)
+          @if($bebanLainLain > 0)
           <tr>
-            <td class="px-6 py-2 text-sm text-gray-900 dark:text-gray-100">{{ $other['code'] }}</td>
-            <td class="px-4 py-2 text-sm text-gray-700 dark:text-gray-300">{{ $other['name'] }}</td>
+            <td class="px-6 py-2 text-sm text-gray-900 dark:text-gray-100">5401</td>
+            <td class="px-4 py-2 text-sm text-gray-700 dark:text-gray-300">{{ $bebanLainLainName }}</td>
             <td class="px-4 py-2 text-sm text-right text-danger-600 dark:text-danger-400 font-medium">
-              Rp {{ number_format($other['amount'], 0, ',', '.') }}
+              Rp {{ number_format($bebanLainLain, 0, ',', '.') }}
             </td>
           </tr>
-          @endforeach
+          @endif
+
+          <!-- Total Pendapatan/Beban Lain-lain (4205 - 5401) -->
+          <tr class="bg-warning-100 dark:bg-warning-900/30">
+            <td colspan="2" class="px-4 py-2 font-bold text-warning-700 dark:text-warning-400">
+              Total Pendapatan/Beban Lain-lain
+            </td>
+            <td class="px-4 py-2 text-sm text-right font-bold {{ $netPendapatanBebanLainLain >= 0 ? 'text-success-600' : 'text-danger-600' }}">
+              Rp {{ number_format($netPendapatanBebanLainLain, 0, ',', '.') }}
+            </td>
+          </tr>
           @endif
 
           <!-- SUMMARY -->

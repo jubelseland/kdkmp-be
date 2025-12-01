@@ -8,6 +8,7 @@ use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Number;
+use Illuminate\Support\Facades\Log;
 
 class CashFlowStatsOverview extends StatsOverviewWidget
 {
@@ -42,33 +43,36 @@ class CashFlowStatsOverview extends StatsOverviewWidget
             ];
         }
 
-        // Ambil filter dari parent page menggunakan InteractsWithPageFilters
-        // Coba akses dari pageFilters terlebih dahulu
-        $startDateValue = $this->pageFilters['date_range']['start_date'] ?? $this->pageFilters['start_date'] ?? null;
-        $endDateValue = $this->pageFilters['date_range']['end_date'] ?? $this->pageFilters['end_date'] ?? null;
+        // Ambil filter dari parent page - gunakan cara yang sama seperti getTableQuery()
+        $startDateValue = null;
+        $endDateValue = null;
 
-        // Jika tidak ada di pageFilters, coba akses dari parent page
-        if ((!$startDateValue || !$endDateValue) && method_exists($this, 'getPage')) {
+        if (method_exists($this, 'getPage')) {
             $parentPage = $this->getPage();
-            if ($parentPage && property_exists($parentPage, 'tableFilters')) {
-                $tableFilters = $parentPage->tableFilters ?? [];
 
-                // Try to get from table filter (date_range) first
-                if (!$startDateValue) {
-                    $startDateValue = $tableFilters['date_range']['start_date'] ?? null;
-                }
-                if (!$endDateValue) {
-                    $endDateValue = $tableFilters['date_range']['end_date'] ?? null;
-                }
-
-                // If still not found, try from filtersForm
-                if (!$startDateValue) {
-                    $startDateValue = $tableFilters['start_date'] ?? null;
-                }
-                if (!$endDateValue) {
-                    $endDateValue = $tableFilters['end_date'] ?? null;
-                }
+            if ($parentPage && property_exists($parentPage, 'filters')) {
+                // HasFiltersForm menyimpan filter di property 'filters'
+                $filters = $parentPage->filters ?? [];
+                $startDateValue = $filters['start_date'] ?? null;
+                $endDateValue = $filters['end_date'] ?? null;
             }
+        }
+
+        // Fallback: coba dari pageFilters (untuk kompatibilitas)
+        if (!$startDateValue) {
+            $startDateValue = $this->pageFilters['start_date'] ?? null;
+        }
+        if (!$endDateValue) {
+            $endDateValue = $this->pageFilters['end_date'] ?? null;
+        }
+
+        // Jika masih tidak ada, gunakan default value yang sama seperti di ListCashFlowReports
+        // (start of month untuk start_date, today untuk end_date)
+        if (!$startDateValue) {
+            $startDateValue = Carbon::now()->startOfMonth();
+        }
+        if (!$endDateValue) {
+            $endDateValue = Carbon::now();
         }
 
         // Parse start date - handle string, Carbon, or array

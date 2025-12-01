@@ -24,13 +24,13 @@ class EquityStatementReport extends Page
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedPresentationChartLine;
 
-    protected static ?string $navigationLabel = 'Laporan Perubahan Ekuitas (Custom)';
+    protected static ?string $navigationLabel = 'Laporan Perubahan Ekuitas';
 
     protected static string | UnitEnum | null $navigationGroup = 'Laporan Keuangan';
 
     protected static ?int $navigationSort = 6;
 
-    protected ?string $heading = 'Laporan Perubahan Ekuitas (Custom)';
+    protected ?string $heading = 'Laporan Perubahan Ekuitas';
 
     public function mount(): void
     {

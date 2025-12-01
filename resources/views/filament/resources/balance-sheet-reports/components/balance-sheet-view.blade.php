@@ -77,7 +77,6 @@ count($balanceSheetData['equity']['equity_accounts']) > 0;
   <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
     <x-filament::section>
       <x-slot name="heading">Total Aset</x-slot>
-      <x-slot name="description">Aset Lancar + Aset Tetap</x-slot>
       <div class="text-2xl font-bold text-primary-600">
         Rp {{ number_format($balanceSheetData['assets']['total_assets'] ?? 0, 0, ',', '.') }}
       </div>
@@ -85,7 +84,6 @@ count($balanceSheetData['equity']['equity_accounts']) > 0;
 
     <x-filament::section>
       <x-slot name="heading">Total Kewajiban</x-slot>
-      <x-slot name="description">Kewajiban Jangka Pendek + Panjang</x-slot>
       <div class="text-2xl font-bold text-warning-600">
         Rp {{ number_format($balanceSheetData['liabilities']['total_liabilities'] ?? 0, 0, ',', '.') }}
       </div>
@@ -93,7 +91,6 @@ count($balanceSheetData['equity']['equity_accounts']) > 0;
 
     <x-filament::section>
       <x-slot name="heading">Total Ekuitas</x-slot>
-      <x-slot name="description">Simpanan & SHU Ditahan</x-slot>
       <div class="text-2xl font-bold text-success-600">
         Rp {{ number_format($balanceSheetData['equity']['total_equity'] ?? 0, 0, ',', '.') }}
       </div>
@@ -101,7 +98,6 @@ count($balanceSheetData['equity']['equity_accounts']) > 0;
 
     <x-filament::section>
       <x-slot name="heading">Status Keseimbangan</x-slot>
-      <x-slot name="description">ASET vs KEWAJIBAN + EKUITAS</x-slot>
       <div class="text-lg font-bold {{ ($balanceSheetData['is_balanced'] ?? false) ? 'text-success-600' : 'text-danger-600' }}">
         {{ ($balanceSheetData['is_balanced'] ?? false) ? 'SEIMBANG' : 'TIDAK SEIMBANG' }}
       </div>

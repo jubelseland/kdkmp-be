@@ -63,10 +63,10 @@ class ListCashFlowReports extends ListRecords
     {
         $cooperativeId = filament()->getTenant()?->id;
 
-        // Get filter values from table filters
-        $tableFilters = $this->tableFilters;
-        $startDate = $tableFilters['date_range']['start_date'] ?? Carbon::now()->startOfMonth()->format('Y-m-d');
-        $endDate = $tableFilters['date_range']['end_date'] ?? Carbon::now()->format('Y-m-d');
+        // Get filter values from filters (HasFiltersForm menyimpan di property 'filters')
+        $filters = $this->filters ?? [];
+        $startDate = $filters['start_date'] ?? Carbon::now()->startOfMonth()->format('Y-m-d');
+        $endDate = $filters['end_date'] ?? Carbon::now()->format('Y-m-d');
 
         // Get Kas (1101) and Bank (1102) accounts - COA is now global, no cooperative_id filter needed
         // Hanya transaksi yang berpasangan dengan Kas atau Bank yang masuk laporan arus kas
@@ -155,8 +155,9 @@ class ListCashFlowReports extends ListRecords
 
     protected function getHeaderWidgets(): array
     {
+        // Widget sementara di-hide karena masih ada bug
         return [
-            CashFlowStatsOverview::class,
+            // CashFlowStatsOverview::class,
         ];
     }
 
@@ -174,10 +175,10 @@ class ListCashFlowReports extends ListRecords
     {
         $cooperativeId = filament()->getTenant()?->id;
 
-        // Get filter values from table filters
-        $tableFilters = $this->tableFilters;
-        $startDate = $tableFilters['date_range']['start_date'] ?? Carbon::now()->startOfMonth()->format('Y-m-d');
-        $endDate = $tableFilters['date_range']['end_date'] ?? Carbon::now()->format('Y-m-d');
+        // Get filter values from filters (HasFiltersForm menyimpan di property 'filters')
+        $filters = $this->filters ?? [];
+        $startDate = $filters['start_date'] ?? Carbon::now()->startOfMonth()->format('Y-m-d');
+        $endDate = $filters['end_date'] ?? Carbon::now()->format('Y-m-d');
         $fileName = 'Laporan_Arus_Kas_' . Carbon::parse($startDate)->format('Y-m-d') . '_to_' . Carbon::parse($endDate)->format('Y-m-d') . '.xlsx';
 
         return Excel::download(

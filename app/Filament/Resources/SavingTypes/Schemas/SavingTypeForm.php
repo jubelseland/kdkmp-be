@@ -9,6 +9,8 @@ use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\Textarea;
 use Filament\Schemas\Components\Section;
 use Filament\Support\RawJs;
+use Filament\Facades\Filament;
+use Illuminate\Support\Facades\Auth;
 
 class SavingTypeForm
 {
@@ -38,6 +40,29 @@ class SavingTypeForm
                         TextInput::make('code')
                             ->label('Kode Jenis Simpanan')
                             ->readonly()
+                            ->rules([
+                                'required',
+                                // Custom unique rule for code per cooperative
+                                fn($context, $record) => function ($attribute, $value, $fail) use ($context, $record) {
+                                    $cooperativeId = Filament::getTenant()?->id ?? Auth::user()?->cooperative_id;
+
+                                    // Get record ID saat edit
+                                    $recordId = ($context === 'edit' && $record?->id) ? $record->id : null;
+
+                                    $query = \App\Models\SavingType::query()
+                                        ->where('cooperative_id', $cooperativeId)
+                                        ->where('code', $value);
+
+                                    // Exclude current record saat edit
+                                    if ($recordId) {
+                                        $query->where('id', '!=', $recordId);
+                                    }
+
+                                    if ($query->exists()) {
+                                        $fail('Kode Jenis Simpanan sudah digunakan di koperasi ini.');
+                                    }
+                                },
+                            ])
                             ->placeholder('Kode otomatis')
                             ->required()
                             ->maxLength(255),

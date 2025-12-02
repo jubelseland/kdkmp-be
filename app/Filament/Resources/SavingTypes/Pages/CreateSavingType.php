@@ -3,7 +3,9 @@
 namespace App\Filament\Resources\SavingTypes\Pages;
 
 use App\Filament\Resources\SavingTypes\SavingTypeResource;
+use Filament\Facades\Filament;
 use Filament\Resources\Pages\CreateRecord;
+use Illuminate\Support\Facades\Auth;
 
 class CreateSavingType extends CreateRecord
 {
@@ -12,5 +14,13 @@ class CreateSavingType extends CreateRecord
     protected function getRedirectUrl(): string
     {
         return $this->getResource()::getUrl('index');
+    }
+
+    protected function mutateFormDataBeforeCreate(array $data): array
+    {
+        // Set cooperative_id dari Filament tenant atau user
+        $data['cooperative_id'] = Filament::getTenant()?->id ?? Auth::user()?->cooperative_id;
+
+        return $data;
     }
 }

@@ -8,6 +8,8 @@ use Filament\Forms\Components\TextInput;
 use Filament\Support\RawJs;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\KeyValue;
+use Filament\Facades\Filament;
+use Illuminate\Support\Facades\Auth;
 
 class LoanTypeForm
 {
@@ -28,6 +30,29 @@ class LoanTypeForm
                         TextInput::make('code')
                             ->label('Kode Jenis Pinjaman')
                             ->placeholder('Contoh: PJ')
+                            ->rules([
+                                'required',
+                                // Custom unique rule for code per cooperative
+                                fn($context, $record) => function ($attribute, $value, $fail) use ($context, $record) {
+                                    $cooperativeId = Filament::getTenant()?->id ?? Auth::user()?->cooperative_id;
+
+                                    // Get record ID saat edit
+                                    $recordId = ($context === 'edit' && $record?->id) ? $record->id : null;
+
+                                    $query = \App\Models\LoanType::query()
+                                        ->where('cooperative_id', $cooperativeId)
+                                        ->where('code', $value);
+
+                                    // Exclude current record saat edit
+                                    if ($recordId) {
+                                        $query->where('id', '!=', $recordId);
+                                    }
+
+                                    if ($query->exists()) {
+                                        $fail('Kode Jenis Pinjaman sudah digunakan di koperasi ini.');
+                                    }
+                                },
+                            ])
                             ->required()
                             ->maxLength(255),
                     ])->columnSpanFull(),

@@ -23,9 +23,9 @@
     <!-- Header -->
     <div class="flex items-center justify-between">
       <a href="{{ route('home') }}" class="-m-1.5 p-1.5 flex items-center gap-2">
-        <img src="{{ asset('assets/landing-page/navbar-logo.svg') }}"
+        <img src="{{ asset('assets/landing-page/logo.svg') }}"
           alt="Koperasi Desa Merah Putih"
-          class="h-10 w-auto">
+          class="h-16 w-auto">
       </a>
       <button type="button"
         class="-m-2.5 rounded-md p-2.5 text-gray-700 dark:text-gray-300"

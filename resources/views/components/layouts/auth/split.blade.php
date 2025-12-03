@@ -18,12 +18,16 @@
                 <div class="absolute bottom-0 right-0 w-96 h-96 bg-white opacity-20 rounded-full translate-x-1/3 translate-y-1/3"></div>
             </div>
 
-            <!-- Logo/Brand -->
-            <a href="{{ route('home') }}" class="relative z-20 flex items-center text-lg font-medium" wire:navigate>
-                <span class="flex h-10 w-10 items-center justify-center rounded-md">
-                    <x-app-logo-icon class="me-2 h-7 fill-current text-white" />
+            <!-- Home Icon + Text (back to landing) -->
+            <a href="{{ route('home') }}" class="relative z-20 inline-flex items-center gap-x-2 rounded-full bg-white/10 hover:bg-white/20 px-3 py-2 transition-colors"
+                aria-label="Kembali ke beranda">
+                <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75V19.5A1.5 1.5 0 006 21h3.75v-4.5A1.5 1.5 0 0111.25 15h1.5A1.5 1.5 0 0114.25 16.5V21H18a1.5 1.5 0 001.5-1.5V9.75" />
+                </svg>
+                <span class="text-sm font-semibold text-white tracking-tight">
+                    Beranda
                 </span>
-                {{ config('app.name', 'Laravel') }}
             </a>
 
             <!-- Badge Portal Admin (Top Right) -->

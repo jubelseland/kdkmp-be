@@ -118,14 +118,14 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
         class="mx-auto w-full max-w-4xl space-y-6">
         <x-auth-header
             title="Pilih Jenis Registrasi"
-            description="Sesuaikan tipe pendaftaran dengan peran Anda di ekosistem KDKMP SUPER APP." />
+            description="Sesuaikan tipe pendaftaran dengan peran Anda di Aplikasi KDKMP Kab. Tangerang." />
 
         <div class="mt-6 flex flex-col gap-3">
             <button
                 type="button"
                 x-on:click="registrationChoice = 'admin'"
                 class="rounded-2xl border border-red-200 bg-white px-4 py-4 text-left shadow-sm transition hover:border-red-400 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600">
-                <p class="text-sm font-semibold text-red-600">Admin / Pengurus</p>
+                <p class="text-sm font-semibold text-red-600">Admin / Pengurus & Pengawas</p>
                 <p class="mt-1 text-xs text-zinc-500">Mengelola operasional dan laporan koperasi.</p>
             </button>
 

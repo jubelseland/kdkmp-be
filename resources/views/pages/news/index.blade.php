@@ -92,17 +92,29 @@
 
     <!-- Category Filter Section -->
     <div class="mb-8" x-data="{ 
-        selectedCategory: 'all',
+        selectedCategory: '{{ request('category', 'all') }}',
         categories: [
           { id: 'all', name: 'Semua Kategori', icon: 'grid' },
+          { id: 'Informasi', name: 'Informasi', icon: 'lightbulb' },
           { id: 'Tips Koperasi', name: 'Tips Koperasi', icon: 'lightbulb' },
           { id: 'Keuangan', name: 'Keuangan', icon: 'currency' },
-          { id: 'Komunitas', name: 'Komunitas', icon: 'users' },
+          { id: 'Simpan Pinjam', name: 'Simpan Pinjam', icon: 'currency' },
+          { id: 'Bisnis', name: 'Bisnis', icon: 'briefcase' },
           { id: 'Teknologi', name: 'Teknologi', icon: 'cpu' },
           { id: 'Edukasi', name: 'Edukasi', icon: 'book' },
-          { id: 'Bisnis', name: 'Bisnis', icon: 'briefcase' }
+          { id: 'Komunitas', name: 'Komunitas', icon: 'users' },
+          { id: 'Regulasi & Kebijakan', name: 'Regulasi & Kebijakan', icon: 'document' },
+          { id: 'Lainnya', name: 'Lainnya', icon: 'dots' },
         ]
-      }">
+      }" x-init="$watch('selectedCategory', value => {
+        const url = new URL(window.location.href);
+        if (value === 'all') {
+          url.searchParams.delete('category');
+        } else {
+          url.searchParams.set('category', value);
+        }
+        window.location.href = url.toString();
+      })">
       <!-- Section Header -->
       <div class="flex items-center gap-x-3 mb-4">
         <div class="flex items-center gap-x-2 px-3 py-1.5 bg-red-50 dark:bg-red-900/20 rounded-lg border-l-4 border-red-600">
@@ -133,6 +145,12 @@
               </svg>
             </template>
 
+            <template x-if="category.icon === 'info'">
+              <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 9.75h1.5m-1.5 3h1.5m-7.5 3h12a2.25 2.25 0 002.25-2.25v-9A2.25 2.25 0 0017.25 3h-12A2.25 2.25 0 003 5.25v9A2.25 2.25 0 005.25 16.5z" />
+              </svg>
+            </template>
+
             <template x-if="category.icon === 'lightbulb'">
               <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 18v-5.25m0 0a6.01 6.01 0 001.5-.189m-1.5.189a6.01 6.01 0 01-1.5-.189m3.75 7.478a12.06 12.06 0 01-4.5 0m3.75 2.383a14.406 14.406 0 01-3 0M14.25 18v-.192c0-.983.658-1.823 1.508-2.316a7.5 7.5 0 10-7.517 0c.85.493 1.509 1.333 1.509 2.316V18" />
@@ -142,6 +160,13 @@
             <template x-if="category.icon === 'currency'">
               <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </template>
+
+            <template x-if="category.icon === 'wallet'">
+              <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 7.5h16.5A1.75 1.75 0 0122 9.25v5.5A1.75 1.75 0 0120.25 16.5H3.75A1.75 1.75 0 012 14.75v-5.5A1.75 1.75 0 013.75 7.5z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17 10.75h1.25a1 1 0 011 1v1.5a1 1 0 01-1 1H17a1.5 1.5 0 010-3z" />
               </svg>
             </template>
 
@@ -169,6 +194,18 @@
               </svg>
             </template>
 
+            <template x-if="category.icon === 'document'">
+              <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h3m1.5-12H8.25A2.25 2.25 0 006 6.25v11.5A2.25 2.25 0 008.25 20h7.5A2.25 2.25 0 0018 17.75V10.5L13.5 4z" />
+              </svg>
+            </template>
+
+            <template x-if="category.icon === 'dots'">
+              <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h.01M12 12h.01M19 12h.01" />
+              </svg>
+            </template>
+
             <span x-text="category.name"></span>
           </button>
         </template>
@@ -176,6 +213,7 @@
     </div>
 
     <!-- Articles Grid -->
+    @if($articles->count() > 0)
     <div class="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3 mb-12">
       @foreach($articles as $article)
       <article class="group flex flex-col overflow-hidden rounded-2xl bg-white dark:bg-gray-800 shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
@@ -251,6 +289,35 @@
       </article>
       @endforeach
     </div>
+    @else
+    <!-- Empty State when no articles in selected category -->
+    <div class="mb-16">
+      <div class="max-w-xl mx-auto text-center bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 px-8 py-12">
+        <div class="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-gray-50 dark:bg-gray-900/70">
+          <svg class="h-8 w-8 text-gray-400 dark:text-gray-500" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5h7.5A2.25 2.25 0 0118 6.75v10.5A2.25 2.25 0 0115.75 19.5H8.25A2.25 2.25 0 016 17.25V6.75A2.25 2.25 0 018.25 4.5z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 8.25h6M9 11.25h3.75" />
+          </svg>
+        </div>
+
+        <h2 class="text-xl font-semibold text-gray-900 dark:text-white mb-2">
+          Belum ada berita
+        </h2>
+        <p class="text-sm text-gray-600 dark:text-gray-300 mb-6 leading-relaxed">
+          Belum ada berita yang dipublikasikan pada kategori ini.
+          Silahkan coba pilih kategori lainnya.
+        </p>
+
+        <a href="{{ route('news.index') }}"
+          class="inline-flex items-center gap-x-2 rounded-full bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-5 py-2.5 text-sm font-semibold transition-colors">
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+          </svg>
+          <span>Lihat semua berita</span>
+        </a>
+      </div>
+    </div>
+    @endif
 
     <!-- Pagination -->
     <div class="flex items-center justify-between border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-6 py-4 rounded-lg shadow">

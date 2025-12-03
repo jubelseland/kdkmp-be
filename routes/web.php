@@ -1,12 +1,39 @@
 <?php
 
 use App\Http\Controllers\NewsController;
+use App\Models\Article;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Features;
 use Livewire\Volt\Volt;
 
 Route::get('/', function () {
-    return view('pages.home');
+    // Ambil artikel unggulan terbaru yang sudah dipublikasikan untuk ditampilkan di homepage
+    $articles = Article::published()
+        ->featured()
+        ->with('author:id,name')
+        ->latest('published_at')
+        ->take(6)
+        ->get()
+        ->map(function (Article $article) {
+            return [
+                'image' => $article->featured_image
+                    ? url('storage/' . $article->featured_image)
+                    : 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?ixlib=rb-4.0.3&auto=format&fit=crop&w=3603&q=80',
+                'date' => $article->published_at?->format('Y-m-d'),
+                'date_display' => $article->formatted_published_date,
+                'category' => $article->category,
+                'title' => $article->title,
+                'excerpt' => $article->excerpt,
+                'author_name' => $article->author?->name ?? 'Penulis',
+                'author_role' => 'Penulis',
+                'author_image' => 'https://images.unsplash.com/photo-1519244703995-f4e0f30006d5?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
+                'views' => $article->views,
+                'link' => route('news.show', $article->slug),
+            ];
+        })
+        ->toArray();
+
+    return view('pages.home', compact('articles'));
 })->name('home');
 
 Route::get('/news', [NewsController::class, 'index'])->name('news.index');

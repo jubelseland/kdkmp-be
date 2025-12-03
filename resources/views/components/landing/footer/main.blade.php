@@ -4,7 +4,7 @@
         <div class="xl:grid xl:grid-cols-3 xl:gap-8">
             <!-- Logo -->
             <div class="flex items-center gap-2">
-                <img src="{{ asset('assets/landing-page/logo.png') }}"
+                <img src="{{ asset('assets/images/logo-dashboard.svg') }}"
                     alt="Koperasi Desa Merah Putih"
                     loading="lazy"
                     class="h-28 w-auto">

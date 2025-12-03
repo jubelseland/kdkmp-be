@@ -7,9 +7,9 @@
     <!-- Logo -->
     <div class="flex lg:flex-1">
       <a href="{{ route('home') }}" class="-m-1.5 p-1.5 flex items-center gap-2">
-        <img src="{{ asset('assets/landing-page/navbar-logo.svg') }}"
+        <img src="{{ asset('assets/landing-page/logo.svg') }}"
           alt="Koperasi Desa Merah Putih"
-          class="h-12 w-auto">
+          class="h-16 w-auto">
       </a>
     </div>
 
@@ -28,22 +28,22 @@
 
     <!-- Desktop Navigation -->
     <div class="hidden lg:flex lg:gap-x-12">
-      <a href="{{ route('home') }}" class="relative text-sm font-semibold leading-6 transition-colors {{ request()->routeIs('home') ? 'text-red-600 dark:text-red-400' : '' }}"
+      <a href="{{ route('home') }}" class="relative text-base font-semibold leading-6 transition-colors {{ request()->routeIs('home') ? 'text-red-600 dark:text-red-400' : '' }}"
         :class="scrolled ? 'text-red-600 dark:text-gray-100 hover:text-red-800 dark:hover:text-red-400' : 'text-red-600 dark:text-gray-100 hover:text-red-700 dark:hover:text-red-300'">
         Beranda
         @if(request()->routeIs('home'))
         <span class="absolute -bottom-1 left-0 w-full h-0.5 bg-red-600 dark:bg-red-400"></span>
         @endif
       </a>
-      <a href="{{ route('home') }}#layanan" class="text-sm font-semibold leading-6 transition-colors"
+      <a href="{{ route('home') }}#layanan" class="text-base font-semibold leading-6 transition-colors"
         :class="scrolled ? 'text-red-600 dark:text-gray-100 hover:text-red-800 dark:hover:text-red-400' : 'text-red-600 dark:text-gray-100 hover:text-red-700 dark:hover:text-red-300'">
         Layanan
       </a>
-      <a href="{{ route('home') }}#testimonials" class="text-sm font-semibold leading-6 transition-colors"
+      <a href="{{ route('home') }}#testimonials" class="text-base font-semibold leading-6 transition-colors"
         :class="scrolled ? 'text-red-600 dark:text-gray-100 hover:text-red-800 dark:hover:text-red-400' : 'text-red-600 dark:text-gray-100 hover:text-red-700 dark:hover:text-red-300'">
         Testimoni
       </a>
-      <a href="{{ route('news.index') }}" class="relative text-sm font-semibold leading-6 transition-colors {{ request()->routeIs('news.*') ? 'text-red-600 dark:text-red-400' : '' }}"
+      <a href="{{ route('news.index') }}" class="relative text-base font-semibold leading-6 transition-colors {{ request()->routeIs('news.*') ? 'text-red-600 dark:text-red-400' : '' }}"
         :class="scrolled ? 'text-red-600 dark:text-gray-100 hover:text-red-800 dark:hover:text-red-400' : 'text-red-600 dark:text-gray-100 hover:text-red-700 dark:hover:text-red-300'">
         Berita
         @if(request()->routeIs('news.*'))
@@ -70,19 +70,19 @@
 
       @auth
       <a href="/admin"
-        class="text-sm font-semibold leading-6 transition-colors"
+        class="text-base font-semibold leading-6 transition-colors"
         :class="scrolled ? 'text-red-600 dark:text-gray-100 hover:text-red-600 dark:hover:text-red-400' : 'text-red-600 dark:text-gray-100 hover:text-red-700 dark:hover:text-red-300'">
         Dashboard <span aria-hidden="true">&rarr;</span>
       </a>
       @else
       <a href="{{ route('login') }}"
-        class="text-sm font-semibold leading-6 transition-colors"
+        class="text-base font-semibold leading-6 transition-colors"
         :class="scrolled ? 'text-red-600 dark:text-gray-100 hover:text-red-600 dark:hover:text-red-400' : 'text-red-600 dark:text-gray-100 hover:text-red-700 dark:hover:text-red-300'">
         Masuk <span aria-hidden="true">&rarr;</span>
       </a>
       @if(Route::has('register'))
       <a href="{{ route('register') }}"
-        class="rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 transition-colors">
+        class="rounded-md bg-red-600 px-4 py-2 text-base font-semibold text-white shadow-sm hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 transition-colors">
         Daftar
       </a>
       @endif

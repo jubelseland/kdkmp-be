@@ -26,47 +26,77 @@
   </div>
 
   <!-- Content -->
-  <div class="mx-auto max-w-7xl px-6 py-2 sm:py-4 lg:flex lg:items-center lg:gap-x-10 lg:px-8 lg:py-4">
-    <!-- Text Content -->
-    <div class="mx-auto max-w-2xl lg:mx-0 lg:flex-auto">
+  <div class="mx-auto max-w-7xl px-6 py-2 sm:py-4 lg:flex lg:items-start lg:gap-x-10 lg:px-8 lg:py-4">
+    <!-- Left Column: Banner Promosi + Text Content -->
+    <div class="mx-auto max-w-2xl lg:mx-0 lg:flex-auto lg:flex lg:flex-col lg:gap-y-4">
+      <!-- Promotion Banner - Above "What's new" -->
       <div class="mt-2 sm:mt-4 lg:mt-1">
-        <a href="#layanan" class="inline-flex space-x-6">
-          <span class="rounded-full bg-red-600/10 px-3 py-1 text-sm font-semibold leading-6 text-red-600 ring-1 ring-inset ring-indigo-600/10">
-            What's new
-          </span>
-          <span class="inline-flex items-center space-x-2 text-sm font-medium leading-6 text-gray-600 dark:text-gray-100">
-            <span>Lihat layanan</span>
-            <svg class="h-5 w-5 text-gray-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-              <path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" />
-            </svg>
-          </span>
-        </a>
+        <x-landing.banner.promotion
+          :images="[
+              [
+                  'image' => asset('assets/landing-page/prabowo.webp'),
+                  'link' => route('news.index'),
+                  'alt' => 'Berita Terbaru',
+              ],
+              [
+                  'image' => asset('assets/landing-page/bupati.webp'),
+                  'link' => route('news.index'),
+                  'alt' => 'Berita Terbaru',
+              ],
+              [
+                  'image' => asset('assets/landing-page/bupati.jpg'),
+                  'link' => route('news.index'),
+                  'alt' => 'Berita Terbaru',
+              ],
+          ]"
+          :autoplayInterval="5000"
+          :dismissible="false"
+          height="h-48" />
       </div>
 
-      <h1 class="mt-2 max-w-lg text-4xl font-bold tracking-tight text-red-600 dark:text-white sm:text-6xl">
-        Koperasi Desa Merah Putih
-      </h1>
+      <!-- Text Content -->
+      <div class="mt-4">
+        <div class="mt-2 sm:mt-4 lg:mt-1">
+          <a href="#layanan" class="inline-flex space-x-6">
+            <span class="rounded-full bg-red-600/10 px-3 py-1 text-sm font-semibold leading-6 text-red-600 ring-1 ring-inset ring-indigo-600/10">
+              What's new
+            </span>
+            <span class="inline-flex items-center space-x-2 text-sm font-medium leading-6 text-gray-600 dark:text-gray-100">
+              <span>Lihat layanan</span>
+              <svg class="h-5 w-5 text-gray-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" />
+              </svg>
+            </span>
+          </a>
+        </div>
 
-      <p class="mt-2 text-lg leading-8 text-gray-600 dark:text-gray-300">
-        Melayani kebutuhan anggota dan masyarakat desa melalui berbagai layanan simpan pinjam, marketplace, dan fitur digital lainnya dengan profesional dan terpercaya.
-      </p>
+        <h1 class="mt-2 max-w-lg text-4xl font-bold tracking-tight text-red-600 dark:text-white sm:text-6xl">
+          Aplikasi KDKMP
+          <br>
+          Kab. Tangerang
+        </h1>
 
-      <div class="mt-3 flex items-center gap-x-6">
-        <a href="https://play.google.com/store/apps"
-          target="_blank"
-          class="rounded-md bg-red-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 transition-colors">
-          Download App
-        </a>
-        <a href="#"
-          wire:navigate
-          class="text-sm font-semibold leading-6 text-gray-900 dark:text-gray-100 hover:text-red-600 dark:hover:text-red-400 transition-colors">
-          Panduan Penggunaan <span aria-hidden="true">→</span>
-        </a>
+        <p class="mt-2 text-lg leading-8 text-gray-600 dark:text-gray-300">
+          Melayani kebutuhan anggota dan masyarakat desa melalui berbagai layanan simpan pinjam, marketplace, dan fitur digital lainnya dengan profesional dan terpercaya.
+        </p>
+
+        <div class="mt-3 flex items-center gap-x-6">
+          <a href="https://bit.ly/KdkmpKabTangerang"
+            target="_blank"
+            class="rounded-md bg-red-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 transition-colors">
+            Download App
+          </a>
+          <a href="#"
+            wire:navigate
+            class="text-sm font-semibold leading-6 text-gray-900 dark:text-gray-100 hover:text-red-600 dark:hover:text-red-400 transition-colors">
+            Panduan Penggunaan <span aria-hidden="true">→</span>
+          </a>
+        </div>
       </div>
     </div>
 
     <!-- App Screenshot -->
-    <div class="mt-2 sm:mt-4 lg:mt-0 lg:flex-shrink-0 lg:flex-grow">
+    <div class="mt-10 sm:mt-8 lg:mt-0 lg:flex-shrink-0 lg:flex-grow">
       <svg viewBox="0 0 366 729" role="img" class="mx-auto w-[22.875rem] max-w-full drop-shadow-xl">
         <title>App screenshot</title>
         <defs>

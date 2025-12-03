@@ -28,7 +28,7 @@ class NewsController extends Controller
     if ($search = $request->get('search')) {
       $query->where(function ($q) use ($search) {
         $q->where('title', 'like', "%{$search}%")
-          ->orWhere('excerpt', 'like', "%{$search}%");
+          ->orWhere('content', 'like', "%{$search}%");
       });
     }
 
@@ -58,15 +58,25 @@ class NewsController extends Controller
   /**
    * Display the specified article.
    */
-  public function show(string $slug)
+  public function show(Request $request, string $slug)
   {
     $article = Article::where('slug', $slug)
       ->published()
       ->with('author')
       ->firstOrFail();
 
-    // Increment views
-    $article->incrementViews();
+    // Increment views maksimal sekali per hari per artikel per browser
+    $sessionKey = 'viewed_articles';
+    $viewed = $request->session()->get($sessionKey, []);
+
+    $now = now();
+    $lastViewedAt = $viewed[$article->id] ?? null;
+
+    if (!$lastViewedAt || $now->diffInHours($lastViewedAt) >= 24) {
+      $article->incrementViews();
+      $viewed[$article->id] = $now;
+      $request->session()->put($sessionKey, $viewed);
+    }
 
     // Get related articles (same category, exclude current)
     $relatedArticles = Article::published()

@@ -46,8 +46,9 @@ class AdminPanelProvider extends PanelProvider
                 '*/pos'
             ])
             ->brandName('KDKMP APP')
-            ->brandLogo(asset('assets/images/logo-main.svg'))
+            ->brandLogo(asset('assets/images/logo-dashboard.svg'))
             ->brandLogoHeight('3rem')
+            ->favicon(asset('assets/images/favicon-maskot.svg'))
             ->colors([
                 'primary' => Color::Red,
             ])

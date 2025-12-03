@@ -3,7 +3,7 @@
 namespace App\Filament\Resources\Members\Pages;
 
 use App\Filament\Resources\Members\MemberResource;
-use App\Filament\Widgets\StatsMember;
+use App\Filament\Resources\Members\Widgets\StatsMember;
 use App\Models\Member;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;

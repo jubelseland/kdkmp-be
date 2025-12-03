@@ -79,6 +79,7 @@ class MemberForm
                                             ->placeholder('Contoh: 3201234567890123')
                                             ->unique()
                                             ->maxLength(16)
+                                            ->minLength(16)
                                             ->required(),
                                         TextInput::make('full_name')
                                             ->label('Nama Lengkap')

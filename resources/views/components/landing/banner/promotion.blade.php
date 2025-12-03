@@ -28,7 +28,8 @@ $slides = !empty($images) ? $images : $defaultImages;
     show: true,
     
     init() {
-        this.startAutoplay();
+        // Autoplay sementara dinonaktifkan
+        // this.startAutoplay();
     },
     
     next() {
@@ -44,11 +45,12 @@ $slides = !empty($images) ? $images : $defaultImages;
     },
     
     startAutoplay() {
-        this.autoplayInterval = setInterval(() => {
-            if (!this.isDragging) {
-                this.next();
-            }
-        }, {{ $autoplayInterval }});
+        // Autoplay sementara dinonaktifkan
+        // this.autoplayInterval = setInterval(() => {
+        //     if (!this.isDragging) {
+        //         this.next();
+        //     }
+        // }, {{ $autoplayInterval }});
     },
     
     stopAutoplay() {
@@ -149,48 +151,49 @@ $slides = !empty($images) ? $images : $defaultImages;
     </div>
   </div>
 
-  <!-- Navigation Arrows (Smaller for hero section) -->
+  {{-- Navigation arrows & indicators sementara dinonaktifkan --}}
+  {{--
   @if(count($slides) > 1)
-  <button type="button"
-    @click="prev(); resetAutoplay();"
-    class="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-gray-900/50 dark:bg-white/20 p-1.5 text-white backdrop-blur-sm transition-all hover:bg-gray-900/70 dark:hover:bg-white/30 focus:outline-none focus:ring-2 focus:ring-gray-900/50 dark:focus:ring-white/50"
-    aria-label="Slide sebelumnya">
-    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-      <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-    </svg>
-  </button>
+      <button type="button"
+              @click="prev(); resetAutoplay();"
+              class="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-gray-900/50 dark:bg-white/20 p-1.5 text-white backdrop-blur-sm transition-all hover:bg-gray-900/70 dark:hover:bg-white/30 focus:outline-none focus:ring-2 focus:ring-gray-900/50 dark:focus:ring-white/50"
+              aria-label="Slide sebelumnya">
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+          </svg>
+      </button>
 
-  <button type="button"
-    @click="next(); resetAutoplay();"
-    class="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-gray-900/50 dark:bg-white/20 p-1.5 text-white backdrop-blur-sm transition-all hover:bg-gray-900/70 dark:hover:bg-white/30 focus:outline-none focus:ring-2 focus:ring-gray-900/50 dark:focus:ring-white/50"
-    aria-label="Slide berikutnya">
-    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-      <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-    </svg>
-  </button>
+      <button type="button"
+              @click="next(); resetAutoplay();"
+              class="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-gray-900/50 dark:bg-white/20 p-1.5 text-white backdrop-blur-sm transition-all hover:bg-gray-900/70 dark:hover:bg-white/30 focus:outline-none focus:ring-2 focus:ring-gray-900/50 dark:focus:ring-white/50"
+              aria-label="Slide berikutnya">
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+          </svg>
+      </button>
 
-  <!-- Dots Indicator (Smaller) -->
-  <div class="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1.5">
-    @foreach($slides as $index => $slide)
-    <button type="button"
-      @click="goToSlide({{ $index }}); resetAutoplay();"
-      class="rounded-full transition-all focus:outline-none focus:ring-2 focus:ring-gray-900/50 dark:focus:ring-white/50"
-      :class="currentSlide === {{ $index }} ? 'h-1.5 w-6 bg-gray-900 dark:bg-white' : 'h-1.5 w-1.5 bg-gray-900/50 dark:bg-white/50 hover:bg-gray-900/75 dark:hover:bg-white/75'"
-      aria-label="Go to slide {{ $index + 1 }}">
-    </button>
-    @endforeach
-  </div>
-  @endif
-
-  <!-- Close Button (Smaller) -->
-  @if($dismissible)
-  <button type="button"
-    @click="show = false"
-    class="absolute right-2 top-2 rounded-md bg-gray-900/50 dark:bg-black/30 p-1.5 text-white backdrop-blur-sm transition-all hover:bg-gray-900/70 dark:hover:bg-black/50 focus:outline-none focus:ring-2 focus:ring-gray-900/50 dark:focus:ring-white/50"
-    aria-label="Tutup banner">
-    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-      <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-    </svg>
+      <div class="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1.5">
+          @foreach($slides as $index => $slide)
+              <button type="button"
+                      @click="goToSlide({{ $index }}); resetAutoplay();"
+  class="rounded-full transition-all focus:outline-none focus:ring-2 focus:ring-gray-900/50 dark:focus:ring-white/50"
+  :class="currentSlide === {{ $index }} ? 'h-1.5 w-6 bg-gray-900 dark:bg-white' : 'h-1.5 w-1.5 bg-gray-900/50 dark:bg-white/50 hover:bg-gray-900/75 dark:hover:bg-white/75'"
+  aria-label="Go to slide {{ $index + 1 }}">
   </button>
-  @endif
+  @endforeach
+</div>
+@endif
+--}}
+
+<!-- Close Button (Smaller) -->
+@if($dismissible)
+<button type="button"
+  @click="show = false"
+  class="absolute right-2 top-2 rounded-md bg-gray-900/50 dark:bg-black/30 p-1.5 text-white backdrop-blur-sm transition-all hover:bg-gray-900/70 dark:hover:bg-black/50 focus:outline-none focus:ring-2 focus:ring-gray-900/50 dark:focus:ring-white/50"
+  aria-label="Tutup banner">
+  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+  </svg>
+</button>
+@endif
 </div>

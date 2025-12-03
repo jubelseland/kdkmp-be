@@ -29,29 +29,19 @@
   <div class="mx-auto max-w-7xl px-6 py-2 sm:py-4 lg:flex lg:items-start lg:gap-x-10 lg:px-8 lg:py-4">
     <!-- Left Column: Banner Promosi + Text Content -->
     <div class="mx-auto max-w-2xl lg:mx-0 lg:flex-auto lg:flex lg:flex-col lg:gap-y-4">
-      <!-- Promotion Banner - Above "What's new" -->
+      <!-- Promotion Banner - Above \"What's new\" -->
       <div class="mt-2 sm:mt-4 lg:mt-1">
         <x-landing.banner.promotion
           :images="[
               [
-                  'image' => asset('assets/landing-page/prabowo.webp'),
-                  'link' => route('news.index'),
-                  'alt' => 'Berita Terbaru',
-              ],
-              [
-                  'image' => asset('assets/landing-page/bupati.webp'),
-                  'link' => route('news.index'),
-                  'alt' => 'Berita Terbaru',
-              ],
-              [
-                  'image' => asset('assets/landing-page/bupati.jpg'),
+                  'image' => asset('assets/landing-page/spanduk.svg'),
                   'link' => route('news.index'),
                   'alt' => 'Berita Terbaru',
               ],
           ]"
           :autoplayInterval="5000"
           :dismissible="false"
-          height="h-48" />
+          height="h-60" />
       </div>
 
       <!-- Text Content -->

@@ -210,12 +210,6 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
             Route::middleware('throttle:checkout')->post('/checkout', 'checkout');
         });
 
-        // Articles & News
-        Route::controller(ArticleController::class)->prefix('articles')->group(function () {
-            Route::get('/', 'index');
-            Route::get('/{slug}', 'show');
-        });
-
         // Reports
         Route::controller(ReportController::class)->prefix('reports')->group(function () {
             Route::get('/summary', 'summary');
@@ -285,3 +279,20 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         Route::delete('/bank-accounts/{id}', 'deleteBankAccount');
     });
 });
+
+/*
+|--------------------------------------------------------------------------
+| Public Article Routes (no auth)
+|--------------------------------------------------------------------------
+|
+| API untuk daftar & detail artikel/berita yang dapat diakses tanpa autentikasi.
+| Tetap dibatasi rate limit bawaan 'throttle:api'.
+|
+*/
+Route::middleware('throttle:api')
+    ->controller(ArticleController::class)
+    ->prefix('articles')
+    ->group(function () {
+        Route::get('/', 'index');
+        Route::get('/{slug}', 'show');
+    });

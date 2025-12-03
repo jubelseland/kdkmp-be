@@ -2,16 +2,14 @@
 
 namespace App\Filament\Resources\Articles\Schemas;
 
-use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
-use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Str;
 
 class ArticleForm
@@ -23,82 +21,34 @@ class ArticleForm
                 Section::make('Informasi Artikel')
                     ->description('Informasi dasar artikel atau berita')
                     ->schema([
-                        TextInput::make('title')
-                            ->label('Judul Artikel')
-                            ->required()
-                            ->maxLength(255)
-                            ->live(onBlur: true)
-                            ->afterStateUpdated(fn ($state, callable $set) => $set('slug', Str::slug($state)))
-                            ->columnSpanFull(),
-
-                        TextInput::make('slug')
-                            ->label('Slug (URL)')
-                            ->required()
-                            ->maxLength(255)
-                            ->unique(ignoreRecord: true)
-                            ->helperText('URL-friendly version dari judul. Akan di-generate otomatis.')
-                            ->columnSpanFull(),
-
                         Select::make('category')
                             ->label('Kategori')
                             ->required()
                             ->options([
-                                'Tips Koperasi' => 'Tips Koperasi',
+                                'Bisnis' => 'Bisnis',
+                                'Edukasi' => 'Edukasi',
+                                'Informasi' => 'Informasi',
                                 'Keuangan' => 'Keuangan',
                                 'Komunitas' => 'Komunitas',
+                                'Regulasi & Kebijakan' => 'Regulasi & Kebijakan',
+                                'Simpan Pinjam' => 'Simpan Pinjam',
                                 'Teknologi' => 'Teknologi',
-                                'Edukasi' => 'Edukasi',
-                                'Bisnis' => 'Bisnis',
+                                'Tips Koperasi' => 'Tips Koperasi',
+                                'Lainnya' => 'Lainnya',
                             ])
                             ->searchable()
-                            ->native(false),
+                            ->placeholder('Pilih kategori utama artikel')
+                            ->helperText('Pilih kategori yang paling sesuai dengan topik artikel'),
 
-                        Select::make('author_id')
-                            ->label('Penulis')
-                            ->relationship('author', 'name')
+                        TextInput::make('title')
+                            ->label('Judul Artikel')
+                            ->placeholder('Contoh: Cara Mengembangkan Usaha Koperasi di Era Digital')
                             ->required()
-                            ->searchable()
-                            ->preload()
-                            ->default(fn () => auth()->id())
-                            ->helperText('User yang menulis artikel ini'),
+                            ->maxLength(255),
 
-                        Textarea::make('excerpt')
-                            ->label('Ringkasan')
-                            ->rows(3)
-                            ->maxLength(500)
-                            ->helperText('Ringkasan singkat artikel (maks. 500 karakter)')
-                            ->columnSpanFull(),
-                    ])
-                    ->columns(2),
-
-                Section::make('Konten Artikel')
-                    ->description('Isi lengkap artikel')
-                    ->schema([
-                        RichEditor::make('content')
-                            ->label('Konten')
-                            ->required()
-                            ->toolbarButtons([
-                                'bold',
-                                'italic',
-                                'strike',
-                                'link',
-                                'h2',
-                                'h3',
-                                'bulletList',
-                                'orderedList',
-                                'blockquote',
-                                'codeBlock',
-                                'undo',
-                                'redo',
-                            ])
-                            ->columnSpanFull(),
-                    ]),
-
-                Section::make('Gambar Unggulan')
-                    ->description('Upload gambar utama artikel')
-                    ->schema([
                         FileUpload::make('featured_image')
-                            ->label('Gambar Unggulan')
+                            ->label('Gambar Thumbnail')
+                            ->required()
                             ->image()
                             ->imageEditor()
                             ->imageEditorAspectRatios([
@@ -109,34 +59,35 @@ class ArticleForm
                             ->directory('articles')
                             ->visibility('public')
                             ->disk('public')
-                            ->maxSize(2048)
-                            ->helperText('Ukuran maksimal 2MB. Rasio yang disarankan: 16:9')
-                            ->columnSpanFull(),
+                            ->maxSize(5120)
+                            ->helperText('Ukuran maksimal 5MB. Rasio yang disarankan: 16:9'),
+
+                        RichEditor::make('content')
+                            ->label('Konten')
+                            ->required()
+                            ->toolbarButtons([
+                                ['bold', 'italic', 'underline', 'strike', 'subscript', 'superscript', 'link'],
+                                ['h2', 'h3', 'alignStart', 'alignCenter', 'alignEnd'],
+                                ['blockquote', 'codeBlock', 'bulletList', 'orderedList'],
+                                ['table', 'attachFiles'], // The `customBlocks` and `mergeTags` tools are also added here if those features are used.
+                                ['undo', 'redo'],
+                            ])
+                            ->fileAttachmentsDisk('public')
+                            ->fileAttachmentsDirectory('articles')
+                            ->fileAttachmentsVisibility('public'),
+
+                        Toggle::make('is_published')
+                            ->label('Publikasikan')
+                            ->helperText('Artikel akan tampil di website')
+                            ->default(true),
+
+                        Toggle::make('is_featured')
+                            ->label('Artikel Unggulan')
+                            ->onIcon(Heroicon::Star)
+                            ->offIcon(Heroicon::Star)
+                            ->helperText('Tampilkan artikel ini di halaman utama')
+                            ->default(false),
                     ]),
-
-                Section::make('Pengaturan Publikasi')
-                    ->description('Atur status dan waktu publikasi artikel')
-                    ->schema([
-                        Grid::make(3)
-                            ->schema([
-                                Toggle::make('is_published')
-                                    ->label('Publikasikan')
-                                    ->helperText('Artikel akan tampil di website')
-                                    ->default(false)
-                                    ->live(),
-
-                                Toggle::make('is_featured')
-                                    ->label('Artikel Unggulan')
-                                    ->helperText('Tampilkan di halaman utama')
-                                    ->default(false),
-
-                                DateTimePicker::make('published_at')
-                                    ->label('Tanggal Publikasi')
-                                    ->default(now())
-                                    ->required(fn ($get) => $get('is_published'))
-                                    ->helperText('Kapan artikel ini dipublikasikan'),
-                            ]),
-                    ]),
-            ]);
+            ])->columns(1);
     }
 }

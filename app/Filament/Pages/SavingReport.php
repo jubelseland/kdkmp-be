@@ -4,7 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Models\Member;
 use App\Models\SavingAccount;
-use App\Filament\Widgets\SavingSummaryWidget;
+use App\Filament\Resources\SavingAccounts\Widgets\SavingAccounts;
 use Filament\Pages\Page;
 use Filament\Tables\Table;
 use Filament\Tables\Columns\TextColumn;
@@ -44,7 +44,7 @@ class SavingReport extends Page implements HasTable, HasActions
   protected function getHeaderWidgets(): array
   {
     return [
-      SavingSummaryWidget::class,
+      SavingAccounts::class,
     ];
   }
 
@@ -105,19 +105,19 @@ class SavingReport extends Page implements HasTable, HasActions
           }),
         TextColumn::make('simpanan_pokok')
           ->label('Simpanan Pokok')
-          ->money('IDR')
+          ->formatStateUsing(fn($state) => $state === null ? null : 'Rp ' . number_format((float) $state, 0, ',', '.'))
           ->sortable(),
         TextColumn::make('simpanan_wajib')
           ->label('Simpanan Wajib')
-          ->money('IDR')
+          ->formatStateUsing(fn($state) => $state === null ? null : 'Rp ' . number_format((float) $state, 0, ',', '.'))
           ->sortable(),
         TextColumn::make('simpanan_sukarela')
           ->label('Simpanan Sukarela')
-          ->money('IDR')
+          ->formatStateUsing(fn($state) => $state === null ? null : 'Rp ' . number_format((float) $state, 0, ',', '.'))
           ->sortable(),
         TextColumn::make('total_simpanan')
           ->label('Total Simpanan')
-          ->money('IDR')
+          ->formatStateUsing(fn($state) => $state === null ? null : 'Rp ' . number_format((float) $state, 0, ',', '.'))
           ->sortable()
           ->weight('bold')
           ->color('success'),

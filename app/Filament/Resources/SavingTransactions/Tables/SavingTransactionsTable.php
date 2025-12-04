@@ -46,15 +46,9 @@ class SavingTransactionsTable
                     ->sortable(),
                 TextColumn::make('savingAccount.account_number')
                     ->label('Rekening Simpanan')
-                    ->formatStateUsing(function ($record) {
-                        $savingType = $record->savingAccount->savingType->name ?? 'N/A';
-                        $accountNumber = $record->savingAccount->account_number ?? 'N/A';
-                        return "<div class='text-sm'>
-                                    <div class='font-medium text-gray-900'>{$savingType}</div>
-                                    <div class='text-gray-500'>{$accountNumber}</div>
-                                </div>";
-                    })
-                    ->html()
+                    ->badge()
+                    ->color('info')
+                    ->description(fn($record) => $record->savingAccount->savingType->name)
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('transaction_type')
@@ -124,7 +118,7 @@ class SavingTransactionsTable
                     ->sortable(),
                 TextColumn::make('transaction_date')
                     ->label('Tanggal Transaksi')
-                    ->date()
+                    ->date('d M Y')
                     ->searchable()
                     ->sortable(),
 

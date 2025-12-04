@@ -14,7 +14,7 @@ class ApproveMemberAction
   {
     return Action::make('approve')
       ->label('Setujui')
-      ->icon('heroicon-o-check-circle')
+      ->icon('heroicon-o-check-badge')
       ->color('success')
       ->visible(fn(Model $record): bool => $record->membership_status === 'pending')
       ->action(function (Member $record, array $data): void {

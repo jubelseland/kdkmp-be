@@ -40,6 +40,11 @@ class ListMembers extends ListRecords
                 ->icon('heroicon-m-user-group')
                 ->badge(Member::query()->count())
                 ->badgeColor('info'),
+            'pending' => Tab::make('Anggota menunggu persetujuan')
+                ->icon('heroicon-m-clock')
+                ->badge(Member::query()->where('membership_status', 'pending')->count())
+                ->badgeColor('warning')
+                ->modifyQueryUsing(fn(Builder $query) => $query->where('membership_status', 'pending')),
             'active' => Tab::make('Anggota aktif')
                 ->icon('heroicon-m-user-group')
                 ->badge(Member::query()->where('membership_status', 'active')->count())

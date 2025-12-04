@@ -132,7 +132,7 @@ class MemberResignationsTable
                         ->visible(fn($record) => $record && $record->status === 'pending'),
                     Action::make('approve')
                         ->label('Setujui')
-                        ->icon('heroicon-m-check-circle')
+                        ->icon('heroicon-o-check-badge')
                         ->color('success')
                         ->visible(fn($record) => $record && $record->status === 'pending')
                         ->requiresConfirmation()
@@ -164,7 +164,7 @@ class MemberResignationsTable
                         }),
                     Action::make('reject')
                         ->label('Tolak')
-                        ->icon('heroicon-m-x-circle')
+                        ->icon('heroicon-o-x-circle')
                         ->color('danger')
                         ->visible(fn($record) => $record && $record->status === 'pending')
                         ->requiresConfirmation()

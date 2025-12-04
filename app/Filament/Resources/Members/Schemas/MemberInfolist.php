@@ -144,7 +144,7 @@ class MemberInfolist
                       ]),
                     TextEntry::make('monthly_income')
                       ->label('Penghasilan Bulanan')
-                      ->money('IDR')
+                      ->money('IDR', decimalPlaces: 0)
                       ->icon('heroicon-o-banknotes')
                       ->placeholder('Tidak diisi'),
                   ])

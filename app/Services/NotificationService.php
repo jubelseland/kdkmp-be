@@ -7,6 +7,11 @@ use App\Filament\Resources\Loans\LoanResource;
 use App\Models\SavingTransaction;
 use App\Models\SavingObligation;
 use App\Models\SavingType;
+use App\Models\Cooperative;
+use App\Models\Member;
+use App\Filament\Resources\SavingTransactions\SavingTransactionResource;
+use App\Filament\Resources\Members\MemberResource;
+use App\Filament\Resources\MemberResignations\MemberResignationResource;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Log;
@@ -20,16 +25,33 @@ class NotificationService
    */
   private static function getAdminNotificationUsers(?int $cooperativeId = null)
   {
+    // Gunakan scope permission() dari Spatie supaya menghitung permission
+    // baik yang langsung di-assign ke user maupun yang berasal dari role.
     $query = User::select('id', 'name', 'email', 'cooperative_id')
-      ->whereHas('permissions', function ($q) {
-        $q->where('name', 'receive_admin_notifications');
-      });
+      ->permission('receive_admin_notifications');
 
     if ($cooperativeId !== null) {
       $query->where('cooperative_id', $cooperativeId);
     }
 
     return $query->get();
+  }
+
+  /**
+   * Get tenant identifier (slug) for Filament routes based on cooperative_id.
+   */
+  private static function getTenantFromCooperativeId(?int $cooperativeId): ?string
+  {
+    if (empty($cooperativeId)) {
+      return null;
+    }
+
+    // Ambil hanya field slug agar query ringan
+    $cooperative = Cooperative::query()
+      ->select('id', 'slug')
+      ->find($cooperativeId);
+
+    return $cooperative?->slug;
   }
 
   /**
@@ -57,12 +79,28 @@ class NotificationService
       $amount = number_format($transaction->amount, 0, ',', '.');
       $type = self::getTransactionTypeDisplay($transaction->transaction_type);
 
+      // Tentukan tenant slug untuk URL Filament multi-tenant
+      $tenant = self::getTenantFromCooperativeId($transaction->cooperative_id);
+
       // Send Filament notification to each admin
       foreach ($adminUsers as $admin) {
         Notification::make()
           ->title('Transaksi Baru')
           ->icon('heroicon-o-currency-dollar')
           ->body("Anggota {$memberName} ({$memberNumber}) melakukan {$type} sebesar Rp {$amount}")
+          ->actions([
+            Action::make('Lihat transaksi')
+              ->label('Lihat transaksi')
+              ->url(
+                $tenant
+                  ? SavingTransactionResource::getUrl('index', ['tenant' => $tenant])
+                  : SavingTransactionResource::getUrl('index')
+              )
+              ->icon('heroicon-o-eye')
+              ->color('info')
+              ->button()
+              ->markAsRead(),
+          ])
           ->sendToDatabase($admin, isEventDispatched: true);
       }
 
@@ -98,6 +136,9 @@ class NotificationService
       $period = self::formatPeriod($obligation->period_year, $obligation->period_month);
       $savingType = $obligation->savingType?->name ?? 'Simpanan';
 
+      // Tentukan tenant slug untuk URL Filament multi-tenant
+      $tenant = self::getTenantFromCooperativeId($transaction->cooperative_id);
+
       // Send Filament notification to each admin
       foreach ($adminUsers as $admin) {
         Notification::make()
@@ -105,6 +146,19 @@ class NotificationService
           ->icon('heroicon-o-check-circle')
           ->success()
           ->body("Anggota {$memberName} ({$memberNumber}) membayar {$savingType} periode {$period} sebesar Rp {$amount}")
+          ->actions([
+            Action::make('Lihat transaksi')
+              ->label('Lihat tagihan')
+              ->url(
+                $tenant
+                  ? SavingTransactionResource::getUrl('index', ['tenant' => $tenant])
+                  : SavingTransactionResource::getUrl('index')
+              )
+              ->icon('heroicon-o-eye')
+              ->color('info')
+              ->button()
+              ->markAsRead(),
+          ])
           ->sendToDatabase($admin, isEventDispatched: true);
       }
 
@@ -264,17 +318,81 @@ class NotificationService
         return;
       }
 
+      // Get tenant slug for URL
+      $tenant = self::getTenantFromCooperativeId($member->cooperative_id);
+
       foreach ($admins as $admin) {
         Notification::make()
           ->title('Pendaftaran Anggota Baru')
           ->icon('heroicon-o-user-plus')
           ->body("Anggota baru '{$member->full_name}' menunggu persetujuan")
+          ->actions([
+            Action::make('view')
+              ->label('Lihat Anggota')
+              ->icon('heroicon-o-eye')
+              ->color('info')
+              ->url(
+                $tenant
+                  ? MemberResource::getUrl('view', ['tenant' => $tenant, 'record' => $member])
+                  : MemberResource::getUrl('view', ['record' => $member])
+              )
+              ->markAsRead()
+              ->button(),
+          ])
           ->sendToDatabase($admin, isEventDispatched: true);
       }
 
       Log::info("New member notification sent to {$admins->count()} admins for member {$member->id}");
     } catch (\Exception $e) {
       Log::error("Failed to send new member notification: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Send notification to admins about member re-verification
+   */
+  public static function notifyAdminsMemberReVerification($member)
+  {
+    try {
+      // Get admin users (permission-based)
+      $admins = self::getAdminNotificationUsers($member->cooperative_id);
+
+      if ($admins->isEmpty()) {
+        Log::warning("No admin users found for cooperative {$member->cooperative_id} when sending re-verification notification");
+        return;
+      }
+
+      // Get tenant slug for URL
+      $tenant = self::getTenantFromCooperativeId($member->cooperative_id);
+
+      $memberName = $member->full_name ?? 'Anggota';
+      $memberNumber = $member->member_number ?? 'N/A';
+
+      foreach ($admins as $admin) {
+        Notification::make()
+          ->title('Verifikasi Ulang Anggota')
+          ->icon('heroicon-o-arrow-path')
+          ->warning()
+          ->body("Anggota {$memberName} ({$memberNumber}) melakukan verifikasi ulang dan menunggu persetujuan")
+          ->actions([
+            Action::make('view')
+              ->label('Lihat Anggota')
+              ->icon('heroicon-o-eye')
+              ->color('info')
+              ->url(
+                $tenant
+                  ? MemberResource::getUrl('view', ['tenant' => $tenant, 'record' => $member])
+                  : MemberResource::getUrl('view', ['record' => $member])
+              )
+              ->markAsRead()
+              ->button(),
+          ])
+          ->sendToDatabase($admin, isEventDispatched: true);
+      }
+
+      Log::info("Member re-verification notification sent to {$admins->count()} admins for member {$member->id}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send member re-verification notification: " . $e->getMessage());
     }
   }
 
@@ -529,12 +647,28 @@ class NotificationService
       $memberNumber = $member->member_number ?? 'N/A';
       $reason = $resignation->reason ?? '-';
 
+      // Get tenant slug for URL
+      $tenant = self::getTenantFromCooperativeId($member->cooperative_id);
+
       foreach ($admins as $admin) {
         Notification::make()
           ->title('Pengajuan Pengunduran Diri Anggota')
           ->icon('heroicon-o-user-minus')
           ->warning()
           ->body("Anggota {$memberName} ({$memberNumber}) mengajukan pengunduran diri. Alasan: {$reason}")
+          ->actions([
+            Action::make('view')
+              ->label('Lihat Pengunduran Diri')
+              ->icon('heroicon-o-eye')
+              ->color('info')
+              ->url(
+                $tenant
+                  ? MemberResignationResource::getUrl('index', ['tenant' => $tenant])
+                  : MemberResignationResource::getUrl('index')
+              )
+              ->markAsRead()
+              ->button(),
+          ])
           ->sendToDatabase($admin, isEventDispatched: true);
       }
 
@@ -618,6 +752,15 @@ class NotificationService
           ->icon('heroicon-o-banknotes')
           ->info()
           ->body("Anggota {$member->user->name} ({$member->member_number}) mengajukan penarikan sebesar Rp {$amount} ke {$bankName} {$accountNumber}")
+          ->actions([
+            Action::make('view')
+              ->label('Lihat Permintaan Penarikan')
+              ->icon('heroicon-o-eye')
+              ->color('info')
+              ->url(route('filament.admin.resources.saving-withdrawals.index', ['tenant' => $withdrawal->member->cooperative->slug]))
+              ->markAsRead()
+              ->button(),
+          ])
           ->sendToDatabase($admin, isEventDispatched: true);
       }
 

@@ -748,6 +748,11 @@ class AuthController extends Controller
             // Load relasi untuk response
             $member->load(['cooperative', 'user']);
 
+            // Send notification to admins for re-verification
+            if ($isReVerification) {
+                \App\Services\NotificationService::notifyAdminsMemberReVerification($member);
+            }
+
             $message = $isReVerification
                 ? 'Verifikasi ulang anggota berhasil. Data sedang menunggu persetujuan admin.'
                 : 'Verifikasi anggota berhasil. Data sedang menunggu persetujuan admin.';

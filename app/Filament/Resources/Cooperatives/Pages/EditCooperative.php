@@ -14,6 +14,11 @@ class EditCooperative extends EditRecord
 {
     protected static string $resource = CooperativeResource::class;
 
+    public function getRedirectUrl(): string
+    {
+        return $this->getResource()::getUrl('index');
+    }
+
     protected function getHeaderActions(): array
     {
         return [

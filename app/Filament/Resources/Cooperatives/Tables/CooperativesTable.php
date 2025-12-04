@@ -63,7 +63,7 @@ class CooperativesTable
                     ->searchable(),
                 TextColumn::make('established_date')
                     ->label('Tanggal Berdiri')
-                    ->date()
+                    ->date('d M Y')
                     ->sortable(),
                 SelectColumn::make('status')
                     ->options([
@@ -73,15 +73,15 @@ class CooperativesTable
                     ])
                     ->selectablePlaceholder(false),
                 TextColumn::make('created_at')
-                    ->dateTime()
+                    ->dateTime('d M Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('updated_at')
-                    ->dateTime()
+                    ->dateTime('d M Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('deleted_at')
-                    ->dateTime()
+                    ->dateTime('d M Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])

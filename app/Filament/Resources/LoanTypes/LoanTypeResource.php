@@ -31,16 +31,6 @@ class LoanTypeResource extends Resource
 
     protected static ?int $navigationSort = 0;
 
-    public static function getNavigationBadge(): ?string
-    {
-        return static::getModel()::count();
-    }
-
-    public static function getNavigationBadgeTooltip(): ?string
-    {
-        return 'Jumlah total jenis pinjaman';
-    }
-
     public static function form(Schema $schema): Schema
     {
         return LoanTypeForm::configure($schema);

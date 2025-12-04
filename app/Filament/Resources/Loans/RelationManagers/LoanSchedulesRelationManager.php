@@ -25,6 +25,8 @@ use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Filament\Schemas\Components\Tabs\Tab;
+use Illuminate\Database\Eloquent\Model;
 
 class LoanSchedulesRelationManager extends RelationManager
 {
@@ -38,6 +40,14 @@ class LoanSchedulesRelationManager extends RelationManager
     protected static bool $isLazy = false;
 
     protected static ?string $title = 'Jadwal Angsuran';
+
+    public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
+    {
+        return Tab::make('Jadwal Angsuran')
+            ->badge($ownerRecord->loanSchedules()->count())
+            ->badgeTooltip("Total: {$ownerRecord->loanSchedules()->count()} Angsuran | Belum Lunas: {$ownerRecord->loanSchedules()->where('status', 'pending')->count()} | Sudah Lunas: {$ownerRecord->loanSchedules()->where('status', 'paid')->count()} | Terlambat: {$ownerRecord->loanSchedules()->where('status', 'overdue')->count()}")
+            ->icon('heroicon-o-calendar-days');
+    }
 
     public function form(Schema $schema): Schema
     {

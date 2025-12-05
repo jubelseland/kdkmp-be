@@ -7,6 +7,7 @@ use App\Models\DeliverySetting;
 use App\Models\Order;
 use App\Services\AutoJournalService;
 use App\Services\CashLedgerService;
+use App\Services\NotificationService;
 use Illuminate\Support\Facades\Log;
 
 class OrderObserver
@@ -54,6 +55,11 @@ class OrderObserver
                 if ($courier) {
                     $courier->increment('total_deliveries');
                 }
+            }
+
+            // Send notification to member when order is delivered
+            if ($newStatus === 'delivered' && $oldStatus !== 'delivered') {
+                NotificationService::notifyMemberOrderDelivered($order);
             }
 
             // Post to cash ledger when order is completed

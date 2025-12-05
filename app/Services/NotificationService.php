@@ -9,6 +9,7 @@ use App\Models\SavingObligation;
 use App\Models\SavingType;
 use App\Models\Cooperative;
 use App\Models\Member;
+use App\Models\Order;
 use App\Filament\Resources\SavingTransactions\SavingTransactionResource;
 use App\Filament\Resources\Members\MemberResource;
 use App\Filament\Resources\MemberResignations\MemberResignationResource;
@@ -1042,6 +1043,39 @@ class NotificationService
       Log::info("New loan payment notification sent to {$admins->count()} admins");
     } catch (\Exception $e) {
       Log::error("Failed to send new loan payment notification: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Notify member when their order is delivered
+   */
+  public static function notifyMemberOrderDelivered(Order $order): void
+  {
+    try {
+      // Load relationships if not loaded
+      if (!$order->relationLoaded('member')) {
+        $order->load('member.user');
+      }
+
+      $member = $order->member;
+      if (!$member || !$member->user) {
+        Log::warning("Cannot send order delivered notification: Member or user not found for order #{$order->id}");
+        return;
+      }
+
+      $orderNumber = $order->order_number;
+      $totalAmount = number_format($order->total_amount, 0, ',', '.');
+
+      Notification::make()
+        ->title('Pesanan Sampai!')
+        ->icon('heroicon-o-check-circle')
+        ->success()
+        ->body("Pesanan Anda #{$orderNumber} telah sampai dengan total Rp {$totalAmount}")
+        ->sendToDatabase($member->user, isEventDispatched: true);
+
+      Log::info("Order delivered notification sent to member {$member->member_number} for order #{$order->id}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send order delivered notification: " . $e->getMessage());
     }
   }
 }

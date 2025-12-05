@@ -57,6 +57,11 @@ class OrderObserver
                 }
             }
 
+            // Send notification to member when order is confirmed (status becomes 'processed')
+            if ($newStatus === 'processed' && $oldStatus !== 'processed') {
+                NotificationService::notifyMemberOrderConfirmed($order);
+            }
+
             // Send notification to member when order is delivered
             if ($newStatus === 'delivered' && $oldStatus !== 'delivered') {
                 NotificationService::notifyMemberOrderDelivered($order);

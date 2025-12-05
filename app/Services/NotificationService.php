@@ -1078,4 +1078,37 @@ class NotificationService
       Log::error("Failed to send order delivered notification: " . $e->getMessage());
     }
   }
+
+  /**
+   * Notify member when their order is confirmed by admin
+   */
+  public static function notifyMemberOrderConfirmed(Order $order): void
+  {
+    try {
+      // Load relationships if not loaded
+      if (!$order->relationLoaded('member')) {
+        $order->load('member.user');
+      }
+
+      $member = $order->member;
+      if (!$member || !$member->user) {
+        Log::warning("Cannot send order confirmed notification: Member or user not found for order #{$order->id}");
+        return;
+      }
+
+      $orderNumber = $order->order_number;
+      $totalAmount = number_format($order->total_amount, 0, ',', '.');
+
+      Notification::make()
+        ->title('Pesanan Dikonfirmasi')
+        ->icon('heroicon-o-check-circle')
+        ->success()
+        ->body("Pesanan Anda #{$orderNumber} telah dikonfirmasi dan sedang diproses. Total: Rp {$totalAmount}")
+        ->sendToDatabase($member->user, isEventDispatched: true);
+
+      Log::info("Order confirmed notification sent to member {$member->member_number} for order #{$order->id}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send order confirmed notification: " . $e->getMessage());
+    }
+  }
 }

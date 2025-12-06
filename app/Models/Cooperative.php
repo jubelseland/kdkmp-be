@@ -139,12 +139,76 @@ class Cooperative extends Model implements HasAvatar
     }
 
     /**
-     * Set the name attribute and auto-generate slug.
+     * Set the name attribute and auto-generate unique slug.
+     * Akan generate slug unik saat name berubah atau slug kosong.
+     * Berlaku untuk create/update dari form maupun import.
      */
     public function setNameAttribute($value)
     {
+        $oldName = $this->attributes['name'] ?? null;
         $this->attributes['name'] = $value;
-        $this->attributes['slug'] = Str::slug($value);
+
+        // Generate unique slug jika:
+        // 1. Name berubah (untuk update)
+        // 2. Slug kosong (untuk create atau update tanpa slug)
+        if (!empty($value) && ($oldName !== $value || empty($this->attributes['slug']))) {
+            $this->attributes['slug'] = $this->generateUniqueSlug($value);
+        }
+    }
+
+    /**
+     * Generate unique slug untuk cooperative.
+     * Jika slug sudah ada, tambahkan suffix -2, -3, dst.
+     *
+     * @param string $name
+     * @return string
+     */
+    protected function generateUniqueSlug(string $name): string
+    {
+        $baseSlug = Str::slug($name);
+
+        // Jika baseSlug kosong (misalnya nama hanya karakter khusus), gunakan fallback
+        if (empty($baseSlug)) {
+            $baseSlug = 'koperasi';
+        }
+
+        $slug = $baseSlug;
+        $counter = 2;
+        $excludeId = $this->id ?? null;
+
+        // Loop sampai menemukan slug yang unik
+        while ($this->slugExists($slug, $excludeId)) {
+            $slug = $baseSlug . '-' . $counter;
+            $counter++;
+
+            // Safety limit untuk menghindari infinite loop
+            if ($counter > 1000) {
+                // Fallback: gunakan timestamp jika masih duplikat setelah 1000 attempts
+                $slug = $baseSlug . '-' . time();
+                break;
+            }
+        }
+
+        return $slug;
+    }
+
+    /**
+     * Cek apakah slug sudah ada di database.
+     *
+     * @param string $slug
+     * @param int|null $excludeId ID cooperative yang di-exclude (untuk update)
+     * @return bool
+     */
+    protected function slugExists(string $slug, ?int $excludeId = null): bool
+    {
+        $query = static::where('slug', $slug);
+
+        // Exclude current record jika sedang update
+        if ($excludeId) {
+            $query->where('id', '!=', $excludeId);
+        }
+
+        return $query->exists();
     }
 
     /**

@@ -2,10 +2,12 @@
 
 namespace App\Filament\Resources\Cooperatives\Tables;
 
+use App\Filament\Imports\CooperativeImporter;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
+use Filament\Actions\ImportAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\ImageColumn;
@@ -87,6 +89,23 @@ class CooperativesTable
             ])
             ->filters([
                 TrashedFilter::make(),
+            ])
+            ->headerActions([
+                ImportAction::make()
+                    ->importer(CooperativeImporter::class)
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->visible(function () {
+                        /** @var \App\Models\User|null $user */
+                        $user = Auth::user();
+
+                        if (!$user) {
+                            return false;
+                        }
+
+                        // Hanya super admin yang bisa import
+                        return (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin())
+                            || (method_exists($user, 'hasRole') && $user->hasRole('super_admin'));
+                    }),
             ])
             ->recordActions([
                 ViewAction::make(),

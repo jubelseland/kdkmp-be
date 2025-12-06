@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\Members\Tables;
 
-use App\Filament\Exports\MemberExporter;
 use App\Filament\Imports\MemberImporter;
 use App\Filament\Resources\Members\Actions\ApproveMemberAction;
 use App\Filament\Resources\Members\Actions\BulkApproveMemberAction;
@@ -10,10 +9,8 @@ use App\Filament\Resources\Members\Actions\BulkRejectMemberAction;
 use App\Filament\Resources\Members\Actions\RejectMemberAction;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
-use Filament\Actions\ExportBulkAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Actions\ExportAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\ImportAction;
 use Filament\Actions\RestoreBulkAction;
@@ -150,19 +147,12 @@ class MembersTable
                 ])
             ])
             ->headerActions([
-                ExportAction::make()
-                    ->exporter(MemberExporter::class)
-                    ->icon('heroicon-m-arrow-up-tray'),
                 ImportAction::make()
                     ->importer(MemberImporter::class)
                     ->icon('heroicon-m-arrow-down-tray'),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    ExportBulkAction::make()
-                        ->label('Export anggota selected')
-                        ->exporter(MemberExporter::class)
-                        ->icon('heroicon-m-arrow-down-tray'),
                     BulkApproveMemberAction::make(),
                     BulkRejectMemberAction::make(),
                     DeleteBulkAction::make(),

@@ -37,6 +37,11 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Livewire\Livewire;
+use App\Livewire\UpdatePassword;
+use Illuminate\Support\Facades\Event;
+use Filament\Events\ServingFilament;
+use Illuminate\Support\Facades\Log;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -82,6 +87,13 @@ class AppServiceProvider extends ServiceProvider
 
         // Configure rate limiters
         $this->configureRateLimiting();
+
+        // Override Breezy UpdatePassword component dengan komponen custom kita
+        // Menggunakan event ServingFilament untuk override setelah plugin boot
+        Event::listen(ServingFilament::class, function () {
+            // Override component setelah Breezy mendaftarkannya
+            Livewire::component('update_password', UpdatePassword::class);
+        });
     }
 
     /**

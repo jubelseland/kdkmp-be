@@ -16,6 +16,11 @@ class CreateSavingType extends CreateRecord
         return $this->getResource()::getUrl('index');
     }
 
+    public function getTitle(): string
+    {
+        return 'Buat Jenis Simpanan Baru';
+    }
+
     protected function mutateFormDataBeforeCreate(array $data): array
     {
         // Set cooperative_id dari Filament tenant atau user

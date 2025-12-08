@@ -77,7 +77,12 @@ Untuk pertanyaan atau bantuan:
 -   **Issues**: Buat issue di repository
 -   **Contact**: Hubungi tim development
 
+## Staging
+Untuk environment staging
+
+
 ---
 
 **Last Updated:** October 2024  
 **Version:** 1.0.0
+

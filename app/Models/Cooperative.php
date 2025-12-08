@@ -16,6 +16,7 @@ class Cooperative extends Model implements HasAvatar
 
     protected $fillable = [
         'village_id',
+        'nik',
         'legal_number',
         'name',
         'slug',

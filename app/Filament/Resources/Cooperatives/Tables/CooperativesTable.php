@@ -33,6 +33,9 @@ class CooperativesTable
                     ->label('Desa/Kelurahan')
                     ->searchable()
                     ->sortable(),
+                TextColumn::make('nik')
+                    ->label('NIK')
+                    ->searchable(),
                 TextColumn::make('legal_number')
                     ->label('Nomor Badan Hukum')
                     ->searchable(),

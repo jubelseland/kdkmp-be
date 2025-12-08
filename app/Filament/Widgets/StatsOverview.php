@@ -6,6 +6,8 @@ use App\Models\Member;
 use App\Models\SavingAccount;
 use App\Models\SavingTransaction;
 use App\Models\SavingWithdrawal;
+use App\Services\FinancialReportService;
+use Filament\Facades\Filament;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
@@ -16,6 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
 class StatsOverview extends StatsOverviewWidget
 {
     use InteractsWithPageFilters;
+
     protected function getStats(): array
     {
         // Filament tenancy akan otomatis handle filtering
@@ -95,6 +98,40 @@ class StatsOverview extends StatsOverviewWidget
         $averageBalance = $totalMembers > 0 ? $totalSavings / $totalMembers : 0;
         $averageBalanceFormatted = 'Rp ' . number_format($averageBalance, 0, ',', '.');
 
+        // ---- Kartu Laporan Keuangan (SHU, Aset, Ekuitas) ----
+        $cooperativeId = Filament::getTenant()?->id ?? Auth::user()?->cooperative_id;
+        $financeStats = [
+            'shu' => null,
+            'total_assets' => null,
+            'total_liabilities_equity' => null,
+        ];
+
+        if ($cooperativeId && $startDate && $endDate) {
+            $financeService = new FinancialReportService();
+
+            // Income Statement (SHU / Laba Rugi)
+            try {
+                $income = $financeService->getIncomeStatement($cooperativeId, $startDate, $endDate);
+                $financeStats['shu'] = $income['shu'] ?? null;
+            } catch (\Throwable $e) {
+                // Biarkan kosong jika ada error data
+            }
+
+            // Balance Sheet (Posisi Keuangan)
+            try {
+                $balanceSheet = $financeService->getBalanceSheet($cooperativeId, $endDate);
+                $financeStats['total_assets'] = $balanceSheet['assets']['total_assets'] ?? null;
+                $financeStats['total_liabilities_equity'] = $balanceSheet['total_liabilities_and_equity'] ?? null;
+            } catch (\Throwable $e) {
+                // Biarkan kosong jika ada error data
+            }
+        }
+
+        // Helper format rupiah
+        $formatCurrency = fn(?float $value): string => $value === null
+            ? 'Rp 0'
+            : 'Rp ' . number_format($value, 0, ',', '.');
+
         return [
             Stat::make('Total Anggota', $totalMembers)
                 ->description($newMembersInPeriod . ' anggota baru dalam periode')
@@ -106,20 +143,37 @@ class StatsOverview extends StatsOverviewWidget
                 ->descriptionIcon('heroicon-m-banknotes')
                 ->color('primary'),
 
-            Stat::make('Transaksi dalam Periode', $transactionsInPeriod)
-                ->description($transactionGrowth >= 0 ? '+' . $transactionGrowth . '% dari bulan lalu' : $transactionGrowth . '% dari bulan lalu')
-                ->descriptionIcon($transactionGrowth >= 0 ? 'heroicon-m-arrow-trending-up' : 'heroicon-m-arrow-trending-down')
-                ->color($transactionGrowth >= 0 ? 'success' : 'danger'),
+            // Stat::make('Transaksi dalam Periode', $transactionsInPeriod)
+            //     ->description($transactionGrowth >= 0 ? '+' . $transactionGrowth . '% dari bulan lalu' : $transactionGrowth . '% dari bulan lalu')
+            //     ->descriptionIcon($transactionGrowth >= 0 ? 'heroicon-m-arrow-trending-up' : 'heroicon-m-arrow-trending-down')
+            //     ->color($transactionGrowth >= 0 ? 'success' : 'danger'),
 
-            Stat::make('Penarikan dalam Periode', $withdrawalsFormatted)
-                ->description('Total penarikan dalam periode')
-                ->descriptionIcon('heroicon-m-arrow-down-tray')
-                ->color('warning'),
+            // Stat::make('Penarikan dalam Periode', $withdrawalsFormatted)
+            //     ->description('Total penarikan dalam periode')
+            //     ->descriptionIcon('heroicon-m-arrow-down-tray')
+            //     ->color('warning'),
 
             Stat::make('Rata-rata Saldo', $averageBalanceFormatted)
                 ->description('Per anggota')
                 ->descriptionIcon('heroicon-m-calculator')
                 ->color('info'),
+
+            // SHU / Laba Bersih periode
+            Stat::make('SHU Berjalan', $formatCurrency($financeStats['shu']))
+                ->description('Berdasarkan jurnal yang sudah diposting')
+                ->descriptionIcon('heroicon-m-banknotes')
+                ->color(($financeStats['shu'] ?? 0) >= 0 ? 'success' : 'danger'),
+
+            // Total Aset & Liabilitas+Ekuitas
+            Stat::make('Total Aset', $formatCurrency($financeStats['total_assets']))
+                ->description('Posisi keuangan akhir periode')
+                ->descriptionIcon('heroicon-m-building-library')
+                ->color('primary'),
+
+            Stat::make('Total Kewajiban + Ekuitas', $formatCurrency($financeStats['total_liabilities_equity']))
+                ->description('Harus seimbang dengan total aset')
+                ->descriptionIcon('heroicon-m-scale')
+                ->color('secondary'),
         ];
     }
 

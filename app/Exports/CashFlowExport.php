@@ -2,195 +2,407 @@
 
 namespace App\Exports;
 
-use App\Models\ChartOfAccount;
-use Illuminate\Support\Facades\DB;
+use App\Models\Cooperative;
+use App\Services\FinancialReportService;
+use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
+use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
+use Maatwebsite\Excel\Concerns\WithColumnWidths;
+use Maatwebsite\Excel\Concerns\WithCustomStartCell;
+use Maatwebsite\Excel\Concerns\WithEvents;
+use Maatwebsite\Excel\Events\AfterSheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
 
-class CashFlowExport implements FromCollection, WithHeadings, WithStyles, WithTitle
+class CashFlowExport implements FromCollection, WithHeadings, WithMapping, WithStyles, WithTitle, WithColumnWidths, WithCustomStartCell, WithEvents
 {
     protected int $cooperativeId;
     protected string $startDate;
     protected string $endDate;
+    protected array $cashFlowData;
+    protected ?Cooperative $cooperative = null;
+    protected $collectionData = null;
 
     public function __construct(int $cooperativeId, string $startDate, string $endDate)
     {
         $this->cooperativeId = $cooperativeId;
         $this->startDate = $startDate;
         $this->endDate = $endDate;
+        $this->cooperative = Cooperative::find($cooperativeId);
+
+        try {
+            $service = new FinancialReportService();
+            $this->cashFlowData = $service->getCashFlowStatement($cooperativeId, $startDate, $endDate);
+        } catch (\Exception $e) {
+            // Jika error, set data kosong
+            \Illuminate\Support\Facades\Log::error('Error getting cash flow statement: ' . $e->getMessage());
+            $this->cashFlowData = [
+                'operating_activities' => ['items' => [], 'total' => 0],
+                'investing_activities' => ['items' => [], 'total' => 0],
+                'financing_activities' => ['items' => [], 'total' => 0],
+                'net_cash_flow' => 0,
+                'beginning_cash_balance' => 0,
+                'ending_cash_balance' => 0,
+            ];
+        }
+    }
+
+    public function startCell(): string
+    {
+        return 'A5'; // Start data from row 5 (after header rows)
     }
 
     public function collection()
     {
-        // Get Kas account (111)
-        $kasAccount = ChartOfAccount::where('cooperative_id', $this->cooperativeId)
-            ->where('code', '111')
-            ->first();
-
-        if (!$kasAccount) {
-            return collect([
-                ['LAPORAN ARUS KAS', ''],
-                ['Akun Kas (111) tidak ditemukan', ''],
-            ]);
-        }
-
-        // Get cash flow data using the same query as ListCashFlowReports
-        $cashFlowData = DB::table('journal_entry_details')
-            ->select([
-                'journal_entries.description as account_name',
-                'other_detail_coa.cash_flow_category as category',
-                DB::raw('(journal_entry_details.debit_amount - journal_entry_details.credit_amount) as cash_amount'),
-            ])
-            ->join('journal_entries', 'journal_entry_details.journal_entry_id', '=', 'journal_entries.id')
-            ->join('journal_entry_details as other_detail', function($join) use ($kasAccount) {
-                $join->on('journal_entry_details.journal_entry_id', '=', 'other_detail.journal_entry_id')
-                     ->where('other_detail.chart_of_account_id', '!=', $kasAccount->id);
-            })
-            ->join('chart_of_accounts as other_detail_coa', 'other_detail.chart_of_account_id', '=', 'other_detail_coa.id')
-            ->where('journal_entry_details.chart_of_account_id', $kasAccount->id)
-            ->where('journal_entries.cooperative_id', $this->cooperativeId)
-            ->where('journal_entries.status', 'posted')
-            ->whereBetween('journal_entries.journal_date', [$this->startDate, $this->endDate])
-            ->whereNotNull('other_detail_coa.cash_flow_category')
-            ->groupBy('journal_entry_details.journal_entry_id', 'other_detail_coa.cash_flow_category', 'journal_entry_details.debit_amount', 'journal_entry_details.credit_amount', 'journal_entries.description')
-            ->orderByRaw("FIELD(other_detail_coa.cash_flow_category, 'Operasional', 'Investasi', 'Pendanaan')")
-            ->get();
-
-        // Group by category
-        $grouped = $cashFlowData->groupBy('category');
-
         $rows = [];
 
-        // Header
-        $rows[] = ['LAPORAN ARUS KAS', ''];
-        $rows[] = ['Periode: ' . $this->startDate . ' s/d ' . $this->endDate, ''];
-        $rows[] = ['', ''];
-
-        // Process each category
-        $totalOperasional = 0;
-        $totalInvestasi = 0;
-        $totalPendanaan = 0;
-
         // KEGIATAN OPERASI
-        if ($grouped->has('Operasional')) {
-            $rows[] = ['KEGIATAN OPERASI', ''];
-            foreach ($grouped['Operasional'] as $item) {
-                $rows[] = ['  ' . $item->account_name, $item->cash_amount];
-                $totalOperasional += $item->cash_amount;
+        $rows[] = [
+            'type' => 'section',
+            'description' => 'KEGIATAN OPERASI',
+            'amount' => null,
+        ];
+        $operatingItems = $this->cashFlowData['operating_activities']['items'] ?? [];
+        if (empty($operatingItems)) {
+            // Jika tidak ada item, tetap tampilkan subtotal dengan nilai 0
+        } else {
+            foreach ($operatingItems as $item) {
+                $rows[] = [
+                    'type' => 'item',
+                    'description' => $item['account_name'] ?? $item['description'] ?? 'Item',
+                    'amount' => (float) ($item['net_amount'] ?? 0),
+                ];
             }
-            $rows[] = ['Jumlah arus kas operasi', $totalOperasional];
-            $rows[] = ['', ''];
         }
+        $rows[] = [
+            'type' => 'subtotal',
+            'description' => 'Jumlah arus kas operasi',
+            'amount' => (float) ($this->cashFlowData['operating_activities']['total'] ?? 0),
+        ];
+        $rows[] = [
+            'type' => 'empty',
+            'description' => '',
+            'amount' => null,
+        ];
 
         // KEGIATAN INVESTASI
-        if ($grouped->has('Investasi')) {
-            $rows[] = ['KEGIATAN INVESTASI', ''];
-            foreach ($grouped['Investasi'] as $item) {
-                $rows[] = ['  ' . $item->account_name, $item->cash_amount];
-                $totalInvestasi += $item->cash_amount;
+        $rows[] = [
+            'type' => 'section',
+            'description' => 'KEGIATAN INVESTASI',
+            'amount' => null,
+        ];
+        $investingItems = $this->cashFlowData['investing_activities']['items'] ?? [];
+        if (empty($investingItems)) {
+            // Jika tidak ada item, tetap tampilkan subtotal dengan nilai 0
+        } else {
+            foreach ($investingItems as $item) {
+                $rows[] = [
+                    'type' => 'item',
+                    'description' => $item['account_name'] ?? $item['description'] ?? 'Item',
+                    'amount' => (float) ($item['net_amount'] ?? 0),
+                ];
             }
-            $rows[] = ['Jumlah arus kas investasi', $totalInvestasi];
-            $rows[] = ['', ''];
         }
+        $rows[] = [
+            'type' => 'subtotal',
+            'description' => 'Jumlah arus kas investasi',
+            'amount' => (float) ($this->cashFlowData['investing_activities']['total'] ?? 0),
+        ];
+        $rows[] = [
+            'type' => 'empty',
+            'description' => '',
+            'amount' => null,
+        ];
 
         // KEGIATAN PENDANAAN
-        if ($grouped->has('Pendanaan')) {
-            $rows[] = ['KEGIATAN PENDANAAN', ''];
-            foreach ($grouped['Pendanaan'] as $item) {
-                $rows[] = ['  ' . $item->account_name, $item->cash_amount];
-                $totalPendanaan += $item->cash_amount;
+        $rows[] = [
+            'type' => 'section',
+            'description' => 'KEGIATAN PENDANAAN',
+            'amount' => null,
+        ];
+        $financingItems = $this->cashFlowData['financing_activities']['items'] ?? [];
+        if (empty($financingItems)) {
+            // Jika tidak ada item, tetap tampilkan subtotal dengan nilai 0
+        } else {
+            foreach ($financingItems as $item) {
+                $rows[] = [
+                    'type' => 'item',
+                    'description' => $item['account_name'] ?? $item['description'] ?? 'Item',
+                    'amount' => (float) ($item['net_amount'] ?? 0),
+                ];
             }
-            $rows[] = ['Jumlah arus kas pendanaan', $totalPendanaan];
-            $rows[] = ['', ''];
         }
+        $rows[] = [
+            'type' => 'subtotal',
+            'description' => 'Jumlah arus kas pendanaan',
+            'amount' => (float) ($this->cashFlowData['financing_activities']['total'] ?? 0),
+        ];
+        $rows[] = [
+            'type' => 'empty',
+            'description' => '',
+            'amount' => null,
+        ];
 
         // SUMMARY
-        $netCashFlow = $totalOperasional + $totalInvestasi + $totalPendanaan;
+        $rows[] = [
+            'type' => 'summary',
+            'description' => 'KENAIKAN (PENURUNAN) BERSIH KAS DAN SETARA KAS',
+            'amount' => (float) ($this->cashFlowData['net_cash_flow'] ?? 0),
+        ];
+        $rows[] = [
+            'type' => 'summary',
+            'description' => 'SALDO KAS DAN SETARA KAS AWAL PERIODE',
+            'amount' => (float) ($this->cashFlowData['beginning_cash_balance'] ?? 0),
+        ];
+        $rows[] = [
+            'type' => 'total',
+            'description' => 'SALDO KAS DAN SETARA KAS AKHIR PERIODE',
+            'amount' => (float) ($this->cashFlowData['ending_cash_balance'] ?? 0),
+        ];
 
-        // Get beginning cash balance
-        $beginningCash = DB::table('journal_entry_details')
-            ->join('journal_entries', 'journal_entry_details.journal_entry_id', '=', 'journal_entries.id')
-            ->where('journal_entry_details.chart_of_account_id', $kasAccount->id)
-            ->where('journal_entries.cooperative_id', $this->cooperativeId)
-            ->where('journal_entries.status', 'posted')
-            ->where('journal_entries.journal_date', '<', $this->startDate)
-            ->selectRaw('SUM(journal_entry_details.debit_amount - journal_entry_details.credit_amount) as balance')
-            ->value('balance') ?? 0;
-
-        $endingCash = $beginningCash + $netCashFlow;
-
-        $rows[] = ['KENAIKAN (PENURUNAN)', $netCashFlow];
-        $rows[] = ['SALDO AWAL', $beginningCash];
-        $rows[] = ['SALDO AKHIR', $endingCash];
-
-        return collect($rows);
+        $this->collectionData = collect($rows);
+        return $this->collectionData;
     }
 
     public function headings(): array
     {
         return [
             'Keterangan',
-            'Jumlah',
+            'Jumlah (Rp)',
+        ];
+    }
+
+    public function map($row): array
+    {
+        // Hanya return description dan amount, tanpa type
+        // Pastikan amount ditulis sebagai number, termasuk 0
+        $amount = $row['amount'] !== null ? (float) $row['amount'] : 0;
+        return [
+            $row['description'],
+            $amount, // Selalu return number, termasuk 0
+        ];
+    }
+
+    public function columnWidths(): array
+    {
+        return [
+            'A' => 60,  // Keterangan
+            'B' => 20,  // Jumlah
         ];
     }
 
     public function styles(Worksheet $sheet)
     {
-        // Header styling (row 1)
-        $sheet->getStyle('A1:B1')->applyFromArray([
+        // Get cooperative name
+        $cooperativeName = $this->cooperative?->name ?? 'Koperasi';
+
+        // Format date
+        $startDateFormatted = Carbon::parse($this->startDate)->format('d/m/Y');
+        $endDateFormatted = Carbon::parse($this->endDate)->format('d/m/Y');
+        $dateText = 'Periode: ' . $startDateFormatted . ' s/d ' . $endDateFormatted;
+
+        // Add header rows
+        // Row 1: Title "LAPORAN ARUS KAS"
+        $sheet->setCellValue('A1', 'LAPORAN ARUS KAS');
+        $sheet->mergeCells('A1:B1');
+        $sheet->getStyle('A1')->applyFromArray([
+            'font' => [
+                'bold' => true,
+                'size' => 16,
+            ],
+            'alignment' => [
+                'horizontal' => Alignment::HORIZONTAL_CENTER,
+                'vertical' => Alignment::VERTICAL_CENTER,
+            ],
+        ]);
+        $sheet->getRowDimension(1)->setRowHeight(30);
+
+        // Row 2: Cooperative name
+        $sheet->setCellValue('A2', $cooperativeName);
+        $sheet->mergeCells('A2:B2');
+        $sheet->getStyle('A2')->applyFromArray([
             'font' => [
                 'bold' => true,
                 'size' => 14,
             ],
-            'fill' => [
-                'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
-                'startColor' => ['rgb' => '4F46E5'],
-            ],
-            'font' => [
-                'color' => ['rgb' => 'FFFFFF'],
-                'bold' => true,
+            'alignment' => [
+                'horizontal' => Alignment::HORIZONTAL_CENTER,
+                'vertical' => Alignment::VERTICAL_CENTER,
             ],
         ]);
+        $sheet->getRowDimension(2)->setRowHeight(25);
 
-        // Auto-size columns
-        $sheet->getColumnDimension('A')->setAutoSize(true);
-        $sheet->getColumnDimension('B')->setWidth(20);
+        // Row 3: Date
+        $sheet->setCellValue('A3', $dateText);
+        $sheet->mergeCells('A3:B3');
+        $sheet->getStyle('A3')->applyFromArray([
+            'font' => [
+                'size' => 12,
+            ],
+            'alignment' => [
+                'horizontal' => Alignment::HORIZONTAL_CENTER,
+                'vertical' => Alignment::VERTICAL_CENTER,
+            ],
+        ]);
+        $sheet->getRowDimension(3)->setRowHeight(20);
 
-        // Number format for amount column (currency format)
-        $lastRow = $sheet->getHighestRow();
-        $sheet->getStyle('B4:B' . $lastRow)->getNumberFormat()
-            ->setFormatCode('_("Rp"* #,##0_);_("Rp"* (#,##0);_("Rp"* "-"_);_(@_)');
+        // Row 4: Empty (spacing)
+        $sheet->getRowDimension(4)->setRowHeight(10);
 
-        // Bold for category headers and subtotals
-        for ($row = 1; $row <= $lastRow; $row++) {
-            $cellValue = $sheet->getCell('A' . $row)->getValue();
-
-            // Category headers (KEGIATAN...)
-            if (strpos($cellValue, 'KEGIATAN') !== false ||
-                strpos($cellValue, 'LAPORAN') !== false ||
-                strpos($cellValue, 'KENAIKAN') !== false ||
-                strpos($cellValue, 'SALDO') !== false) {
-                $sheet->getStyle('A' . $row . ':B' . $row)->applyFromArray([
-                    'font' => ['bold' => true],
-                ]);
-            }
-
-            // Subtotals (Jumlah arus kas...)
-            if (strpos($cellValue, 'Jumlah arus kas') !== false) {
-                $sheet->getStyle('A' . $row . ':B' . $row)->applyFromArray([
-                    'font' => ['bold' => true],
-                    'fill' => [
-                        'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
-                        'startColor' => ['rgb' => 'F3F4F6'],
-                    ],
-                ]);
-            }
-        }
+        // Row 5: Headers (from WithHeadings) - Background merah dengan teks putih (konsisten dengan Neraca Saldo & Buku Besar)
+        $sheet->getStyle('A5:B5')->applyFromArray([
+            'font' => [
+                'bold' => true,
+                'size' => 12,
+                'color' => ['rgb' => 'FFFFFF'],
+            ],
+            'fill' => [
+                'fillType' => Fill::FILL_SOLID,
+                'startColor' => ['rgb' => 'DC2626'], // Red-600 (sesuai tema aplikasi, konsisten dengan Neraca Saldo & Buku Besar)
+            ],
+            'alignment' => [
+                'horizontal' => Alignment::HORIZONTAL_CENTER,
+                'vertical' => Alignment::VERTICAL_CENTER,
+            ],
+            'borders' => [
+                'allBorders' => [
+                    'borderStyle' => Border::BORDER_THIN,
+                    'color' => ['rgb' => '000000'],
+                ],
+            ],
+        ]);
+        $sheet->getRowDimension(5)->setRowHeight(25);
 
         return [];
+    }
+
+    public function registerEvents(): array
+    {
+        return [
+            AfterSheet::class => function (AfterSheet $event) {
+                $sheet = $event->sheet->getDelegate();
+                $highestRow = $sheet->getHighestRow();
+
+                // Style data rows
+                $dataStartRow = 6; // After header row (row 5)
+                $currentRow = $dataStartRow;
+
+                // Get collection data (gunakan yang sudah disimpan untuk menghindari double call)
+                $collection = $this->collectionData ?? $this->collection();
+
+                // Pastikan kita iterate dengan benar
+                foreach ($collection as $row) {
+                    $rowType = $row['type'] ?? 'item';
+                    $rowStyle = $sheet->getStyle("A{$currentRow}:B{$currentRow}");
+
+                    // Pastikan description ditulis (jika belum ditulis oleh WithMapping)
+                    if ($row['description'] !== null && $row['description'] !== '') {
+                        $sheet->setCellValue("A{$currentRow}", $row['description']);
+                    }
+
+                    // Style based on row type
+                    switch ($rowType) {
+                        case 'section':
+                            // Section header (KEGIATAN OPERASI, KEGIATAN INVESTASI, KEGIATAN PENDANAAN) - hanya bold, tanpa background
+                            $rowStyle->applyFromArray([
+                                'font' => [
+                                    'bold' => true,
+                                    'size' => 12,
+                                ],
+                            ]);
+                            break;
+
+                        case 'item':
+                            // Regular item - tanpa background dan border (clean)
+                            $sheet->getStyle("A{$currentRow}")->applyFromArray([
+                                'alignment' => [
+                                    'horizontal' => Alignment::HORIZONTAL_LEFT,
+                                    'indent' => 2,
+                                ],
+                            ]);
+                            // Pastikan nilai ditulis ke cell (termasuk 0)
+                            $amount = $row['amount'] !== null ? (float) $row['amount'] : 0;
+                            $sheet->setCellValue("B{$currentRow}", $amount);
+                            $sheet->getStyle("B{$currentRow}")->getNumberFormat()
+                                ->setFormatCode('#,##0');
+                            $sheet->getStyle("B{$currentRow}")->getAlignment()
+                                ->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+                            break;
+
+                        case 'subtotal':
+                            // Subtotal (Jumlah arus kas...) - bold dengan background light blue
+                            $rowStyle->applyFromArray([
+                                'font' => [
+                                    'bold' => true,
+                                    'size' => 11,
+                                ],
+                                'fill' => [
+                                    'fillType' => Fill::FILL_SOLID,
+                                    'startColor' => ['rgb' => 'DBEAFE'], // Light blue
+                                ],
+                            ]);
+                            // Pastikan nilai ditulis ke cell (termasuk 0)
+                            $amount = $row['amount'] !== null ? (float) $row['amount'] : 0;
+                            $sheet->setCellValue("B{$currentRow}", $amount);
+                            $sheet->getStyle("B{$currentRow}")->getNumberFormat()
+                                ->setFormatCode('#,##0');
+                            $sheet->getStyle("B{$currentRow}")->getAlignment()
+                                ->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+                            break;
+
+                        case 'summary':
+                            // Summary (KENAIKAN, SALDO AWAL) - bold tanpa background
+                            $rowStyle->applyFromArray([
+                                'font' => [
+                                    'bold' => true,
+                                    'size' => 11,
+                                ],
+                            ]);
+                            // Pastikan nilai ditulis ke cell (termasuk 0)
+                            $amount = $row['amount'] !== null ? (float) $row['amount'] : 0;
+                            $sheet->setCellValue("B{$currentRow}", $amount);
+                            $sheet->getStyle("B{$currentRow}")->getNumberFormat()
+                                ->setFormatCode('#,##0');
+                            $sheet->getStyle("B{$currentRow}")->getAlignment()
+                                ->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+                            break;
+
+                        case 'total':
+                            // Total (SALDO AKHIR) - bold dengan background light blue
+                            $rowStyle->applyFromArray([
+                                'font' => [
+                                    'bold' => true,
+                                    'size' => 12,
+                                ],
+                                'fill' => [
+                                    'fillType' => Fill::FILL_SOLID,
+                                    'startColor' => ['rgb' => 'DBEAFE'], // Light blue
+                                ],
+                            ]);
+                            // Pastikan nilai ditulis ke cell (termasuk 0)
+                            $amount = $row['amount'] !== null ? (float) $row['amount'] : 0;
+                            $sheet->setCellValue("B{$currentRow}", $amount);
+                            $sheet->getStyle("B{$currentRow}")->getNumberFormat()
+                                ->setFormatCode('#,##0');
+                            $sheet->getStyle("B{$currentRow}")->getAlignment()
+                                ->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+                            break;
+
+                        case 'empty':
+                            // Empty row (spacing)
+                            $sheet->getRowDimension($currentRow)->setRowHeight(5);
+                            break;
+                    }
+
+                    $currentRow++;
+                }
+            },
+        ];
     }
 
     public function title(): string
@@ -198,4 +410,3 @@ class CashFlowExport implements FromCollection, WithHeadings, WithStyles, WithTi
         return 'Laporan Arus Kas';
     }
 }
-

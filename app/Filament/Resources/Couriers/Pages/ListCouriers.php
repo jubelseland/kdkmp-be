@@ -14,7 +14,7 @@ class ListCouriers extends ListRecords
     {
         return [
             CreateAction::make()
-                ->label('Tambah Driver')
+                ->label('Tambah Kurir Baru')
                 ->icon('heroicon-o-plus-circle'),
         ];
     }

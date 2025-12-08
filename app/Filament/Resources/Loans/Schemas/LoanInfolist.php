@@ -77,14 +77,14 @@ class LoanInfolist
                       ->schema([
                         TextEntry::make('amount')
                           ->label('Jumlah Pinjaman')
-                          ->money('IDR')
+                          ->money('IDR', decimalPlaces: 0)
                           ->weight('bold')
                           ->color('success')
                           ->icon('heroicon-o-banknotes'),
                         TextEntry::make('interest_rate')
                           ->label('Suku Bunga')
-                          ->suffix('% per tahun')
                           ->numeric()
+                          ->suffix('% per bulan')
                           ->icon('heroicon-o-calculator'),
                         TextEntry::make('term_months')
                           ->label('Jangka Waktu')
@@ -99,17 +99,17 @@ class LoanInfolist
                             fn($record) => $record->amount && $record->term_months ?
                               round($record->amount / $record->term_months, 2) : 0
                           )
-                          ->money('IDR')
+                          ->money('IDR', decimalPlaces: 0)
                           ->weight('bold')
                           ->color('primary')
                           ->icon('heroicon-o-currency-dollar'),
                         TextEntry::make('admin_fee')
                           ->label('Biaya Admin')
-                          ->money('IDR')
+                          ->money('IDR', decimalPlaces: 0)
                           ->icon('heroicon-o-banknotes'),
                         TextEntry::make('total_loan_amount')
                           ->label('Total Pinjaman')
-                          ->money('IDR')
+                          ->money('IDR', decimalPlaces: 0)
                           ->weight('bold')
                           ->color('warning')
                           ->icon('heroicon-o-calculator'),
@@ -127,6 +127,12 @@ class LoanInfolist
                       ->placeholder('Tidak ada tujuan yang disebutkan')
                       ->markdown()
                       ->prose(),
+                    ImageEntry::make('collateral_file')
+                      ->label('Dokumen Jaminan')
+                      ->disk('public')
+                      ->placeholder('Tidak ada dokumen jaminan')
+                      ->imageHeight(222)
+                      ->imageWidth(222),
                   ])
                   ->collapsible(),
               ]),
@@ -236,14 +242,14 @@ class LoanInfolist
                         TextEntry::make('total_paid_amount')
                           ->label('Total Dibayar')
                           ->state(fn($record) => $record->loanPayments()->where('status', 'confirmed')->sum('amount'))
-                          ->money('IDR')
+                          ->money('IDR', decimalPlaces: 0)
                           ->weight('bold')
                           ->color('success')
                           ->icon('heroicon-o-banknotes'),
                         TextEntry::make('remaining_amount')
                           ->label('Sisa Tagihan')
                           ->state(fn($record) => $record->total_loan_amount - $record->loanPayments()->where('status', 'confirmed')->sum('amount'))
-                          ->money('IDR')
+                          ->money('IDR', decimalPlaces: 0)
                           ->weight('bold')
                           ->color('warning')
                           ->icon('heroicon-o-calculator'),

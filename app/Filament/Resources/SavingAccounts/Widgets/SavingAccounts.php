@@ -16,17 +16,21 @@ class SavingAccounts extends StatsOverviewWidget
 
         $types = SavingType::query()->pluck('id', 'name');
         $byTypeStats = [];
+
+        // Helper format rupiah tanpa desimal, dengan prefix "Rp"
+        $formatCurrency = fn(float $value): string => 'Rp ' . number_format($value, 0, ',', '.');
+
         foreach ($types as $typeName => $typeId) {
             $count = SavingAccount::query()->where('saving_type_id', $typeId)->count();
             $balance = (float) SavingAccount::query()->where('saving_type_id', $typeId)->sum('balance');
-            $byTypeStats[] = Stat::make($typeName, Number::currency($balance, 'IDR'))
+            $byTypeStats[] = Stat::make($typeName, $formatCurrency($balance))
                 ->description(Number::format($count) . ' rekening')
                 ->descriptionIcon('heroicon-m-banknotes')
                 ->color('primary');
         }
 
         return array_merge([
-            Stat::make('Total Saldo', Number::currency($totalBalance, 'IDR'))
+            Stat::make('Total Saldo', $formatCurrency($totalBalance))
                 ->description('Akumulasi semua rekening')
                 ->descriptionIcon('heroicon-m-banknotes')
                 ->color('success'),

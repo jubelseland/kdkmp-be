@@ -22,7 +22,7 @@ class CreateCourier extends CreateRecord
 
     public function getTitle(): string
     {
-        return 'Registrasi Mitra';
+        return 'Pendaftaran Kurir Baru';
     }
 
     protected function handleRecordCreation(array $data): \Illuminate\Database\Eloquent\Model

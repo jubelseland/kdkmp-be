@@ -3,12 +3,12 @@
 namespace App\Filament\Resources\SavingTransactions\Pages;
 
 use App\Filament\Resources\SavingTransactions\SavingTransactionResource;
+use App\Filament\Resources\SavingTransactions\Widgets\SavingTransactionWidget;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use App\Models\SavingTransaction;
 use Illuminate\Database\Eloquent\Builder;
-use App\Filament\Widgets\SavingTransactionWidget;
 use Filament\Support\Icons\Heroicon;
 
 class ListSavingTransactions extends ListRecords

@@ -14,6 +14,21 @@ class Dashboard extends BaseDashboard
 {
   use HasFiltersForm;
 
+  public static function getNavigationIcon(): ?string
+  {
+    return 'heroicon-o-squares-2x2';
+  }
+
+  public static function getNavigationLabel(): string
+  {
+    return 'Dashboard';
+  }
+
+  public function getTitle(): string
+  {
+    return 'Dashboard';
+  }
+
   public function filtersForm(Schema $schema): Schema
   {
     return $schema

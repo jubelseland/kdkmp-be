@@ -35,7 +35,7 @@ class MemberResource extends Resource
 
     protected static string | UnitEnum | null $navigationGroup = 'Manajemen Koperasi';
 
-    protected static ?string $pluralModelLabel = 'Anggota';
+    protected static ?string $pluralModelLabel = 'Data Anggota';
 
     public static function getNavigationBadge(): ?string
     {

@@ -119,6 +119,7 @@ class LoansTable
                     ->sortable()
                     ->searchable(),
             ])
+            ->defaultSort('created_at', 'desc')
             ->filters([
                 // Filter Status Pinjaman
                 SelectFilter::make('status')

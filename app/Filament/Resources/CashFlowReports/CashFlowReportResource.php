@@ -13,6 +13,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
 use UnitEnum;
 
 class CashFlowReportResource extends Resource
@@ -36,10 +37,18 @@ class CashFlowReportResource extends Resource
                 TextColumn::make('category')
                     ->label('Kategori')
                     ->badge()
-                    ->color(fn (string $state): string => match ($state) {
-                        'Operasional' => 'success',
-                        'Investasi' => 'warning',
-                        'Pendanaan' => 'info',
+                    ->formatStateUsing(fn(string $state): string => match ($state) {
+                        'cash_equivalent' => 'Kas / Setara Kas',
+                        'operating' => 'Operasi',
+                        'investing' => 'Investasi',
+                        'financing' => 'Pendanaan',
+                        default => ucwords(str_replace('_', ' ', $state)),
+                    })
+                    ->color(fn(string $state): string => match ($state) {
+                        'cash_equivalent' => 'primary',
+                        'operating' => 'info',
+                        'investing' => 'warning',
+                        'financing' => 'success',
                         default => 'gray',
                     }),
                 TextColumn::make('account_name')
@@ -48,12 +57,12 @@ class CashFlowReportResource extends Resource
                     ->wrap(),
                 TextColumn::make('cash_amount')
                     ->label('Jumlah')
-                    ->money('IDR')
+                    ->money('IDR', decimalPlaces: 0)
                     ->alignEnd()
-                    ->color(fn ($state): string => $state < 0 ? 'danger' : 'success')
+                    ->color(fn($state): string => $state < 0 ? 'danger' : 'success')
                     ->summarize([
                         Sum::make()
-                            ->money('IDR')
+                            ->money('IDR', decimalPlaces: 0)
                             ->label('Total'),
                     ]),
             ])
@@ -105,5 +114,27 @@ class CashFlowReportResource extends Resource
     public static function canCreate(): bool
     {
         return false;
+    }
+
+    public static function canViewAny(): bool
+    {
+        /** @var \App\Models\User|null $user */
+        $user = Auth::user();
+
+        if (!$user) {
+            return false;
+        }
+
+        // Super admin selalu bisa akses
+        if (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin()) {
+            return true;
+        }
+
+        // Cek custom permission untuk CashFlowReport
+        // Shield menyimpan custom permission sebagai snake_case di database
+        // Cek beberapa kemungkinan format untuk kompatibilitas
+        return $user->can('view_any:_cash_flow_report')
+            || $user->can('ViewAny:CashFlowReport')
+            || $user->hasPermissionTo('view_any:_cash_flow_report');
     }
 }

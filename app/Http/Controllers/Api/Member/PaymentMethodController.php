@@ -37,6 +37,20 @@ class PaymentMethodController extends Controller
         $paymentMethods = $this->cacheService->getPaymentMethodsByCooperative($cooperativeId);
       }
 
+      // Map payment methods to ensure all fields are included
+      $paymentMethods = $paymentMethods->map(function ($paymentMethod) {
+        return [
+          'id' => $paymentMethod->id,
+          'name' => $paymentMethod->name,
+          'type' => $paymentMethod->type,
+          'description' => $paymentMethod->description ?? '',
+          'account_details' => $paymentMethod->account_details,
+          'requires_proof' => (bool) ($paymentMethod->requires_proof ?? false),
+          'icon' => $paymentMethod->icon,
+          'allowed_transaction_types' => $paymentMethod->allowed_transaction_types ?? [],
+        ];
+      });
+
       return response()->json([
         'success' => true,
         'message' => 'Daftar metode pembayaran berhasil diambil',
@@ -81,6 +95,7 @@ class PaymentMethodController extends Controller
         'account_details' => $paymentMethod->account_details,
         'requires_proof' => $paymentMethod->requires_proof,
         'icon' => $paymentMethod->icon,
+        'allowed_transaction_types' => $paymentMethod->allowed_transaction_types ?? [],
       ];
 
       return response()->json([

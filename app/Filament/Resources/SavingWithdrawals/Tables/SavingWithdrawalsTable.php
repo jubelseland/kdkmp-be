@@ -36,34 +36,24 @@ class SavingWithdrawalsTable
                     ->sortable(),
                 TextColumn::make('member.full_name')
                     ->label('Nama Anggota')
-                    ->formatStateUsing(function ($record) {
-                        $memberName = $record->member->full_name ?? 'N/A';
-                        $memberNumber = $record->member->member_number ?? 'N/A';
-                        return "<div class='text-sm'>
-                                    <div class='font-medium text-gray-900'>{$memberName}</div>
-                                    <div class='text-gray-500'>{$memberNumber}</div>
-                                </div>";
-                    })
-                    ->html()
+                    ->description(fn($record) => $record->member->member_number)
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('savingAccount.account_number')
                     ->label('Rekening Simpanan')
-                    ->formatStateUsing(function ($record) {
-                        $savingType = $record->savingAccount->savingType->name ?? 'N/A';
-                        $accountNumber = $record->savingAccount->account_number ?? 'N/A';
-                        return "<div class='text-sm'>
-                                    <div class='font-medium text-gray-900'>{$savingType}</div>
-                                    <div class='text-gray-500'>{$accountNumber}</div>
-                                </div>";
-                    })
-                    ->html()
+                    ->description(fn($record) => $record->savingAccount->savingType->name)
+                    ->badge()
+                    ->color('info')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('amount')
                     ->label('Jumlah')
                     ->prefix('Rp ')
                     ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.')),
+                TextColumn::make('memberBankAccount.bank_name')
+                    ->label('Bank')
+                    ->description(fn($record) => $record->memberBankAccount->account_number)
+                    ->searchable(),
                 TextColumn::make('reason')
                     ->label('Alasan')
                     ->placeholder('Tidak ada alasan'),
@@ -94,24 +84,25 @@ class SavingWithdrawalsTable
                     ->sortable(),
                 TextColumn::make('request_date')
                     ->label('Tanggal Permintaan')
-                    ->date()
+                    ->date('d M Y')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('approval_date')
                     ->label('Tanggal Persetujuan')
                     ->placeholder('Belum disetujui')
-                    ->date()
+                    ->date('d M Y')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('disbursement_date')
                     ->label('Tanggal Pencairan')
                     ->placeholder('Belum dicairkan')
-                    ->date()
+                    ->date('d M Y')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('disbursement_method')
                     ->label('Metode Pencairan')
                     ->placeholder('Belum dicairkan')
+                    ->badge()
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('approvedBy.name')
@@ -183,12 +174,12 @@ class SavingWithdrawalsTable
                 ActionGroup::make([
                     // EditAction::make(),
                     Action::make('approve')
-                        ->label('Approve')
-                        ->icon('heroicon-m-check-circle')
+                        ->label('Setujui')
+                        ->icon('heroicon-o-check-badge')
                         ->color('success')
                         ->visible(fn($record) => $record && $record->status === 'requested')
                         ->requiresConfirmation()
-                        ->modalHeading('Approve Penarikan Simpanan')
+                        ->modalHeading('Setujui Penarikan Simpanan')
                         ->modalDescription('Apakah Anda yakin ingin menyetujui penarikan simpanan ini?')
                         ->action(function ($record, array $data) {
                             $record->update([
@@ -206,13 +197,13 @@ class SavingWithdrawalsTable
                         }),
 
                     Action::make('reject')
-                        ->label('Reject')
-                        ->icon('heroicon-m-x-circle')
+                        ->label('Tolak')
+                        ->icon('heroicon-o-x-circle')
                         ->color('danger')
                         ->visible(fn($record) => $record && $record->status === 'requested')
                         ->requiresConfirmation()
-                        ->modalHeading('Tolak Penarikan Simpanan')
-                        ->modalDescription('Apakah Anda yakin ingin menolak penarikan simpanan ini?')
+                        ->modalHeading('Tolak Permintaan Penarikan Simpanan')
+                        ->modalDescription('Apakah Anda yakin ingin menolak permintaan penarikan simpanan ini?')
                         ->form([
                             Textarea::make('approval_notes')
                                 ->label('Alasan Penolakan')

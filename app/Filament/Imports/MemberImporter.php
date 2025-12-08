@@ -25,13 +25,6 @@ class MemberImporter extends Importer
                 ->guess(['full_name', 'nama lengkap', 'nama'])
                 ->example('Jonter Simanjuntak'),
 
-            ImportColumn::make('member_number')
-                ->exampleHeader('Nomor Anggota')
-                ->requiredMapping()
-                ->rules(['required', 'max:50', 'distinct'])
-                ->guess(['member_number', 'nomor anggota', 'no anggota', 'no. anggota', 'nomor-anggota'])
-                ->example('KOPKSB-001'),
-
             ImportColumn::make('gender')
                 ->exampleHeader('Jenis Kelamin (L/P)')
                 ->requiredMapping()
@@ -173,9 +166,23 @@ class MemberImporter extends Importer
 
     public function resolveRecord(): Member
     {
-        return Member::firstOrNew([
-            'member_number' => $this->data['member_number'],
-        ]);
+        // Gunakan NIK sebagai identifier karena member_number tidak bisa diinput dari Excel
+        // Jika NIK tidak ada, gunakan kombinasi full_name + cooperative_id
+        $cooperativeId = Auth::user()?->cooperative_id;
+
+        if (!empty($this->data['nik'])) {
+            // Cari berdasarkan NIK dan cooperative_id
+            return Member::firstOrNew([
+                'nik' => $this->data['nik'],
+                'cooperative_id' => $cooperativeId,
+            ]);
+        } else {
+            // Fallback: jika NIK tidak ada, gunakan full_name + cooperative_id
+            return Member::firstOrNew([
+                'full_name' => $this->data['full_name'],
+                'cooperative_id' => $cooperativeId,
+            ]);
+        }
     }
 
     protected function beforeSave(): void
@@ -185,31 +192,18 @@ class MemberImporter extends Importer
             $this->record->cooperative_id = Auth::user()->cooperative_id;
         }
 
-        // Buat/tautkan akun user jika email disediakan (via relationship kolom `user`)
-        // $email = $this->data['user'] ?? null;
-        // if (!blank($email)) {
-        //     $user = User::query()->where('email', $email)->first();
-        //     if (! $user) {
-        //         $user = User::create([
-        //             'name' => $this->data['user_name'] ?? ($this->data['full_name'] ?? 'User'),
-        //             'email' => $email,
-        //             'password' => Hash::make('password123'),
-        //             'cooperative_id' => $this->record->cooperative_id,
-        //         ]);
-        //     } else {
-        //         // Update name jika disediakan; jangan ubah password
-        //         if (!blank($this->data['user_name'])) {
-        //             $user->name = $this->data['user_name'];
-        //             $user->save();
-        //         }
-        //         // Pastikan tenant selaras jika perlu
-        //         if (empty($user->cooperative_id) && !empty($this->record->cooperative_id)) {
-        //             $user->cooperative_id = $this->record->cooperative_id;
-        //             $user->save();
-        //         }
-        //     }
-        //     $this->record->user_id = $user->id;
-        // }
+        // Set default status menjadi 'pending' untuk semua anggota yang diimport
+        // Status tidak bisa diinput dari Excel, selalu default pending
+        if (empty($this->record->membership_status)) {
+            $this->record->membership_status = 'pending';
+        }
+
+        // Member_number tidak bisa diinput dari Excel
+        // Akan di-generate otomatis oleh method approve() saat admin approve anggota
+        // Pastikan member_number tetap null untuk record baru
+        if ($this->record->wasRecentlyCreated) {
+            $this->record->member_number = null;
+        }
     }
 
     public static function getCompletedNotificationBody(Import $import): string

@@ -39,7 +39,7 @@ class LoanPaymentInfolist
 
                         TextEntry::make('amount')
                           ->label('Jumlah Pembayaran')
-                          ->money('IDR')
+                          ->money('IDR', decimalPlaces: 0)
                           ->weight('bold')
                           ->color('success')
                           ->icon('heroicon-o-banknotes'),
@@ -90,17 +90,17 @@ class LoanPaymentInfolist
                       ->schema([
                         TextEntry::make('principal_payment')
                           ->label('Pembayaran Pokok')
-                          ->money('IDR')
+                          ->money('IDR', decimalPlaces: 0)
                           ->color('primary')
                           ->icon('heroicon-o-banknotes'),
                         TextEntry::make('interest_payment')
                           ->label('Pembayaran Bunga')
-                          ->money('IDR')
+                          ->money('IDR', decimalPlaces: 0)
                           ->color('warning')
                           ->icon('heroicon-o-calculator'),
                         TextEntry::make('late_fee_payment')
                           ->label('Pembayaran Denda')
-                          ->money('IDR')
+                          ->money('IDR', decimalPlaces: 0)
                           ->color('danger')
                           ->icon('heroicon-o-exclamation-circle'),
                       ]),
@@ -162,7 +162,7 @@ class LoanPaymentInfolist
                       ->schema([
                         TextEntry::make('loan.amount')
                           ->label('Jumlah Pinjaman')
-                          ->money('IDR')
+                          ->money('IDR', decimalPlaces: 0)
                           ->weight('bold')
                           ->color('success'),
 

@@ -11,7 +11,7 @@ use Illuminate\Auth\Access\HandlesAuthorization;
 class CooperativePolicy
 {
     use HandlesAuthorization;
-    
+
     public function viewAny(AuthUser $authUser): bool
     {
         return $authUser->can('ViewAny:Cooperative');
@@ -19,7 +19,21 @@ class CooperativePolicy
 
     public function view(AuthUser $authUser, Cooperative $cooperative): bool
     {
-        return $authUser->can('View:Cooperative');
+        // Cek permission dulu
+        if (!$authUser->can('View:Cooperative')) {
+            return false;
+        }
+
+        // Superadmin (cooperative_id = null) atau user dengan role super_admin bisa melihat semua koperasi
+        $isSuperAdmin = method_exists($authUser, 'isSuperAdmin') && $authUser->isSuperAdmin();
+        $hasSuperAdminRole = method_exists($authUser, 'hasRole') && $authUser->hasRole('super_admin');
+
+        if ($isSuperAdmin || $hasSuperAdminRole) {
+            return true;
+        }
+
+        // Admin koperasi hanya bisa melihat koperasinya sendiri
+        return $authUser->cooperative_id === $cooperative->id;
     }
 
     public function create(AuthUser $authUser): bool
@@ -29,7 +43,21 @@ class CooperativePolicy
 
     public function update(AuthUser $authUser, Cooperative $cooperative): bool
     {
-        return $authUser->can('Update:Cooperative');
+        // Cek permission dulu
+        if (!$authUser->can('Update:Cooperative')) {
+            return false;
+        }
+
+        // Superadmin (cooperative_id = null) atau user dengan role super_admin bisa update semua koperasi
+        $isSuperAdmin = method_exists($authUser, 'isSuperAdmin') && $authUser->isSuperAdmin();
+        $hasSuperAdminRole = method_exists($authUser, 'hasRole') && $authUser->hasRole('super_admin');
+
+        if ($isSuperAdmin || $hasSuperAdminRole) {
+            return true;
+        }
+
+        // Admin koperasi hanya bisa update koperasinya sendiri
+        return $authUser->cooperative_id === $cooperative->id;
     }
 
     public function delete(AuthUser $authUser, Cooperative $cooperative): bool
@@ -66,5 +94,4 @@ class CooperativePolicy
     {
         return $authUser->can('Reorder:Cooperative');
     }
-
 }

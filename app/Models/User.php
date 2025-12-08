@@ -18,8 +18,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
+use Illuminate\Support\Facades\Storage;
+use Filament\Models\Contracts\HasAvatar;
 
-class User extends Authenticatable implements FilamentUser, HasTenants
+class User extends Authenticatable implements FilamentUser, HasTenants, HasAvatar
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable, TwoFactorAuthenticatable, SoftDeletes, HasApiTokens, HasRoles;
@@ -31,6 +33,7 @@ class User extends Authenticatable implements FilamentUser, HasTenants
      */
     protected $fillable = [
         'cooperative_id',
+        'avatar_url',
         'name',
         'email',
         'password',
@@ -161,5 +164,10 @@ class User extends Authenticatable implements FilamentUser, HasTenants
             config('permission.column_names.model_morph_key'),
             config('permission.column_names.role_pivot_key')
         )->wherePivot('team_id', $teamId);
+    }
+
+    public function getFilamentAvatarUrl(): ?string
+    {
+        return $this->avatar_url ? Storage::url($this->avatar_url) : null;
     }
 }

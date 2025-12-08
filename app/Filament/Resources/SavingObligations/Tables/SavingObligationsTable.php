@@ -269,6 +269,11 @@ class SavingObligationsTable
                             }
 
                             $records->each(function ($record) {
+                                // Load savingType relationship if not loaded
+                                if (!$record->relationLoaded('savingType')) {
+                                    $record->load('savingType');
+                                }
+
                                 // Update kewajiban
                                 $record->update([
                                     'status' => 'paid',
@@ -301,10 +306,14 @@ class SavingObligationsTable
                                     // Generate reference number
                                     $referenceNumber = 'TRX' . date('dmY') . strtoupper(substr(md5(uniqid()), 0, 4));
 
+                                    // Determine transaction type based on saving type
+                                    $savingTypeName = $record->savingType->name ?? '';
+                                    $transactionType = self::getTransactionTypeFromSavingType($savingTypeName);
+
                                     // Create transaction
                                     \App\Models\SavingTransaction::create([
                                         'reference_number' => $referenceNumber,
-                                        'transaction_type' => 'wajib', // Pembayaran simpanan wajib
+                                        'transaction_type' => $transactionType, // Ditentukan dari saving type (pokok/wajib/sukarela)
                                         'transaction_date' => now(),
                                         'amount' => $record->obligated_amount,
                                         'saving_account_id' => $savingAccount->id,
@@ -345,5 +354,27 @@ class SavingObligationsTable
                 ]),
             ])
             ->defaultSort('created_at', 'desc');
+    }
+
+    /**
+     * Get transaction type from saving type name
+     * 
+     * @param string $savingTypeName
+     * @return string
+     */
+    private static function getTransactionTypeFromSavingType(string $savingTypeName): string
+    {
+        $name = strtoupper(trim($savingTypeName));
+
+        if (strpos($name, 'POKOK') !== false) {
+            return 'pokok';
+        } elseif (strpos($name, 'WAJIB') !== false) {
+            return 'wajib';
+        } elseif (strpos($name, 'SUKARELA') !== false) {
+            return 'sukarela';
+        } else {
+            // Default to sukarela for safety
+            return 'sukarela';
+        }
     }
 }

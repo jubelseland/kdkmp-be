@@ -11,10 +11,11 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Section;
 use UnitEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 
 class IncomeStatementReport extends Page
 {
-    use HasFiltersForm;
+    use HasFiltersForm, HasPageShield;
 
     protected string $view = 'filament.pages.income-statement-report';
 

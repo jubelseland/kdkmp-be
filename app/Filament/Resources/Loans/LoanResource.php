@@ -39,12 +39,17 @@ class LoanResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        return static::getModel()::count();
+        return static::getModel()::where('status', 'pending')->count() ?: null;
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'warning';
     }
 
     public static function getNavigationBadgeTooltip(): ?string
     {
-        return 'Jumlah total pengajuan pinjaman';
+        return 'Permintaan pinjaman menunggu persetujuan';
     }
 
     public static function form(Schema $schema): Schema

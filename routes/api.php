@@ -10,8 +10,10 @@ use App\Http\Controllers\Api\Loan\LoanScheduleController;
 use App\Http\Controllers\Api\Loan\LoanTypeController;
 use App\Http\Controllers\Api\Member\MemberAddressController;
 use App\Http\Controllers\Api\Member\MemberBankAccountController;
+use App\Http\Controllers\Api\Member\MemberResignationController;
 use App\Http\Controllers\Api\Member\NotificationController;
 use App\Http\Controllers\Api\Member\PaymentMethodController;
+use App\Http\Controllers\Api\Member\ShuController;
 use App\Http\Controllers\Api\Order\CartController;
 use App\Http\Controllers\Api\Order\OrderController;
 use App\Http\Controllers\Api\ProgramTabungan\ProgramPackageController;
@@ -144,12 +146,30 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         // Member Bank Accounts
         Route::apiResource('member-bank-accounts', MemberBankAccountController::class);
 
+        // Member Resignations
+        Route::prefix('resignations')->controller(MemberResignationController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::get('/{id}', 'show');
+            Route::middleware('throttle:transactions')->group(function () {
+                Route::post('/', 'store');
+                Route::put('/{id}/cancel', 'cancel');
+            });
+        });
+
+        // SHU (Sisa Hasil Usaha)
+        Route::prefix('member/shu')->controller(ShuController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::get('/summary', 'summary');
+            Route::get('/{id}', 'show');
+        });
+
         // Loans
         Route::apiResource('loan-types', LoanTypeController::class)->only(['index', 'show']);
 
         Route::prefix('loans')->group(function () {
             Route::controller(LoanController::class)->group(function () {
                 Route::get('/', 'index');
+                Route::get('/estimate', 'estimate');
                 Route::get('/{id}', 'show');
                 Route::put('/{id}/cancel', 'cancel');
 
@@ -188,12 +208,6 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
             Route::put('/{id}/confirm-delivery', 'confirmDelivery');
             Route::post('/calculate-shipping', 'calculateShipping');
             Route::middleware('throttle:checkout')->post('/checkout', 'checkout');
-        });
-
-        // Articles & News
-        Route::controller(ArticleController::class)->prefix('articles')->group(function () {
-            Route::get('/', 'index');
-            Route::get('/{slug}', 'show');
         });
 
         // Reports
@@ -265,3 +279,20 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         Route::delete('/bank-accounts/{id}', 'deleteBankAccount');
     });
 });
+
+/*
+|--------------------------------------------------------------------------
+| Public Article Routes (no auth)
+|--------------------------------------------------------------------------
+|
+| API untuk daftar & detail artikel/berita yang dapat diakses tanpa autentikasi.
+| Tetap dibatasi rate limit bawaan 'throttle:api'.
+|
+*/
+Route::middleware('throttle:api')
+    ->controller(ArticleController::class)
+    ->prefix('articles')
+    ->group(function () {
+        Route::get('/', 'index');
+        Route::get('/{slug}', 'show');
+    });

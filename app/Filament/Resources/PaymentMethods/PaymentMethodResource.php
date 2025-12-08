@@ -25,16 +25,13 @@ class PaymentMethodResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    protected static ?string $navigationLabel = 'Metode Pembayaran';
+    protected static ?string $navigationLabel = 'Data Tipe Pembayaran';
 
     protected static string | UnitEnum | null $navigationGroup = 'Manajemen Koperasi';
 
-    protected static ?string $pluralModelLabel = 'Metode Pembayaran';
+    protected static ?string $pluralModelLabel = 'Data Tipe Pembayaran';
 
-    public static function getNavigationBadge(): ?string
-    {
-        return static::getModel()::count();
-    }
+    protected static ?int $navigationSort = 4;
 
     public static function form(Schema $schema): Schema
     {

@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\Article;
-use App\Models\Cooperative;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -15,12 +14,11 @@ class ArticleSeeder extends Seeder
      */
     public function run(): void
     {
-        // Get first cooperative and user
-        $cooperative = Cooperative::first();
+        // Get first user as default author
         $user = User::first();
 
-        if (!$cooperative || !$user) {
-            $this->command->error('Please run CooperativeSeeder and UserSeeder first!');
+        if (!$user) {
+            $this->command->error('Please run UserSeeder first!');
             return;
         }
 
@@ -83,12 +81,10 @@ class ArticleSeeder extends Seeder
 
         foreach ($articles as $articleData) {
             Article::create([
-                'cooperative_id' => $cooperative->id,
                 'author_id' => $user->id,
                 'title' => $articleData['title'],
                 'slug' => \Illuminate\Support\Str::slug($articleData['title']),
                 'category' => $articleData['category'],
-                'excerpt' => $articleData['excerpt'],
                 'content' => $articleData['content'],
                 'is_published' => $articleData['is_published'],
                 'is_featured' => $articleData['is_featured'],

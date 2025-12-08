@@ -73,7 +73,7 @@ class Member extends Model
     public function approve($approvedBy = null)
     {
         // Generate member_number jika belum ada (hanya untuk yang approved)
-        // Format: 11 digit {YYYY}{COOP}{SEQ} via NumberGenerator
+        // Format: {VILLAGE_CODE}{SEQ} via NumberGenerator
         if (!$this->member_number) {
             $this->member_number = NumberGenerator::generateMemberNumber($this->cooperative_id);
         }
@@ -353,5 +353,13 @@ class Member extends Model
     public function cartItems(): HasMany
     {
         return $this->hasMany(Cart::class);
+    }
+
+    /**
+     * Get the resignations for the member.
+     */
+    public function resignations(): HasMany
+    {
+        return $this->hasMany(MemberResignation::class);
     }
 }

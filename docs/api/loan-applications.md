@@ -195,7 +195,146 @@ Content-Type: application/json
 
 ---
 
-### 3. Create Loan Application
+### 3. Calculate Loan Estimate
+
+**GET** `/api/loans/estimate`
+
+Menghitung estimasi detail pinjaman sebelum pengajuan. Endpoint ini berguna untuk menampilkan preview perhitungan pinjaman kepada user sebelum mereka mengajukan pinjaman.
+
+#### Headers
+
+```
+Authorization: Bearer {user_token}
+Content-Type: application/json
+```
+
+#### Query Parameters
+
+-   `loan_type_id` (integer, required): ID jenis pinjaman
+-   `amount` (number, required): Jumlah pinjaman
+-   `term_months` (integer, required): Jangka waktu pinjaman (1-60 bulan)
+
+#### Response Success (200)
+
+```json
+{
+    "success": true,
+    "message": "Estimasi pinjaman berhasil dihitung",
+    "data": {
+        "loan_type": {
+            "id": 1,
+            "name": "Pinjaman Modal Usaha",
+            "code": "PMU",
+            "interest_rate": 2.0,
+            "admin_fee": 50000
+        },
+        "loan_details": {
+            "amount": 10000000,
+            "term_months": 12,
+            "interest_rate": 2.0,
+            "admin_fee": 50000,
+            "amount_received": 9950000,
+            "monthly_principal": 833333.33,
+            "monthly_interest": 200000,
+            "monthly_payment": 1033333.33,
+            "total_interest": 2400000,
+            "total_payment": 12400000
+        },
+        "schedules": [
+            {
+                "installment_number": 1,
+                "due_date": "2025-12-30",
+                "principal_amount": 833334,
+                "interest_amount": 200000,
+                "total_amount": 1033334
+            },
+            {
+                "installment_number": 2,
+                "due_date": "2026-01-30",
+                "principal_amount": 833334,
+                "interest_amount": 200000,
+                "total_amount": 1033334
+            },
+            {
+                "installment_number": 3,
+                "due_date": "2026-02-28",
+                "principal_amount": 833334,
+                "interest_amount": 200000,
+                "total_amount": 1033334
+            }
+        ]
+    }
+}
+```
+
+#### Field Descriptions
+
+| Field                            | Type    | Description                                       |
+| -------------------------------- | ------- | ------------------------------------------------- |
+| `loan_type`                      | object  | Informasi jenis pinjaman                          |
+| `loan_details`                   | object  | Detail perhitungan pinjaman                       |
+| `loan_details.amount`            | number  | Jumlah pinjaman                                   |
+| `loan_details.term_months`       | integer | Jangka waktu pinjaman (bulan)                     |
+| `loan_details.interest_rate`     | number  | Tingkat bunga (persentase)                        |
+| `loan_details.admin_fee`         | number  | Biaya administrasi                                |
+| `loan_details.amount_received`   | number  | Jumlah yang diterima (setelah dipotong admin fee) |
+| `loan_details.monthly_principal` | number  | Pokok per bulan                                   |
+| `loan_details.monthly_interest`  | number  | Bunga per bulan                                   |
+| `loan_details.monthly_payment`   | number  | Total angsuran per bulan                          |
+| `loan_details.total_interest`    | number  | Total bunga keseluruhan                           |
+| `loan_details.total_payment`     | number  | Total pembayaran keseluruhan                      |
+| `schedules`                      | array   | Jadwal angsuran per bulan                         |
+| `schedules[].installment_number` | integer | Nomor angsuran                                    |
+| `schedules[].due_date`           | string  | Tanggal jatuh tempo (YYYY-MM-DD)                  |
+| `schedules[].principal_amount`   | number  | Jumlah pokok untuk angsuran ini                   |
+| `schedules[].interest_amount`    | number  | Jumlah bunga untuk angsuran ini                   |
+| `schedules[].total_amount`       | number  | Total pembayaran untuk angsuran ini               |
+
+#### Response Error (400)
+
+```json
+{
+    "success": false,
+    "message": "Jumlah pinjaman harus antara Rp 1.000.000 - Rp 50.000.000"
+}
+```
+
+#### Response Error (404)
+
+```json
+{
+    "success": false,
+    "message": "Jenis pinjaman tidak ditemukan atau tidak aktif"
+}
+```
+
+#### Response Error (422)
+
+```json
+{
+    "success": false,
+    "message": "Data tidak valid",
+    "errors": {
+        "loan_type_id": ["The loan type id field is required."],
+        "amount": ["The amount field is required."],
+        "term_months": ["The term months must be between 1 and 60."]
+    }
+}
+```
+
+#### Response Error (500)
+
+```json
+{
+    "success": false,
+    "message": "Gagal menghitung estimasi pinjaman",
+    "error": "Database connection error"
+}
+```
+
+---
+
+### 4. Create Loan Application
 
 **POST** `/api/loans`
 
@@ -276,7 +415,7 @@ Content-Type: application/json
 
 ---
 
-### 4. Update Loan Application
+### 5. Update Loan Application
 
 **PUT** `/api/loans/{id}`
 
@@ -346,7 +485,7 @@ Content-Type: application/json
 
 ---
 
-### 5. Cancel Loan Application
+### 6. Cancel Loan Application
 
 **PUT** `/api/loans/{id}/cancel`
 
@@ -487,7 +626,46 @@ const { data } = await response.json();
 console.log(`Loan application created: ${data.loan_number}`);
 ```
 
-### 2. Get Loan Application Status
+### 2. Calculate Loan Estimate Before Application
+
+```javascript
+// Calculate loan estimate
+const response = await fetch(
+    "/api/loans/estimate?loan_type_id=1&amount=10000000&term_months=12",
+    {
+        headers: {
+            Authorization: `Bearer ${userToken}`,
+            "Content-Type": "application/json",
+        },
+    }
+);
+
+const { data } = await response.json();
+const estimate = data.data;
+
+console.log(
+    `Monthly Payment: Rp ${estimate.loan_details.monthly_payment.toLocaleString()}`
+);
+console.log(
+    `Total Payment: Rp ${estimate.loan_details.total_payment.toLocaleString()}`
+);
+console.log(
+    `Amount Received: Rp ${estimate.loan_details.amount_received.toLocaleString()}`
+);
+
+// Display schedules
+estimate.schedules.forEach((schedule) => {
+    console.log(
+        `Angsuran ${
+            schedule.installment_number
+        }: Rp ${schedule.total_amount.toLocaleString()} (Due: ${
+            schedule.due_date
+        })`
+    );
+});
+```
+
+### 3. Get Loan Application Status
 
 ```javascript
 // Get loan application detail
@@ -506,7 +684,7 @@ console.log(`Monthly Payment: Rp ${loan.monthly_payment.toLocaleString()}`);
 console.log(`Total Payment: Rp ${loan.total_payment.toLocaleString()}`);
 ```
 
-### 3. Update Loan Application
+### 4. Update Loan Application
 
 ```javascript
 // Update loan application
@@ -527,7 +705,7 @@ const { data } = await response.json();
 console.log(`Loan application updated: ${data.loan_number}`);
 ```
 
-### 4. Cancel Loan Application
+### 5. Cancel Loan Application
 
 ```javascript
 // Cancel loan application

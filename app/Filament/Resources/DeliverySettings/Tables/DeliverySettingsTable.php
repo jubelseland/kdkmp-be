@@ -49,6 +49,14 @@ class DeliverySettingsTable
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: false),
 
+                TextColumn::make('courier_share_percentage')
+                    ->label('Persentase untuk Kurir')
+                    ->suffix('%')
+                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
+                    ->sortable()
+                    ->alignCenter()
+                    ->toggleable(isToggledHiddenByDefault: false),
+
                 ToggleColumn::make('is_active')
                     ->label('Aktif'),
 

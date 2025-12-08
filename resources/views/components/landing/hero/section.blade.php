@@ -26,47 +26,67 @@
   </div>
 
   <!-- Content -->
-  <div class="mx-auto max-w-7xl px-6 py-2 sm:py-4 lg:flex lg:items-center lg:gap-x-10 lg:px-8 lg:py-4">
-    <!-- Text Content -->
-    <div class="mx-auto max-w-2xl lg:mx-0 lg:flex-auto">
+  <div class="mx-auto max-w-7xl px-6 py-2 sm:py-4 lg:flex lg:items-start lg:gap-x-10 lg:px-8 lg:py-4">
+    <!-- Left Column: Banner Promosi + Text Content -->
+    <div class="mx-auto max-w-2xl lg:mx-0 lg:flex-auto lg:flex lg:flex-col lg:gap-y-4">
+      <!-- Promotion Banner - Above \"What's new\" -->
       <div class="mt-2 sm:mt-4 lg:mt-1">
-        <a href="#layanan" class="inline-flex space-x-6">
-          <span class="rounded-full bg-red-600/10 px-3 py-1 text-sm font-semibold leading-6 text-red-600 ring-1 ring-inset ring-indigo-600/10">
-            What's new
-          </span>
-          <span class="inline-flex items-center space-x-2 text-sm font-medium leading-6 text-gray-600 dark:text-gray-100">
-            <span>Lihat layanan</span>
-            <svg class="h-5 w-5 text-gray-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-              <path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" />
-            </svg>
-          </span>
-        </a>
+        <x-landing.banner.promotion
+          :images="[
+              [
+                  'image' => asset('assets/landing-page/spanduk.svg'),
+                  'link' => route('news.index'),
+                  'alt' => 'Berita Terbaru',
+              ],
+          ]"
+          :autoplayInterval="5000"
+          :dismissible="false"
+          height="h-60" />
       </div>
 
-      <h1 class="mt-2 max-w-lg text-4xl font-bold tracking-tight text-red-600 dark:text-white sm:text-6xl">
-        Koperasi Desa Merah Putih
-      </h1>
+      <!-- Text Content -->
+      <div class="mt-4">
+        <div class="mt-2 sm:mt-4 lg:mt-1">
+          <a href="#layanan" class="inline-flex space-x-6">
+            <span class="rounded-full bg-red-600/10 px-3 py-1 text-sm font-semibold leading-6 text-red-600 ring-1 ring-inset ring-indigo-600/10">
+              What's new
+            </span>
+            <span class="inline-flex items-center space-x-2 text-sm font-medium leading-6 text-gray-600 dark:text-gray-100">
+              <span>Lihat layanan</span>
+              <svg class="h-5 w-5 text-gray-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" />
+              </svg>
+            </span>
+          </a>
+        </div>
 
-      <p class="mt-2 text-lg leading-8 text-gray-600 dark:text-gray-300">
-        Melayani kebutuhan anggota dan masyarakat desa melalui berbagai layanan simpan pinjam, marketplace, dan fitur digital lainnya dengan profesional dan terpercaya.
-      </p>
+        <h1 class="mt-2 max-w-lg text-4xl font-bold tracking-tight text-red-600 dark:text-white sm:text-6xl">
+          Aplikasi KDKMP
+          <br>
+          Kab. Tangerang
+        </h1>
 
-      <div class="mt-3 flex items-center gap-x-6">
-        <a href="https://play.google.com/store/apps"
-          target="_blank"
-          class="rounded-md bg-red-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 transition-colors">
-          Download App
-        </a>
-        <a href="#"
-          wire:navigate
-          class="text-sm font-semibold leading-6 text-gray-900 dark:text-gray-100 hover:text-red-600 dark:hover:text-red-400 transition-colors">
-          Panduan Penggunaan <span aria-hidden="true">→</span>
-        </a>
+        <p class="mt-2 text-lg leading-8 text-gray-600 dark:text-gray-300">
+          Melayani kebutuhan anggota dan masyarakat desa melalui berbagai layanan simpan pinjam, marketplace, dan fitur digital lainnya dengan profesional dan terpercaya.
+        </p>
+
+        <div class="mt-3 flex items-center gap-x-6">
+          <a href="https://bit.ly/KdkmpKabTangerang"
+            target="_blank"
+            class="rounded-md bg-red-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 transition-colors">
+            Download App
+          </a>
+          <a href="#"
+            wire:navigate
+            class="text-sm font-semibold leading-6 text-gray-900 dark:text-gray-100 hover:text-red-600 dark:hover:text-red-400 transition-colors">
+            Panduan Penggunaan <span aria-hidden="true">→</span>
+          </a>
+        </div>
       </div>
     </div>
 
     <!-- App Screenshot -->
-    <div class="mt-2 sm:mt-4 lg:mt-0 lg:flex-shrink-0 lg:flex-grow">
+    <div class="mt-10 sm:mt-8 lg:mt-0 lg:flex-shrink-0 lg:flex-grow">
       <svg viewBox="0 0 366 729" role="img" class="mx-auto w-[22.875rem] max-w-full drop-shadow-xl">
         <title>App screenshot</title>
         <defs>
@@ -77,8 +97,8 @@
         <path fill="#4B5563" d="M363.315 64.213C363.315 22.99 341.312 1 300.092 1H66.751C25.53 1 3.528 22.99 3.528 64.213v44.68l-.857.143A2 2 0 0 0 1 111.009v24.611a2 2 0 0 0 1.671 1.973l.95.158a2.26 2.26 0 0 1-.093.236v26.173c.212.1.398.296.541.643l-1.398.233A2 2 0 0 0 1 167.009v47.611a2 2 0 0 0 1.671 1.973l1.368.228c-.139.319-.314.533-.511.653v16.637c.221.104.414.313.56.689l-1.417.236A2 2 0 0 0 1 237.009v47.611a2 2 0 0 0 1.671 1.973l1.347.225c-.135.294-.302.493-.49.607v377.681c0 41.213 22 63.208 63.223 63.208h95.074c.947-.504 2.717-.843 4.745-.843l.141.001h.194l.086-.001 33.704.005c1.849.043 3.442.37 4.323.838h95.074c41.222 0 63.223-21.999 63.223-63.212v-394.63c-.259-.275-.48-.796-.63-1.47l-.011-.133 1.655-.276A2 2 0 0 0 366 266.62v-77.611a2 2 0 0 0-1.671-1.973l-1.712-.285c.148-.839.396-1.491.698-1.811V64.213Z" />
         <path fill="#343E4E" d="M16 59c0-23.748 19.252-43 43-43h246c23.748 0 43 19.252 43 43v615c0 23.196-18.804 42-42 42H58c-23.196 0-42-18.804-42-42V59Z" />
         <foreignObject width="316" height="684" transform="translate(24 24)" clip-path="url(#2ade4387-9c63-4fc4-b754-10e687a0d332)">
-          <img src="https://tailwindui.com/img/component-images/mobile-app-screenshot.png"
-            alt="Mobile App Screenshot"
+          <img src="{{ asset('assets/landing-page/ss-mobile.jpg') }}"
+            alt="Tampilan aplikasi mobile KDMP"
             loading="lazy" />
         </foreignObject>
       </svg>

@@ -47,7 +47,7 @@ class ShuAllocationTypeSeeder extends Seeder
             [
                 'name' => 'Dana Pengurus dan Pengawas',
                 'code' => 'dana_pengurus',
-                'allocation_type' => 'wajib',
+                'allocation_type' => 'opsional',
                 'order' => 5,
                 'chart_of_account_id' => null, // Perlu akun khusus atau pakai 2114 - Dana-dana SHU lainnya
             ],

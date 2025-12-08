@@ -7,7 +7,7 @@
 <div class="bg-white dark:bg-gray-900 transition-colors">
 
     <!-- Top Banner -->
-    <x-landing.banner.top />
+    <!-- <x-landing.banner.top /> -->
 
     <!-- Main Content -->
     <main>
@@ -30,7 +30,7 @@
         <x-landing.testimonials.section />
 
         <!-- Blog Section -->
-        <x-landing.blog.three-column :viewAllLink="route('news.index')" />
+        <x-landing.blog.three-column :articles="$articles ?? null" :viewAllLink="route('news.index')" />
 
         <!-- Download CTA Section -->
         <x-landing.download.cta />

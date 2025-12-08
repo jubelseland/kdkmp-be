@@ -15,9 +15,9 @@ class ListPaymentMethods extends ListRecords
     {
         return [
             CreateAction::make()
-                ->label('Tambah Metode Pembayaran')
-                ->icon(Heroicon::OutlinedPlus)
-                ->modalHeading('Tambah Metode Pembayaran'),
+                ->label('Tambah Tipe Pembayaran Baru')
+                ->icon(Heroicon::OutlinedPlusCircle)
+                ->modalHeading('Tambah Tipe Pembayaran Baru'),
         ];
     }
 }

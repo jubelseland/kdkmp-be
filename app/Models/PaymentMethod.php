@@ -19,10 +19,12 @@ class PaymentMethod extends Model
         'is_active',
         'requires_proof',
         'icon',
+        'allowed_transaction_types',
     ];
 
     protected $casts = [
         'account_details' => 'array',
+        'allowed_transaction_types' => 'array',
         'is_active' => 'boolean',
         'requires_proof' => 'boolean',
         'display_order' => 'integer',

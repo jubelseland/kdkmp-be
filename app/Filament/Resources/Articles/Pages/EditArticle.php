@@ -12,6 +12,11 @@ class EditArticle extends EditRecord
 {
     protected static string $resource = ArticleResource::class;
 
+    protected function getRedirectUrl(): string
+    {
+        return $this->getResource()::getUrl('index');
+    }
+
     protected function getHeaderActions(): array
     {
         return [
@@ -19,5 +24,15 @@ class EditArticle extends EditRecord
             ForceDeleteAction::make(),
             RestoreAction::make(),
         ];
+    }
+
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        // Jika artikel di-set publish dan belum ada published_at, set sekarang
+        if (!empty($data['is_published']) && empty($this->record->published_at)) {
+            $data['published_at'] = now();
+        }
+
+        return $data;
     }
 }

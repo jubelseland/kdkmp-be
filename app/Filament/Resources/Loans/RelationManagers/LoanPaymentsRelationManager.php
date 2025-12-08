@@ -25,7 +25,9 @@ use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\Filter;
 use App\Models\PaymentMethod;
+use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 class LoanPaymentsRelationManager extends RelationManager
 {
@@ -39,6 +41,15 @@ class LoanPaymentsRelationManager extends RelationManager
     protected static bool $isLazy = false;
 
     protected static ?string $title = 'Transaksi Pinjaman';
+
+    public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
+    {
+        return Tab::make('Transaksi Pinjaman')
+            ->icon('heroicon-m-banknotes')
+            ->badge($ownerRecord->loanPayments()->count())
+            ->badgeTooltip('Jumlah transaksi pembayaran pinjaman')
+            ->icon('heroicon-o-banknotes');
+    }
 
     public function form(Schema $schema): Schema
     {

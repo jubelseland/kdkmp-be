@@ -28,9 +28,9 @@ class CourierResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    protected static ?string $navigationLabel = 'Data Mitra Driver';
+    protected static ?string $navigationLabel = 'Data Mitra Kurir';
 
-    protected static ?string $pluralModelLabel = 'Data Mitra Driver';
+    protected static ?string $pluralModelLabel = 'Data Mitra Kurir';
 
     protected static string | UnitEnum | null $navigationGroup = 'Manajemen Kurir';
 

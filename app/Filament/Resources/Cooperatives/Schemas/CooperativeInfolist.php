@@ -51,36 +51,8 @@ class CooperativeInfolist
                             ->hiddenLabel()
                             ->imageHeight(222)
                             ->imageWidth(222)
-                            ->placeholder('Tidak ada logo')
+                            ->disk('public')
                             ->defaultImageUrl('/images/placeholder-cooperative.png'),
-                    ])
-                    ->collapsible(),
-
-                Section::make('Dokumen AD/ART')
-                    ->description('Anggaran Dasar dan Anggaran Rumah Tangga')
-                    ->icon('heroicon-o-document-text')
-                    ->schema([
-                        Grid::make(2)
-                            ->schema([
-                                TextEntry::make('ad_file')
-                                    ->label('File AD (Anggaran Dasar)')
-                                    ->formatStateUsing(fn($state) => $state ? 'File tersedia' : 'Belum ada file')
-                                    ->badge()
-                                    ->color(fn($state) => $state ? 'success' : 'gray')
-                                    ->icon(fn($state) => $state ? 'heroicon-o-document-check' : 'heroicon-o-document-minus')
-                                    ->url(fn($record) => $record->ad_file ? asset('storage/' . $record->ad_file) : null)
-                                    ->openUrlInNewTab()
-                                    ->helperText(fn($record) => $record->ad_file ? 'Klik untuk membuka file AD' : null),
-                                TextEntry::make('art_file')
-                                    ->label('File ART (Anggaran Rumah Tangga)')
-                                    ->formatStateUsing(fn($state) => $state ? 'File tersedia' : 'Belum ada file')
-                                    ->badge()
-                                    ->color(fn($state) => $state ? 'success' : 'gray')
-                                    ->icon(fn($state) => $state ? 'heroicon-o-document-check' : 'heroicon-o-document-minus')
-                                    ->url(fn($record) => $record->art_file ? asset('storage/' . $record->art_file) : null)
-                                    ->openUrlInNewTab()
-                                    ->helperText(fn($record) => $record->art_file ? 'Klik untuk membuka file ART' : null),
-                            ]),
                     ])
                     ->collapsible(),
 
@@ -147,6 +119,34 @@ class CooperativeInfolist
                                         'inactive' => 'Tidak Aktif',
                                         'suspended' => 'Ditangguhkan',
                                     }),
+                            ]),
+                    ])
+                    ->collapsible(),
+
+                Section::make('Dokumen AD & ART')
+                    ->description('Anggaran Dasar dan Anggaran Rumah Tangga')
+                    ->icon('heroicon-o-document-text')
+                    ->schema([
+                        Grid::make(2)
+                            ->schema([
+                                TextEntry::make('ad_file')
+                                    ->label('File AD (Anggaran Dasar)')
+                                    ->formatStateUsing(fn($state) => $state ? 'File tersedia' : 'Belum ada file')
+                                    ->badge()
+                                    ->color(fn($state) => $state ? 'success' : 'gray')
+                                    ->icon(fn($state) => $state ? 'heroicon-o-document-check' : 'heroicon-o-document-minus')
+                                    ->url(fn($record) => $record->ad_file ? asset('storage/' . $record->ad_file) : null)
+                                    ->openUrlInNewTab()
+                                    ->helperText(fn($record) => $record->ad_file ? 'Klik untuk membuka file AD' : null),
+                                TextEntry::make('art_file')
+                                    ->label('File ART (Anggaran Rumah Tangga)')
+                                    ->formatStateUsing(fn($state) => $state ? 'File tersedia' : 'Belum ada file')
+                                    ->badge()
+                                    ->color(fn($state) => $state ? 'success' : 'gray')
+                                    ->icon(fn($state) => $state ? 'heroicon-o-document-check' : 'heroicon-o-document-minus')
+                                    ->url(fn($record) => $record->art_file ? asset('storage/' . $record->art_file) : null)
+                                    ->openUrlInNewTab()
+                                    ->helperText(fn($record) => $record->art_file ? 'Klik untuk membuka file ART' : null),
                             ]),
                     ])
                     ->collapsible(),

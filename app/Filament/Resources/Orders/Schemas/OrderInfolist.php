@@ -90,29 +90,29 @@ class OrderInfolist
                       ->schema([
                         TextEntry::make('subtotal')
                           ->label('Subtotal')
-                          ->money('IDR')
+                          ->money('IDR', decimalPlaces: 0)
                           ->weight('bold')
                           ->color('gray')
                           ->icon('heroicon-o-calculator'),
                         TextEntry::make('delivery_fee')
                           ->label('Ongkir')
-                          ->money('IDR')
+                          ->money('IDR', decimalPlaces: 0)
                           ->icon('heroicon-o-truck'),
                         TextEntry::make('admin_fee')
                           ->label('Biaya Admin')
-                          ->money('IDR')
+                          ->money('IDR', decimalPlaces: 0)
                           ->icon('heroicon-o-banknotes'),
                       ]),
                     Grid::make(3)
                       ->schema([
                         TextEntry::make('discount')
                           ->label('Diskon')
-                          ->money('IDR')
+                          ->money('IDR', decimalPlaces: 0)
                           ->color('success')
                           ->icon('heroicon-o-tag'),
                         TextEntry::make('total_amount')
                           ->label('Total Pembayaran')
-                          ->money('IDR')
+                          ->money('IDR', decimalPlaces: 0)
                           ->weight('bold')
                           ->color('primary')
                           ->size('lg')
@@ -262,10 +262,9 @@ class OrderInfolist
                       ->placeholder('Belum dipilih'),
                     ImageEntry::make('transfer_proof')
                       ->label('Bukti Transfer')
-                      ->imageWidth(400)
-                      ->imageHeight(400)
-                      ->placeholder('Tidak ada bukti transfer')
-                      ->columnSpanFull(),
+                      ->disk('public')
+                      ->imageWidth(222)
+                      ->imageHeight(222),
                   ])->collapsible(),
               ]),
 

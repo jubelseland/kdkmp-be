@@ -47,6 +47,10 @@ class PaymentMethodsTable
                     })
                     ->searchable()
                     ->sortable(),
+                TextColumn::make('allowed_transaction_types')
+                    ->label('Transaksi yang Diizinkan')
+                    ->searchable()
+                    ->sortable(),
                 IconColumn::make('requires_proof')
                     ->label('Bukti Pembayaran')
                     ->boolean(),

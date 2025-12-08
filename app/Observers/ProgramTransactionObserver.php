@@ -85,14 +85,17 @@ class ProgramTransactionObserver
     // Update account status if target reached (backup check)
     $this->checkAndUpdateAccountStatus($transaction);
 
-    // Create auto journal entry (draft status) - optional for now
-    // Uncomment when AutoJournalService supports ProgramTransaction
-    // $journal = AutoJournalService::createFromProgramTransaction($transaction);
-    // if ($journal) {
-    //     Log::info("ProgramTransactionObserver: Auto journal created successfully for transaction #{$transaction->id}: {$journal->journal_number}");
-    // } else {
-    //     Log::error("ProgramTransactionObserver: Failed to create auto journal for transaction #{$transaction->id}");
-    // }
+    // Create auto journal entry (draft status)
+    try {
+      $journal = AutoJournalService::createFromProgramTransaction($transaction);
+      if ($journal) {
+        Log::info("ProgramTransactionObserver: Auto journal created successfully for transaction #{$transaction->id}: {$journal->journal_number}");
+      } else {
+        Log::warning("ProgramTransactionObserver: Auto journal not created for transaction #{$transaction->id} (service returned null)");
+      }
+    } catch (\Throwable $e) {
+      Log::error("ProgramTransactionObserver: Failed to create auto journal for transaction #{$transaction->id}: " . $e->getMessage());
+    }
   }
 
   /**

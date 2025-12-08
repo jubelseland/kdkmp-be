@@ -33,13 +33,17 @@ class LoanScheduleResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        // return static::getModel()::count();
-        return 'NEW';
+        return static::getModel()::where('status', 'overdue')->count() ?: null;
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'danger';
     }
 
     public static function getNavigationBadgeTooltip(): ?string
     {
-        return 'Fitur baru! Jadwal Angsuran';
+        return 'Jadwal angsuran yang telah jatuh tempo';
     }
 
     public static function form(Schema $schema): Schema

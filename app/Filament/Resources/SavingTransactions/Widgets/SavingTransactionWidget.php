@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Widgets;
+namespace App\Filament\Resources\SavingTransactions\Widgets;
 
 use App\Models\SavingTransaction;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
@@ -9,6 +9,8 @@ use Illuminate\Support\Number;
 
 class SavingTransactionWidget extends BaseWidget
 {
+  protected static bool $isLazy = false;
+
   protected function getStats(): array
   {
     // Hanya akumulasi transaksi yang sudah dikonfirmasi
@@ -30,18 +32,21 @@ class SavingTransactionWidget extends BaseWidget
     // Transaksi pending (tetap dihitung terpisah)
     $pendingTransactions = SavingTransaction::where('confirmation_status', 'pending')->count();
 
+    // Format rupiah: Rp 1.000.000 (tanpa desimal)
+    $formatCurrency = fn($value) => 'Rp ' . number_format((float) $value, 0, ',', '.');
+
     return [
       Stat::make('Total Transaksi', $totalTransactions)
         ->description('Terkonfirmasi')
         ->descriptionIcon('heroicon-m-credit-card')
-        ->color('primary'),
+        ->color('success'),
 
-      Stat::make('Total Setoran', Number::currency($totalDeposits, 'IDR'))
+      Stat::make('Total Setoran', $formatCurrency($totalDeposits))
         ->description('Terkonfirmasi')
         ->descriptionIcon('heroicon-m-arrow-trending-up')
         ->color('success'),
 
-      Stat::make('Total Penarikan', Number::currency($totalWithdrawals, 'IDR'))
+      Stat::make('Total Penarikan', $formatCurrency($totalWithdrawals))
         ->description('Terkonfirmasi')
         ->descriptionIcon('heroicon-m-arrow-trending-down')
         ->color('danger'),

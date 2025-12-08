@@ -7,6 +7,12 @@ use App\Filament\Resources\Loans\LoanResource;
 use App\Models\SavingTransaction;
 use App\Models\SavingObligation;
 use App\Models\SavingType;
+use App\Models\Cooperative;
+use App\Models\Member;
+use App\Models\Order;
+use App\Filament\Resources\SavingTransactions\SavingTransactionResource;
+use App\Filament\Resources\Members\MemberResource;
+use App\Filament\Resources\MemberResignations\MemberResignationResource;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Log;
@@ -14,18 +20,49 @@ use Illuminate\Support\Facades\Log;
 class NotificationService
 {
   /**
+   * Get users who should receive admin-level notifications (permission-based, not role-based)
+   *
+   * Permission: receive_admin_notifications
+   */
+  private static function getAdminNotificationUsers(?int $cooperativeId = null)
+  {
+    // Gunakan scope permission() dari Spatie supaya menghitung permission
+    // baik yang langsung di-assign ke user maupun yang berasal dari role.
+    $query = User::select('id', 'name', 'email', 'cooperative_id')
+      ->permission('receive_admin_notifications');
+
+    if ($cooperativeId !== null) {
+      $query->where('cooperative_id', $cooperativeId);
+    }
+
+    return $query->get();
+  }
+
+  /**
+   * Get tenant identifier (slug) for Filament routes based on cooperative_id.
+   */
+  private static function getTenantFromCooperativeId(?int $cooperativeId): ?string
+  {
+    if (empty($cooperativeId)) {
+      return null;
+    }
+
+    // Ambil hanya field slug agar query ringan
+    $cooperative = Cooperative::query()
+      ->select('id', 'slug')
+      ->find($cooperativeId);
+
+    return $cooperative?->slug;
+  }
+
+  /**
    * Send notification to cooperative admins about new transaction
    */
   public static function notifyNewTransaction(SavingTransaction $transaction)
   {
     try {
-      // Get all admin users for this cooperative using role-based approach (optimized)
-      $adminUsers = User::select('id', 'name', 'email', 'cooperative_id')
-        ->where('cooperative_id', $transaction->cooperative_id)
-        ->whereHas('roles', function ($q) {
-          $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
-        })
-        ->get();
+      // Get all admin users for this cooperative using permission-based approach
+      $adminUsers = self::getAdminNotificationUsers($transaction->cooperative_id);
 
       if ($adminUsers->isEmpty()) {
         Log::warning("No admin users found for cooperative {$transaction->cooperative_id}");
@@ -43,12 +80,28 @@ class NotificationService
       $amount = number_format($transaction->amount, 0, ',', '.');
       $type = self::getTransactionTypeDisplay($transaction->transaction_type);
 
+      // Tentukan tenant slug untuk URL Filament multi-tenant
+      $tenant = self::getTenantFromCooperativeId($transaction->cooperative_id);
+
       // Send Filament notification to each admin
       foreach ($adminUsers as $admin) {
         Notification::make()
           ->title('Transaksi Baru')
           ->icon('heroicon-o-currency-dollar')
           ->body("Anggota {$memberName} ({$memberNumber}) melakukan {$type} sebesar Rp {$amount}")
+          ->actions([
+            Action::make('Lihat transaksi')
+              ->label('Lihat transaksi')
+              ->url(
+                $tenant
+                  ? SavingTransactionResource::getUrl('index', ['tenant' => $tenant])
+                  : SavingTransactionResource::getUrl('index')
+              )
+              ->icon('heroicon-o-eye')
+              ->color('info')
+              ->button()
+              ->markAsRead(),
+          ])
           ->sendToDatabase($admin, isEventDispatched: true);
       }
 
@@ -64,13 +117,8 @@ class NotificationService
   public static function notifyObligationPayment(SavingObligation $obligation, SavingTransaction $transaction)
   {
     try {
-      // Get all admin users for this cooperative using role-based approach (optimized)
-      $adminUsers = User::select('id', 'name', 'email', 'cooperative_id')
-        ->where('cooperative_id', $obligation->cooperative_id)
-        ->whereHas('roles', function ($q) {
-          $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
-        })
-        ->get();
+      // Get all admin users for this cooperative using permission-based approach
+      $adminUsers = self::getAdminNotificationUsers($obligation->cooperative_id);
 
       if ($adminUsers->isEmpty()) {
         Log::warning("No admin users found for cooperative {$obligation->cooperative_id}");
@@ -89,6 +137,9 @@ class NotificationService
       $period = self::formatPeriod($obligation->period_year, $obligation->period_month);
       $savingType = $obligation->savingType?->name ?? 'Simpanan';
 
+      // Tentukan tenant slug untuk URL Filament multi-tenant
+      $tenant = self::getTenantFromCooperativeId($transaction->cooperative_id);
+
       // Send Filament notification to each admin
       foreach ($adminUsers as $admin) {
         Notification::make()
@@ -96,6 +147,19 @@ class NotificationService
           ->icon('heroicon-o-check-circle')
           ->success()
           ->body("Anggota {$memberName} ({$memberNumber}) membayar {$savingType} periode {$period} sebesar Rp {$amount}")
+          ->actions([
+            Action::make('Lihat transaksi')
+              ->label('Lihat tagihan')
+              ->url(
+                $tenant
+                  ? SavingTransactionResource::getUrl('index', ['tenant' => $tenant])
+                  : SavingTransactionResource::getUrl('index')
+              )
+              ->icon('heroicon-o-eye')
+              ->color('info')
+              ->button()
+              ->markAsRead(),
+          ])
           ->sendToDatabase($admin, isEventDispatched: true);
       }
 
@@ -247,30 +311,89 @@ class NotificationService
   public static function notifyAdminsNewMember($member)
   {
     try {
-      // Optimized query with select specific columns
-      $admins = User::select('id', 'name', 'email', 'cooperative_id')
-        ->where('cooperative_id', $member->cooperative_id)
-        ->whereHas('roles', function ($q) {
-          $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
-        })
-        ->get();
+      // Get admin users (permission-based)
+      $admins = self::getAdminNotificationUsers($member->cooperative_id);
 
       if ($admins->isEmpty()) {
         Log::warning("No admin users found for cooperative {$member->cooperative_id}");
         return;
       }
 
+      // Get tenant slug for URL
+      $tenant = self::getTenantFromCooperativeId($member->cooperative_id);
+
       foreach ($admins as $admin) {
         Notification::make()
           ->title('Pendaftaran Anggota Baru')
           ->icon('heroicon-o-user-plus')
           ->body("Anggota baru '{$member->full_name}' menunggu persetujuan")
+          ->actions([
+            Action::make('view')
+              ->label('Lihat Anggota')
+              ->icon('heroicon-o-eye')
+              ->color('info')
+              ->url(
+                $tenant
+                  ? MemberResource::getUrl('view', ['tenant' => $tenant, 'record' => $member])
+                  : MemberResource::getUrl('view', ['record' => $member])
+              )
+              ->markAsRead()
+              ->button(),
+          ])
           ->sendToDatabase($admin, isEventDispatched: true);
       }
 
       Log::info("New member notification sent to {$admins->count()} admins for member {$member->id}");
     } catch (\Exception $e) {
       Log::error("Failed to send new member notification: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Send notification to admins about member re-verification
+   */
+  public static function notifyAdminsMemberReVerification($member)
+  {
+    try {
+      // Get admin users (permission-based)
+      $admins = self::getAdminNotificationUsers($member->cooperative_id);
+
+      if ($admins->isEmpty()) {
+        Log::warning("No admin users found for cooperative {$member->cooperative_id} when sending re-verification notification");
+        return;
+      }
+
+      // Get tenant slug for URL
+      $tenant = self::getTenantFromCooperativeId($member->cooperative_id);
+
+      $memberName = $member->full_name ?? 'Anggota';
+      $memberNumber = $member->member_number ?? 'N/A';
+
+      foreach ($admins as $admin) {
+        Notification::make()
+          ->title('Verifikasi Ulang Anggota')
+          ->icon('heroicon-o-arrow-path')
+          ->warning()
+          ->body("Anggota {$memberName} ({$memberNumber}) melakukan verifikasi ulang dan menunggu persetujuan")
+          ->actions([
+            Action::make('view')
+              ->label('Lihat Anggota')
+              ->icon('heroicon-o-eye')
+              ->color('info')
+              ->url(
+                $tenant
+                  ? MemberResource::getUrl('view', ['tenant' => $tenant, 'record' => $member])
+                  : MemberResource::getUrl('view', ['record' => $member])
+              )
+              ->markAsRead()
+              ->button(),
+          ])
+          ->sendToDatabase($admin, isEventDispatched: true);
+      }
+
+      Log::info("Member re-verification notification sent to {$admins->count()} admins for member {$member->id}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send member re-verification notification: " . $e->getMessage());
     }
   }
 
@@ -508,17 +631,112 @@ class NotificationService
   }
 
   /**
+   * Send notification to admins when member submits resignation request
+   */
+  public static function notifyAdminsMemberResignationRequested($member, $resignation)
+  {
+    try {
+      // Get all admin users for this cooperative (permission-based)
+      $admins = self::getAdminNotificationUsers($member->cooperative_id);
+
+      if ($admins->isEmpty()) {
+        Log::warning("No admin users found for cooperative {$member->cooperative_id} when sending resignation request notification");
+        return;
+      }
+
+      $memberName = $member->full_name ?? ($member->user->name ?? 'Anggota');
+      $memberNumber = $member->member_number ?? 'N/A';
+      $reason = $resignation->reason ?? '-';
+
+      // Get tenant slug for URL
+      $tenant = self::getTenantFromCooperativeId($member->cooperative_id);
+
+      foreach ($admins as $admin) {
+        Notification::make()
+          ->title('Pengajuan Pengunduran Diri Anggota')
+          ->icon('heroicon-o-user-minus')
+          ->warning()
+          ->body("Anggota {$memberName} ({$memberNumber}) mengajukan pengunduran diri. Alasan: {$reason}")
+          ->actions([
+            Action::make('view')
+              ->label('Lihat Pengunduran Diri')
+              ->icon('heroicon-o-eye')
+              ->color('info')
+              ->url(
+                $tenant
+                  ? MemberResignationResource::getUrl('index', ['tenant' => $tenant])
+                  : MemberResignationResource::getUrl('index')
+              )
+              ->markAsRead()
+              ->button(),
+          ])
+          ->sendToDatabase($admin, isEventDispatched: true);
+      }
+
+      Log::info("Member resignation request notification sent to {$admins->count()} admins for member {$member->id}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send member resignation request notification: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Send notification to member when resignation is approved
+   */
+  public static function notifyMemberResignationApproved($member, $resignation)
+  {
+    try {
+      if (!$member->user) {
+        return;
+      }
+
+      $resignDate = optional($resignation->resign_date)->format('d-m-Y') ?? now()->format('d-m-Y');
+
+      Notification::make()
+        ->title('Pengunduran Diri Disetujui')
+        ->icon('heroicon-o-check-circle')
+        ->success()
+        ->body("Pengajuan pengunduran diri Anda telah disetujui. Tanggal efektif pengunduran diri: {$resignDate}.")
+        ->sendToDatabase($member->user, isEventDispatched: true);
+
+      Log::info("Member resignation approval notification sent to member {$member->id}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send member resignation approval notification: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Send notification to member when resignation is rejected
+   */
+  public static function notifyMemberResignationRejected($member, $resignation)
+  {
+    try {
+      if (!$member->user) {
+        return;
+      }
+
+      $reason = $resignation->approval_notes ? " Alasan: {$resignation->approval_notes}" : '';
+
+      Notification::make()
+        ->title('Pengunduran Diri Ditolak')
+        ->icon('heroicon-o-x-circle')
+        ->danger()
+        ->body("Pengajuan pengunduran diri Anda ditolak." . $reason)
+        ->sendToDatabase($member->user, isEventDispatched: true);
+
+      Log::info("Member resignation rejection notification sent to member {$member->id}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send member resignation rejection notification: " . $e->getMessage());
+    }
+  }
+
+  /**
    * Send notification to admins when new withdrawal request is created
    */
   public static function notifyAdminsNewWithdrawal($withdrawal)
   {
     try {
-      // Optimized query with select specific columns
-      $admins = User::select('id', 'name', 'email', 'cooperative_id')
-        ->whereHas('roles', function ($q) {
-          $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
-        })
-        ->get();
+      // Get admin users (permission-based)
+      $admins = self::getAdminNotificationUsers($withdrawal->cooperative_id ?? null);
 
       if ($admins->isEmpty()) {
         return;
@@ -535,6 +753,15 @@ class NotificationService
           ->icon('heroicon-o-banknotes')
           ->info()
           ->body("Anggota {$member->user->name} ({$member->member_number}) mengajukan penarikan sebesar Rp {$amount} ke {$bankName} {$accountNumber}")
+          ->actions([
+            Action::make('view')
+              ->label('Lihat Permintaan Penarikan')
+              ->icon('heroicon-o-eye')
+              ->color('info')
+              ->url(route('filament.admin.resources.saving-withdrawals.index', ['tenant' => $withdrawal->member->cooperative->slug]))
+              ->markAsRead()
+              ->button(),
+          ])
           ->sendToDatabase($admin, isEventDispatched: true);
       }
 
@@ -556,13 +783,8 @@ class NotificationService
       $loanType = $loan->loanType;
       $amount = number_format($loan->amount, 0, ',', '.');
 
-      // Get cooperative admins (optimized)
-      $admins = User::select('id', 'name', 'email', 'cooperative_id')
-        ->whereHas('roles', function ($q) {
-          $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
-        })
-        ->where('cooperative_id', $member->cooperative_id)
-        ->get();
+      // Get cooperative admins (permission-based)
+      $admins = self::getAdminNotificationUsers($member->cooperative_id);
 
       foreach ($admins as $admin) {
         Notification::make()
@@ -797,12 +1019,8 @@ class NotificationService
       $referenceNumber = $payment->reference_number;
       $installmentNumber = $schedule->installment_number;
 
-      // Get admin users (optimized)
-      $admins = \App\Models\User::select('id', 'name', 'email', 'cooperative_id')
-        ->whereHas('roles', function ($q) {
-          $q->whereIn('name', ['admin', 'super_admin', 'Admin Koperasi']);
-        })
-        ->get();
+      // Get admin users (permission-based)
+      $admins = self::getAdminNotificationUsers($member->cooperative_id);
 
       foreach ($admins as $admin) {
         Notification::make()
@@ -825,6 +1043,72 @@ class NotificationService
       Log::info("New loan payment notification sent to {$admins->count()} admins");
     } catch (\Exception $e) {
       Log::error("Failed to send new loan payment notification: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Notify member when their order is delivered
+   */
+  public static function notifyMemberOrderDelivered(Order $order): void
+  {
+    try {
+      // Load relationships if not loaded
+      if (!$order->relationLoaded('member')) {
+        $order->load('member.user');
+      }
+
+      $member = $order->member;
+      if (!$member || !$member->user) {
+        Log::warning("Cannot send order delivered notification: Member or user not found for order #{$order->id}");
+        return;
+      }
+
+      $orderNumber = $order->order_number;
+      $totalAmount = number_format($order->total_amount, 0, ',', '.');
+
+      Notification::make()
+        ->title('Pesanan Sampai!')
+        ->icon('heroicon-o-check-circle')
+        ->success()
+        ->body("Pesanan Anda #{$orderNumber} telah sampai dengan total Rp {$totalAmount}")
+        ->sendToDatabase($member->user, isEventDispatched: true);
+
+      Log::info("Order delivered notification sent to member {$member->member_number} for order #{$order->id}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send order delivered notification: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Notify member when their order is confirmed by admin
+   */
+  public static function notifyMemberOrderConfirmed(Order $order): void
+  {
+    try {
+      // Load relationships if not loaded
+      if (!$order->relationLoaded('member')) {
+        $order->load('member.user');
+      }
+
+      $member = $order->member;
+      if (!$member || !$member->user) {
+        Log::warning("Cannot send order confirmed notification: Member or user not found for order #{$order->id}");
+        return;
+      }
+
+      $orderNumber = $order->order_number;
+      $totalAmount = number_format($order->total_amount, 0, ',', '.');
+
+      Notification::make()
+        ->title('Pesanan Dikonfirmasi')
+        ->icon('heroicon-o-check-circle')
+        ->success()
+        ->body("Pesanan Anda #{$orderNumber} telah dikonfirmasi dan sedang diproses. Total: Rp {$totalAmount}")
+        ->sendToDatabase($member->user, isEventDispatched: true);
+
+      Log::info("Order confirmed notification sent to member {$member->member_number} for order #{$order->id}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send order confirmed notification: " . $e->getMessage());
     }
   }
 }

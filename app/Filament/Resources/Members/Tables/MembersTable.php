@@ -2,16 +2,15 @@
 
 namespace App\Filament\Resources\Members\Tables;
 
-use App\Filament\Exports\MemberExporter;
 use App\Filament\Imports\MemberImporter;
 use App\Filament\Resources\Members\Actions\ApproveMemberAction;
+use App\Filament\Resources\Members\Actions\BulkApproveMemberAction;
+use App\Filament\Resources\Members\Actions\BulkRejectMemberAction;
 use App\Filament\Resources\Members\Actions\RejectMemberAction;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
-use Filament\Actions\ExportBulkAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Actions\ExportAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\ImportAction;
 use Filament\Actions\RestoreBulkAction;
@@ -44,6 +43,11 @@ class MembersTable
                     ->sortable(),
                 TextColumn::make('member_number')
                     ->label('Nomor Anggota')
+                    ->placeholder('Belum memiliki nomor anggota')
+                    ->copyable()
+                    ->copyMessage('Nomor anggota disalin!')
+                    ->copyMessageDuration(1500)
+                    ->icon('heroicon-o-clipboard-document')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('gender')
@@ -78,17 +82,18 @@ class MembersTable
                     ->searchable(),
                 TextColumn::make('user.email')
                     ->label('Email')
+                    ->placeholder('Tidak diisi')
                     ->searchable(),
                 TextColumn::make('membership_status')
                     ->label('Status')
                     ->badge()
                     ->icon(fn(string $state): string => match ($state) {
-                        'active' => 'heroicon-m-check-circle',
-                        'inactive' => 'heroicon-m-x-circle',
-                        'suspended' => 'heroicon-m-exclamation-triangle',
-                        'resigned' => 'heroicon-m-arrow-left-on-rectangle',
-                        'pending' => 'heroicon-m-clock',
-                        default => 'heroicon-m-question-mark-circle',
+                        'active' => 'heroicon-o-check-badge',
+                        'inactive' => 'heroicon-o-x-circle',
+                        'suspended' => 'heroicon-o-exclamation-triangle',
+                        'resigned' => 'heroicon-o-arrow-left-on-rectangle',
+                        'pending' => 'heroicon-o-clock',
+                        default => 'heroicon-o-question-mark-circle',
                     })
                     ->color(fn(string $state): string => match ($state) {
                         'active' => 'success',
@@ -108,11 +113,16 @@ class MembersTable
                     }),
                 TextColumn::make('join_date')
                     ->label('Tanggal Bergabung')
-                    ->date()
+                    ->date('d M Y')
+                    ->sortable(),
+                TextColumn::make('resign_date')
+                    ->label('Tanggal Keluar')
+                    ->placeholder('Anggota masih aktif')
+                    ->date('d M Y')
                     ->sortable(),
                 TextColumn::make('created_at')
                     ->label('Dibuat')
-                    ->dateTime('d/m/Y H:i')
+                    ->dateTime('d M Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
@@ -137,19 +147,14 @@ class MembersTable
                 ])
             ])
             ->headerActions([
-                ExportAction::make()
-                    ->exporter(MemberExporter::class)
-                    ->icon('heroicon-m-arrow-up-tray'),
                 ImportAction::make()
                     ->importer(MemberImporter::class)
                     ->icon('heroicon-m-arrow-down-tray'),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    ExportBulkAction::make()
-                        ->label('Export anggota selected')
-                        ->exporter(MemberExporter::class)
-                        ->icon('heroicon-m-arrow-down-tray'),
+                    BulkApproveMemberAction::make(),
+                    BulkRejectMemberAction::make(),
                     DeleteBulkAction::make(),
                     ForceDeleteBulkAction::make(),
                     RestoreBulkAction::make(),

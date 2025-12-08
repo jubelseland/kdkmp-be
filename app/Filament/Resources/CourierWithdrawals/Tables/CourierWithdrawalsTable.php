@@ -307,6 +307,19 @@ class CourierWithdrawalsTable
                     'bank_reference_number' => $data['bank_reference_number'],
                 ]);
 
+                // Create auto journal entry for withdrawal disbursement
+                // Debit: Hutang Kurir, Credit: Bank
+                try {
+                    $journal = \App\Services\AutoJournalService::createFromCourierWithdrawal($record);
+                    if ($journal) {
+                        \Illuminate\Support\Facades\Log::info("CourierWithdrawalsTable: Auto journal created successfully for withdrawal #{$record->id}: {$journal->journal_number}");
+                    } else {
+                        \Illuminate\Support\Facades\Log::error("CourierWithdrawalsTable: Failed to create auto journal for withdrawal #{$record->id}");
+                    }
+                } catch (\Exception $e) {
+                    \Illuminate\Support\Facades\Log::error("CourierWithdrawalsTable: Error creating journal for withdrawal #{$record->id}: " . $e->getMessage());
+                }
+
                 Notification::make()
                     ->title('Berhasil')
                     ->body('Dana telah dicairkan dan saldo wallet kurir telah dikurangi')

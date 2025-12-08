@@ -31,21 +31,9 @@ class CooperativeResource extends Resource
 
     protected static ?string $navigationLabel = 'Data Koperasi';
 
-    protected static ?string $modelLabel = 'koperasi';
-
-    protected static ?string $pluralModelLabel = 'Koperasi';
+    protected static ?string $pluralModelLabel = 'Data Koperasi';
 
     protected static string | UnitEnum | null $navigationGroup = 'Manajemen Koperasi';
-
-    public static function getNavigationBadge(): ?string
-    {
-        return static::getModel()::count();
-    }
-
-    public static function getNavigationBadgeTooltip(): ?string
-    {
-        return 'Jumlah total koperasi yang terdaftar';
-    }
 
     public static function form(Schema $schema): Schema
     {

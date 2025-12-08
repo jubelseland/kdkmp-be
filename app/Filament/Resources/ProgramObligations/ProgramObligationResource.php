@@ -20,7 +20,7 @@ class ProgramObligationResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-calendar-days';
 
-    protected static ?string $recordTitleAttribute = 'period_label';
+    protected static ?string $recordTitleAttribute = 'installment_number';
 
     protected static ?string $navigationLabel = 'Jadwal Cicilan';
 

@@ -85,6 +85,15 @@ Endpoint untuk pembayaran angsuran pinjaman:
 -   Detail pembayaran angsuran
 -   Buat pembayaran angsuran
 
+### 💰 [SHU (Sisa Hasil Usaha) API](./shu.md)
+
+Endpoint untuk melihat pendapatan SHU anggota:
+
+-   Daftar distribusi SHU
+-   Detail distribusi SHU
+-   Ringkasan total SHU
+-   Breakdown per status dan tahun
+
 ### 🛒 [Marketplace API](./marketplace.md)
 
 API endpoints lengkap untuk marketplace cooperative yang menggabungkan fitur sembako (grocery) dan apotek (pharmacy):

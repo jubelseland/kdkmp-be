@@ -59,32 +59,50 @@ class NumberGenerator
 
   public static function generateMemberNumber(int $cooperativeId): string
   {
-    $year = date('Y'); // 2025
-    $coopCode = str_pad((string)$cooperativeId, 3, '0', STR_PAD_LEFT); // 001, 010, 100
-    $prefix = $year . $coopCode; // 2025001, 2025010, 2025100
+    // Get village code from cooperative
+    $cooperative = \App\Models\Cooperative::with('village')->find($cooperativeId);
 
-    // Get last member for this cooperative in current year
-    $lastMember = Member::where('cooperative_id', $cooperativeId)
-      ->where('member_number', 'LIKE', $prefix . '%')
+    if (!$cooperative) {
+      throw new \InvalidArgumentException("Cooperative dengan ID {$cooperativeId} tidak ditemukan");
+    }
+
+    if (!$cooperative->village) {
+      throw new \InvalidArgumentException("Cooperative dengan ID {$cooperativeId} tidak memiliki village");
+    }
+
+    $villageCode = $cooperative->village->code;
+
+    if (empty($villageCode)) {
+      throw new \InvalidArgumentException("Village untuk cooperative {$cooperativeId} tidak memiliki code");
+    }
+
+    // Format: village_code + 4 digit sequence
+    // Get last member for this village
+    $lastMember = Member::whereHas('cooperative', function ($query) use ($villageCode) {
+      $query->whereHas('village', function ($q) use ($villageCode) {
+        $q->where('code', $villageCode);
+      });
+    })
+      ->where('member_number', 'LIKE', $villageCode . '%')
       ->whereNotNull('member_number')
       ->orderBy('member_number', 'desc')
       ->lockForUpdate()
       ->first();
 
-    if ($lastMember && preg_match('/^' . preg_quote($prefix, '/') . '(\d{4})$/', $lastMember->member_number, $matches)) {
+    if ($lastMember && preg_match('/^' . preg_quote($villageCode, '/') . '(\d{4})$/', $lastMember->member_number, $matches)) {
       $sequence = intval($matches[1]) + 1;
     } else {
       $sequence = 1;
     }
 
-    // Validate maximum sequence (9999 per year per cooperative)
+    // Validate maximum sequence (9999 per village)
     if ($sequence > 9999) {
-      throw new \OverflowException("Maximum member number reached for cooperative {$cooperativeId} in year {$year}");
+      throw new \OverflowException("Maximum member number reached for village dengan code {$villageCode}");
     }
 
     $sequencePart = str_pad((string)$sequence, 4, '0', STR_PAD_LEFT);
 
-    return $prefix . $sequencePart; // 20250010001, 20250010002, etc.
+    return $villageCode . $sequencePart; // 36031020010001, 36031020010002, etc.
   }
 
   public static function generateTrackingNumber(int $cooperativeId): string
@@ -181,5 +199,70 @@ class NumberGenerator
     $sequenceNumber = str_pad($sequence, 4, '0', STR_PAD_LEFT);
 
     return "{$fullPrefix}{$sequenceNumber}";
+  }
+
+  /**
+   * Generate unique resignation number
+   * Format: RES-YYYYMMDD-XXXX
+   * 
+   * This method uses raw SQL to ensure all records (including soft deleted) are considered
+   * to prevent duplicate numbers even after soft delete
+   * 
+   * @param int|null $cooperativeId Optional cooperative ID for scoping (not used currently but kept for consistency)
+   * @return string
+   */
+  public static function generateResignationNumber(?int $cooperativeId = null): string
+  {
+    $datePart = now()->format('Ymd');
+    $prefix = 'RES-' . $datePart . '-';
+    $tableName = 'member_resignations';
+
+    // Use database transaction with lock to prevent race conditions
+    return \Illuminate\Support\Facades\DB::transaction(function () use ($prefix, $tableName) {
+      // Use raw SQL query to ensure we get ALL records including soft deleted
+      // Raw query bypasses Eloquent's soft delete scope
+      $lastResignation = \Illuminate\Support\Facades\DB::selectOne(
+        "SELECT resignation_number FROM {$tableName} 
+         WHERE resignation_number LIKE ? 
+         ORDER BY resignation_number DESC 
+         LIMIT 1 
+         FOR UPDATE",
+        [$prefix . '%']
+      );
+
+      if ($lastResignation && preg_match('/-(\d+)$/', $lastResignation->resignation_number, $matches)) {
+        $sequence = intval($matches[1]) + 1;
+      } else {
+        $sequence = 1;
+      }
+
+      $sequenceNumber = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+      $resignationNumber = $prefix . $sequenceNumber;
+
+      // Double-check uniqueness using raw query to include ALL records (including soft deleted)
+      $maxAttempts = 100; // Prevent infinite loop
+      $attempts = 0;
+      $exists = \Illuminate\Support\Facades\DB::selectOne(
+        "SELECT id FROM {$tableName} WHERE resignation_number = ? LIMIT 1",
+        [$resignationNumber]
+      );
+
+      while ($exists && $attempts < $maxAttempts) {
+        $sequence++;
+        $sequenceNumber = str_pad($sequence, 4, '0', STR_PAD_LEFT);
+        $resignationNumber = $prefix . $sequenceNumber;
+        $exists = \Illuminate\Support\Facades\DB::selectOne(
+          "SELECT id FROM {$tableName} WHERE resignation_number = ? LIMIT 1",
+          [$resignationNumber]
+        );
+        $attempts++;
+      }
+
+      if ($attempts >= $maxAttempts) {
+        throw new \RuntimeException('Failed to generate unique resignation number after ' . $maxAttempts . ' attempts');
+      }
+
+      return $resignationNumber;
+    });
   }
 }

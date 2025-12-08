@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use AchyutN\FilamentLogViewer\FilamentLogViewer;
 use Filament\Actions\Action;
 use Filament\Http\Middleware\Authenticate;
+use Jeffgreco13\FilamentBreezy\Pages\MyProfilePage;
 use App\Models\Cooperative;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -26,6 +27,9 @@ use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
+use Jeffgreco13\FilamentBreezy\BreezyCore;
+use Illuminate\Validation\Rules\Password;
+use App\Livewire\UpdatePassword;
 
 class AdminPanelProvider extends PanelProvider
 {
@@ -46,8 +50,9 @@ class AdminPanelProvider extends PanelProvider
                 '*/pos'
             ])
             ->brandName('KDKMP APP')
-            ->brandLogo(asset('assets/images/logo-main.svg'))
+            ->brandLogo(asset('assets/images/logo-dashboard.svg'))
             ->brandLogoHeight('3rem')
+            ->favicon(asset('assets/images/favicon-maskot.svg'))
             ->colors([
                 'primary' => Color::Red,
             ])
@@ -129,11 +134,31 @@ class AdminPanelProvider extends PanelProvider
                     ->scopeToTenant(false)
                     ->navigationGroup('Manajemen Pengguna'),
                 FilamentLogViewer::make(),
+                BreezyCore::make()
+                    ->myProfile(
+                        shouldRegisterUserMenu: true,
+                        shouldRegisterNavigation: false,
+                        hasAvatars: true,
+                        slug: 'settings'
+                    )
+                    ->myProfileComponents([
+                        'update_password' => UpdatePassword::class,
+                    ])
+                    ->passwordUpdateRules(
+                        rules: [Password::default()->mixedCase()], // Minimal 8 karakter + huruf besar/kecil (tanpa cek data breach)
+                        requiresCurrentPassword: true
+                    )
+                    ->enableBrowserSessions(),
+
             ])
             ->userMenuItems([
                 'logout' => fn(Action $action) => $action
                     ->label('Keluar')
                     ->url(route('logout')),
+                Action::make('settings')
+                    ->label('Pengaturan')
+                    ->url(fn(): string => MyProfilePage::getUrl())
+                    ->icon('heroicon-o-cog-6-tooth'),
             ])
             ->topbar(!request()->is('*/pos'))
             ->navigation(!request()->is('*/pos'));

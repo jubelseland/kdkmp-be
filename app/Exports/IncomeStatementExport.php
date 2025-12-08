@@ -127,7 +127,12 @@ class IncomeStatementExport implements FromCollection, WithHeadings, WithMapping
             'amount' => null,
         ];
 
+        // Tampilkan semua beban, kecuali 5401 (Beban Lainnya) yang ditampilkan di blok Pendapatan/Beban Lain-lain
         foreach ($this->incomeStatementData['expenses'] as $expense) {
+            if (($expense['code'] ?? null) === '5401') {
+                continue;
+            }
+
             $rows[] = [
                 'type' => 'item',
                 'code' => $expense['code'],
@@ -136,12 +141,16 @@ class IncomeStatementExport implements FromCollection, WithHeadings, WithMapping
             ];
         }
 
-        // Total Beban
+        // Total Beban (exclude 5401 untuk konsisten dengan tampilan web)
+        $displayTotalExpenses = collect($this->incomeStatementData['expenses'] ?? [])
+            ->reject(fn($expense) => ($expense['code'] ?? null) === '5401')
+            ->sum('amount');
+
         $rows[] = [
             'type' => 'total',
             'code' => '',
             'name' => 'Total Beban',
-            'amount' => $this->incomeStatementData['total_expenses'],
+            'amount' => $displayTotalExpenses,
         ];
 
         $rows[] = [
@@ -152,7 +161,24 @@ class IncomeStatementExport implements FromCollection, WithHeadings, WithMapping
         ];
 
         // PENDAPATAN/BEBAN LAIN-LAIN
-        if (count($this->incomeStatementData['other_income']) > 0 || count($this->incomeStatementData['other_expenses']) > 0) {
+        // Khusus menampilkan 4205 (Pendapatan Lainnya) dan 5401 (Beban Lainnya),
+        // serta total netonya (4205 - 5401), konsisten dengan tampilan web.
+        $otherIncome4205 = collect($this->incomeStatementData['other_income'] ?? [])->firstWhere('code', '4205');
+        $pendapatanLainLain = $otherIncome4205['amount'] ?? 0;
+
+        $bebanLainLain = 0;
+        $bebanLainLainName = 'Beban Lainnya';
+        foreach ($this->incomeStatementData['expenses'] ?? [] as $expense) {
+            if (($expense['code'] ?? null) === '5401') {
+                $bebanLainLain = $expense['amount'] ?? 0;
+                $bebanLainLainName = $expense['name'] ?? 'Beban Lainnya';
+                break;
+            }
+        }
+
+        $netPendapatanBebanLainLain = $pendapatanLainLain - $bebanLainLain;
+
+        if ($pendapatanLainLain > 0 || $bebanLainLain > 0) {
             $rows[] = [
                 'type' => 'section',
                 'code' => '',
@@ -160,23 +186,31 @@ class IncomeStatementExport implements FromCollection, WithHeadings, WithMapping
                 'amount' => null,
             ];
 
-            foreach ($this->incomeStatementData['other_income'] as $item) {
+            if ($pendapatanLainLain > 0) {
                 $rows[] = [
                     'type' => 'item',
-                    'code' => $item['code'],
-                    'name' => $item['name'],
-                    'amount' => (float) $item['amount'],
+                    'code' => '4205',
+                    'name' => $otherIncome4205['name'] ?? 'Pendapatan Lainnya',
+                    'amount' => (float) $pendapatanLainLain,
                 ];
             }
 
-            foreach ($this->incomeStatementData['other_expenses'] as $item) {
+            if ($bebanLainLain > 0) {
                 $rows[] = [
                     'type' => 'item',
-                    'code' => $item['code'],
-                    'name' => $item['name'],
-                    'amount' => (float) $item['amount'],
+                    'code' => '5401',
+                    'name' => $bebanLainLainName,
+                    'amount' => (float) $bebanLainLain,
                 ];
             }
+
+            // Total Pendapatan/Beban Lain-lain (net 4205 - 5401)
+            $rows[] = [
+                'type' => 'total',
+                'code' => '',
+                'name' => 'Total Pendapatan/Beban Lain-lain',
+                'amount' => (float) $netPendapatanBebanLainLain,
+            ];
 
             $rows[] = [
                 'type' => 'spacer',

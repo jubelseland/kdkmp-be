@@ -12,11 +12,9 @@ class Article extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'cooperative_id',
         'author_id',
         'title',
         'slug',
-        'excerpt',
         'content',
         'category',
         'featured_image',
@@ -43,19 +41,38 @@ class Article extends Model
     {
         parent::boot();
 
-        static::creating(function ($article) {
-            if (empty($article->slug)) {
-                $article->slug = Str::slug($article->title);
+        static::creating(function (Article $article) {
+            // Selalu generate slug unik saat create
+            $article->slug = static::generateUniqueSlug($article->title);
+        });
+
+        static::updating(function (Article $article) {
+            // Jika judul berubah, update slug menjadi unik lagi
+            if ($article->isDirty('title')) {
+                $article->slug = static::generateUniqueSlug($article->title, $article->id);
             }
         });
     }
 
     /**
-     * Get the cooperative that owns the article.
+     * Generate slug unik berdasarkan judul.
      */
-    public function cooperative(): BelongsTo
+    protected static function generateUniqueSlug(string $title, ?int $ignoreId = null): string
     {
-        return $this->belongsTo(Cooperative::class);
+        $baseSlug = Str::slug($title) ?: 'artikel';
+        $slug = $baseSlug;
+        $counter = 2;
+
+        while (static::query()
+            ->where('slug', $slug)
+            ->when($ignoreId, fn($query) => $query->where('id', '!=', $ignoreId))
+            ->exists()
+        ) {
+            $slug = $baseSlug . '-' . $counter;
+            $counter++;
+        }
+
+        return $slug;
     }
 
     /**
@@ -108,6 +125,16 @@ class Article extends Model
         $wordCount = str_word_count(strip_tags($this->content));
         $minutes = ceil($wordCount / 200); // Average reading speed: 200 words per minute
         return $minutes;
+    }
+
+    /**
+     * Get a generated excerpt from the content.
+     */
+    public function getExcerptAttribute(): string
+    {
+        $text = strip_tags($this->content ?? '');
+
+        return (string) str($text)->limit(200);
     }
 
     /**

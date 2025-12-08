@@ -18,16 +18,13 @@ class ArticleController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            // Member is injected by EnsureMemberExists middleware
-            $member = $request->attributes->get('member');
-
             $perPage = $request->get('per_page', 10);
             $category = $request->get('category');
             $search = $request->get('search');
             $featured = $request->get('featured', false);
 
-            $query = Article::where('cooperative_id', $member->cooperative_id)
-                ->published()
+            // Artikel sekarang bersifat global (tidak dibatasi cooperative_id)
+            $query = Article::published()
                 ->with('author:id,name')
                 ->latest('published_at');
 
@@ -45,7 +42,6 @@ class ArticleController extends Controller
             if ($search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('title', 'like', "%{$search}%")
-                        ->orWhere('excerpt', 'like', "%{$search}%")
                         ->orWhere('content', 'like', "%{$search}%");
                 });
             }
@@ -100,11 +96,8 @@ class ArticleController extends Controller
     public function show(Request $request, string $slug): JsonResponse
     {
         try {
-            // Member is injected by EnsureMemberExists middleware
-            $member = $request->attributes->get('member');
-
-            $article = Article::where('cooperative_id', $member->cooperative_id)
-                ->where('slug', $slug)
+            // Artikel sekarang bersifat global (tidak dibatasi cooperative_id)
+            $article = Article::where('slug', $slug)
                 ->published()
                 ->with('author:id,name')
                 ->first();
@@ -116,8 +109,15 @@ class ArticleController extends Controller
                 ], 404);
             }
 
-            // Increment views
-            $article->incrementViews();
+            // Increment views dengan throttle sederhana berbasis IP & user-agent (maksimal sekali per hari)
+            $fingerprint = sha1($request->ip() . '|' . $request->userAgent() . '|' . $article->id);
+            $cacheKey = 'article_viewed_' . $fingerprint;
+
+            if (!cache()->has($cacheKey)) {
+                $article->incrementViews();
+                // Tandai sebagai sudah dihitung selama 1 hari
+                cache()->put($cacheKey, true, now()->addDay());
+            }
 
             return response()->json([
                 'success' => true,
@@ -151,4 +151,3 @@ class ArticleController extends Controller
         }
     }
 }
-

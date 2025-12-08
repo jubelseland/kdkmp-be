@@ -14,7 +14,7 @@ class ProgramTypeSeeder extends Seeder
   {
     $programTypes = [
       [
-        'code' => 'HAJI',
+        'code' => 'tabungan-haji',
         'name' => 'Tabungan Haji',
         'description' => 'Program tabungan khusus untuk persiapan ibadah haji.',
         'icon' => 'icons/haji.svg',
@@ -23,7 +23,7 @@ class ProgramTypeSeeder extends Seeder
         'updated_at' => now(),
       ],
       [
-        'code' => 'UMRAH',
+        'code' => 'tabungan-umrah',
         'name' => 'Tabungan Umrah',
         'description' => 'Program tabungan khusus untuk persiapan ibadah umrah.',
         'icon' => 'icons/umrah.svg',
@@ -32,7 +32,7 @@ class ProgramTypeSeeder extends Seeder
         'updated_at' => now(),
       ],
       [
-        'code' => 'KURBAN',
+        'code' => 'tabungan-kurban',
         'name' => 'Tabungan Kurban',
         'description' => 'Program tabungan khusus untuk pembelian hewan kurban.',
         'icon' => 'icons/kurban.svg',

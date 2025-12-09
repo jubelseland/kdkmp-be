@@ -17,9 +17,9 @@ class ListOrders extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()
-                ->label('Tambah Pesanan')
-                ->icon('heroicon-o-plus-circle'),
+            // CreateAction::make()
+            //     ->label('Tambah Pesanan')
+            //     ->icon('heroicon-o-plus-circle'),
         ];
     }
 

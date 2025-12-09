@@ -169,7 +169,7 @@ class OrdersTable
                 ApproveOrderAction::make(),
                 AssignCourierAction::make(),
                 ReassignCourierAction::make(),
-                EditAction::make(),
+                // EditAction::make(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

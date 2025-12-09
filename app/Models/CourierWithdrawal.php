@@ -24,7 +24,7 @@ class CourierWithdrawal extends Model
         'approval_notes',
         'disbursement_date',
         'disbursed_by',
-        'bank_reference_number',
+        'payment_method',
     ];
 
     protected $casts = [

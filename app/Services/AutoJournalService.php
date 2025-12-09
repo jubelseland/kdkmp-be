@@ -1567,32 +1567,35 @@ class AutoJournalService
 
       // Account codes for courier withdrawal disbursement
       // Debit: Hutang Kurir (2116) - mengurangi hutang
-      // Credit: Bank (1102) - transfer bank ke rekening kurir
+      // Credit: Kas (1101) atau Bank (1102) - berdasarkan payment_method
       // Catatan: Beban tidak dicatat saat withdrawal karena beban sudah diakui saat order (accrual basis)
       // atau bisa dicatat sebagai expense saat order jika menggunakan accrual basis penuh
 
       $hutangKurirAccountCode = '2116'; // Hutang Kurir
-      $bankAccountCode = '1102'; // Bank (karena withdrawal biasanya transfer bank)
+
+      // Tentukan akun berdasarkan payment_method
+      $paymentMethod = strtolower($withdrawal->payment_method ?? 'transfer');
+      $cashBankAccountCode = $paymentMethod === 'cash' ? '1101' : '1102'; // Kas untuk tunai, Bank untuk transfer
 
       $hutangKurirAccount = ChartOfAccount::where('code', $hutangKurirAccountCode)->first();
-      $bankAccount = ChartOfAccount::where('code', $bankAccountCode)->first();
+      $cashBankAccount = ChartOfAccount::where('code', $cashBankAccountCode)->first();
 
       if (!$hutangKurirAccount) {
         Log::error("AutoJournalService: Hutang Kurir account (2116) not found for withdrawal #{$withdrawal->id}");
         return null;
       }
 
-      if (!$bankAccount) {
-        Log::error("AutoJournalService: Bank account (1102) not found for withdrawal #{$withdrawal->id}");
+      if (!$cashBankAccount) {
+        Log::error("AutoJournalService: Cash/Bank account ({$cashBankAccountCode}) not found for withdrawal #{$withdrawal->id}");
         return null;
       }
 
       $amount = (float) $withdrawal->amount;
 
-      Log::info("AutoJournalService: Found accounts for withdrawal #{$withdrawal->id}. Amount: {$amount}");
+      Log::info("AutoJournalService: Found accounts for withdrawal #{$withdrawal->id}. Payment method: {$paymentMethod}, Account: {$cashBankAccountCode}, Amount: {$amount}");
 
       // Create journal entry
-      return DB::transaction(function () use ($withdrawal, $hutangKurirAccount, $bankAccount, $amount) {
+      return DB::transaction(function () use ($withdrawal, $hutangKurirAccount, $cashBankAccount, $cashBankAccountCode, $paymentMethod, $amount) {
         $courierName = $withdrawal->courier->name ?? 'Kurir';
         $amountFormatted = number_format($amount, 0, ',', '.');
 
@@ -1619,13 +1622,18 @@ class AutoJournalService
           'order' => $orderIndex++,
         ]);
 
-        // Credit: Bank (transfer ke rekening kurir)
+        // Credit: Kas/Bank (pembayaran ke kurir)
+        $paymentMethodLabel = $paymentMethod === 'cash' ? 'Tunai' : 'Transfer Bank';
+        $description = $paymentMethod === 'cash'
+          ? "Pembayaran Tunai ke Kurir - {$withdrawal->withdrawal_number}"
+          : "Transfer ke Kurir - {$withdrawal->withdrawal_number}";
+
         JournalEntryDetail::create([
           'journal_entry_id' => $journalEntry->id,
-          'chart_of_account_id' => $bankAccount->id,
+          'chart_of_account_id' => $cashBankAccount->id,
           'debit_amount' => 0,
           'credit_amount' => $amount,
-          'description' => "Transfer ke Kurir - {$withdrawal->withdrawal_number}" . ($withdrawal->bank_reference_number ? " (Ref: {$withdrawal->bank_reference_number})" : ''),
+          'description' => $description,
           'order' => $orderIndex++,
         ]);
 

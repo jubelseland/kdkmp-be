@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\SavingObligations\Tables;
 
+use App\Filament\Resources\SavingObligations\Actions\ReleaseObligationsBulkAction;
+use App\Filament\Resources\SavingObligations\Actions\UnreleaseObligationsBulkAction;
 use App\Models\Member;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -193,48 +195,8 @@ class SavingObligationsTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    BulkAction::make('release')
-                        ->label('Release ke Anggota')
-                        ->icon('heroicon-o-eye')
-                        ->color('info')
-                        ->requiresConfirmation()
-                        ->modalHeading('Release Kewajiban ke Anggota')
-                        ->modalDescription('Apakah Anda yakin ingin merilis kewajiban yang dipilih agar terlihat oleh anggota?')
-                        ->action(function ($records) {
-                            $records->each(function ($record) {
-                                $record->update(['is_release' => true]);
-
-                                // Send notification to member about new obligation
-                                \App\Services\NotificationService::notifyMemberObligationReleased($record->member, $record);
-                            });
-
-                            Notification::make()
-                                ->title('Release Berhasil')
-                                ->body($records->count() . ' kewajiban berhasil dirilis ke anggota')
-                                ->success()
-                                ->send();
-                        })
-                        ->deselectRecordsAfterCompletion(),
-
-                    BulkAction::make('unrelease')
-                        ->label('Sembunyikan dari Anggota')
-                        ->icon('heroicon-o-eye-slash')
-                        ->color('warning')
-                        ->requiresConfirmation()
-                        ->modalHeading('Sembunyikan Kewajiban dari Anggota')
-                        ->modalDescription('Apakah Anda yakin ingin menyembunyikan kewajiban yang dipilih dari anggota?')
-                        ->action(function ($records) {
-                            $records->each(function ($record) {
-                                $record->update(['is_release' => false]);
-                            });
-
-                            Notification::make()
-                                ->title('Unrelease Berhasil')
-                                ->body($records->count() . ' kewajiban berhasil disembunyikan dari anggota')
-                                ->success()
-                                ->send();
-                        })
-                        ->deselectRecordsAfterCompletion(),
+                    ReleaseObligationsBulkAction::make(),
+                    UnreleaseObligationsBulkAction::make(),
 
                     BulkAction::make('mark_paid')
                         ->label('Tandai sebagai Lunas')

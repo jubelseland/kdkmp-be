@@ -23,11 +23,18 @@ class CooperativeInfolist
                             ->size('lg')
                             ->weight('bold')
                             ->color('primary'),
+                        TextEntry::make('nik')
+                            ->label('NIK')
+                            ->copyable()
+                            ->copyMessage('NIK disalin!')
+                            ->icon('heroicon-o-identification')
+                            ->placeholder('Belum diisi'),
                         TextEntry::make('legal_number')
                             ->label('Nomor Badan Hukum')
                             ->copyable()
                             ->copyMessage('Nomor badan hukum disalin!')
-                            ->icon('heroicon-o-clipboard-document'),
+                            ->icon('heroicon-o-clipboard-document')
+                            ->placeholder('Belum diisi'),
                         TextEntry::make('address')
                             ->label('Alamat Lengkap')
                             ->columnSpanFull()

@@ -19,10 +19,10 @@ Schedule::command('program:send-obligation-reminders')
     ->description('Kirim reminder notifikasi untuk tagihan yang akan jatuh tempo')
     ->withoutOverlapping();
 
-// Schedule command untuk auto-complete order yang sudah delivered lebih dari 3 hari
-Schedule::command('order:auto-complete-delivered')
+// Schedule command untuk auto-complete order yang sudah delivered lebih dari 1 hari (24 jam)
+Schedule::command('order:auto-complete-delivered --days=1')
     ->dailyAt('01:00')
-    ->description('Auto-complete order yang sudah delivered lebih dari 3 hari')
+    ->description('Auto-complete order yang sudah delivered lebih dari 1 hari (24 jam)')
     ->withoutOverlapping();
 
 // Schedule command untuk proses penyusutan aset tetap (harian)

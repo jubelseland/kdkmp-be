@@ -25,9 +25,9 @@ class ProductResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    protected static ?string $pluralModelLabel = 'produk';
+    protected static ?string $pluralModelLabel = 'data produk';
 
-    protected static ?string $navigationLabel = 'Produk';
+    protected static ?string $navigationLabel = 'Data Produk';
 
     protected static string | UnitEnum | null $navigationGroup = 'Manajemen Produk';
 

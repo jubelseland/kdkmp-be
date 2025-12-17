@@ -11,6 +11,7 @@ use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -120,12 +121,20 @@ class CourierWithdrawalsTable
                     ->label('Dicairkan Oleh')
                     ->placeholder('-')
                     ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('bank_reference_number')
-                    ->label('No. Referensi Bank')
-                    ->searchable()
-                    ->placeholder('-')
-                    ->copyable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('payment_method')
+                    ->label('Metode Pencairan')
+                    ->badge()
+                    ->color(fn(string $state): string => match ($state) {
+                        'cash' => 'success',
+                        'transfer' => 'info',
+                        default => 'gray',
+                    })
+                    ->formatStateUsing(fn(string $state): string => match ($state) {
+                        'cash' => 'Tunai',
+                        'transfer' => 'Transfer',
+                        default => $state ?? '-',
+                    })
+                    ->toggleable(isToggledHiddenByDefault: false),
                 TextColumn::make('created_at')
                     ->label('Dibuat')
                     ->dateTime('d M Y H:i')
@@ -259,12 +268,15 @@ class CourierWithdrawalsTable
                     ->label('Tanggal Pencairan')
                     ->default(now())
                     ->required(),
-                TextInput::make('bank_reference_number')
-                    ->label('Nomor Referensi Transfer Bank')
-                    ->placeholder('Contoh: TRF20231201001 atau 1234567890')
+                Select::make('payment_method')
+                    ->label('Metode Pencairan')
+                    ->options([
+                        'cash' => 'Tunai',
+                        'transfer' => 'Transfer',
+                    ])
                     ->required()
-                    ->helperText('Masukkan nomor referensi transfer dari bank setelah Anda melakukan transfer dana ke rekening kurir. Nomor ini biasanya muncul di bukti transfer atau notifikasi bank.')
-                    ->maxLength(50),
+                    ->native(false)
+                    ->helperText('Pilih metode pembayaran untuk pencairan dana ke kurir'),
             ])
             ->action(function ($record, array $data) {
                 if ($record->status !== 'approved') {
@@ -304,7 +316,7 @@ class CourierWithdrawalsTable
                     'status' => 'disbursed',
                     'disbursement_date' => $data['disbursement_date'],
                     'disbursed_by' => Auth::id(),
-                    'bank_reference_number' => $data['bank_reference_number'],
+                    'payment_method' => $data['payment_method'],
                 ]);
 
                 // Create auto journal entry for withdrawal disbursement

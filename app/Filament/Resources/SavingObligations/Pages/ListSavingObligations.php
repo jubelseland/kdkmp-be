@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\SavingObligations\Pages;
 
+use App\Filament\Resources\SavingObligations\Actions\GenerateBulkObligationsAction;
+use App\Filament\Resources\SavingObligations\Actions\ReleaseAllObligationsAction;
 use App\Filament\Resources\SavingObligations\SavingObligationResource;
 use App\Models\SavingObligation;
 use Filament\Actions\CreateAction;
@@ -16,6 +18,9 @@ class ListSavingObligations extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            GenerateBulkObligationsAction::make(),
+            ReleaseAllObligationsAction::make(),
+
             CreateAction::make()
                 ->label('Tambah Simpanan Wajib')
                 ->icon('heroicon-o-plus-circle')

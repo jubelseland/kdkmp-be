@@ -138,8 +138,7 @@ class StoreForm
                                             ->extraStyles([
                                                 'min-height: 50vh',
                                                 'border-radius: 10px'
-                                            ])
-                                            ->helperText('Klik atau drag marker untuk menentukan lokasi toko. Koordinat akan otomatis tersimpan.'),
+                                            ]),
 
                                         Grid::make(2)
                                             ->schema([

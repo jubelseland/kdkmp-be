@@ -974,10 +974,20 @@ class AutoJournalService
       $accountCodes = self::getAccountCodesForStoreType($storeType);
 
       $persediaanAccount = ChartOfAccount::where('code', $accountCodes['persediaan'])->first();
-      $kasAccount = ChartOfAccount::where('code', '1101')->first(); // Kas
+
+      // Determine cash/bank/utang account based on payment method type
+      $paymentMethodType = strtolower($inventory->payment_method_type ?? 'cash');
+      $paymentAccountCode = match ($paymentMethodType) {
+        'bank' => '1102', // Bank
+        'utang' => '2115', // Utang Lainnya
+        'cash' => '1101', // Kas
+        default => '1101', // Default ke Kas
+      };
+      $paymentAccount = ChartOfAccount::where('code', $paymentAccountCode)->first();
+
       $bebanAccount = ChartOfAccount::where('code', '5401')->first(); // Beban Lainnya
 
-      if (!$persediaanAccount || !$kasAccount || !$bebanAccount) {
+      if (!$persediaanAccount || !$paymentAccount || !$bebanAccount) {
         Log::error("AutoJournalService: One or more accounts not found for inventory #{$inventory->id}");
         return null;
       }
@@ -995,10 +1005,10 @@ class AutoJournalService
         return null;
       }
 
-      Log::info("AutoJournalService: Found accounts for inventory #{$inventory->id}. Type: {$inventory->type}, Total: {$total}");
+      Log::info("AutoJournalService: Found accounts for inventory #{$inventory->id}. Type: {$inventory->type}, Total: {$total}, Payment Method Type: {$paymentMethodType}");
 
       // Create journal entry
-      return DB::transaction(function () use ($inventory, $persediaanAccount, $kasAccount, $bebanAccount, $total, $storeType) {
+      return DB::transaction(function () use ($inventory, $persediaanAccount, $paymentAccount, $bebanAccount, $total, $storeType, $paymentMethodType) {
         $storeName = $inventory->store?->name ?? 'Toko';
         $typeLabel = $inventory->type_label;
         $sourceLabel = $inventory->source_label;
@@ -1016,7 +1026,14 @@ class AutoJournalService
         ]);
 
         if ($inventory->type === 'in') {
-          // Stock In: Debit Persediaan, Credit Kas (default, karena tidak ada info pembayaran)
+          // Stock In: Debit Persediaan, Credit Kas/Bank/Utang (based on payment method type)
+          $paymentLabel = match ($paymentMethodType) {
+            'bank' => 'Bank Transfer',
+            'utang' => 'Utang/Kredit',
+            'cash' => 'Tunai',
+            default => 'Tunai',
+          };
+
           JournalEntryDetail::create([
             'journal_entry_id' => $journalEntry->id,
             'chart_of_account_id' => $persediaanAccount->id,
@@ -1028,10 +1045,10 @@ class AutoJournalService
 
           JournalEntryDetail::create([
             'journal_entry_id' => $journalEntry->id,
-            'chart_of_account_id' => $kasAccount->id,
+            'chart_of_account_id' => $paymentAccount->id,
             'debit_amount' => 0,
             'credit_amount' => $total,
-            'description' => "Pembayaran Pembelian Persediaan",
+            'description' => "Pembayaran Pembelian Persediaan ({$paymentLabel})",
             'order' => 1,
           ]);
         } elseif ($inventory->type === 'out') {

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\JournalEntries\Tables;
 
+use App\Filament\Resources\JournalEntries\Actions\BulkPostJournalEntryAction;
 use App\Filament\Resources\JournalEntries\Actions\PostJournalEntryAction;
 use App\Filament\Resources\JournalEntries\Actions\ReverseJournalEntryAction;
 use Filament\Actions\ActionGroup;
@@ -147,6 +148,7 @@ class JournalEntriesTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    BulkPostJournalEntryAction::make(),
                     BulkAction::make('delete')
                         ->label('Hapus')
                         ->icon('heroicon-o-trash')

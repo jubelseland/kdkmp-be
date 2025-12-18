@@ -36,42 +36,6 @@ count($balanceSheetData['liabilities']['long_term_liabilities']) > 0 ||
 count($balanceSheetData['equity']['equity_accounts']) > 0;
 @endphp
 
-@if(!$hasData)
-<div class="flex items-center justify-center min-h-[400px]">
-  <div class="text-center max-w-2xl w-full px-4">
-    <!-- Icon -->
-    <div class="mx-auto flex items-center justify-center h-20 w-20 rounded-full bg-gray-100 dark:bg-gray-800 mb-6">
-      <svg class="h-12 w-12 text-gray-400 dark:text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-      </svg>
-    </div>
-
-    <!-- Heading -->
-    <h3 class="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-      Tidak Ada Data Laporan
-    </h3>
-
-    <!-- Description -->
-    <p class="text-gray-600 dark:text-gray-400 mb-6">
-      Tidak ada data transaksi untuk tanggal yang dipilih.
-    </p>
-
-    <!-- Date Info Card -->
-    <div class="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-lg p-4 mb-6">
-      <div class="flex items-center justify-center gap-2 mb-2">
-        <svg class="h-5 w-5 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-        </svg>
-        <span class="text-sm font-semibold text-primary-700 dark:text-primary-300">Tanggal Laporan</span>
-      </div>
-      <p class="text-center text-lg font-medium text-primary-900 dark:text-primary-100">
-        {{ \Carbon\Carbon::parse($balanceSheetData['date'])->format('d/m/Y') }}
-      </p>
-    </div>
-  </div>
-</div>
-@else
-
 <div class="space-y-6">
   <!-- Summary Cards (Custom Widget) -->
   <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -158,22 +122,28 @@ count($balanceSheetData['equity']['equity_accounts']) > 0;
             <td class="px-4 py-2"></td>
           </tr>
 
-          @forelse($balanceSheetData['assets']['current_assets'] as $asset)
+          @if(count($balanceSheetData['assets']['current_assets']) > 0)
+          @foreach($balanceSheetData['assets']['current_assets'] as $asset)
           <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">
             <td class="px-10 py-2 text-sm text-gray-700 dark:text-gray-300">
               {{ $asset['account_code'] }} - {{ $asset['account_name'] }}
             </td>
             <td class="px-4 py-2 text-sm text-right text-gray-900 dark:text-white font-medium">
+              @if($asset['amount'] > 0)
               {{ number_format($asset['amount'], 0, ',', '.') }}
+              @else
+              -
+              @endif
             </td>
           </tr>
-          @empty
+          @endforeach
+          @else
           <tr>
-            <td class="px-10 py-2 text-sm text-gray-500 dark:text-gray-400 italic" colspan="2">
-              Tidak ada aset lancar
+            <td class="px-10 py-2 text-sm text-gray-500 dark:text-gray-400 italic text-center" colspan="2">
+              Belum ada aset lancar
             </td>
           </tr>
-          @endforelse
+          @endif
 
           <tr class="bg-gray-100 dark:bg-gray-800 border-t border-gray-300 dark:border-gray-600">
             <td class="px-8 py-2 text-sm font-semibold text-gray-900 dark:text-white">
@@ -192,13 +162,18 @@ count($balanceSheetData['equity']['equity_accounts']) > 0;
             <td class="px-4 py-2"></td>
           </tr>
 
-          @forelse($balanceSheetData['assets']['fixed_assets'] as $asset)
+          @if(count($balanceSheetData['assets']['fixed_assets']) > 0)
+          @foreach($balanceSheetData['assets']['fixed_assets'] as $asset)
           <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">
             <td class="px-10 py-2 text-sm text-gray-700 dark:text-gray-300">
               {{ $asset['account_code'] }} - {{ $asset['account_name'] }}
             </td>
             <td class="px-4 py-2 text-sm text-right text-gray-900 dark:text-white font-medium">
+              @if(($asset['net_amount'] ?? $asset['amount'] ?? 0) > 0)
               {{ number_format($asset['net_amount'] ?? $asset['amount'], 0, ',', '.') }}
+              @else
+              -
+              @endif
             </td>
           </tr>
           @if(isset($asset['depreciation_amount']) && $asset['depreciation_amount'] > 0)
@@ -214,13 +189,14 @@ count($balanceSheetData['equity']['equity_accounts']) > 0;
             </td>
           </tr>
           @endif
-          @empty
+          @endforeach
+          @else
           <tr>
-            <td class="px-10 py-2 text-sm text-gray-500 dark:text-gray-400 italic" colspan="2">
-              Tidak ada aset tetap
+            <td class="px-10 py-2 text-sm text-gray-500 dark:text-gray-400 italic text-center" colspan="2">
+              Belum ada aset tetap
             </td>
           </tr>
-          @endforelse
+          @endif
 
           <tr class="bg-gray-100 dark:bg-gray-800 border-t border-gray-300 dark:border-gray-600">
             <td class="px-8 py-2 text-sm font-semibold text-gray-900 dark:text-white">
@@ -257,22 +233,28 @@ count($balanceSheetData['equity']['equity_accounts']) > 0;
             <td class="px-4 py-2"></td>
           </tr>
 
-          @forelse($balanceSheetData['liabilities']['current_liabilities'] as $liability)
+          @if(count($balanceSheetData['liabilities']['current_liabilities']) > 0)
+          @foreach($balanceSheetData['liabilities']['current_liabilities'] as $liability)
           <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">
             <td class="px-10 py-2 text-sm text-gray-700 dark:text-gray-300">
               {{ $liability['account_code'] }} - {{ $liability['account_name'] }}
             </td>
             <td class="px-4 py-2 text-sm text-right text-gray-900 dark:text-white font-medium">
+              @if($liability['amount'] > 0)
               {{ number_format($liability['amount'], 0, ',', '.') }}
+              @else
+              -
+              @endif
             </td>
           </tr>
-          @empty
+          @endforeach
+          @else
           <tr>
-            <td class="px-10 py-2 text-sm text-gray-500 dark:text-gray-400 italic" colspan="2">
-              Tidak ada kewajiban jangka pendek
+            <td class="px-10 py-2 text-sm text-gray-500 dark:text-gray-400 italic text-center" colspan="2">
+              Belum ada kewajiban jangka pendek
             </td>
           </tr>
-          @endforelse
+          @endif
 
           <tr class="bg-gray-100 dark:bg-gray-800 border-t border-gray-300 dark:border-gray-600">
             <td class="px-8 py-2 text-sm font-semibold text-gray-900 dark:text-white">
@@ -291,22 +273,28 @@ count($balanceSheetData['equity']['equity_accounts']) > 0;
             <td class="px-4 py-2"></td>
           </tr>
 
-          @forelse($balanceSheetData['liabilities']['long_term_liabilities'] as $liability)
+          @if(count($balanceSheetData['liabilities']['long_term_liabilities']) > 0)
+          @foreach($balanceSheetData['liabilities']['long_term_liabilities'] as $liability)
           <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">
             <td class="px-10 py-2 text-sm text-gray-700 dark:text-gray-300">
               {{ $liability['account_code'] }} - {{ $liability['account_name'] }}
             </td>
             <td class="px-4 py-2 text-sm text-right text-gray-900 dark:text-white font-medium">
+              @if($liability['amount'] > 0)
               {{ number_format($liability['amount'], 0, ',', '.') }}
+              @else
+              -
+              @endif
             </td>
           </tr>
-          @empty
+          @endforeach
+          @else
           <tr>
-            <td class="px-10 py-2 text-sm text-gray-500 dark:text-gray-400 italic" colspan="2">
-              Tidak ada kewajiban jangka panjang
+            <td class="px-10 py-2 text-sm text-gray-500 dark:text-gray-400 italic text-center" colspan="2">
+              Belum ada kewajiban jangka panjang
             </td>
           </tr>
-          @endforelse
+          @endif
 
           <tr class="bg-gray-100 dark:bg-gray-800 border-t border-gray-300 dark:border-gray-600">
             <td class="px-8 py-2 text-sm font-semibold text-gray-900 dark:text-white">
@@ -335,22 +323,28 @@ count($balanceSheetData['equity']['equity_accounts']) > 0;
             <td class="px-4 py-3"></td>
           </tr>
 
-          @forelse($balanceSheetData['equity']['equity_accounts'] as $equity)
+          @if(count($balanceSheetData['equity']['equity_accounts']) > 0)
+          @foreach($balanceSheetData['equity']['equity_accounts'] as $equity)
           <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">
             <td class="px-6 py-2 text-sm text-gray-700 dark:text-gray-300">
               {{ $equity['account_code'] }} - {{ $equity['account_name'] }}
             </td>
             <td class="px-4 py-2 text-sm text-right text-gray-900 dark:text-white font-medium">
+              @if($equity['amount'] > 0)
               {{ number_format($equity['amount'], 0, ',', '.') }}
+              @else
+              -
+              @endif
             </td>
           </tr>
-          @empty
+          @endforeach
+          @else
           <tr>
-            <td class="px-6 py-2 text-sm text-gray-500 dark:text-gray-400 italic" colspan="2">
-              Tidak ada ekuitas
+            <td class="px-6 py-2 text-sm text-gray-500 dark:text-gray-400 italic text-center" colspan="2">
+              Belum ada ekuitas
             </td>
           </tr>
-          @endforelse
+          @endif
 
           <!-- Total Ekuitas -->
           <tr class="bg-success-100 dark:bg-success-900/30 border-t-2 border-success-500 dark:border-success-600">
@@ -375,5 +369,25 @@ count($balanceSheetData['equity']['equity_accounts']) > 0;
       </table>
     </div>
   </x-filament::section>
+
+  @if(!$hasData)
+  <!-- Info Card for Empty Data -->
+  <x-filament::section>
+    <div class="flex items-center justify-center py-8">
+      <div class="text-center max-w-xl">
+        <div class="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-gray-100 dark:bg-gray-800 mb-4">
+          <svg class="h-10 w-10 text-gray-400 dark:text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <h4 class="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+          Belum Ada Transaksi
+        </h4>
+        <p class="text-sm text-gray-600 dark:text-gray-400">
+          Belum ada transaksi yang tercatat pada periode ini. Struktur laporan tetap ditampilkan untuk referensi.
+        </p>
+      </div>
+    </div>
+  </x-filament::section>
+  @endif
 </div>
-@endif

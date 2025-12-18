@@ -165,8 +165,8 @@ class CourierController extends Controller
             }
 
             // Validate status transition (additional safety check)
-            if (!DeliveryTracking::isValidStatusTransition($currentStatus, $request->status)) {
-                $validNextStatuses = DeliveryTracking::getValidNextStatuses($currentStatus);
+            if (!DeliveryTracking::isValidStatusTransition($currentStatus, $request->status, $order->id)) {
+                $validNextStatuses = DeliveryTracking::getValidNextStatuses($currentStatus, $order->id);
                 $validNextStatusesText = implode('", "', $validNextStatuses);
 
                 return $this->errorResponse(
@@ -198,8 +198,8 @@ class CourierController extends Controller
                     $photoPath = $request->file('photo')->store('delivery_tracking', 'public');
                 }
 
-                // Auto-generate notes based on status (notes is always auto-generated for consistency)
-                $notes = DeliveryTracking::getDefaultNotesForStatus($request->status);
+                // Auto-generate notes based on status, atau gunakan notes dari request jika ada
+                $notes = $request->input('notes') ?? DeliveryTracking::getDefaultNotesForStatus($request->status);
 
                 // Create delivery tracking entry
                 $tracking = DeliveryTracking::create([
@@ -227,6 +227,7 @@ class CourierController extends Controller
                     'on_the_way' => 'Status berhasil diupdate: Sedang dalam perjalanan',
                     'arrived' => 'Status berhasil diupdate: Sudah sampai di lokasi tujuan',
                     'delivered' => 'Status berhasil diupdate: Paket telah diterima',
+                    'on_hold' => 'Status berhasil diupdate: Pengiriman ditunda sementara',
                     default => 'Status pengiriman berhasil diupdate',
                 };
 

@@ -44,8 +44,11 @@ $hibahAdd = $equityData['breakdown']['penerimaan_hibah'] ?? 0;
 $hibahRed = 0;
 $totalHibah = $hibahBegin + $hibahAdd - $hibahRed;
 
-// OCI (Penghasilan Komprehensif Lain)
-$totalOci = $equityData['breakdown']['penghasilan_komprehensif_lain'] ?? 0;
+// OCI (Penghasilan Komprehensif Lain) - Akun 3107
+$oci = collect($equityData['grouped_accounts']['other'] ?? [])->firstWhere('account_code', '3107');
+$ociBegin = $oci['beginning_balance'] ?? 0;
+$ociPeriod = $equityData['breakdown']['penghasilan_komprehensif_lain'] ?? 0;
+$totalOci = $ociBegin + $ociPeriod;
 @endphp
 
 @if(!$hasData)
@@ -164,7 +167,11 @@ $totalOci = $equityData['breakdown']['penghasilan_komprehensif_lain'] ?? 0;
               @endif
             </td>
             <td class="px-4 py-3 text-sm text-right text-gray-700 dark:text-gray-300">
+              @if($ociBegin > 0)
+              {{ number_format($ociBegin, 0, ',', '.') }}
+              @else
               -
+              @endif
             </td>
           </tr>
 
@@ -191,7 +198,6 @@ $totalOci = $equityData['breakdown']['penghasilan_komprehensif_lain'] ?? 0;
           </tr>
 
           <!-- Penghasilan Komprehensif Lain -->
-          @if(($equityData['breakdown']['penghasilan_komprehensif_lain'] ?? 0) != 0)
           <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">
             <td class="px-6 py-2 text-sm text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700">
               Penghasilan komprehensif lain
@@ -202,13 +208,15 @@ $totalOci = $equityData['breakdown']['penghasilan_komprehensif_lain'] ?? 0;
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700"></td>
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700"></td>
             <td class="px-4 py-2 text-sm text-right font-medium text-success-600 dark:text-success-400">
-              {{ number_format($equityData['breakdown']['penghasilan_komprehensif_lain'] ?? 0, 0, ',', '.') }}
+              @if(($ociPeriod ?? 0) > 0)
+              {{ number_format($ociPeriod, 0, ',', '.') }}
+              @else
+              -
+              @endif
             </td>
           </tr>
-          @endif
 
           <!-- Pembagian Sisa Hasil Usaha -->
-          @if(($equityData['breakdown']['pembagian_shu'] ?? 0) > 0)
           <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">
             <td class="px-6 py-2 text-sm text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700">
               Pembagian Sisa Hasil Usaha
@@ -216,18 +224,24 @@ $totalOci = $equityData['breakdown']['penghasilan_komprehensif_lain'] ?? 0;
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700"></td>
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700"></td>
             <td class="px-4 py-2 text-sm text-right font-medium text-danger-600 dark:text-danger-400 border-r border-gray-200 dark:border-gray-700">
+              @if(($equityData['breakdown']['pembagian_shu'] ?? 0) > 0)
               ({{ number_format($equityData['breakdown']['pembagian_shu'], 0, ',', '.') }})
+              @else
+              -
+              @endif
             </td>
             <td class="px-4 py-2 text-sm text-right font-medium text-success-600 dark:text-success-400 border-r border-gray-200 dark:border-gray-700">
+              @if(($equityData['breakdown']['pembagian_shu'] ?? 0) > 0)
               {{ number_format($equityData['breakdown']['pembagian_shu'], 0, ',', '.') }}
+              @else
+              -
+              @endif
             </td>
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700"></td>
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300"></td>
           </tr>
-          @endif
 
           <!-- Penerimaan Hibah -->
-          @if(($equityData['breakdown']['penerimaan_hibah'] ?? 0) > 0)
           <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">
             <td class="px-6 py-2 text-sm text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700">
               Penerimaan Hibah
@@ -237,14 +251,16 @@ $totalOci = $equityData['breakdown']['penghasilan_komprehensif_lain'] ?? 0;
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700"></td>
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700"></td>
             <td class="px-4 py-2 text-sm text-right font-medium text-success-600 dark:text-success-400 border-r border-gray-200 dark:border-gray-700">
+              @if(($equityData['breakdown']['penerimaan_hibah'] ?? 0) > 0)
               {{ number_format($equityData['breakdown']['penerimaan_hibah'], 0, ',', '.') }}
+              @else
+              -
+              @endif
             </td>
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300"></td>
           </tr>
-          @endif
 
           <!-- Penambahan Modal -->
-          @if(($equityData['breakdown']['penambahan_modal_pokok'] ?? 0) > 0 || ($equityData['breakdown']['penambahan_modal_wajib'] ?? 0) > 0)
           <tr>
             <td class="px-6 py-2 text-sm font-semibold text-gray-900 dark:text-white border-r border-gray-200 dark:border-gray-700">
               Penambahan modal
@@ -257,13 +273,16 @@ $totalOci = $equityData['breakdown']['penghasilan_komprehensif_lain'] ?? 0;
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300"></td>
           </tr>
 
-          @if(($equityData['breakdown']['penambahan_modal_pokok'] ?? 0) > 0)
           <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">
             <td class="px-8 py-2 text-sm text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700">
               Simpanan Pokok
             </td>
             <td class="px-4 py-2 text-sm text-right font-medium text-success-600 dark:text-success-400 border-r border-gray-200 dark:border-gray-700">
+              @if(($equityData['breakdown']['penambahan_modal_pokok'] ?? 0) > 0)
               {{ number_format($equityData['breakdown']['penambahan_modal_pokok'], 0, ',', '.') }}
+              @else
+              -
+              @endif
             </td>
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700"></td>
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700"></td>
@@ -271,27 +290,26 @@ $totalOci = $equityData['breakdown']['penghasilan_komprehensif_lain'] ?? 0;
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700"></td>
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300"></td>
           </tr>
-          @endif
 
-          @if(($equityData['breakdown']['penambahan_modal_wajib'] ?? 0) > 0)
           <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">
             <td class="px-8 py-2 text-sm text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700">
               Simpanan Wajib
             </td>
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700"></td>
             <td class="px-4 py-2 text-sm text-right font-medium text-success-600 dark:text-success-400 border-r border-gray-200 dark:border-gray-700">
+              @if(($equityData['breakdown']['penambahan_modal_wajib'] ?? 0) > 0)
               {{ number_format($equityData['breakdown']['penambahan_modal_wajib'], 0, ',', '.') }}
+              @else
+              -
+              @endif
             </td>
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700"></td>
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700"></td>
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700"></td>
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300"></td>
           </tr>
-          @endif
-          @endif
 
           <!-- Pengurangan Modal -->
-          @if(($equityData['breakdown']['pengurangan_modal_pokok'] ?? 0) > 0 || ($equityData['breakdown']['pengurangan_modal_wajib'] ?? 0) > 0)
           <tr>
             <td class="px-6 py-2 text-sm font-semibold text-gray-900 dark:text-white border-r border-gray-200 dark:border-gray-700">
               Pengurangan modal
@@ -304,13 +322,16 @@ $totalOci = $equityData['breakdown']['penghasilan_komprehensif_lain'] ?? 0;
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300"></td>
           </tr>
 
-          @if(($equityData['breakdown']['pengurangan_modal_pokok'] ?? 0) > 0)
           <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">
             <td class="px-8 py-2 text-sm text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700">
               Simpanan Pokok
             </td>
             <td class="px-4 py-2 text-sm text-right font-medium text-danger-600 dark:text-danger-400 border-r border-gray-200 dark:border-gray-700">
+              @if(($equityData['breakdown']['pengurangan_modal_pokok'] ?? 0) > 0)
               ({{ number_format($equityData['breakdown']['pengurangan_modal_pokok'], 0, ',', '.') }})
+              @else
+              -
+              @endif
             </td>
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700"></td>
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700"></td>
@@ -318,24 +339,24 @@ $totalOci = $equityData['breakdown']['penghasilan_komprehensif_lain'] ?? 0;
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700"></td>
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300"></td>
           </tr>
-          @endif
 
-          @if(($equityData['breakdown']['pengurangan_modal_wajib'] ?? 0) > 0)
           <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">
             <td class="px-8 py-2 text-sm text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700">
               Simpanan Wajib
             </td>
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700"></td>
             <td class="px-4 py-2 text-sm text-right font-medium text-danger-600 dark:text-danger-400 border-r border-gray-200 dark:border-gray-700">
+              @if(($equityData['breakdown']['pengurangan_modal_wajib'] ?? 0) > 0)
               ({{ number_format($equityData['breakdown']['pengurangan_modal_wajib'], 0, ',', '.') }})
+              @else
+              -
+              @endif
             </td>
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700"></td>
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700"></td>
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700"></td>
             <td class="px-4 py-2 text-sm text-right text-gray-700 dark:text-gray-300"></td>
           </tr>
-          @endif
-          @endif
 
           <!-- Saldo Akhir -->
           <tr class="bg-success-50 dark:bg-success-900/20 border-t-2 border-gray-300 dark:border-gray-600">

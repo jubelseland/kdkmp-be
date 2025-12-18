@@ -368,7 +368,7 @@ class EquityStatementReport extends Page
             'shu' => [], // Sisa Hasil Usaha
             'cadangan' => [], // Cadangan Umum, Cadangan Resiko
             'hibah' => [], // Hibah
-            'other' => [], // Lainnya
+            'other' => [], // Lainnya (including OCI - 3107, Ekuitas Lainnya)
         ];
 
         foreach ($equityStatement['equity_accounts'] as $account) {
@@ -387,6 +387,7 @@ class EquityStatementReport extends Page
                 // Hibah
                 $groupedAccounts['hibah'][] = $account;
             } else {
+                // Other equity accounts (3107 - Ekuitas Lainnya/OCI, 3108 - Ikhtisar Hasil Usaha, etc.)
                 $groupedAccounts['other'][] = $account;
             }
         }
@@ -414,7 +415,7 @@ class EquityStatementReport extends Page
         $endDateCarbon = Carbon::parse($endDate);
 
         return [
-            'sisa_hasil_usaha' => $incomeStatement['net_income'] ?? 0, // SHU dari laba rugi
+            'sisa_hasil_usaha' => $incomeStatement['income_before_tax'] ?? 0, // SHU sebelum pajak (sesuai referensi Excel)
             'penghasilan_komprehensif_lain' => $incomeStatement['other_comprehensive_income'] ?? 0, // OCI
             'pembagian_shu' => $this->getShuDistribution($cooperativeId, $startDateCarbon, $endDateCarbon), // Alokasi SHU ke cadangan
             'penerimaan_hibah' => $this->getHibahReceived($cooperativeId, $startDateCarbon, $endDateCarbon),

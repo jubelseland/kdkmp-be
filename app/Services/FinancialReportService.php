@@ -7,6 +7,7 @@ use App\Models\JournalEntry;
 use App\Models\JournalEntryDetail;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Service untuk generate laporan keuangan koperasi
@@ -274,9 +275,10 @@ class FinancialReportService
   {
     $date = Carbon::parse($date);
 
-    // Get assets
-    $currentAssets = $this->getAccountsByCategory($cooperativeId, 'Aset Lancar', null, $date);
-    $fixedAssets = $this->getAccountsByCategory($cooperativeId, 'Aset Tetap', null, $date);
+    // Get assets - IMPORTANT: Tampilkan SEMUA akun walaupun saldonya 0
+    // untuk memastikan struktur laporan lengkap dan seimbang
+    $currentAssets = $this->getAccountsByCategory($cooperativeId, 'Aset Lancar', null, $date, true);
+    $fixedAssets = $this->getAccountsByCategory($cooperativeId, 'Aset Tetap', null, $date, true);
 
     // Get accumulated depreciation accounts
     $accumulatedDepreciation = $this->getAccumulatedDepreciation($cooperativeId, $date);
@@ -284,15 +286,11 @@ class FinancialReportService
     // Apply accumulated depreciation to fixed assets
     $fixedAssets = $this->applyDepreciationToFixedAssets($cooperativeId, $fixedAssets, $accumulatedDepreciation);
 
-    // Get liabilities
-    $currentLiabilities = $this->getAccountsByCategory($cooperativeId, 'Kewajiban Jk Pendek', null, $date);
-    $longTermLiabilities = $this->getAccountsByCategory($cooperativeId, 'Kewajiban Jk Panjang', null, $date);
+    // Get liabilities - IMPORTANT: Tampilkan SEMUA akun walaupun saldonya 0
+    $currentLiabilities = $this->getAccountsByCategory($cooperativeId, 'Kewajiban Jk Pendek', null, $date, true);
+    $longTermLiabilities = $this->getAccountsByCategory($cooperativeId, 'Kewajiban Jk Panjang', null, $date, true);
 
-    // Get equity directly from account balances (point in time) - standar umum
-    // Mengambil saldo langsung dari Chart of Accounts + Journal Entries pada tanggal laporan
-    $equity = $this->getAccountsByCategory($cooperativeId, 'Ekuitas', null, $date);
-
-    // Calculate totals
+    // Calculate totals for Assets and Liabilities first
     $totalCurrentAssets = array_sum(array_column($currentAssets, 'amount'));
     $totalFixedAssets = array_sum(array_column($fixedAssets, 'net_amount'));
     $totalAssets = $totalCurrentAssets + $totalFixedAssets;
@@ -301,7 +299,41 @@ class FinancialReportService
     $totalLongTermLiabilities = array_sum(array_column($longTermLiabilities, 'amount'));
     $totalLiabilities = $totalCurrentLiabilities + $totalLongTermLiabilities;
 
-    $totalEquity = array_sum(array_column($equity, 'amount'));
+    // IMPORTANT: Get equity from Equity Statement (Ending Balance)
+    // Sesuai referensi Excel: Balance Sheet mengambil ekuitas dari Saldo Akhir di Laporan Perubahan Ekuitas
+    // bukan langsung dari journal entries
+    $equity = [];
+    $totalEquity = 0;
+
+    try {
+      // Get Equity Statement untuk periode Year-to-Date (awal tahun sampai tanggal laporan)
+      $equityStatement = $this->getEquityStatement($cooperativeId, $date->copy()->startOfYear(), $date);
+
+      // Build equity array from ending balances
+      // IMPORTANT: Tampilkan SEMUA akun ekuitas walaupun saldonya 0
+      // untuk memastikan laporan posisi keuangan tetap seimbang
+      foreach ($equityStatement['equity_accounts'] as $account) {
+        $equity[] = [
+          'account_code' => $account['account_code'],
+          'account_name' => $account['account_name'],
+          'amount' => abs($account['ending_balance']), // Always positive for display
+        ];
+        $totalEquity += $account['ending_balance'];
+      }
+
+      // If no equity accounts from equity statement, fallback to direct query
+      // IMPORTANT: Untuk ekuitas, tampilkan SEMUA akun walaupun saldonya 0
+      if (empty($equity)) {
+        $equity = $this->getAccountsByCategory($cooperativeId, 'Ekuitas', null, $date, true); // true = include zero balances
+        $totalEquity = array_sum(array_column($equity, 'amount'));
+      }
+    } catch (\Exception $e) {
+      // Fallback: jika error getting equity statement, ambil langsung dari journal entries
+      Log::warning('Error getting equity from equity statement, using direct query: ' . $e->getMessage());
+      $equity = $this->getAccountsByCategory($cooperativeId, 'Ekuitas', null, $date, true); // true = include zero balances
+      $totalEquity = array_sum(array_column($equity, 'amount'));
+    }
+
     $totalLiabilitiesAndEquity = $totalLiabilities + $totalEquity;
 
     return [
@@ -514,6 +546,15 @@ class FinancialReportService
     $totalReductions = 0;
     $totalEnding = 0;
 
+    // Get current period SHU from Income Statement (untuk akun 3106)
+    $currentPeriodShu = 0;
+    try {
+      $incomeStatement = $this->getIncomeStatement($cooperativeId, $startDate, $endDate);
+      $currentPeriodShu = $incomeStatement['income_before_tax'] ?? 0;
+    } catch (\Exception $e) {
+      Log::warning('Error getting income statement for SHU in equity statement: ' . $e->getMessage());
+    }
+
     foreach ($equityAccounts as $account) {
       // Get beginning balance (before start date)
       $beginningBalance = $this->getAccountBalance($cooperativeId, $account->id, $startDate->copy()->subDay());
@@ -543,6 +584,13 @@ class FinancialReportService
       $reductions = $account->normal_balance === 'credit'
         ? $periodBalance['debit']
         : 0;
+
+      // IMPORTANT: Untuk akun 3106 (Sisa Hasil Usaha), tambahkan SHU periode berjalan
+      // jika belum ada jurnal penutup (ending balance dari journal = 0)
+      if ($account->code === '3106' && abs($ending) < 0.01 && $currentPeriodShu != 0) {
+        $ending += $currentPeriodShu;
+        $additions += $currentPeriodShu; // SHU periode berjalan dianggap sebagai penambahan
+      }
 
       $equityChanges[] = [
         'account_id' => $account->id,
@@ -585,7 +633,7 @@ class FinancialReportService
    * @param Carbon $date
    * @return array ['debit' => float, 'credit' => float]
    */
-  protected function getAccountBalance(int $cooperativeId, int $accountId, Carbon $date): array
+  public function getAccountBalance(int $cooperativeId, int $accountId, Carbon $date): array
   {
     $balance = JournalEntryDetail::whereHas('journalEntry', function ($query) use ($cooperativeId, $date) {
       $query->where('cooperative_id', $cooperativeId)
@@ -635,9 +683,10 @@ class FinancialReportService
    * @param string $category
    * @param Carbon|null $startDate
    * @param Carbon $endDate
+   * @param bool $includeZeroBalances
    * @return array
    */
-  protected function getAccountsByCategory(int $cooperativeId, string $category, ?Carbon $startDate, Carbon $endDate): array
+  protected function getAccountsByCategory(int $cooperativeId, string $category, ?Carbon $startDate, Carbon $endDate, bool $includeZeroBalances = false): array
   {
     // COA sekarang global, tidak ada cooperative_id
     $accounts = ChartOfAccount::where('category', $category)
@@ -669,8 +718,8 @@ class FinancialReportService
           : $balance['credit'] - $balance['debit'];
       }
 
-      // Skip zero balances
-      if (abs($amount) < 0.01) {
+      // Skip zero balances (kecuali untuk ekuitas yang harus selalu ditampilkan)
+      if (!$includeZeroBalances && abs($amount) < 0.01) {
         continue;
       }
 

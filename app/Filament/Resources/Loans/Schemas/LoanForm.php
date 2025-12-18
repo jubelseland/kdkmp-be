@@ -164,7 +164,7 @@ class LoanForm
                                 ->maxSize(5120) // 5MB
                                 ->acceptedFileTypes(['application/pdf', 'image/*'])
                                 ->directory('collateral-files')
-                                ->visibility('private'),
+                                ->disk('public'),
                         ]),
 
                     // Step 3: Rekening & Pencairan

@@ -5,9 +5,12 @@ namespace App\Filament\Resources\JournalEntries\Actions;
 use App\Models\ChartOfAccount;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryDetail;
+use App\Services\OpeningBalanceService;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -33,7 +36,97 @@ class CreateOpeningBalanceAction
           ->default(now()->startOfYear())
           ->helperText('Tanggal saldo awal biasanya tanggal 1 Januari tahun berjalan atau tanggal mulai menggunakan sistem.')
           ->displayFormat('d/m/Y')
-          ->native(false),
+          ->native(false)
+          ->live()
+          ->afterStateUpdated(function (callable $set, $state) {
+            // Reset generate otomatis jika tanggal berubah
+            $set('generate_automatically', false);
+          }),
+
+        Checkbox::make('generate_automatically')
+          ->label('Generate Otomatis dari Saldo Akhir Tahun Sebelumnya')
+          ->helperText('Jika dicentang, form akan diisi otomatis dengan saldo akhir 31 Desember tahun sebelumnya. Anda bisa mengedit sebelum submit.')
+          ->live()
+          ->afterStateUpdated(function (callable $set, callable $get, $state) {
+            if ($state) {
+              // Generate otomatis dari saldo akhir
+              $date = $get('opening_balance_date');
+              if ($date) {
+                $openingDate = \Carbon\Carbon::parse($date);
+                $newYear = $openingDate->year;
+                $previousYear = $newYear - 1;
+
+                try {
+                  $service = new OpeningBalanceService(new \App\Services\FinancialReportService());
+                  $balances = $service->getPreviousYearEndingBalances(Auth::user()->cooperative_id, $newYear);
+
+                  // Auto-fill repeater
+                  $openingBalances = [];
+                  foreach ($balances['accounts'] as $account) {
+                    $openingBalances[] = [
+                      'account_id' => $account['account_id'],
+                      'debit_amount' => $account['debit_amount'],
+                      'credit_amount' => $account['credit_amount'],
+                      'description' => 'Saldo Awal ' . $account['account_code'] . ' - ' . $account['account_name'],
+                    ];
+                  }
+
+                  $set('opening_balances', $openingBalances);
+                  $set('description', "Saldo Awal Tahun {$newYear} (dari saldo akhir {$previousYear})");
+                } catch (\Exception $e) {
+                  Notification::make()
+                    ->title('Error')
+                    ->body('Tidak dapat mengambil saldo akhir tahun sebelumnya: ' . $e->getMessage())
+                    ->danger()
+                    ->send();
+                }
+              }
+            }
+          }),
+
+        Placeholder::make('reference_balances')
+          ->label('Saldo Akhir Tahun Sebelumnya (Referensi)')
+          ->content(function (callable $get) {
+            $date = $get('opening_balance_date');
+            if (!$date) {
+              return 'Pilih tanggal saldo awal terlebih dahulu untuk melihat saldo akhir tahun sebelumnya.';
+            }
+
+            try {
+              $openingDate = \Carbon\Carbon::parse($date);
+              $newYear = $openingDate->year;
+              $previousYear = $newYear - 1;
+
+              $service = new OpeningBalanceService(new \App\Services\FinancialReportService());
+              $balances = $service->getPreviousYearEndingBalances(Auth::user()->cooperative_id, $newYear);
+
+              if (empty($balances['accounts'])) {
+                return "Tidak ada saldo akhir untuk tanggal 31 Desember {$previousYear}.";
+              }
+
+              $html = "<div class='text-sm space-y-1 p-3 bg-gray-50 rounded'>";
+              $html .= "<p class='font-semibold mb-2'>Saldo Akhir 31 Desember {$previousYear}:</p>";
+              $html .= "<p class='mb-2'><strong>Total: Rp " . number_format($balances['total_debit'], 0, ',', '.') . " (Debit) = Rp " . number_format($balances['total_credit'], 0, ',', '.') . " (Credit)</strong></p>";
+              $html .= "<div class='max-h-40 overflow-y-auto border p-2 bg-white rounded'>";
+              foreach (array_slice($balances['accounts'], 0, 10) as $account) {
+                $amount = $account['debit_amount'] > 0
+                  ? number_format($account['debit_amount'], 0, ',', '.') . ' (Debit)'
+                  : number_format($account['credit_amount'], 0, ',', '.') . ' (Credit)';
+                $html .= "<p class='text-xs'>{$account['account_code']} - {$account['account_name']}: <strong>Rp {$amount}</strong></p>";
+              }
+              if (count($balances['accounts']) > 10) {
+                $html .= "<p class='text-xs text-gray-500 mt-2'>... dan " . (count($balances['accounts']) - 10) . " akun lainnya</p>";
+              }
+              $html .= "</div>";
+              $html .= "<p class='text-xs text-gray-600 mt-2'>Centang 'Generate Otomatis' untuk mengisi form dengan saldo ini.</p>";
+              $html .= "</div>";
+
+              return new \Illuminate\Support\HtmlString($html);
+            } catch (\Exception $e) {
+              return "<div class='text-sm text-red-600'>Error: " . $e->getMessage() . "</div>";
+            }
+          })
+          ->visible(fn(callable $get) => !empty($get('opening_balance_date'))),
 
         Textarea::make('description')
           ->label('Keterangan')
@@ -141,6 +234,42 @@ class CreateOpeningBalanceAction
           ->helperText('Tambahkan akun yang memiliki saldo awal. Pastikan total debit = total kredit.'),
       ])
       ->action(function (array $data) {
+        // Jika generate otomatis dicentang, gunakan service
+        if (!empty($data['generate_automatically'])) {
+          try {
+            $openingDate = \Carbon\Carbon::parse($data['opening_balance_date']);
+            $newYear = $openingDate->year;
+
+            $service = new OpeningBalanceService(new \App\Services\FinancialReportService());
+            $journalEntry = $service->generateOpeningBalanceFromPreviousYear(
+              Auth::user()->cooperative_id,
+              $newYear
+            );
+
+            // Update description jika user mengubahnya
+            if (!empty($data['description']) && $data['description'] !== 'Jurnal Saldo Awal') {
+              $journalEntry->update(['description' => $data['description']]);
+            }
+
+            Notification::make()
+              ->title('Saldo Awal Berhasil Dibuat')
+              ->body("Jurnal saldo awal berhasil dibuat dengan nomor: {$journalEntry->journal_number}.\n\nTotal akun: {$journalEntry->details()->count()} akun\nTotal Debit: Rp " . number_format($journalEntry->total_debit, 0, ',', '.') . "\nTotal Credit: Rp " . number_format($journalEntry->total_credit, 0, ',', '.') . "\n\nStatus: DRAFT (silakan review dan posting).")
+              ->success()
+              ->duration(15000)
+              ->send();
+            return;
+          } catch (\Exception $e) {
+            Notification::make()
+              ->title('Gagal Generate Saldo Awal')
+              ->body($e->getMessage())
+              ->danger()
+              ->duration(10000)
+              ->send();
+            return;
+          }
+        }
+
+        // Manual input (existing logic)
         // Validasi: Total debit harus sama dengan total kredit
         $totalDebit = collect($data['opening_balances'])->sum('debit_amount');
         $totalCredit = collect($data['opening_balances'])->sum('credit_amount');

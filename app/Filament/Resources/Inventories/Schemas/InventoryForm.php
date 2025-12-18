@@ -94,6 +94,19 @@ class InventoryForm
                             ->live()
                             ->visible(fn(callable $get) => filled($get('type'))),
 
+                        ToggleButtons::make('payment_method_type')
+                            ->label('Metode Pembayaran')
+                            ->options([
+                                'cash' => 'Tunai',
+                                'bank' => 'Bank Transfer',
+                                'utang' => 'Utang/Kredit',
+                            ])
+                            ->default('cash')
+                            ->required()
+                            ->inline()
+                            ->visible(fn(callable $get) => $get('type') === 'in')
+                            ->helperText('Metode pembayaran untuk pembelian barang. Akan digunakan untuk jurnal pembelian.'),
+
                         Textarea::make('notes')
                             ->label('Catatan')
                             ->rows(3)

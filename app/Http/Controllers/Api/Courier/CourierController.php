@@ -92,6 +92,20 @@ class CourierController extends Controller
                 $filters['status'] = $request->get('status');
             }
 
+            // Filter by payment method type (e.g., 'cash' for COD orders)
+            if ($request->has('payment_method_type')) {
+                $filters['payment_method_type'] = $request->get('payment_method_type');
+            }
+
+            // Filter by date range
+            if ($request->has('from_date')) {
+                $filters['from_date'] = $request->get('from_date');
+            }
+
+            if ($request->has('to_date')) {
+                $filters['to_date'] = $request->get('to_date');
+            }
+
             $perPage = $request->get('per_page', 15);
             $orders = $this->courierRepository->getPaginatedOrdersByCourier($courier->id, $filters, $perPage);
 

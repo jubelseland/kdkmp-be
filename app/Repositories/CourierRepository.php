@@ -32,6 +32,7 @@ class CourierRepository implements CourierRepositoryInterface
                 'orderDetails.product',
                 'orderDetails.store',
                 'latestDeliveryTracking',
+                'paymentMethod',
             ])
             ->orderBy('created_at', 'desc');
 
@@ -40,6 +41,22 @@ class CourierRepository implements CourierRepositoryInterface
             $query->whereHas('latestDeliveryTracking', function ($q) use ($filters) {
                 $q->where('status', $filters['status']);
             });
+        }
+
+        // Filter by payment method type (e.g., 'cash' for COD)
+        if (isset($filters['payment_method_type'])) {
+            $query->whereHas('paymentMethod', function ($q) use ($filters) {
+                $q->where('type', $filters['payment_method_type']);
+            });
+        }
+
+        // Filter by date range
+        if (isset($filters['from_date'])) {
+            $query->whereDate('created_at', '>=', $filters['from_date']);
+        }
+
+        if (isset($filters['to_date'])) {
+            $query->whereDate('created_at', '<=', $filters['to_date']);
         }
 
         return $query->paginate($perPage);

@@ -66,6 +66,19 @@ class CourierOrderResource extends JsonResource
             'items_count' => $this->when($this->relationLoaded('orderDetails'), function () {
                 return $this->orderDetails->count();
             }),
+            'payment_method' => $this->when($this->relationLoaded('paymentMethod'), function () {
+                if (!$this->paymentMethod) {
+                    return null;
+                }
+                return [
+                    'id' => $this->paymentMethod->id,
+                    'name' => $this->paymentMethod->name,
+                    'type' => $this->paymentMethod->type,
+                ];
+            }),
+            'is_cod' => $this->when($this->relationLoaded('paymentMethod'), function () {
+                return $this->paymentMethod && $this->paymentMethod->type === 'cash';
+            }),
         ];
     }
 }

@@ -35,15 +35,41 @@ class ReassignCourierAction
             }
 
             // Query couriers for this cooperative
-            // Exclude current courier and only show active couriers
+            // Only show active couriers
             $currentCourierId = $record?->courier_id ?? null;
 
             $query = Courier::where('cooperative_id', $cooperativeId)
               ->where('is_active', true);
 
-            // Always exclude current courier from selection to prevent selecting the same courier
-            if ($currentCourierId) {
-              $query->where('id', '!=', (int) $currentCourierId);
+            // Cek tracking terakhir untuk menentukan logika exclude
+            $latestStatus = null;
+            if ($record?->id) {
+              $latestStatus = DeliveryTracking::getLatestStatusForOrder($record->id);
+            }
+
+            // Jika tracking terakhir adalah on_hold, allow kurir yang membuat on_hold untuk di-assign lagi
+            // (termasuk jika dia adalah current courier - untuk resume)
+            if ($latestStatus === DeliveryTracking::STATUS_ON_HOLD) {
+              // Tidak perlu exclude current courier jika tracking terakhir on_hold
+              // Karena kita ingin allow kurir yang sama untuk resume
+            } else {
+              // Jika tracking terakhir bukan on_hold, exclude current courier (standar behavior)
+              if ($currentCourierId) {
+                $query->where('id', '!=', (int) $currentCourierId);
+              }
+
+              // Exclude kurir yang pernah membuat tracking on_hold
+              if ($record?->id) {
+                $onHoldCourierIds = DeliveryTracking::where('order_id', $record->id)
+                  ->where('status', DeliveryTracking::STATUS_ON_HOLD)
+                  ->distinct()
+                  ->pluck('courier_id')
+                  ->toArray();
+
+                if (!empty($onHoldCourierIds)) {
+                  $query->whereNotIn('id', $onHoldCourierIds);
+                }
+              }
             }
 
             return $query->orderBy('name')
@@ -60,14 +86,43 @@ class ReassignCourierAction
             function ($livewire) {
               return function (string $attribute, $value, \Closure $fail) use ($livewire) {
                 $record = $livewire->mountedTableActionRecord ?? $livewire->record ?? null;
-                if ($record && $record->courier_id) {
-                  $currentCourierId = (int) $record->courier_id;
-                  $selectedCourierId = (int) $value;
+                if (!$record) {
+                  return;
+                }
 
-                  if ($currentCourierId === $selectedCourierId) {
-                    $fail('Driver baru tidak boleh sama dengan driver saat ini.');
+                $selectedCourierId = (int) $value;
+
+                // Cek tracking terakhir
+                $latestStatus = null;
+                if ($record->id) {
+                  $latestStatus = DeliveryTracking::getLatestStatusForOrder($record->id);
+                }
+
+                // Jika tracking terakhir adalah on_hold, allow kurir yang sama (untuk resume)
+                // Tidak perlu validasi, karena tujuan reassign adalah untuk resume atau ganti kurir
+                if ($latestStatus !== DeliveryTracking::STATUS_ON_HOLD) {
+                  // Jika tracking terakhir bukan on_hold, check jika selected courier adalah current courier
+                  if ($record->courier_id) {
+                    $currentCourierId = (int) $record->courier_id;
+                    if ($currentCourierId === $selectedCourierId) {
+                      $fail('Driver baru tidak boleh sama dengan driver saat ini.');
+                      return;
+                    }
+                  }
+
+                  // Check if selected courier pernah membuat tracking on_hold
+                  if ($record->id) {
+                    $hasOnHoldTracking = DeliveryTracking::where('order_id', $record->id)
+                      ->where('courier_id', $selectedCourierId)
+                      ->where('status', DeliveryTracking::STATUS_ON_HOLD)
+                      ->exists();
+
+                    if ($hasOnHoldTracking) {
+                      $fail('Driver ini tidak dapat di-assign kembali karena sebelumnya telah membuat status on_hold untuk pesanan ini.');
+                    }
                   }
                 }
+                // Jika latestStatus === on_hold, tidak ada validasi - allow kurir yang sama untuk resume
               };
             },
           ]),
@@ -115,18 +170,43 @@ class ReassignCourierAction
           return;
         }
 
-        // Check if new courier is same as old courier (must be different)
-        if ($oldCourierId === $newCourierId) {
-          $oldCourier = Courier::find($oldCourierId);
-          $oldCourierName = $oldCourier ? $oldCourier->name . ' (' . $oldCourier->code . ')' : 'ID: ' . $oldCourierId;
+        // Cek tracking terakhir untuk menentukan apakah allow reassign ke kurir yang sama
+        $latestStatus = DeliveryTracking::getLatestStatusForOrder($record->id);
 
-          Notification::make()
-            ->title('Gagal')
-            ->body("Driver baru tidak boleh sama dengan driver saat ini ({$oldCourierName}). Silakan pilih driver yang berbeda dari pilihan yang tersedia.")
-            ->danger()
-            ->send();
-          return;
+        // Jika tracking terakhir BUKAN on_hold, check validasi standar
+        if ($latestStatus !== DeliveryTracking::STATUS_ON_HOLD) {
+          // Check if new courier is same as old courier (must be different)
+          if ($oldCourierId === $newCourierId) {
+            $oldCourier = Courier::find($oldCourierId);
+            $oldCourierName = $oldCourier ? $oldCourier->name . ' (' . $oldCourier->code . ')' : 'ID: ' . $oldCourierId;
+
+            Notification::make()
+              ->title('Gagal')
+              ->body("Driver baru tidak boleh sama dengan driver saat ini ({$oldCourierName}). Silakan pilih driver yang berbeda dari pilihan yang tersedia.")
+              ->danger()
+              ->send();
+            return;
+          }
+
+          // Check if new courier pernah membuat tracking on_hold
+          $hasOnHoldTracking = DeliveryTracking::where('order_id', $record->id)
+            ->where('courier_id', $newCourierId)
+            ->where('status', DeliveryTracking::STATUS_ON_HOLD)
+            ->exists();
+
+          if ($hasOnHoldTracking) {
+            $newCourierTemp = Courier::find($newCourierId);
+            $newCourierName = $newCourierTemp ? $newCourierTemp->name . ' (' . $newCourierTemp->code . ')' : 'ID: ' . $newCourierId;
+
+            Notification::make()
+              ->title('Gagal')
+              ->body("Driver {$newCourierName} tidak dapat di-assign kembali karena sebelumnya telah membuat status on_hold untuk pesanan ini.")
+              ->danger()
+              ->send();
+            return;
+          }
         }
+        // Jika latestStatus === on_hold, tidak ada validasi - allow reassign ke kurir yang sama untuk resume
 
         // Get courier instances
         $oldCourier = Courier::find($oldCourierId);

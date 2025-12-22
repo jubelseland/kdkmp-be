@@ -116,13 +116,8 @@ class UpdateDeliveryStatusRequest extends FormRequest
                 );
             }
 
-            // Validate notes untuk on_hold (disarankan ada alasan)
-            if ($newStatus === DeliveryTracking::STATUS_ON_HOLD && empty($this->input('notes'))) {
-                $validator->errors()->add(
-                    'notes',
-                    "Catatan alasan penundaan wajib diisi untuk status \"on_hold\" (contoh: hujan, jalan macet, dll)"
-                );
-            }
+            // Notes untuk on_hold disarankan tapi tidak wajib
+            // Kurir bisa mengisi alasan penundaan di notes, atau akan menggunakan default notes
         });
     }
 

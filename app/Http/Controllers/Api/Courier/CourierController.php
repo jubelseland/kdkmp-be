@@ -14,10 +14,12 @@ use App\Http\Resources\Courier\CourierWalletResource;
 use App\Http\Resources\Courier\CourierWalletTransactionResource;
 use App\Http\Resources\Courier\CourierBankAccountResource;
 use App\Http\Resources\Courier\CourierWithdrawalResource;
+use App\Http\Resources\Courier\CourierEducationContentResource;
 use App\Http\Resources\Courier\DeliveryTrackingResource;
 use App\Repositories\Contracts\CourierRepositoryInterface;
 use App\Models\Courier;
 use App\Models\CourierBankAccount;
+use App\Models\CourierEducationContent;
 use App\Models\DeliveryTracking;
 use App\Models\CourierWithdrawal;
 use App\Traits\ApiResponse;
@@ -677,6 +679,82 @@ class CourierController extends Controller
             );
         } catch (\Exception $e) {
             return $this->serverErrorResponse('Gagal menghapus rekening bank', $e->getMessage());
+        }
+    }
+
+    /**
+     * Get education contents list (published only)
+     * GET /api/courier/education-contents
+     */
+    public function getEducationContents(Request $request): JsonResponse
+    {
+        try {
+            $courier = $this->getCourier();
+
+            if (!$courier) {
+                return $this->notFoundResponse('Data kurir tidak ditemukan');
+            }
+
+            $perPage = $request->get('per_page', 15);
+            $search = $request->get('search');
+
+            // Query konten yang published untuk cooperative kurir
+            $query = CourierEducationContent::where('cooperative_id', $courier->cooperative_id)
+                ->where('status', CourierEducationContent::STATUS_PUBLISHED)
+                ->with('author:id,name')
+                ->orderBy('published_at', 'desc');
+
+            // Search by title or description
+            if ($search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('title', 'like', "%{$search}%")
+                        ->orWhere('description', 'like', "%{$search}%");
+                });
+            }
+
+            $contents = $query->paginate($perPage);
+
+            $resourceCollection = CourierEducationContentResource::collection($contents->items());
+
+            return $this->paginatedResponse(
+                $resourceCollection,
+                'Daftar konten edukasi berhasil diambil',
+                $contents
+            );
+        } catch (\Exception $e) {
+            return $this->serverErrorResponse('Gagal mengambil daftar konten edukasi', $e->getMessage());
+        }
+    }
+
+    /**
+     * Get education content detail
+     * GET /api/courier/education-contents/{id}
+     */
+    public function getEducationContentDetail(string $id): JsonResponse
+    {
+        try {
+            $courier = $this->getCourier();
+
+            if (!$courier) {
+                return $this->notFoundResponse('Data kurir tidak ditemukan');
+            }
+
+            $content = CourierEducationContent::where('id', $id)
+                ->where('cooperative_id', $courier->cooperative_id)
+                ->where('status', CourierEducationContent::STATUS_PUBLISHED)
+                ->with('author:id,name')
+                ->first();
+
+            if (!$content) {
+                return $this->notFoundResponse('Konten edukasi tidak ditemukan');
+            }
+
+            return $this->resourceResponse(
+                new CourierEducationContentResource($content),
+                'Detail konten edukasi berhasil diambil'
+            );
+        } catch (\Exception $e) {
+            return $this->serverErrorResponse('Gagal mengambil detail konten edukasi', $e->getMessage());
         }
     }
 

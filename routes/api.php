@@ -277,6 +277,10 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         Route::put('/bank-accounts/{id}', 'updateBankAccount');
         Route::put('/bank-accounts/{id}/set-primary', 'setPrimaryBankAccount');
         Route::delete('/bank-accounts/{id}', 'deleteBankAccount');
+
+        // Education Contents
+        Route::get('/education-contents', 'getEducationContents');
+        Route::get('/education-contents/{id}', 'getEducationContentDetail');
     });
 });
 

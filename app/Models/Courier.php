@@ -26,6 +26,8 @@ class Courier extends Model
     'ktp',
     'is_available',
     'total_deliveries',
+    'fcm_token',
+    'device_type',
     'is_active',
   ];
 

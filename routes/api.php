@@ -257,6 +257,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     */
     Route::controller(CourierController::class)->prefix('courier')->group(function () {
         Route::get('/profile', 'profile');
+        Route::get('/profile_test', 'profileTest');
         Route::get('/statistics', 'getStatistics');
 
         // Availability Management
@@ -277,11 +278,14 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         Route::put('/bank-accounts/{id}', 'updateBankAccount');
         Route::put('/bank-accounts/{id}/set-primary', 'setPrimaryBankAccount');
         Route::delete('/bank-accounts/{id}', 'deleteBankAccount');
+
+        // FCM Token Update
+        Route::post('/update-fcm-token', 'updateFcmToken');
+        Route::get('/orders/{orderId}/assign-courier/{courierUserId}', 'assignCourier');
     });
 });
 
 /*
-|--------------------------------------------------------------------------
 | Public Article Routes (no auth)
 |--------------------------------------------------------------------------
 |

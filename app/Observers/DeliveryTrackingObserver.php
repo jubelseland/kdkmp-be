@@ -4,6 +4,7 @@ namespace App\Observers;
 
 use App\Models\DeliveryTracking;
 use App\Models\Order;
+use App\Services\NotificationService;
 
 class DeliveryTrackingObserver
 {
@@ -23,6 +24,14 @@ class DeliveryTrackingObserver
           'status' => 'delivered',
         ]);
         // OrderObserver will handle the total_deliveries increment
+      }
+    }
+
+    // Send notification to member when delivery is put on hold
+    if ($deliveryTracking->status === DeliveryTracking::STATUS_ON_HOLD) {
+      $order = $deliveryTracking->order;
+      if ($order) {
+        NotificationService::notifyMemberOrderOnHold($order, $deliveryTracking->notes);
       }
     }
   }

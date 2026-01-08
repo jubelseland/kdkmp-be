@@ -34,10 +34,10 @@ class CourierController extends Controller
     protected $courierRepository;
     protected FirebaseService $firebase;
 
-    public function __construct(CourierRepositoryInterface $courierRepository, 
-    FirebaseService $firebase
-    )
-    {
+    public function __construct(
+        CourierRepositoryInterface $courierRepository,
+        FirebaseService $firebase
+    ) {
         $this->courierRepository = $courierRepository;
         $this->firebase = $firebase;
     }
@@ -82,10 +82,10 @@ class CourierController extends Controller
         try {
             $courier = $this->getCourier();
 
-            if (!$courier) { 
+            if (!$courier) {
                 return response()->json([
-                                            'message' => 'tidak ditemukan',
-                                        ]);
+                    'message' => 'tidak ditemukan',
+                ]);
             }
 
             // Get or create wallet
@@ -97,9 +97,9 @@ class CourierController extends Controller
             //     'Data profil berhasil diambil'
             // );
             return response()->json([
-                                        'message' => 'FCM token updated for courier',
-                                        'data' => $courier,
-                                    ]);
+                'message' => 'FCM token updated for courier',
+                'data' => $courier,
+            ]);
         } catch (\Exception $e) {
             return $this->serverErrorResponse('Gagal mengambil data profil', $e->getMessage());
         }
@@ -777,7 +777,14 @@ class CourierController extends Controller
             'device_type' => 'required|string',
         ]);
 
-        $courier = Courier::where('user_id', $request->user_id)->first();
+        // FIX: Ambil ID dari user yang sedang login (via Token), bukan dari input body
+        $user = $request->user();
+
+        if (!$user) {
+            return response()->json(['message' => 'Unauthenticated'], 401);
+        }
+
+        $courier = Courier::where('user_id', $user->id)->first();
 
         if (!$courier) {
             return response()->json([
@@ -794,7 +801,8 @@ class CourierController extends Controller
             'message' => 'FCM token updated for courier',
         ]);
     }
-    public function assignCourier(int $orderId, $courierUserId, FirebaseService $firebase) {
+    public function assignCourier(int $orderId, $courierUserId, FirebaseService $firebase)
+    {
         // 1️⃣ Update order
         // $order = Order::findOrFail($orderId);
         // $order->courier_user_id = $courierUserId;

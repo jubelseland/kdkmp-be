@@ -10,6 +10,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Log;
 
 class ReassignCourierAction
 {
@@ -248,6 +249,24 @@ class ReassignCourierAction
         $message = "Driver diganti dari {$oldCourier->name} ({$oldCourier->code}) menjadi {$newCourier->name} ({$newCourier->code}) untuk pesanan {$record->order_number}";
         if ($reason) {
           $message .= ". Alasan: {$reason}";
+        }
+
+        // notification to new courier via firebase
+        try {
+          if ($newCourier->fcm_token) {
+            $firebase = app(\App\Services\FirebaseService::class);
+            $firebase->sendNotification(
+              $newCourier->fcm_token,
+              'Tugas Pengiriman Baru (Reassign)!',
+              "Hai {$newCourier->name}, pesanan #{$record->order_number} dialihkan kepadamu. Segera proses ya!",
+              [
+                'order_id' => (string) $record->id,
+                'type'     => 'NEW_ORDER'
+              ]
+            );
+          }
+        } catch (\Exception $e) {
+          Log::error("Gagal mengirim notifikasi FCM ke kurir baru (reassign): " . $e->getMessage());
         }
 
         Notification::make()

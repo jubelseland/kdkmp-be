@@ -325,7 +325,7 @@ class FinancialReportService
       // IMPORTANT: Untuk ekuitas, tampilkan SEMUA akun walaupun saldonya 0
       if (empty($equity)) {
         $equity = $this->getAccountsByCategory($cooperativeId, 'Ekuitas', null, $date, true); // true = include zero balances
-        $totalEquity = array_sum(array_column($equity, 'amount'));
+    $totalEquity = array_sum(array_column($equity, 'amount'));
       }
     } catch (\Exception $e) {
       // Fallback: jika error getting equity statement, ambil langsung dari journal entries

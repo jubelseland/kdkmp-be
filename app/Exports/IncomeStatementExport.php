@@ -161,10 +161,10 @@ class IncomeStatementExport implements FromCollection, WithHeadings, WithMapping
         ];
 
         // PENDAPATAN/BEBAN LAIN-LAIN
-        // Khusus menampilkan 4205 (Pendapatan Lainnya) dan 5401 (Beban Lainnya),
-        // serta total netonya (4205 - 5401), konsisten dengan tampilan web.
-        $otherIncome4205 = collect($this->incomeStatementData['other_income'] ?? [])->firstWhere('code', '4205');
-        $pendapatanLainLain = $otherIncome4205['amount'] ?? 0;
+        // Tampilkan semua akun Pendapatan Non Operasional (42xx) dan 5401 (Beban Lainnya),
+        // serta total netonya (semua 42xx - 5401), konsisten dengan tampilan web.
+        $allOtherIncome = collect($this->incomeStatementData['other_income'] ?? []);
+        $totalOtherIncome = $allOtherIncome->sum('amount');
 
         $bebanLainLain = 0;
         $bebanLainLainName = 'Beban Lainnya';
@@ -176,9 +176,9 @@ class IncomeStatementExport implements FromCollection, WithHeadings, WithMapping
             }
         }
 
-        $netPendapatanBebanLainLain = $pendapatanLainLain - $bebanLainLain;
+        $netPendapatanBebanLainLain = $totalOtherIncome - $bebanLainLain;
 
-        if ($pendapatanLainLain > 0 || $bebanLainLain > 0) {
+        if ($totalOtherIncome > 0 || $bebanLainLain > 0) {
             $rows[] = [
                 'type' => 'section',
                 'code' => '',
@@ -186,13 +186,16 @@ class IncomeStatementExport implements FromCollection, WithHeadings, WithMapping
                 'amount' => null,
             ];
 
-            if ($pendapatanLainLain > 0) {
-                $rows[] = [
-                    'type' => 'item',
-                    'code' => '4205',
-                    'name' => $otherIncome4205['name'] ?? 'Pendapatan Lainnya',
-                    'amount' => (float) $pendapatanLainLain,
-                ];
+            // Tampilkan semua akun Pendapatan Non Operasional (42xx)
+            foreach ($allOtherIncome as $otherIncome) {
+                if ($otherIncome['amount'] > 0) {
+                    $rows[] = [
+                        'type' => 'item',
+                        'code' => $otherIncome['code'],
+                        'name' => $otherIncome['name'],
+                        'amount' => (float) $otherIncome['amount'],
+                    ];
+                }
             }
 
             if ($bebanLainLain > 0) {
@@ -204,7 +207,7 @@ class IncomeStatementExport implements FromCollection, WithHeadings, WithMapping
                 ];
             }
 
-            // Total Pendapatan/Beban Lain-lain (net 4205 - 5401)
+            // Total Pendapatan/Beban Lain-lain (net semua 42xx - 5401)
             $rows[] = [
                 'type' => 'total',
                 'code' => '',
@@ -242,14 +245,13 @@ class IncomeStatementExport implements FromCollection, WithHeadings, WithMapping
             'amount' => $this->incomeStatementData['net_income'],
         ];
 
-        if ($this->incomeStatementData['other_comprehensive_income'] != 0) {
-            $rows[] = [
-                'type' => 'summary',
-                'code' => '',
-                'name' => 'Penghasilan Komprehensif Lain',
-                'amount' => $this->incomeStatementData['other_comprehensive_income'],
-            ];
-        }
+        // Selalu tampilkan Penghasilan Komprehensif Lain (walaupun 0)
+        $rows[] = [
+            'type' => 'summary',
+            'code' => '',
+            'name' => 'Penghasilan Komprehensif Lain',
+            'amount' => $this->incomeStatementData['other_comprehensive_income'],
+        ];
 
         $rows[] = [
             'type' => 'summary',

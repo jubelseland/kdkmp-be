@@ -49,8 +49,8 @@ class JournalEntryForm
                         Radio::make('transaction_type')
                             ->label('Jenis Transaksi')
                             ->options([
-                                'money_in' => 'Terima Uang (Uang Masuk)',
-                                'money_out' => 'Keluar Uang (Uang Keluar)',
+                                'money_in' => 'Cash In (Uang Masuk)',
+                                'money_out' => 'Cash Out (Uang Keluar)',
                             ])
                             ->required()
                             ->live()
@@ -68,7 +68,7 @@ class JournalEntryForm
                             ->native(false),
 
                         TextInput::make('simple_amount')
-                            ->label('Jumlah Uang')
+                            ->label('Jumlah')
                             ->required()
                             ->numeric()
                             ->prefix('Rp')

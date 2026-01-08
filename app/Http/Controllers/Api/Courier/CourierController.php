@@ -27,16 +27,21 @@ use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use App\Services\FirebaseService;
 
 class CourierController extends Controller
 {
     use ApiResponse;
 
     protected $courierRepository;
+    protected FirebaseService $firebase;
 
-    public function __construct(CourierRepositoryInterface $courierRepository)
-    {
+    public function __construct(
+        CourierRepositoryInterface $courierRepository,
+        FirebaseService $firebase
+    ) {
         $this->courierRepository = $courierRepository;
+        $this->firebase = $firebase;
     }
 
     /**
@@ -69,6 +74,34 @@ class CourierController extends Controller
                 new CourierProfileResource($courier),
                 'Data profil berhasil diambil'
             );
+        } catch (\Exception $e) {
+            return $this->serverErrorResponse('Gagal mengambil data profil', $e->getMessage());
+        }
+    }
+
+    public function profileTest()
+    {
+        try {
+            $courier = $this->getCourier();
+
+            if (!$courier) {
+                return response()->json([
+                    'message' => 'tidak ditemukan',
+                ]);
+            }
+
+            // Get or create wallet
+            // $wallet = $courier->getOrCreateWallet();
+            // $courier->load('wallet');
+
+            // return $this->resourceResponse(
+            //     new CourierProfileResource($courier),
+            //     'Data profil berhasil diambil'
+            // );
+            return response()->json([
+                'message' => 'FCM token updated for courier',
+                'data' => $courier,
+            ]);
         } catch (\Exception $e) {
             return $this->serverErrorResponse('Gagal mengambil data profil', $e->getMessage());
         }
@@ -828,5 +861,69 @@ class CourierController extends Controller
         } catch (\Exception $e) {
             return $this->serverErrorResponse('Gagal mengambil statistik', $e->getMessage());
         }
+    }
+
+    public function updateFcmToken(Request $request)
+    {
+        $request->validate([
+            'fcm_token' => 'required|string',
+            'device_type' => 'required|string',
+        ]);
+
+        // FIX: Ambil ID dari user yang sedang login (via Token), bukan dari input body
+        $user = $request->user();
+
+        if (!$user) {
+            return response()->json(['message' => 'Unauthenticated'], 401);
+        }
+
+        $courier = Courier::where('user_id', $user->id)->first();
+
+        if (!$courier) {
+            return response()->json([
+                'message' => 'Courier not found for this user'
+            ], 404);
+        }
+
+        $courier->update([
+            'fcm_token' => $request->fcm_token,
+            'device_type' => $request->device_type,
+        ]);
+
+        return response()->json([
+            'message' => 'FCM token updated for courier',
+        ]);
+    }
+    public function assignCourier(int $orderId, $courierUserId, FirebaseService $firebase)
+    {
+        // 1️⃣ Update order
+        // $order = Order::findOrFail($orderId);
+        // $order->courier_user_id = $courierUserId;
+        // $order->status = 'assigned';
+        // $order->save();
+
+        // 2️⃣ Ambil courier by user_id
+        $courier = Courier::where('user_id', $courierUserId)->first();
+
+        if (!$courier || !$courier->fcm_token) {
+            return response()->json([
+                'message' => 'Courier or FCM token not found'
+            ], 404);
+        }
+
+        // 3️⃣ Kirim notifikasi ke courier
+        $firebase->sendNotification(
+            $courier->fcm_token,
+            'Order Baru',
+            'Ada order baru untuk kamu',
+            [
+                'order_id' => (string) $orderId,
+                'type' => 'NEW_ORDER'
+            ]
+        );
+
+        return response()->json([
+            'message' => 'Courier assigned & notification sent'
+        ]);
     }
 }

@@ -39,9 +39,9 @@ class NumberGenerator
   {
     $date = date('Ymd');
     $typeCode = strtoupper($type);
-    $prefix = "INV-{$typeCode}-{$date}-";
+    $coopCode = str_pad((string)$cooperativeId, 3, '0', STR_PAD_LEFT);
+    $prefix = "INV-{$coopCode}-{$typeCode}-{$date}-";
 
-    // Get last inventory for today with this type in this cooperative
     $lastInventory = Inventory::where('cooperative_id', $cooperativeId)
       ->where('reference_number', 'LIKE', $prefix . '%')
       ->orderBy('reference_number', 'desc')

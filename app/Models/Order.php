@@ -240,4 +240,36 @@ class Order extends Model
     {
         return $this->status === 'cancelled';
     }
+
+    /**
+     * Calculate courier's share of delivery fee based on delivery settings.
+     * Returns the amount that goes to courier's wallet.
+     */
+    public function calculateCourierShare(): float
+    {
+        if ($this->delivery_fee <= 0 || $this->delivery_type !== 'delivery') {
+            return 0;
+        }
+
+        $deliverySetting = \App\Models\DeliverySetting::where('cooperative_id', $this->cooperative_id)
+            ->where('is_active', true)
+            ->first();
+
+        $courierSharePercentage = $deliverySetting ? (float) $deliverySetting->courier_share_percentage : 100.00;
+
+        return ($this->delivery_fee * $courierSharePercentage) / 100;
+    }
+
+    /**
+     * Calculate cooperative's share of delivery fee.
+     * Returns the amount that stays with cooperative as profit.
+     */
+    public function calculateCooperativeShare(): float
+    {
+        if ($this->delivery_fee <= 0 || $this->delivery_type !== 'delivery') {
+            return 0;
+        }
+
+        return $this->delivery_fee - $this->calculateCourierShare();
+    }
 }

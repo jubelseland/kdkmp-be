@@ -122,7 +122,7 @@ class ReportController extends Controller
                         'address' => $cooperative->address,
                         'phone' => $cooperative->phone,
                         'email' => $cooperative->email,
-                        'established_date' => $cooperative->established_date->format('Y-m-d'),
+                        'established_date' => $cooperative->established_date ? $cooperative->established_date->format('Y-m-d') : null,
                         'logo' => $cooperative->logo ? asset('storage/' . $cooperative->logo) : null,
                     ],
                     'ad' => [

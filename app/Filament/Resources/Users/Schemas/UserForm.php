@@ -166,24 +166,48 @@ class UserForm
                             // Using Select Component
                             Select::make('roles')
                                 ->relationship('roles', 'name')
-                                ->saveRelationshipsUsing(function (Model $record, $state) {
-                                    // Get team_id dari route atau cooperative aktif
-                                    $teamId = getPermissionsTeamId();
+                                ->afterStateHydrated(function (Select $component, ?Model $record) {
+                                    // Set team context when loading form
+                                    if ($record && $record->cooperative_id) {
+                                        setPermissionsTeamId($record->cooperative_id);
 
-                                    // Fallback jika getPermissionsTeamId() return null
+                                        // Reload roles with correct team context
+                                        $roleIds = $record->roles()->pluck('roles.id')->toArray();
+                                        $component->state($roleIds);
+                                    }
+                                })
+                                ->saveRelationshipsUsing(function (Model $record, $state) {
+                                    // Use record's cooperative_id as team_id
+                                    $teamId = $record->cooperative_id;
+
+                                    // Fallback to current tenant if not set
+                                    if (!$teamId) {
+                                        $teamId = getPermissionsTeamId();
+                                    }
+
+                                    // Final fallback
                                     if (!$teamId) {
                                         $tenantSlug = request()->route('tenant');
                                         if ($tenantSlug) {
                                             $cooperative = Cooperative::where('slug', $tenantSlug)->first();
-                                            $teamId = $cooperative ? $cooperative->id : 0; // Default ke 0 jika tidak ada
+                                            $teamId = $cooperative ? $cooperative->id : 0;
                                         } else {
-                                            $teamId = 0; // Default ke 0 jika tidak ada
+                                            $teamId = 0;
                                         }
                                     }
 
-                                    $record->roles()->syncWithPivotValues($state, [
-                                        config('permission.column_names.team_foreign_key') => $teamId
-                                    ]);
+                                    // Set team context before sync
+                                    setPermissionsTeamId($teamId);
+
+                                    // Detach all existing roles first to prevent duplicate entry
+                                    $record->roles()->detach();
+
+                                    // Then sync with new team_id
+                                    if (!empty($state)) {
+                                        $record->roles()->syncWithPivotValues($state, [
+                                            config('permission.column_names.team_foreign_key') => $teamId
+                                        ]);
+                                    }
                                 })
                                 ->multiple()
                                 ->preload()

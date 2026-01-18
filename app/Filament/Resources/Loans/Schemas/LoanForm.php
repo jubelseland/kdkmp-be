@@ -218,28 +218,62 @@ class LoanForm
                                 ->prefix('Rp')
                                 ->disabled()
                                 ->dehydrated()
-                                ->formatStateUsing(fn($state) => $state ? number_format($state, 0, ',', '.') : ''),
+                                ->formatStateUsing(fn($state) => $state ? number_format($state, 0, ',', '.') : '')
+                                ->dehydrateStateUsing(fn($state) => (float) str_replace(['.', ','], '', $state)),
 
                             TextInput::make('monthly_installment')
                                 ->label('Angsuran per Bulan')
                                 ->prefix('Rp')
                                 ->disabled()
                                 ->dehydrated(false)
-                                ->formatStateUsing(fn($state) => $state ? number_format($state, 0, ',', '.') : ''),
+                                ->formatStateUsing(fn($state) => $state ? number_format($state, 0, ',', '.') : '')
+                                ->afterStateHydrated(function ($component, $record) {
+                                    if (!$record) return;
+
+                                    // Always recalculate based on loan details since column doesn't exist
+                                    try {
+                                        $principal = $record->amount;
+                                        $rate = $record->interest_rate;
+                                        $months = $record->term_months;
+
+                                        if ($principal && $rate && $months) {
+                                            $totalInterest = $principal * ($rate / 100) * $months;
+                                            $total = $principal + $totalInterest;
+                                            $monthly = $total / $months;
+                                            $component->state(round($monthly));
+                                        }
+                                    } catch (\Exception $e) {
+                                        // Ignore calc error
+                                    }
+                                }),
 
                             TextInput::make('total_loan_amount')
                                 ->label('Total Pinjaman')
                                 ->prefix('Rp')
                                 ->disabled()
-                                ->dehydrated()
-                                ->formatStateUsing(fn($state) => $state ? number_format($state, 0, ',', '.') : ''),
+                                ->dehydrated(false)
+                                ->formatStateUsing(fn($state) => $state ? number_format($state, 0, ',', '.') : '')
+                                ->afterStateHydrated(function ($component, $record) {
+                                    if ($record && $record->amount && $record->interest_rate && $record->term_months) {
+                                        $principal = $record->amount;
+                                        $interest = $principal * ($record->interest_rate / 100) * $record->term_months;
+                                        $component->state($principal + $interest);
+                                    }
+                                }),
 
                             TextInput::make('amount_received')
                                 ->label('Jumlah Diterima')
                                 ->prefix('Rp')
                                 ->disabled()
                                 ->dehydrated(false)
-                                ->formatStateUsing(fn($state) => $state ? number_format($state, 0, ',', '.') : ''),
+                                ->formatStateUsing(fn($state) => $state ? number_format($state, 0, ',', '.') : '')
+                                ->afterStateHydrated(function ($component, $record) {
+                                    if ($record && $record->amount) {
+                                        // Recalculate: Amount - Admin Fee
+                                        $received = $record->amount - ($record->admin_fee ?? 0);
+                                        $component->state($received);
+                                    }
+                                }),
                         ]),
                 ])
             ])->columns(1);

@@ -121,10 +121,9 @@ class BulkMarkAsPaidAction
 
   private static function generateReferenceNumber(): string
   {
-    $prefix = 'PAY';
-    $date = now()->format('Ymd');
-    $random = strtoupper(substr(str_shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 4));
+    $cooperativeId = \Filament\Facades\Filament::getTenant()?->id
+      ?? \Illuminate\Support\Facades\Auth::user()?->cooperative_id;
 
-    return $prefix . $date . $random;
+    return \App\Helpers\NumberGeneratorMultiTenant::generateLoanPaymentReference($cooperativeId);
   }
 }

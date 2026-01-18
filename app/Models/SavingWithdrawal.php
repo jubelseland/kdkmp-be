@@ -95,47 +95,8 @@ class SavingWithdrawal extends Model
 
         static::creating(function ($withdrawal) {
             if (!$withdrawal->bank_reference_number) {
-                $withdrawal->bank_reference_number = $withdrawal->generateBankReferenceNumber();
+                $withdrawal->bank_reference_number = \App\Helpers\NumberGeneratorMultiTenant::generateWithdrawalBankReference($withdrawal->cooperative_id);
             }
         });
-    }
-
-    /**
-     * Generate unique bank reference number
-     * Format: BANK_NAME + DATE + 4_DIGIT_ALPHABET
-     * Example: BCA10102025DFAC
-     */
-    public function generateBankReferenceNumber()
-    {
-        // Get bank name from member bank account
-        $bankName = $this->memberBankAccount?->bank_name ?? 'UNKNOWN';
-
-        // Clean bank name (remove spaces, special chars, convert to uppercase)
-        $bankCode = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $bankName));
-
-        // Limit to 3 characters for bank code
-        $bankCode = substr($bankCode, 0, 3);
-
-        // Generate date in DDMMYYYY format
-        $date = now()->format('dmY');
-
-        // Generate 4 random alphabetic characters
-        $randomChars = '';
-        for ($i = 0; $i < 4; $i++) {
-            $randomChars .= chr(rand(65, 90)); // A-Z
-        }
-
-        $referenceNumber = $bankCode . $date . $randomChars;
-
-        // Ensure uniqueness
-        while (static::where('bank_reference_number', $referenceNumber)->exists()) {
-            $randomChars = '';
-            for ($i = 0; $i < 4; $i++) {
-                $randomChars .= chr(rand(65, 90)); // A-Z
-            }
-            $referenceNumber = $bankCode . $date . $randomChars;
-        }
-
-        return $referenceNumber;
     }
 }

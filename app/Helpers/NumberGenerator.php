@@ -107,34 +107,7 @@ class NumberGenerator
 
   public static function generateTrackingNumber(int $cooperativeId): string
   {
-    $prefix = 'KDM'; // Koperasi Digital Marketplace
-    $date = now()->format('Ymd'); // YYYYMMDD format (e.g., 20251120)
-
-    // Ensure uniqueness with a safety loop
-    $attempts = 0;
-    $maxAttempts = 50; // Increased because random can have more collisions
-
-    do {
-      // Generate random alphanumeric suffix (4 characters, uppercase)
-      $suffix = strtoupper(Str::random(4));
-
-      // Combine: prefix + date + suffix
-      $candidate = $prefix . $date . $suffix;
-
-      // Check if this tracking number already exists (global check, not per cooperative)
-      $exists = Order::where('tracking_number', $candidate)
-        ->withTrashed()
-        ->exists();
-
-      if (!$exists) {
-        return $candidate;
-      }
-
-      $attempts++;
-    } while ($attempts < $maxAttempts);
-
-    // If we still have collisions after max attempts, throw exception
-    throw new \RuntimeException('Unable to generate unique tracking number after ' . $maxAttempts . ' attempts. Date: ' . $date);
+    return NumberGeneratorMultiTenant::generateTrackingNumber($cooperativeId);
   }
 
   /**
@@ -176,93 +149,24 @@ class NumberGenerator
 
   /**
    * Generate reference number for program transaction
-   * Format: TRX-PRG-{YEAR}-{NUMBER}
-   * Contoh: TRX-PRG-2025-001
+   * Format: PTRX-{YYYYMMDD}-{SEQUENCE}
+   * Unique per cooperative
    */
   public static function generateProgramTransactionReferenceNumber(int $cooperativeId): string
   {
-    $prefix = 'TRX-PRG';
-    $currentYear = date('Y');
-    $fullPrefix = "{$prefix}-{$currentYear}-";
-
-    $lastTransaction = ProgramTransaction::where('reference_number', 'like', $fullPrefix . '%')
-      ->orderBy('reference_number', 'desc')
-      ->lockForUpdate()
-      ->first();
-
-    if ($lastTransaction && preg_match('/-(\d+)$/', $lastTransaction->reference_number, $matches)) {
-      $sequence = intval($matches[1]) + 1;
-    } else {
-      $sequence = 1;
-    }
-
-    $sequenceNumber = str_pad($sequence, 4, '0', STR_PAD_LEFT);
-
-    return "{$fullPrefix}{$sequenceNumber}";
+    return NumberGeneratorMultiTenant::generateProgramTransactionReference($cooperativeId);
   }
 
   /**
    * Generate unique resignation number
-   * Format: RES-YYYYMMDD-XXXX
-   * 
-   * This method uses raw SQL to ensure all records (including soft deleted) are considered
-   * to prevent duplicate numbers even after soft delete
-   * 
-   * @param int|null $cooperativeId Optional cooperative ID for scoping (not used currently but kept for consistency)
-   * @return string
+   * Format: RES-{YYYYMMDD}-{SEQUENCE}
+   * Unique per cooperative
    */
   public static function generateResignationNumber(?int $cooperativeId = null): string
   {
-    $datePart = now()->format('Ymd');
-    $prefix = 'RES-' . $datePart . '-';
-    $tableName = 'member_resignations';
-
-    // Use database transaction with lock to prevent race conditions
-    return \Illuminate\Support\Facades\DB::transaction(function () use ($prefix, $tableName) {
-      // Use raw SQL query to ensure we get ALL records including soft deleted
-      // Raw query bypasses Eloquent's soft delete scope
-      $lastResignation = \Illuminate\Support\Facades\DB::selectOne(
-        "SELECT resignation_number FROM {$tableName} 
-         WHERE resignation_number LIKE ? 
-         ORDER BY resignation_number DESC 
-         LIMIT 1 
-         FOR UPDATE",
-        [$prefix . '%']
-      );
-
-      if ($lastResignation && preg_match('/-(\d+)$/', $lastResignation->resignation_number, $matches)) {
-        $sequence = intval($matches[1]) + 1;
-      } else {
-        $sequence = 1;
-      }
-
-      $sequenceNumber = str_pad($sequence, 4, '0', STR_PAD_LEFT);
-      $resignationNumber = $prefix . $sequenceNumber;
-
-      // Double-check uniqueness using raw query to include ALL records (including soft deleted)
-      $maxAttempts = 100; // Prevent infinite loop
-      $attempts = 0;
-      $exists = \Illuminate\Support\Facades\DB::selectOne(
-        "SELECT id FROM {$tableName} WHERE resignation_number = ? LIMIT 1",
-        [$resignationNumber]
-      );
-
-      while ($exists && $attempts < $maxAttempts) {
-        $sequence++;
-        $sequenceNumber = str_pad($sequence, 4, '0', STR_PAD_LEFT);
-        $resignationNumber = $prefix . $sequenceNumber;
-        $exists = \Illuminate\Support\Facades\DB::selectOne(
-          "SELECT id FROM {$tableName} WHERE resignation_number = ? LIMIT 1",
-          [$resignationNumber]
-        );
-        $attempts++;
-      }
-
-      if ($attempts >= $maxAttempts) {
-        throw new \RuntimeException('Failed to generate unique resignation number after ' . $maxAttempts . ' attempts');
-      }
-
-      return $resignationNumber;
-    });
+    if (!$cooperativeId) {
+      throw new \InvalidArgumentException('cooperative_id is required for resignation number generation');
+    }
+    return NumberGeneratorMultiTenant::generateResignationNumber($cooperativeId);
   }
 }

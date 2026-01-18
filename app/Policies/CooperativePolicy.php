@@ -14,16 +14,13 @@ class CooperativePolicy
 
     public function viewAny(AuthUser $authUser): bool
     {
-        return $authUser->can('ViewAny:Cooperative');
+        // Allow all authenticated users to view cooperatives list
+        // Filtering will be done in the resource query
+        return true;
     }
 
     public function view(AuthUser $authUser, Cooperative $cooperative): bool
     {
-        // Cek permission dulu
-        if (!$authUser->can('View:Cooperative')) {
-            return false;
-        }
-
         // Superadmin (cooperative_id = null) atau user dengan role super_admin bisa melihat semua koperasi
         $isSuperAdmin = method_exists($authUser, 'isSuperAdmin') && $authUser->isSuperAdmin();
         $hasSuperAdminRole = method_exists($authUser, 'hasRole') && $authUser->hasRole('super_admin');
@@ -43,10 +40,7 @@ class CooperativePolicy
 
     public function update(AuthUser $authUser, Cooperative $cooperative): bool
     {
-        // Cek permission dulu
-        if (!$authUser->can('Update:Cooperative')) {
-            return false;
-        }
+        // No permission check needed - rely on cooperative_id match
 
         // Superadmin (cooperative_id = null) atau user dengan role super_admin bisa update semua koperasi
         $isSuperAdmin = method_exists($authUser, 'isSuperAdmin') && $authUser->isSuperAdmin();

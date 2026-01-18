@@ -4,12 +4,16 @@ namespace App\Filament\Resources\Users\Tables;
 
 use App\Models\User;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
+use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
+use Filament\Notifications\Notification;
+use Illuminate\Database\Eloquent\Collection;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
@@ -52,18 +56,18 @@ class UsersTable
                     })
                     ->sortable(),
                 TextColumn::make('created_at')
-                    ->dateTime()
+                    ->dateTime('d M Y H:i')
                     ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->toggleable(isToggledHiddenByDefault: false),
                 TextColumn::make('updated_at')
-                    ->dateTime()
-                    ->sortable()
+                    ->dateTime('d M Y H:i')
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('deleted_at')
-                    ->dateTime()
+                    ->dateTime('d M Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->defaultSort('created_at', 'desc')
             ->filters([
                 SelectFilter::make('status')
                     ->label('Status')
@@ -75,63 +79,90 @@ class UsersTable
                 TrashedFilter::make(),
             ])
             ->recordActions([
-                Action::make('approve')
-                    ->label('Setujui')
-                    ->icon('heroicon-o-check')
-                    ->color('success')
-                    ->visible(fn(User $record) => $record->status === User::STATUS_PENDING)
-                    ->requiresConfirmation()
-                    ->action(function (User $record) {
-                        $record->update([
-                            'status' => User::STATUS_APPROVED,
-                            'approved_by' => Auth::id(),
-                            'approved_at' => now(),
-                        ]);
-
-                        // Send email notification
-                        if ($record->email) {
-                            try {
-                                \Illuminate\Support\Facades\Mail::to($record->email)
-                                    ->send(new \App\Mail\UserApprovedMail($record));
-
-                                \Illuminate\Support\Facades\Log::info("User approval email sent to {$record->email}");
-                            } catch (\Exception $e) {
-                                \Illuminate\Support\Facades\Log::error("Failed to send user approval email: " . $e->getMessage());
-                            }
-                        }
-                    })
-                    ->successNotificationTitle('Akun berhasil disetujui dan email telah dikirim.'),
-                Action::make('reject')
-                    ->label('Tolak')
-                    ->icon('heroicon-o-x-mark')
-                    ->color('danger')
-                    ->visible(fn(User $record) => $record->status === User::STATUS_PENDING)
-                    ->requiresConfirmation()
-                    ->action(function (User $record) {
-                        $record->update([
-                            'status' => User::STATUS_REJECTED,
-                            'approved_by' => Auth::id(),
-                            'approved_at' => now(),
-                        ]);
-
-                        // Send email notification
-                        if ($record->email) {
-                            try {
-                                \Illuminate\Support\Facades\Mail::to($record->email)
-                                    ->send(new \App\Mail\UserRejectedMail($record));
-
-                                \Illuminate\Support\Facades\Log::info("User rejection email sent to {$record->email}");
-                            } catch (\Exception $e) {
-                                \Illuminate\Support\Facades\Log::error("Failed to send user rejection email: " . $e->getMessage());
-                            }
-                        }
-                    })
-                    ->successNotificationTitle('Akun ditandai sebagai ditolak dan email telah dikirim.'),
-                ViewAction::make(),
-                EditAction::make(),
+                ActionGroup::make([
+                    ViewAction::make(),
+                    EditAction::make(),
+                ]),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    BulkAction::make('approve')
+                        ->label('Setujui Terpilih')
+                        ->icon('heroicon-o-check-badge')
+                        ->color('success')
+                        ->requiresConfirmation()
+                        ->action(function (Collection $records) {
+                            $approvedCount = 0;
+                            $emailSentCount = 0;
+
+                            $records->each(function (User $record) use (&$approvedCount, &$emailSentCount) {
+                                if ($record->status === User::STATUS_PENDING) {
+                                    $record->update([
+                                        'status' => User::STATUS_APPROVED,
+                                        'approved_by' => Auth::id(),
+                                        'approved_at' => now(),
+                                    ]);
+                                    $approvedCount++;
+
+                                    // Send email notification
+                                    if ($record->email) {
+                                        try {
+                                            \Illuminate\Support\Facades\Mail::to($record->email)
+                                                ->send(new \App\Mail\UserApprovedMail($record));
+                                            $emailSentCount++;
+                                        } catch (\Exception $e) {
+                                            \Illuminate\Support\Facades\Log::error("Failed to send user approval email: " . $e->getMessage());
+                                        }
+                                    }
+                                }
+                            });
+
+                            Notification::make()
+                                ->success()
+                                ->title('Akun Berhasil Disetujui')
+                                ->body("{$approvedCount} akun disetujui. {$emailSentCount} email notifikasi terkirim.")
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+
+                    BulkAction::make('reject')
+                        ->label('Tolak Terpilih')
+                        ->icon('heroicon-o-x-circle')
+                        ->color('danger')
+                        ->requiresConfirmation()
+                        ->action(function (Collection $records) {
+                            $rejectedCount = 0;
+                            $emailSentCount = 0;
+
+                            $records->each(function (User $record) use (&$rejectedCount, &$emailSentCount) {
+                                if ($record->status === User::STATUS_PENDING) {
+                                    $record->update([
+                                        'status' => User::STATUS_REJECTED,
+                                        'approved_by' => Auth::id(),
+                                        'approved_at' => now(),
+                                    ]);
+                                    $rejectedCount++;
+
+                                    // Send email notification
+                                    if ($record->email) {
+                                        try {
+                                            \Illuminate\Support\Facades\Mail::to($record->email)
+                                                ->send(new \App\Mail\UserRejectedMail($record));
+                                            $emailSentCount++;
+                                        } catch (\Exception $e) {
+                                            \Illuminate\Support\Facades\Log::error("Failed to send user rejection email: " . $e->getMessage());
+                                        }
+                                    }
+                                }
+                            });
+
+                            Notification::make()
+                                ->success()
+                                ->title('Akun Berhasil Ditolak')
+                                ->body("{$rejectedCount} akun ditolak. {$emailSentCount} email notifikasi terkirim.")
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
                     DeleteBulkAction::make(),
                     ForceDeleteBulkAction::make(),
                     RestoreBulkAction::make(),

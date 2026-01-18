@@ -174,23 +174,14 @@ class SavingTransactionForm
 
     /**
      * Generate reference number untuk transaksi
-     * Format: TRX[TANGGAL][BULAN][TAHUN][RANDOM]
-     * Contoh: TRX10102025ECFG
+     * Format: STRX-{YYYYMMDD}-{SEQUENCE}
+     * Unique per cooperative
      */
     public static function generateReferenceNumber(): string
     {
-        // Prefix TRX
-        $prefix = 'TRX';
+        $cooperativeId = \Filament\Facades\Filament::getTenant()?->id
+            ?? \Illuminate\Support\Facades\Auth::user()?->cooperative_id;
 
-        // Tanggal saat ini
-        $date = now();
-        $day = $date->format('d');      // 2 digit tanggal
-        $month = $date->format('m');    // 2 digit bulan
-        $year = $date->format('Y');     // 4 digit tahun
-
-        // Generate random string 4 karakter
-        $random = strtoupper(substr(str_shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 4));
-
-        return $prefix . $day . $month . $year . $random;
+        return \App\Helpers\NumberGeneratorMultiTenant::generateSavingTransactionReference($cooperativeId);
     }
 }

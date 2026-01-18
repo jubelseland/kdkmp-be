@@ -60,11 +60,12 @@ class JournalEntry extends Model
         $prefix = 'JRN';
         $date = now()->format('Ymd');
 
-        // Explicitly exclude soft deleted records
+        // Explicitly exclude soft deleted records and use lockForUpdate to prevent race conditions
         $lastNumber = static::where('cooperative_id', $cooperativeId)
             ->where('journal_number', 'like', "{$prefix}-{$date}-%")
             ->whereNull('deleted_at') // Exclude soft deleted records
             ->orderBy('journal_number', 'desc')
+            ->lockForUpdate() // Prevent race conditions
             ->value('journal_number');
 
         if ($lastNumber) {

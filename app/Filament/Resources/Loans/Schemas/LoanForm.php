@@ -247,11 +247,10 @@ class LoanForm
 
     private static function generateReferenceNumber(): string
     {
-        $prefix = 'LOAN';
-        $date = now()->format('Ymd');
-        $random = strtoupper(substr(str_shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 4));
+        $cooperativeId = \Filament\Facades\Filament::getTenant()?->id
+            ?? \Illuminate\Support\Facades\Auth::user()?->cooperative_id;
 
-        return $prefix . $date . $random;
+        return \App\Helpers\NumberGeneratorMultiTenant::generateLoanNumber($cooperativeId);
     }
 
     private static function calculateLoanAmounts(callable $set, callable $get): void

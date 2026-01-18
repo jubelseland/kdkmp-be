@@ -78,32 +78,18 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
         ]);
 
         $roleId = (int) $validated['role_id'];
-        $cooperativeId = (int) $validated['cooperative_id'];
         unset($validated['role_id']);
 
         $validated['password'] = Hash::make($validated['password']);
-        $validated['cooperative_id'] = $cooperativeId;
+        $validated['cooperative_id'] = (int) $validated['cooperative_id'];
         $validated['status'] = User::STATUS_PENDING;
 
-        // Create user
-        $user = User::create($validated);
-        event(new Registered($user));
+        event(new Registered(($user = User::create($validated))));
 
-        // Set team context BEFORE assigning role
-        setPermissionsTeamId($cooperativeId);
-
-        // Assign role with team context
+        $teamId = $validated['cooperative_id'] ?: 0;
+        setPermissionsTeamId($teamId);
         $user->roles()->syncWithPivotValues([$roleId], [
-            config('permission.column_names.team_foreign_key', 'team_id') => $cooperativeId,
-        ]);
-
-        // Log for debugging
-        \Illuminate\Support\Facades\Log::info('User registered', [
-            'user_id' => $user->id,
-            'email' => $user->email,
-            'cooperative_id' => $cooperativeId,
-            'role_id' => $roleId,
-            'roles_assigned' => $user->roles()->pluck('name')->toArray(),
+            config('permission.column_names.team_foreign_key', 'team_id') => $teamId,
         ]);
 
         Session::flash('status', 'Pengajuan registrasi berhasil dikirim. Tunggu persetujuan admin.');
@@ -215,7 +201,7 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
                     x-show="open"
                     x-transition
                     x-on:click.outside="open = false"
-                    class="absolute z-50 mt-1 w-full overflow-hidden rounded-2xl border border-red-100 bg-white shadow-2xl">
+                    class="absolute z-20 mt-1 w-full overflow-hidden rounded-2xl border border-red-100 bg-white shadow-2xl">
                     <div class="border-b border-red-50/80 bg-red-50/40 p-3">
                         <flux:input
                             wire:model.live.debounce.200ms="cooperativeSearch"
@@ -310,7 +296,7 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
                     x-show="open"
                     x-transition
                     x-on:click.outside="open = false"
-                    class="absolute z-50 bottom-full mb-1 w-full overflow-hidden rounded-2xl border border-red-100 bg-white shadow-2xl">
+                    class="absolute z-20 mt-1 w-full overflow-hidden rounded-2xl border border-red-100 bg-white shadow-2xl">
                     <div class="border-b border-red-50/80 bg-red-50/40 p-3">
                         <flux:input
                             wire:model.live.debounce.200ms="roleSearch"

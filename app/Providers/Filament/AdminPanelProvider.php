@@ -3,7 +3,6 @@
 namespace App\Providers\Filament;
 
 use AchyutN\FilamentLogViewer\FilamentLogViewer;
-use App\Http\Middleware\SetPermissionsTeamId;
 use Filament\Actions\Action;
 use Filament\Http\Middleware\Authenticate;
 use Jeffgreco13\FilamentBreezy\Pages\MyProfilePage;
@@ -111,7 +110,6 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->authMiddleware([
                 Authenticate::class,
-                SetPermissionsTeamId::class,
             ])
             ->databaseNotifications()
             ->databaseTransactions()

@@ -6,8 +6,9 @@
 </head>
 
 <body class="min-h-screen bg-neutral-50 antialiased">
-    <div class="relative grid h-dvh flex-col items-center justify-center px-8 sm:px-0 lg:max-w-none lg:grid-cols-2 lg:px-0">
-        <div class="bg-muted relative hidden h-full flex-col p-10 text-white lg:flex overflow-hidden">
+    <div class="relative flex h-screen w-full overflow-hidden">
+        <!-- Left Side (Fixed) -->
+        <div class="bg-muted relative hidden w-1/2 h-full flex-col p-10 text-white lg:flex overflow-hidden shrink-0">
             <!-- Red Gradient Background -->
             <div class="absolute inset-0 bg-gradient-to-br from-red-600 to-red-700"></div>
 
@@ -48,9 +49,13 @@
                     class="w-68 h-auto drop-shadow-2xl animate-bounce-slow">
             </div>
         </div>
-        <div class="w-full lg:p-8">
-            <div class="mx-auto flex w-full flex-col justify-center space-y-6 sm:w-[350px]">
-                {{ $slot }}
+
+        <!-- Right Side (Scrollable) -->
+        <div class="w-full lg:w-1/2 h-full overflow-y-auto bg-neutral-50">
+            <div class="flex min-h-full items-center justify-center p-8 lg:p-12">
+                <div class="mx-auto flex w-full flex-col justify-center space-y-6 sm:w-[450px]">
+                    {{ $slot }}
+                </div>
             </div>
         </div>
     </div>

@@ -7,15 +7,15 @@
 
 <body class="min-h-screen bg-neutral-50 antialiased">
     <div class="relative grid h-dvh flex-col items-center justify-center px-8 sm:px-0 lg:max-w-none lg:grid-cols-2 lg:px-0">
-        <div class="bg-muted relative hidden h-full flex-col p-10 text-white lg:flex">
+        <div class="bg-muted relative hidden h-full flex-col p-10 text-white lg:flex overflow-hidden">
             <!-- Red Gradient Background -->
-            <div class="absolute inset-0 bg-gradient-to-br from-red-600 to-red-700 overflow-hidden">
-                <!-- Decorative Elements -->
-                <div class="absolute inset-0">
-                    <div class="absolute top-0 right-0 w-96 h-96 bg-white opacity-30 rounded-full blur-3xl transform translate-x-1/2 -translate-y-1/2"></div>
-                    <div class="absolute bottom-0 left-0 w-96 h-96 bg-white opacity-30 rounded-full blur-3xl transform -translate-x-1/2 translate-y-1/2"></div>
-                    <div class="absolute bottom-0 right-0 w-96 h-96 bg-white opacity-20 rounded-full translate-x-1/3 translate-y-1/3"></div>
-                </div>
+            <div class="absolute inset-0 bg-gradient-to-br from-red-600 to-red-700"></div>
+
+            <!-- Decorative Elements -->
+            <div class="absolute inset-0">
+                <div class="absolute top-0 right-0 w-96 h-96 bg-white opacity-30 rounded-full blur-3xl transform translate-x-1/2 -translate-y-1/2"></div>
+                <div class="absolute bottom-0 left-0 w-96 h-96 bg-white opacity-30 rounded-full blur-3xl transform -translate-x-1/2 translate-y-1/2"></div>
+                <div class="absolute bottom-0 right-0 w-96 h-96 bg-white opacity-20 rounded-full translate-x-1/3 translate-y-1/3"></div>
             </div>
 
             <!-- Home Icon + Text (back to landing) -->

@@ -18,4 +18,14 @@ class CreateLoan extends CreateRecord
     {
         return 'Pengajuan Pinjaman';
     }
+
+    protected function mutateFormDataBeforeCreate(array $data): array
+    {
+        // Generate loan number di backend untuk menghindari duplikasi
+        // Format: LOAN{YYYYMMDD}{RANDOM4}
+        $cooperativeId = \Filament\Facades\Filament::getTenant()->id;
+        $data['loan_number'] = \App\Helpers\NumberGeneratorMultiTenant::generateLoanNumber($cooperativeId);
+
+        return $data;
+    }
 }

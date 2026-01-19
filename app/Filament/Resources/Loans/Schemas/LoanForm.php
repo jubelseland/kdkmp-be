@@ -33,12 +33,6 @@ class LoanForm
                         ->completedIcon('heroicon-o-check-circle')
                         ->description('Pilih anggota dan jenis pinjaman')
                         ->schema([
-                            TextInput::make('loan_number')
-                                ->label('ID Pinjaman')
-                                ->disabled()
-                                ->dehydrated()
-                                ->default(fn() => self::generateReferenceNumber()),
-
                             Select::make('member_id')
                                 ->label('Anggota')
                                 ->options(
@@ -251,8 +245,9 @@ class LoanForm
                                 ->label('Total Pinjaman')
                                 ->prefix('Rp')
                                 ->disabled()
-                                ->dehydrated(false)
+                                ->dehydrated()
                                 ->formatStateUsing(fn($state) => $state ? number_format($state, 0, ',', '.') : '')
+                                ->dehydrateStateUsing(fn($state) => (float) str_replace(['.', ','], '', $state)) // Bersihkan format
                                 ->afterStateHydrated(function ($component, $record) {
                                     if ($record && $record->amount && $record->interest_rate && $record->term_months) {
                                         $principal = $record->amount;

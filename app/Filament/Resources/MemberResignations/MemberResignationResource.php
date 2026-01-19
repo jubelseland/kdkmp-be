@@ -29,11 +29,11 @@ class MemberResignationResource extends Resource
 
     protected static ?string $navigationLabel = 'Data Pengunduran Diri';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Manajemen Koperasi';
+    protected static string | UnitEnum | null $navigationGroup = 'Manajemen Keanggotaan';
 
     protected static ?string $pluralModelLabel = 'Data Pengunduran Diri';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 2;
 
     public static function getNavigationBadge(): ?string
     {

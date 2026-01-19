@@ -27,9 +27,9 @@ class ShuAllocationSettingResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Pengaturan Alokasi SHU';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Sisa Hasil Usaha';
+    protected static string | UnitEnum | null $navigationGroup = 'Master Data';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 6;
 
     public static function form(Schema $schema): Schema
     {

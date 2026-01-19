@@ -76,22 +76,23 @@ class NumberGeneratorMultiTenant
    */
   public static function generateLoanNumber(int $cooperativeId): string
   {
-    $date = date('Ymd');
-    $prefix = "LOAN-{$date}-";
+    $prefix = 'LOAN' . date('Ymd');
 
-    $lastLoan = Loan::where('cooperative_id', $cooperativeId)
-      ->where('loan_number', 'LIKE', $prefix . '%')
-      ->orderBy('loan_number', 'desc')
-      ->lockForUpdate()
-      ->first();
+    // Attempt to generate a unique random number
+    for ($i = 0; $i < 20; $i++) {
+      $random = strtoupper(\Illuminate\Support\Str::random(4));
+      $number = $prefix . $random;
 
-    if ($lastLoan && preg_match('/-(\d+)$/', $lastLoan->loan_number, $matches)) {
-      $sequence = intval($matches[1]) + 1;
-    } else {
-      $sequence = 1;
+      $exists = Loan::where('cooperative_id', $cooperativeId)
+        ->where('loan_number', $number)
+        ->exists();
+
+      if (!$exists) {
+        return $number;
+      }
     }
 
-    return $prefix . str_pad((string)$sequence, 4, '0', STR_PAD_LEFT);
+    throw new \Exception('Failed to generate unique loan number. Please retry.');
   }
 
   /**
@@ -101,22 +102,23 @@ class NumberGeneratorMultiTenant
    */
   public static function generateLoanPaymentReference(int $cooperativeId): string
   {
-    $date = date('Ymd');
-    $prefix = "LPAY-{$date}-";
+    $prefix = 'LPAY' . date('Ymd');
 
-    $lastPayment = LoanPayment::where('cooperative_id', $cooperativeId)
-      ->where('reference_number', 'LIKE', $prefix . '%')
-      ->orderBy('reference_number', 'desc')
-      ->lockForUpdate()
-      ->first();
+    // Attempt to generate a unique random number
+    for ($i = 0; $i < 20; $i++) {
+      $random = strtoupper(\Illuminate\Support\Str::random(4));
+      $number = $prefix . $random;
 
-    if ($lastPayment && preg_match('/-(\d+)$/', $lastPayment->reference_number, $matches)) {
-      $sequence = intval($matches[1]) + 1;
-    } else {
-      $sequence = 1;
+      $exists = LoanPayment::where('cooperative_id', $cooperativeId)
+        ->where('reference_number', $number)
+        ->exists();
+
+      if (!$exists) {
+        return $number;
+      }
     }
 
-    return $prefix . str_pad((string)$sequence, 4, '0', STR_PAD_LEFT);
+    throw new \Exception('Failed to generate unique loan payment reference. Please retry.');
   }
 
   /**

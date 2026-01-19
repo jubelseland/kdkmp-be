@@ -128,22 +128,22 @@ class NumberGeneratorMultiTenant
    */
   public static function generateOrderNumber(int $cooperativeId): string
   {
-    $date = date('Ymd');
-    $prefix = "ORD-{$date}-";
+    $prefix = 'ORD' . date('Ymd');
 
-    $lastOrder = Order::where('cooperative_id', $cooperativeId)
-      ->where('order_number', 'LIKE', $prefix . '%')
-      ->orderBy('order_number', 'desc')
-      ->lockForUpdate()
-      ->first();
+    for ($i = 0; $i < 20; $i++) {
+      $random = strtoupper(\Illuminate\Support\Str::random(4));
+      $number = $prefix . $random;
 
-    if ($lastOrder && preg_match('/-(\d+)$/', $lastOrder->order_number, $matches)) {
-      $sequence = intval($matches[1]) + 1;
-    } else {
-      $sequence = 1;
+      $exists = Order::where('cooperative_id', $cooperativeId)
+        ->where('order_number', $number)
+        ->exists();
+
+      if (!$exists) {
+        return $number;
+      }
     }
 
-    return $prefix . str_pad((string)$sequence, 4, '0', STR_PAD_LEFT);
+    throw new \Exception('Failed to generate unique order number.');
   }
 
   /**

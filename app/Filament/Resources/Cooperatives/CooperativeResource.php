@@ -33,7 +33,7 @@ class CooperativeResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Data Koperasi';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Manajemen Koperasi';
+    protected static string | UnitEnum | null $navigationGroup = 'Master Data';
 
     public static function form(Schema $schema): Schema
     {

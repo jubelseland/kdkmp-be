@@ -26,22 +26,22 @@ class NumberGeneratorMultiTenant
    */
   public static function generateSavingTransactionReference(int $cooperativeId): string
   {
-    $date = date('Ymd');
-    $prefix = "STRX-{$date}-";
+    $prefix = 'STRX' . date('Ymd');
 
-    $lastTransaction = SavingTransaction::where('cooperative_id', $cooperativeId)
-      ->where('reference_number', 'LIKE', $prefix . '%')
-      ->orderBy('reference_number', 'desc')
-      ->lockForUpdate()
-      ->first();
+    for ($i = 0; $i < 20; $i++) {
+      $random = strtoupper(\Illuminate\Support\Str::random(4));
+      $number = $prefix . $random;
 
-    if ($lastTransaction && preg_match('/-(\d+)$/', $lastTransaction->reference_number, $matches)) {
-      $sequence = intval($matches[1]) + 1;
-    } else {
-      $sequence = 1;
+      $exists = SavingTransaction::where('cooperative_id', $cooperativeId)
+        ->where('reference_number', $number)
+        ->exists();
+
+      if (!$exists) {
+        return $number;
+      }
     }
 
-    return $prefix . str_pad((string)$sequence, 4, '0', STR_PAD_LEFT);
+    throw new \Exception('Failed to generate unique saving transaction reference.');
   }
 
   /**
@@ -51,22 +51,22 @@ class NumberGeneratorMultiTenant
    */
   public static function generateWithdrawalBankReference(int $cooperativeId): string
   {
-    $date = date('Ymd');
-    $prefix = "WD-{$date}-";
+    $prefix = 'WD' . date('Ymd');
 
-    $lastWithdrawal = SavingWithdrawal::where('cooperative_id', $cooperativeId)
-      ->where('bank_reference_number', 'LIKE', $prefix . '%')
-      ->orderBy('bank_reference_number', 'desc')
-      ->lockForUpdate()
-      ->first();
+    for ($i = 0; $i < 20; $i++) {
+      $random = strtoupper(\Illuminate\Support\Str::random(4));
+      $number = $prefix . $random;
 
-    if ($lastWithdrawal && preg_match('/-(\d+)$/', $lastWithdrawal->bank_reference_number, $matches)) {
-      $sequence = intval($matches[1]) + 1;
-    } else {
-      $sequence = 1;
+      $exists = SavingWithdrawal::where('cooperative_id', $cooperativeId)
+        ->where('bank_reference_number', $number)
+        ->exists();
+
+      if (!$exists) {
+        return $number;
+      }
     }
 
-    return $prefix . str_pad((string)$sequence, 4, '0', STR_PAD_LEFT);
+    throw new \Exception('Failed to generate unique withdrawal reference.');
   }
 
   /**
@@ -186,27 +186,22 @@ class NumberGeneratorMultiTenant
    */
   public static function generateResignationNumber(int $cooperativeId): string
   {
-    $datePart = now()->format('Ymd');
-    $prefix = 'RES-' . $datePart . '-';
+    $prefix = 'RES' . date('Ymd');
 
-    return \Illuminate\Support\Facades\DB::transaction(function () use ($prefix, $cooperativeId) {
-      $lastResignation = \Illuminate\Support\Facades\DB::selectOne(
-        "SELECT resignation_number FROM member_resignations 
-         WHERE cooperative_id = ? AND resignation_number LIKE ? 
-         ORDER BY resignation_number DESC 
-         LIMIT 1 
-         FOR UPDATE",
-        [$cooperativeId, $prefix . '%']
-      );
+    for ($i = 0; $i < 20; $i++) {
+      $random = strtoupper(\Illuminate\Support\Str::random(4));
+      $number = $prefix . $random;
 
-      if ($lastResignation && preg_match('/-(\d+)$/', $lastResignation->resignation_number, $matches)) {
-        $sequence = intval($matches[1]) + 1;
-      } else {
-        $sequence = 1;
+      $exists = MemberResignation::where('cooperative_id', $cooperativeId)
+        ->where('resignation_number', $number)
+        ->exists();
+
+      if (!$exists) {
+        return $number;
       }
+    }
 
-      return $prefix . str_pad($sequence, 4, '0', STR_PAD_LEFT);
-    });
+    throw new \Exception('Failed to generate unique resignation number.');
   }
 
   /**
@@ -216,22 +211,22 @@ class NumberGeneratorMultiTenant
    */
   public static function generateCourierWithdrawalNumber(int $cooperativeId): string
   {
-    $date = date('Ymd');
-    $prefix = "CWD-{$date}-";
+    $prefix = 'CWD' . date('Ymd');
 
-    $lastWithdrawal = CourierWithdrawal::where('cooperative_id', $cooperativeId)
-      ->where('withdrawal_number', 'LIKE', $prefix . '%')
-      ->orderBy('withdrawal_number', 'desc')
-      ->lockForUpdate()
-      ->first();
+    for ($i = 0; $i < 20; $i++) {
+      $random = strtoupper(\Illuminate\Support\Str::random(4));
+      $number = $prefix . $random;
 
-    if ($lastWithdrawal && preg_match('/-(\d+)$/', $lastWithdrawal->withdrawal_number, $matches)) {
-      $sequence = intval($matches[1]) + 1;
-    } else {
-      $sequence = 1;
+      $exists = CourierWithdrawal::where('cooperative_id', $cooperativeId)
+        ->where('withdrawal_number', $number)
+        ->exists();
+
+      if (!$exists) {
+        return $number;
+      }
     }
 
-    return $prefix . str_pad((string)$sequence, 4, '0', STR_PAD_LEFT);
+    throw new \Exception('Failed to generate unique courier withdrawal number.');
   }
 
   /**
@@ -241,21 +236,21 @@ class NumberGeneratorMultiTenant
    */
   public static function generateProgramTransactionReference(int $cooperativeId): string
   {
-    $date = date('Ymd');
-    $prefix = "PTRX-{$date}-";
+    $prefix = 'PTRX' . date('Ymd');
 
-    $lastTransaction = ProgramTransaction::where('cooperative_id', $cooperativeId)
-      ->where('reference_number', 'LIKE', $prefix . '%')
-      ->orderBy('reference_number', 'desc')
-      ->lockForUpdate()
-      ->first();
+    for ($i = 0; $i < 20; $i++) {
+      $random = strtoupper(\Illuminate\Support\Str::random(4));
+      $number = $prefix . $random;
 
-    if ($lastTransaction && preg_match('/-(\d+)$/', $lastTransaction->reference_number, $matches)) {
-      $sequence = intval($matches[1]) + 1;
-    } else {
-      $sequence = 1;
+      $exists = ProgramTransaction::where('cooperative_id', $cooperativeId)
+        ->where('reference_number', $number)
+        ->exists();
+
+      if (!$exists) {
+        return $number;
+      }
     }
 
-    return $prefix . str_pad((string)$sequence, 4, '0', STR_PAD_LEFT);
+    throw new \Exception('Failed to generate unique program transaction reference.');
   }
 }

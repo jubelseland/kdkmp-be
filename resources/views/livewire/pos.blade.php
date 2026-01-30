@@ -217,13 +217,81 @@
                                 <label class="block text-sm font-medium text-gray-700 dark:text-white mb-2">
                                     Anggota/Member (opsional)
                                 </label>
-                                <select wire:model.live="member_id"
-                                    class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
-                                    <option value="">Customer Umum</option>
-                                    @foreach ($members as $m)
-                                    <option value="{{ $m->id }}">{{ $m->full_name }}</option>
-                                    @endforeach
-                                </select>
+                                <div x-data="{
+                                    search: '',
+                                    selectedMemberId: @entangle('member_id').live,
+                                    members: {{ json_encode($members->map(fn($m) => ['id' => $m->id, 'label' => $m->full_name . ' - ' . $m->member_number, 'name' => $m->full_name, 'number' => $m->member_number])) }},
+                                    filteredMembers: [],
+                                    showDropdown: false,
+                                    init() {
+                                        this.filteredMembers = this.members;
+                                        if (this.selectedMemberId) {
+                                            const selected = this.members.find(m => m.id == this.selectedMemberId);
+                                            if (selected) this.search = selected.label;
+                                        }
+                                    },
+                                    filterMembers() {
+                                        if (this.search === '') {
+                                            this.filteredMembers = this.members;
+                                        } else {
+                                            this.filteredMembers = this.members.filter(m => 
+                                                m.label.toLowerCase().includes(this.search.toLowerCase())
+                                            );
+                                        }
+                                        this.showDropdown = true;
+                                    },
+                                    selectMember(member) {
+                                        this.selectedMemberId = member.id;
+                                        this.search = member.label;
+                                        this.showDropdown = false;
+                                    },
+                                    clearSelection() {
+                                        this.selectedMemberId = null;
+                                        this.search = '';
+                                        this.filteredMembers = this.members;
+                                        this.showDropdown = false;
+                                    }
+                                }" class="relative">
+                                    <div class="relative">
+                                        <input
+                                            type="text"
+                                            x-model="search"
+                                            @input="filterMembers()"
+                                            @focus="showDropdown = true; filterMembers()"
+                                            @click.away="showDropdown = false"
+                                            placeholder="Cari nama atau nomor anggota..."
+                                            class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                                        <button
+                                            type="button"
+                                            x-show="selectedMemberId"
+                                            @click="clearSelection()"
+                                            class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                                            </svg>
+                                        </button>
+                                    </div>
+
+                                    <!-- Dropdown List -->
+                                    <div
+                                        x-show="showDropdown && filteredMembers.length > 0"
+                                        x-transition
+                                        class="absolute z-50 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl shadow-lg max-h-60 overflow-y-auto">
+                                        <div
+                                            class="px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer transition-colors"
+                                            @click="clearSelection()">
+                                            <span class="text-gray-700 dark:text-gray-300">Customer Umum</span>
+                                        </div>
+                                        <template x-for="member in filteredMembers" :key="member.id">
+                                            <div
+                                                class="px-4 py-2 hover:bg-blue-50 dark:hover:bg-gray-600 cursor-pointer transition-colors"
+                                                @click="selectMember(member)"
+                                                :class="{ 'bg-blue-100 dark:bg-gray-600': selectedMemberId == member.id }">
+                                                <span class="text-gray-700 dark:text-gray-300" x-text="member.label"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
                                 @error('member_id')
                                 <span class="text-red-500 text-sm mt-1">{{ $message }}</span>
                                 @enderror

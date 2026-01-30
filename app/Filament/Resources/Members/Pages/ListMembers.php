@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Members\Pages;
 
 use App\Exports\MemberExport;
+use App\Imports\MemberImport;
 use App\Filament\Resources\Members\MemberResource;
 use App\Filament\Resources\Members\Widgets\StatsMember;
 use App\Models\Member;
@@ -10,13 +11,18 @@ use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\ViewBuilder;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\HtmlString;
 use Maatwebsite\Excel\Facades\Excel;
 
 class ListMembers extends ListRecords
@@ -26,6 +32,108 @@ class ListMembers extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('import_excel')
+                ->label('Import Excel')
+                ->icon('heroicon-o-document-arrow-down')
+                ->form([
+                    \Filament\Forms\Components\Placeholder::make('download_hint')
+                        ->label('Unduh Template')
+                        ->content(new HtmlString('
+                            <a href="#" 
+                               wire:click.prevent="downloadTemplate"
+                               class="text-danger-600 hover:text-danger-700 font-medium underline inline-flex items-center gap-1 cursor-pointer">
+                                <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                                </svg>
+                                Unduh template Excel
+                            </a>
+                        ')),
+
+                    FileUpload::make('file')
+                        ->label('File Excel')
+                        ->acceptedFileTypes([
+                            'application/vnd.ms-excel',
+                            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                        ])
+                        ->maxSize(5120) // 5MB
+                        ->required()
+                        ->helperText('Format: .xls, .xlsx | Maksimal: 5MB')
+                        ->disk('local')
+                        ->directory('temp-imports')
+                        ->visibility('private'),
+                ])
+                ->modalHeading('Import Data Anggota')
+                ->modalSubmitActionLabel('Import')
+                ->modalWidth('md')
+                ->action(function (array $data) {
+                    try {
+                        $filePath = Storage::disk('local')->path($data['file']);
+
+                        // Create importer instance
+                        $importer = new MemberImport();
+
+                        // Import the file
+                        Excel::import($importer, $filePath);
+
+                        // Clean up temporary file
+                        Storage::disk('local')->delete($data['file']);
+
+                        $successCount = $importer->getSuccessCount();
+                        $failureCount = $importer->getFailureCount();
+                        $errors = $importer->getErrors();
+
+                        // Show notification based on results
+                        if ($failureCount > 0) {
+                            // Build error message
+                            $errorMessage = "Berhasil import {$successCount} data, {$failureCount} data gagal.";
+
+                            if (count($errors) > 0) {
+                                $errorMessage .= "\n\nDetail error:";
+                                foreach (array_slice($errors, 0, 5) as $error) {
+                                    $errorMessage .= "\n- Baris {$error['row']}: " . implode(', ', $error['errors']);
+                                }
+
+                                if (count($errors) > 5) {
+                                    $errorMessage .= "\n... dan " . (count($errors) - 5) . " error lainnya.";
+                                }
+                            }
+
+                            Notification::make()
+                                ->title('Import Selesai dengan Error')
+                                ->body($errorMessage)
+                                ->warning()
+                                ->duration(10000)
+                                ->send();
+                        } else {
+                            Notification::make()
+                                ->title('Import Berhasil!')
+                                ->body("Berhasil import {$successCount} data anggota. Semua anggota berstatus 'Pending' dan menunggu persetujuan.")
+                                ->success()
+                                ->duration(5000)
+                                ->send();
+                        }
+
+                        // Refresh the table
+                        $this->dispatch('$refresh');
+                    } catch (\Exception $e) {
+                        // Clean up temporary file on error
+                        if (isset($data['file'])) {
+                            Storage::disk('local')->delete($data['file']);
+                        }
+
+                        Notification::make()
+                            ->title('Import Gagal')
+                            ->body('Terjadi kesalahan: ' . $e->getMessage())
+                            ->danger()
+                            ->duration(10000)
+                            ->send();
+                    }
+                })
+                ->after(function () {
+                    // Refresh stats widget
+                    $this->dispatch('$refresh');
+                }),
+
             Action::make('export_excel')
                 ->label('Export Excel')
                 ->icon('heroicon-o-document-arrow-up')
@@ -205,5 +313,16 @@ class ListMembers extends ListRecords
                 'end' => Carbon::now()->endOfMonth()->format('Y-m-d'),
             ],
         };
+    }
+
+    /**
+     * Download template Excel for import
+     */
+    public function downloadTemplate()
+    {
+        return Excel::download(
+            new \App\Exports\MemberTemplateExport(),
+            'Template_Import_Anggota.xlsx'
+        );
     }
 }

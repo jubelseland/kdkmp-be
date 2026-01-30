@@ -28,9 +28,11 @@ class UsersTable
             ->columns([
                 TextColumn::make('cooperative.name')
                     ->label('Koperasi')
+                    ->sortable()
                     ->searchable(),
                 TextColumn::make('name')
                     ->label('Nama')
+                    ->sortable()
                     ->searchable(),
                 TextColumn::make('email')
                     ->label('Email')
@@ -38,8 +40,7 @@ class UsersTable
                 TextColumn::make('roles.name')
                     ->label('Peran')
                     ->placeholder('Belum ada peran')
-                    ->badge()
-                    ->sortable(),
+                    ->badge(),
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()

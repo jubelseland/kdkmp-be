@@ -900,6 +900,62 @@ class AuthController extends Controller
     }
 
     /**
+     * Verify OTP token only (for frontend validation step)
+     * POST /api/auth/verify-otp
+     */
+    public function verifyOtp(\App\Http\Requests\Auth\VerifyOtpRequest $request): JsonResponse
+    {
+        try {
+            // Get password reset record
+            $resetRecord = DB::table('password_reset_tokens')
+                ->where('email', $request->email)
+                ->first();
+
+            if (!$resetRecord) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Token tidak valid'
+                ], 422);
+            }
+
+            // Check if token is expired (60 minutes)
+            $createdAt = \Carbon\Carbon::parse($resetRecord->created_at);
+            if ($createdAt->addMinutes(60)->isPast()) {
+                // Delete expired token
+                DB::table('password_reset_tokens')
+                    ->where('email', $request->email)
+                    ->delete();
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Token sudah kadaluarsa. Silakan request token baru.'
+                ], 422);
+            }
+
+            // Verify OTP token
+            if (!Hash::check($request->token, $resetRecord->token)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Kode OTP tidak valid'
+                ], 422);
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Kode OTP valid'
+            ], 200);
+        } catch (\Exception $e) {
+            Log::error('Verify OTP error: ' . $e->getMessage());
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Terjadi kesalahan sistem',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
      * Reset password using OTP token
      * POST /api/auth/reset-password
      */

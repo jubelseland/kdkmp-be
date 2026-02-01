@@ -17,13 +17,17 @@ User (Flutter App)
     ↓
 Backend: Generate OTP → Kirim ke Email
     ↓
-2. User: Cek Email → Dapat OTP 6 digit
+2. User: Cek Email → Input OTP di App
     ↓
-3. Input OTP + Password Baru → POST /reset-password
+3. Cek OTP → POST /verify-otp
     ↓
-Backend: Validasi OTP → Update Password
+Backend: Return Valid/Invalid
     ↓
-4. Success → User login dengan password baru
+4. Input Password Baru → POST /reset-password
+    ↓
+Backend: Validasi OTP lagi → Update Password
+    ↓
+5. Success → User login dengan password baru
 ```
 
 ---
@@ -87,8 +91,48 @@ Accept: application/json
 
 ---
 
-### 2. Reset Password (Verify OTP & Update Password)
-Memverifikasi kode OTP dan mengupdate password user.
+### 2. Verify OTP (Cek Validitas Token)
+Memverifikasi apakah kode OTP valid dan belum expired. Digunakan di Halaman Input OTP sebelum lanjut ke Input Password.
+
+**Endpoint:**
+```
+POST /api/auth/verify-otp
+```
+
+**Headers:**
+```
+Content-Type: application/json
+Accept: application/json
+```
+
+**Request Body:**
+```json
+{
+  "email": "user@example.com",
+  "token": "123456"
+}
+```
+
+**Response Success (200):**
+```json
+{
+  "success": true,
+  "message": "Kode OTP valid"
+}
+```
+
+**Response Error - Invalid/Expired (422):**
+```json
+{
+  "success": false,
+  "message": "Kode OTP tidak valid" 
+}
+```
+
+---
+
+### 3. Reset Password (Update Password)
+Memverifikasi kode OTP (sekali lagi) dan mengupdate password user.
 
 **Endpoint:**
 ```

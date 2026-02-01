@@ -55,6 +55,7 @@ Route::controller(AuthController::class)->prefix('auth')->group(function () {
         Route::post('/login', 'login');
         Route::post('/register', 'register');
         Route::post('/forgot-password', 'forgotPassword');
+        Route::post('/verify-otp', 'verifyOtp');
         Route::post('/reset-password', 'resetPassword');
     });
 

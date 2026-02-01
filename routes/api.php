@@ -54,6 +54,8 @@ Route::controller(AuthController::class)->prefix('auth')->group(function () {
     Route::middleware('throttle:auth')->group(function () {
         Route::post('/login', 'login');
         Route::post('/register', 'register');
+        Route::post('/forgot-password', 'forgotPassword');
+        Route::post('/reset-password', 'resetPassword');
     });
 
     // Location data for registration form

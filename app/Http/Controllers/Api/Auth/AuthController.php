@@ -836,4 +836,153 @@ class AuthController extends Controller
             ]
         ]);
     }
+
+    /**
+     * Send password reset link to email
+     * POST /api/auth/forgot-password
+     */
+    public function forgotPassword(\App\Http\Requests\Auth\ForgotPasswordRequest $request): JsonResponse
+    {
+        try {
+            $user = User::where('email', $request->email)->first();
+
+            if (!$user) {
+                // Return generic message for security (don't reveal if email exists)
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Jika email terdaftar, link reset password akan dikirim ke email Anda'
+                ], 200);
+            }
+
+            // Generate 6-digit OTP
+            $token = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+
+            // Store token in database (expires in 60 minutes)
+            DB::table('password_reset_tokens')->updateOrInsert(
+                ['email' => $request->email],
+                [
+                    'email' => $request->email,
+                    'token' => Hash::make($token),
+                    'created_at' => now()
+                ]
+            );
+
+            // Send email with OTP
+            try {
+                \Illuminate\Support\Facades\Mail::to($user->email)->send(
+                    new \App\Mail\PasswordResetMail($user, $token)
+                );
+            } catch (\Exception $e) {
+                Log::error('Failed to send password reset email: ' . $e->getMessage());
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Gagal mengirim email. Silakan coba lagi nanti.'
+                ], 500);
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Kode OTP telah dikirim ke email Anda. Kode berlaku selama 60 menit.',
+                'data' => [
+                    'email' => $request->email
+                ]
+            ], 200);
+        } catch (\Exception $e) {
+            Log::error('Forgot password error: ' . $e->getMessage());
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Terjadi kesalahan. Silakan coba lagi.',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Reset password using OTP token
+     * POST /api/auth/reset-password
+     */
+    public function resetPassword(\App\Http\Requests\Auth\ResetPasswordRequest $request): JsonResponse
+    {
+        try {
+            // Get password reset record
+            $resetRecord = DB::table('password_reset_tokens')
+                ->where('email', $request->email)
+                ->first();
+
+            if (!$resetRecord) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Token tidak valid atau sudah kadaluarsa'
+                ], 422);
+            }
+
+            // Check if token is expired (60 minutes)
+            $createdAt = \Carbon\Carbon::parse($resetRecord->created_at);
+            if ($createdAt->addMinutes(60)->isPast()) {
+                // Delete expired token
+                DB::table('password_reset_tokens')
+                    ->where('email', $request->email)
+                    ->delete();
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Token sudah kadaluarsa. Silakan request token baru.'
+                ], 422);
+            }
+
+            // Verify OTP token
+            if (!Hash::check($request->token, $resetRecord->token)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Kode OTP tidak valid'
+                ], 422);
+            }
+
+            // Update password
+            $user = User::where('email', $request->email)->first();
+
+            if (!$user) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'User tidak ditemukan'
+                ], 404);
+            }
+
+            DB::beginTransaction();
+
+            try {
+                // Update password
+                $user->password = Hash::make($request->password);
+                $user->save();
+
+                // Delete password reset token
+                DB::table('password_reset_tokens')
+                    ->where('email', $request->email)
+                    ->delete();
+
+                // Revoke all existing tokens for security
+                $user->tokens()->delete();
+
+                DB::commit();
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Password berhasil direset. Silakan login dengan password baru Anda.'
+                ], 200);
+            } catch (\Exception $e) {
+                DB::rollBack();
+                throw $e;
+            }
+        } catch (\Exception $e) {
+            Log::error('Reset password error: ' . $e->getMessage());
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal mereset password',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
 }

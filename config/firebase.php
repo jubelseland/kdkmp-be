@@ -9,7 +9,7 @@ return [
     'private_key' => str_replace(
         "\\n",
         "\n",
-        env('FIREBASE_PRIVATE_KEY')
+        env('FIREBASE_PRIVATE_KEY') ?? ''
     ),
 
 ];

@@ -232,6 +232,11 @@ class MemberForm
                                         FileUpload::make('profile_photo')
                                             ->label('Foto Profil')
                                             ->image()
+                                            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
+                                            ->rules([new \App\Rules\SecureImageUpload()])
+                                            ->validationMessages([
+                                                'mimetypes' => 'File harus berupa gambar yang valid (JPG, PNG, GIF, atau WEBP).',
+                                            ])
                                             ->directory('members/profile_photos')
                                             ->disk('public')
                                             ->visibility('public'),
@@ -286,7 +291,11 @@ class MemberForm
                                                     ->required(fn($get) => !empty($get('file_path'))),
                                                 FileUpload::make('file_path')
                                                     ->label('File Dokumen')
-                                                    ->acceptedFileTypes(['application/pdf', 'image/*'])
+                                                    ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png', 'image/gif', 'image/webp'])
+                                                    ->rules([new \App\Rules\SecureMixedUpload()])
+                                                    ->validationMessages([
+                                                        'mimetypes' => 'File harus berupa PDF atau gambar yang valid (JPG, PNG, GIF, WEBP).',
+                                                    ])
                                                     ->maxSize(2048)
                                                     ->helperText('Maksimal 2MB. Format yang diperbolehkan: PDF, JPG, PNG, JPEG.')
                                                     ->directory('members/documents')

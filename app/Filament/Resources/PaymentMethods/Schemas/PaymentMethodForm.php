@@ -103,6 +103,11 @@ class PaymentMethodForm
                                 FileUpload::make('qr_image')
                                     ->label('Gambar QRIS')
                                     ->image()
+                                    ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
+                                    ->rules([new \App\Rules\SecureImageUpload()])
+                                    ->validationMessages([
+                                        'mimetypes' => 'File harus berupa gambar yang valid (JPG, PNG, GIF, atau WEBP).',
+                                    ])
                                     ->directory('qris')
                                     ->disk('public')
                                     ->columnSpanFull(),
@@ -145,9 +150,15 @@ class PaymentMethodForm
                             ->visible(fn($get) => $get('type') === 'other')
                             ->columnSpanFull(),
 
+
                         FileUpload::make('icon')
                             ->label('Logo Metode Pembayaran')
                             ->image()
+                            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
+                            ->rules([new \App\Rules\SecureImageUpload()])
+                            ->validationMessages([
+                                'mimetypes' => 'File harus berupa gambar yang valid (JPG, PNG, GIF, atau WEBP).',
+                            ])
                             ->directory('payment_methods')
                             ->disk('public')
                             ->columnSpanFull(),

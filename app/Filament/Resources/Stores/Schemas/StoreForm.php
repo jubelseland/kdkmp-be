@@ -160,6 +160,11 @@ class StoreForm
                                         FileUpload::make('logo')
                                             ->label('Logo Toko')
                                             ->image()
+                                            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
+                                            ->rules([new \App\Rules\SecureImageUpload()])
+                                            ->validationMessages([
+                                                'mimetypes' => 'File harus berupa gambar yang valid (JPG, PNG, GIF, atau WEBP).',
+                                            ])
                                             ->imageEditor()
                                             ->imageEditorAspectRatios([
                                                 '16:9',

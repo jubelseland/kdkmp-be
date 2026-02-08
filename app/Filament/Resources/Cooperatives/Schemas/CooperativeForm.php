@@ -94,7 +94,7 @@ class CooperativeForm
                             ->required()
                             ->disabled(fn($get) => blank($get('district_id'))),
                         TextInput::make('nik')
-                            ->label('NIK')
+                            ->label('Nomor Induk Koperasi')
                             ->placeholder('3201234567890123')
                             ->maxLength(255)
                             ->unique(ignoreRecord: true),

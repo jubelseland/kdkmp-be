@@ -1,0 +1,60 @@
+# ================================================
+# SECURITY: Disable PHP Execution in Storage Directory
+# ================================================
+# This prevents uploaded files from being executed as PHP
+# Even if an attacker manages to upload a .php file
+
+# Disable PHP engine
+<IfModule mod_php7.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php8.c>
+    php_flag engine off
+</IfModule>
+
+# Force all PHP files to be treated as plain text
+AddType text/plain .php .php3 .php4 .php5 .php7 .php8 .phtml .pht .phps
+
+# Also force HTML files to be treated as plain text (prevent XSS)
+AddType text/plain .html .htm .shtml .shtm
+
+# Prevent directory listing
+Options -Indexes
+
+# Block access to hidden files (e.g., .htaccess, .env, .git)
+<FilesMatch "^\.">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+# Block access to backup files
+<FilesMatch "\.(bak|backup|old|tmp|temp|swp|~)$">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+# Block execution of script files
+<FilesMatch "\.(php|phtml|php3|php4|php5|phps|pl|py|jsp|asp|sh|cgi|exe|dll|bat|cmd|js|vbs|wsf)$">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+# Allow images and PDFs (whitelist)
+<FilesMatch "\.(jpg|jpeg|png|gif|webp|pdf|svg|ico)$">
+    Order allow,deny
+    Allow from all
+</FilesMatch>
+
+# Security headers for uploaded files
+<IfModule mod_headers.c>
+    # Prevent MIME type sniffing
+    Header set X-Content-Type-Options "nosniff"
+    
+    # Prevent files from being embedded in frames (clickjacking protection)
+    Header set X-Frame-Options "DENY"
+    
+    # Force download for certain file types instead of displaying
+    <FilesMatch "\.(pdf)$">
+        Header set Content-Disposition "attachment"
+    </FilesMatch>
+</IfModule>

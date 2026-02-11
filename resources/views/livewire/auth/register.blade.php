@@ -296,7 +296,7 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
                     x-show="open"
                     x-transition
                     x-on:click.outside="open = false"
-                    class="absolute z-20 mt-1 w-full overflow-hidden rounded-2xl border border-red-100 bg-white shadow-2xl">
+                    class="absolute z-20 bottom-full mb-1 w-full overflow-hidden rounded-2xl border border-red-100 bg-white shadow-2xl">
                     <div class="border-b border-red-50/80 bg-red-50/40 p-3">
                         <flux:input
                             wire:model.live.debounce.200ms="roleSearch"

@@ -16,6 +16,9 @@ use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Schema;
+use Filament\Facades\Filament;
+use Illuminate\Validation\Rules\Unique;
+
 
 class ProductForm
 {
@@ -81,14 +84,14 @@ class ProductForm
                                                 TextInput::make('sku')
                                                     ->label('SKU')
                                                     ->placeholder('Auto-generate jika kosong')
-                                                    ->unique()
+                                                    ->unique(ignoreRecord: true, modifyRuleUsing: fn(Unique $rule) => $rule->where('cooperative_id', Filament::getTenant()->id))
                                                     ->maxLength(100)
                                                     ->helperText('Kode unik produk. Otomatis di-generate jika tidak diisi.'),
 
                                                 TextInput::make('barcode')
                                                     ->label('Barcode')
                                                     ->placeholder('Auto-generate jika kosong')
-                                                    ->unique()
+                                                    ->unique(ignoreRecord: true, modifyRuleUsing: fn(Unique $rule) => $rule->where('cooperative_id', Filament::getTenant()->id))
                                                     ->maxLength(100)
                                                     ->helperText('Barcode 13 digit untuk scan di POS. Otomatis di-generate jika tidak diisi.'),
 
@@ -292,6 +295,11 @@ class ProductForm
                                         FileUpload::make('images')
                                             ->hiddenLabel()
                                             ->image()
+                                            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
+                                            ->rules([new \App\Rules\SecureImageUpload()])
+                                            ->validationMessages([
+                                                'mimetypes' => 'File harus berupa gambar yang valid (JPG, PNG, GIF, atau WEBP).',
+                                            ])
                                             ->imageEditor()
                                             ->imageEditorAspectRatios([
                                                 '16:9',

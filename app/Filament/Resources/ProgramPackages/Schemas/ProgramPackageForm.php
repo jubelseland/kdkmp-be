@@ -43,6 +43,7 @@ class ProgramPackageForm
                                     ->where('is_active', true)
                                     ->pluck('name', 'id');
                             })
+                            ->required()
                             ->searchable()
                             ->placeholder('Pilih mitra tabungan (opsional)')
                             ->helperText('Pilih mitra tabungan yang menyediakan paket ini'),

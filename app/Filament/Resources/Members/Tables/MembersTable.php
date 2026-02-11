@@ -147,9 +147,9 @@ class MembersTable
                 ])
             ])
             ->headerActions([
-                ImportAction::make()
-                    ->importer(MemberImporter::class)
-                    ->icon('heroicon-m-arrow-down-tray'),
+                // ImportAction::make()
+                //     ->importer(MemberImporter::class)
+                //     ->icon('heroicon-m-arrow-down-tray'),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

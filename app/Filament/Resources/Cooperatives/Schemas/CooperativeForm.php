@@ -94,7 +94,7 @@ class CooperativeForm
                             ->required()
                             ->disabled(fn($get) => blank($get('district_id'))),
                         TextInput::make('nik')
-                            ->label('NIK')
+                            ->label('Nomor Induk Koperasi')
                             ->placeholder('3201234567890123')
                             ->maxLength(255)
                             ->unique(ignoreRecord: true),
@@ -129,6 +129,11 @@ class CooperativeForm
                         FileUpload::make('logo')
                             ->label('Logo Koperasi')
                             ->image()
+                            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
+                            ->rules([new \App\Rules\SecureImageUpload()])
+                            ->validationMessages([
+                                'mimetypes' => 'File harus berupa gambar yang valid (JPG, PNG, GIF, atau WEBP).',
+                            ])
                             ->directory('cooperatives/logos')
                             ->disk('public')
                             ->imageEditor()
@@ -140,6 +145,10 @@ class CooperativeForm
                             ->directory('cooperatives/ad')
                             ->disk('public')
                             ->acceptedFileTypes(['application/pdf'])
+                            ->rules([new \App\Rules\SecurePdfUpload()])
+                            ->validationMessages([
+                                'mimetypes' => 'File harus berupa PDF yang valid.',
+                            ])
                             ->maxSize(5120)
                             ->helperText('Upload file Anggaran Dasar dalam format PDF (maksimal 5MB)')
                             ->downloadable()
@@ -150,6 +159,10 @@ class CooperativeForm
                             ->directory('cooperatives/art')
                             ->disk('public')
                             ->acceptedFileTypes(['application/pdf'])
+                            ->rules([new \App\Rules\SecurePdfUpload()])
+                            ->validationMessages([
+                                'mimetypes' => 'File harus berupa PDF yang valid.',
+                            ])
                             ->maxSize(5120)
                             ->helperText('Upload file Anggaran Rumah Tangga dalam format PDF (maksimal 5MB)')
                             ->downloadable()

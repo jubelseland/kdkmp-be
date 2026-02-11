@@ -242,28 +242,15 @@ class MemberForm
                                             ->visibility('public'),
                                     ])->columns(2),
 
-                                Section::make('Status Keanggotaan')
+                                Section::make('Tanggal Bergabung')
+                                    ->description('Tanggal resmi anggota bergabung dengan koperasi')
                                     ->schema([
-                                        Select::make('membership_status')
-                                            ->label('Status Keanggotaan')
-                                            ->options([
-                                                'pending' => 'Menunggu Persetujuan',
-                                                'active' => 'Aktif',
-                                                'inactive' => 'Tidak Aktif',
-                                                'suspended' => 'Ditangguhkan',
-                                                'resigned' => 'Keluar',
-                                            ])
-                                            ->searchable()
-                                            ->default('pending')
-                                            ->required(),
                                         DatePicker::make('join_date')
                                             ->label('Tanggal Bergabung')
                                             ->default(now())
+                                            ->maxDate(now())
                                             ->required(),
-                                        DatePicker::make('resign_date')
-                                            ->label('Tanggal Keluar')
-                                            ->maxDate(now()),
-                                    ])->columns(3),
+                                    ]),
                             ]),
 
                         // Tab 3: Dokumen

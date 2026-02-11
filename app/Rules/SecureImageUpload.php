@@ -44,7 +44,6 @@ class SecureImageUpload implements ValidationRule
         '/exec\(/i',
         '/shell_exec/i',
         '/passthru/i',
-        '/`.*`/i', // backtick execution
     ];
 
     /**

@@ -43,7 +43,6 @@ class SecureMixedUpload implements ValidationRule
         '/exec\(/i',
         '/shell_exec/i',
         '/passthru/i',
-        '/`.*`/i',
         // PDF-specific
         '/\/JavaScript/i',
         '/\/JS/i',
@@ -193,10 +192,32 @@ class SecureMixedUpload implements ValidationRule
 
     /**
      * Scan file content for dangerous patterns
+     * Only scans first 1MB to avoid performance issues
      */
     private function containsDangerousContent(UploadedFile $file): bool
     {
-        $content = file_get_contents($file->getRealPath());
+        $extension = strtolower($file->getClientOriginalExtension());
+
+        // Skip content scanning for binary image formats
+        // Magic bytes validation is sufficient for these
+        $binaryFormats = ['png', 'gif', 'webp'];
+        if (in_array($extension, $binaryFormats, true)) {
+            return false;
+        }
+
+        // Only scan JPG and PDF files
+        // Only scan first 1MB for performance
+        $maxScanSize = 1024 * 1024; // 1MB
+        $fileSize = $file->getSize();
+        $scanSize = min($fileSize, $maxScanSize);
+
+        $handle = fopen($file->getRealPath(), 'rb');
+        if (!$handle) {
+            return true; // If we can't read the file, consider it dangerous
+        }
+
+        $content = fread($handle, $scanSize);
+        fclose($handle);
 
         if ($content === false) {
             return true; // If we can't read the file, consider it dangerous

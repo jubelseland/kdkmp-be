@@ -8,7 +8,7 @@ RUN ln -sf /dev/stdout /var/log/nginx/access.log && \
 RUN apk add --no-cache php83-intl php83-mysql php83-pdo_mysql git nodejs npm
 COPY docker/nginx.conf /etc/nginx/nginx.conf
 COPY docker/fpm-pool.conf /etc/php83/php-fpm.d/www.conf
-COPY docker/php.ini /etc/php83/conf.d/custom.ini
+# COPY docker/php.ini /etc/php83/conf.d/custom.ini
 COPY docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 
 USER aptika

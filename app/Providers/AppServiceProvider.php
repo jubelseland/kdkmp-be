@@ -32,6 +32,7 @@ use App\Observers\ProductObserver;
 use App\Observers\SavingTransactionObserver;
 use App\Observers\SavingWithdrawalObserver;
 use App\Observers\ProgramTransactionObserver;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
@@ -94,6 +95,14 @@ class AppServiceProvider extends ServiceProvider
             // Override component setelah Breezy mendaftarkannya
             Livewire::component('update_password', UpdatePassword::class);
         });
+        
+        // Force HTTPS for production and development environments
+        if ($this->app->environment('production') || $this->app->environment('development')) {
+            URL::forceScheme('https');
+        }
+        // Force the root URL to the configured app.url
+        $url = $this->app['url'];
+        $url->forceRootUrl(config('app.url'));
     }
 
     /**

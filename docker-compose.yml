@@ -4,7 +4,7 @@ services:
   app:
     image: 10.25.255.133:5000/kdkmp-cms:${IMAGE_TAG}
     ports:
-      - target: 80 # Container port
+      - target: 8080 # Container port
         published: 8110 # Host port exposed on the nodes
         protocol: tcp
         mode: host

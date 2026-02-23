@@ -22,20 +22,8 @@ class SecurityHeaders
     $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
 
     // Content-Security-Policy (CSP)
-    // Protects against XSS attacks by controlling resource loading
-    $cspDirectives = [
-      "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com http://localhost:5173 http://127.0.0.1:5173 http://[::1]:5173",
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://fonts.bunny.net http://localhost:5173 http://127.0.0.1:5173 http://[::1]:5173",
-      "font-src 'self' https://fonts.gstatic.com https://fonts.bunny.net data:",
-      "img-src 'self' data: https: blob:",
-      "connect-src 'self' https://fcm.googleapis.com https://firebaseinstallations.googleapis.com http://localhost:5173 http://127.0.0.1:5173 http://[::1]:5173 ws://localhost:5173 ws://127.0.0.1:5173 ws://[::1]:5173",
-      "frame-src 'self'",
-      "object-src 'none'",
-      "base-uri 'self'",
-      "form-action 'self'",
-      "frame-ancestors 'self'",
-    ];
+    // Protects against XSS attacks by controlling resource loading (configurable via config/security.php and CSP_DIRECTIVES in .env)
+    $cspDirectives = [...config('security.csp_directives', [])];
 
     if (app()->environment('production')) {
       $cspDirectives[] = "upgrade-insecure-requests";

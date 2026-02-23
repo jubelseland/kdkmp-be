@@ -131,7 +131,7 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
 
             <button
                 type="button"
-                x-on:click="window.open('https://bit.ly/KdkmpKabTangerang', '_blank')"
+                x-on:click="window.open('https://s.id/KDKMP-App', '_blank')"
                 class="rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-4 text-left shadow-sm transition hover:border-red-200 hover:bg-white hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600">
                 <p class="text-sm font-semibold text-zinc-700">Anggota Koperasi</p>
                 <p class="mt-1 text-xs text-zinc-500">Daftar via aplikasi mobile resmi</p>
@@ -139,7 +139,7 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
 
             <button
                 type="button"
-                x-on:click="window.open('https://bit.ly/KdkmpKabTangerang', '_blank')"
+                x-on:click="window.open('https://s.id/KDKMP-Kurir', '_blank')"
                 class="rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-4 text-left shadow-sm transition hover:border-red-200 hover:bg-white hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600">
                 <p class="text-sm font-semibold text-zinc-700">Mitra Kurir</p>
                 <p class="mt-1 text-xs text-zinc-500">Hubungi admin koperasi untuk proses aktivasi.</p>

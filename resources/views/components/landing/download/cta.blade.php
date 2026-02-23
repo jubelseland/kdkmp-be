@@ -5,7 +5,7 @@
             Nikmati kemudahan transaksi dan layanan koperasi dalam satu genggaman.
         </h2>
         <div class="mt-10 flex items-center gap-x-6 lg:mt-0 lg:flex-shrink-0">
-            <a href="https://bit.ly/KdkmpKabTangerang"
+            <a href="https://s.id/KDKMP-App"
                 target="_blank"
                 class="rounded-md bg-red-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-red-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 transition-colors">
                 Download App

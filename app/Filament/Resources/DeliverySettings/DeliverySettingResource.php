@@ -31,9 +31,9 @@ class DeliverySettingResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Pengaturan Ongkir';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Marketplace';
+    protected static string | UnitEnum | null $navigationGroup = 'Master Data';
 
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 5;
 
     public static function form(Schema $schema): Schema
     {

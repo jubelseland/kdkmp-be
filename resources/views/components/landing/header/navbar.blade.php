@@ -69,7 +69,7 @@
       </button>
 
       @auth
-      <a href="/admin"
+      <a href="{{ route('dashboard') }}"
         class="text-base font-semibold leading-6 transition-colors"
         :class="scrolled ? 'text-red-600 dark:text-gray-100 hover:text-red-600 dark:hover:text-red-400' : 'text-red-600 dark:text-gray-100 hover:text-red-700 dark:hover:text-red-300'">
         Dashboard <span aria-hidden="true">&rarr;</span>

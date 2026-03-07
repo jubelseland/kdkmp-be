@@ -3,10 +3,12 @@
 namespace App\Filament\Resources\JournalEntries\Pages;
 
 use App\Filament\Resources\JournalEntries\JournalEntryResource;
+use App\Services\SimpleTransactionMapper;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class CreateJournalEntry extends CreateRecord
 {
@@ -30,6 +32,73 @@ class CreateJournalEntry extends CreateRecord
     protected ?array $journalDetails = null;
 
     protected function mutateFormDataBeforeCreate(array $data): array
+    {
+        // Check if this is simple mode
+        $entryMode = $data['entry_mode'] ?? 'advanced';
+
+        if ($entryMode === 'simple') {
+            return $this->handleSimpleMode($data);
+        }
+
+        // Advanced mode logic (existing)
+        return $this->handleAdvancedMode($data);
+    }
+
+    /**
+     * Handle simple transaction mode
+     */
+    protected function handleSimpleMode(array $data): array
+    {
+        Log::info("CreateJournalEntry: Processing simple mode transaction", $data);
+
+        try {
+            // Convert simple transaction to journal entry
+            $journalData = SimpleTransactionMapper::convertToJournalEntry($data);
+
+            // Merge with original data
+            $data = array_merge($data, $journalData);
+
+            // Store details for later use
+            $this->journalDetails = $journalData['details'];
+
+            // Set status draft
+            $data['status'] = 'draft';
+
+            // Remove simple mode specific fields
+            unset($data['entry_mode']);
+            unset($data['transaction_type']);
+            unset($data['simple_amount']);
+            unset($data['payment_method']);
+            unset($data['simple_category']);
+            unset($data['details']);
+
+            Log::info("CreateJournalEntry: Simple mode data converted successfully", [
+                'journal_date' => $data['journal_date'],
+                'description' => $data['description'],
+                'details_count' => count($this->journalDetails),
+            ]);
+
+            return $data;
+        } catch (\Exception $e) {
+            Log::error("CreateJournalEntry: Failed to convert simple transaction", [
+                'error' => $e->getMessage(),
+                'data' => $data,
+            ]);
+
+            Notification::make()
+                ->title('Gagal Membuat Jurnal')
+                ->body('Terjadi kesalahan: ' . $e->getMessage())
+                ->danger()
+                ->send();
+
+            $this->halt();
+        }
+    }
+
+    /**
+     * Handle advanced (manual) mode
+     */
+    protected function handleAdvancedMode(array $data): array
     {
         // Set default journal_type jika tidak ada
         if (empty($data['journal_type'])) {
@@ -107,8 +176,9 @@ class CreateJournalEntry extends CreateRecord
             $this->halt();
         }
 
-        // Remove details from data as we'll handle it manually
+        // Remove details and entry_mode from data as we'll handle it manually
         unset($data['details']);
+        unset($data['entry_mode']);
 
         return $data;
     }

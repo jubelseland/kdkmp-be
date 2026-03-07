@@ -14,10 +14,12 @@ use App\Http\Resources\Courier\CourierWalletResource;
 use App\Http\Resources\Courier\CourierWalletTransactionResource;
 use App\Http\Resources\Courier\CourierBankAccountResource;
 use App\Http\Resources\Courier\CourierWithdrawalResource;
+use App\Http\Resources\Courier\CourierEducationContentResource;
 use App\Http\Resources\Courier\DeliveryTrackingResource;
 use App\Repositories\Contracts\CourierRepositoryInterface;
 use App\Models\Courier;
 use App\Models\CourierBankAccount;
+use App\Models\CourierEducationContent;
 use App\Models\DeliveryTracking;
 use App\Models\CourierWithdrawal;
 use App\Traits\ApiResponse;
@@ -25,16 +27,21 @@ use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use App\Services\FirebaseService;
 
 class CourierController extends Controller
 {
     use ApiResponse;
 
     protected $courierRepository;
+    protected FirebaseService $firebase;
 
-    public function __construct(CourierRepositoryInterface $courierRepository)
-    {
+    public function __construct(
+        CourierRepositoryInterface $courierRepository,
+        FirebaseService $firebase
+    ) {
         $this->courierRepository = $courierRepository;
+        $this->firebase = $firebase;
     }
 
     /**
@@ -72,6 +79,34 @@ class CourierController extends Controller
         }
     }
 
+    public function profileTest()
+    {
+        try {
+            $courier = $this->getCourier();
+
+            if (!$courier) {
+                return response()->json([
+                    'message' => 'tidak ditemukan',
+                ]);
+            }
+
+            // Get or create wallet
+            // $wallet = $courier->getOrCreateWallet();
+            // $courier->load('wallet');
+
+            // return $this->resourceResponse(
+            //     new CourierProfileResource($courier),
+            //     'Data profil berhasil diambil'
+            // );
+            return response()->json([
+                'message' => 'FCM token updated for courier',
+                'data' => $courier,
+            ]);
+        } catch (\Exception $e) {
+            return $this->serverErrorResponse('Gagal mengambil data profil', $e->getMessage());
+        }
+    }
+
     /**
      * Get assigned orders (orderan yang di-assign ke kurir)
      * GET /api/courier/orders
@@ -88,6 +123,20 @@ class CourierController extends Controller
             $filters = [];
             if ($request->has('status')) {
                 $filters['status'] = $request->get('status');
+            }
+
+            // Filter by payment method type (e.g., 'cash' for COD orders)
+            if ($request->has('payment_method_type')) {
+                $filters['payment_method_type'] = $request->get('payment_method_type');
+            }
+
+            // Filter by date range
+            if ($request->has('from_date')) {
+                $filters['from_date'] = $request->get('from_date');
+            }
+
+            if ($request->has('to_date')) {
+                $filters['to_date'] = $request->get('to_date');
             }
 
             $perPage = $request->get('per_page', 15);
@@ -165,8 +214,8 @@ class CourierController extends Controller
             }
 
             // Validate status transition (additional safety check)
-            if (!DeliveryTracking::isValidStatusTransition($currentStatus, $request->status)) {
-                $validNextStatuses = DeliveryTracking::getValidNextStatuses($currentStatus);
+            if (!DeliveryTracking::isValidStatusTransition($currentStatus, $request->status, $order->id)) {
+                $validNextStatuses = DeliveryTracking::getValidNextStatuses($currentStatus, $order->id);
                 $validNextStatusesText = implode('", "', $validNextStatuses);
 
                 return $this->errorResponse(
@@ -198,8 +247,8 @@ class CourierController extends Controller
                     $photoPath = $request->file('photo')->store('delivery_tracking', 'public');
                 }
 
-                // Auto-generate notes based on status (notes is always auto-generated for consistency)
-                $notes = DeliveryTracking::getDefaultNotesForStatus($request->status);
+                // Auto-generate notes based on status, atau gunakan notes dari request jika ada
+                $notes = $request->input('notes') ?? DeliveryTracking::getDefaultNotesForStatus($request->status);
 
                 // Create delivery tracking entry
                 $tracking = DeliveryTracking::create([
@@ -227,6 +276,7 @@ class CourierController extends Controller
                     'on_the_way' => 'Status berhasil diupdate: Sedang dalam perjalanan',
                     'arrived' => 'Status berhasil diupdate: Sudah sampai di lokasi tujuan',
                     'delivered' => 'Status berhasil diupdate: Paket telah diterima',
+                    'on_hold' => 'Status berhasil diupdate: Pengiriman ditunda sementara',
                     default => 'Status pengiriman berhasil diupdate',
                 };
 
@@ -680,6 +730,82 @@ class CourierController extends Controller
     }
 
     /**
+     * Get education contents list (published only)
+     * GET /api/courier/education-contents
+     */
+    public function getEducationContents(Request $request): JsonResponse
+    {
+        try {
+            $courier = $this->getCourier();
+
+            if (!$courier) {
+                return $this->notFoundResponse('Data kurir tidak ditemukan');
+            }
+
+            $perPage = $request->get('per_page', 15);
+            $search = $request->get('search');
+
+            // Query konten yang published untuk cooperative kurir
+            $query = CourierEducationContent::where('cooperative_id', $courier->cooperative_id)
+                ->where('status', CourierEducationContent::STATUS_PUBLISHED)
+                ->with('author:id,name')
+                ->orderBy('published_at', 'desc');
+
+            // Search by title or description
+            if ($search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('title', 'like', "%{$search}%")
+                        ->orWhere('description', 'like', "%{$search}%");
+                });
+            }
+
+            $contents = $query->paginate($perPage);
+
+            $resourceCollection = CourierEducationContentResource::collection($contents->items());
+
+            return $this->paginatedResponse(
+                $resourceCollection,
+                'Daftar konten edukasi berhasil diambil',
+                $contents
+            );
+        } catch (\Exception $e) {
+            return $this->serverErrorResponse('Gagal mengambil daftar konten edukasi', $e->getMessage());
+        }
+    }
+
+    /**
+     * Get education content detail
+     * GET /api/courier/education-contents/{id}
+     */
+    public function getEducationContentDetail(string $id): JsonResponse
+    {
+        try {
+            $courier = $this->getCourier();
+
+            if (!$courier) {
+                return $this->notFoundResponse('Data kurir tidak ditemukan');
+            }
+
+            $content = CourierEducationContent::where('id', $id)
+                ->where('cooperative_id', $courier->cooperative_id)
+                ->where('status', CourierEducationContent::STATUS_PUBLISHED)
+                ->with('author:id,name')
+                ->first();
+
+            if (!$content) {
+                return $this->notFoundResponse('Konten edukasi tidak ditemukan');
+            }
+
+            return $this->resourceResponse(
+                new CourierEducationContentResource($content),
+                'Detail konten edukasi berhasil diambil'
+            );
+        } catch (\Exception $e) {
+            return $this->serverErrorResponse('Gagal mengambil detail konten edukasi', $e->getMessage());
+        }
+    }
+
+    /**
      * Toggle courier availability status (online/offline)
      * PUT /api/courier/toggle-availability
      */
@@ -735,5 +861,69 @@ class CourierController extends Controller
         } catch (\Exception $e) {
             return $this->serverErrorResponse('Gagal mengambil statistik', $e->getMessage());
         }
+    }
+
+    public function updateFcmToken(Request $request)
+    {
+        $request->validate([
+            'fcm_token' => 'required|string',
+            'device_type' => 'required|string',
+        ]);
+
+        // FIX: Ambil ID dari user yang sedang login (via Token), bukan dari input body
+        $user = $request->user();
+
+        if (!$user) {
+            return response()->json(['message' => 'Unauthenticated'], 401);
+        }
+
+        $courier = Courier::where('user_id', $user->id)->first();
+
+        if (!$courier) {
+            return response()->json([
+                'message' => 'Courier not found for this user'
+            ], 404);
+        }
+
+        $courier->update([
+            'fcm_token' => $request->fcm_token,
+            'device_type' => $request->device_type,
+        ]);
+
+        return response()->json([
+            'message' => 'FCM token updated for courier',
+        ]);
+    }
+    public function assignCourier(int $orderId, $courierUserId, FirebaseService $firebase)
+    {
+        // 1️⃣ Update order
+        // $order = Order::findOrFail($orderId);
+        // $order->courier_user_id = $courierUserId;
+        // $order->status = 'assigned';
+        // $order->save();
+
+        // 2️⃣ Ambil courier by user_id
+        $courier = Courier::where('user_id', $courierUserId)->first();
+
+        if (!$courier || !$courier->fcm_token) {
+            return response()->json([
+                'message' => 'Courier or FCM token not found'
+            ], 404);
+        }
+
+        // 3️⃣ Kirim notifikasi ke courier
+        $firebase->sendNotification(
+            $courier->fcm_token,
+            'Order Baru',
+            'Ada order baru untuk kamu',
+            [
+                'order_id' => (string) $orderId,
+                'type' => 'NEW_ORDER'
+            ]
+        );
+
+        return response()->json([
+            'message' => 'Courier assigned & notification sent'
+        ]);
     }
 }

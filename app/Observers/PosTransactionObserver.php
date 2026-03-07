@@ -14,22 +14,28 @@ class PosTransactionObserver
      */
     public function creating(PosTransaction $transaction): void
     {
-        // Auto-generate transaction number if missing: TRX202411190001 (urut berdasarkan hari)
+        // Auto-generate transaction number if missing
+        // Format: TRX{YYYYMMDD}{SEQUENCE} (e.g., TRX202601150001)
+        // Unique per cooperative (database has composite unique: cooperative_id + transaction_number)
         if (empty($transaction->transaction_number)) {
             $today = now();
             $datePart = $today->format('Ymd');
-            $transactionCount = PosTransaction::whereDate('created_at', $today->toDateString())->count();
-            $transactionNumber = 'TRX' . $datePart . str_pad($transactionCount + 1, 4, '0', STR_PAD_LEFT);
+            $prefix = 'TRX' . $datePart;
 
-            // Check for uniqueness (handle race conditions)
-            $attempts = 0;
-            while (PosTransaction::where('transaction_number', $transactionNumber)->withTrashed()->exists() && $attempts < 25) {
-                $transactionCount++;
-                $transactionNumber = 'TRX' . $datePart . str_pad($transactionCount + 1, 4, '0', STR_PAD_LEFT);
-                $attempts++;
+            // Get last transaction for today in this cooperative with lockForUpdate to prevent race conditions
+            $lastTransaction = PosTransaction::where('cooperative_id', $transaction->cooperative_id)
+                ->where('transaction_number', 'LIKE', $prefix . '%')
+                ->orderBy('transaction_number', 'desc')
+                ->lockForUpdate()
+                ->first();
+
+            if ($lastTransaction && preg_match('/(\d{4})$/', $lastTransaction->transaction_number, $matches)) {
+                $sequence = intval($matches[1]) + 1;
+            } else {
+                $sequence = 1;
             }
 
-            $transaction->transaction_number = $transactionNumber;
+            $transaction->transaction_number = $prefix . str_pad((string)$sequence, 4, '0', STR_PAD_LEFT);
         }
 
         // Set transaction date to today if not provided
@@ -75,6 +81,13 @@ class PosTransactionObserver
                     Log::error("PosTransactionObserver: Failed to create auto journal for POS transaction #{$transaction->id}");
                 }
             } elseif (in_array($newStatus, ['cancelled', 'refunded']) && $oldStatus === 'completed') {
+                // Return stock when completed transaction is cancelled/refunded.
+                foreach ($transaction->details as $item) {
+                    if ($item->product) {
+                        $item->product->increment('stock_quantity', $item->quantity);
+                    }
+                }
+
                 // Transaction was cancelled or refunded - create reversal journal
                 $reversalJournal = AutoJournalService::reverseFromPosTransaction($transaction);
                 if ($reversalJournal) {

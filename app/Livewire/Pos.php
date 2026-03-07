@@ -72,7 +72,7 @@ class Pos extends Component
 
         // Muat daftar anggota aktif berdasarkan koperasi user
         $this->members = \App\Models\Member::query()
-            ->select('id', 'full_name')
+            ->select('id', 'full_name', 'member_number')
             ->where('cooperative_id', $user->cooperative_id)
             ->where('membership_status', 'active')
             ->orderBy('full_name')
@@ -138,7 +138,7 @@ class Pos extends Component
     {
         // Jika memilih anggota, otomatis isi nama customer untuk struk
         if ($value) {
-            $member = \App\Models\Member::select('id', 'full_name')->find($value);
+            $member = \App\Models\Member::select('id', 'full_name', 'member_number')->find($value);
             if ($member) {
                 $this->name = $member->full_name;
             }

@@ -136,10 +136,11 @@ class JournalEntryService
 
   /**
    * Generate closing entries for a period.
-   * Creates 3 journal entries:
-   * 1. Close Revenue accounts to SHU
-   * 2. Close COGS accounts to SHU
-   * 3. Close Expense accounts to SHU
+   * Creates 4 journal entries (sesuai standar akuntansi):
+   * 1. Close Revenue accounts to Ikhtisar Hasil Usaha (3108)
+   * 2. Close COGS accounts to Ikhtisar Hasil Usaha (3108)
+   * 3. Close Expense accounts to Ikhtisar Hasil Usaha (3108)
+   * 4. Close Ikhtisar Hasil Usaha (3108) to SHU (3106)
    *
    * @param int $cooperativeId
    * @param string $startDate
@@ -150,6 +151,15 @@ class JournalEntryService
   public function generateClosingEntries(int $cooperativeId, string $startDate, string $endDate): array
   {
     return DB::transaction(function () use ($cooperativeId, $startDate, $endDate) {
+      // Get Ikhtisar Hasil Usaha account (3108) - akun perantara untuk jurnal penutup
+      $ikhtisarAccount = ChartOfAccount::where('code', '3108')
+        ->where('is_active', true)
+        ->first();
+
+      if (!$ikhtisarAccount) {
+        throw new \Exception("Akun Ikhtisar Hasil Usaha (3108) tidak ditemukan. Pastikan akun Ikhtisar Hasil Usaha sudah dibuat.");
+      }
+
       // Get SHU account (3106 - Sisa Hasil Usaha) - COA sekarang global, tidak perlu filter cooperative_id
       $shuAccount = ChartOfAccount::where('code', '3106')
         ->where('is_active', true)
@@ -232,12 +242,12 @@ class JournalEntryService
       $totalCogs = 0;
       $totalExpense = 0;
 
-      // Journal 1: Close Revenue to SHU
+      // Journal 1: Close Revenue to Ikhtisar Hasil Usaha (3108)
       if ($revenueAccounts->count() > 0) {
         $journal1 = new JournalEntry();
         $journal1->cooperative_id = $cooperativeId;
         $journal1->journal_date = $endDate;
-        $journal1->description = "Penutupan Akun Pendapatan ke SHU";
+        $journal1->description = "Penutupan Akun Pendapatan ke Ikhtisar Hasil Usaha";
         $journal1->journal_type = 'closing';
         $journal1->status = 'draft';
         $journal1->save();
@@ -257,11 +267,11 @@ class JournalEntryService
           }
         }
 
-        // Credit SHU
+        // Credit Ikhtisar Hasil Usaha (3108)
         if ($totalRevenue > 0) {
           $detail = new JournalEntryDetail();
           $detail->journal_entry_id = $journal1->id;
-          $detail->chart_of_account_id = $shuAccount->id;
+          $detail->chart_of_account_id = $ikhtisarAccount->id;
           $detail->debit_amount = 0;
           $detail->credit_amount = $totalRevenue;
           $detail->save();
@@ -272,17 +282,17 @@ class JournalEntryService
         }
       }
 
-      // Journal 2: Close COGS to SHU
+      // Journal 2: Close COGS to Ikhtisar Hasil Usaha (3108)
       if ($cogsAccounts->count() > 0) {
         $journal2 = new JournalEntry();
         $journal2->cooperative_id = $cooperativeId;
         $journal2->journal_date = $endDate;
-        $journal2->description = "Penutupan Akun HPP ke SHU";
+        $journal2->description = "Penutupan Akun HPP ke Ikhtisar Hasil Usaha";
         $journal2->journal_type = 'closing';
         $journal2->status = 'draft';
         $journal2->save();
 
-        // Debit SHU first (will be calculated)
+        // Calculate total COGS first
         foreach ($cogsAccounts as $account) {
           $balance = $account->debit - $account->credit;
           if ($balance > 0) {
@@ -291,9 +301,10 @@ class JournalEntryService
         }
 
         if ($totalCogs > 0) {
+          // Debit Ikhtisar Hasil Usaha (3108)
           $detail = new JournalEntryDetail();
           $detail->journal_entry_id = $journal2->id;
-          $detail->chart_of_account_id = $shuAccount->id;
+          $detail->chart_of_account_id = $ikhtisarAccount->id;
           $detail->debit_amount = $totalCogs;
           $detail->credit_amount = 0;
           $detail->save();
@@ -317,17 +328,17 @@ class JournalEntryService
         }
       }
 
-      // Journal 3: Close Expenses to SHU
+      // Journal 3: Close Expenses to Ikhtisar Hasil Usaha (3108)
       if ($expenseAccounts->count() > 0) {
         $journal3 = new JournalEntry();
         $journal3->cooperative_id = $cooperativeId;
         $journal3->journal_date = $endDate;
-        $journal3->description = "Penutupan Akun Beban ke SHU";
+        $journal3->description = "Penutupan Akun Beban ke Ikhtisar Hasil Usaha";
         $journal3->journal_type = 'closing';
         $journal3->status = 'draft';
         $journal3->save();
 
-        // Debit SHU first (will be calculated)
+        // Calculate total Expense first
         foreach ($expenseAccounts as $account) {
           $balance = $account->debit - $account->credit;
           if ($balance > 0) {
@@ -336,9 +347,10 @@ class JournalEntryService
         }
 
         if ($totalExpense > 0) {
+          // Debit Ikhtisar Hasil Usaha (3108)
           $detail = new JournalEntryDetail();
           $detail->journal_entry_id = $journal3->id;
-          $detail->chart_of_account_id = $shuAccount->id;
+          $detail->chart_of_account_id = $ikhtisarAccount->id;
           $detail->debit_amount = $totalExpense;
           $detail->credit_amount = 0;
           $detail->save();
@@ -362,7 +374,55 @@ class JournalEntryService
         }
       }
 
+      // Journal 4: Close Ikhtisar Hasil Usaha (3108) to SHU (3106)
+      // Calculate net income/loss from Ikhtisar Hasil Usaha
       $shuAmount = $totalRevenue - $totalCogs - $totalExpense;
+
+      if (abs($shuAmount) > 0.01) { // Only create journal if there's a significant amount
+        $journal4 = new JournalEntry();
+        $journal4->cooperative_id = $cooperativeId;
+        $journal4->journal_date = $endDate;
+        $journal4->description = $shuAmount > 0
+          ? "Penutupan Ikhtisar Hasil Usaha (Laba) ke SHU"
+          : "Penutupan Ikhtisar Hasil Usaha (Rugi) ke SHU";
+        $journal4->journal_type = 'closing';
+        $journal4->status = 'draft';
+        $journal4->save();
+
+        if ($shuAmount > 0) {
+          // Laba: Debit Ikhtisar Hasil Usaha, Credit SHU
+          $detail = new JournalEntryDetail();
+          $detail->journal_entry_id = $journal4->id;
+          $detail->chart_of_account_id = $ikhtisarAccount->id;
+          $detail->debit_amount = abs($shuAmount);
+          $detail->credit_amount = 0;
+          $detail->save();
+
+          $detail = new JournalEntryDetail();
+          $detail->journal_entry_id = $journal4->id;
+          $detail->chart_of_account_id = $shuAccount->id;
+          $detail->debit_amount = 0;
+          $detail->credit_amount = abs($shuAmount);
+          $detail->save();
+        } else {
+          // Rugi: Debit SHU, Credit Ikhtisar Hasil Usaha
+          $detail = new JournalEntryDetail();
+          $detail->journal_entry_id = $journal4->id;
+          $detail->chart_of_account_id = $shuAccount->id;
+          $detail->debit_amount = abs($shuAmount);
+          $detail->credit_amount = 0;
+          $detail->save();
+
+          $detail = new JournalEntryDetail();
+          $detail->journal_entry_id = $journal4->id;
+          $detail->chart_of_account_id = $ikhtisarAccount->id;
+          $detail->debit_amount = 0;
+          $detail->credit_amount = abs($shuAmount);
+          $detail->save();
+        }
+
+        $journals[] = $journal4->fresh();
+      }
 
       return [
         'journals' => $journals,

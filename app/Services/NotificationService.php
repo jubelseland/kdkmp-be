@@ -817,6 +817,13 @@ class NotificationService
   {
     try {
       $member = $loan->member;
+
+      // Check if member has user account
+      if (!$member || !$member->user) {
+        Log::warning("Cannot send loan approved notification: Member or user not found for loan #{$loan->id}");
+        return;
+      }
+
       $loanType = $loan->loanType;
       $amount = number_format($loan->amount, 0, ',', '.');
 
@@ -840,6 +847,12 @@ class NotificationService
   {
     try {
       $member = $loan->member;
+
+      if (!$member || !$member->user) {
+        Log::warning("Cannot send loan rejected notification: Member or user not found for loan #{$loan->id}");
+        return;
+      }
+
       $loanType = $loan->loanType;
       $amount = number_format($loan->amount, 0, ',', '.');
 
@@ -863,6 +876,12 @@ class NotificationService
   {
     try {
       $member = $loan->member;
+
+      if (!$member || !$member->user) {
+        Log::warning("Cannot send loan disbursed notification: Member or user not found for loan #{$loan->id}");
+        return;
+      }
+
       $loanType = $loan->loanType;
       $amount = number_format($loan->amount, 0, ',', '.');
       $bankName = $loan->memberBankAccount->bank_name ?? 'Bank';
@@ -888,6 +907,12 @@ class NotificationService
   {
     try {
       $member = $loan->member;
+
+      if (!$member || !$member->user) {
+        Log::warning("Cannot send loan cancelled notification: Member or user not found for loan #{$loan->id}");
+        return;
+      }
+
       $loanType = $loan->loanType;
       $amount = number_format($loan->amount, 0, ',', '.');
 
@@ -911,6 +936,12 @@ class NotificationService
   {
     try {
       $member = $loan->member;
+
+      if (!$member || !$member->user) {
+        Log::warning("Cannot send loan completed notification: Member or user not found for loan #{$loan->id}");
+        return;
+      }
+
       $loanType = $loan->loanType;
       $amount = number_format($loan->amount, 0, ',', '.');
 
@@ -934,6 +965,12 @@ class NotificationService
   {
     try {
       $member = $loan->member;
+
+      if (!$member || !$member->user) {
+        Log::warning("Cannot send loan defaulted notification: Member or user not found for loan #{$loan->id}");
+        return;
+      }
+
       $loanType = $loan->loanType;
       $amount = number_format($loan->amount, 0, ',', '.');
 
@@ -957,6 +994,12 @@ class NotificationService
   {
     try {
       $member = $loan->member;
+
+      if (!$member || !$member->user) {
+        Log::warning("Cannot send loan payment confirmed notification: Member or user not found for loan #{$loan->id}");
+        return;
+      }
+
       $loanType = $loan->loanType;
       $schedule = $payment->loanSchedule;
 
@@ -984,6 +1027,12 @@ class NotificationService
   {
     try {
       $member = $loan->member;
+
+      if (!$member || !$member->user) {
+        Log::warning("Cannot send loan payment rejected notification: Member or user not found for loan #{$loan->id}");
+        return;
+      }
+
       $loanType = $loan->loanType;
       $schedule = $payment->loanSchedule;
 
@@ -1109,6 +1158,39 @@ class NotificationService
       Log::info("Order confirmed notification sent to member {$member->member_number} for order #{$order->id}");
     } catch (\Exception $e) {
       Log::error("Failed to send order confirmed notification: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Notify member when their order delivery is put on hold
+   */
+  public static function notifyMemberOrderOnHold(Order $order, string $notes = null): void
+  {
+    try {
+      // Load relationships if not loaded
+      if (!$order->relationLoaded('member')) {
+        $order->load('member.user');
+      }
+
+      $member = $order->member;
+      if (!$member || !$member->user) {
+        Log::warning("Cannot send order on hold notification: Member or user not found for order #{$order->id}");
+        return;
+      }
+
+      $orderNumber = $order->order_number;
+      $reason = $notes ? ". Alasan: {$notes}" : "";
+
+      Notification::make()
+        ->title('Pengiriman Ditunda')
+        ->icon('heroicon-o-clock')
+        ->warning()
+        ->body("Pengiriman pesanan Anda #{$orderNumber} ditunda sementara{$reason}")
+        ->sendToDatabase($member->user, isEventDispatched: true);
+
+      Log::info("Order on hold notification sent to member {$member->member_number} for order #{$order->id}");
+    } catch (\Exception $e) {
+      Log::error("Failed to send order on hold notification: " . $e->getMessage());
     }
   }
 }

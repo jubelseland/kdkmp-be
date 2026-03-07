@@ -19,10 +19,10 @@ Schedule::command('program:send-obligation-reminders')
     ->description('Kirim reminder notifikasi untuk tagihan yang akan jatuh tempo')
     ->withoutOverlapping();
 
-// Schedule command untuk auto-complete order yang sudah delivered lebih dari 3 hari
-Schedule::command('order:auto-complete-delivered')
+// Schedule command untuk auto-complete order yang sudah delivered lebih dari 1 hari (24 jam)
+Schedule::command('order:auto-complete-delivered --days=1')
     ->dailyAt('01:00')
-    ->description('Auto-complete order yang sudah delivered lebih dari 3 hari')
+    ->description('Auto-complete order yang sudah delivered lebih dari 1 hari (24 jam)')
     ->withoutOverlapping();
 
 // Schedule command untuk proses penyusutan aset tetap (harian)
@@ -37,4 +37,11 @@ Schedule::command('depreciation:process --mode=today')
 Schedule::command('journal:generate-closing-entries')
     ->yearlyOn(12, 31, '23:59')
     ->description('Generate jurnal penutup otomatis untuk tutup buku akhir tahun (31 Desember)')
+    ->withoutOverlapping();
+
+// Schedule command untuk generate saldo awal tahun baru otomatis pada 1 Januari setiap tahun
+// Saldo awal akan dibuat dari saldo akhir tahun sebelumnya (misal: pada 1 Jan 2026, akan membuat saldo awal dari saldo akhir 31 Des 2025)
+Schedule::command('journal:generate-opening-balance')
+    ->yearlyOn(1, 1, '00:05')
+    ->description('Generate saldo awal tahun baru otomatis dari saldo akhir tahun sebelumnya (1 Januari)')
     ->withoutOverlapping();

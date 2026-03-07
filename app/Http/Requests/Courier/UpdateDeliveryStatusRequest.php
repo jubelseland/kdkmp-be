@@ -27,17 +27,18 @@ class UpdateDeliveryStatusRequest extends FormRequest
         $orderId = $this->route('id');
         $requestedStatus = $this->input('status');
 
-        // Photo is required for picked_up and delivered
+        // Photo is required for picked_up and delivered (not for on_hold)
         $photoRule = 'nullable';
         if (in_array($requestedStatus, ['picked_up', 'delivered'], true)) {
             $photoRule = 'required';
         }
 
         return [
-            'status' => ['required', 'in:picked_up,on_the_way,arrived,delivered'],
+            'status' => ['required', 'in:picked_up,on_the_way,arrived,delivered,on_hold'],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'photo' => [$photoRule, 'image', 'mimes:jpeg,png,jpg', 'max:2048'],
+            'notes' => ['nullable', 'string', 'max:500'], // Notes khusus untuk on_hold
         ];
     }
 
@@ -72,9 +73,9 @@ class UpdateDeliveryStatusRequest extends FormRequest
                 $currentStatus = DeliveryTracking::STATUS_ASSIGNED;
             }
 
-            // Validate status transition
-            if (!DeliveryTracking::isValidStatusTransition($currentStatus, $newStatus)) {
-                $validNextStatuses = DeliveryTracking::getValidNextStatuses($currentStatus);
+            // Validate status transition (pass orderId for on_hold handling)
+            if (!DeliveryTracking::isValidStatusTransition($currentStatus, $newStatus, (int) $orderId)) {
+                $validNextStatuses = DeliveryTracking::getValidNextStatuses($currentStatus, (int) $orderId);
                 $validNextStatusesText = implode('", "', $validNextStatuses);
 
                 if (empty($validNextStatuses)) {
@@ -89,6 +90,7 @@ class UpdateDeliveryStatusRequest extends FormRequest
                         'on_the_way' => 'on_the_way (sedang dalam perjalanan)',
                         'arrived' => 'arrived (sudah sampai)',
                         'delivered' => 'delivered (sudah diterima)',
+                        'on_hold' => 'on_hold (pengiriman ditunda)',
                         default => $currentStatus,
                     };
 
@@ -100,7 +102,7 @@ class UpdateDeliveryStatusRequest extends FormRequest
                 }
             }
 
-            // Validate photo requirement
+            // Validate photo requirement (on_hold tidak memerlukan foto)
             if (DeliveryTracking::isPhotoRequired($newStatus) && !$this->hasFile('photo')) {
                 $photoRequirement = match ($newStatus) {
                     'picked_up' => 'bukti pengambilan paket',
@@ -113,6 +115,9 @@ class UpdateDeliveryStatusRequest extends FormRequest
                     "Foto {$photoRequirement} wajib diupload untuk status \"{$newStatus}\""
                 );
             }
+
+            // Notes untuk on_hold disarankan tapi tidak wajib
+            // Kurir bisa mengisi alasan penundaan di notes, atau akan menggunakan default notes
         });
     }
 
@@ -125,7 +130,7 @@ class UpdateDeliveryStatusRequest extends FormRequest
     {
         return [
             'status.required' => 'Status pengiriman wajib diisi',
-            'status.in' => 'Status pengiriman tidak valid. Pilih: picked_up, on_the_way, arrived, atau delivered',
+            'status.in' => 'Status pengiriman tidak valid. Pilih: picked_up, on_the_way, arrived, delivered, atau on_hold',
             'latitude.numeric' => 'Latitude harus berupa angka',
             'latitude.between' => 'Latitude harus antara -90 sampai 90',
             'longitude.numeric' => 'Longitude harus berupa angka',
@@ -134,6 +139,8 @@ class UpdateDeliveryStatusRequest extends FormRequest
             'photo.image' => 'Foto harus berupa gambar',
             'photo.mimes' => 'Foto harus berformat jpeg, png, atau jpg',
             'photo.max' => 'Foto maksimal 2MB',
+            'notes.string' => 'Catatan harus berupa teks',
+            'notes.max' => 'Catatan maksimal 500 karakter',
         ];
     }
 }

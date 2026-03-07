@@ -25,7 +25,7 @@ class SavingTypeSeeder extends Seeder
             [
                 'cooperative_id' => $cooperative->id,
                 'name' => 'Simpanan Pokok',
-                'code' => 'PK',
+                'code' => 'simpanan-pokok',
                 'description' => 'Simpanan yang wajib dibayar sekali saat mendaftar menjadi anggota',
                 'minimum_amount' => 20000,
                 'is_mandatory' => true,
@@ -38,7 +38,7 @@ class SavingTypeSeeder extends Seeder
             [
                 'cooperative_id' => $cooperative->id,
                 'name' => 'Simpanan Wajib',
-                'code' => 'WJ',
+                'code' => 'simpanan-wajib',
                 'description' => 'Simpanan yang wajib dibayar setiap bulan',
                 'minimum_amount' => 20000,
                 'is_mandatory' => true,
@@ -52,7 +52,7 @@ class SavingTypeSeeder extends Seeder
             [
                 'cooperative_id' => $cooperative->id,
                 'name' => 'Simpanan Sukarela',
-                'code' => 'SK',
+                'code' => 'simpanan-sukarela',
                 'description' => 'Simpanan yang tidak wajib, bisa ditarik kapan saja',
                 'minimum_amount' => 10000,
                 'is_mandatory' => false,

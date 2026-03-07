@@ -77,10 +77,10 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make()
                     ->label('Program Tabungan'),
                 NavigationGroup::make()
-                    ->label('Sisa Hasil Usaha'),
-                NavigationGroup::make()
                     ->label('Laporan Keuangan')
                     ->icon('heroicon-o-chart-bar'),
+                NavigationGroup::make()
+                    ->label('Sisa Hasil Usaha'),
                 NavigationGroup::make()
                     ->label('Data Wilayah')
                     ->icon('heroicon-o-map'),
@@ -133,7 +133,7 @@ class AdminPanelProvider extends PanelProvider
                 FilamentShieldPlugin::make()
                     ->scopeToTenant(false)
                     ->navigationGroup('Manajemen Pengguna'),
-                FilamentLogViewer::make(),
+                // FilamentLogViewer::make(),
                 BreezyCore::make()
                     ->myProfile(
                         shouldRegisterUserMenu: true,

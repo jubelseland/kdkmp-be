@@ -27,13 +27,13 @@ class StoreResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    protected static ?string $pluralModelLabel = 'toko';
+    protected static ?string $pluralModelLabel = 'data toko';
 
-    protected static ?string $navigationLabel = 'Toko';
+    protected static ?string $navigationLabel = 'Data Toko';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Marketplace';
+    protected static string | UnitEnum | null $navigationGroup = 'Master Data';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 4;
 
     public static function getNavigationBadge(): ?string
     {

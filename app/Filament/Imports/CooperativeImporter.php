@@ -23,10 +23,15 @@ class CooperativeImporter extends Importer
         ->guess(['name', 'nama koperasi', 'nama', 'cooperative_name'])
         ->example('Koperasi Serba Usaha Sejahtera'),
 
+      ImportColumn::make('nik')
+        ->exampleHeader('NIK')
+        ->rules(['nullable', 'max:255', 'distinct'])
+        ->guess(['nik', 'NIK', 'nomor induk kependudukan'])
+        ->example('3201234567890123'),
+
       ImportColumn::make('legal_number')
         ->exampleHeader('Nomor Badan Hukum')
-        ->requiredMapping()
-        ->rules(['required', 'max:100', 'distinct'])
+        ->rules(['nullable', 'max:100', 'distinct'])
         ->guess(['legal_number', 'nomor badan hukum', 'no badan hukum', 'no. badan hukum', 'nomor-badan-hukum', 'nobh'])
         ->example('1234/BH/2024'),
 
@@ -100,10 +105,52 @@ class CooperativeImporter extends Importer
 
   public function resolveRecord(): Cooperative
   {
-    // Gunakan legal_number sebagai unique identifier
-    return Cooperative::firstOrNew([
-      'legal_number' => $this->data['legal_number'],
-    ]);
+    // Gunakan identifier yang lebih unik dengan prioritas:
+    // 1. nik (jika tersedia)
+    // 2. legal_number (jika tersedia)
+    // 3. kombinasi name + village_id (sebagai fallback)
+
+    $nik = $this->data['nik'] ?? null;
+    $legalNumber = $this->data['legal_number'] ?? null;
+    $name = $this->data['name'] ?? null;
+
+    // Ambil village_id dari data (bisa langsung dari village_id atau dari object village)
+    $villageId = $this->data['village_id'] ?? null;
+    if (!$villageId && isset($this->data['village']) && $this->data['village'] instanceof Village) {
+      $villageId = $this->data['village']->id;
+    }
+
+    // Prioritas 1: Gunakan NIK jika tersedia
+    if (!blank($nik)) {
+      return Cooperative::firstOrNew([
+        'nik' => $nik,
+      ]);
+    }
+
+    // Prioritas 2: Gunakan legal_number jika tersedia
+    if (!blank($legalNumber)) {
+      return Cooperative::firstOrNew([
+        'legal_number' => $legalNumber,
+      ]);
+    }
+
+    // Prioritas 3: Gunakan kombinasi name + village_id sebagai fallback
+    if (!blank($name) && !blank($villageId)) {
+      return Cooperative::firstOrNew([
+        'name' => $name,
+        'village_id' => $villageId,
+      ]);
+    }
+
+    // Fallback terakhir: hanya name (kurang ideal tapi lebih baik daripada error)
+    if (!blank($name)) {
+      return Cooperative::firstOrNew([
+        'name' => $name,
+      ]);
+    }
+
+    // Jika semua kosong, buat record baru
+    return new Cooperative();
   }
 
   protected function beforeSave(): void

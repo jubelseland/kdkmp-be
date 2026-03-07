@@ -53,14 +53,19 @@ class JournalEntry extends Model
 
     /**
      * Generate unique journal number.
+     * Note: Excludes soft deleted records to prevent duplicate journal numbers.
      */
     protected static function generateJournalNumber(int $cooperativeId): string
     {
         $prefix = 'JRN';
         $date = now()->format('Ymd');
+
+        // Explicitly exclude soft deleted records and use lockForUpdate to prevent race conditions
         $lastNumber = static::where('cooperative_id', $cooperativeId)
             ->where('journal_number', 'like', "{$prefix}-{$date}-%")
+            ->whereNull('deleted_at') // Exclude soft deleted records
             ->orderBy('journal_number', 'desc')
+            ->lockForUpdate() // Prevent race conditions
             ->value('journal_number');
 
         if ($lastNumber) {

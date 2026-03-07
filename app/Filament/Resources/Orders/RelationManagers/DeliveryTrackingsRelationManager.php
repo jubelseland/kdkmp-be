@@ -64,6 +64,7 @@ class DeliveryTrackingsRelationManager extends RelationManager
                         DeliveryTracking::STATUS_ON_THE_WAY => 'warning',
                         DeliveryTracking::STATUS_ARRIVED => 'success',
                         DeliveryTracking::STATUS_DELIVERED => 'success',
+                        DeliveryTracking::STATUS_ON_HOLD => 'danger',
                         default => 'gray',
                     })
                     ->formatStateUsing(fn(string $state): string => match ($state) {
@@ -72,6 +73,7 @@ class DeliveryTrackingsRelationManager extends RelationManager
                         DeliveryTracking::STATUS_ON_THE_WAY => 'Dalam Perjalanan',
                         DeliveryTracking::STATUS_ARRIVED => 'Tiba di Tujuan',
                         DeliveryTracking::STATUS_DELIVERED => 'Terkirim',
+                        DeliveryTracking::STATUS_ON_HOLD => 'Ditunda',
                         default => $state,
                     })
                     ->sortable(),
@@ -113,6 +115,7 @@ class DeliveryTrackingsRelationManager extends RelationManager
                         DeliveryTracking::STATUS_ON_THE_WAY => 'Dalam Perjalanan',
                         DeliveryTracking::STATUS_ARRIVED => 'Tiba di Tujuan',
                         DeliveryTracking::STATUS_DELIVERED => 'Terkirim',
+                        DeliveryTracking::STATUS_ON_HOLD => 'Ditunda',
                     ]),
             ])
             ->headerActions([

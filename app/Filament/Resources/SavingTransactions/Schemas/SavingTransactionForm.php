@@ -4,6 +4,7 @@ namespace App\Filament\Resources\SavingTransactions\Schemas;
 
 use App\Models\PaymentMethod;
 use App\Models\SavingAccount;
+use App\Models\SavingType;
 use Filament\Schemas\Components\Wizard\Step;
 use Filament\Schemas\Components\Wizard;
 use Filament\Schemas\Schema;
@@ -14,6 +15,7 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Support\RawJs;
+use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Auth;
 
 class SavingTransactionForm
@@ -58,12 +60,52 @@ class SavingTransactionForm
                                 ])
                                 ->inline()
                                 ->required()
-                                ->live(),
+                                ->live()
+                                ->afterStateUpdated(fn(callable $set) => $set('saving_account_id', null)),
 
                             Select::make('saving_account_id')
                                 ->label('Rekening Simpanan')
-                                ->options(function () {
+                                ->options(function (callable $get) {
+                                    $transactionType = $get('transaction_type');
+
+                                    if (!$transactionType) {
+                                        return [];
+                                    }
+
+                                    $cooperativeId = Filament::getTenant()?->id ?? Auth::user()?->cooperative_id;
+
+                                    // Query untuk mendapatkan saving types berdasarkan transaction type
+                                    $savingTypeQuery = SavingType::where('cooperative_id', $cooperativeId)
+                                        ->where('is_active', true);
+
+                                    if ($transactionType === 'penarikan') {
+                                        // Untuk penarikan, hanya tampilkan jenis simpanan yang bisa ditarik
+                                        $savingTypeQuery->where('is_withdrawable', true);
+                                    } else {
+                                        // Untuk simpanan pokok, wajib, sukarela - filter berdasarkan nama
+                                        $savingTypeQuery->where(function ($query) use ($transactionType) {
+                                            $keyword = match ($transactionType) {
+                                                'pokok' => 'pokok',
+                                                'wajib' => 'wajib',
+                                                'sukarela' => 'sukarela',
+                                                default => null,
+                                            };
+
+                                            if ($keyword) {
+                                                $query->where('name', 'LIKE', "%{$keyword}%");
+                                            }
+                                        });
+                                    }
+
+                                    $savingTypeIds = $savingTypeQuery->pluck('id')->toArray();
+
+                                    if (empty($savingTypeIds)) {
+                                        return [];
+                                    }
+
+                                    // Query saving accounts berdasarkan saving type yang sesuai
                                     return SavingAccount::with(['member', 'savingType'])
+                                        ->whereIn('saving_type_id', $savingTypeIds)
                                         ->get()
                                         ->mapWithKeys(function ($account) {
                                             return [
@@ -73,7 +115,10 @@ class SavingTransactionForm
                                 })
                                 ->searchable()
                                 ->preload()
-                                ->required(),
+                                ->required()
+                                ->live()
+                                ->disabled(fn(callable $get) => !$get('transaction_type'))
+                                ->placeholder(fn(callable $get) => !$get('transaction_type') ? 'Pilih jenis transaksi terlebih dahulu' : 'Pilih rekening simpanan'),
 
                             DatePicker::make('transaction_date')
                                 ->label('Tanggal Transaksi')
@@ -121,7 +166,7 @@ class SavingTransactionForm
                                 ->image()
                                 ->maxSize(2048)
                                 ->directory('transfer-proofs')
-                                ->visibility('private')
+                                ->disk('public')
                         ]),
                 ])
             ])->columns(1);
@@ -129,23 +174,14 @@ class SavingTransactionForm
 
     /**
      * Generate reference number untuk transaksi
-     * Format: TRX[TANGGAL][BULAN][TAHUN][RANDOM]
-     * Contoh: TRX10102025ECFG
+     * Format: STRX-{YYYYMMDD}-{SEQUENCE}
+     * Unique per cooperative
      */
     public static function generateReferenceNumber(): string
     {
-        // Prefix TRX
-        $prefix = 'TRX';
+        $cooperativeId = \Filament\Facades\Filament::getTenant()?->id
+            ?? \Illuminate\Support\Facades\Auth::user()?->cooperative_id;
 
-        // Tanggal saat ini
-        $date = now();
-        $day = $date->format('d');      // 2 digit tanggal
-        $month = $date->format('m');    // 2 digit bulan
-        $year = $date->format('Y');     // 4 digit tahun
-
-        // Generate random string 4 karakter
-        $random = strtoupper(substr(str_shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 4));
-
-        return $prefix . $day . $month . $year . $random;
+        return \App\Helpers\NumberGeneratorMultiTenant::generateSavingTransactionReference($cooperativeId);
     }
 }

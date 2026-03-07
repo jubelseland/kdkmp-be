@@ -225,10 +225,10 @@ count($incomeStatement['expenses']) > 0;
             </td>
           </tr>
 
-          <!-- PENDAPATAN/BEBAN LAIN-LAIN (hanya 4205 & 5401) -->
+          <!-- PENDAPATAN/BEBAN LAIN-LAIN (semua akun 42xx & 5401) -->
           @php
-          $otherIncome4205 = collect($incomeStatement['other_income'] ?? [])->firstWhere('code', '4205');
-          $pendapatanLainLain = $otherIncome4205['amount'] ?? 0;
+          $allOtherIncome = collect($incomeStatement['other_income'] ?? []);
+          $totalOtherIncome = $allOtherIncome->sum('amount');
 
           $bebanLainLain = 0;
           $bebanLainLainName = 'Beban Lainnya';
@@ -240,22 +240,24 @@ count($incomeStatement['expenses']) > 0;
           }
           }
 
-          $netPendapatanBebanLainLain = $pendapatanLainLain - $bebanLainLain;
+          $netPendapatanBebanLainLain = $totalOtherIncome - $bebanLainLain;
           @endphp
 
-          @if($pendapatanLainLain > 0 || $bebanLainLain > 0)
+          @if($totalOtherIncome > 0 || $bebanLainLain > 0)
           <tr class="bg-warning-50 dark:bg-warning-900/20">
             <td colspan="3" class="px-4 py-2 font-bold text-warning-700 dark:text-warning-400">PENDAPATAN/BEBAN LAIN-LAIN</td>
           </tr>
 
-          @if($pendapatanLainLain > 0)
+          @if($totalOtherIncome > 0)
+          @foreach($allOtherIncome as $otherIncome)
           <tr>
-            <td class="px-6 py-2 text-sm text-gray-900 dark:text-gray-100">4205</td>
-            <td class="px-4 py-2 text-sm text-gray-700 dark:text-gray-300">{{ $otherIncome4205['name'] ?? 'Pendapatan Lainnya' }}</td>
+            <td class="px-6 py-2 text-sm text-gray-900 dark:text-gray-100">{{ $otherIncome['code'] }}</td>
+            <td class="px-4 py-2 text-sm text-gray-700 dark:text-gray-300">{{ $otherIncome['name'] }}</td>
             <td class="px-4 py-2 text-sm text-right text-success-600 dark:text-success-400 font-medium">
-              Rp {{ number_format($pendapatanLainLain, 0, ',', '.') }}
+              Rp {{ number_format($otherIncome['amount'], 0, ',', '.') }}
             </td>
           </tr>
+          @endforeach
           @endif
 
           @if($bebanLainLain > 0)
@@ -268,7 +270,7 @@ count($incomeStatement['expenses']) > 0;
           </tr>
           @endif
 
-          <!-- Total Pendapatan/Beban Lain-lain (4205 - 5401) -->
+          <!-- Total Pendapatan/Beban Lain-lain (semua 42xx - 5401) -->
           <tr class="bg-warning-100 dark:bg-warning-900/30">
             <td colspan="2" class="px-4 py-2 font-bold text-warning-700 dark:text-warning-400">
               Total Pendapatan/Beban Lain-lain

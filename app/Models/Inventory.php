@@ -22,6 +22,7 @@ class Inventory extends Model
         'reference_number',
         'type',
         'source',
+        'payment_method_type',
         'total',
         'notes',
         'created_by',
@@ -132,5 +133,18 @@ class Inventory extends Model
         }
 
         return $this->source;
+    }
+
+    /**
+     * Get the payment method type label.
+     */
+    public function getPaymentMethodTypeLabelAttribute(): string
+    {
+        return match ($this->payment_method_type) {
+            'cash' => 'Tunai',
+            'bank' => 'Bank Transfer',
+            'utang' => 'Utang/Kredit',
+            default => $this->payment_method_type,
+        };
     }
 }

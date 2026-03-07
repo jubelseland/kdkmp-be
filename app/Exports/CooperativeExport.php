@@ -52,6 +52,7 @@ class CooperativeExport implements FromCollection, WithHeadings, WithMapping, Wi
     return [
       'No',
       'Nama Koperasi',
+      'NIK',
       'Nomor Badan Hukum',
       'Desa/Kelurahan',
       'Alamat',
@@ -70,6 +71,7 @@ class CooperativeExport implements FromCollection, WithHeadings, WithMapping, Wi
     return [
       $rowNumber,
       $cooperative->name ?? '',
+      $cooperative->nik ?? '',
       $cooperative->legal_number ?? '',
       $cooperative->village?->name ?? '',
       $cooperative->address ?? '',
@@ -95,13 +97,14 @@ class CooperativeExport implements FromCollection, WithHeadings, WithMapping, Wi
     return [
       'A' => 8,   // No
       'B' => 35,  // Nama Koperasi
-      'C' => 20,  // Nomor Badan Hukum
-      'D' => 25,  // Desa/Kelurahan
-      'E' => 40,  // Alamat
-      'F' => 18,  // Nomor Telepon
-      'G' => 30,  // Email
-      'H' => 18,  // Tanggal Berdiri
-      'I' => 15,  // Status
+      'C' => 18,  // NIK
+      'D' => 20,  // Nomor Badan Hukum
+      'E' => 25,  // Desa/Kelurahan
+      'F' => 40,  // Alamat
+      'G' => 18,  // Nomor Telepon
+      'H' => 30,  // Email
+      'I' => 18,  // Tanggal Berdiri
+      'J' => 15,  // Status
     ];
   }
 
@@ -110,7 +113,7 @@ class CooperativeExport implements FromCollection, WithHeadings, WithMapping, Wi
     // Add header rows
     // Row 1: Title "DATA KOPERASI"
     $sheet->setCellValue('A1', 'DATA KOPERASI');
-    $sheet->mergeCells('A1:I1');
+    $sheet->mergeCells('A1:J1');
     $sheet->getStyle('A1')->applyFromArray([
       'font' => [
         'bold' => true,
@@ -126,7 +129,7 @@ class CooperativeExport implements FromCollection, WithHeadings, WithMapping, Wi
     // Row 2: Export date
     $exportDate = 'Tanggal Export: ' . Carbon::now()->format('d F Y H:i:s');
     $sheet->setCellValue('A2', $exportDate);
-    $sheet->mergeCells('A2:I2');
+    $sheet->mergeCells('A2:J2');
     $sheet->getStyle('A2')->applyFromArray([
       'font' => [
         'size' => 12,
@@ -145,7 +148,7 @@ class CooperativeExport implements FromCollection, WithHeadings, WithMapping, Wi
     $sheet->getRowDimension(4)->setRowHeight(10);
 
     // Row 5: Column headers - Background merah dengan teks putih
-    $sheet->getStyle('A5:I5')->applyFromArray([
+    $sheet->getStyle('A5:J5')->applyFromArray([
       'font' => [
         'bold' => true,
         'size' => 12,
@@ -179,7 +182,7 @@ class CooperativeExport implements FromCollection, WithHeadings, WithMapping, Wi
       // Alternating row colors
       for ($row = $dataStartRow; $row <= $lastRow; $row++) {
         $fillColor = $row % 2 == 0 ? 'F9FAFB' : 'FFFFFF';
-        $sheet->getStyle("A{$row}:I{$row}")->applyFromArray([
+        $sheet->getStyle("A{$row}:J{$row}")->applyFromArray([
           'fill' => [
             'fillType' => Fill::FILL_SOLID,
             'startColor' => ['rgb' => $fillColor],
@@ -197,11 +200,11 @@ class CooperativeExport implements FromCollection, WithHeadings, WithMapping, Wi
           ->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
         // Center align untuk kolom Status
-        $sheet->getStyle("I{$row}:I{$row}")->getAlignment()
+        $sheet->getStyle("J{$row}:J{$row}")->getAlignment()
           ->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
         // Left align untuk kolom teks
-        $sheet->getStyle("B{$row}:H{$row}")->getAlignment()
+        $sheet->getStyle("B{$row}:I{$row}")->getAlignment()
           ->setHorizontal(Alignment::HORIZONTAL_LEFT);
       }
     }
@@ -219,14 +222,15 @@ class CooperativeExport implements FromCollection, WithHeadings, WithMapping, Wi
       $sheet->setCellValue("F{$totalRow}", '');
       $sheet->setCellValue("G{$totalRow}", '');
       $sheet->setCellValue("H{$totalRow}", '');
-      $sheet->setCellValue("I{$totalRow}", 'Total: ' . $allCooperatives->count() . ' Koperasi');
+      $sheet->setCellValue("I{$totalRow}", '');
+      $sheet->setCellValue("J{$totalRow}", 'Total: ' . $allCooperatives->count() . ' Koperasi');
 
       // Set alignment untuk kolom TOTAL
-      $sheet->getStyle("I{$totalRow}")->getAlignment()
+      $sheet->getStyle("J{$totalRow}")->getAlignment()
         ->setHorizontal(Alignment::HORIZONTAL_RIGHT);
 
       // Total row styling
-      $sheet->getStyle("A{$totalRow}:I{$totalRow}")->applyFromArray([
+      $sheet->getStyle("A{$totalRow}:J{$totalRow}")->applyFromArray([
         'font' => [
           'bold' => true,
           'size' => 11,

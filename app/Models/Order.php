@@ -64,7 +64,7 @@ class Order extends Model
     {
         static::creating(function (Order $order) {
             if (empty($order->order_number)) {
-                $order->order_number = self::generateOrderNumber();
+                $order->order_number = self::generateOrderNumber($order->cooperative_id);
             }
             if (empty($order->order_date)) {
                 $order->order_date = now();
@@ -74,36 +74,11 @@ class Order extends Model
 
     /**
      * Generate a unique order number in the format ORD-YYYYMMDD-XXXX
-     * where XXXX is a zero-padded sequence per day.
+     * Unique per cooperative
      */
-    public static function generateOrderNumber(): string
+    public static function generateOrderNumber(int $cooperativeId): string
     {
-        $datePart = now()->format('Ymd');
-        $prefix = 'ORD-' . $datePart . '-';
-
-        // Start with next sequence for today
-        $sequence = (int) self::whereDate('created_at', now()->toDateString())->count() + 1;
-
-        // Ensure uniqueness with a small safety loop
-        $attempts = 0;
-        do {
-            $seqPart = str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
-            $candidate = $prefix . $seqPart;
-            $exists = self::where('order_number', $candidate)->withTrashed()->exists();
-            if (! $exists) {
-                return $candidate;
-            }
-            $sequence++;
-            $attempts++;
-        } while ($attempts < 20);
-
-        // Fallback to a random suffix if sequence collisions persist
-        do {
-            $random = strtoupper(Str::random(4));
-            $candidate = $prefix . $random;
-        } while (self::where('order_number', $candidate)->withTrashed()->exists());
-
-        return $candidate;
+        return \App\Helpers\NumberGeneratorMultiTenant::generateOrderNumber($cooperativeId);
     }
 
     /**
@@ -239,5 +214,37 @@ class Order extends Model
     public function isCancelled(): bool
     {
         return $this->status === 'cancelled';
+    }
+
+    /**
+     * Calculate courier's share of delivery fee based on delivery settings.
+     * Returns the amount that goes to courier's wallet.
+     */
+    public function calculateCourierShare(): float
+    {
+        if ($this->delivery_fee <= 0 || $this->delivery_type !== 'delivery') {
+            return 0;
+        }
+
+        $deliverySetting = \App\Models\DeliverySetting::where('cooperative_id', $this->cooperative_id)
+            ->where('is_active', true)
+            ->first();
+
+        $courierSharePercentage = $deliverySetting ? (float) $deliverySetting->courier_share_percentage : 100.00;
+
+        return ($this->delivery_fee * $courierSharePercentage) / 100;
+    }
+
+    /**
+     * Calculate cooperative's share of delivery fee.
+     * Returns the amount that stays with cooperative as profit.
+     */
+    public function calculateCooperativeShare(): float
+    {
+        if ($this->delivery_fee <= 0 || $this->delivery_type !== 'delivery') {
+            return 0;
+        }
+
+        return $this->delivery_fee - $this->calculateCourierShare();
     }
 }

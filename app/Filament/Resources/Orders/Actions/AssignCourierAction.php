@@ -10,6 +10,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Log;
 
 class AssignCourierAction
 {
@@ -93,11 +94,29 @@ class AssignCourierAction
           'notes' => 'Driver ditugaskan untuk pengiriman pesanan',
         ]);
 
-        // Notify the user
+        // Notify the user via Filament
         $courier = Courier::find($record->courier_id);
         $message = "Driver {$courier->name} ({$courier->code}) telah ditugaskan untuk pesanan {$record->order_number}";
         if ($record->tracking_number) {
           $message .= " dengan nomor resi: {$record->tracking_number}";
+        }
+
+        // notification to courier via firebase
+        try {
+          if ($courier->fcm_token) {
+            $firebase = app(\App\Services\FirebaseService::class);
+            $firebase->sendNotification(
+              $courier->fcm_token,
+              'Pesanan Baru Masuk!',
+              "Hai {$courier->name}, kamu baru saja menerima tugas pengiriman baru untuk pesanan #{$record->order_number}. Segera cek aplikasi!",
+              [
+                'order_id' => (string) $record->id,
+                'type'     => 'NEW_ORDER'
+              ]
+            );
+          }
+        } catch (\Exception $e) {
+          Log::error("Gagal mengirim notifikasi FCM ke kurir: " . $e->getMessage());
         }
 
         Notification::make()

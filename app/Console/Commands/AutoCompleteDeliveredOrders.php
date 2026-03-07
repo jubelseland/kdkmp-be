@@ -17,7 +17,7 @@ class AutoCompleteDeliveredOrders extends Command
      * @var string
      */
     protected $signature = 'order:auto-complete-delivered 
-                            {--days=3 : Number of days after delivered status to auto-complete}
+                            {--days=1 : Number of days after delivered status to auto-complete}
                             {--dry-run : Run without actually updating orders}';
 
     /**
@@ -25,7 +25,7 @@ class AutoCompleteDeliveredOrders extends Command
      *
      * @var string
      */
-    protected $description = 'Auto-complete orders that have been in delivered status for X days (default: 3 days)';
+    protected $description = 'Auto-complete orders that have been in delivered status for X days (default: 1 day / 24 hours)';
 
     protected OrderRepository $orderRepository;
 
@@ -43,7 +43,8 @@ class AutoCompleteDeliveredOrders extends Command
         $days = (int) $this->option('days');
         $dryRun = $this->option('dry-run');
 
-        $this->info("Memulai auto-complete order yang sudah delivered lebih dari {$days} hari...");
+        $daysLabel = $days == 1 ? '1 hari (24 jam)' : "{$days} hari";
+        $this->info("Memulai auto-complete order yang sudah delivered lebih dari {$daysLabel}...");
 
         if ($dryRun) {
             $this->warn('DRY RUN MODE - Tidak ada perubahan yang akan dibuat');

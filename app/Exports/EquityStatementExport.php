@@ -85,7 +85,11 @@ class EquityStatementExport implements FromCollection, WithHeadings, WithMapping
         $hibahAdd = $this->equityData['breakdown']['penerimaan_hibah'] ?? 0;
         $totalHibah = $hibahBegin + $hibahAdd;
 
-        $totalOci = $this->equityData['breakdown']['penghasilan_komprehensif_lain'] ?? 0;
+        // OCI (Penghasilan Komprehensif Lain) - Akun 3107
+        $oci = collect($this->equityData['grouped_accounts']['other'] ?? [])->firstWhere('account_code', '3107');
+        $ociBegin = $oci['beginning_balance'] ?? 0;
+        $ociPeriod = $this->equityData['breakdown']['penghasilan_komprehensif_lain'] ?? 0;
+        $totalOci = $ociBegin + $ociPeriod;
 
         // Saldo Awal
         $startDateFormatted = Carbon::parse($this->equityData['period_start'])->subDay()->format('d M Y');
@@ -99,7 +103,7 @@ class EquityStatementExport implements FromCollection, WithHeadings, WithMapping
             'shu' => ($shuBegin ?? 0) > 0 ? $shuBegin : null,
             'cadangan' => $cadanganBegin > 0 ? $cadanganBegin : null,
             'hibah' => ($hibahBegin ?? 0) > 0 ? $hibahBegin : null,
-            'oci' => null,
+            'oci' => ($ociBegin ?? 0) > 0 ? $ociBegin : null,
         ];
 
         // Perubahan Ekuitas Header
@@ -145,7 +149,7 @@ class EquityStatementExport implements FromCollection, WithHeadings, WithMapping
                 'shu' => null,
                 'cadangan' => null,
                 'hibah' => null,
-                'oci' => $this->equityData['breakdown']['penghasilan_komprehensif_lain'],
+                'oci' => $ociPeriod,
             ];
         }
 

@@ -93,12 +93,16 @@ class CooperativeForm
                             ->live()
                             ->required()
                             ->disabled(fn($get) => blank($get('district_id'))),
+                        TextInput::make('nik')
+                            ->label('Nomor Induk Koperasi')
+                            ->placeholder('3201234567890123')
+                            ->maxLength(255)
+                            ->unique(ignoreRecord: true),
                         TextInput::make('legal_number')
                             ->label('Nomor Badan Hukum')
                             ->placeholder('AHU-0033698.AH.01.29.TAHUN 2025')
-                            ->required()
                             ->maxLength(255)
-                            ->unique(),
+                            ->unique(ignoreRecord: true),
                         TextInput::make('name')
                             ->label('Nama Koperasi')
                             ->placeholder('KOPERASI DESA MERAH PUTIH KOSAMBI SUKADIRI')
@@ -107,28 +111,29 @@ class CooperativeForm
                         Textarea::make('address')
                             ->label('Alamat Koperasi')
                             ->placeholder('Jl. Raya Kosambi No. 123, Desa Kosambi, Kecamatan Sukadiri, Kabupaten Tangerang')
-                            ->required()
                             ->columnSpanFull(),
                         TextInput::make('phone')
                             ->label('Nomor Telepon Koperasi')
                             ->tel()
                             ->placeholder('+6281234567890')
-                            ->required()
                             ->maxLength(255),
                         TextInput::make('email')
                             ->label('Email Koperasi')
                             ->email()
                             ->placeholder('admin@koperasikosambi.co.id')
-                            ->required()
                             ->maxLength(255),
                         DatePicker::make('established_date')
                             ->label('Tanggal Berdiri')
-                            ->required()
                             ->date()
                             ->columnSpanFull(),
                         FileUpload::make('logo')
                             ->label('Logo Koperasi')
                             ->image()
+                            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
+                            ->rules([new \App\Rules\SecureImageUpload()])
+                            ->validationMessages([
+                                'mimetypes' => 'File harus berupa gambar yang valid (JPG, PNG, GIF, atau WEBP).',
+                            ])
                             ->directory('cooperatives/logos')
                             ->disk('public')
                             ->imageEditor()
@@ -140,6 +145,10 @@ class CooperativeForm
                             ->directory('cooperatives/ad')
                             ->disk('public')
                             ->acceptedFileTypes(['application/pdf'])
+                            ->rules([new \App\Rules\SecurePdfUpload()])
+                            ->validationMessages([
+                                'mimetypes' => 'File harus berupa PDF yang valid.',
+                            ])
                             ->maxSize(5120)
                             ->helperText('Upload file Anggaran Dasar dalam format PDF (maksimal 5MB)')
                             ->downloadable()
@@ -150,6 +159,10 @@ class CooperativeForm
                             ->directory('cooperatives/art')
                             ->disk('public')
                             ->acceptedFileTypes(['application/pdf'])
+                            ->rules([new \App\Rules\SecurePdfUpload()])
+                            ->validationMessages([
+                                'mimetypes' => 'File harus berupa PDF yang valid.',
+                            ])
                             ->maxSize(5120)
                             ->helperText('Upload file Anggaran Rumah Tangga dalam format PDF (maksimal 5MB)')
                             ->downloadable()

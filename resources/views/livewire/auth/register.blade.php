@@ -2,8 +2,13 @@
 
 use App\Models\User;
 use App\Models\Cooperative;
+use App\Filament\Superadmin\Resources\AdminVerifications\AdminVerificationResource;
+use Filament\Actions\Action;
+use Filament\Notifications\Notification;
 use Illuminate\Auth\Events\Registered;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rules;
 use Livewire\Attributes\Layout;
@@ -33,10 +38,14 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
             ->pluck('name', 'id')
             ->toArray();
 
-        $this->roleOptions = Role::query()
+        // Gunakan withoutGlobalScopes agar global roles (team_id = NULL atau 0)
+        // selalu muncul meski tidak ada team context (unauthenticated request).
+        $this->roleOptions = Role::withoutGlobalScopes()
+            ->whereNull('team_id')
             ->orderBy('name')
             ->get()
             ->reject(fn(Role $role) => Str::lower($role->name) === 'super_admin')
+            ->reject(fn(Role $role) => Str::lower($role->name) === 'panel_user')
             ->pluck('name', 'id')
             ->toArray();
     }
@@ -86,11 +95,54 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
 
         event(new Registered(($user = User::create($validated))));
 
-        $teamId = $validated['cooperative_id'] ?: 0;
-        setPermissionsTeamId($teamId);
-        $user->roles()->syncWithPivotValues([$roleId], [
-            config('permission.column_names.team_foreign_key', 'team_id') => $teamId,
+        // Assign role menggunakan direct DB insert untuk menghindari interferensi
+        // Spatie global scope (roles di DB punya team_id = NULL).
+        // Gunakan team_id = 0 agar konsisten dengan arsitektur global roles
+        // dan agar User::roles() menemukannya di semua context tenant.
+        DB::table(config('permission.table_names.model_has_roles'))->insert([
+            'role_id'    => $roleId,
+            'model_type' => $user->getMorphClass(),
+            'model_id'   => $user->id,
+            'team_id'    => 0,
         ]);
+
+        // Flush permission cache agar perubahan langsung berlaku
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+
+        // Kirim notifikasi ke superadmin bahwa ada pengajuan admin koperasi baru.
+        try {
+            $cooperativeName = Cooperative::query()
+                ->whereKey($validated['cooperative_id'])
+                ->value('name') ?? 'Koperasi';
+            $roleName = Role::withoutGlobalScopes()
+                ->whereKey($roleId)
+                ->value('name') ?? 'Admin Koperasi';
+
+            $superadmins = User::query()
+                ->whereNull('cooperative_id')
+                ->where('status', User::STATUS_APPROVED)
+                ->get(['id', 'name', 'email']);
+
+            foreach ($superadmins as $superadmin) {
+                Notification::make()
+                    ->title('Pengajuan Admin Koperasi Baru')
+                    ->icon('heroicon-o-user-plus')
+                    ->warning()
+                    ->body("{$user->name} ({$roleName}) dari {$cooperativeName} menunggu verifikasi.")
+                    ->actions([
+                        Action::make('verify')
+                            ->label('Verifikasi Sekarang')
+                            ->icon('heroicon-o-check-badge')
+                            ->color('warning')
+                            ->url(AdminVerificationResource::getUrl(panel: 'superadmin'))
+                            ->button()
+                            ->markAsRead(),
+                    ])
+                    ->sendToDatabase($superadmin, isEventDispatched: true);
+            }
+        } catch (\Throwable $exception) {
+            Log::error('Gagal kirim notifikasi pengajuan admin koperasi ke superadmin: ' . $exception->getMessage());
+        }
 
         Session::flash('status', 'Pengajuan registrasi berhasil dikirim. Tunggu persetujuan admin.');
 
@@ -131,7 +183,7 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
 
             <button
                 type="button"
-                x-on:click="window.open('https://bit.ly/KdkmpKabTangerang', '_blank')"
+                x-on:click="window.open('https://s.id/KDKMP-App', '_blank')"
                 class="rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-4 text-left shadow-sm transition hover:border-red-200 hover:bg-white hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600">
                 <p class="text-sm font-semibold text-zinc-700">Anggota Koperasi</p>
                 <p class="mt-1 text-xs text-zinc-500">Daftar via aplikasi mobile resmi</p>
@@ -139,7 +191,7 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
 
             <button
                 type="button"
-                x-on:click="window.open('https://bit.ly/KdkmpKabTangerang', '_blank')"
+                x-on:click="window.open('https://s.id/KDKMP-Kurir', '_blank')"
                 class="rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-4 text-left shadow-sm transition hover:border-red-200 hover:bg-white hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600">
                 <p class="text-sm font-semibold text-zinc-700">Mitra Kurir</p>
                 <p class="mt-1 text-xs text-zinc-500">Hubungi admin koperasi untuk proses aktivasi.</p>
@@ -296,7 +348,7 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
                     x-show="open"
                     x-transition
                     x-on:click.outside="open = false"
-                    class="absolute z-20 mt-1 w-full overflow-hidden rounded-2xl border border-red-100 bg-white shadow-2xl">
+                    class="absolute z-20 bottom-full mb-1 w-full overflow-hidden rounded-2xl border border-red-100 bg-white shadow-2xl">
                     <div class="border-b border-red-50/80 bg-red-50/40 p-3">
                         <flux:input
                             wire:model.live.debounce.200ms="roleSearch"

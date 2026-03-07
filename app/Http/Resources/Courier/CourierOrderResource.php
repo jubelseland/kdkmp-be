@@ -20,6 +20,14 @@ class CourierOrderResource extends JsonResource
             'tracking_number' => $this->tracking_number,
             'status' => $this->status,
             'delivery_fee' => (int) $this->delivery_fee,
+            'courier_earning' => $this->when(
+                $this->delivery_type === 'delivery' && $this->delivery_fee > 0,
+                (int) $this->calculateCourierShare()
+            ),
+            'cooperative_share' => $this->when(
+                $this->delivery_type === 'delivery' && $this->delivery_fee > 0,
+                (int) $this->calculateCooperativeShare()
+            ),
             'total_amount' => (int) $this->total_amount,
             'order_date' => $this->order_date ? $this->order_date->format('Y-m-d H:i:s') : null,
             'member' => $this->when($this->relationLoaded('member'), [
@@ -65,6 +73,19 @@ class CourierOrderResource extends JsonResource
             }),
             'items_count' => $this->when($this->relationLoaded('orderDetails'), function () {
                 return $this->orderDetails->count();
+            }),
+            'payment_method' => $this->when($this->relationLoaded('paymentMethod'), function () {
+                if (!$this->paymentMethod) {
+                    return null;
+                }
+                return [
+                    'id' => $this->paymentMethod->id,
+                    'name' => $this->paymentMethod->name,
+                    'type' => $this->paymentMethod->type,
+                ];
+            }),
+            'is_cod' => $this->when($this->relationLoaded('paymentMethod'), function () {
+                return $this->paymentMethod && $this->paymentMethod->type === 'cash';
             }),
         ];
     }

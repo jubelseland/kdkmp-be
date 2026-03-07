@@ -22,8 +22,8 @@ class ViewOrder extends ViewRecord
       UpdateOrderStatusAction::make(),
       AssignCourierAction::make(),
       ReassignCourierAction::make(),
-      EditAction::make(),
-      DeleteAction::make(),
+      // EditAction::make(),
+      // DeleteAction::make(),
     ];
   }
 

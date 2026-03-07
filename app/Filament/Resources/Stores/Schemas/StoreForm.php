@@ -93,7 +93,7 @@ class StoreForm
                                                 Toggle::make('is_official')
                                                     ->label('Toko Official POS')
                                                     ->helperText('Tandai sebagai toko official untuk sistem kasir dan inventory.')
-                                                    ->default(false)
+                                                    ->default(true)
                                                     ->reactive(),
                                             ]),
                                     ])
@@ -112,7 +112,7 @@ class StoreForm
                                         Map::make('location')
                                             ->label('Lokasi Toko (Pilih di Peta)')
                                             ->columnSpanFull()
-                                            ->defaultLocation(latitude: -6.2088, longitude: 106.8456) // Jakarta default
+                                            ->defaultLocation(latitude: -6.2744, longitude: 106.4855) // Fallback: Alun-Alun Tigaraksa
                                             ->afterStateUpdated(function ($state, callable $set) {
                                                 $set('latitude', $state['lat']);
                                                 $set('longitude', $state['lng']);
@@ -138,8 +138,7 @@ class StoreForm
                                             ->extraStyles([
                                                 'min-height: 50vh',
                                                 'border-radius: 10px'
-                                            ])
-                                            ->helperText('Klik atau drag marker untuk menentukan lokasi toko. Koordinat akan otomatis tersimpan.'),
+                                            ]),
 
                                         Grid::make(2)
                                             ->schema([
@@ -161,6 +160,11 @@ class StoreForm
                                         FileUpload::make('logo')
                                             ->label('Logo Toko')
                                             ->image()
+                                            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
+                                            ->rules([new \App\Rules\SecureImageUpload()])
+                                            ->validationMessages([
+                                                'mimetypes' => 'File harus berupa gambar yang valid (JPG, PNG, GIF, atau WEBP).',
+                                            ])
                                             ->imageEditor()
                                             ->imageEditorAspectRatios([
                                                 '16:9',
@@ -198,7 +202,7 @@ class StoreForm
                                                             ->placeholder('08:00-17:00'),
                                                     ]),
                                             ])
-                                            ->defaultItems(5)
+                                            ->defaultItems(1)
                                             ->addActionLabel('Tambah Hari')
                                             ->collapsible()
                                             ->columnSpanFull(),

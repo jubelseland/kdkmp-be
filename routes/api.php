@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\ProgramTabungan\ProgramTypeController;
 use App\Http\Controllers\Api\Report\ReportController;
 use App\Http\Controllers\Api\Saving\SavingController;
 use App\Http\Controllers\Api\Saving\SavingWithdrawalController;
+use App\Http\Controllers\Api\Saving\SavingTypeController;
 use App\Http\Controllers\Api\Store\ProductCategoryController;
 use App\Http\Controllers\Api\Store\ProductController;
 use App\Http\Controllers\Api\Store\StoreController;
@@ -53,6 +54,9 @@ Route::controller(AuthController::class)->prefix('auth')->group(function () {
     Route::middleware('throttle:auth')->group(function () {
         Route::post('/login', 'login');
         Route::post('/register', 'register');
+        Route::post('/forgot-password', 'forgotPassword');
+        Route::post('/verify-otp', 'verifyOtp');
+        Route::post('/reset-password', 'resetPassword');
     });
 
     // Location data for registration form
@@ -99,11 +103,9 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         Route::post('/validate-coordinates', 'validateCoordinates');
     });
 
-    // Program Tabungan - Available to all authenticated users (no member.exists middleware)
-    // Public endpoints for browsing program types and packages
     Route::apiResource('program-types', ProgramTypeController::class)->only(['index', 'show']);
+    Route::get('/savings/types', [SavingTypeController::class, 'index']);
 
-    // Routes requiring member verification
     Route::middleware('member.exists')->group(function () {
 
         // Savings
@@ -257,6 +259,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     */
     Route::controller(CourierController::class)->prefix('courier')->group(function () {
         Route::get('/profile', 'profile');
+        Route::get('/profile_test', 'profileTest');
         Route::get('/statistics', 'getStatistics');
 
         // Availability Management
@@ -277,11 +280,18 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         Route::put('/bank-accounts/{id}', 'updateBankAccount');
         Route::put('/bank-accounts/{id}/set-primary', 'setPrimaryBankAccount');
         Route::delete('/bank-accounts/{id}', 'deleteBankAccount');
+
+        // Education Contents
+        Route::get('/education-contents', 'getEducationContents');
+        Route::get('/education-contents/{id}', 'getEducationContentDetail');
+
+        // FCM Token Update
+        Route::post('/update-fcm-token', 'updateFcmToken');
+        Route::get('/orders/{orderId}/assign-courier/{courierUserId}', 'assignCourier');
     });
 });
 
 /*
-|--------------------------------------------------------------------------
 | Public Article Routes (no auth)
 |--------------------------------------------------------------------------
 |

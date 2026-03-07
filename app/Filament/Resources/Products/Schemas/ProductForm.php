@@ -16,6 +16,9 @@ use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Schema;
+use Filament\Facades\Filament;
+use Illuminate\Validation\Rules\Unique;
+
 
 class ProductForm
 {
@@ -81,22 +84,62 @@ class ProductForm
                                                 TextInput::make('sku')
                                                     ->label('SKU')
                                                     ->placeholder('Auto-generate jika kosong')
-                                                    ->unique()
+                                                    ->unique(ignoreRecord: true, modifyRuleUsing: fn(Unique $rule) => $rule->where('cooperative_id', Filament::getTenant()->id))
                                                     ->maxLength(100)
                                                     ->helperText('Kode unik produk. Otomatis di-generate jika tidak diisi.'),
 
                                                 TextInput::make('barcode')
                                                     ->label('Barcode')
                                                     ->placeholder('Auto-generate jika kosong')
-                                                    ->unique()
+                                                    ->unique(ignoreRecord: true, modifyRuleUsing: fn(Unique $rule) => $rule->where('cooperative_id', Filament::getTenant()->id))
                                                     ->maxLength(100)
                                                     ->helperText('Barcode 13 digit untuk scan di POS. Otomatis di-generate jika tidak diisi.'),
 
-                                                TextInput::make('unit')
+                                                Select::make('unit')
                                                     ->label('Satuan')
-                                                    ->placeholder('pcs, kg, liter, dll')
+                                                    ->options([
+                                                        // Satuan umum
+                                                        'pcs' => 'Pcs',
+                                                        'unit' => 'Unit',
+                                                        'set' => 'Set',
+                                                        'pasang' => 'Pasang',
+                                                        'buah' => 'Buah',
+                                                        'lembar' => 'Lembar',
+                                                        'batang' => 'Batang',
+                                                        'bungkus' => 'Bungkus',
+                                                        'sachet' => 'Sachet',
+                                                        'kardus' => 'Kardus',
+                                                        'box' => 'Box',
+                                                        'pack' => 'Pack',
+                                                        'dus' => 'Dus',
+                                                        'kaleng' => 'Kaleng',
+                                                        'botol' => 'Botol',
+                                                        'tube' => 'Tube',
+                                                        'roll' => 'Roll',
+                                                        'lusin' => 'Lusin',
+                                                        'gross' => 'Gross',
+                                                        'rim' => 'Rim',
+                                                        'bal' => 'Bal',
+                                                        // Satuan berat
+                                                        'kg' => 'Kg',
+                                                        'gr' => 'Gr',
+                                                        'ons' => 'Ons',
+                                                        'ton' => 'Ton',
+                                                        // Satuan volume/cairan
+                                                        'liter' => 'Liter',
+                                                        'ml' => 'Ml (Mililiter)',
+                                                        'cc' => 'Cc (Centimeter Kubik)',
+                                                        'galon' => 'Galon',
+                                                        // Satuan panjang
+                                                        'meter' => 'Meter',
+                                                        'cm' => 'Cm (Centimeter)',
+                                                        'm2' => 'M² (Meter Persegi)',
+                                                        'm3' => 'M³ (Meter Kubik)',
+                                                    ])
+                                                    ->searchable()
                                                     ->required()
-                                                    ->maxLength(50),
+                                                    ->placeholder('Pilih satuan produk')
+                                                    ->helperText('Pilih satuan yang sesuai untuk produk'),
 
                                                 RichEditor::make('description')
                                                     ->label('Deskripsi Produk')
@@ -252,6 +295,11 @@ class ProductForm
                                         FileUpload::make('images')
                                             ->hiddenLabel()
                                             ->image()
+                                            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
+                                            ->rules([new \App\Rules\SecureImageUpload()])
+                                            ->validationMessages([
+                                                'mimetypes' => 'File harus berupa gambar yang valid (JPG, PNG, GIF, atau WEBP).',
+                                            ])
                                             ->imageEditor()
                                             ->imageEditorAspectRatios([
                                                 '16:9',

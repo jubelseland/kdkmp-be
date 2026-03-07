@@ -102,11 +102,13 @@ class GenerateClosingEntriesAction
 
           $journalNumbers = collect($result['journals'])->pluck('journal_number')->implode(', ');
 
+          $shuLabel = $shuAmount > 0 ? "Laba" : ($shuAmount < 0 ? "Rugi" : "Break Even");
+
           Notification::make()
             ->title('Jurnal Penutup Berhasil Dibuat')
-            ->body("Berhasil membuat {$journalCount} jurnal penutup: {$journalNumbers}\n\nSHU: Rp " . number_format($shuAmount, 0, ',', '.') . "\nTotal Pendapatan: Rp " . number_format($totalRevenue, 0, ',', '.') . "\nTotal HPP: Rp " . number_format($totalCogs, 0, ',', '.') . "\nTotal Beban: Rp " . number_format($totalExpense, 0, ',', '.') . "\n\nStatus: DRAFT (silakan review dan posting).")
+            ->body("Berhasil membuat {$journalCount} jurnal penutup: {$journalNumbers}\n\nSHU ({$shuLabel}): Rp " . number_format(abs($shuAmount), 0, ',', '.') . "\nTotal Pendapatan: Rp " . number_format($totalRevenue, 0, ',', '.') . "\nTotal HPP: Rp " . number_format($totalCogs, 0, ',', '.') . "\nTotal Beban: Rp " . number_format($totalExpense, 0, ',', '.') . "\n\nJurnal yang dibuat:\n1. Penutupan Pendapatan → Ikhtisar Hasil Usaha\n2. Penutupan HPP → Ikhtisar Hasil Usaha\n3. Penutupan Beban → Ikhtisar Hasil Usaha\n4. Penutupan Ikhtisar Hasil Usaha → SHU\n\nStatus: DRAFT (silakan review dan posting).")
             ->success()
-            ->duration(15000)
+            ->duration(20000)
             ->send();
         } catch (\Exception $e) {
           Notification::make()

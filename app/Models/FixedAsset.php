@@ -49,7 +49,7 @@ class FixedAsset extends Model
     {
         static::creating(function (FixedAsset $asset) {
             if (empty($asset->asset_code)) {
-                $asset->asset_code = self::generateAssetCode();
+                $asset->asset_code = self::generateAssetCode($asset->cooperative_id);
             }
 
             // Set initial book value = purchase price
@@ -61,35 +61,33 @@ class FixedAsset extends Model
 
     /**
      * Generate unique asset code
+     * Format: ASET-{YYYYMMDD}-{SEQUENCE}
+     * Unique per cooperative (database should have composite unique: cooperative_id + asset_code)
      */
-    public static function generateAssetCode(): string
+    public static function generateAssetCode(?int $cooperativeId = null): string
     {
         $datePart = now()->format('Ymd');
         $prefix = 'ASET-' . $datePart . '-';
 
-        // Start with next sequence for today
-        $sequence = (int) self::whereDate('created_at', now()->toDateString())->count() + 1;
+        // Build query with lockForUpdate to prevent race conditions
+        $query = self::where('asset_code', 'LIKE', $prefix . '%')
+            ->orderBy('asset_code', 'desc')
+            ->lockForUpdate();
 
-        // Ensure uniqueness
-        $attempts = 0;
-        do {
-            $seqPart = str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
-            $candidate = $prefix . $seqPart;
-            $exists = self::where('asset_code', $candidate)->withTrashed()->exists();
-            if (!$exists) {
-                return $candidate;
-            }
-            $sequence++;
-            $attempts++;
-        } while ($attempts < 20);
+        // Filter by cooperative if provided
+        if ($cooperativeId) {
+            $query->where('cooperative_id', $cooperativeId);
+        }
 
-        // Fallback to random suffix
-        do {
-            $random = strtoupper(Str::random(4));
-            $candidate = $prefix . $random;
-        } while (self::where('asset_code', $candidate)->withTrashed()->exists());
+        $lastAsset = $query->first();
 
-        return $candidate;
+        if ($lastAsset && preg_match('/-(\d{4})$/', $lastAsset->asset_code, $matches)) {
+            $sequence = intval($matches[1]) + 1;
+        } else {
+            $sequence = 1;
+        }
+
+        return $prefix . str_pad((string)$sequence, 4, '0', STR_PAD_LEFT);
     }
 
     /**

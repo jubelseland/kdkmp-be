@@ -33,7 +33,7 @@ class MemberResource extends Resource
 
     protected static ?string $navigationLabel = 'Data Anggota';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Manajemen Koperasi';
+    protected static string | UnitEnum | null $navigationGroup = 'Manajemen Keanggotaan';
 
     protected static ?string $pluralModelLabel = 'Data Anggota';
 

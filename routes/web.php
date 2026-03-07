@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\NewsController;
 use App\Models\Article;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Features;
 use Livewire\Volt\Volt;
@@ -40,7 +41,16 @@ Route::get('/news', [NewsController::class, 'index'])->name('news.index');
 Route::get('/news/{slug}', [NewsController::class, 'show'])->name('news.show');
 
 Route::get('dashboard', function () {
-    return redirect()->intended('/admin');
+    /** @var \App\Models\User|null $user */
+    $user = Auth::user();
+
+    if (! $user) {
+        return redirect()->route('login');
+    }
+
+    return $user->isSuperAdmin() || $user->hasRole('super_admin')
+        ? redirect('/superadmin')
+        : redirect('/admin');
 })
     ->middleware(['auth', 'verified'])
     ->name('dashboard');

@@ -3,7 +3,6 @@
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
-
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__ . '/../routes/web.php',
@@ -18,6 +17,14 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'member.exists' => \App\Http\Middleware\EnsureMemberExists::class,
         ]);
+
+        $middleware->trustProxies(
+            at: '127.0.0.1',
+            headers: \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_FOR
+                | \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_HOST
+                | \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_PORT
+                | \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_PROTO
+        );
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // Handle API exceptions

@@ -31,9 +31,9 @@ class ChartOfAccountResource extends Resource
 
     protected static ?string $navigationLabel = 'Kode Akun';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Laporan Keuangan';
+    protected static string | UnitEnum | null $navigationGroup = 'Master Data';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 3;
 
     public static function getNavigationBadge(): ?string
     {

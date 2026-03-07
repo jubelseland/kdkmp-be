@@ -2,14 +2,18 @@
 
 namespace App\Filament\Resources\PosTransactions\Tables;
 
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
+use Filament\Forms\Components\Textarea;
+use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Auth;
 
 class PosTransactionsTable
 {
@@ -102,6 +106,50 @@ class PosTransactionsTable
                 TrashedFilter::make(),
             ])
             ->recordActions([
+                Action::make('mark_as_refunded')
+                    ->label('Return')
+                    ->icon('heroicon-o-arrow-uturn-left')
+                    ->color('warning')
+                    ->visible(fn($record) => $record->status === 'completed')
+                    ->form([
+                        Textarea::make('refund_reason')
+                            ->label('Alasan Return')
+                            ->placeholder('Contoh: Barang rusak / salah input / transaksi dibatalkan pelanggan')
+                            ->rows(4)
+                            ->required()
+                            ->maxLength(1000),
+                    ])
+                    ->modalHeading('Proses Return Transaksi POS')
+                    ->modalDescription('Status transaksi akan diubah menjadi Dikembalikan. Stok dan jurnal pembalik diproses otomatis.')
+                    ->action(function ($record, array $data): void {
+                        if ($record->status !== 'completed') {
+                            Notification::make()
+                                ->title('Aksi tidak valid')
+                                ->body('Hanya transaksi dengan status selesai yang bisa diproses return.')
+                                ->warning()
+                                ->send();
+                            return;
+                        }
+
+                        $reason = trim((string) ($data['refund_reason'] ?? ''));
+                        $actor = Auth::user()?->name ?? 'System';
+                        $timestamp = now()->format('d/m/Y H:i:s');
+                        $refundNote = "[RETURN {$timestamp} oleh {$actor}] {$reason}";
+
+                        $currentNotes = trim((string) ($record->notes ?? ''));
+                        $newNotes = $currentNotes !== '' ? $currentNotes . PHP_EOL . $refundNote : $refundNote;
+
+                        $record->update([
+                            'status' => 'refunded',
+                            'notes' => $newNotes,
+                        ]);
+
+                        Notification::make()
+                            ->title('Return berhasil diproses')
+                            ->body('Transaksi ditandai Dikembalikan. Stok dan jurnal pembalik diproses otomatis.')
+                            ->success()
+                            ->send();
+                    }),
                 ViewAction::make(),
             ])
             ->toolbarActions([

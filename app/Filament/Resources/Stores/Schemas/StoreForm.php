@@ -93,7 +93,7 @@ class StoreForm
                                                 Toggle::make('is_official')
                                                     ->label('Toko Official POS')
                                                     ->helperText('Tandai sebagai toko official untuk sistem kasir dan inventory.')
-                                                    ->default(false)
+                                                    ->default(true)
                                                     ->reactive(),
                                             ]),
                                     ])

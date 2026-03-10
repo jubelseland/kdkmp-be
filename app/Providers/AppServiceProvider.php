@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use BezhanSalleh\PanelSwitch\PanelSwitch;
 use App\Models\DeliveryTracking;
 use App\Models\Inventory;
 use App\Models\InventoryItem;
@@ -18,6 +19,7 @@ use App\Models\Role;
 use App\Models\SavingTransaction;
 use App\Models\SavingWithdrawal;
 use App\Models\ProgramTransaction;
+use App\Models\User as AppUser;
 use App\Observers\CourierObserver;
 use App\Observers\DeliveryTrackingObserver;
 use App\Observers\InventoryObserver;
@@ -32,10 +34,12 @@ use App\Observers\ProductObserver;
 use App\Observers\SavingTransactionObserver;
 use App\Observers\SavingWithdrawalObserver;
 use App\Observers\ProgramTransactionObserver;
+use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -90,6 +94,31 @@ class AppServiceProvider extends ServiceProvider
 
         // Configure rate limiters
         $this->configureRateLimiting();
+
+        PanelSwitch::configureUsing(function (PanelSwitch $panelSwitch): void {
+            $panelSwitch
+                ->panels(fn (): array => collect(Filament::getPanels())
+                    ->filter(function ($panel): bool {
+                        $user = Auth::user();
+
+                        return $user instanceof AppUser
+                            ? $user->canAccessPanel($panel)
+                            : false;
+                    })
+                    ->keys()
+                    ->values()
+                    ->all())
+                ->simple()
+                ->labels([
+                    'superadmin' => 'Panel Superadmin',
+                    'admin' => 'Panel Admin Koperasi',
+                ])
+                ->icons([
+                    'superadmin' => 'heroicon-o-building-office-2',
+                    'admin' => 'heroicon-o-squares-2x2',
+                ])
+                ->sort();
+        });
 
         // Override Breezy UpdatePassword component dengan komponen custom kita
         // Menggunakan event ServingFilament untuk override setelah plugin boot

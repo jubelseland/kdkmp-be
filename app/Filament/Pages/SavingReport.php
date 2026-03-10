@@ -2,8 +2,8 @@
 
 namespace App\Filament\Pages;
 
+use App\Exports\SavingReportExport;
 use App\Models\Member;
-use App\Models\SavingAccount;
 use App\Filament\Resources\SavingAccounts\Widgets\SavingAccounts;
 use Filament\Pages\Page;
 use Filament\Tables\Table;
@@ -15,9 +15,9 @@ use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Number;
 use Filament\Support\Icons\Heroicon;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
+use Maatwebsite\Excel\Facades\Excel;
 
 class SavingReport extends Page implements HasTable, HasActions
 {
@@ -51,26 +51,7 @@ class SavingReport extends Page implements HasTable, HasActions
   public function table(Table $table): Table
   {
     return $table
-      ->query(
-        Member::query()
-          ->with(['savingAccounts.savingType'])
-          ->selectRaw('
-                        members.id,
-                        members.full_name,
-                        members.member_number,
-                        members.nik,
-                        COALESCE(SUM(CASE WHEN saving_types.name = "Simpanan Pokok" THEN saving_accounts.balance ELSE 0 END), 0) as simpanan_pokok,
-                        COALESCE(SUM(CASE WHEN saving_types.name = "Simpanan Wajib" THEN saving_accounts.balance ELSE 0 END), 0) as simpanan_wajib,
-                        COALESCE(SUM(CASE WHEN saving_types.name = "Simpanan Sukarela" THEN saving_accounts.balance ELSE 0 END), 0) as simpanan_sukarela,
-                        COALESCE(SUM(saving_accounts.balance), 0) as total_simpanan
-                    ')
-          ->leftJoin('saving_accounts', 'members.id', '=', 'saving_accounts.member_id')
-          ->leftJoin('saving_types', 'saving_accounts.saving_type_id', '=', 'saving_types.id')
-          ->groupBy('members.id', 'members.full_name', 'members.member_number', 'members.nik')
-          ->when(Auth::check() && Auth::user()->cooperative_id, function (Builder $query) {
-            $query->where('members.cooperative_id', Auth::user()->cooperative_id);
-          })
-      )
+      ->query($this->getSavingReportQuery())
       ->columns([
         TextColumn::make('full_name')
           ->label('Nama Anggota')
@@ -131,14 +112,38 @@ class SavingReport extends Page implements HasTable, HasActions
     return [
       Action::make('export')
         ->label('Export Excel')
-        ->icon('heroicon-o-arrow-down-tray')
-        ->action('exportToExcel'),
+        ->icon('heroicon-o-document-arrow-up')
+        ->action(function () {
+          $fileName = 'Laporan_Simpanan_Anggota_' . now()->format('Y-m-d_His') . '.xlsx';
+
+          return Excel::download(
+            new SavingReportExport($this->getSavingReportQuery()),
+            $fileName
+          );
+        }),
     ];
   }
 
-  public function exportToExcel()
+  protected function getSavingReportQuery(): Builder
   {
-    // TODO: Implement Excel export
-    $this->notify('success', 'Export Excel berhasil!');
+    return Member::query()
+      ->with(['savingAccounts.savingType'])
+      ->selectRaw('
+          members.id,
+          members.full_name,
+          members.member_number,
+          members.nik,
+          COALESCE(SUM(CASE WHEN saving_types.name = "Simpanan Pokok" THEN saving_accounts.balance ELSE 0 END), 0) as simpanan_pokok,
+          COALESCE(SUM(CASE WHEN saving_types.name = "Simpanan Wajib" THEN saving_accounts.balance ELSE 0 END), 0) as simpanan_wajib,
+          COALESCE(SUM(CASE WHEN saving_types.name = "Simpanan Sukarela" THEN saving_accounts.balance ELSE 0 END), 0) as simpanan_sukarela,
+          COALESCE(SUM(saving_accounts.balance), 0) as total_simpanan
+      ')
+      ->leftJoin('saving_accounts', 'members.id', '=', 'saving_accounts.member_id')
+      ->leftJoin('saving_types', 'saving_accounts.saving_type_id', '=', 'saving_types.id')
+      ->groupBy('members.id', 'members.full_name', 'members.member_number', 'members.nik')
+      ->when(Auth::check() && Auth::user()->cooperative_id, function (Builder $query) {
+        $query->where('members.cooperative_id', Auth::user()->cooperative_id);
+      })
+      ->orderByDesc('total_simpanan');
   }
 }

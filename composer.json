@@ -8,6 +8,7 @@
     "require": {
         "php": "^8.2",
         "achyutn/filament-log-viewer": "^1.5",
+        "bezhansalleh/filament-panel-switch": "^3.0",
         "bezhansalleh/filament-shield": "^4.0",
         "charrafimed/global-search-modal": "^4.2",
         "dotswan/filament-map-picker": "^2.0",

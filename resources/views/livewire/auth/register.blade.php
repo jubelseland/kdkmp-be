@@ -2,8 +2,13 @@
 
 use App\Models\User;
 use App\Models\Cooperative;
+use App\Filament\Superadmin\Resources\AdminVerifications\AdminVerificationResource;
+use Filament\Actions\Action;
+use Filament\Notifications\Notification;
 use Illuminate\Auth\Events\Registered;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rules;
 use Livewire\Attributes\Layout;
@@ -33,10 +38,14 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
             ->pluck('name', 'id')
             ->toArray();
 
-        $this->roleOptions = Role::query()
+        // Gunakan withoutGlobalScopes agar global roles (team_id = NULL atau 0)
+        // selalu muncul meski tidak ada team context (unauthenticated request).
+        $this->roleOptions = Role::withoutGlobalScopes()
+            ->whereNull('team_id')
             ->orderBy('name')
             ->get()
             ->reject(fn(Role $role) => Str::lower($role->name) === 'super_admin')
+            ->reject(fn(Role $role) => Str::lower($role->name) === 'panel_user')
             ->pluck('name', 'id')
             ->toArray();
     }
@@ -86,11 +95,54 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
 
         event(new Registered(($user = User::create($validated))));
 
-        $teamId = $validated['cooperative_id'] ?: 0;
-        setPermissionsTeamId($teamId);
-        $user->roles()->syncWithPivotValues([$roleId], [
-            config('permission.column_names.team_foreign_key', 'team_id') => $teamId,
+        // Assign role menggunakan direct DB insert untuk menghindari interferensi
+        // Spatie global scope (roles di DB punya team_id = NULL).
+        // Gunakan team_id = 0 agar konsisten dengan arsitektur global roles
+        // dan agar User::roles() menemukannya di semua context tenant.
+        DB::table(config('permission.table_names.model_has_roles'))->insert([
+            'role_id'    => $roleId,
+            'model_type' => $user->getMorphClass(),
+            'model_id'   => $user->id,
+            'team_id'    => 0,
         ]);
+
+        // Flush permission cache agar perubahan langsung berlaku
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+
+        // Kirim notifikasi ke superadmin bahwa ada pengajuan admin koperasi baru.
+        try {
+            $cooperativeName = Cooperative::query()
+                ->whereKey($validated['cooperative_id'])
+                ->value('name') ?? 'Koperasi';
+            $roleName = Role::withoutGlobalScopes()
+                ->whereKey($roleId)
+                ->value('name') ?? 'Admin Koperasi';
+
+            $superadmins = User::query()
+                ->whereNull('cooperative_id')
+                ->where('status', User::STATUS_APPROVED)
+                ->get(['id', 'name', 'email']);
+
+            foreach ($superadmins as $superadmin) {
+                Notification::make()
+                    ->title('Pengajuan Admin Koperasi Baru')
+                    ->icon('heroicon-o-user-plus')
+                    ->warning()
+                    ->body("{$user->name} ({$roleName}) dari {$cooperativeName} menunggu verifikasi.")
+                    ->actions([
+                        Action::make('verify')
+                            ->label('Verifikasi Sekarang')
+                            ->icon('heroicon-o-check-badge')
+                            ->color('warning')
+                            ->url(AdminVerificationResource::getUrl(panel: 'superadmin'))
+                            ->button()
+                            ->markAsRead(),
+                    ])
+                    ->sendToDatabase($superadmin, isEventDispatched: true);
+            }
+        } catch (\Throwable $exception) {
+            Log::error('Gagal kirim notifikasi pengajuan admin koperasi ke superadmin: ' . $exception->getMessage());
+        }
 
         Session::flash('status', 'Pengajuan registrasi berhasil dikirim. Tunggu persetujuan admin.');
 

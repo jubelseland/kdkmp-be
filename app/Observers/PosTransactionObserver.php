@@ -81,6 +81,13 @@ class PosTransactionObserver
                     Log::error("PosTransactionObserver: Failed to create auto journal for POS transaction #{$transaction->id}");
                 }
             } elseif (in_array($newStatus, ['cancelled', 'refunded']) && $oldStatus === 'completed') {
+                // Return stock when completed transaction is cancelled/refunded.
+                foreach ($transaction->details as $item) {
+                    if ($item->product) {
+                        $item->product->increment('stock_quantity', $item->quantity);
+                    }
+                }
+
                 // Transaction was cancelled or refunded - create reversal journal
                 $reversalJournal = AutoJournalService::reverseFromPosTransaction($transaction);
                 if ($reversalJournal) {

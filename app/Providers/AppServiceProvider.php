@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use BezhanSalleh\PanelSwitch\PanelSwitch;
 use App\Models\DeliveryTracking;
 use App\Models\Inventory;
 use App\Models\InventoryItem;
@@ -18,6 +19,7 @@ use App\Models\Role;
 use App\Models\SavingTransaction;
 use App\Models\SavingWithdrawal;
 use App\Models\ProgramTransaction;
+use App\Models\User as AppUser;
 use App\Observers\CourierObserver;
 use App\Observers\DeliveryTrackingObserver;
 use App\Observers\InventoryObserver;
@@ -32,7 +34,12 @@ use App\Observers\ProductObserver;
 use App\Observers\SavingTransactionObserver;
 use App\Observers\SavingWithdrawalObserver;
 use App\Observers\ProgramTransactionObserver;
+use Filament\Facades\Filament;
+use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -88,12 +95,97 @@ class AppServiceProvider extends ServiceProvider
         // Configure rate limiters
         $this->configureRateLimiting();
 
+        PanelSwitch::configureUsing(function (PanelSwitch $panelSwitch): void {
+            $panelSwitch
+                ->panels(fn (): array => collect(Filament::getPanels())
+                    ->filter(function ($panel): bool {
+                        $user = Auth::user();
+
+                        return $user instanceof AppUser
+                            ? $user->canAccessPanel($panel)
+                            : false;
+                    })
+                    ->keys()
+                    ->values()
+                    ->all())
+                ->simple()
+                ->labels([
+                    'superadmin' => 'Panel Superadmin',
+                    'admin' => 'Panel Admin Koperasi',
+                ])
+                ->icons([
+                    'superadmin' => 'heroicon-o-building-office-2',
+                    'admin' => 'heroicon-o-squares-2x2',
+                ])
+                ->sort();
+        });
+
         // Override Breezy UpdatePassword component dengan komponen custom kita
         // Menggunakan event ServingFilament untuk override setelah plugin boot
         Event::listen(ServingFilament::class, function () {
             // Override component setelah Breezy mendaftarkannya
             Livewire::component('update_password', UpdatePassword::class);
         });
+        
+        // Force HTTPS for production and development environments
+        if ($this->app->environment('production') || $this->app->environment('development')) {
+            URL::forceScheme('https');
+        }
+        // Force the root URL to the configured app.url
+        $url = $this->app['url'];
+        $url->forceRootUrl(config('app.url'));
+
+        $this->configureLivewireAndFluxSubpath();
+    }
+
+    /**
+     * When the app is served from a subpath (e.g. APP_URL=https://domain.com/kdkmp),
+     * register Livewire and Flux routes under that subpath and ensure script URLs include it.
+     */
+    protected function configureLivewireAndFluxSubpath(): void
+    {
+        $subpath = $this->applicationSubpath();
+
+        if ($subpath === '') {
+            return;
+        }
+
+        $prefix = '/'.$subpath;
+
+        // Livewire: script and update routes must be under the subpath
+        Livewire::setScriptRoute(function ($handle) use ($prefix) {
+            return Route::get($prefix.'/livewire/livewire.js', $handle);
+        });
+        Livewire::setUpdateRoute(function ($handle) use ($prefix) {
+            return Route::post($prefix.'/livewire/update', $handle);
+        });
+
+        // Flux: register asset routes under the subpath (Flux only registers /flux/* by default)
+        Route::prefix($subpath)->group(function () {
+            Route::get('/flux/flux.js', [\Flux\AssetManager::class, 'fluxJs']);
+            Route::get('/flux/flux.min.js', [\Flux\AssetManager::class, 'fluxMinJs']);
+            Route::get('/flux/editor.css', [\Flux\AssetManager::class, 'editorCss']);
+            Route::get('/flux/editor.js', [\Flux\AssetManager::class, 'editorJs']);
+            Route::get('/flux/editor.min.js', [\Flux\AssetManager::class, 'editorMinJs']);
+        });
+
+        // Override @fluxScripts so script src uses full URL (including subpath) instead of hardcoded /flux/flux.js
+        Blade::directive('fluxScripts', function ($expression) {
+            return "<?php echo app(\App\Support\FluxScriptsWithSubpath::class)->render(); ?>";
+        });
+    }
+
+    /**
+     * Subpath segment from APP_URL (e.g. "kdkmp" when APP_URL is https://domain.com/kdkmp).
+     */
+    protected function applicationSubpath(): string
+    {
+        $path = parse_url(config('app.url'), PHP_URL_PATH);
+        if ($path === null || $path === '' || $path === '/') {
+            return '';
+        }
+
+        return trim($path, '/');
     }
 
     /**

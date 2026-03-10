@@ -55,7 +55,7 @@ new #[Layout('components.layouts.auth')] class extends Component {
         RateLimiter::clear($this->throttleKey());
         Session::regenerate();
 
-        return redirect()->intended('/admin');
+        return redirect()->intended($this->resolvePanelRedirect($user));
     }
 
     /**
@@ -74,6 +74,13 @@ new #[Layout('components.layouts.auth')] class extends Component {
         }
 
         return $user;
+    }
+
+    protected function resolvePanelRedirect(User $user): string
+    {
+        return $user->isSuperAdmin() || $user->hasRole('super_admin')
+            ? '/superadmin'
+            : '/admin';
     }
 
     /**
@@ -110,7 +117,9 @@ new #[Layout('components.layouts.auth')] class extends Component {
     <x-auth-header title="Masuk ke akun Anda" description="Masukkan email dan kata sandi untuk melanjutkan ke dashboard." />
 
     <!-- Session Status -->
-    <x-auth-session-status class="text-center text-zinc-700" :status="session('status')" />
+    <x-auth-session-status
+        class="{{ session('status') === 'Pengajuan registrasi berhasil dikirim. Tunggu persetujuan admin.' ? 'text-center text-green-600' : 'text-center text-zinc-700' }}"
+        :status="session('status')" />
 
     <form method="POST" wire:submit="login" class="flex flex-col gap-6">
         <!-- Email Address -->

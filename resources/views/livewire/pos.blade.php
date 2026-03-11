@@ -38,7 +38,7 @@
                     </div>
 
                     {{-- MODAL SCAN CAMERA --}}
-                    <livewire:scanner-modal-component>
+                <livewire:scanner-modal-component />
                 </div>
 
                 <!-- Categories Section -->

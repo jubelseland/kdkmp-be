@@ -5,7 +5,6 @@ namespace App\Filament\Resources\LoanTypes\Schemas;
 use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Section;
 use Filament\Forms\Components\TextInput;
-use Filament\Support\RawJs;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\KeyValue;
 use Filament\Facades\Filament;
@@ -66,16 +65,16 @@ class LoanTypeForm
                             ->label('Jumlah Minimum')
                             ->placeholder('Contoh: 100.000')
                             ->prefix('Rp')
-                            ->mask(RawJs::make('$money($input)'))
-                            ->stripCharacters(',')
+                            ->inputMode('decimal')
+                            ->minValue(0)
                             ->required()
                             ->numeric(),
                         TextInput::make('max_amount')
                             ->label('Jumlah Maksimum')
                             ->placeholder('Contoh: 5.000.000')
                             ->prefix('Rp')
-                            ->mask(RawJs::make('$money($input)'))
-                            ->stripCharacters(',')
+                            ->inputMode('decimal')
+                            ->minValue(0)
                             ->required()
                             ->numeric(),
                         TextInput::make('interest_rate')
@@ -90,8 +89,8 @@ class LoanTypeForm
                             ->label('Biaya Administrasi')
                             ->placeholder('Contoh: 10.000')
                             ->prefix('Rp')
-                            ->mask(RawJs::make('$money($input)'))
-                            ->stripCharacters(',')
+                            ->inputMode('decimal')
+                            ->minValue(0)
                             ->required()
                             ->numeric(),
                         TextInput::make('penalty_rate')

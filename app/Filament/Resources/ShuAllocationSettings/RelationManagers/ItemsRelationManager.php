@@ -13,7 +13,6 @@ use Filament\Tables\Columns\ToggleColumn;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
-use Filament\Support\RawJs;
 use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -47,12 +46,11 @@ class ItemsRelationManager extends RelationManager
                     ->label('Persentase (%)')
                     ->numeric()
                     ->suffix('%')
+                    ->inputMode('decimal')
                     ->required()
                     ->minValue(0)
                     ->maxValue(100)
                     ->step(0.01)
-                    ->mask(RawJs::make('$money($input)'))
-                    ->stripCharacters(',')
                     ->helperText('Persentase alokasi untuk kategori ini')
                     ->default(0),
                 TextInput::make('order')

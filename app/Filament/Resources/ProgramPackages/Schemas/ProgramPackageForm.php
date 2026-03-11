@@ -12,7 +12,6 @@ use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Filament\Support\RawJs;
 
 class ProgramPackageForm
 {
@@ -56,8 +55,8 @@ class ProgramPackageForm
                             ->label('Harga Dasar')
                             ->numeric()
                             ->prefix('Rp')
-                            ->mask(RawJs::make('$money($input)'))
-                            ->stripCharacters(',')
+                            ->inputMode('decimal')
+                            ->minValue(0)
                             ->placeholder('0')
                             ->required()
                             ->helperText('Harga dasar paket. Jika ada varian, harga varian akan digunakan'),
@@ -105,8 +104,8 @@ class ProgramPackageForm
                                     ->label('Harga')
                                     ->numeric()
                                     ->prefix('Rp')
-                                    ->mask(RawJs::make('$money($input)'))
-                                    ->stripCharacters(',')
+                                    ->inputMode('decimal')
+                                    ->minValue(0)
                                     ->placeholder('0')
                                     ->required()
                                     ->helperText('Harga untuk varian ini'),

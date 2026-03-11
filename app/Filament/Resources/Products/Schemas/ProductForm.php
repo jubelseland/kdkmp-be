@@ -10,7 +10,6 @@ use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\ToggleButtons;
-use Filament\Support\RawJs;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
@@ -180,9 +179,9 @@ class ProductForm
                                                     ->label('Harga Beli')
                                                     ->numeric()
                                                     ->prefix('Rp')
-                                                    ->mask(RawJs::make('$money($input)'))
-                                                    ->stripCharacters(',')
+                                                    ->inputMode('decimal')
                                                     ->step(0.01)
+                                                    ->minValue(0)
                                                     ->disabled(function ($get, $record) {
                                                         // Toko official: purchase_price disabled (hanya via inventory)
                                                         $storeId = $get('store_id') ?? $record?->store_id;
@@ -207,10 +206,10 @@ class ProductForm
                                                     ->label('Harga Jual')
                                                     ->numeric()
                                                     ->prefix('Rp')
-                                                    ->mask(RawJs::make('$money($input)'))
-                                                    ->stripCharacters(',')
+                                                    ->inputMode('decimal')
                                                     ->required()
                                                     ->step(0.01)
+                                                    ->minValue(0)
                                                     ->helperText('Harga jual ke customer'),
 
                                                 TextInput::make('weight')

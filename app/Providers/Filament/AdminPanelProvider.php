@@ -14,7 +14,6 @@ use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
-use Muazzam\SlickScrollbar\SlickScrollbarPlugin;
 use pxlrbt\FilamentEnvironmentIndicator\EnvironmentIndicatorPlugin;
 use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
@@ -115,11 +114,6 @@ class AdminPanelProvider extends PanelProvider
             ->databaseTransactions()
             ->plugins([
                 GlobalSearchModalPlugin::make(),
-                SlickScrollbarPlugin::make()
-                    ->size('6px')                   // scrollbar width/height (default: 8px)
-                    ->palette('primary')            // force panel palette ('primary' or 'secondary')
-                    ->color(Color::Red)           // use a Filament palette (500 normal, 600 auto for hover)
-                    ->hoverColor(Color::Red, 700),
                 EnvironmentIndicatorPlugin::make()
                     // ->visible(fn() => auth()->user()?->can('see_indicator'))
                     ->color(fn() => match (app()->environment()) {

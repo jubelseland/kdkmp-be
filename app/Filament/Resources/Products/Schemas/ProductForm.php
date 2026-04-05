@@ -140,9 +140,14 @@ class ProductForm
                                                     ->placeholder('Pilih satuan produk')
                                                     ->helperText('Pilih satuan yang sesuai untuk produk'),
 
+                                                DatePicker::make('expiry_date')
+                                                    ->label('Tanggal Kadaluarsa')
+                                                    ->native(false)
+                                                    ->displayFormat('d/m/Y')
+                                                    ->helperText('Tanggal kadaluarsa produk (opsional)'),
+
                                                 RichEditor::make('description')
                                                     ->label('Deskripsi Produk')
-                                                    ->columnSpanFull()
                                                     ->placeholder('Deskripsikan produk secara detail...'),
                                             ]),
                                     ]),
@@ -279,12 +284,6 @@ class ProductForm
                                             ->onColor('success')
                                             ->offColor('gray')
                                             ->helperText('Centang jika produk memerlukan resep dokter'),
-
-                                        DatePicker::make('expiry_date')
-                                            ->label('Tanggal Kadaluarsa')
-                                            ->native(false)
-                                            ->displayFormat('d/m/Y')
-                                            ->helperText('Tanggal kadaluarsa produk (opsional)'),
                                     ])
                                     ->visible(fn($get) => $get('type') === 'pharmacy'),
 

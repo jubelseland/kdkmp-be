@@ -134,22 +134,22 @@ class PlatformStatsOverview extends StatsOverviewWidget
                 ->descriptionIcon('heroicon-m-heart')
                 ->color('primary'),
 
-            Stat::make('Omzet Sembako Marketplace', $this->formatCurrency($marketplaceRevenue))
+            Stat::make('Omset Sembako Marketplace', $this->formatCurrency($marketplaceRevenue))
                 ->description($completedOrders . ' order selesai')
                 ->descriptionIcon('heroicon-m-globe-alt')
                 ->color('primary'),
 
-            Stat::make('Omzet Sembako POS', $this->formatCurrency($posRevenue))
+            Stat::make('Omset Sembako POS', $this->formatCurrency($posRevenue))
                 ->description($completedPosTransactions . ' transaksi selesai | Rata-rata nilai per transaksi ' . $this->formatCurrency($posAov))
                 ->descriptionIcon('heroicon-m-calculator')
                 ->color('info'),
 
-            Stat::make('Outstanding Global Pinjaman', $this->formatCurrency($loanExposure))
+            Stat::make('Piutang Pinjaman', $this->formatCurrency($loanExposure))
                 ->description($loanPortfolioCount . ' pinjaman aktif/overdue/defaulted')
                 ->descriptionIcon('heroicon-m-scale')
                 ->color('warning'),
 
-            Stat::make('NPL Global', $this->formatPercentage($nplPercentage))
+            Stat::make('Tingkat Pinjaman Bermasalah', $this->formatPercentage($nplPercentage))
                 ->description($problematicLoanCount . ' pinjaman bermasalah (overdue/defaulted)')
                 ->descriptionIcon('heroicon-m-exclamation-triangle')
                 ->color($this->getNplColor($nplPercentage)),

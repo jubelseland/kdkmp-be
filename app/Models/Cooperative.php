@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\CooperativeType;
 use Filament\Models\Contracts\HasAvatar;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -28,13 +29,15 @@ class Cooperative extends Model implements HasAvatar
         'ad_file',
         'art_file',
         'status',
+        'type',
     ];
 
     protected $casts = [
         'established_date' => 'date',
-        'created_at' => 'datetime',
-        'updated_at' => 'datetime',
-        'deleted_at' => 'datetime',
+        'type'             => CooperativeType::class,
+        'created_at'       => 'datetime',
+        'updated_at'       => 'datetime',
+        'deleted_at'       => 'datetime',
     ];
 
     /**
@@ -132,11 +135,19 @@ class Cooperative extends Model implements HasAvatar
 
     /**
      * Return the URL used by Filament for the tenant avatar.
-     * Falls back to a placeholder when no logo is set.
+     * Prioritas: logo unggahan koperasi → default per tipe (umum: Koperasi Indonesia, KDKMP: ikon lama).
      */
     public function getFilamentAvatarUrl(): ?string
     {
-        return asset('assets/images/icon.png');
+        if (filled($this->logo)) {
+            return asset('storage/' . $this->logo);
+        }
+
+        $type = $this->type ?? CooperativeType::KDKMP;
+
+        return $type === CooperativeType::Umum
+            ? asset('assets/images/logo-koperasi.png')
+            : asset('assets/images/icon.png');
     }
 
     /**
@@ -219,5 +230,52 @@ class Cooperative extends Model implements HasAvatar
     public function getCodeAttribute(): ?string
     {
         return $this->legal_number;
+    }
+
+    // -------------------------------------------------------------------------
+    // Type helpers
+    // -------------------------------------------------------------------------
+
+    public function isKdkmp(): bool
+    {
+        return $this->type === CooperativeType::KDKMP;
+    }
+
+    public function isUmum(): bool
+    {
+        return $this->type === CooperativeType::Umum;
+    }
+
+    public function getPanelId(): string
+    {
+        return $this->type?->panelId() ?? 'admin';
+    }
+
+    // -------------------------------------------------------------------------
+    // Scopes
+    // -------------------------------------------------------------------------
+
+    public function scopeKdkmp($query)
+    {
+        return $query->where('type', CooperativeType::KDKMP);
+    }
+
+    public function scopeUmum($query)
+    {
+        return $query->where('type', CooperativeType::Umum);
+    }
+
+    public function scopeOfType($query, CooperativeType $type)
+    {
+        return $query->where('type', $type);
+    }
+
+    // -------------------------------------------------------------------------
+    // SHU Allocation Types relation (untuk koperasi umum yang punya tipe sendiri)
+    // -------------------------------------------------------------------------
+
+    public function shuAllocationTypes(): HasMany
+    {
+        return $this->hasMany(ShuAllocationType::class);
     }
 }

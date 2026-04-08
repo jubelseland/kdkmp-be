@@ -14,9 +14,8 @@ class ListAdminVerifications extends ListRecords
 
     public function getTabs(): array
     {
-        $baseQuery = User::query()
-            ->whereNotNull('cooperative_id')
-            ->whereHas('roles');
+        // Samakan dengan AdminVerificationResource::getEloquentQuery() (filter tipe koperasi per panel).
+        $baseQuery = AdminVerificationResource::getEloquentQuery();
 
         return [
             'pending' => Tab::make('Menunggu Verifikasi')

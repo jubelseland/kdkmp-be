@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\CooperativeType;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -113,14 +114,21 @@ class User extends Authenticatable implements FilamentUser, HasTenants, HasAvata
         }
 
         return match ($panel->getId()) {
-            // Panel khusus Dinas Koperasi (lintas koperasi).
+            // Panel Dinas Koperasi KDKMP — hanya superadmin.
             'superadmin' => $this->isSuperAdmin() || $this->hasRole('super_admin'),
 
-            // Panel operasional koperasi (tenant-level).
-            // Superadmin juga diizinkan agar bisa switch antar panel.
-            'admin' => true,
+            // Panel Dinas Koperasi Umum — hanya superadmin.
+            'superadmin-umum' => $this->isSuperAdmin() || $this->hasRole('super_admin'),
 
-            default => true,
+            // Panel KDKMP (merah) — superadmin atau user milik koperasi KMP.
+            'admin' => $this->isSuperAdmin()
+                || $this->cooperative?->type === CooperativeType::KDKMP,
+
+            // Panel Koperasi Umum (ungu) — superadmin atau user milik koperasi umum.
+            'koperasi' => $this->isSuperAdmin()
+                || $this->cooperative?->type === CooperativeType::Umum,
+
+            default => false,
         };
     }
 
@@ -129,24 +137,39 @@ class User extends Authenticatable implements FilamentUser, HasTenants, HasAvata
      */
     public function getTenants(Panel $panel): Collection
     {
-        // Super admin (cooperative_id = null) can access all cooperatives
         if ($this->isSuperAdmin()) {
-            return Cooperative::all();
+            // Superadmin di panel admin → hanya koperasi KDKMP.
+            // Superadmin di panel koperasi → hanya koperasi umum.
+            // Superadmin di superadmin panel → tidak pakai tenant (tidak dipanggil).
+            return match ($panel->getId()) {
+                'admin'     => Cooperative::kdkmp()->get(),
+                'koperasi'  => Cooperative::umum()->get(),
+                default     => Cooperative::all(),
+            };
         }
 
-        // Regular user can only access their cooperative
+        // User biasa hanya bisa akses koperasinya sendiri.
         return collect([$this->cooperative])->filter();
     }
 
     public function canAccessTenant(Model $tenant): bool
     {
-        // Super admin can access any cooperative
         if ($this->isSuperAdmin()) {
             return true;
         }
 
-        // Regular user can only access their own cooperative
-        return $this->cooperative_id === $tenant->id;
+        if ($this->cooperative_id !== $tenant->id) {
+            return false;
+        }
+
+        // Pastikan tipe koperasi sesuai panel yang sedang diakses.
+        $panelId = filament()->getCurrentPanel()?->getId();
+
+        return match ($panelId) {
+            'admin'    => $tenant->type === CooperativeType::KDKMP,
+            'koperasi' => $tenant->type === CooperativeType::Umum,
+            default    => true,
+        };
     }
 
     /**

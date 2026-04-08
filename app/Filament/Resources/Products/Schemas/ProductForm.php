@@ -3,21 +3,21 @@
 namespace App\Filament\Resources\Products\Schemas;
 
 use App\Models\Store;
-use Filament\Forms\Components\FileUpload;
-use Filament\Forms\Components\Select;
+use App\Rules\SecureImageUpload;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\RichEditor;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\ToggleButtons;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
-use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Schema;
-use Filament\Facades\Filament;
 use Illuminate\Validation\Rules\Unique;
-
 
 class ProductForm
 {
@@ -42,6 +42,7 @@ class ProductForm
                                                         if ($type) {
                                                             return $query->where('store_type', $type);
                                                         }
+
                                                         return $query;
                                                     })
                                                     ->searchable()
@@ -83,14 +84,14 @@ class ProductForm
                                                 TextInput::make('sku')
                                                     ->label('SKU')
                                                     ->placeholder('Auto-generate jika kosong')
-                                                    ->unique(ignoreRecord: true, modifyRuleUsing: fn(Unique $rule) => $rule->where('cooperative_id', Filament::getTenant()->id))
+                                                    ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule) => $rule->where('cooperative_id', Filament::getTenant()->id))
                                                     ->maxLength(100)
                                                     ->helperText('Kode unik produk. Otomatis di-generate jika tidak diisi.'),
 
                                                 TextInput::make('barcode')
                                                     ->label('Barcode')
                                                     ->placeholder('Auto-generate jika kosong')
-                                                    ->unique(ignoreRecord: true, modifyRuleUsing: fn(Unique $rule) => $rule->where('cooperative_id', Filament::getTenant()->id))
+                                                    ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule) => $rule->where('cooperative_id', Filament::getTenant()->id))
                                                     ->maxLength(100)
                                                     ->helperText('Barcode 13 digit untuk scan di POS. Otomatis di-generate jika tidak diisi.'),
 
@@ -162,6 +163,7 @@ class ProductForm
                                                 if ($type) {
                                                     return $query->where('type', $type);
                                                 }
+
                                                 return $query;
                                             })
                                             ->multiple()
@@ -192,8 +194,10 @@ class ProductForm
                                                         $storeId = $get('store_id') ?? $record?->store_id;
                                                         if ($storeId) {
                                                             $store = Store::find($storeId);
+
                                                             return $store?->is_official ?? false;
                                                         }
+
                                                         return false;
                                                     })
                                                     ->helperText(function ($get, $record) {
@@ -204,6 +208,7 @@ class ProductForm
                                                                 return '🔒 Harga beli untuk toko official hanya bisa diinput melalui menu Inventory.';
                                                             }
                                                         }
+
                                                         return 'Harga beli produk untuk toko reguler.';
                                                     }),
 
@@ -215,7 +220,17 @@ class ProductForm
                                                     ->required()
                                                     ->step(0.01)
                                                     ->minValue(0)
-                                                    ->helperText('Harga jual ke customer'),
+                                                    ->helperText('Harga jual ke customer (non-anggota / default).'),
+
+                                                TextInput::make('member_selling_price')
+                                                    ->label('Harga jual anggota')
+                                                    ->numeric()
+                                                    ->prefix('Rp')
+                                                    ->inputMode('decimal')
+                                                    ->step(0.01)
+                                                    ->minValue(0)
+                                                    ->lte('selling_price')
+                                                    ->helperText('Opsional. Jika diisi, harga ini dipakai di POS saat pembeli dipilih sebagai anggota. Kosongkan jika anggota sama dengan harga umum.'),
 
                                                 TextInput::make('weight')
                                                     ->label('Berat (kg)')
@@ -233,6 +248,7 @@ class ProductForm
                                                                 return $record ? 'Stok Saat Ini' : 'Stok Awal';
                                                             }
                                                         }
+
                                                         return 'Stok';
                                                     })
                                                     ->numeric()
@@ -243,8 +259,10 @@ class ProductForm
                                                         $storeId = $get('store_id') ?? $record?->store_id;
                                                         if ($storeId) {
                                                             $store = Store::find($storeId);
+
                                                             return $store?->is_official ?? false;
                                                         }
+
                                                         return false;
                                                     })
                                                     ->helperText(function ($get, $record) {
@@ -255,6 +273,7 @@ class ProductForm
                                                                 return '🔒 Stok toko official dikelola via menu Inventory';
                                                             }
                                                         }
+
                                                         return 'Jumlah stok produk (bisa diubah kapan saja untuk toko reguler)';
                                                     })
                                                     ->suffix(function ($get, $record) {
@@ -265,6 +284,7 @@ class ProductForm
                                                                 return '🔒';
                                                             }
                                                         }
+
                                                         return 'unit';
                                                     }),
                                             ]),
@@ -285,7 +305,7 @@ class ProductForm
                                             ->offColor('gray')
                                             ->helperText('Centang jika produk memerlukan resep dokter'),
                                     ])
-                                    ->visible(fn($get) => $get('type') === 'pharmacy'),
+                                    ->visible(fn ($get) => $get('type') === 'pharmacy'),
 
                                 Section::make('Gambar Produk')
                                     ->description('Upload gambar produk')
@@ -294,7 +314,7 @@ class ProductForm
                                             ->hiddenLabel()
                                             ->image()
                                             ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
-                                            ->rules([new \App\Rules\SecureImageUpload()])
+                                            ->rules([new SecureImageUpload])
                                             ->validationMessages([
                                                 'mimetypes' => 'File harus berupa gambar yang valid (JPG, PNG, GIF, atau WEBP).',
                                             ])

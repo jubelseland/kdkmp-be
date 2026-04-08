@@ -62,7 +62,8 @@ class CartController extends Controller
 
         foreach ($items as $item) {
           $product = $item->product;
-          $itemTotal = $item->quantity * $product->selling_price;
+          $effectivePrice = $product->effectiveSellingPriceForMember($member->id);
+          $itemTotal = $item->quantity * $effectivePrice;
           $storeTotal += $itemTotal;
           $totalAmount += $itemTotal;
           $totalItems += $item->quantity;
@@ -79,6 +80,8 @@ class CartController extends Controller
               'name' => $product->name,
               'slug' => $product->slug,
               'selling_price' => (float) $product->selling_price,
+              'member_selling_price' => $product->member_selling_price !== null ? (float) $product->member_selling_price : null,
+              'effective_price' => $effectivePrice,
               'unit' => $product->unit,
               'stock_quantity' => $product->stock_quantity,
               'type' => $product->type, // grocery, pharmacy, general
@@ -88,7 +91,7 @@ class CartController extends Controller
               'is_active' => $product->is_active,
             ],
             'quantity' => $item->quantity,
-            'unit_price' => (float) $product->selling_price,
+            'unit_price' => $effectivePrice,
             'total_price' => (float) $itemTotal,
             'is_available' => $isAvailable,
             'max_quantity' => $maxQuantity,
@@ -209,6 +212,8 @@ class CartController extends Controller
 
       $cartItem->load(['product.store', 'product.categories']);
 
+      $effectivePrice = $cartItem->product->effectiveSellingPriceForMember($member->id);
+
       return response()->json([
         'success' => true,
         'message' => 'Produk berhasil ditambahkan ke keranjang',
@@ -219,9 +224,12 @@ class CartController extends Controller
               'id' => $cartItem->product->id,
               'name' => $cartItem->product->name,
               'selling_price' => (float) $cartItem->product->selling_price,
+              'member_selling_price' => $cartItem->product->member_selling_price !== null ? (float) $cartItem->product->member_selling_price : null,
+              'effective_price' => $effectivePrice,
             ],
             'quantity' => $cartItem->quantity,
-            'total_price' => (float) ($cartItem->quantity * $cartItem->product->selling_price),
+            'unit_price' => $effectivePrice,
+            'total_price' => (float) ($cartItem->quantity * $effectivePrice),
           ],
         ],
       ], 201);
@@ -296,6 +304,8 @@ class CartController extends Controller
 
       $cartItem->update(['quantity' => $request->quantity]);
 
+      $effectivePrice = $product->effectiveSellingPriceForMember($member->id);
+
       return response()->json([
         'success' => true,
         'message' => 'Jumlah item berhasil diupdate',
@@ -306,9 +316,12 @@ class CartController extends Controller
               'id' => $product->id,
               'name' => $product->name,
               'selling_price' => (float) $product->selling_price,
+              'member_selling_price' => $product->member_selling_price !== null ? (float) $product->member_selling_price : null,
+              'effective_price' => $effectivePrice,
             ],
             'quantity' => $cartItem->quantity,
-            'total_price' => (float) ($cartItem->quantity * $product->selling_price),
+            'unit_price' => $effectivePrice,
+            'total_price' => (float) ($cartItem->quantity * $effectivePrice),
           ],
         ],
       ], 200);

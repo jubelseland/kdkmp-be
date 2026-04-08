@@ -137,7 +137,7 @@ class OrderController extends Controller
           continue;
         }
 
-        $itemSubtotal = $cartItem->quantity * $product->selling_price;
+        $itemSubtotal = $cartItem->quantity * $product->effectiveSellingPriceForMember($member->id);
         $subtotal += $itemSubtotal;
       }
 
@@ -228,7 +228,8 @@ class OrderController extends Controller
       // Create order details and reduce stock
       foreach ($cartItems as $cartItem) {
         $product = $cartItem->product;
-        $itemSubtotal = $cartItem->quantity * $product->selling_price;
+        $unitPrice = $product->effectiveSellingPriceForMember($member->id);
+        $itemSubtotal = $cartItem->quantity * $unitPrice;
 
         OrderDetail::create([
           'order_id' => $order->id,
@@ -236,7 +237,7 @@ class OrderController extends Controller
           'store_id' => $product->store_id,
           'product_name' => $product->name,
           'product_sku' => $product->sku,
-          'unit_price' => $product->selling_price,
+          'unit_price' => $unitPrice,
           'quantity' => $cartItem->quantity,
           'subtotal' => $itemSubtotal,
         ]);

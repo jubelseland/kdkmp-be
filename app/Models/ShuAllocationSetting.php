@@ -67,8 +67,9 @@ class ShuAllocationSetting extends Model
             'description' => 'Pengaturan alokasi SHU default dengan 9 kategori fixed',
         ]);
 
-        // Ambil semua allocation types yang aktif (tidak di-soft delete, default 9 kategori dengan order 1-9)
-        $allocationTypes = \App\Models\ShuAllocationType::active()
+        // Global + tipe milik koperasi ini (bukan tipe koperasi lain)
+        $allocationTypes = \App\Models\ShuAllocationType::query()
+            ->forCooperative($cooperativeId)
             ->orderBy('order')
             ->get();
 

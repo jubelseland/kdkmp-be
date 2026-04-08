@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Artikel & Berita - Koperasi Desa Merah Putih')
+@section('title', 'Artikel & Berita - Portal Koperasi Umum Kabupaten Tangerang')
 
 @push('styles')
 <!-- AOS Animation Library -->
@@ -13,7 +13,7 @@
   <div class="mx-auto max-w-7xl px-6 lg:px-8 py-4">
     <ol class="flex items-center gap-x-2 text-sm">
       <li class="flex items-center gap-x-2">
-        <a href="{{ route('home') }}" class="flex items-center gap-x-2 text-gray-500 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition-colors">
+        <a href="{{ route('home') }}" class="flex items-center gap-x-2 text-gray-500 dark:text-gray-400 hover:text-[#A72283] dark:hover:text-purple-300 transition-colors">
           <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
           </svg>
@@ -24,7 +24,7 @@
         </svg>
       </li>
       <li class="flex items-center gap-x-2">
-        <span class="flex items-center gap-x-2 text-red-600 dark:text-red-400 font-medium">
+        <span class="flex items-center gap-x-2 text-[#A72283] dark:text-purple-300 font-medium">
           <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 7.5h1.5m-1.5 3h1.5m-7.5 3h7.5m-7.5 3h7.5m3-9h3.375c.621 0 1.125.504 1.125 1.125V18a2.25 2.25 0 01-2.25 2.25M16.5 7.5V18a2.25 2.25 0 002.25 2.25M16.5 7.5V4.875c0-.621-.504-1.125-1.125-1.125H4.125C3.504 3.75 3 4.254 3 4.875V18a2.25 2.25 0 002.25 2.25h13.5M6 7.5h3v3H6v-3z" />
           </svg>
@@ -38,7 +38,7 @@
 
 @section('hero')
 <!-- Hero Header with Wave -->
-<section class="relative bg-gradient-to-br from-red-600 to-red-700 dark:from-red-700 dark:to-red-800 py-16 sm:py-20 lg:py-24 overflow-hidden">
+<section class="relative bg-gradient-to-br from-[#A72283] to-[#400D31] dark:from-[#A72283] dark:to-[#400D31] py-16 sm:py-20 lg:py-24 overflow-hidden">
   <!-- Decorative background elements -->
   <div class="absolute inset-0">
     <div class="absolute top-0 right-0 w-96 h-96 bg-white opacity-20 rounded-full blur-3xl transform translate-x-1/2 -translate-y-1/2"></div>
@@ -64,11 +64,11 @@
         data-aos="fade-up"
         data-aos-delay="300">
         Artikel & Berita
-        <span class="absolute bottom-0 left-0 w-full h-1 bg-red-300 dark:bg-red-400 scale-x-0 group-hover:scale-x-100 transition-transform duration-500 origin-left"></span>
+        <span class="absolute bottom-0 left-0 w-full h-1 bg-purple-300 dark:bg-purple-400 scale-x-0 group-hover:scale-x-100 transition-transform duration-500 origin-left"></span>
       </h1>
 
       <!-- Subtitle -->
-      <p class="text-lg leading-8 text-red-50 sm:text-xl"
+      <p class="text-lg leading-8 text-purple-50 sm:text-xl"
         data-aos="fade-up"
         data-aos-delay="500">
         Informasi terbaru seputar koperasi, tips keuangan, dan artikel inspiratif untuk kesejahteraan anggota
@@ -117,8 +117,8 @@
       })">
       <!-- Section Header -->
       <div class="flex items-center gap-x-3 mb-4">
-        <div class="flex items-center gap-x-2 px-3 py-1.5 bg-red-50 dark:bg-red-900/20 rounded-lg border-l-4 border-red-600">
-          <svg class="h-5 w-5 text-red-600 dark:text-red-400" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+        <div class="flex items-center gap-x-2 px-3 py-1.5 bg-purple-50 dark:bg-purple-900/20 rounded-lg border-l-4 border-[#A72283]">
+          <svg class="h-5 w-5 text-[#A72283] dark:text-purple-300" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 7.5h1.5m-1.5 3h1.5m-7.5 3h7.5m-7.5 3h7.5m3-9h3.375c.621 0 1.125.504 1.125 1.125V18a2.25 2.25 0 01-2.25 2.25M16.5 7.5V18a2.25 2.25 0 002.25 2.25M16.5 7.5V4.875c0-.621-.504-1.125-1.125-1.125H4.125C3.504 3.75 3 4.254 3 4.875V18a2.25 2.25 0 002.25 2.25h13.5M6 7.5h3v3H6v-3z" />
           </svg>
           <span class="text-sm font-bold text-gray-700 dark:text-gray-200 uppercase tracking-wide">Informasi Terkini</span>
@@ -134,7 +134,7 @@
         <template x-for="category in categories" :key="category.id">
           <button @click="selectedCategory = category.id"
             :class="selectedCategory === category.id 
-                ? 'bg-red-600 text-white shadow-md' 
+                ? 'bg-[#A72283] text-white shadow-md' 
                 : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700'"
             class="flex items-center gap-x-2 px-4 py-2.5 rounded-lg font-medium text-sm whitespace-nowrap transition-all duration-200">
 
@@ -227,7 +227,7 @@
 
           <!-- Category Badge -->
           <div class="absolute top-4 left-4">
-            <span class="inline-flex items-center rounded-full bg-red-600 px-3 py-1 text-xs font-medium text-white shadow-lg">
+            <span class="inline-flex items-center rounded-full bg-[#A72283] px-3 py-1 text-xs font-medium text-white shadow-lg">
               {{ $article['category'] }}
             </span>
           </div>
@@ -250,7 +250,7 @@
           </div>
 
           <!-- Title -->
-          <h3 class="text-xl font-semibold text-gray-900 dark:text-white mb-2 line-clamp-2 group-hover:text-red-600 dark:group-hover:text-red-400 transition-colors">
+          <h3 class="text-xl font-semibold text-gray-900 dark:text-white mb-2 line-clamp-2 group-hover:text-[#A72283] dark:group-hover:text-purple-300 transition-colors">
             <a href="{{ $article['link'] }}" class="hover:underline">
               {{ $article['title'] }}
             </a>
@@ -274,7 +274,7 @@
             </div>
 
             <a href="{{ $article['link'] }}"
-              class="inline-flex items-center gap-x-1 text-sm font-semibold text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 transition-colors group/link">
+              class="inline-flex items-center gap-x-1 text-sm font-semibold text-[#A72283] dark:text-purple-300 hover:text-[#400D31] dark:hover:text-purple-200 transition-colors group/link">
               <span>Baca</span>
               <svg class="h-4 w-4 transition-transform group-hover/link:translate-x-1"
                 fill="none"
@@ -328,14 +328,14 @@
         </span>
         @else
         <a href="{{ $articles->previousPageUrl() }}"
-          class="relative inline-flex items-center rounded-md px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-gray-700">
+          class="relative inline-flex items-center rounded-md px-4 py-2 text-sm font-medium text-[#A72283] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-gray-700">
           Previous
         </a>
         @endif
 
         @if ($articles->hasMorePages())
         <a href="{{ $articles->nextPageUrl() }}"
-          class="relative ml-3 inline-flex items-center rounded-md px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-gray-700">
+          class="relative ml-3 inline-flex items-center rounded-md px-4 py-2 text-sm font-medium text-[#A72283] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-gray-700">
           Next
         </a>
         @else
@@ -368,7 +368,7 @@
             </span>
             @else
             <a href="{{ $articles->previousPageUrl() }}"
-              class="relative inline-flex items-center rounded-l-md px-2 py-2 text-gray-600 dark:text-gray-300 ring-1 ring-inset ring-gray-300 dark:ring-gray-700 hover:bg-red-50 dark:hover:bg-gray-700">
+              class="relative inline-flex items-center rounded-l-md px-2 py-2 text-gray-600 dark:text-gray-300 ring-1 ring-inset ring-gray-300 dark:ring-gray-700 hover:bg-purple-50 dark:hover:bg-gray-700">
               <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                 <path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clip-rule="evenodd" />
               </svg>
@@ -378,12 +378,12 @@
             {{-- Pagination Elements --}}
             @foreach ($articles->links()->elements[0] as $page => $url)
             @if ($page == $articles->currentPage())
-            <span class="relative z-10 inline-flex items-center bg-red-600 px-4 py-2 text-sm font-semibold text-white focus:z-20">
+            <span class="relative z-10 inline-flex items-center bg-[#A72283] px-4 py-2 text-sm font-semibold text-white focus:z-20">
               {{ $page }}
             </span>
             @else
             <a href="{{ $url }}"
-              class="relative inline-flex items-center px-4 py-2 text-sm font-semibold text-gray-900 dark:text-gray-300 ring-1 ring-inset ring-gray-300 dark:ring-gray-700 hover:bg-red-50 dark:hover:bg-gray-700 focus:z-20">
+              class="relative inline-flex items-center px-4 py-2 text-sm font-semibold text-gray-900 dark:text-gray-300 ring-1 ring-inset ring-gray-300 dark:ring-gray-700 hover:bg-purple-50 dark:hover:bg-gray-700 focus:z-20">
               {{ $page }}
             </a>
             @endif
@@ -392,7 +392,7 @@
             {{-- Next Page Link --}}
             @if ($articles->hasMorePages())
             <a href="{{ $articles->nextPageUrl() }}"
-              class="relative inline-flex items-center rounded-r-md px-2 py-2 text-gray-600 dark:text-gray-300 ring-1 ring-inset ring-gray-300 dark:ring-gray-700 hover:bg-red-50 dark:hover:bg-gray-700">
+              class="relative inline-flex items-center rounded-r-md px-2 py-2 text-gray-600 dark:text-gray-300 ring-1 ring-inset ring-gray-300 dark:ring-gray-700 hover:bg-purple-50 dark:hover:bg-gray-700">
               <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                 <path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" />
               </svg>

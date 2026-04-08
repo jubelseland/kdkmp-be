@@ -1,21 +1,27 @@
 @extends('layouts.app')
 
-@section('title', 'Beranda - Koperasi Desa Merah Putih')
+@section('title', 'Beranda - Portal Koperasi Umum Kabupaten Tangerang')
 
 @section('content')
 <!-- Main Container with Alpine.js State Management -->
 <div class="bg-white dark:bg-gray-900 transition-colors">
 
     <!-- Top Banner -->
-    <!-- <x-landing.banner.top /> -->
+    <!-- <x-landing.banner.popup-modal /> -->
 
     <!-- Main Content -->
     <main>
         <!-- Hero Section -->
         <x-landing.hero.section />
 
+        <!-- Commercial Banner Section -->
+        <x-landing.banner.commercial />
+
         <!-- Logo Partner Marquee -->
         <x-landing.partner.marquee />
+
+        <!-- About Section with Image Titles -->
+        <x-landing.content.image-titles />
 
         <!-- Main Feature Section -->
         <x-landing.features.main-feature />
@@ -24,10 +30,8 @@
         <x-landing.features.service-grid />
 
         <!-- Statistics Section -->
-        <x-landing.statistics.cards />
 
         <!-- Testimonials Section -->
-        <x-landing.testimonials.section />
 
         <!-- Blog Section -->
         <x-landing.blog.three-column :articles="$articles ?? null" :viewAllLink="route('news.index')" />

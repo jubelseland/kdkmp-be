@@ -8,9 +8,16 @@
 <body class="min-h-screen bg-neutral-50 antialiased">
     <div class="relative flex h-screen w-full overflow-hidden">
         <!-- Left Side (Fixed) -->
+        @php
+            $isKdkmp = request()->routeIs('portal.kdkmp.*');
+            $gradientClass = $isKdkmp
+                ? 'bg-gradient-to-br from-red-600 via-red-700 to-rose-900'
+                : 'bg-gradient-to-br from-[#A72283] to-purple-800';
+            $accentColor = $isKdkmp ? '#e20e1a' : '#A72283';
+        @endphp
         <div class="bg-muted relative hidden w-1/2 h-full flex-col p-10 text-white lg:flex overflow-hidden shrink-0">
-            <!-- Red Gradient Background -->
-            <div class="absolute inset-0 bg-gradient-to-br from-red-600 to-red-700"></div>
+            <!-- Dynamic Gradient Background -->
+            <div class="absolute inset-0 {{ $gradientClass }}"></div>
 
             <!-- Decorative Elements -->
             <div class="absolute inset-0">

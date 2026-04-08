@@ -20,6 +20,8 @@ class Loan extends Model
         'amount',
         'interest_rate',
         'admin_fee',
+        'provision_fee',
+        'other_fee',
         'term_months',
         'monthly_installment',
         'total_loan_amount',
@@ -39,6 +41,8 @@ class Loan extends Model
         'amount' => 'decimal:2',
         'interest_rate' => 'decimal:4',
         'admin_fee' => 'decimal:2',
+        'provision_fee' => 'decimal:2',
+        'other_fee' => 'decimal:2',
         'monthly_installment' => 'decimal:2',
         'total_loan_amount' => 'decimal:2',
         'application_date' => 'date',
@@ -135,7 +139,7 @@ class Loan extends Model
      */
     public function getAmountFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->amount, 0, ',', '.');
+        return 'Rp '.number_format($this->amount, 0, ',', '.');
     }
 
     /**
@@ -143,7 +147,7 @@ class Loan extends Model
      */
     public function getAdminFeeFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->admin_fee, 0, ',', '.');
+        return 'Rp '.number_format($this->admin_fee, 0, ',', '.');
     }
 
     /**
@@ -151,7 +155,7 @@ class Loan extends Model
      */
     public function getTotalLoanAmountFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->total_loan_amount, 0, ',', '.');
+        return 'Rp '.number_format($this->total_loan_amount, 0, ',', '.');
     }
 
     /**
@@ -159,7 +163,7 @@ class Loan extends Model
      */
     public function getMonthlyInstallmentFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->monthly_installment, 0, ',', '.');
+        return 'Rp '.number_format($this->monthly_installment, 0, ',', '.');
     }
 
     /**
@@ -179,7 +183,7 @@ class Loan extends Model
      */
     public function getOutstandingBalanceFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->outstanding_balance, 0, ',', '.');
+        return 'Rp '.number_format($this->outstanding_balance, 0, ',', '.');
     }
 
     /**
@@ -202,6 +206,7 @@ class Loan extends Model
         if (is_string($value)) {
             return json_decode($value, true) ?? [];
         }
+
         return $value ?? [];
     }
 

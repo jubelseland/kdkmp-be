@@ -7,23 +7,23 @@ use App\Filament\Resources\Loans\Actions\CompleteLoanAction;
 use App\Filament\Resources\Loans\Actions\DisburseLoanAction;
 use App\Filament\Resources\Loans\Actions\RejectLoanAction;
 use App\Models\LoanType;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
-use Filament\Actions\ActionGroup;
-use Filament\Tables\Enums\FiltersLayout;
-use Filament\Tables\Filters\TrashedFilter;
-use Filament\Tables\Filters\SelectFilter;
-use Filament\Tables\Filters\Filter;
 use Filament\Forms\Components\DatePicker;
-use Filament\Tables\Table;
-use Filament\Tables\Columns\TextColumn;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Builder;
 use Filament\Support\Enums\Width;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TrashedFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 class LoansTable
 {
@@ -48,24 +48,34 @@ class LoansTable
                     ->sortable()
                     ->searchable()
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
                 TextColumn::make('interest_rate')
                     ->label('Bunga Per Bulan')
                     ->sortable()
                     ->suffix('%')
                     ->searchable()
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
                 TextColumn::make('admin_fee')
                     ->label('Biaya Administrasi')
                     ->sortable()
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
+                TextColumn::make('provision_fee')
+                    ->label('Biaya Provisi')
+                    ->sortable()
+                    ->prefix('Rp ')
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
+                TextColumn::make('other_fee')
+                    ->label('Biaya Lain-Lain')
+                    ->sortable()
+                    ->prefix('Rp ')
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
                 TextColumn::make('total_loan_amount')
                     ->label('Total Pinjaman')
                     ->sortable()
                     ->searchable()
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
                 TextColumn::make('term_months')
                     ->label('Tenor')
                     ->suffix(' Bulan')
@@ -74,7 +84,7 @@ class LoansTable
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
-                    ->color(fn(string $state): string => match ($state) {
+                    ->color(fn (string $state): string => match ($state) {
                         'pending' => 'warning',
                         'approved' => 'success',
                         'rejected' => 'danger',
@@ -82,7 +92,7 @@ class LoansTable
                         'completed' => 'success',
                         default => 'gray',
                     })
-                    ->icon(fn(string $state): string => match ($state) {
+                    ->icon(fn (string $state): string => match ($state) {
                         'pending' => 'heroicon-o-clock',
                         'approved' => 'heroicon-o-check-circle',
                         'rejected' => 'heroicon-o-x-circle',
@@ -92,7 +102,7 @@ class LoansTable
                     })
                     ->sortable()
                     ->searchable()
-                    ->formatStateUsing(fn(string $state): string => match ($state) {
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
                         'pending' => 'Pending',
                         'approved' => 'Disetujui',
                         'rejected' => 'Ditolak',
@@ -155,11 +165,11 @@ class LoansTable
                         return $query
                             ->when(
                                 $data['application_from'],
-                                fn(Builder $query, $date): Builder => $query->whereDate('application_date', '>=', $date),
+                                fn (Builder $query, $date): Builder => $query->whereDate('application_date', '>=', $date),
                             )
                             ->when(
                                 $data['application_to'],
-                                fn(Builder $query, $date): Builder => $query->whereDate('application_date', '<=', $date),
+                                fn (Builder $query, $date): Builder => $query->whereDate('application_date', '<=', $date),
                             );
                     }),
 
@@ -179,7 +189,7 @@ class LoansTable
                     ->multiple(),
 
                 TrashedFilter::make(),
-            ],  layout: FiltersLayout::Modal)
+            ], layout: FiltersLayout::Modal)
             ->filtersFormWidth(Width::ThreeExtraLarge)
             ->recordActions([
                 ActionGroup::make([
@@ -189,7 +199,7 @@ class LoansTable
                     DisburseLoanAction::make(),
                     CompleteLoanAction::make(),
                     EditAction::make()
-                        ->visible(fn(Model $record): bool => $record->status === 'pending'),
+                        ->visible(fn (Model $record): bool => $record->status === 'pending'),
                 ]),
             ])
             ->toolbarActions([

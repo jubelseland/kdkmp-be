@@ -2,12 +2,14 @@
 
 namespace App\Filament\Resources\LoanTypes\Schemas;
 
-use Filament\Schemas\Schema;
-use Filament\Schemas\Components\Section;
-use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Textarea;
-use Filament\Forms\Components\KeyValue;
+use App\Models\LoanType;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\KeyValue;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\ToggleButtons;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
 
 class LoanTypeForm
@@ -32,13 +34,13 @@ class LoanTypeForm
                             ->rules([
                                 'required',
                                 // Custom unique rule for code per cooperative
-                                fn($context, $record) => function ($attribute, $value, $fail) use ($context, $record) {
+                                fn ($context, $record) => function ($attribute, $value, $fail) use ($context, $record) {
                                     $cooperativeId = Filament::getTenant()?->id ?? Auth::user()?->cooperative_id;
 
                                     // Get record ID saat edit
                                     $recordId = ($context === 'edit' && $record?->id) ? $record->id : null;
 
-                                    $query = \App\Models\LoanType::query()
+                                    $query = LoanType::query()
                                         ->where('cooperative_id', $cooperativeId)
                                         ->where('code', $value);
 
@@ -84,7 +86,7 @@ class LoanTypeForm
                             ->required()
                             ->numeric()
                             ->minValue(0)
-                            ->maxValue(100),
+                            ->maxValue(2),
                         TextInput::make('admin_fee')
                             ->label('Biaya Administrasi')
                             ->placeholder('Contoh: 10.000')
@@ -93,6 +95,55 @@ class LoanTypeForm
                             ->minValue(0)
                             ->required()
                             ->numeric(),
+
+                        ToggleButtons::make('provision_fee_type')
+                            ->label('Tipe Biaya Provisi')
+                            ->options([
+                                'nominal' => 'Nominal',
+                                'percentage' => 'Persentase',
+                            ])
+                            ->inline()
+                            ->default('nominal')
+                            ->required(),
+                        TextInput::make('provision_fee_value')
+                            ->label('Biaya Provisi')
+                            ->placeholder('Contoh: 10.000 atau 2.5')
+                            ->inputMode('decimal')
+                            ->minValue(0)
+                            ->required()
+                            ->numeric()
+                            ->helperText(function ($get) {
+                                $type = $get('provision_fee_type');
+
+                                return $type === 'percentage'
+                                    ? 'Jika persentase, isi nilai persen (%)'
+                                    : 'Jika nominal, isi nilai Rp';
+                            }),
+
+                        ToggleButtons::make('other_fee_type')
+                            ->label('Tipe Biaya Lain-Lain')
+                            ->options([
+                                'nominal' => 'Nominal',
+                                'percentage' => 'Persentase',
+                            ])
+                            ->inline()
+                            ->default('nominal')
+                            ->required(),
+                        TextInput::make('other_fee_value')
+                            ->label('Biaya Lain-Lain')
+                            ->placeholder('Contoh: 5.000 atau 1.0')
+                            ->inputMode('decimal')
+                            ->minValue(0)
+                            ->required()
+                            ->numeric()
+                            ->helperText(function ($get) {
+                                $type = $get('other_fee_type');
+
+                                return $type === 'percentage'
+                                    ? 'Jika persentase, isi nilai persen (%)'
+                                    : 'Jika nominal, isi nilai Rp';
+                            }),
+
                         TextInput::make('penalty_rate')
                             ->label('Denda Keterlambatan')
                             ->placeholder('Contoh: 5')
@@ -112,8 +163,7 @@ class LoanTypeForm
                             ->label('Dokumen yang Diperlukan')
                             ->keyLabel('Nama Dokumen')
                             ->valueLabel('Deskripsi')
-                            ->addActionLabel('Tambah Dokumen')
-                            ->required(),
+                            ->addActionLabel('Tambah Dokumen'),
                         Textarea::make('description')
                             ->label('Keterangan')
                             ->placeholder('Contoh: Pinjaman untuk pembelian barang, pencairan pinjaman, dll.')

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class PosTransaction extends Model
 {
@@ -91,6 +92,45 @@ class PosTransaction extends Model
     public function details(): HasMany
     {
         return $this->hasMany(PosTransactionDetail::class);
+    }
+
+    /**
+     * Generate nomor transaksi unik secara atomic menggunakan MySQL advisory lock.
+     *
+     * Format: TRX{Ymd}{seq4} — mis. TRX202504080003
+     * Advisory lock mencegah dua request mendapat seq yang sama bersamaan.
+     * Unique constraint (cooperative_id, transaction_number) menjadi safety-net terakhir.
+     *
+     * @throws \RuntimeException jika gagal acquire lock dalam 10 detik
+     */
+    public static function generateTransactionNumber(int $cooperativeId): string
+    {
+        $today    = now()->toDateString();
+        $lockName = "pos_txn_{$cooperativeId}_{$today}";
+
+        // Acquire advisory lock (timeout 10 detik)
+        $locked = DB::selectOne("SELECT GET_LOCK(?, 10) AS acquired", [$lockName]);
+
+        if (! $locked || ! $locked->acquired) {
+            throw new \RuntimeException('Gagal mengunci nomor transaksi. Coba lagi sebentar.');
+        }
+
+        try {
+            $last = static::where('cooperative_id', $cooperativeId)
+                ->whereDate('transaction_date', $today)
+                ->orderByDesc('id')
+                ->value('transaction_number');
+
+            if ($last && preg_match('/(\d{4})$/', $last, $m)) {
+                $nextSeq = (int) $m[1] + 1;
+            } else {
+                $nextSeq = 1;
+            }
+
+            return 'TRX' . now()->format('Ymd') . str_pad($nextSeq, 4, '0', STR_PAD_LEFT);
+        } finally {
+            DB::statement("SELECT RELEASE_LOCK(?)", [$lockName]);
+        }
     }
 
     /**

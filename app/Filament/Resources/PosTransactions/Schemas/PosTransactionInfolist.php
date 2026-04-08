@@ -3,11 +3,6 @@
 namespace App\Filament\Resources\PosTransactions\Schemas;
 
 use Filament\Infolists\Components\TextEntry;
-use Filament\Infolists\Components\RepeatableEntry;
-use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Grid;
-use Filament\Schemas\Components\Tabs;
-use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 
@@ -33,6 +28,24 @@ class PosTransactionInfolist
                 TextEntry::make('paymentMethod.name')
                     ->label('Metode Pembayaran')
                     ->badge(),
+                TextEntry::make('subtotal')
+                    ->label('Subtotal')
+                    ->money('IDR')
+                    ->placeholder('-'),
+                TextEntry::make('discount_amount')
+                    ->label('Diskon')
+                    ->money('IDR')
+                    ->placeholder('-')
+                    ->visible(fn ($record) => (float) ($record->discount_amount ?? 0) > 0),
+                TextEntry::make('discount_percentage')
+                    ->label('Diskon %')
+                    ->suffix('%')
+                    ->placeholder('-')
+                    ->visible(fn ($record) => (float) ($record->discount_amount ?? 0) > 0),
+                TextEntry::make('total_amount')
+                    ->label('Total bayar')
+                    ->money('IDR')
+                    ->weight(FontWeight::Bold),
                 TextEntry::make('cashier.name')
                     ->label('Nama Kasir')
                     ->badge()

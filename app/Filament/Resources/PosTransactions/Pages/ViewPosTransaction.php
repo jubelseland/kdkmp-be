@@ -4,11 +4,15 @@ namespace App\Filament\Resources\PosTransactions\Pages;
 
 use App\Filament\Resources\PosTransactions\PosTransactionResource;
 use App\Filament\Resources\PosTransactions\Schemas\PosTransactionInfolist;
+use App\Services\DirectPrintService;
+use App\Services\PosReceiptPayloadBuilder;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Schema;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 
 class ViewPosTransaction extends ViewRecord
@@ -18,6 +22,31 @@ class ViewPosTransaction extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            ActionGroup::make([
+                Action::make('reprint_usb')
+                    ->label('Printer kabel (Windows)')
+                    ->icon('heroicon-o-computer-desktop')
+                    ->action(function (): void {
+                        app(DirectPrintService::class)->print($this->record->id);
+                    }),
+                Action::make('reprint_bluetooth')
+                    ->label('Printer Bluetooth')
+                    ->icon('heroicon-o-signal')
+                    ->modalHeading('Cetak ulang struk (Bluetooth)')
+                    ->modalWidth('md')
+                    ->modalContent(fn(): View => view('filament.pos.reprint-bluetooth-modal', [
+                        'payload' => PosReceiptPayloadBuilder::forBluetooth(
+                            $this->record->loadMissing(['paymentMethod', 'details.product', 'store', 'cashier']),
+                            Auth::user()?->name
+                        ),
+                    ]))
+                    ->modalSubmitAction(false),
+            ])
+                ->label('Cetak ulang struk')
+                ->icon('heroicon-o-printer')
+                ->button()
+                ->color('gray')
+                ->visible(fn(): bool => $this->record !== null && $this->record->details()->exists()),
             Action::make('mark_as_refunded')
                 ->label('Proses Return')
                 ->icon('heroicon-o-arrow-uturn-left')
@@ -40,6 +69,7 @@ class ViewPosTransaction extends ViewRecord
                             ->body('Hanya transaksi dengan status selesai yang bisa diproses return.')
                             ->warning()
                             ->send();
+
                         return;
                     }
 

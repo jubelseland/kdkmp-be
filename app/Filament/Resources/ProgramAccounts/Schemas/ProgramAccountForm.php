@@ -14,7 +14,6 @@ use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Filament\Support\RawJs;
 
 class ProgramAccountForm
 {
@@ -122,8 +121,8 @@ class ProgramAccountForm
                             ->label('Target Nominal')
                             ->numeric()
                             ->prefix('Rp')
-                            ->mask(RawJs::make('$money($input)'))
-                            ->stripCharacters(',')
+                            ->inputMode('decimal')
+                            ->minValue(0)
                             ->required()
                             ->disabledOn('edit')
                             ->helperText('Target nominal yang harus dicapai'),
@@ -156,8 +155,8 @@ class ProgramAccountForm
                             ->label('Setoran per Bulan')
                             ->numeric()
                             ->prefix('Rp')
-                            ->mask(RawJs::make('$money($input)'))
-                            ->stripCharacters(',')
+                            ->inputMode('decimal')
+                            ->minValue(0)
                             ->required()
                             ->disabled()
                             ->dehydrated()

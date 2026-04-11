@@ -2,6 +2,7 @@
 
 namespace App\Filament\Superadmin\Widgets;
 
+use App\Enums\CooperativeType;
 use App\Models\Cooperative;
 use App\Models\Loan;
 use App\Models\Member;
@@ -19,6 +20,9 @@ class PlatformStatsOverview extends StatsOverviewWidget
 {
     use InteractsWithPageFilters;
 
+    /** Override in subclasses to scope stats to a specific cooperative type */
+    protected ?CooperativeType $cooperativeType = null;
+
     protected function getStats(): array
     {
         $startDate = $this->pageFilters['startDate'] ?? null;
@@ -31,19 +35,37 @@ class PlatformStatsOverview extends StatsOverviewWidget
             $endDate = $dateRange['end'];
         }
 
-        $cooperativesCount = Cooperative::query()->count();
-        $activeCooperatives = Cooperative::query()->where('status', 'active')->count();
+        $cooperativesQuery = Cooperative::query();
+        if ($this->cooperativeType) {
+            $cooperativesQuery->where('type', $this->cooperativeType->value);
+        }
+
+        $cooperativesCount = (clone $cooperativesQuery)->count();
+        $activeCooperatives = (clone $cooperativesQuery)->where('status', 'active')->count();
+
+        $cooperativeIds = $this->cooperativeType
+            ? Cooperative::where('type', $this->cooperativeType->value)->pluck('id')
+            : null;
 
         $activeMembersQuery = Member::query()->where('membership_status', 'active');
-        $pendingCoopAdminsQuery = $this->cooperativeAdminUsersQuery()
+        $pendingCoopAdminsQuery = $this->cooperativeAdminUsersQuery($cooperativeIds)
             ->where('status', User::STATUS_PENDING);
-        $approvedCoopUsersQuery = $this->cooperativeAdminUsersQuery()
+        $approvedCoopUsersQuery = $this->cooperativeAdminUsersQuery($cooperativeIds)
             ->where('status', User::STATUS_APPROVED);
         $savingsTransactionsQuery = SavingTransaction::query()->where('confirmation_status', 'confirmed');
         $completedOrdersQuery = Order::query()->where('status', 'completed');
         $completedPosTransactionsQuery = PosTransaction::query()->where('status', 'completed');
         $loanPortfolioQuery = Loan::query()->whereIn('status', ['active', 'overdue', 'defaulted']);
         $problematicLoansQuery = Loan::query()->whereIn('status', ['overdue', 'defaulted']);
+
+        if ($cooperativeIds) {
+            $activeMembersQuery->whereIn('cooperative_id', $cooperativeIds);
+            $savingsTransactionsQuery->whereHas('savingAccount', fn($q) => $q->whereIn('cooperative_id', $cooperativeIds));
+            $completedOrdersQuery->whereIn('cooperative_id', $cooperativeIds);
+            $completedPosTransactionsQuery->whereIn('cooperative_id', $cooperativeIds);
+            $loanPortfolioQuery->whereIn('cooperative_id', $cooperativeIds);
+            $problematicLoansQuery->whereIn('cooperative_id', $cooperativeIds);
+        }
 
         foreach (
             [
@@ -134,22 +156,22 @@ class PlatformStatsOverview extends StatsOverviewWidget
                 ->descriptionIcon('heroicon-m-heart')
                 ->color('primary'),
 
-            Stat::make('Omzet Sembako Marketplace', $this->formatCurrency($marketplaceRevenue))
+            Stat::make('Omset Sembako Marketplace', $this->formatCurrency($marketplaceRevenue))
                 ->description($completedOrders . ' order selesai')
                 ->descriptionIcon('heroicon-m-globe-alt')
                 ->color('primary'),
 
-            Stat::make('Omzet Sembako POS', $this->formatCurrency($posRevenue))
+            Stat::make('Omset Sembako POS', $this->formatCurrency($posRevenue))
                 ->description($completedPosTransactions . ' transaksi selesai | Rata-rata nilai per transaksi ' . $this->formatCurrency($posAov))
                 ->descriptionIcon('heroicon-m-calculator')
                 ->color('info'),
 
-            Stat::make('Outstanding Global Pinjaman', $this->formatCurrency($loanExposure))
+            Stat::make('Piutang Pinjaman', $this->formatCurrency($loanExposure))
                 ->description($loanPortfolioCount . ' pinjaman aktif/overdue/defaulted')
                 ->descriptionIcon('heroicon-m-scale')
                 ->color('warning'),
 
-            Stat::make('NPL Global', $this->formatPercentage($nplPercentage))
+            Stat::make('Tingkat Pinjaman Bermasalah', $this->formatPercentage($nplPercentage))
                 ->description($problematicLoanCount . ' pinjaman bermasalah (overdue/defaulted)')
                 ->descriptionIcon('heroicon-m-exclamation-triangle')
                 ->color($this->getNplColor($nplPercentage)),
@@ -175,18 +197,30 @@ class PlatformStatsOverview extends StatsOverviewWidget
         };
     }
 
-    private function cooperativeAdminUsersQuery(): Builder
+    private function cooperativeAdminUsersQuery(?iterable $cooperativeIds = null): Builder
     {
-        return User::query()
+        $query = User::query()
             ->whereNotNull('cooperative_id')
             ->whereHas('roles');
+
+        if ($cooperativeIds) {
+            $query->whereIn('cooperative_id', $cooperativeIds);
+        }
+
+        return $query;
     }
 
     private function getSavingBalanceByTypeKeyword(string $keyword): float
     {
-        return (float) (SavingAccount::query()
-            ->whereHas('savingType', fn($query) => $query->where('name', 'like', '%' . $keyword . '%'))
-            ->sum('balance') ?? 0);
+        $query = SavingAccount::query()
+            ->whereHas('savingType', fn($q) => $q->where('name', 'like', '%' . $keyword . '%'));
+
+        if ($this->cooperativeType) {
+            $cooperativeIds = Cooperative::where('type', $this->cooperativeType->value)->pluck('id');
+            $query->whereIn('cooperative_id', $cooperativeIds);
+        }
+
+        return (float) ($query->sum('balance') ?? 0);
     }
 
     private function getDateRangeFromPeriod(string $period): array

@@ -524,12 +524,17 @@ class AuthController extends Controller
     }
 
     /**
-     * Get cooperatives by village
+     * Get cooperatives
+     *
+     * Supported use-cases:
+     * - KDKMP (multi-step location): provide village_id (optionally type=kdkmp)
+     * - Koperasi umum (direct pick): provide type=umum (village_id optional)
      */
     public function getCooperatives(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'village_id' => ['required', 'integer', 'exists:villages,id']
+            'type' => ['nullable', 'in:kdkmp,umum'],
+            'village_id' => ['nullable', 'integer', 'exists:villages,id'],
         ]);
 
         if ($validator->fails()) {
@@ -540,11 +545,35 @@ class AuthController extends Controller
             ], 422);
         }
 
-        $cooperatives = Cooperative::select('id', 'name', 'legal_number', 'address', 'phone', 'email', 'village_id')
-            ->where('village_id', $request->village_id)
-            ->where('status', 'active') // Only active cooperatives
-            ->orderBy('name')
-            ->get();
+        $type = $request->input('type');
+        $villageId = $request->input('village_id');
+
+        // Jika tipe tidak disediakan, defaultkan ke kdkmp (untuk kompatibilitas flow lama)
+        // tetapi tetap wajib village_id agar tidak mengembalikan seluruh koperasi tanpa konteks.
+        if (blank($type)) {
+            $type = 'kdkmp';
+        }
+
+        if ($type === 'kdkmp' && blank($villageId)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validasi gagal',
+                'errors' => [
+                    'village_id' => ['village_id wajib diisi untuk tipe kdkmp.'],
+                ],
+            ], 422);
+        }
+
+        $cooperativesQuery = Cooperative::select('id', 'name', 'legal_number', 'address', 'phone', 'email', 'village_id', 'type')
+            ->where('status', 'active')
+            ->where('type', $type)
+            ->orderBy('name');
+
+        if (filled($villageId)) {
+            $cooperativesQuery->where('village_id', $villageId);
+        }
+
+        $cooperatives = $cooperativesQuery->get();
 
         return response()->json([
             'success' => true,

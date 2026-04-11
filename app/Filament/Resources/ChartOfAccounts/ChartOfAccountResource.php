@@ -9,6 +9,7 @@ use App\Filament\Resources\ChartOfAccounts\Schemas\ChartOfAccountForm;
 use App\Filament\Resources\ChartOfAccounts\Tables\ChartOfAccountsTable;
 use App\Models\ChartOfAccount;
 use BackedEnum;
+use Filament\Facades\Filament;
 use Filament\Resources\Resource;
 use UnitEnum;
 use Filament\Schemas\Schema;
@@ -37,7 +38,7 @@ class ChartOfAccountResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        return static::getModel()::count();
+        return (string) static::getEloquentQuery()->count();
     }
 
     public static function getNavigationBadgeTooltip(): ?string
@@ -69,6 +70,17 @@ class ChartOfAccountResource extends Resource
             // 'create' => CreateChartOfAccount::route('/create'),
             // 'edit' => EditChartOfAccount::route('/{record}/edit'),
         ];
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        $query = parent::getEloquentQuery();
+
+        if (Filament::getTenant()) {
+            return $query->forCooperative(Filament::getTenant()->getKey());
+        }
+
+        return $query;
     }
 
     public static function getRecordRouteBindingEloquentQuery(): Builder

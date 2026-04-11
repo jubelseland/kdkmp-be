@@ -110,12 +110,18 @@ class AppServiceProvider extends ServiceProvider
                     ->all())
                 ->simple()
                 ->labels([
-                    'superadmin' => 'Panel Superadmin',
-                    'admin' => 'Panel Admin Koperasi',
+                    'admin' => 'Panel Admin KDKMP',
+                    'superadmin' => 'Panel Superadmin KDKMP',
+                    'koperasi' => 'Panel Admin Koperasi Umum',
+                    'superadmin-umum' => 'Panel Superadmin Koperasi Umum',
                 ])
                 ->icons([
+                    // KDKMP: ikon sama untuk admin & superadmin
+                    'admin' => 'heroicon-o-building-office-2',
                     'superadmin' => 'heroicon-o-building-office-2',
-                    'admin' => 'heroicon-o-squares-2x2',
+                    // Koperasi umum: ikon sama untuk admin & superadmin
+                    'koperasi' => 'heroicon-o-building-storefront',
+                    'superadmin-umum' => 'heroicon-o-building-storefront',
                 ])
                 ->sort();
         });

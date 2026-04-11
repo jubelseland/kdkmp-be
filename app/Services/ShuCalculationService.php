@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\ChartOfAccount;
 use App\Models\ShuPeriod;
 use App\Models\ShuAllocationSetting;
 use Carbon\Carbon;
@@ -232,6 +233,18 @@ class ShuCalculationService
       $allocationType = $item->allocationType;
 
       if (!$allocationType) {
+        continue;
+      }
+
+      if (
+        $allocationType->chart_of_account_id
+        && ! ChartOfAccount::query()
+          ->forCooperative($period->cooperative_id)
+          ->whereKey($allocationType->chart_of_account_id)
+          ->exists()
+      ) {
+        Log::warning("ShuCalculationService: Tipe alokasi '{$allocationType->code}' memakai COA ID {$allocationType->chart_of_account_id} yang tidak tersedia untuk koperasi {$period->cooperative_id}; baris dilewati.");
+
         continue;
       }
 

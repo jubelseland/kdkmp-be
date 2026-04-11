@@ -15,7 +15,6 @@ use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Forms\Components\Radio;
-use Filament\Support\RawJs;
 use Filament\Forms\Get;
 
 class MemberForm
@@ -217,8 +216,8 @@ class MemberForm
                                         TextInput::make('monthly_income')
                                             ->label('Penghasilan Bulanan')
                                             ->prefix('Rp')
-                                            ->mask(RawJs::make('$money($input)'))
-                                            ->stripCharacters(',')
+                                            ->inputMode('decimal')
+                                            ->minValue(0)
                                             ->numeric(),
                                         TextInput::make('emergency_contact_name')
                                             ->label('Nama Kontak Darurat')

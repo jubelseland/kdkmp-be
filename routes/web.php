@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\CooperativeType;
 use App\Http\Controllers\NewsController;
 use App\Models\Article;
 use Illuminate\Support\Facades\Auth;
@@ -38,6 +39,11 @@ Route::get('/', function () {
 })->name('home');
 
 Route::get('/news', [NewsController::class, 'index'])->name('news.index');
+
+// Cooperative portal onboarding (choose KDKMP vs general cooperative)
+Route::get('/onboarding', fn() => view('pages.onboarding'))
+    ->middleware('guest')
+    ->name('onboarding');
 Route::get('/news/{slug}', [NewsController::class, 'show'])->name('news.show');
 
 Route::get('dashboard', function () {
@@ -48,8 +54,12 @@ Route::get('dashboard', function () {
         return redirect()->route('login');
     }
 
-    return $user->isSuperAdmin() || $user->hasRole('super_admin')
-        ? redirect('/superadmin')
+    if ($user->isSuperAdmin() || $user->hasRole('super_admin')) {
+        return redirect('/superadmin');
+    }
+
+    return $user->cooperative?->type === CooperativeType::Umum
+        ? redirect('/koperasi')
         : redirect('/admin');
 })
     ->middleware(['auth', 'verified'])

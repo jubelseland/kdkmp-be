@@ -9,8 +9,10 @@ use App\Filament\Resources\Cooperatives\Pages\ViewCooperative;
 use App\Filament\Resources\Cooperatives\Schemas\CooperativeForm;
 use App\Filament\Resources\Cooperatives\Schemas\CooperativeInfolist;
 use App\Filament\Resources\Cooperatives\Tables\CooperativesTable;
+use App\Enums\CooperativeType;
 use App\Models\Cooperative;
 use BackedEnum;
+use Filament\Facades\Filament;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -65,6 +67,23 @@ class CooperativeResource extends Resource
             'view' => ViewCooperative::route('/{record}'),
             'edit' => EditCooperative::route('/{record}/edit'),
         ];
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        $query = parent::getEloquentQuery();
+
+        $panelId = Filament::getCurrentPanel()?->getId();
+
+        return match ($panelId) {
+            // Superadmin & panel admin KDKMP: hanya koperasi Merah Putih
+            'superadmin', 'admin' => $query->where('type', CooperativeType::KDKMP->value),
+
+            // Superadmin umum & panel koperasi konvensional: hanya koperasi umum
+            'superadmin-umum', 'koperasi' => $query->where('type', CooperativeType::Umum->value),
+
+            default => $query,
+        };
     }
 
     public static function getRecordRouteBindingEloquentQuery(): Builder

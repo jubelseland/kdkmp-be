@@ -15,7 +15,7 @@ $testimonials = [
 'featured' => false
 ],
 [
-'quote' => 'Koperasi Desa Merah Putih sangat membantu saya dalam mengelola keuangan. Layanan simpan pinjamnya mudah dan proses cepat. Saya sangat puas dengan pelayanannya.',
+'quote' => 'Koperasi umum di Kabupaten Tangerang sangat membantu saya dalam mengelola keuangan. Layanan simpan pinjamnya mudah dan proses cepat. Saya sangat puas dengan pelayanannya.',
 'name' => 'Budi Santoso',
 'role' => 'Anggota Aktif',
 'image' => 'https://images.unsplash.com/photo-1550525811-e5869dd03032?ixlib=rb-=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=facearea&facepad=2&w=1024&h=1024&q=80',

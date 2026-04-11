@@ -32,7 +32,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Forms\Components\FileUpload;
-use Filament\Support\RawJs;
 use Filament\Schemas\Components\Wizard;
 use Filament\Schemas\Components\Wizard\Step;
 use Illuminate\Database\Eloquent\Model;
@@ -106,8 +105,7 @@ class SavingTransactionsRelationManager extends RelationManager
                                 ->prefix('Rp')
                                 ->required()
                                 ->placeholder('10,000')
-                                ->mask(RawJs::make('$money($input)'))
-                                ->stripCharacters(',')
+                                ->inputMode('decimal')
                                 ->minValue(1000),
                         ]),
 

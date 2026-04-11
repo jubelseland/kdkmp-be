@@ -35,16 +35,6 @@ class StoreResource extends Resource
 
     protected static ?int $navigationSort = 4;
 
-    public static function getNavigationBadge(): ?string
-    {
-        return static::getModel()::count();
-    }
-
-    public static function getNavigationBadgeTooltip(): ?string
-    {
-        return 'Jumlah total toko';
-    }
-
     public static function form(Schema $schema): Schema
     {
         return StoreForm::configure($schema);

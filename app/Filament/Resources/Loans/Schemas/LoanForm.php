@@ -2,21 +2,21 @@
 
 namespace App\Filament\Resources\Loans\Schemas;
 
-use App\Models\Member;
+use App\Helpers\NumberGeneratorMultiTenant;
 use App\Models\LoanType;
+use App\Models\Member;
 use App\Models\MemberBankAccount;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Textarea;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Schemas\Components\Wizard;
 use Filament\Schemas\Components\Wizard\Step;
 use Filament\Schemas\Schema;
-use Filament\Support\RawJs;
 use Illuminate\Support\Facades\Auth;
-use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 
 class LoanForm
@@ -42,7 +42,7 @@ class LoanForm
                                         ->get()
                                         ->mapWithKeys(function ($member) {
                                             return [
-                                                $member->id => "{$member->full_name} - {$member->member_number}"
+                                                $member->id => "{$member->full_name} - {$member->member_number}",
                                             ];
                                         })
                                 )
@@ -92,35 +92,35 @@ class LoanForm
                                 })
                                 ->rules(function (callable $get) {
                                     $loanTypeId = $get('loan_type_id');
-                                    if (!$loanTypeId) {
+                                    if (! $loanTypeId) {
                                         return ['required', 'numeric', 'min:100000'];
                                     }
 
                                     $loanType = LoanType::find($loanTypeId);
-                                    if (!$loanType) {
+                                    if (! $loanType) {
                                         return ['required', 'numeric', 'min:100000'];
                                     }
 
                                     return [
                                         'required',
                                         'numeric',
-                                        'min:' . $loanType->min_amount,
-                                        'max:' . $loanType->max_amount,
+                                        'min:'.$loanType->min_amount,
+                                        'max:'.$loanType->max_amount,
                                     ];
                                 })
                                 ->helperText(function (callable $get) {
                                     $loanTypeId = $get('loan_type_id');
-                                    if (!$loanTypeId) {
+                                    if (! $loanTypeId) {
                                         return 'Minimum Rp 100.000';
                                     }
 
                                     $loanType = LoanType::find($loanTypeId);
-                                    if (!$loanType) {
+                                    if (! $loanType) {
                                         return 'Minimum Rp 100.000';
                                     }
 
-                                    return 'Minimum Rp ' . number_format($loanType->min_amount, 0, ',', '.') .
-                                        ' | Maksimum Rp ' . number_format($loanType->max_amount, 0, ',', '.');
+                                    return 'Minimum Rp '.number_format($loanType->min_amount, 0, ',', '.').
+                                        ' | Maksimum Rp '.number_format($loanType->max_amount, 0, ',', '.');
                                 }),
 
                             ToggleButtons::make('term_months')
@@ -172,14 +172,15 @@ class LoanForm
                                 ->label('Rekening Pencairan')
                                 ->options(function ($get) {
                                     $memberId = $get('member_id');
-                                    if (!$memberId) {
+                                    if (! $memberId) {
                                         return [];
                                     }
+
                                     return MemberBankAccount::where('member_id', $memberId)
                                         ->get()
                                         ->where('is_active', true)
                                         ->mapWithKeys(function ($account) {
-                                            return [$account->id => $account->bank_name . ' - ' . $account->account_number . ' (' . $account->account_holder_name . ')'];
+                                            return [$account->id => $account->bank_name.' - '.$account->account_number.' ('.$account->account_holder_name.')'];
                                         });
                                 })
                                 ->searchable()
@@ -189,7 +190,7 @@ class LoanForm
                             DatePicker::make('application_date')
                                 ->label('Tanggal Pengajuan')
                                 ->default(now())
-                                ->required()
+                                ->required(),
                         ]),
 
                     // Step 4: Ringkasan & Konfirmasi
@@ -205,24 +206,42 @@ class LoanForm
                                 ->suffix('%')
                                 ->disabled()
                                 ->dehydrated()
-                                ->formatStateUsing(fn($state) => $state ? number_format($state, 1) : ''),
+                                ->formatStateUsing(fn ($state) => $state ? number_format($state, 1) : ''),
 
                             TextInput::make('admin_fee')
                                 ->label('Biaya Administrasi')
                                 ->prefix('Rp')
                                 ->disabled()
                                 ->dehydrated()
-                                ->formatStateUsing(fn($state) => $state ? number_format($state, 0, ',', '.') : '')
-                                ->dehydrateStateUsing(fn($state) => (float) str_replace(['.', ','], '', $state)),
+                                ->formatStateUsing(fn ($state) => $state ? number_format($state, 0, ',', '.') : '')
+                                ->dehydrateStateUsing(fn ($state) => (float) str_replace(['.', ','], '', $state)),
+
+                            TextInput::make('provision_fee')
+                                ->label('Biaya Provisi')
+                                ->prefix('Rp')
+                                ->disabled()
+                                ->dehydrated()
+                                ->formatStateUsing(fn ($state) => $state ? number_format($state, 0, ',', '.') : '')
+                                ->dehydrateStateUsing(fn ($state) => (float) str_replace(['.', ','], '', $state)),
+
+                            TextInput::make('other_fee')
+                                ->label('Biaya Lain-Lain')
+                                ->prefix('Rp')
+                                ->disabled()
+                                ->dehydrated()
+                                ->formatStateUsing(fn ($state) => $state ? number_format($state, 0, ',', '.') : '')
+                                ->dehydrateStateUsing(fn ($state) => (float) str_replace(['.', ','], '', $state)),
 
                             TextInput::make('monthly_installment')
                                 ->label('Angsuran per Bulan')
                                 ->prefix('Rp')
                                 ->disabled()
                                 ->dehydrated(false)
-                                ->formatStateUsing(fn($state) => $state ? number_format($state, 0, ',', '.') : '')
+                                ->formatStateUsing(fn ($state) => $state ? number_format($state, 0, ',', '.') : '')
                                 ->afterStateHydrated(function ($component, $record) {
-                                    if (!$record) return;
+                                    if (! $record) {
+                                        return;
+                                    }
 
                                     // Always recalculate based on loan details since column doesn't exist
                                     try {
@@ -246,8 +265,8 @@ class LoanForm
                                 ->prefix('Rp')
                                 ->disabled()
                                 ->dehydrated()
-                                ->formatStateUsing(fn($state) => $state ? number_format($state, 0, ',', '.') : '')
-                                ->dehydrateStateUsing(fn($state) => (float) str_replace(['.', ','], '', $state)) // Bersihkan format
+                                ->formatStateUsing(fn ($state) => $state ? number_format($state, 0, ',', '.') : '')
+                                ->dehydrateStateUsing(fn ($state) => (float) str_replace(['.', ','], '', $state)) // Bersihkan format
                                 ->afterStateHydrated(function ($component, $record) {
                                     if ($record && $record->amount && $record->interest_rate && $record->term_months) {
                                         $principal = $record->amount;
@@ -261,25 +280,28 @@ class LoanForm
                                 ->prefix('Rp')
                                 ->disabled()
                                 ->dehydrated(false)
-                                ->formatStateUsing(fn($state) => $state ? number_format($state, 0, ',', '.') : '')
+                                ->formatStateUsing(fn ($state) => $state ? number_format($state, 0, ',', '.') : '')
                                 ->afterStateHydrated(function ($component, $record) {
                                     if ($record && $record->amount) {
                                         // Recalculate: Amount - Admin Fee
-                                        $received = $record->amount - ($record->admin_fee ?? 0);
+                                        $received = $record->amount
+                                            - ($record->admin_fee ?? 0)
+                                            - ($record->provision_fee ?? 0)
+                                            - ($record->other_fee ?? 0);
                                         $component->state($received);
                                     }
                                 }),
                         ]),
-                ])
+                ]),
             ])->columns(1);
     }
 
     private static function generateReferenceNumber(): string
     {
-        $cooperativeId = \Filament\Facades\Filament::getTenant()?->id
-            ?? \Illuminate\Support\Facades\Auth::user()?->cooperative_id;
+        $cooperativeId = Filament::getTenant()?->id
+            ?? Auth::user()?->cooperative_id;
 
-        return \App\Helpers\NumberGeneratorMultiTenant::generateLoanNumber($cooperativeId);
+        return NumberGeneratorMultiTenant::generateLoanNumber($cooperativeId);
     }
 
     private static function calculateLoanAmounts(callable $set, callable $get): void
@@ -287,6 +309,7 @@ class LoanForm
         $amount = $get('amount');
         $interestRate = $get('interest_rate');
         $adminFee = $get('admin_fee');
+        $loanTypeId = $get('loan_type_id');
         $termMonths = $get('term_months');
 
         // Debug: Log values untuk troubleshooting
@@ -294,7 +317,7 @@ class LoanForm
             'amount' => $amount,
             'interestRate' => $interestRate,
             'adminFee' => $adminFee,
-            'termMonths' => $termMonths
+            'termMonths' => $termMonths,
         ]);
 
         if ($amount && $interestRate && $termMonths) {
@@ -304,13 +327,34 @@ class LoanForm
             $fee = (float) $adminFee;
             $months = (int) $termMonths;
 
+            // Fetch loan type to compute additional fees (nominal or percentage)
+            $loanType = $loanTypeId ? LoanType::find($loanTypeId) : null;
+            $provisionFee = 0.0;
+            $otherFee = 0.0;
+
+            if ($loanType) {
+                $provisionValue = (float) ($loanType->provision_fee_value ?? 0);
+                $provisionType = (string) ($loanType->provision_fee_type ?? 'nominal');
+                $provisionFee = $provisionType === 'percentage'
+                    ? ($principal * $provisionValue) / 100
+                    : $provisionValue;
+
+                $otherValue = (float) ($loanType->other_fee_value ?? 0);
+                $otherType = (string) ($loanType->other_fee_type ?? 'nominal');
+                $otherFee = $otherType === 'percentage'
+                    ? ($principal * $otherValue) / 100
+                    : $otherValue;
+            }
+
             // Debug: Log cleaned values
             Log::info('Cleaned Values', [
                 'amount_raw' => $amount,
                 'principal_cleaned' => $principal,
                 'rate' => $rate,
-                'fee' => $fee,
-                'months' => $months
+                'admin_fee' => $fee,
+                'provision_fee' => $provisionFee,
+                'other_fee' => $otherFee,
+                'months' => $months,
             ]);
 
             // Hitung total bunga
@@ -322,8 +366,9 @@ class LoanForm
             // Angsuran per bulan = total pinjaman / tenor
             $monthlyInstallment = $totalLoanAmount / $months;
 
-            // Jumlah diterima = pokok - admin fee (admin fee dipotong saat pencairan)
-            $amountReceived = $principal - $fee;
+            // Jumlah diterima = pokok - (admin + provisi + biaya lain-lain)
+            $totalFee = $fee + $provisionFee + $otherFee;
+            $amountReceived = $principal - $totalFee;
 
             // Debug: Log calculated values
             Log::info('Calculated Values', [
@@ -331,13 +376,18 @@ class LoanForm
                 'totalInterest' => $totalInterest,
                 'totalLoanAmount' => $totalLoanAmount,
                 'monthlyInstallment' => $monthlyInstallment,
-                'amountReceived' => $amountReceived
+                'admin_fee' => $fee,
+                'provision_fee' => $provisionFee,
+                'other_fee' => $otherFee,
+                'amountReceived' => $amountReceived,
             ]);
 
             // Set values dengan format yang benar
             $set('total_loan_amount', (int) round($totalLoanAmount));
             $set('monthly_installment', (int) round($monthlyInstallment));
             $set('amount_received', (int) round($amountReceived));
+            $set('provision_fee', (float) round($provisionFee, 2));
+            $set('other_fee', (float) round($otherFee, 2));
         }
     }
 }

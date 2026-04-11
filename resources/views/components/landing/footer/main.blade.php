@@ -1,13 +1,16 @@
-<footer class="bg-red-700 dark:bg-gray-900 rounded-tl-full" aria-labelledby="footer-heading">
+<footer class="bg-[#400D31] dark:bg-gray-900" aria-labelledby="footer-heading">
     <h2 id="footer-heading" class="sr-only">Footer</h2>
     <div class="mx-auto max-w-7xl px-6 pb-8 pt-8 sm:pt-10 lg:px-8 lg:pt-12">
         <div class="xl:grid xl:grid-cols-3 xl:gap-8">
             <!-- Logo -->
-            <div class="flex items-center gap-2">
-                <img src="{{ asset('assets/images/logo-dashboard.svg') }}"
-                    alt="Koperasi Desa Merah Putih"
+            <div class="flex flex-col items-start gap-3">
+                <img src="{{ asset('assets/images/logo-dashboard.png') }}"
+                    alt="Portal Koperasi Umum Kabupaten Tangerang"
                     loading="lazy"
                     class="h-28 w-auto">
+                <p class="max-w-md text-sm leading-6 text-gray-200">
+                    Gedung Usaha-Usaha Daerah (GUD), Jl. Atik Soewardi No.1, Kadu Agung, Kec. Tigaraksa, Kabupaten Tangerang, Banten 15720
+                </p>
             </div>
 
             <!-- Links Grid -->

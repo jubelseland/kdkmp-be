@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\CooperativeType;
 use App\Models\User;
 use App\Models\Cooperative;
 use App\Filament\Superadmin\Resources\AdminVerifications\AdminVerificationResource;
@@ -10,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules;
 use Livewire\Attributes\Layout;
 use Livewire\Volt\Component;
@@ -33,10 +35,15 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
      */
     public function mount(): void
     {
-        $this->cooperativeOptions = Cooperative::query()
-            ->orderBy('name')
-            ->pluck('name', 'id')
-            ->toArray();
+        $query = Cooperative::query()->orderBy('name');
+
+        if (request()->routeIs('portal.kdkmp.*')) {
+            $query->where('type', CooperativeType::KDKMP->value);
+        } elseif (request()->routeIs('portal.general.*')) {
+            $query->where('type', CooperativeType::Umum->value);
+        }
+
+        $this->cooperativeOptions = $query->pluck('name', 'id')->toArray();
 
         // Gunakan withoutGlobalScopes agar global roles (team_id = NULL atau 0)
         // selalu muncul meski tidak ada team context (unauthenticated request).
@@ -78,10 +85,18 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
      */
     public function register(): void
     {
+        $cooperativeTypeRule = Rule::exists('cooperatives', 'id')->where(function ($q): void {
+            if (request()->routeIs('portal.kdkmp.*')) {
+                $q->where('type', CooperativeType::KDKMP->value);
+            } elseif (request()->routeIs('portal.general.*')) {
+                $q->where('type', CooperativeType::Umum->value);
+            }
+        });
+
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:' . User::class],
-            'cooperative_id' => ['required', 'exists:cooperatives,id'],
+            'cooperative_id' => ['required', $cooperativeTypeRule],
             'role_id' => ['required', 'exists:roles,id'],
             'password' => ['required', 'string', 'confirmed', Rules\Password::defaults()],
         ]);
@@ -123,6 +138,12 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
                 ->where('status', User::STATUS_APPROVED)
                 ->get(['id', 'name', 'email']);
 
+            $verificationPanel = Cooperative::query()
+                ->whereKey($validated['cooperative_id'])
+                ->value('type') === CooperativeType::Umum->value
+                ? 'superadmin-umum'
+                : 'superadmin';
+
             foreach ($superadmins as $superadmin) {
                 Notification::make()
                     ->title('Pengajuan Admin Koperasi Baru')
@@ -134,7 +155,7 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
                             ->label('Verifikasi Sekarang')
                             ->icon('heroicon-o-check-badge')
                             ->color('warning')
-                            ->url(AdminVerificationResource::getUrl(panel: 'superadmin'))
+                            ->url(AdminVerificationResource::getUrl(panel: $verificationPanel))
                             ->button()
                             ->markAsRead(),
                     ])
@@ -157,9 +178,25 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
             'roleSearch',
         ]);
 
-        $this->redirectRoute('login', navigate: true);
+        $loginRoute = match (true) {
+            request()->routeIs('portal.kdkmp.*') => 'portal.kdkmp.login',
+            request()->routeIs('portal.general.*') => 'portal.general.login',
+            default => 'login',
+        };
+
+        $this->redirectRoute($loginRoute, navigate: true);
     }
 }; ?>
+
+@php
+    $kdkmpAuth = request()->routeIs('portal.kdkmp.*');
+    $accentLink = $kdkmpAuth
+        ? 'text-red-600 hover:text-red-700 font-semibold'
+        : 'text-[#A72283] hover:text-[#400D31] font-semibold';
+    $submitBtn = $kdkmpAuth
+        ? 'bg-red-600 hover:bg-red-700 focus-visible:outline-red-600'
+        : 'bg-[#A72283] hover:bg-[#400D31] focus-visible:outline-[#A72283]';
+@endphp
 
 <div
     x-data="{ registrationChoice: null }"
@@ -170,21 +207,21 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
         class="mx-auto w-full max-w-4xl space-y-6">
         <x-auth-header
             title="Pilih Jenis Registrasi"
-            description="Sesuaikan tipe pendaftaran dengan peran Anda di Aplikasi KDKMP Kab. Tangerang." />
+            description="Sesuaikan tipe pendaftaran dengan peran Anda pada aplikasi koperasi umum Kab. Tangerang." />
 
         <div class="mt-6 flex flex-col gap-3">
             <button
                 type="button"
                 x-on:click="registrationChoice = 'admin'"
-                class="rounded-2xl border border-red-200 bg-white px-4 py-4 text-left shadow-sm transition hover:border-red-400 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600">
-                <p class="text-sm font-semibold text-red-600">Admin / Pengurus & Pengawas</p>
+                class="rounded-2xl border bg-white px-4 py-4 text-left shadow-sm transition hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 {{ $kdkmpAuth ? 'border-red-200 hover:border-red-400 focus-visible:outline-red-600' : 'border-purple-200 hover:border-purple-400 focus-visible:outline-[#A72283]' }}">
+                <p class="text-sm font-semibold {{ $kdkmpAuth ? 'text-red-700' : 'text-purple-700' }}">Admin / Pengurus & Pengawas</p>
                 <p class="mt-1 text-xs text-zinc-500">Mengelola operasional dan laporan koperasi.</p>
             </button>
 
             <button
                 type="button"
                 x-on:click="window.open('https://s.id/KDKMP-App', '_blank')"
-                class="rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-4 text-left shadow-sm transition hover:border-red-200 hover:bg-white hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600">
+                class="rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-4 text-left shadow-sm transition hover:bg-white hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 {{ $kdkmpAuth ? 'hover:border-red-200 focus-visible:outline-red-600' : 'hover:border-purple-200 focus-visible:outline-[#A72283]' }}">
                 <p class="text-sm font-semibold text-zinc-700">Anggota Koperasi</p>
                 <p class="mt-1 text-xs text-zinc-500">Daftar via aplikasi mobile resmi</p>
             </button>
@@ -192,7 +229,7 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
             <button
                 type="button"
                 x-on:click="window.open('https://s.id/KDKMP-Kurir', '_blank')"
-                class="rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-4 text-left shadow-sm transition hover:border-red-200 hover:bg-white hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600">
+                class="rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-4 text-left shadow-sm transition hover:bg-white hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 {{ $kdkmpAuth ? 'hover:border-red-200 focus-visible:outline-red-600' : 'hover:border-purple-200 focus-visible:outline-[#A72283]' }}">
                 <p class="text-sm font-semibold text-zinc-700">Mitra Kurir</p>
                 <p class="mt-1 text-xs text-zinc-500">Hubungi admin koperasi untuk proses aktivasi.</p>
             </button>
@@ -201,12 +238,13 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
         <div class="mt-6 flex items-center gap-2 text-xs text-zinc-500">
             <span class="h-px flex-1 bg-zinc-200"></span>
             <span>Sudah punya akun admin?</span>
-            <a
-                href="{{ route('login') }}"
-                class="text-red-600 hover:text-red-500 font-semibold"
-                wire:navigate>
-                Masuk ke akun admin
-            </a>
+            @if (request()->routeIs('portal.kdkmp.*'))
+                <a href="{{ route('portal.kdkmp.login') }}" class="{{ $accentLink }}" wire:navigate>Masuk ke akun admin</a>
+            @elseif (request()->routeIs('portal.general.*'))
+                <a href="{{ route('portal.general.login') }}" class="{{ $accentLink }}" wire:navigate>Masuk ke akun admin</a>
+            @else
+                <a href="{{ route('onboarding') }}" class="{{ $accentLink }}" wire:navigate>Masuk ke akun admin</a>
+            @endif
             <span class="h-px flex-1 bg-zinc-200"></span>
         </div>
     </div>
@@ -221,7 +259,7 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
             <button
                 type="button"
                 x-on:click="registrationChoice = null"
-                class="flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium text-zinc-500 transition hover:text-red-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 dark:text-zinc-400">
+                class="flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium text-zinc-500 transition focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-zinc-400 {{ $kdkmpAuth ? 'hover:text-red-700 focus-visible:outline-red-600' : 'hover:text-[#400D31] focus-visible:outline-[#400D31]' }}">
                 <svg xmlns="http://www.w3.org/2000/svg" class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15.75 19.5 8.25 12l7.5-7.5" />
                 </svg>
@@ -240,8 +278,8 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
                 <button
                     type="button"
                     x-on:click="open = !open"
-                    class="flex w-full items-center justify-between rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-left text-sm text-zinc-800 transition hover:border-red-400 focus-visible:outline-none"
-                    x-bind:class="open ? 'border-red-400 ring-2 ring-red-100 shadow-sm' : 'shadow-xs'">
+                    class="flex w-full items-center justify-between rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-left text-sm text-zinc-800 transition focus-visible:outline-none {{ $kdkmpAuth ? 'hover:border-red-400' : 'hover:border-purple-400' }}"
+                    x-bind:class="open ? '{{ $kdkmpAuth ? 'border-red-400 ring-2 ring-red-100' : 'border-purple-400 ring-2 ring-purple-100' }} shadow-sm' : 'shadow-xs'">
                     <span class="truncate">
                         {{ $cooperativeOptions[$cooperative_id] ?? __('Pilih koperasi') }}
                     </span>
@@ -253,8 +291,8 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
                     x-show="open"
                     x-transition
                     x-on:click.outside="open = false"
-                    class="absolute z-20 mt-1 w-full overflow-hidden rounded-2xl border border-red-100 bg-white shadow-2xl">
-                    <div class="border-b border-red-50/80 bg-red-50/40 p-3">
+                    class="absolute z-20 mt-1 w-full overflow-hidden rounded-2xl border bg-white shadow-2xl {{ $kdkmpAuth ? 'border-red-100' : 'border-purple-100' }}">
+                    <div class="border-b p-3 {{ $kdkmpAuth ? 'border-red-50/80 bg-red-50/40' : 'border-purple-50/80 bg-purple-50/40' }}">
                         <flux:input
                             wire:model.live.debounce.200ms="cooperativeSearch"
                             :placeholder="__('Cari koperasi...')"
@@ -272,10 +310,10 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
                             wire:key="coop-option-{{ $id }}"
                             wire:click="$set('cooperative_id', '{{ $id }}')"
                             x-on:click="open = false"
-                            class="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm transition hover:bg-red-50 {{ $selected ? 'bg-red-50/80 text-red-600 font-semibold' : 'text-zinc-700' }}">
+                            class="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm transition {{ $kdkmpAuth ? 'hover:bg-red-50 ' . ($selected ? 'bg-red-50/80 text-red-700 font-semibold' : 'text-zinc-700') : 'hover:bg-purple-50 ' . ($selected ? 'bg-purple-50/80 text-purple-700 font-semibold' : 'text-zinc-700') }}">
                             <span class="truncate">{{ $coopName }}</span>
                             @if ($selected)
-                            <flux:icon.check class="size-4 text-red-600" />
+                            <flux:icon.check class="size-4 {{ $kdkmpAuth ? 'text-red-700' : 'text-purple-700' }}" />
                             @endif
                         </button>
                         @empty
@@ -335,8 +373,8 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
                 <button
                     type="button"
                     x-on:click="open = !open"
-                    class="flex w-full items-center justify-between rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-left text-sm text-zinc-800 transition hover:border-red-400 focus-visible:outline-none"
-                    x-bind:class="open ? 'border-red-400 ring-2 ring-red-100 shadow-sm' : 'shadow-xs'">
+                    class="flex w-full items-center justify-between rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-left text-sm text-zinc-800 transition focus-visible:outline-none {{ $kdkmpAuth ? 'hover:border-red-400' : 'hover:border-purple-400' }}"
+                    x-bind:class="open ? '{{ $kdkmpAuth ? 'border-red-400 ring-2 ring-red-100' : 'border-purple-400 ring-2 ring-purple-100' }} shadow-sm' : 'shadow-xs'">
                     <span class="truncate">
                         {{ $roleOptions[$role_id] ?? 'Pilih jabatan...' }}
                     </span>
@@ -348,8 +386,8 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
                     x-show="open"
                     x-transition
                     x-on:click.outside="open = false"
-                    class="absolute z-20 bottom-full mb-1 w-full overflow-hidden rounded-2xl border border-red-100 bg-white shadow-2xl">
-                    <div class="border-b border-red-50/80 bg-red-50/40 p-3">
+                    class="absolute z-20 bottom-full mb-1 w-full overflow-hidden rounded-2xl border bg-white shadow-2xl {{ $kdkmpAuth ? 'border-red-100' : 'border-purple-100' }}">
+                    <div class="border-b p-3 {{ $kdkmpAuth ? 'border-red-50/80 bg-red-50/40' : 'border-purple-50/80 bg-purple-50/40' }}">
                         <flux:input
                             wire:model.live.debounce.200ms="roleSearch"
                             placeholder="Cari jabatan..."
@@ -367,10 +405,10 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
                             wire:key="role-option-{{ $id }}"
                             wire:click="$set('role_id', '{{ $id }}')"
                             x-on:click="open = false"
-                            class="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm transition hover:bg-red-50 {{ $selected ? 'bg-red-50/80 text-red-600 font-semibold' : 'text-zinc-700' }}">
+                            class="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm transition {{ $kdkmpAuth ? 'hover:bg-red-50 ' . ($selected ? 'bg-red-50/80 text-red-700 font-semibold' : 'text-zinc-700') : 'hover:bg-purple-50 ' . ($selected ? 'bg-purple-50/80 text-purple-700 font-semibold' : 'text-zinc-700') }}">
                             <span class="truncate">{{ $roleName }}</span>
                             @if ($selected)
-                            <flux:icon.check class="size-4 text-red-600" />
+                            <flux:icon.check class="size-4 {{ $kdkmpAuth ? 'text-red-700' : 'text-purple-700' }}" />
                             @endif
                         </button>
                         @empty
@@ -385,19 +423,24 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
             </div>
 
             <div class="flex items-center justify-end">
-                <flux:button
+                <button
                     type="submit"
-                    variant="primary"
-                    class="w-full bg-red-600 text-white hover:bg-red-500"
+                    class="inline-flex w-full items-center justify-center rounded-lg px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 {{ $submitBtn }}"
                     data-test="register-user-button">
                     {{ __('Daftar') }}
-                </flux:button>
+                </button>
             </div>
         </form>
 
         <div class="space-x-1 rtl:space-x-reverse text-center text-sm text-zinc-600">
             <span class="text-zinc-700">{{ __('Sudah punya akun?') }}</span>
-            <flux:link :href="route('login')" class="text-red-600 hover:text-red-500" wire:navigate>{{ __('Masuk ke akun admin') }}</flux:link>
+            @if (request()->routeIs('portal.kdkmp.*'))
+                <a href="{{ route('portal.kdkmp.login') }}" class="{{ $accentLink }}" wire:navigate>{{ __('Masuk ke akun admin') }}</a>
+            @elseif (request()->routeIs('portal.general.*'))
+                <a href="{{ route('portal.general.login') }}" class="{{ $accentLink }}" wire:navigate>{{ __('Masuk ke akun admin') }}</a>
+            @else
+                <a href="{{ route('onboarding') }}" class="{{ $accentLink }}" wire:navigate>{{ __('Masuk ke akun admin') }}</a>
+            @endif
         </div>
     </div>
 </div>

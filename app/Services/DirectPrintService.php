@@ -2,11 +2,11 @@
 
 namespace App\Services;
 
-use Mike42\Escpos\Printer;
-use Mike42\Escpos\EscposImage;
-use Filament\Notifications\Notification;
-use Mike42\Escpos\PrintConnectors\WindowsPrintConnector;
 use App\Models\PosTransaction;
+use Filament\Notifications\Notification;
+use Mike42\Escpos\EscposImage;
+use Mike42\Escpos\PrintConnectors\WindowsPrintConnector;
+use Mike42\Escpos\Printer;
 
 class DirectPrintService
 {
@@ -27,7 +27,7 @@ class DirectPrintService
             $store = $order->store;
             if ($store && $store->logo) {
                 try {
-                    $logo = EscposImage::load(public_path('storage/' . $store->logo), true);
+                    $logo = EscposImage::load(public_path('storage/'.$store->logo), true);
                     $printer->setJustification(Printer::JUSTIFY_CENTER);
                     $printer->bitImage($logo);
                 } catch (\Throwable $t) {
@@ -40,14 +40,14 @@ class DirectPrintService
             // Header Struk
             $printer->setTextSize(1, 2);
             $printer->setEmphasis(true);
-            $printer->text(($store->name ?? 'Toko') . "\n");
+            $printer->text(($store->name ?? 'Toko')."\n");
             $printer->setTextSize(1, 1);
             $printer->setEmphasis(false);
-            if (!empty($store?->address)) {
-                $printer->text($store->address . "\n");
+            if (! empty($store?->address)) {
+                $printer->text($store->address."\n");
             }
-            if (!empty($store?->phone)) {
-                $printer->text($store->phone . "\n");
+            if (! empty($store?->phone)) {
+                $printer->text($store->phone."\n");
             }
             $printer->text("================================\n");
 
@@ -60,36 +60,45 @@ class DirectPrintService
                 $nameLines = str_split($name, $nameWidth);
                 $output = '';
                 for ($i = 0; $i < count($nameLines) - 1; $i++) {
-                    $output .= str_pad($nameLines[$i], $lineWidth) . "\n";
+                    $output .= str_pad($nameLines[$i], $lineWidth)."\n";
                 }
                 $lastLine = str_pad($nameLines[count($nameLines) - 1], $nameWidth);
                 $qty = str_pad($qty, $qtyWidth, ' ', STR_PAD_BOTH);
                 $price = str_pad($price, $priceWidth, ' ', STR_PAD_LEFT);
-                $output .= $lastLine . $qty . $price;
+                $output .= $lastLine.$qty.$price;
+
                 return $output;
             };
 
             // Detail Transaksi
             $printer->setJustification(Printer::JUSTIFY_LEFT);
-            $printer->text("No.Transaksi: " . $order->transaction_number . "\n");
-            $printer->text("Pembayaran: " . ($order->paymentMethod->name ?? '-') . "\n");
-            $printer->text("Tanggal: " . $order->created_at->format('d-m-Y H:i:s') . "\n");
+            $printer->text('No.Transaksi: '.$order->transaction_number."\n");
+            $printer->text('Pembayaran: '.($order->paymentMethod->name ?? '-')."\n");
+            $printer->text('Tanggal: '.$order->created_at->format('d-m-Y H:i:s')."\n");
             $printer->text("================================\n");
-            $printer->text($formatRow("Nama Barang", "Qty", "Harga") . "\n");
+            $printer->text($formatRow('Nama Barang', 'Qty', 'Harga')."\n");
             $printer->text("--------------------------------\n");
 
             foreach ($order_items as $item) {
                 $name = $item->product_name ?? ($item->product->name ?? 'Produk');
-                $printer->text($formatRow($name, $item->quantity, number_format($item->unit_price)) . "\n");
+                $disc = (float) ($item->discount_per_item ?? 0);
+                $netUnit = max(0, (float) $item->unit_price - $disc);
+                $printer->text($formatRow($name, $item->quantity, number_format($netUnit))."\n");
             }
 
             $printer->text("--------------------------------\n");
 
-            $total = (float)($order->total_amount ?? 0);
+            $subtotal = (float) ($order->subtotal ?? 0);
+            $discount = (float) ($order->discount_amount ?? 0);
+            $printer->text($formatRow('Subtotal', '', number_format($subtotal))."\n");
+            if ($discount > 0) {
+                $printer->text($formatRow('Diskon', '', '-'.number_format($discount))."\n");
+            }
+            $total = (float) ($order->total_amount ?? 0);
             $printer->setEmphasis(true);
-            $printer->text($formatRow("Total", "", number_format($total)) . "\n");
-            $printer->text($formatRow("Nominal Bayar", "", number_format($order->cash_received)) . "\n");
-            $printer->text($formatRow("Kembalian", "", number_format($order->change_amount ?? 0)) . "\n");
+            $printer->text($formatRow('Total', '', number_format($total))."\n");
+            $printer->text($formatRow('Nominal Bayar', '', number_format($order->cash_received))."\n");
+            $printer->text($formatRow('Kembalian', '', number_format($order->change_amount ?? 0))."\n");
             $printer->setEmphasis(false);
 
             // Footer Struk

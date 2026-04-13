@@ -6,6 +6,7 @@ use App\Filament\Resources\ShuAllocationTypes\Pages\ManageShuAllocationTypes;
 use App\Models\ChartOfAccount;
 use App\Models\ShuAllocationType;
 use BackedEnum;
+use Filament\Facades\Filament;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -18,6 +19,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -49,6 +51,17 @@ class ShuAllocationTypeResource extends Resource
     {
         return $schema
             ->components([
+                Select::make('cooperative_id')
+                    ->label('Lingkup koperasi')
+                    ->relationship('cooperative', 'name', fn ($q) => $q->orderBy('name'))
+                    ->searchable()
+                    ->preload()
+                    ->nullable()
+                    ->placeholder('Global — dipakai semua koperasi')
+                    ->helperText('Kosongkan untuk tipe alokasi global. Isi untuk tipe khusus koperasi umum.')
+                    ->visible(fn (): bool => Filament::getTenant() === null)
+                    ->live(),
+
                 TextInput::make('name')
                     ->label('Nama')
                     ->required()
@@ -58,7 +71,19 @@ class ShuAllocationTypeResource extends Resource
                     ->label('Kode')
                     ->required()
                     ->placeholder('Contoh: dana_sosial')
-                    ->maxLength(50),
+                    ->maxLength(50)
+                    ->scopedUnique(
+                        modifyQueryUsing: function ($query, Get $get) {
+                            if (Filament::getTenant()) {
+                                return $query->where('cooperative_id', Filament::getTenant()->id);
+                            }
+                            $coopId = $get('cooperative_id');
+
+                            return $coopId
+                                ? $query->where('cooperative_id', $coopId)
+                                : $query->whereNull('cooperative_id');
+                        },
+                    ),
                 ToggleButtons::make('allocation_type')
                     ->label('Tipe Alokasi')
                     ->options(['wajib' => 'Wajib', 'opsional' => 'Opsional'])
@@ -75,15 +100,23 @@ class ShuAllocationTypeResource extends Resource
                     ->inline(),
                 Select::make('chart_of_account_id')
                     ->label('Akun COA')
-                    ->options(function () {
-                        return ChartOfAccount::query()
-                            ->whereNull('deleted_at') // Exclude soft deleted
+                    ->options(function (Get $get) {
+                        $q = ChartOfAccount::query()
+                            ->whereNull('deleted_at')
                             ->orderBy('account_type')
-                            ->orderBy('code')
-                            ->get()
-                            ->mapWithKeys(function ($account) {
-                                return [$account->id => "{$account->code} - {$account->name}"];
-                            });
+                            ->orderBy('code');
+
+                        if ($tenant = Filament::getTenant()) {
+                            $q->forCooperative($tenant->getKey());
+                        } elseif ($cid = $get('cooperative_id')) {
+                            $q->forCooperative((int) $cid);
+                        } else {
+                            $q->global();
+                        }
+
+                        return $q->get()->mapWithKeys(function ($account) {
+                            return [$account->id => "{$account->code} - {$account->name}"];
+                        });
                     })
                     ->searchable()
                     ->preload()
@@ -103,6 +136,7 @@ class ShuAllocationTypeResource extends Resource
         return $table
             ->recordTitleAttribute('name')
             ->defaultSort('order', 'asc')
+            ->checkIfRecordIsSelectableUsing(fn (ShuAllocationType $record): bool => Filament::getTenant() === null || ! $record->isGlobal())
             ->columns([
                 TextColumn::make('code')
                     ->label('Kode')
@@ -111,6 +145,12 @@ class ShuAllocationTypeResource extends Resource
                 TextColumn::make('name')
                     ->label('Nama')
                     ->searchable(),
+                TextColumn::make('cooperative.name')
+                    ->label('Lingkup')
+                    ->badge()
+                    ->placeholder('Global')
+                    ->color(fn (?string $state): string => $state ? 'info' : 'gray')
+                    ->toggleable(),
                 TextColumn::make('allocation_type')
                     ->label('Tipe Alokasi')
                     ->badge()
@@ -155,10 +195,14 @@ class ShuAllocationTypeResource extends Resource
                 TrashedFilter::make(),
             ])
             ->recordActions([
-                EditAction::make(),
-                DeleteAction::make(),
-                ForceDeleteAction::make(),
-                RestoreAction::make(),
+                EditAction::make()
+                    ->visible(fn (ShuAllocationType $record): bool => Filament::getTenant() === null || ! $record->isGlobal()),
+                DeleteAction::make()
+                    ->visible(fn (ShuAllocationType $record): bool => Filament::getTenant() === null || ! $record->isGlobal()),
+                ForceDeleteAction::make()
+                    ->visible(fn (ShuAllocationType $record): bool => Filament::getTenant() === null || ! $record->isGlobal()),
+                RestoreAction::make()
+                    ->visible(fn (ShuAllocationType $record): bool => Filament::getTenant() === null || ! $record->isGlobal()),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
@@ -174,6 +218,17 @@ class ShuAllocationTypeResource extends Resource
         return [
             'index' => ManageShuAllocationTypes::route('/'),
         ];
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        $query = parent::getEloquentQuery();
+
+        if (Filament::getTenant()) {
+            return $query->forCooperative(Filament::getTenant()->getKey());
+        }
+
+        return $query;
     }
 
     public static function getRecordRouteBindingEloquentQuery(): Builder

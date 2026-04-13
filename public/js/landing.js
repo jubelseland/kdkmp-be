@@ -1,8 +1,7 @@
 // Landing Page Alpine.js Component
 document.addEventListener("alpine:init", () => {
     Alpine.data("landingPage", () => ({
-        // State (default false = light mode)
-        darkMode: localStorage.getItem("darkMode") === "true",
+        // State
         mobileMenuOpen: false,
         scrolled: false,
         bannerHeight: 0,
@@ -10,27 +9,9 @@ document.addEventListener("alpine:init", () => {
 
         // Initialize
         init() {
-            // Initialize localStorage if not set (default to light mode)
-            if (localStorage.getItem("darkMode") === null) {
-                localStorage.setItem("darkMode", "false");
-            }
-
-            // Set initial dark mode state
-            if (this.darkMode) {
-                document.documentElement.classList.add("dark");
-            } else {
-                document.documentElement.classList.remove("dark");
-            }
-
-            // Watch dark mode changes
-            this.$watch("darkMode", (val) => {
-                localStorage.setItem("darkMode", val ? "true" : "false");
-                if (val) {
-                    document.documentElement.classList.add("dark");
-                } else {
-                    document.documentElement.classList.remove("dark");
-                }
-            });
+            // Force light mode (dark mode disabled)
+            document.documentElement.classList.remove("dark");
+            localStorage.setItem("darkMode", "false");
 
             // Watch mobile menu state
             this.$watch("mobileMenuOpen", (val) => {

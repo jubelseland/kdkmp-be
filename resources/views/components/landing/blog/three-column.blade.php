@@ -85,7 +85,7 @@ $articles = $articles ?? $defaultArticles;
 $viewAllLink = $viewAllLink ?? '#';
 @endphp
 
-<div class="bg-white dark:bg-gray-900 py-20 sm:py-28 transition-colors">
+<div class="bg-white dark:bg-gray-900 py-12 sm:py-16 transition-colors">
   <div class="mx-auto max-w-7xl px-6 lg:px-8">
     <!-- Header -->
     <div class="mx-auto max-w-2xl lg:max-w-none">
@@ -100,7 +100,7 @@ $viewAllLink = $viewAllLink ?? '#';
         </div>
         <div class="hidden lg:block">
           <a href="{{ $viewAllLink }}"
-            class="flex items-center gap-x-2 px-5 py-2.5 text-sm font-semibold text-red-600 dark:text-red-400 bg-red-50 dark:bg-gray-800 rounded-lg shadow-sm hover:bg-red-100 dark:hover:bg-gray-700 hover:shadow-md transition-all duration-300 group">
+            class="flex items-center gap-x-2 px-5 py-2.5 text-sm font-semibold text-[#A72283] dark:text-purple-300 bg-purple-50 dark:bg-gray-800 rounded-lg shadow-sm hover:bg-purple-100 dark:hover:bg-gray-700 hover:shadow-md transition-all duration-300 group">
             <span>Lihat Semua</span>
             <svg class="h-4 w-4 transition-transform group-hover:translate-x-1"
               fill="none"
@@ -255,7 +255,7 @@ $viewAllLink = $viewAllLink ?? '#';
 
               <!-- Title & Excerpt -->
               <div class="group relative">
-                <h3 class="mt-3 text-lg font-semibold leading-6 text-gray-900 dark:text-white group-hover:text-red-600 dark:group-hover:text-red-400 transition-colors">
+                <h3 class="mt-3 text-lg font-semibold leading-6 text-gray-900 dark:text-white group-hover:text-[#A72283] dark:group-hover:text-purple-300 transition-colors">
                   <a href="{{ $article['link'] }}">
                     <span class="absolute inset-0"></span>
                     {{ $article['title'] }}
@@ -286,7 +286,7 @@ $viewAllLink = $viewAllLink ?? '#';
 
                 <!-- Read More CTA -->
                 <a href="{{ $article['link'] }}"
-                  class="relative z-10 flex items-center gap-x-2 px-4 py-2 text-sm font-semibold text-red-600 dark:text-red-400 bg-red-50 dark:bg-gray-800 rounded-lg shadow-sm hover:bg-red-100 dark:hover:bg-gray-700 hover:shadow-md hover:scale-105 transition-all duration-300 group/cta">
+                  class="relative z-10 flex items-center gap-x-2 px-4 py-2 text-sm font-semibold text-[#A72283] dark:text-purple-300 bg-purple-50 dark:bg-gray-800 rounded-lg shadow-sm hover:bg-purple-100 dark:hover:bg-gray-700 hover:shadow-md hover:scale-105 transition-all duration-300 group/cta">
                   <span>Baca</span>
                   <svg class="h-4 w-4 transition-transform group-hover/cta:translate-x-1"
                     fill="none"
@@ -308,7 +308,7 @@ $viewAllLink = $viewAllLink ?? '#';
         <template x-for="(dot, index) in (maxSlide + 1)" :key="index">
           <button @click="currentSlide = index; resetAutoplay()"
             class="h-2 w-2 rounded-full transition-all duration-300"
-            :class="currentSlide === index ? 'bg-red-600 dark:bg-red-400 w-8' : 'bg-gray-300 dark:bg-gray-600 hover:bg-gray-400 dark:hover:bg-gray-500'"
+            :class="currentSlide === index ? 'bg-[#A72283] dark:bg-purple-300 w-8' : 'bg-gray-300 dark:bg-gray-600 hover:bg-gray-400 dark:hover:bg-gray-500'"
             :aria-label="'Go to slide ' + (index + 1)">
           </button>
         </template>
@@ -318,7 +318,7 @@ $viewAllLink = $viewAllLink ?? '#';
     <!-- Mobile View All Button -->
     <div class="mt-12 flex justify-center lg:hidden">
       <a href="{{ $viewAllLink }}"
-        class="flex items-center gap-x-2 px-6 py-3 text-sm font-semibold text-red-600 dark:text-red-400 bg-red-50 dark:bg-gray-800 rounded-lg shadow-sm hover:bg-red-100 dark:hover:bg-gray-700 hover:shadow-md transition-all duration-300 group">
+        class="flex items-center gap-x-2 px-6 py-3 text-sm font-semibold text-[#A72283] dark:text-purple-300 bg-purple-50 dark:bg-gray-800 rounded-lg shadow-sm hover:bg-purple-100 dark:hover:bg-gray-700 hover:shadow-md transition-all duration-300 group">
         <span>Lihat Semua Artikel</span>
         <svg class="h-4 w-4 transition-transform group-hover:translate-x-1"
           fill="none"

@@ -8,7 +8,6 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\Textarea;
 use Filament\Schemas\Components\Section;
-use Filament\Support\RawJs;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Auth;
 
@@ -70,8 +69,8 @@ class SavingTypeForm
                             ->label('Jumlah Minimum')
                             ->placeholder('Contoh: 10.000')
                             ->prefix('Rp')
-                            ->mask(RawJs::make('$money($input)'))
-                            ->stripCharacters(',')
+                            ->inputMode('decimal')
+                            ->minValue(0)
                             ->required()
                             ->numeric(),
                         Toggle::make('is_mandatory')

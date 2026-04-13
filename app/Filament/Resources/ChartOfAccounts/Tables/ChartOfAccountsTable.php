@@ -15,6 +15,8 @@ use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use App\Models\ChartOfAccount;
+use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\Builder;
 
 class ChartOfAccountsTable
@@ -22,6 +24,7 @@ class ChartOfAccountsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->checkIfRecordIsSelectableUsing(fn (ChartOfAccount $record): bool => Filament::getTenant() === null || ! $record->isGlobal())
             ->columns([
                 TextColumn::make('code')
                     ->label('Kode')
@@ -40,6 +43,13 @@ class ChartOfAccountsTable
                         $indent = str_repeat('  ', ($record->level - 1));
                         return $indent . $state;
                     }),
+
+                TextColumn::make('cooperative.name')
+                    ->label('Lingkup')
+                    ->badge()
+                    ->placeholder('Global')
+                    ->color(fn (?string $state): string => $state ? 'info' : 'gray')
+                    ->toggleable(),
 
                 TextColumn::make('account_type')
                     ->label('Tipe')
@@ -211,7 +221,8 @@ class ChartOfAccountsTable
                 TrashedFilter::make(),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->visible(fn (ChartOfAccount $record): bool => Filament::getTenant() === null || ! $record->isGlobal()),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
@@ -228,6 +239,16 @@ class ChartOfAccountsTable
 
                             // Pisahkan records yang bisa dan tidak bisa dihapus
                             foreach ($records as $record) {
+                                if (Filament::getTenant() && $record->isGlobal()) {
+                                    $cannotDelete[] = [
+                                        'name' => $record->name,
+                                        'code' => $record->code,
+                                        'reason' => 'akun global tidak dapat dihapus dari panel koperasi',
+                                    ];
+
+                                    continue;
+                                }
+
                                 if (!$record->canBeDeleted()) {
                                     $reason = $record->is_locked
                                         ? 'sudah terkunci (memiliki transaksi)'

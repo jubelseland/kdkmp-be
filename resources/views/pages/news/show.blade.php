@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', $article->title . ' - Koperasi Desa Merah Putih')
+@section('title', $article->title . ' - Portal Koperasi Umum Kabupaten Tangerang')
 
 @push('styles')
 <!-- AOS Animation Library -->
@@ -13,7 +13,7 @@
   <div class="mx-auto max-w-7xl px-6 lg:px-8 py-4">
     <ol class="flex items-center gap-x-2 text-sm">
       <li class="flex items-center gap-x-2">
-        <a href="{{ route('home') }}" class="flex items-center gap-x-2 text-gray-500 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition-colors">
+        <a href="{{ route('home') }}" class="flex items-center gap-x-2 text-gray-500 dark:text-gray-400 hover:text-[#A72283] dark:hover:text-purple-300 transition-colors">
           <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
           </svg>
@@ -24,7 +24,7 @@
         </svg>
       </li>
       <li class="flex items-center gap-x-2">
-        <a href="{{ route('news.index') }}" class="flex items-center gap-x-2 text-gray-500 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition-colors">
+        <a href="{{ route('news.index') }}" class="flex items-center gap-x-2 text-gray-500 dark:text-gray-400 hover:text-[#A72283] dark:hover:text-purple-300 transition-colors">
           <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 7.5h1.5m-1.5 3h1.5m-7.5 3h7.5m-7.5 3h7.5m3-9h3.375c.621 0 1.125.504 1.125 1.125V18a2.25 2.25 0 01-2.25 2.25M16.5 7.5V18a2.25 2.25 0 002.25 2.25M16.5 7.5V4.875c0-.621-.504-1.125-1.125-1.125H4.125C3.504 3.75 3 4.254 3 4.875V18a2.25 2.25 0 002.25 2.25h13.5M6 7.5h3v3H6v-3z" />
           </svg>
@@ -35,7 +35,7 @@
         </svg>
       </li>
       <li class="flex items-center gap-x-2">
-        <span class="text-red-600 dark:text-red-400 font-medium line-clamp-1">{{ Str::limit($article->title, 50) }}</span>
+        <span class="text-[#A72283] dark:text-purple-300 font-medium line-clamp-1">{{ Str::limit($article->title, 50) }}</span>
       </li>
     </ol>
   </div>
@@ -54,8 +54,8 @@
         <div class="px-6 sm:px-8 pt-8">
           <div class="flex items-center justify-between mb-4">
             <span class="inline-flex items-center gap-x-1.5 px-3 py-1 rounded-full text-xs font-semibold 
-                          bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300 border border-red-100 dark:border-red-800">
-              <svg class="h-3.5 w-3.5 text-red-500 dark:text-red-300" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                          bg-purple-50 text-[#A72283] dark:bg-purple-900/30 dark:text-purple-300 border border-purple-100 dark:border-purple-800">
+              <svg class="h-3.5 w-3.5 text-[#A72283] dark:text-purple-300" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 5.25h15m-15 4.5h15m-15 4.5H12" />
               </svg>
               <span>{{ $article->category }}</span>

@@ -23,7 +23,6 @@ use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\RichEditor;
 use Filament\Resources\RelationManagers\RelationManager;
-use Filament\Support\RawJs;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
@@ -135,20 +134,20 @@ class ProductsRelationManager extends RelationManager
                                                     ->label('Harga Beli')
                                                     ->numeric()
                                                     ->prefix('Rp')
-                                                    ->mask(RawJs::make('$money($input)'))
-                                                    ->stripCharacters(',')
+                                                    ->inputMode('decimal')
                                                     ->required()
                                                     ->step(0.01)
+                                                    ->minValue(0)
                                                     ->helperText('Harga beli dari supplier'),
 
                                                 TextInput::make('selling_price')
                                                     ->label('Harga Jual')
                                                     ->numeric()
                                                     ->prefix('Rp')
-                                                    ->mask(RawJs::make('$money($input)'))
-                                                    ->stripCharacters(',')
+                                                    ->inputMode('decimal')
                                                     ->required()
                                                     ->step(0.01)
+                                                    ->minValue(0)
                                                     ->helperText('Harga jual ke customer'),
 
                                                 TextInput::make('weight')

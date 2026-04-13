@@ -2,10 +2,12 @@
 
 namespace App\Filament\Superadmin\Resources\AdminVerifications;
 
+use App\Enums\CooperativeType;
 use App\Filament\Superadmin\Resources\AdminVerifications\Pages\ListAdminVerifications;
 use App\Filament\Superadmin\Resources\AdminVerifications\Tables\AdminVerificationsTable;
 use App\Models\User;
 use BackedEnum;
+use Filament\Facades\Filament;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
@@ -42,9 +44,7 @@ class AdminVerificationResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $pendingCount = static::getModel()::query()
-            ->whereNotNull('cooperative_id')
-            ->whereHas('roles')
+        $pendingCount = static::getEloquentQuery()
             ->where('status', User::STATUS_PENDING)
             ->count();
 
@@ -63,8 +63,28 @@ class AdminVerificationResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()
+        $query = parent::getEloquentQuery()
             ->whereNotNull('cooperative_id')
             ->whereHas('roles');
+
+        $panelId = Filament::getCurrentPanel()?->getId();
+
+        // Fallback jika konteks panel belum ter-set (mis. query awal): deteksi dari path URL.
+        if ($panelId === null) {
+            $path = request()->path();
+            if (str_starts_with($path, 'superadmin-umum')) {
+                $panelId = 'superadmin-umum';
+            } elseif (str_starts_with($path, 'superadmin')) {
+                $panelId = 'superadmin';
+            }
+        }
+
+        if ($panelId === 'superadmin') {
+            $query->whereHas('cooperative', fn (Builder $q) => $q->where('type', CooperativeType::KDKMP->value));
+        } elseif ($panelId === 'superadmin-umum') {
+            $query->whereHas('cooperative', fn (Builder $q) => $q->where('type', CooperativeType::Umum->value));
+        }
+
+        return $query;
     }
 }

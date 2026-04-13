@@ -37,7 +37,8 @@ class PartnerForm
                             ->label('Nomor Izin Berusaha')
                             ->numeric()
                             ->placeholder('Contoh: 9120000792674')
-                            ->maxLength(255),
+                            ->maxLength(255)
+                            ->required(),
                         TextInput::make('sk_number')
                             ->label('Nomor SK Kemenkumham')
                             ->placeholder('Contoh: AHU-0027149.AH.01.01.TAHUN 2021')

@@ -4,7 +4,7 @@
         <div class="xl:grid xl:grid-cols-3 xl:gap-8">
             <!-- Logo -->
             <div class="flex flex-col items-start gap-3">
-                <img src="{{ asset('assets/images/logo-dashboard.png') }}"
+                <img src="{{ asset('assets/logos/logo-dashboard-eksisting.png') }}"
                     alt="Portal Koperasi Umum Kabupaten Tangerang"
                     loading="lazy"
                     class="h-28 w-auto">
@@ -109,12 +109,12 @@
                                 </a>
                             </li>
                             <li>
-                                <a href="#" class="text-sm leading-6 text-gray-200 hover:text-white transition-colors">
+                                <a href="{{ route('privacy.policy') }}" class="text-sm leading-6 text-gray-200 hover:text-white transition-colors">
                                     Privasi
                                 </a>
                             </li>
                             <li>
-                                <a href="#" class="text-sm leading-6 text-gray-200 hover:text-white transition-colors">
+                                <a href="{{ route('terms.of.service') }}" class="text-sm leading-6 text-gray-200 hover:text-white transition-colors">
                                     Syarat & Ketentuan
                                 </a>
                             </li>

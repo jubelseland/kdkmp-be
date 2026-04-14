@@ -1,8 +1,8 @@
 @php
 $popupBanners = [
-    asset('assets/landing-page/banner1.png'),
-    asset('assets/landing-page/banner2.png'),
-    asset('assets/landing-page/banner3.jpg'),
+    asset('assets/images/img-banner-btn-1.png'),
+    asset('assets/images/img-banner-btn-2.png'),
+    asset('assets/images/img-banner-btn-3.jpg'),
 ];
 @endphp
 

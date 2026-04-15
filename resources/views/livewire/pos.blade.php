@@ -296,7 +296,7 @@
                                         {{ $item['name'] }}
                                     </h4>
                                     <p class="text-sm text-gray-600 dark:text-gray-400">
-                                        Harga @ Rp {{ number_format($item['price'], 0, ',', '.') }}
+                                        Harga Rp {{ number_format($item['price'], 0, ',', '.') }}
                                     </p>
                                 </div>
                             </div>

@@ -23,8 +23,7 @@ class ProductCategoriesTable
             ->columns([
                 ImageColumn::make('icon')
                     ->label('Ikon')
-                    // ->circular()
-                    ->defaultImageUrl('/assets/images/placeholder/tag.png'),
+                    ->defaultImageUrl('/assets/icons/ic-tag.png'),
 
                 TextColumn::make('name')
                     ->label('Nama Kategori')
@@ -35,19 +34,19 @@ class ProductCategoriesTable
                 TextColumn::make('type')
                     ->label('Tipe')
                     ->badge()
-                    ->icon(fn($state) => match ($state) {
+                    ->icon(fn ($state) => match ($state) {
                         'grocery' => 'heroicon-o-shopping-bag',
                         'pharmacy' => 'heroicon-o-beaker',
                         'general' => 'heroicon-o-building-storefront',
                         default => null,
                     })
-                    ->formatStateUsing(fn($state) => match ($state) {
+                    ->formatStateUsing(fn ($state) => match ($state) {
                         'grocery' => 'Sembako',
                         'pharmacy' => 'Apotek',
                         'general' => 'General',
                         default => $state,
                     })
-                    ->color(fn($state) => match ($state) {
+                    ->color(fn ($state) => match ($state) {
                         'grocery' => 'danger',
                         'pharmacy' => 'info',
                         'general' => 'gray',

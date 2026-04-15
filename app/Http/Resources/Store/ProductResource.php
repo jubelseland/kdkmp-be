@@ -14,6 +14,12 @@ class ProductResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        /** @var \App\Models\Member|null $member */
+        $member = $request->attributes->get('member');
+        $effectiveSellingPrice = method_exists($this->resource, 'effectiveSellingPriceForMember')
+            ? $this->resource->effectiveSellingPriceForMember($member?->id)
+            : (float) $this->selling_price;
+
         return [
             'id' => $this->id,
             'sku' => $this->sku,
@@ -21,7 +27,9 @@ class ProductResource extends JsonResource
             'slug' => $this->slug,
             'description' => $this->description,
             'purchase_price' => $this->when($this->purchase_price !== null, (float) $this->purchase_price),
-            'selling_price' => (float) $this->selling_price,
+            // Untuk client anggota (mobile), kembalikan harga efektif agar frontend tidak perlu kondisi.
+            // Jika tidak ada konteks anggota, otomatis fallback ke harga normal.
+            'selling_price' => (float) $effectiveSellingPrice,
             'member_selling_price' => $this->when(
                 $this->member_selling_price !== null,
                 (float) $this->member_selling_price

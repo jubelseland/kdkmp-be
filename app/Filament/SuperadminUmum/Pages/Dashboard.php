@@ -40,10 +40,10 @@ class Dashboard extends BaseDashboard
                             ->label('Periode')
                             ->placeholder('Pilih periode')
                             ->options([
-                                'this_month'    => 'Bulan Ini',
-                                'last_month'    => 'Bulan Lalu',
-                                'this_year'     => 'Tahun Ini',
-                                'last_year'     => 'Tahun Lalu',
+                                'this_month' => 'Bulan Ini',
+                                'last_month' => 'Bulan Lalu',
+                                'this_year' => 'Tahun Ini',
+                                'last_year' => 'Tahun Lalu',
                                 'last_3_months' => '3 Bulan Terakhir',
                                 'last_6_months' => '6 Bulan Terakhir',
                                 'last_12_months' => '12 Bulan Terakhir',

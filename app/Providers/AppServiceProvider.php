@@ -2,53 +2,56 @@
 
 namespace App\Providers;
 
-use BezhanSalleh\PanelSwitch\PanelSwitch;
+use App\Livewire\UpdatePassword;
+use App\Models\Courier;
 use App\Models\DeliveryTracking;
 use App\Models\Inventory;
 use App\Models\InventoryItem;
-use App\Models\PosTransaction;
-use App\Models\PosTransactionDetail;
 use App\Models\Loan;
+use App\Models\LoanPayment;
 use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Models\Permission;
+use App\Models\PosTransaction;
+use App\Models\PosTransactionDetail;
 use App\Models\Product;
-use App\Models\Courier;
-use App\Models\LoanPayment;
+use App\Models\ProgramTransaction;
 use App\Models\Role;
 use App\Models\SavingTransaction;
 use App\Models\SavingWithdrawal;
-use App\Models\ProgramTransaction;
 use App\Models\User as AppUser;
 use App\Observers\CourierObserver;
 use App\Observers\DeliveryTrackingObserver;
-use App\Observers\InventoryObserver;
 use App\Observers\InventoryItemObserver;
-use App\Observers\PosTransactionObserver;
-use App\Observers\PosTransactionDetailObserver;
+use App\Observers\InventoryObserver;
 use App\Observers\LoanObserver;
 use App\Observers\LoanPaymentObserver;
 use App\Observers\OrderObserver;
 use App\Observers\PaymentMethodObserver;
+use App\Observers\PosTransactionDetailObserver;
+use App\Observers\PosTransactionObserver;
 use App\Observers\ProductObserver;
+use App\Observers\ProgramTransactionObserver;
 use App\Observers\SavingTransactionObserver;
 use App\Observers\SavingWithdrawalObserver;
-use App\Observers\ProgramTransactionObserver;
+use BezhanSalleh\PanelSwitch\PanelSwitch;
+use Filament\Events\ServingFilament;
 use Filament\Facades\Filament;
+use Filament\Support\Assets\AlpineComponent;
+use Filament\Support\Facades\FilamentAsset;
+use Flux\AssetManager;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Cache\RateLimiting\Limit;
-use Illuminate\Http\Request;
 use Livewire\Livewire;
-use App\Livewire\UpdatePassword;
-use Illuminate\Support\Facades\Event;
-use Filament\Events\ServingFilament;
-use Illuminate\Support\Facades\Log;
+use Spatie\Permission\PermissionRegistrar;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -65,7 +68,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        app(\Spatie\Permission\PermissionRegistrar::class)
+        FilamentAsset::register([
+            AlpineComponent::make(
+                'filament-google-maps-widget-kdmp',
+                resource_path('js/filament-google-maps-widget-kdmp.js'),
+            ),
+        ], 'cheesegrits/filament-google-maps');
+
+        app(PermissionRegistrar::class)
             ->setPermissionClass(Permission::class)
             ->setRoleClass(Role::class);
 
@@ -132,7 +142,7 @@ class AppServiceProvider extends ServiceProvider
             // Override component setelah Breezy mendaftarkannya
             Livewire::component('update_password', UpdatePassword::class);
         });
-        
+
         // Force HTTPS for production and development environments
         if ($this->app->environment('production') || $this->app->environment('development')) {
             URL::forceScheme('https');
@@ -168,11 +178,11 @@ class AppServiceProvider extends ServiceProvider
 
         // Flux: register asset routes under the subpath (Flux only registers /flux/* by default)
         Route::prefix($subpath)->group(function () {
-            Route::get('/flux/flux.js', [\Flux\AssetManager::class, 'fluxJs']);
-            Route::get('/flux/flux.min.js', [\Flux\AssetManager::class, 'fluxMinJs']);
-            Route::get('/flux/editor.css', [\Flux\AssetManager::class, 'editorCss']);
-            Route::get('/flux/editor.js', [\Flux\AssetManager::class, 'editorJs']);
-            Route::get('/flux/editor.min.js', [\Flux\AssetManager::class, 'editorMinJs']);
+            Route::get('/flux/flux.js', [AssetManager::class, 'fluxJs']);
+            Route::get('/flux/flux.min.js', [AssetManager::class, 'fluxMinJs']);
+            Route::get('/flux/editor.css', [AssetManager::class, 'editorCss']);
+            Route::get('/flux/editor.js', [AssetManager::class, 'editorJs']);
+            Route::get('/flux/editor.min.js', [AssetManager::class, 'editorMinJs']);
         });
 
         // Override @fluxScripts so script src uses full URL (including subpath) instead of hardcoded /flux/flux.js

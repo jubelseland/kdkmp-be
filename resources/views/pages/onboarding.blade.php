@@ -171,9 +171,9 @@
                     <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-violet-200 sm:text-xs">Portal</p>
                     <h2 class="text-xl font-extrabold leading-tight text-white drop-shadow
                                sm:text-2xl lg:text-3xl xl:text-4xl">
-                        Koperasi Umum
+                        Koperasi Eksisting
                     </h2>
-                    <p class="text-xs text-violet-100/80 sm:text-sm">Koperasi Konvensional / Swasta</p>
+                    <p class="text-xs text-violet-100/80 sm:text-sm">Koperasi Eksisting Kabupaten Tangerang</p>
                 </div>
 
                 <div class="flex flex-row gap-2 sm:gap-3">

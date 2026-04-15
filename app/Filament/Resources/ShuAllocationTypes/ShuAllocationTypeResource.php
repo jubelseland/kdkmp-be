@@ -6,7 +6,6 @@ use App\Filament\Resources\ShuAllocationTypes\Pages\ManageShuAllocationTypes;
 use App\Models\ChartOfAccount;
 use App\Models\ShuAllocationType;
 use BackedEnum;
-use Filament\Facades\Filament;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -15,6 +14,7 @@ use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
@@ -41,7 +41,7 @@ class ShuAllocationTypeResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Data Alokasi SHU';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Sisa Hasil Usaha';
+    protected static string|UnitEnum|null $navigationGroup = 'Sisa Hasil Usaha';
 
     protected static ?int $navigationSort = 1;
 
@@ -53,7 +53,7 @@ class ShuAllocationTypeResource extends Resource
             ->components([
                 Select::make('cooperative_id')
                     ->label('Lingkup koperasi')
-                    ->relationship('cooperative', 'name', fn ($q) => $q->orderBy('name'))
+                    ->relationship('cooperative', 'name', fn ($query) => $query->orderBy('name'))
                     ->searchable()
                     ->preload()
                     ->nullable()
@@ -154,17 +154,17 @@ class ShuAllocationTypeResource extends Resource
                 TextColumn::make('allocation_type')
                     ->label('Tipe Alokasi')
                     ->badge()
-                    ->color(fn($state) => match ($state) {
+                    ->color(fn ($state) => match ($state) {
                         'wajib' => 'danger',
                         'opsional' => 'warning',
                         default => 'gray',
                     })
-                    ->icon(fn($state) => match ($state) {
+                    ->icon(fn ($state) => match ($state) {
                         'wajib' => 'heroicon-o-check-circle',
                         'opsional' => 'heroicon-o-question-mark-circle',
                         default => 'heroicon-o-question-mark-circle',
                     })
-                    ->formatStateUsing(fn($state) => match ($state) {
+                    ->formatStateUsing(fn ($state) => match ($state) {
                         'wajib' => 'Wajib',
                         'opsional' => 'Opsional',
                         default => $state,

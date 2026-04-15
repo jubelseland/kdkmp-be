@@ -1,32 +1,32 @@
 @php
 $services = [
 [
-'icon' => 'banknotes.svg',
+'icon' => 'ic-banknotes.svg',
 'title' => 'Simpan Pinjam',
 'description' => 'Layanan simpanan dan pinjaman dengan bunga kompetitif dan proses cepat untuk membantu kebutuhan finansial anggota koperasi.'
 ],
 [
-'icon' => 'shopping-bag.svg',
+'icon' => 'ic-shopping-bag.svg',
 'title' => 'Marketplace Sembako',
 'description' => 'Belanja kebutuhan pokok seperti sembako secara online dengan harga bersaing dan pengiriman cepat langsung ke rumah anggota.'
 ],
 [
-'icon' => 'beaker.svg',
+'icon' => 'ic-beaker.svg',
 'title' => 'Marketplace Apotek',
 'description' => 'Pesan dan beli produk kesehatan, obat-obatan, serta dapatkan layanan konsultasi dari apoteker secara online.'
 ],
 [
-'icon' => 'tv.svg',
+'icon' => 'ic-tv.svg',
 'title' => 'Point of Sales',
 'description' => 'Solusi kasir digital untuk memudahkan transaksi bisnis usaha pengurus koperasi di berbagai bidang usaha.'
 ],
 [
-'icon' => 'currency-dollar.svg',
+'icon' => 'ic-currency-dollar.svg',
 'title' => 'Program Tabungan',
 'description' => 'Beragam program tabungan khusus anggota untuk berbagai keperluan seperti haji, umroh, hingga kurban.'
 ],
 [
-'icon' => 'truck.svg',
+'icon' => 'ic-truck.svg',
 'title' => 'Logistik',
 'description' => 'Layanan pengiriman dan distribusi barang untuk anggota, mendukung supply chain, dan usaha logistik koperasi secara efisien.'
 ],

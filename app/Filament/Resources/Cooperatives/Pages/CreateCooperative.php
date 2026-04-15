@@ -3,12 +3,15 @@
 namespace App\Filament\Resources\Cooperatives\Pages;
 
 use App\Enums\CooperativeType;
+use App\Filament\Resources\Cooperatives\Concerns\NormalizesCooperativeCoordinatesForSave;
 use App\Filament\Resources\Cooperatives\CooperativeResource;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\CreateRecord;
 
 class CreateCooperative extends CreateRecord
 {
+    use NormalizesCooperativeCoordinatesForSave;
+
     protected static string $resource = CooperativeResource::class;
 
     protected function mutateFormDataBeforeCreate(array $data): array
@@ -21,7 +24,7 @@ class CreateCooperative extends CreateRecord
             default => CooperativeType::KDKMP->value,
         };
 
-        return $data;
+        return $this->normalizeCooperativeCoordinatesForSave($data);
     }
 
     public function getRedirectUrl(): string

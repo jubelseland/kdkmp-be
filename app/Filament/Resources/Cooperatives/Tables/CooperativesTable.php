@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources\Cooperatives\Tables;
 
+use App\Enums\CooperativeType;
 use App\Filament\Imports\CooperativeImporter;
+use App\Models\User;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -24,10 +26,10 @@ class CooperativesTable
     {
         return $table
             ->modifyQueryUsing(function (Builder $query) {
-                /** @var \App\Models\User|null $user */
+                /** @var User|null $user */
                 $user = Auth::user();
 
-                if (!$user) {
+                if (! $user) {
                     return;
                 }
 
@@ -36,7 +38,7 @@ class CooperativesTable
                     || (method_exists($user, 'hasRole') && $user->hasRole('super_admin'));
 
                 // Admin koperasi hanya bisa melihat koperasinya sendiri
-                if (!$isSuperAdmin && $user->cooperative_id) {
+                if (! $isSuperAdmin && $user->cooperative_id) {
                     $query->where('id', $user->cooperative_id);
                 }
             })
@@ -45,7 +47,10 @@ class CooperativesTable
                     ->label('Logo')
                     ->disk('public')
                     ->imageHeight(40)
-                    ->circular(),
+                    ->defaultImageUrl(fn ($record) => match ($record->type ?? null) {
+                        CooperativeType::Umum => url('/assets/logos/logo-koperasi.png'),
+                        default => url('/assets/logos/logo-kdkmp.png'),
+                    }),
                 TextColumn::make('name')
                     ->label('Nama Koperasi')
                     ->searchable()
@@ -56,20 +61,25 @@ class CooperativesTable
                     ->sortable(),
                 TextColumn::make('nik')
                     ->label('NIK')
-                    ->searchable(),
+                    ->searchable()
+                    ->placeholder('Belum diisi'),
                 TextColumn::make('legal_number')
                     ->label('Nomor Badan Hukum')
-                    ->searchable(),
+                    ->searchable()
+                    ->placeholder('Belum diisi'),
                 TextColumn::make('phone')
                     ->label('Nomor Telepon')
-                    ->searchable(),
+                    ->searchable()
+                    ->placeholder('Belum diisi'),
                 TextColumn::make('email')
                     ->label('Email Koperasi')
-                    ->searchable(),
+                    ->searchable()
+                    ->placeholder('Belum diisi'),
                 TextColumn::make('established_date')
                     ->label('Tanggal Berdiri')
                     ->date('d M Y')
-                    ->sortable(),
+                    ->sortable()
+                    ->placeholder('Belum diisi'),
                 SelectColumn::make('status')
                     ->options([
                         'active' => 'Aktif',
@@ -98,10 +108,10 @@ class CooperativesTable
                     ->importer(CooperativeImporter::class)
                     ->icon('heroicon-o-arrow-down-tray')
                     ->visible(function () {
-                        /** @var \App\Models\User|null $user */
+                        /** @var User|null $user */
                         $user = Auth::user();
 
-                        if (!$user) {
+                        if (! $user) {
                             return false;
                         }
 

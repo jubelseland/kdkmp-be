@@ -1,6 +1,6 @@
 <section class="relative isolate overflow-hidden bg-gray-900" id="beranda" style="padding-top: calc(var(--banner-height, 0px) + var(--navbar-height, 50px));">
   <img
-    src="{{ asset('assets/landing-page/image2.jpeg') }}"
+    src="{{ asset('assets/images/img-gallery-1.jpeg') }}"
     alt="Latar belakang layanan koperasi"
     class="absolute inset-0 -z-20 h-full w-full object-cover"
     loading="lazy" />

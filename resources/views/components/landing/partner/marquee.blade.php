@@ -10,13 +10,13 @@
 
         @php
         $defaultLogos = [
-        ['url' => asset('assets/landing-page/bsi.svg'), 'alt' => 'Bank Syariah Indonesia'],
-        ['url' => asset('assets/landing-page/tangerang.png'), 'alt' => 'Kabupaten Tangerang Gemilang'],
-        ['url' => asset('assets/landing-page/partner-1.svg'), 'alt' => 'Partner 1'],
-        ['url' => asset('assets/landing-page/orumah-management.png'), 'alt' => 'Orumah Management'],
-        ['url' => asset('assets/landing-page/partner-2.svg'), 'alt' => 'Partner 2'],
-        ['url' => asset('assets/landing-page/orumah-solusi-pintar.png'), 'alt' => 'Orumah Solusi Pintar'],
-        ['url' => asset('assets/landing-page/partner-3.svg'), 'alt' => 'Partner 3'],
+        ['url' => asset('assets/logos/logo-bsi.svg'), 'alt' => 'Bank Syariah Indonesia'],
+        ['url' => asset('assets/logos/logo-tangerang-gemilang.png'), 'alt' => 'Kabupaten Tangerang Gemilang'],
+        ['url' => asset('assets/logos/logo-partner-1.svg'), 'alt' => 'Partner 1'],
+        ['url' => asset('assets/logos/logo-orumah-management.png'), 'alt' => 'Orumah Management'],
+        ['url' => asset('assets/logos/logo-partner-2.svg'), 'alt' => 'Partner 2'],
+        ['url' => asset('assets/logos/logo-orumah-solusi-pintar.png'), 'alt' => 'Orumah Solusi Pintar'],
+        ['url' => asset('assets/logos/logo-partner-3.svg'), 'alt' => 'Partner 3'],
         ];
 
         $logoList = !empty($logos) ? $logos : $defaultLogos;

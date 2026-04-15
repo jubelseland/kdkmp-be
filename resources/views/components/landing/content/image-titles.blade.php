@@ -24,16 +24,16 @@
       <div class="pt-16 lg:row-span-2 lg:-mr-16 xl:mr-auto">
         <div class="-mx-8 grid grid-cols-2 gap-4 sm:-mx-16 sm:grid-cols-4 lg:mx-0 lg:grid-cols-2 lg:gap-4 xl:gap-8">
           <div class="aspect-square overflow-hidden rounded-xl shadow-xl outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10">
-            <img alt="Kolaborasi pengurus koperasi" src="{{ asset('assets/landing-page/image1.jpeg') }}" class="block size-full object-cover">
+            <img alt="Kolaborasi pengurus koperasi" src="{{ asset('assets/images/img-gallery-1.jpeg') }}" class="block size-full object-cover">
           </div>
           <div class="-mt-8 aspect-square overflow-hidden rounded-xl shadow-xl outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10 lg:-mt-40">
-            <img alt="Diskusi operasional tim koperasi" src="{{ asset('assets/landing-page/image2.jpeg') }}" class="block size-full object-cover">
+            <img alt="Diskusi operasional tim koperasi" src="{{ asset('assets/images/img-gallery-2.jpeg') }}" class="block size-full object-cover">
           </div>
           <div class="aspect-square overflow-hidden rounded-xl shadow-xl outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10">
-            <img alt="Pelayanan anggota secara digital" src="{{ asset('assets/landing-page/image3.jpeg') }}" class="block size-full object-cover">
+            <img alt="Pelayanan anggota secara digital" src="{{ asset('assets/images/img-gallery-3.jpeg') }}" class="block size-full object-cover">
           </div>
           <div class="-mt-8 aspect-square overflow-hidden rounded-xl shadow-xl outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10 lg:-mt-40">
-            <img alt="Penggunaan dashboard koperasi" src="{{ asset('assets/landing-page/image4.jpg') }}" class="block size-full object-cover">
+            <img alt="Penggunaan dashboard koperasi" src="{{ asset('assets/images/img-gallery-4.jpg') }}" class="block size-full object-cover">
           </div>
         </div>
       </div>

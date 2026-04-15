@@ -24,3 +24,73 @@
 .fi-tenant-menu-trigger-tenant-name {
     color: #7c3aed;
 }
+
+/* Google Maps geolocate button (Filament Google Maps) -> tampil sebagai ikon bulat */
+.custom-map-control-button {
+    width: 40px !important;
+    height: 40px !important;
+    padding: 0 !important;
+    border-radius: 9999px !important;
+    box-shadow: 0 1px 4px -1px rgba(0, 0, 0, 0.3) !important;
+    background-color: #fff !important;
+    border: 0 !important;
+    cursor: pointer;
+
+    /* sembunyikan teks tapi tetap accessible */
+    text-indent: -9999px;
+    overflow: hidden;
+
+    background-image: url("../../../../public/assets/icons/ic-geolocate.svg");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 20px 20px;
+
+    /* tint warna icon (svg pakai currentColor) */
+    color: #1a73e8;
+}
+
+.custom-map-control-button:hover {
+    background-color: #e8f0fe !important;
+}
+
+/* Google Maps InfoWindow (popup marker) - clean UI, no internal scroll */
+.gm-style .gm-style-iw-c {
+    padding: 0 !important; /* remove default header/padding */
+    border-radius: 14px !important;
+}
+
+/* Remove the default empty header strip */
+.gm-style .gm-style-iw-ch {
+    padding: 0 !important;
+    margin: 0 !important;
+}
+
+/* Pastikan container tombol close tidak bikin header kosong */
+.gm-style .gm-style-iw-chr {
+    position: absolute !important;
+    top: 6px !important;
+    right: 6px !important;
+    height: auto !important;
+}
+
+/* Tombol close rapat dan tidak mendorong konten */
+.gm-style .gm-ui-hover-effect {
+    position: absolute !important;
+    top: 0 !important;
+    right: 0 !important;
+    margin: 0 !important;
+}
+
+/* Konten: beri ruang cukup, hindari kepotong saat map non-fullscreen */
+.gm-style .gm-style-iw-c .gm-style-iw-d {
+    overflow: auto !important;
+    max-height: 360px !important;
+}
+
+.gm-style .gm-style-iw-c .gm-style-iw-d::-webkit-scrollbar {
+    display: none !important;
+}
+
+.gm-style .gm-style-iw-c .gm-style-iw-d {
+    scrollbar-width: none !important;
+}

@@ -2,10 +2,12 @@
 
 namespace App\Providers\Filament;
 
+use App\Livewire\UpdatePassword;
+use App\Models\Cooperative;
+use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
+use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
 use Filament\Http\Middleware\Authenticate;
-use Jeffgreco13\FilamentBreezy\Pages\MyProfilePage;
-use App\Models\Cooperative;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
@@ -13,19 +15,17 @@ use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
-use pxlrbt\FilamentEnvironmentIndicator\EnvironmentIndicatorPlugin;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
-use Illuminate\View\Middleware\ShareErrorsFromSession;
-use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
-use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
-use Jeffgreco13\FilamentBreezy\BreezyCore;
 use Illuminate\Validation\Rules\Password;
-use App\Livewire\UpdatePassword;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
+use Jeffgreco13\FilamentBreezy\BreezyCore;
+use Jeffgreco13\FilamentBreezy\Pages\MyProfilePage;
+use pxlrbt\FilamentEnvironmentIndicator\EnvironmentIndicatorPlugin;
 
 class KoperasiPanelProvider extends PanelProvider
 {
@@ -41,12 +41,12 @@ class KoperasiPanelProvider extends PanelProvider
             ->sidebarCollapsibleOnDesktop()
             ->viteTheme('resources/css/filament/koperasi/theme.css')
             ->spaUrlExceptions([
-                '*/pos'
+                '*/pos',
             ])
             ->brandName('Koperasi APP')
-            ->brandLogo(asset('assets/images/logo-dashboard.png'))
+            ->brandLogo(asset('assets/logos/logo-dashboard-eksisting.png'))
             ->brandLogoHeight('3rem')
-            ->favicon(asset('assets/images/favicon-maskot.svg'))
+            ->favicon(asset('assets/icons/favicon-maskot.svg'))
             ->colors([
                 'primary' => Color::Violet,
             ])
@@ -107,10 +107,10 @@ class KoperasiPanelProvider extends PanelProvider
             ->plugins([
                 GlobalSearchModalPlugin::make(),
                 EnvironmentIndicatorPlugin::make()
-                    ->color(fn() => match (app()->environment()) {
+                    ->color(fn () => match (app()->environment()) {
                         'production' => null,
-                        'staging'    => Color::Orange,
-                        default      => Color::Violet,
+                        'staging' => Color::Orange,
+                        default => Color::Violet,
                     })
                     ->showBadge(true)
                     ->showBorder(false)
@@ -135,15 +135,15 @@ class KoperasiPanelProvider extends PanelProvider
                     ->enableBrowserSessions(),
             ])
             ->userMenuItems([
-                'logout' => fn(Action $action) => $action
+                'logout' => fn (Action $action) => $action
                     ->label('Keluar')
                     ->url(route('logout')),
                 Action::make('settings')
                     ->label('Pengaturan')
-                    ->url(fn(): string => MyProfilePage::getUrl())
+                    ->url(fn (): string => MyProfilePage::getUrl())
                     ->icon('heroicon-o-cog-6-tooth'),
             ])
-            ->topbar(!request()->is('*/pos'))
-            ->navigation(!request()->is('*/pos'));
+            ->topbar(! request()->is('*/pos'))
+            ->navigation(! request()->is('*/pos'));
     }
 }

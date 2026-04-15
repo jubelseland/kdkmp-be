@@ -3,10 +3,12 @@
 namespace App\Providers\Filament;
 
 use AchyutN\FilamentLogViewer\FilamentLogViewer;
+use App\Livewire\UpdatePassword;
+use App\Models\Cooperative;
+use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
+use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
 use Filament\Http\Middleware\Authenticate;
-use Jeffgreco13\FilamentBreezy\Pages\MyProfilePage;
-use App\Models\Cooperative;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
@@ -14,7 +16,6 @@ use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
-use pxlrbt\FilamentEnvironmentIndicator\EnvironmentIndicatorPlugin;
 use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
 use Filament\Widgets\FilamentInfoWidget;
@@ -23,12 +24,11 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
-use Illuminate\View\Middleware\ShareErrorsFromSession;
-use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
-use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
-use Jeffgreco13\FilamentBreezy\BreezyCore;
 use Illuminate\Validation\Rules\Password;
-use App\Livewire\UpdatePassword;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
+use Jeffgreco13\FilamentBreezy\BreezyCore;
+use Jeffgreco13\FilamentBreezy\Pages\MyProfilePage;
+use pxlrbt\FilamentEnvironmentIndicator\EnvironmentIndicatorPlugin;
 
 class AdminPanelProvider extends PanelProvider
 {
@@ -46,12 +46,12 @@ class AdminPanelProvider extends PanelProvider
             ->viteTheme('resources/css/filament/admin/theme.css')
             // ->spa()
             ->spaUrlExceptions([
-                '*/pos'
+                '*/pos',
             ])
             ->brandName('KDKMP APP')
-            ->brandLogo(asset('assets/images/logo-dashboard.svg'))
+            ->brandLogo(asset('assets/logos/logo-dashboard-kdkmp.png'))
             ->brandLogoHeight('3rem')
-            ->favicon(asset('assets/images/favicon-maskot.svg'))
+            ->favicon(asset('assets/icons/favicon-maskot.svg'))
             ->colors([
                 'primary' => Color::Red,
             ])
@@ -116,7 +116,7 @@ class AdminPanelProvider extends PanelProvider
                 GlobalSearchModalPlugin::make(),
                 EnvironmentIndicatorPlugin::make()
                     // ->visible(fn() => auth()->user()?->can('see_indicator'))
-                    ->color(fn() => match (app()->environment()) {
+                    ->color(fn () => match (app()->environment()) {
                         'production' => null,
                         'staging' => Color::Orange,
                         default => Color::Red,
@@ -146,15 +146,15 @@ class AdminPanelProvider extends PanelProvider
 
             ])
             ->userMenuItems([
-                'logout' => fn(Action $action) => $action
+                'logout' => fn (Action $action) => $action
                     ->label('Keluar')
                     ->url(route('logout')),
                 Action::make('settings')
                     ->label('Pengaturan')
-                    ->url(fn(): string => MyProfilePage::getUrl())
+                    ->url(fn (): string => MyProfilePage::getUrl())
                     ->icon('heroicon-o-cog-6-tooth'),
             ])
-            ->topbar(!request()->is('*/pos'))
-            ->navigation(!request()->is('*/pos'));
+            ->topbar(! request()->is('*/pos'))
+            ->navigation(! request()->is('*/pos'));
     }
 }

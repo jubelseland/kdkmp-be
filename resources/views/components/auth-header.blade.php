@@ -8,8 +8,8 @@
 @php
     $isKdkmpAuth = request()->routeIs('portal.kdkmp.*');
     $logoSrc = $isKdkmpAuth
-        ? asset('assets/landing-page/logo.svg')
-        : asset('assets/landing-page/logov2.svg');
+        ? asset('assets/logos/logo-auth-kdkmp.png')
+        : asset('assets/logos/logo-auth-eksisting.png');
     $logoAlt = $isKdkmpAuth
         ? 'Koperasi Merah Putih Kabupaten Tangerang'
         : 'Portal Koperasi Umum Kabupaten Tangerang';

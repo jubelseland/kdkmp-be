@@ -3,6 +3,7 @@
 use App\Enums\CooperativeType;
 use App\Http\Controllers\NewsController;
 use App\Models\Article;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Features;
@@ -19,7 +20,7 @@ Route::get('/', function () {
         ->map(function (Article $article) {
             return [
                 'image' => $article->featured_image
-                    ? url('storage/' . $article->featured_image)
+                    ? url('storage/'.$article->featured_image)
                     : 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?ixlib=rb-4.0.3&auto=format&fit=crop&w=3603&q=80',
                 'date' => $article->published_at?->format('Y-m-d'),
                 'date_display' => $article->formatted_published_date,
@@ -41,13 +42,16 @@ Route::get('/', function () {
 Route::get('/news', [NewsController::class, 'index'])->name('news.index');
 
 // Cooperative portal onboarding (choose KDKMP vs general cooperative)
-Route::get('/onboarding', fn() => view('pages.onboarding'))
+Route::get('/onboarding', fn () => view('pages.onboarding'))
     ->middleware('guest')
     ->name('onboarding');
 Route::get('/news/{slug}', [NewsController::class, 'show'])->name('news.show');
 
+Route::view('/privacy-policy', 'pages.legal.privacy')->name('privacy.policy');
+Route::view('/terms-of-service', 'pages.legal.terms')->name('terms.of.service');
+
 Route::get('dashboard', function () {
-    /** @var \App\Models\User|null $user */
+    /** @var User|null $user */
     $user = Auth::user();
 
     if (! $user) {
@@ -84,4 +88,4 @@ Route::middleware(['auth'])->group(function () {
         ->name('two-factor.show');
 });
 
-require __DIR__ . '/auth.php';
+require __DIR__.'/auth.php';

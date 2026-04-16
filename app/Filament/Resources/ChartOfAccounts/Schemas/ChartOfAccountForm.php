@@ -5,14 +5,13 @@ namespace App\Filament\Resources\ChartOfAccounts\Schemas;
 use App\Models\ChartOfAccount;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
-use Illuminate\Database\Eloquent\Model;
 
 class ChartOfAccountForm
 {
@@ -25,7 +24,7 @@ class ChartOfAccountForm
                     ->schema([
                         Select::make('cooperative_id')
                             ->label('Lingkup koperasi')
-                            ->relationship('cooperative', 'name', fn ($q) => $q->orderBy('name'))
+                            ->relationship('cooperative', 'name', fn ($query) => $query->orderBy('name'))
                             ->searchable()
                             ->preload()
                             ->nullable()
@@ -111,7 +110,7 @@ class ChartOfAccountForm
                             ])
                             ->inline()
                             ->required()
-                            ->disabled(fn($get) => !$get('account_type'))
+                            ->disabled(fn ($get) => ! $get('account_type'))
                             ->helperText('Saldo normal akan otomatis diset berdasarkan tipe akun'),
 
                         Select::make('category')
@@ -174,7 +173,7 @@ class ChartOfAccountForm
                             )
                             ->searchable()
                             ->preload()
-                            ->getOptionLabelFromRecordUsing(fn($record) => "{$record->code} - {$record->name}")
+                            ->getOptionLabelFromRecordUsing(fn ($record) => "{$record->code} - {$record->name}")
                             ->helperText('Pilih akun induk jika ini adalah sub-akun. Kosongkan jika ini adalah akun utama.')
                             ->live()
                             ->afterStateUpdated(function (callable $set, $state) {

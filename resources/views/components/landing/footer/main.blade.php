@@ -4,7 +4,7 @@
         <div class="xl:grid xl:grid-cols-3 xl:gap-8">
             <!-- Logo -->
             <div class="flex flex-col items-start gap-3">
-                <img src="{{ asset('assets/images/logo-dashboard.png') }}"
+                <img src="{{ asset('assets/logos/logo-dashboard-eksisting.png') }}"
                     alt="Portal Koperasi Umum Kabupaten Tangerang"
                     loading="lazy"
                     class="h-28 w-auto">
@@ -27,12 +27,12 @@
                             </li>
                             <li>
                                 <a href="#marketplace" class="text-sm leading-6 text-gray-200 hover:text-white transition-colors">
-                                    Marketplace
+                                    Point of Sales
                                 </a>
                             </li>
                             <li>
                                 <a href="#layanan" class="text-sm leading-6 text-gray-200 hover:text-white transition-colors">
-                                    Layanan Kesehatan
+                                    Marketplace
                                 </a>
                             </li>
                             <li>
@@ -62,11 +62,6 @@
                                     Kontak
                                 </a>
                             </li>
-                            <li>
-                                <a href="#" class="text-sm leading-6 text-gray-200 hover:text-white transition-colors">
-                                    Status Layanan
-                                </a>
-                            </li>
                         </ul>
                     </div>
                 </div>
@@ -91,11 +86,6 @@
                                     Karir
                                 </a>
                             </li>
-                            <li>
-                                <a href="#" class="text-sm leading-6 text-gray-200 hover:text-white transition-colors">
-                                    Mitra
-                                </a>
-                            </li>
                         </ul>
                     </div>
 
@@ -104,17 +94,12 @@
                         <h3 class="text-sm font-semibold leading-6 text-white">Legal</h3>
                         <ul role="list" class="mt-6 space-y-4">
                             <li>
-                                <a href="#" class="text-sm leading-6 text-gray-200 hover:text-white transition-colors">
-                                    Klaim
-                                </a>
-                            </li>
-                            <li>
-                                <a href="#" class="text-sm leading-6 text-gray-200 hover:text-white transition-colors">
+                                <a href="{{ route('privacy.policy') }}" class="text-sm leading-6 text-gray-200 hover:text-white transition-colors">
                                     Privasi
                                 </a>
                             </li>
                             <li>
-                                <a href="#" class="text-sm leading-6 text-gray-200 hover:text-white transition-colors">
+                                <a href="{{ route('terms.of.service') }}" class="text-sm leading-6 text-gray-200 hover:text-white transition-colors">
                                     Syarat & Ketentuan
                                 </a>
                             </li>
@@ -144,7 +129,7 @@
 
             <!-- Copyright -->
             <p class="mt-8 text-xs leading-5 text-gray-200 md:order-1 md:mt-0">
-                &copy; {{ date('Y') }} Dinas Koperasi & UMKM Kabupaten Tangerang developed by PT Jubelse Land Indonesia. All rights reserved.
+                &copy; {{ date('Y') }} Dinas Koperasi & UMKM Kabupaten Tangerang. All rights reserved.
             </p>
         </div>
     </div>

@@ -62,7 +62,7 @@
                         sm:gap-4 lg:gap-5 lg:px-10">
 
                 <div class="maskot-float">
-                    <img src="{{ asset('assets/images/maskot.png') }}"
+                    <img src="{{ asset('assets/logos/logo-maskot.png') }}"
                          alt="Maskot KDKMP"
                          class="h-24 w-auto drop-shadow-2xl sm:h-32 md:h-40 lg:h-48 xl:h-56">
                 </div>
@@ -162,7 +162,7 @@
                         sm:gap-4 lg:gap-5 lg:px-10">
 
                 <div class="maskot-float-delay">
-                    <img src="{{ asset('assets/images/maskot.png') }}"
+                    <img src="{{ asset('assets/logos/logo-maskot.png') }}"
                          alt="Maskot Koperasi Umum"
                          class="h-24 w-auto drop-shadow-2xl sm:h-32 md:h-40 lg:h-48 xl:h-56">
                 </div>
@@ -171,9 +171,9 @@
                     <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-violet-200 sm:text-xs">Portal</p>
                     <h2 class="text-xl font-extrabold leading-tight text-white drop-shadow
                                sm:text-2xl lg:text-3xl xl:text-4xl">
-                        Koperasi Umum
+                        Koperasi Eksisting
                     </h2>
-                    <p class="text-xs text-violet-100/80 sm:text-sm">Koperasi Konvensional / Swasta</p>
+                    <p class="text-xs text-violet-100/80 sm:text-sm">Koperasi Eksisting Kabupaten Tangerang</p>
                 </div>
 
                 <div class="flex flex-row gap-2 sm:gap-3">

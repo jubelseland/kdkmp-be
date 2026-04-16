@@ -4,11 +4,12 @@ namespace App\Models;
 
 use App\Enums\CooperativeType;
 use Filament\Models\Contracts\HasAvatar;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
 class Cooperative extends Model implements HasAvatar
@@ -22,6 +23,9 @@ class Cooperative extends Model implements HasAvatar
         'name',
         'slug',
         'address',
+        'latitude',
+        'longitude',
+        'location',
         'phone',
         'email',
         'established_date',
@@ -34,10 +38,12 @@ class Cooperative extends Model implements HasAvatar
 
     protected $casts = [
         'established_date' => 'date',
-        'type'             => CooperativeType::class,
-        'created_at'       => 'datetime',
-        'updated_at'       => 'datetime',
-        'deleted_at'       => 'datetime',
+        'type' => CooperativeType::class,
+        'latitude' => 'decimal:8',
+        'longitude' => 'decimal:8',
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime',
+        'deleted_at' => 'datetime',
     ];
 
     /**
@@ -140,14 +146,14 @@ class Cooperative extends Model implements HasAvatar
     public function getFilamentAvatarUrl(): ?string
     {
         if (filled($this->logo)) {
-            return asset('storage/' . $this->logo);
+            return asset('storage/'.$this->logo);
         }
 
         $type = $this->type ?? CooperativeType::KDKMP;
 
         return $type === CooperativeType::Umum
-            ? asset('assets/images/logo-koperasi.png')
-            : asset('assets/images/icon.png');
+            ? asset('assets/logos/logo-koperasi.png')
+            : asset('assets/logos/logo-kdmp.png');
     }
 
     /**
@@ -163,7 +169,7 @@ class Cooperative extends Model implements HasAvatar
         // Generate unique slug jika:
         // 1. Name berubah (untuk update)
         // 2. Slug kosong (untuk create atau update tanpa slug)
-        if (!empty($value) && ($oldName !== $value || empty($this->attributes['slug']))) {
+        if (! empty($value) && ($oldName !== $value || empty($this->attributes['slug']))) {
             $this->attributes['slug'] = $this->generateUniqueSlug($value);
         }
     }
@@ -171,9 +177,6 @@ class Cooperative extends Model implements HasAvatar
     /**
      * Generate unique slug untuk cooperative.
      * Jika slug sudah ada, tambahkan suffix -2, -3, dst.
-     *
-     * @param string $name
-     * @return string
      */
     protected function generateUniqueSlug(string $name): string
     {
@@ -190,13 +193,13 @@ class Cooperative extends Model implements HasAvatar
 
         // Loop sampai menemukan slug yang unik
         while ($this->slugExists($slug, $excludeId)) {
-            $slug = $baseSlug . '-' . $counter;
+            $slug = $baseSlug.'-'.$counter;
             $counter++;
 
             // Safety limit untuk menghindari infinite loop
             if ($counter > 1000) {
                 // Fallback: gunakan timestamp jika masih duplikat setelah 1000 attempts
-                $slug = $baseSlug . '-' . time();
+                $slug = $baseSlug.'-'.time();
                 break;
             }
         }
@@ -207,9 +210,7 @@ class Cooperative extends Model implements HasAvatar
     /**
      * Cek apakah slug sudah ada di database.
      *
-     * @param string $slug
-     * @param int|null $excludeId ID cooperative yang di-exclude (untuk update)
-     * @return bool
+     * @param  int|null  $excludeId  ID cooperative yang di-exclude (untuk update)
      */
     protected function slugExists(string $slug, ?int $excludeId = null): bool
     {
@@ -230,6 +231,49 @@ class Cooperative extends Model implements HasAvatar
     public function getCodeAttribute(): ?string
     {
         return $this->legal_number;
+    }
+
+    /**
+     * Diperlukan oleh GoToAction dan RadiusAction dari filament-google-maps.
+     */
+    public static function getLatLngAttributes(): array
+    {
+        return [
+            'lat' => 'latitude',
+            'lng' => 'longitude',
+        ];
+    }
+
+    /**
+     * Koordinat peta (Filament Google Maps) — bukan kolom database; disimpan ke latitude/longitude.
+     */
+    protected function location(): Attribute
+    {
+        return Attribute::make(
+            get: function (): ?array {
+                if (
+                    $this->latitude === null || $this->latitude === '' ||
+                    $this->longitude === null || $this->longitude === ''
+                ) {
+                    return null;
+                }
+
+                return [
+                    'lat' => (float) $this->latitude,
+                    'lng' => (float) $this->longitude,
+                ];
+            },
+            set: function (?array $value): array {
+                if (! is_array($value)) {
+                    return ['latitude' => null, 'longitude' => null];
+                }
+
+                return [
+                    'latitude' => isset($value['lat']) ? (string) $value['lat'] : null,
+                    'longitude' => isset($value['lng']) ? (string) $value['lng'] : null,
+                ];
+            },
+        );
     }
 
     // -------------------------------------------------------------------------

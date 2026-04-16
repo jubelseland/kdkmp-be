@@ -3,18 +3,20 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\HomePage;
-use App\Filament\Superadmin\Pages\Dashboard;
 use App\Filament\Resources\Articles\ArticleResource;
 use App\Filament\Resources\ChartOfAccounts\ChartOfAccountResource;
 use App\Filament\Resources\Cooperatives\CooperativeResource;
 use App\Filament\Resources\Districts\DistrictResource;
+use App\Filament\Resources\ProgramTypes\ProgramTypeResource;
 use App\Filament\Resources\Provinces\ProvinceResource;
 use App\Filament\Resources\Regencies\RegencyResource;
-use App\Filament\Resources\ProgramTypes\ProgramTypeResource;
 use App\Filament\Resources\ShuAllocationTypes\ShuAllocationTypeResource;
 use App\Filament\Resources\Villages\VillageResource;
+use App\Filament\Superadmin\Pages\Dashboard;
+use App\Livewire\UpdatePassword;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
+use Filament\Actions\Action;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -29,11 +31,9 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Jeffgreco13\FilamentBreezy\BreezyCore;
-use Illuminate\Validation\Rules\Password;
-use App\Livewire\UpdatePassword;
-use Filament\Actions\Action;
 use Jeffgreco13\FilamentBreezy\Pages\MyProfilePage;
 
 class SuperadminPanelProvider extends PanelProvider
@@ -47,9 +47,9 @@ class SuperadminPanelProvider extends PanelProvider
             ->sidebarCollapsibleOnDesktop()
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->brandName('KDKMP APP - SUPERADMIN')
-            ->brandLogo(asset('assets/images/logo-dashboard.svg'))
+            ->brandLogo(asset('assets/logos/logo-dashboard-kdkmp.png'))
             ->brandLogoHeight('3rem')
-            ->favicon(asset('assets/images/favicon-maskot.svg'))
+            ->favicon(asset('assets/icons/favicon-maskot.svg'))
             ->colors([
                 'primary' => Color::Red,
             ])
@@ -120,12 +120,12 @@ class SuperadminPanelProvider extends PanelProvider
                     ->enableBrowserSessions(),
             ])
             ->userMenuItems([
-                'logout' => fn(Action $action) => $action
+                'logout' => fn (Action $action) => $action
                     ->label('Keluar')
                     ->url(route('logout')),
                 Action::make('settings')
                     ->label('Pengaturan')
-                    ->url(fn(): string => MyProfilePage::getUrl())
+                    ->url(fn (): string => MyProfilePage::getUrl())
                     ->icon('heroicon-o-cog-6-tooth'),
             ])
             ->databaseNotifications()

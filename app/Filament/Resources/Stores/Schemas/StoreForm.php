@@ -2,18 +2,19 @@
 
 namespace App\Filament\Resources\Stores\Schemas;
 
-use Dotswan\MapPicker\Fields\Map;
+use App\Rules\SecureImageUpload;
+use Cheesegrits\FilamentGoogleMaps\Fields\Map;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\ToggleButtons;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
-use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 
@@ -102,66 +103,96 @@ class StoreForm
                                 Section::make('Alamat Toko & Logo')
                                     ->description('Informasi alamat lengkap dan logo toko')
                                     ->schema([
+                                        Hidden::make('address_is_manual')
+                                            ->default(false)
+                                            ->dehydrated(false),
+
+                                        TextInput::make('geocomplete_query')
+                                            ->label('Cari lokasi di Google')
+                                            ->hiddenOn('view')
+                                            ->placeholder('Ketik nama jalan, kelurahan, atau kota lalu pilih dari daftar')
+                                            ->helperText('Hanya untuk menemukan titik di peta. Alamat resmi toko tetap di kolom “Alamat lengkap” di bawah.')
+                                            ->dehydrated(false)
+                                            ->maxLength(255)
+                                            ->columnSpanFull()
+                                            ->live()
+                                            ->afterStateUpdated(function ($state, callable $set, callable $get): void {
+                                                if (! filled($state)) {
+                                                    return;
+                                                }
+
+                                                if ($get('address_is_manual')) {
+                                                    return;
+                                                }
+
+                                                $set('address', $state);
+                                            }),
+
+                                        Map::make('location')
+                                            ->label('Lokasi di peta')
+                                            ->hiddenOn('view')
+                                            ->helperText('Cari alamat di kolom di atas, geser pin, atau gunakan lokasi perangkat. Koordinat tersimpan otomatis.')
+                                            ->columnSpanFull()
+                                            ->mapControls([
+                                                'mapTypeControl' => true,
+                                                'scaleControl' => true,
+                                                'streetViewControl' => false,
+                                                'rotateControl' => false,
+                                                'fullscreenControl' => true,
+                                                'searchBoxControl' => false,
+                                                'zoomControl' => true,
+                                            ])
+                                            ->height('420px')
+                                            ->defaultZoom(16)
+                                            ->defaultLocation([-6.2744, 106.4855])
+                                            ->autocomplete(
+                                                fieldName: 'geocomplete_query',
+                                                countries: ['id'],
+                                            )
+                                            ->autocompleteReverse()
+                                            ->draggable()
+                                            ->clickable()
+                                            ->geolocate()
+                                            ->geolocateLabel('Gunakan lokasi saya')
+                                            ->when(app()->isLocal(), fn(Map $map) => $map->debug())
+                                            ->reactive()
+                                            ->afterStateUpdated(function ($state, callable $set): void {
+                                                if (! is_array($state)) {
+                                                    return;
+                                                }
+
+                                                if (! isset($state['lat'], $state['lng'])) {
+                                                    return;
+                                                }
+
+                                                $set('latitude', $state['lat']);
+                                                $set('longitude', $state['lng']);
+                                            }),
+
+                                        Hidden::make('latitude')
+                                            ->dehydrated(),
+
+                                        Hidden::make('longitude')
+                                            ->dehydrated(),
+
                                         Textarea::make('address')
                                             ->label('Alamat Lengkap')
                                             ->rows(3)
                                             ->columnSpanFull()
                                             ->placeholder('Jl. Merdeka No. 123, RT/RW 01/01, Kelurahan, Kecamatan, Kabupaten/Kota')
-                                            ->required(),
-
-                                        Map::make('location')
-                                            ->label('Lokasi Toko (Pilih di Peta)')
-                                            ->columnSpanFull()
-                                            ->defaultLocation(latitude: -6.2744, longitude: 106.4855) // Fallback: Alun-Alun Tigaraksa
-                                            ->afterStateUpdated(function ($state, callable $set) {
-                                                $set('latitude', $state['lat']);
-                                                $set('longitude', $state['lng']);
-                                            })
-                                            ->afterStateHydrated(function ($state, $record, callable $set) {
-                                                if ($record && $record->latitude && $record->longitude) {
-                                                    $set('location', [
-                                                        'lat' => (float) $record->latitude,
-                                                        'lng' => (float) $record->longitude,
-                                                    ]);
+                                            ->live()
+                                            ->afterStateUpdated(function ($state, callable $set): void {
+                                                if (filled($state)) {
+                                                    $set('address_is_manual', true);
                                                 }
                                             })
-                                            ->liveLocation()
-                                            ->showMarker()
-                                            ->markerColor('#3b82f6')
-                                            ->showFullscreenControl()
-                                            ->showZoomControl()
-                                            ->draggable()
-                                            ->tilesUrl('https://tile.openstreetmap.org/{z}/{x}/{y}.png')
-                                            ->zoom(15)
-                                            ->detectRetina()
-                                            ->showMyLocationButton()
-                                            ->extraStyles([
-                                                'min-height: 50vh',
-                                                'border-radius: 10px'
-                                            ]),
-
-                                        Grid::make(2)
-                                            ->schema([
-                                                TextInput::make('latitude')
-                                                    ->label('Latitude')
-                                                    ->numeric()
-                                                    ->disabled()
-                                                    ->dehydrated()
-                                                    ->helperText('Otomatis terisi dari peta'),
-
-                                                TextInput::make('longitude')
-                                                    ->label('Longitude')
-                                                    ->numeric()
-                                                    ->disabled()
-                                                    ->dehydrated()
-                                                    ->helperText('Otomatis terisi dari peta'),
-                                            ]),
+                                            ->required(),
 
                                         FileUpload::make('logo')
                                             ->label('Logo Toko')
                                             ->image()
                                             ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
-                                            ->rules([new \App\Rules\SecureImageUpload()])
+                                            ->rules([new SecureImageUpload])
                                             ->validationMessages([
                                                 'mimetypes' => 'File harus berupa gambar yang valid (JPG, PNG, GIF, atau WEBP).',
                                             ])

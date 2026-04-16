@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Cooperatives\Pages;
 
+use App\Filament\Resources\Cooperatives\Concerns\NormalizesCooperativeCoordinatesForSave;
 use App\Filament\Resources\Cooperatives\CooperativeResource;
 use App\Models\Village;
 use Filament\Actions\DeleteAction;
@@ -12,6 +13,8 @@ use Filament\Resources\Pages\EditRecord;
 
 class EditCooperative extends EditRecord
 {
+    use NormalizesCooperativeCoordinatesForSave;
+
     protected static string $resource = CooperativeResource::class;
 
     public function getRedirectUrl(): string
@@ -42,6 +45,19 @@ class EditCooperative extends EditRecord
             }
         }
 
+        // Hydrasi field peta dari kolom koordinat
+        if (! empty($this->record->latitude) && ! empty($this->record->longitude)) {
+            $data['location'] = [
+                'lat' => (float) $this->record->latitude,
+                'lng' => (float) $this->record->longitude,
+            ];
+        }
+
         return $data;
+    }
+
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        return $this->normalizeCooperativeCoordinatesForSave($data);
     }
 }

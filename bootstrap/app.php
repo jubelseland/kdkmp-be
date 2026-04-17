@@ -24,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 | \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_HOST
                 | \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_PORT
                 | \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_PROTO
+                | \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_PREFIX
         );
     })
     ->withExceptions(function (Exceptions $exceptions) {

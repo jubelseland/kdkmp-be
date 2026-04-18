@@ -38,7 +38,7 @@ class NewsController extends Controller
     // Transform for view compatibility
     $articles->getCollection()->transform(function ($article) {
       return [
-        'image' => $article->featured_image ? url('storage/' . $article->featured_image) : 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?ixlib=rb-4.0.3&auto=format&fit=crop&w=3603&q=80',
+        'image' => $article->featured_image_url ?? 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?ixlib=rb-4.0.3&auto=format&fit=crop&w=3603&q=80',
         'date' => $article->published_at?->format('Y-m-d'),
         'date_display' => $article->formatted_published_date,
         'category' => $article->category,

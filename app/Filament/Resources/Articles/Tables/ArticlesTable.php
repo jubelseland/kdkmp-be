@@ -23,10 +23,10 @@ class ArticlesTable
     {
         return $table
             ->columns([
-                ImageColumn::make('featured_image')
+                ImageColumn::make('featured_image_url')
                     ->label('Thumbnail')
                     ->imageHeight(60)
-                    ->disk('public')
+                    ->disk('s3-proxy')
                     ->circular()
                     ->defaultImageUrl(url('/assets/icons/ic-cube.png')),
 

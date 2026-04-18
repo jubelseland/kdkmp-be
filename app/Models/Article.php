@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class Article extends Model
@@ -115,6 +116,16 @@ class Article extends Model
     public function incrementViews()
     {
         $this->increment('views');
+    }
+
+    /**
+     * URL routed through the app's /media proxy (avoids exposing MinIO's internal endpoint to browsers).
+     */
+    public function getFeaturedImageUrlAttribute(): ?string
+    {
+        return $this->featured_image
+            ? Storage::disk('s3-proxy')->url($this->featured_image)
+            : null;
     }
 
     /**

@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\CooperativeType;
+use App\Http\Controllers\MediaController;
 use App\Http\Controllers\NewsController;
 use App\Models\Article;
 use App\Models\User;
@@ -8,6 +9,10 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Features;
 use Livewire\Volt\Volt;
+
+Route::get('/media/{path}', [MediaController::class, 'show'])
+    ->where('path', '.+')
+    ->name('media.show');
 
 Route::get('/', function () {
     // Ambil artikel unggulan terbaru yang sudah dipublikasikan untuk ditampilkan di homepage
@@ -19,9 +24,8 @@ Route::get('/', function () {
         ->get()
         ->map(function (Article $article) {
             return [
-                'image' => $article->featured_image
-                    ? url('storage/'.$article->featured_image)
-                    : 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?ixlib=rb-4.0.3&auto=format&fit=crop&w=3603&q=80',
+                'image' => $article->featured_image_url
+                    ?? 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?ixlib=rb-4.0.3&auto=format&fit=crop&w=3603&q=80',
                 'date' => $article->published_at?->format('Y-m-d'),
                 'date_display' => $article->formatted_published_date,
                 'category' => $article->category,

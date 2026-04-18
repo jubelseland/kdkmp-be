@@ -22,7 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // and Docker bridge headers (X-Forwarded-Proto, X-Forwarded-Prefix, etc.)
         // are honoured regardless of which internal IP the request arrives from.
         $middleware->trustProxies(
-            at: ['*'],
+            at: '*',
             headers: \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_FOR
                 | \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_HOST
                 | \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_PORT

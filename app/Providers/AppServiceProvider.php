@@ -152,6 +152,8 @@ class AppServiceProvider extends ServiceProvider
         $url->forceRootUrl(config('app.url'));
 
         $this->configureLivewireAndFluxSubpath();
+
+
     }
 
     /**
@@ -170,6 +172,21 @@ class AppServiceProvider extends ServiceProvider
         if ($this->applicationSubpath() === '') {
             return;
         }
+        
+        // Override Livewire script directives AFTER all providers boot so ours wins over Livewire's.
+        // Needed when APP_URL has a subpath: forceRootUrl causes toRoute(..., false) to embed the
+        // subpath, then url() prepends it again → doubled data-update-uri.
+        $this->app->booted(function () {
+            if ($this->applicationSubpath() === '') {
+                return;
+            }
+            Blade::directive('livewireScripts', function () {
+                return "<?php echo app(\App\Support\LivewireScriptsWithSubpath::class)->scripts(); ?>";
+            });
+            Blade::directive('livewireScriptConfig', function () {
+                return "<?php echo app(\App\Support\LivewireScriptsWithSubpath::class)->scriptConfig(); ?>";
+            });
+        });
 
         // Override @fluxScripts so script src uses full URL (including subpath)
         Blade::directive('fluxScripts', function ($expression) {

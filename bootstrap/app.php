@@ -18,8 +18,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'member.exists' => \App\Http\Middleware\EnsureMemberExists::class,
         ]);
 
+        // Trust all private-network and loopback addresses so that reverse-proxy
+        // and Docker bridge headers (X-Forwarded-Proto, X-Forwarded-Prefix, etc.)
+        // are honoured regardless of which internal IP the request arrives from.
         $middleware->trustProxies(
-            at: '127.0.0.1',
+            at: ['*'],
             headers: \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_FOR
                 | \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_HOST
                 | \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_PORT

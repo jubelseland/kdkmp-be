@@ -71,6 +71,7 @@ return [
             'endpoint' => env('AWS_ENDPOINT'),
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
             'url' => rtrim(env('APP_URL', ''), '/').'/media',
+            'visibility' => 'public',
             'throw' => false,
             'report' => false,
         ],

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Articles\Schemas;
 
+use Filament\Forms\Components\BaseFileUpload;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
@@ -10,7 +11,8 @@ use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Illuminate\Support\Str;
+use Illuminate\Filesystem\FilesystemAdapter;
+use League\Flysystem\UnableToCheckFileExistence;
 
 class ArticleForm
 {
@@ -56,6 +58,30 @@ class ArticleForm
                                 '4:3',
                                 '1:1',
                             ])
+                            ->getUploadedFileUsing(function (BaseFileUpload $component, string $file, string|array|null $storedFileNames): ?array {
+                                /** @var FilesystemAdapter $storage */
+                                $storage = $component->getDisk();
+                                $shouldFetchFileInformation = $component->shouldFetchFileInformation();
+
+                                if ($shouldFetchFileInformation) {
+                                    try {
+                                        if (! $storage->exists($file)) {
+                                            return null;
+                                        }
+                                    } catch (UnableToCheckFileExistence $exception) {
+                                        return null;
+                                    }
+                                }
+
+                                $url = route('media.show', ['path' => $file]);
+
+                                return [
+                                    'name' => ($component->isMultiple() ? ($storedFileNames[$file] ?? null) : $storedFileNames) ?? basename($file),
+                                    'size' => $shouldFetchFileInformation ? $storage->size($file) : 0,
+                                    'type' => $shouldFetchFileInformation ? $storage->mimeType($file) : null,
+                                    'url' => $url,
+                                ];
+                            })
                             ->directory('articles')
                             ->visibility('public')
                             ->disk('s3-proxy')

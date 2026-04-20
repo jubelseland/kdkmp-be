@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\LoanPayments\Schemas;
 
+use App\Support\MediaUrl;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Components\IconEntry;
 use Filament\Schemas\Components\Section;
@@ -269,7 +270,7 @@ class LoanPaymentInfolist
                   ->schema([
                     TextEntry::make('transfer_proof')
                       ->label('Bukti Transfer')
-                      ->url(fn($state) => $state ? asset('storage/' . $state) : null)
+                      ->url(fn ($state) => MediaUrl::fromKey($state))
                       ->openUrlInNewTab()
                       ->icon('heroicon-o-arrow-top-right-on-square')
                       ->formatStateUsing(fn($state) => $state ? 'Lihat Bukti Transfer' : 'Tidak ada bukti transfer')

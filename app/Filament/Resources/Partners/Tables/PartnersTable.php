@@ -29,7 +29,7 @@ class PartnersTable
                     ->label('Logo')
                     ->imageHeight(40)
                     ->circular()
-                    ->disk('public'),
+                    ->disk('s3-proxy'),
                 TextColumn::make('programType.name')
                     ->label('Jenis Program')
                     ->badge()

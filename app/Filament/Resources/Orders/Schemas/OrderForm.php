@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Orders\Schemas;
 
+use App\Support\UploadHelper;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -345,7 +346,9 @@ class OrderForm
                                             ->label('Bukti Transfer')
                                             ->image()
                                             ->directory('orders/transfer_proof')
-                                            ->visibility('private')
+                                            ->disk('s3-proxy')
+                                            ->visibility('public')
+                                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                                             ->helperText('Opsional, upload bukti pembayaran jika diperlukan')
                                             ->columnSpanFull(),
                                     ]),

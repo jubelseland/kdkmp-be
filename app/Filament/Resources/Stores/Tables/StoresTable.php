@@ -23,7 +23,7 @@ class StoresTable
             ->columns([
                 ImageColumn::make('logo')
                     ->label('Logo')
-                    ->disk('public')
+                    ->disk('s3-proxy')
                     ->defaultImageUrl('/assets/icons/ic-building-storefront.png'),
 
                 TextColumn::make('name')

@@ -146,7 +146,7 @@ class Cooperative extends Model implements HasAvatar
     public function getFilamentAvatarUrl(): ?string
     {
         if (filled($this->logo)) {
-            return asset('storage/'.$this->logo);
+            return \App\Support\MediaUrl::fromKey($this->logo);
         }
 
         $type = $this->type ?? CooperativeType::KDKMP;

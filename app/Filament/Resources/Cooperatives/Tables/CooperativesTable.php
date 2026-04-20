@@ -45,7 +45,7 @@ class CooperativesTable
             ->columns([
                 ImageColumn::make('logo')
                     ->label('Logo')
-                    ->disk('public')
+                    ->disk('s3-proxy')
                     ->imageHeight(40)
                     ->defaultImageUrl(fn ($record) => match ($record->type ?? null) {
                         CooperativeType::Umum => url('/assets/logos/logo-koperasi.png'),

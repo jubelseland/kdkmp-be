@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Store;
 
+use App\Support\MediaUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -20,7 +21,7 @@ class StoreResource extends JsonResource
       'slug' => $this->slug,
       'store_type' => $this->store_type,
       'description' => $this->description,
-      'logo' => $this->logo ? asset('storage/' . $this->logo) : null,
+      'logo' => MediaUrl::fromKey($this->logo),
       'address' => $this->address,
       'phone' => $this->phone,
       'operating_hours' => $this->operating_hours,

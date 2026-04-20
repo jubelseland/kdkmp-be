@@ -253,12 +253,12 @@ class AuthController extends Controller
                 if ($request->hasFile('profile_photo')) {
                     // Delete old photo if exists
                     if ($member->profile_photo) {
-                        Storage::disk('public')->delete($member->profile_photo);
+                        Storage::disk('s3')->delete($member->profile_photo);
                     }
 
                     // Upload new photo
                     $profilePhoto = $request->file('profile_photo');
-                    $profilePath = $profilePhoto->store('members/profile_photos', 'public');
+                    $profilePath = $profilePhoto->store('members/profile_photos', 's3');
                     $updateData['profile_photo'] = $profilePath;
                 }
 
@@ -747,14 +747,14 @@ class AuthController extends Controller
             // Upload foto profil (opsional)
             if ($request->hasFile('profile_photo')) {
                 $profilePhoto = $request->file('profile_photo');
-                $profilePath = $profilePhoto->store('members/profile_photos', 'public');
+                $profilePath = $profilePhoto->store('members/profile_photos', 's3');
                 $member->update(['profile_photo' => $profilePath]);
             }
 
             // Upload KTP (wajib)
             if ($request->hasFile('ktp_photo')) {
                 $ktpPhoto = $request->file('ktp_photo');
-                $ktpPath = $ktpPhoto->store('members/documents', 'public');
+                $ktpPath = $ktpPhoto->store('members/documents', 's3');
 
                 MemberDocument::create([
                     'member_id' => $member->id,
@@ -766,7 +766,7 @@ class AuthController extends Controller
             // Upload selfie (wajib)
             if ($request->hasFile('selfie_photo')) {
                 $selfiePhoto = $request->file('selfie_photo');
-                $selfiePath = $selfiePhoto->store('members/documents', 'public');
+                $selfiePath = $selfiePhoto->store('members/documents', 's3');
                 MemberDocument::create([
                     'member_id' => $member->id,
                     'document_type' => 'selfie_photo',

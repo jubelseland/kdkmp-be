@@ -31,7 +31,7 @@ class CouriersTable
                 ImageColumn::make('photo')
                     ->label('Foto')
                     ->circular()
-                    ->disk('public'),
+                    ->disk('s3-proxy'),
                 TextColumn::make('code')
                     ->label('ID Driver')
                     ->searchable()

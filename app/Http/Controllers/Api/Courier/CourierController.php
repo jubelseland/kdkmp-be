@@ -244,7 +244,7 @@ class CourierController extends Controller
                 // Upload photo (required for picked_up and delivered)
                 $photoPath = null;
                 if ($request->hasFile('photo')) {
-                    $photoPath = $request->file('photo')->store('delivery_tracking', 'public');
+                    $photoPath = $request->file('photo')->store('delivery_tracking', 's3');
                 }
 
                 // Auto-generate notes based on status, atau gunakan notes dari request jika ada

@@ -10,6 +10,7 @@ use App\Models\Loan;
 use App\Models\LoanType;
 use App\Models\MemberBankAccount;
 use App\Repositories\Contracts\LoanRepositoryInterface;
+use App\Support\MediaUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -141,7 +142,7 @@ class LoanController extends Controller
                 'collateral_file' => $loan->collateral_file ? array_map(function ($file) {
                     return [
                         'filename' => basename($file),
-                        'url' => Storage::url($file),
+                        'url' => MediaUrl::fromKey($file),
                         'path' => $file,
                     ];
                 }, $loan->collateral_file) : null,
@@ -245,7 +246,7 @@ class LoanController extends Controller
                 if ($request->hasFile('collateral_file')) {
                     $file = $request->file('collateral_file');
                     $fileName = 'collateral_'.$loanNumber.'_'.time().'.'.$file->getClientOriginalExtension();
-                    $collateralFile = $file->storeAs('loan_collaterals', $fileName, 'public');
+                    $collateralFile = $file->storeAs('loan_collaterals', $fileName, 's3');
                 }
 
                 // Create loan application using repository
@@ -397,13 +398,13 @@ class LoanController extends Controller
                     // Delete old file if exists
                     if ($loan->collateral_file) {
                         foreach ($loan->collateral_file as $file) {
-                            Storage::disk('public')->delete($file);
+                            Storage::disk('s3')->delete($file);
                         }
                     }
 
                     $file = $request->file('collateral_file');
                     $fileName = 'collateral_'.$loan->loan_number.'_'.time().'.'.$file->getClientOriginalExtension();
-                    $collateralFile = $file->storeAs('loan_collaterals', $fileName, 'public');
+                    $collateralFile = $file->storeAs('loan_collaterals', $fileName, 's3');
                     $updateData['collateral_file'] = [$collateralFile];
                 }
 

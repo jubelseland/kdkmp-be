@@ -11,6 +11,7 @@ use App\Models\ProductCategory;
 use App\Models\Store;
 use App\Services\AutoJournalService;
 use App\Services\DirectPrintService;
+use App\Services\ProductFifoStockService;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -782,86 +783,84 @@ class Pos extends Component
             $cooperativeId = (int) $user->cooperative_id;
 
             try {
-            // Seluruh operasi checkout dalam satu DB transaction untuk atomicity.
-            // Nomor transaksi di-generate dengan advisory lock agar tidak race condition.
-            $order = DB::transaction(function () use (
-                $payment_method_id_temp,
-                $cash_received_value,
-                $cooperativeId,
-                $user,
-                $officialStore,
-            ) {
-                $transactionNumber = PosTransaction::generateTransactionNumber($cooperativeId);
+                // Seluruh operasi checkout dalam satu DB transaction untuk atomicity.
+                // Nomor transaksi di-generate dengan advisory lock agar tidak race condition.
+                $order = DB::transaction(function () use (
+                    $payment_method_id_temp,
+                    $cash_received_value,
+                    $cooperativeId,
+                    $user,
+                    $officialStore,
+                ) {
+                    $transactionNumber = PosTransaction::generateTransactionNumber($cooperativeId);
 
-                $txn = PosTransaction::create([
-                    'payment_method_id' => $payment_method_id_temp,
-                    'transaction_number' => $transactionNumber,
-                    'member_id' => $this->member_id,
-                    'customer_name' => $this->name,
-                    'subtotal' => round($this->total_price, 2),
-                    'discount_percentage' => $this->applied_discount_percentage,
-                    'discount_amount' => round($this->applied_discount_amount, 2),
-                    'tax_amount' => 0,
-                    'total_amount' => round($this->grand_total, 2),
-                    'cash_received' => $cash_received_value,
-                    'change_amount' => max(0, round($this->change, 2)),
-                    'status' => 'completed',
-                    'cashier_id' => $user?->id,
-                    'transaction_date' => now(),
-                    'store_id' => $officialStore?->id,
-                    'cooperative_id' => $cooperativeId,
-                ]);
+                    $txn = PosTransaction::create([
+                        'payment_method_id' => $payment_method_id_temp,
+                        'transaction_number' => $transactionNumber,
+                        'member_id' => $this->member_id,
+                        'customer_name' => $this->name,
+                        'subtotal' => round($this->total_price, 2),
+                        'discount_percentage' => $this->applied_discount_percentage,
+                        'discount_amount' => round($this->applied_discount_amount, 2),
+                        'tax_amount' => 0,
+                        'total_amount' => round($this->grand_total, 2),
+                        'cash_received' => $cash_received_value,
+                        'change_amount' => max(0, round($this->change, 2)),
+                        'status' => 'completed',
+                        'cashier_id' => $user?->id,
+                        'transaction_date' => now(),
+                        'store_id' => $officialStore?->id,
+                        'cooperative_id' => $cooperativeId,
+                    ]);
 
-                foreach ($this->order_items as $item) {
-                    $item = $this->normalizeSingleOrderItem($item);
-                    $qty = (int) $item['quantity'];
-                    $unit = (float) $item['price'];
-                    $discPerItem = (float) ($item['discount_per_item'] ?? 0);
-                    $netUnit = max(0.0, $unit - $discPerItem);
-                    $cost = (float) ($item['cost_price'] ?? 0);
+                    $fifo = app(ProductFifoStockService::class);
 
-                    if ($cost <= 0) {
-                        $product = Product::find($item['product_id']);
-                        if ($product && $product->purchase_price) {
-                            $cost = (float) $product->purchase_price;
-                        }
+                    foreach ($this->order_items as $item) {
+                        $item = $this->normalizeSingleOrderItem($item);
+                        $qty = (int) $item['quantity'];
+                        $unit = (float) $item['price'];
+                        $discPerItem = (float) ($item['discount_per_item'] ?? 0);
+                        $netUnit = max(0.0, $unit - $discPerItem);
+
+                        $product = Product::query()->whereKey($item['product_id'])->lockForUpdate()->firstOrFail();
+                        $fifoAlloc = $fifo->consumeFifoLayers($product, $qty);
+                        $cost = (float) $fifoAlloc['weighted_unit_cost'];
+
+                        PosTransactionDetail::create([
+                            'pos_transaction_id' => $txn->id,
+                            'product_id' => $item['product_id'],
+                            'product_name' => $item['name'] ?? null,
+                            'sku' => $item['sku'] ?? null,
+                            'quantity' => $qty,
+                            'unit_price' => $unit,
+                            'cost_price' => $cost,
+                            'discount_per_item' => round($discPerItem, 2),
+                            'subtotal' => round($qty * $netUnit, 2),
+                            'profit' => round(($netUnit - $cost) * $qty, 2),
+                        ]);
                     }
 
-                    PosTransactionDetail::create([
-                        'pos_transaction_id' => $txn->id,
-                        'product_id' => $item['product_id'],
-                        'product_name' => $item['name'] ?? null,
-                        'sku' => $item['sku'] ?? null,
-                        'quantity' => $qty,
-                        'unit_price' => $unit,
-                        'cost_price' => $cost,
-                        'discount_per_item' => round($discPerItem, 2),
-                        'subtotal' => round($qty * $netUnit, 2),
-                        'profit' => round(($netUnit - $cost) * $qty, 2),
-                    ]);
-                }
+                    return $txn;
+                });
 
-                return $txn;
-            });
+                // Jurnal dibuat di luar DB transaction agar tidak memperpanjang lock
+                $order->refresh();
+                $order->load('details.product');
+                AutoJournalService::createFromPosTransaction($order);
 
-            // Jurnal dibuat di luar DB transaction agar tidak memperpanjang lock
-            $order->refresh();
-            $order->load('details.product');
-            AutoJournalService::createFromPosTransaction($order);
+                // Simpan ID order untuk cetak
+                $this->orderToPrint = $order->id;
 
-            // Simpan ID order untuk cetak
-            $this->orderToPrint = $order->id;
+                // Tampilkan modal konfirmasi
+                $this->showConfirmationModal = true;
+                $this->showCheckoutModal = false;
 
-            // Tampilkan modal konfirmasi
-            $this->showConfirmationModal = true;
-            $this->showCheckoutModal = false;
+                Notification::make()
+                    ->title('Order berhasil disimpan')
+                    ->success()
+                    ->send();
 
-            Notification::make()
-                ->title('Order berhasil disimpan')
-                ->success()
-                ->send();
-
-            $this->resetOrder();
+                $this->resetOrder();
 
             } catch (\RuntimeException $e) {
                 $this->handleCheckoutException($e);

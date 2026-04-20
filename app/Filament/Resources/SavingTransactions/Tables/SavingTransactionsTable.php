@@ -210,7 +210,7 @@ class SavingTransactionsTable
                         ->label('Lihat Bukti Transfer')
                         ->icon('heroicon-o-photo')
                         ->visible(fn($record) => filled($record->transfer_proof))
-                        ->url(fn($record) => asset('storage/' . $record->transfer_proof))
+                        ->url(fn ($record) => \App\Support\MediaUrl::fromKey($record->transfer_proof))
                         ->openUrlInNewTab(),
                     Action::make('approve')
                         ->label('Setujui')

@@ -23,7 +23,7 @@ class PaymentMethodsTable
             ->columns([
                 ImageColumn::make('icon')
                     ->label('Logo')
-                    ->disk('public'),
+                    ->disk('s3-proxy'),
                 TextColumn::make('name')
                     ->label('Nama')
                     ->searchable()

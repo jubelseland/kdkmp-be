@@ -31,7 +31,7 @@ class ProgramPackagesTable
                     ->stacked()
                     ->limit(3)
                     ->overlap(4)
-                    ->disk('public'),
+                    ->disk('s3-proxy'),
                 TextColumn::make('programType.name')
                     ->label('Jenis Tabungan')
                     ->badge()

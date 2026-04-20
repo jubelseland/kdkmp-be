@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Store;
 
+use App\Support\MediaUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -39,9 +40,7 @@ class ProductResource extends JsonResource
             'weight' => $this->weight ? (float) $this->weight : null,
             'requires_prescription' => $this->requires_prescription,
             'expiry_date' => $this->expiry_date?->format('Y-m-d'),
-            'images' => $this->images ? array_map(function ($image) {
-                return asset('storage/'.$image);
-            }, $this->images) : [],
+            'images' => $this->images ? array_map(fn ($image) => MediaUrl::fromKey($image), $this->images) : [],
             'type' => $this->type,
             'is_featured' => $this->is_featured,
             'is_active' => $this->is_active,
@@ -54,7 +53,7 @@ class ProductResource extends JsonResource
                     'slug' => $this->store->slug,
                     'store_type' => $this->store->store_type,
                     'description' => $this->when($this->store->description, $this->store->description),
-                    'logo' => $this->store->logo ? asset('storage/'.$this->store->logo) : null,
+                    'logo' => MediaUrl::fromKey($this->store->logo),
                     'address' => $this->when($this->store->address, $this->store->address),
                     'phone' => $this->when($this->store->phone, $this->store->phone),
                 ];
@@ -69,7 +68,7 @@ class ProductResource extends JsonResource
                         'slug' => $category->slug,
                         'type' => $category->type,
                         'description' => $category->description,
-                        'icon' => $category->icon ? asset('storage/'.$category->icon) : null,
+                        'icon' => MediaUrl::fromKey($category->icon),
                     ];
                 });
             }),

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Loans\Schemas;
 
 use App\Helpers\NumberGeneratorMultiTenant;
+use App\Support\UploadHelper;
 use App\Models\LoanType;
 use App\Models\Member;
 use App\Models\MemberBankAccount;
@@ -158,7 +159,9 @@ class LoanForm
                                 ->maxSize(5120) // 5MB
                                 ->acceptedFileTypes(['application/pdf', 'image/*'])
                                 ->directory('collateral-files')
-                                ->disk('public'),
+                                ->disk('s3-proxy')
+                                ->visibility('public')
+                                ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute()),
                         ]),
 
                     // Step 3: Rekening & Pencairan

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Order;
 use App\Http\Controllers\Controller;
 use App\Models\Cart;
 use App\Models\Product;
+use App\Support\MediaUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -83,7 +84,7 @@ class CartController extends Controller
                             'stock_quantity' => $product->stock_quantity,
                             'type' => $product->type, // grocery, pharmacy, general
                             'images' => $product->images ? array_map(function ($image) {
-                                return asset('storage/'.$image);
+                                return MediaUrl::fromKey($image);
                             }, $product->images) : [],
                             'is_active' => $product->is_active,
                         ],
@@ -102,7 +103,7 @@ class CartController extends Controller
                         'name' => $store->name,
                         'slug' => $store->slug,
                         'store_type' => $store->store_type,
-                        'logo' => $store->logo ? asset('storage/'.$store->logo) : null,
+                        'logo' => MediaUrl::fromKey($store->logo),
                     ],
                     'items' => $storeItems,
                     'store_total' => (float) $storeTotal,

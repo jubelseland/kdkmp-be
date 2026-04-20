@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\SavingTransactions\Schemas;
 
 use App\Models\PaymentMethod;
+use App\Support\UploadHelper;
 use App\Models\SavingAccount;
 use App\Models\SavingType;
 use Filament\Schemas\Components\Wizard\Step;
@@ -164,7 +165,9 @@ class SavingTransactionForm
                                 ->image()
                                 ->maxSize(2048)
                                 ->directory('transfer-proofs')
-                                ->disk('public')
+                                ->disk('s3-proxy')
+                                ->visibility('public')
+                                ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute()),
                         ]),
                 ])
             ])->columns(1);

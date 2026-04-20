@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Saving;
 
+use App\Support\MediaUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -25,7 +26,7 @@ class SavingTransactionResource extends JsonResource
       'rejection_reason' => $this->rejection_reason,
       'description' => $this->description,
       'transaction_date' => $this->transaction_date?->format('Y-m-d'),
-      'transfer_proof' => $this->transfer_proof,
+      'transfer_proof' => MediaUrl::fromKey($this->transfer_proof),
       'saving_account' => $this->when($this->relationLoaded('savingAccount') && $this->savingAccount, [
         'id' => $this->savingAccount?->id,
         'account_number' => $this->savingAccount?->account_number,

@@ -58,7 +58,7 @@ class ArticleController extends Controller
                         'slug' => $article->slug,
                         'excerpt' => $article->excerpt,
                         'category' => $article->category,
-                        'featured_image' => $article->featured_image ? url('storage/' . $article->featured_image) : null,
+                        'featured_image' => $article->featured_image_url,
                         'author' => [
                             'id' => $article->author->id,
                             'name' => $article->author->name,
@@ -129,7 +129,7 @@ class ArticleController extends Controller
                     'excerpt' => $article->excerpt,
                     'content' => $article->content,
                     'category' => $article->category,
-                    'featured_image' => $article->featured_image ? url('storage/' . $article->featured_image) : null,
+                    'featured_image' => $article->featured_image_url,
                     'author' => [
                         'id' => $article->author->id,
                         'name' => $article->author->name,

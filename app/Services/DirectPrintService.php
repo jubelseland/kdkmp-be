@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\PosTransaction;
+use Illuminate\Support\Facades\Storage;
 use Filament\Notifications\Notification;
 use Mike42\Escpos\EscposImage;
 use Mike42\Escpos\PrintConnectors\WindowsPrintConnector;
@@ -27,9 +28,15 @@ class DirectPrintService
             $store = $order->store;
             if ($store && $store->logo) {
                 try {
-                    $logo = EscposImage::load(public_path('storage/'.$store->logo), true);
-                    $printer->setJustification(Printer::JUSTIFY_CENTER);
-                    $printer->bitImage($logo);
+                    $tmp = tempnam(sys_get_temp_dir(), 'store_logo');
+                    if ($tmp !== false) {
+                        $contents = Storage::disk('s3')->get($store->logo);
+                        file_put_contents($tmp, $contents);
+                        $logo = EscposImage::load($tmp, true);
+                        @unlink($tmp);
+                        $printer->setJustification(Printer::JUSTIFY_CENTER);
+                        $printer->bitImage($logo);
+                    }
                 } catch (\Throwable $t) {
                     // Abaikan jika logo gagal dimuat
                 }

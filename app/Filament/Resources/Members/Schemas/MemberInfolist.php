@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Members\Schemas;
 
+use App\Support\MediaUrl;
 use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\ImageEntry;
 use Filament\Infolists\Components\RepeatableEntry;
@@ -253,7 +254,7 @@ class MemberInfolist
                                                     }),
                                             TextEntry::make('file_path')
                                                     ->label('File')
-                                                    ->url(fn ($state) => $state ? asset('storage/'.$state) : null)
+                                                    ->url(fn ($state) => MediaUrl::fromKey($state))
                                                     ->openUrlInNewTab()
                                                     ->icon('heroicon-o-arrow-top-right-on-square')
                                                     ->formatStateUsing(fn ($state) => $state ? ' Lihat file' : 'File tidak tersedia')

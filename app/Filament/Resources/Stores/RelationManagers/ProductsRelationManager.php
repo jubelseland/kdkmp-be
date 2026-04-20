@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Stores\RelationManagers;
 
 use App\Filament\Resources\Products\Tables\ProductsTable;
+use App\Support\UploadHelper;
 use Filament\Actions\AssociateAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
@@ -206,7 +207,9 @@ class ProductsRelationManager extends RelationManager
                                             ->maxFiles(10)
                                             ->maxSize(2048)
                                             ->directory('products/images')
-                                            ->visibility('private')
+                                            ->disk('s3-proxy')
+                                            ->visibility('public')
+                                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                                             ->helperText('Format: JPG, PNG, WEBP. Maksimal 2MB per file. Rekomendasi: 16:9 atau 4:3')
                                             ->columnSpanFull(),
                                     ]),

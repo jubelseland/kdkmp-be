@@ -23,6 +23,7 @@ class ProductCategoriesTable
             ->columns([
                 ImageColumn::make('icon')
                     ->label('Ikon')
+                    ->disk('s3-proxy')
                     ->defaultImageUrl('/assets/icons/ic-tag.png'),
 
                 TextColumn::make('name')

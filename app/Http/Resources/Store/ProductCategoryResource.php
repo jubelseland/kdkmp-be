@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Store;
 
+use App\Support\MediaUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -19,7 +20,7 @@ class ProductCategoryResource extends JsonResource
       'name' => $this->name,
       'slug' => $this->slug,
       'description' => $this->description,
-      'icon' => $this->icon ? asset('storage/' . $this->icon) : null,
+      'icon' => MediaUrl::fromKey($this->icon),
       'type' => $this->type,
       'is_active' => $this->is_active,
       'display_order' => $this->display_order,
@@ -32,7 +33,7 @@ class ProductCategoryResource extends JsonResource
           'name' => $this->parent->name,
           'slug' => $this->parent->slug,
           'type' => $this->parent->type,
-          'icon' => $this->parent->icon ? asset('storage/' . $this->parent->icon) : null,
+          'icon' => MediaUrl::fromKey($this->parent->icon),
         ];
       }),
       
@@ -44,7 +45,7 @@ class ProductCategoryResource extends JsonResource
             'name' => $child->name,
             'slug' => $child->slug,
             'description' => $child->description,
-            'icon' => $child->icon ? asset('storage/' . $child->icon) : null,
+            'icon' => MediaUrl::fromKey($child->icon),
             'type' => $child->type,
             'display_order' => $child->display_order,
           ];

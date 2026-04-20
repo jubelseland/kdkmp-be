@@ -220,7 +220,7 @@ class ProgramTransactionController extends Controller
       $transferProofPath = null;
       if ($request->hasFile('transfer_proof')) {
         $file = $request->file('transfer_proof');
-        $transferProofPath = $file->store('program-tabungan/transfer-proofs/' . $member->id, 'public');
+        $transferProofPath = $file->store('program-tabungan/transfer-proofs/' . $member->id, 's3');
       }
 
       // Generate reference number

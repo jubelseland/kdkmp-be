@@ -31,7 +31,7 @@ class MembersTable
                     ->label('Foto Profil')
                     ->imageHeight(40)
                     ->circular()
-                    ->disk('public')
+                    ->disk('s3-proxy')
                     ->defaultImageUrl(fn ($record) => match ($record->gender ?? null) {
                         'male' => asset('assets/images/img-man.jpeg'),
                         'female' => asset('assets/images/img-girl.jpeg'),

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ProgramPackages\Schemas;
 
 use App\Models\Partner;
+use App\Support\UploadHelper;
 use App\Models\ProgramType;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
@@ -66,9 +67,10 @@ class ProgramPackageForm
                             ->columnSpanFull(),
                         FileUpload::make('images')
                             ->label('Gambar Paket')
-                            ->disk('public')
+                            ->disk('s3-proxy')
                             ->directory('program-packages/images')
                             ->visibility('public')
+                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                             ->image()
                             ->imageEditor()
                             ->imageEditorAspectRatios([

@@ -152,40 +152,43 @@ class AppServiceProvider extends ServiceProvider
         $url->forceRootUrl(config('app.url'));
 
         $this->configureLivewireAndFluxSubpath();
+
+
     }
 
     /**
      * When the app is served from a subpath (e.g. APP_URL=https://domain.com/kdkmp),
-     * register Livewire and Flux routes under that subpath and ensure script URLs include it.
+     * ensure Livewire and Flux asset URLs include the subpath.
+     *
+     * forceRootUrl (set in boot()) already makes url() / asset() include the subpath,
+     * so Livewire and Flux default routes (/livewire/livewire.js, /flux/flux.js, etc.)
+     * work as-is — the reverse proxy strips the prefix before requests reach Laravel.
+     *
+     * We only need to override @fluxScripts so the <script src> uses the full APP_URL
+     * instead of Flux's hardcoded relative /flux/flux.js path.
      */
     protected function configureLivewireAndFluxSubpath(): void
     {
-        $subpath = $this->applicationSubpath();
-
-        if ($subpath === '') {
+        if ($this->applicationSubpath() === '') {
             return;
         }
-
-        $prefix = '/'.$subpath;
-
-        // Livewire: script and update routes must be under the subpath
-        Livewire::setScriptRoute(function ($handle) use ($prefix) {
-            return Route::get($prefix.'/livewire/livewire.js', $handle);
-        });
-        Livewire::setUpdateRoute(function ($handle) use ($prefix) {
-            return Route::post($prefix.'/livewire/update', $handle);
-        });
-
-        // Flux: register asset routes under the subpath (Flux only registers /flux/* by default)
-        Route::prefix($subpath)->group(function () {
-            Route::get('/flux/flux.js', [AssetManager::class, 'fluxJs']);
-            Route::get('/flux/flux.min.js', [AssetManager::class, 'fluxMinJs']);
-            Route::get('/flux/editor.css', [AssetManager::class, 'editorCss']);
-            Route::get('/flux/editor.js', [AssetManager::class, 'editorJs']);
-            Route::get('/flux/editor.min.js', [AssetManager::class, 'editorMinJs']);
+        
+        // Override Livewire script directives AFTER all providers boot so ours wins over Livewire's.
+        // Needed when APP_URL has a subpath: forceRootUrl causes toRoute(..., false) to embed the
+        // subpath, then url() prepends it again → doubled data-update-uri.
+        $this->app->booted(function () {
+            if ($this->applicationSubpath() === '') {
+                return;
+            }
+            Blade::directive('livewireScripts', function () {
+                return "<?php echo app(\App\Support\LivewireScriptsWithSubpath::class)->scripts(); ?>";
+            });
+            Blade::directive('livewireScriptConfig', function () {
+                return "<?php echo app(\App\Support\LivewireScriptsWithSubpath::class)->scriptConfig(); ?>";
+            });
         });
 
-        // Override @fluxScripts so script src uses full URL (including subpath) instead of hardcoded /flux/flux.js
+        // Override @fluxScripts so script src uses full URL (including subpath)
         Blade::directive('fluxScripts', function ($expression) {
             return "<?php echo app(\App\Support\FluxScriptsWithSubpath::class)->render(); ?>";
         });

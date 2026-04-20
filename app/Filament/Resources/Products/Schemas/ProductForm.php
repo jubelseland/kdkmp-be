@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Products\Schemas;
 
 use App\Models\Store;
 use App\Rules\SecureImageUpload;
+use App\Support\UploadHelper;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
@@ -84,14 +85,14 @@ class ProductForm
                                                 TextInput::make('sku')
                                                     ->label('SKU')
                                                     ->placeholder('Auto-generate jika kosong')
-                                                    ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule) => $rule->where('cooperative_id', Filament::getTenant()->id))
+                                                    ->unique(ignoreRecord: true, modifyRuleUsing: fn(Unique $rule) => $rule->where('cooperative_id', Filament::getTenant()->id))
                                                     ->maxLength(100)
                                                     ->helperText('Kode unik produk. Otomatis di-generate jika tidak diisi.'),
 
                                                 TextInput::make('barcode')
                                                     ->label('Barcode')
                                                     ->placeholder('Auto-generate jika kosong')
-                                                    ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule) => $rule->where('cooperative_id', Filament::getTenant()->id))
+                                                    ->unique(ignoreRecord: true, modifyRuleUsing: fn(Unique $rule) => $rule->where('cooperative_id', Filament::getTenant()->id))
                                                     ->maxLength(100)
                                                     ->helperText('Barcode 13 digit untuk scan di POS. Otomatis di-generate jika tidak diisi.'),
 
@@ -305,7 +306,7 @@ class ProductForm
                                             ->offColor('gray')
                                             ->helperText('Centang jika produk memerlukan resep dokter'),
                                     ])
-                                    ->visible(fn ($get) => $get('type') === 'pharmacy'),
+                                    ->visible(fn($get) => $get('type') === 'pharmacy'),
 
                                 Section::make('Gambar Produk')
                                     ->description('Upload gambar produk')
@@ -329,8 +330,9 @@ class ProductForm
                                             ->maxFiles(10)
                                             ->maxSize(2048)
                                             ->directory('products/images')
-                                            ->disk('public')
+                                            ->disk('s3-proxy')
                                             ->visibility('public')
+                                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                                             ->helperText('Format: JPG, PNG, WEBP. Maksimal 2MB per file. Rekomendasi: 16:9 atau 4:3')
                                             ->columnSpanFull(),
                                     ]),

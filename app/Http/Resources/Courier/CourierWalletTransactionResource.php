@@ -2,10 +2,12 @@
 
 namespace App\Http\Resources\Courier;
 
+use App\Http\Resources\ApiJsonResource;
+use App\Models\CourierWithdrawal;
+use App\Models\Order;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\JsonResource;
 
-class CourierWalletTransactionResource extends JsonResource
+class CourierWalletTransactionResource extends ApiJsonResource
 {
     /**
      * Transform the resource into an array.
@@ -28,7 +30,8 @@ class CourierWalletTransactionResource extends JsonResource
                 $this->reference_type === 'order' && $this->reference_id,
                 function () {
                     // Load order jika belum loaded
-                    $order = \App\Models\Order::find($this->reference_id);
+                    $order = Order::find($this->reference_id);
+
                     return $order ? [
                         'id' => $order->id,
                         'order_number' => $order->order_number,
@@ -40,7 +43,8 @@ class CourierWalletTransactionResource extends JsonResource
                 $this->reference_type === 'withdrawal' && $this->reference_id,
                 function () {
                     // Load withdrawal jika belum loaded
-                    $withdrawal = \App\Models\CourierWithdrawal::find($this->reference_id);
+                    $withdrawal = CourierWithdrawal::find($this->reference_id);
+
                     return $withdrawal ? [
                         'id' => $withdrawal->id,
                         'withdrawal_number' => $withdrawal->withdrawal_number,

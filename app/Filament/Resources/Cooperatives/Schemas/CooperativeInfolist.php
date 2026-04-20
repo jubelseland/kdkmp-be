@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Cooperatives\Schemas;
 
 use App\Enums\CooperativeType;
+use App\Support\MediaUrl;
 use Filament\Infolists\Components\ImageEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
@@ -19,8 +20,7 @@ class CooperativeInfolist
                     ->description('Data utama koperasi')
                     ->icon('heroicon-o-building-office-2')
                     ->schema([
-                        ImageEntry::make('logo')
-                            ->disk('public')
+                        ImageEntry::make('logo_url')
                             ->defaultImageUrl(fn ($record) => match ($record->type ?? null) {
                                 CooperativeType::Umum => url('/assets/logos/logo-koperasi.png'),
                                 default => url('/assets/logos/logo-kdkmp.png'),
@@ -134,7 +134,7 @@ class CooperativeInfolist
                                     ->badge()
                                     ->color(fn ($state) => $state ? 'success' : 'gray')
                                     ->icon(fn ($state) => $state ? 'heroicon-o-document-check' : 'heroicon-o-document-minus')
-                                    ->url(fn ($record) => $record->ad_file ? asset('storage/'.$record->ad_file) : null)
+                                    ->url(fn ($record) => MediaUrl::fromKey($record->ad_file))
                                     ->openUrlInNewTab()
                                     ->helperText(fn ($record) => $record->ad_file ? 'Klik untuk membuka file AD' : null),
                                 TextEntry::make('art_file')
@@ -143,7 +143,7 @@ class CooperativeInfolist
                                     ->badge()
                                     ->color(fn ($state) => $state ? 'success' : 'gray')
                                     ->icon(fn ($state) => $state ? 'heroicon-o-document-check' : 'heroicon-o-document-minus')
-                                    ->url(fn ($record) => $record->art_file ? asset('storage/'.$record->art_file) : null)
+                                    ->url(fn ($record) => MediaUrl::fromKey($record->art_file))
                                     ->openUrlInNewTab()
                                     ->helperText(fn ($record) => $record->art_file ? 'Klik untuk membuka file ART' : null),
                             ]),

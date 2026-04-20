@@ -128,6 +128,14 @@ class Product extends Model
     }
 
     /**
+     * Lapisan stok FIFO (batch masuk + sisa qty + harga pokok).
+     */
+    public function stockLayers(): HasMany
+    {
+        return $this->hasMany(ProductStockLayer::class);
+    }
+
+    /**
      * Scope a query to only include active products.
      */
     public function scopeActive($query)
@@ -229,7 +237,7 @@ class Product extends Model
         }
 
         return array_map(function ($path) {
-            return Storage::disk('public')->url($path);
+            return Storage::disk('s3-proxy')->url($path);
         }, $imagePaths);
     }
 }

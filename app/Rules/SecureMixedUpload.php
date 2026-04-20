@@ -5,6 +5,7 @@ namespace App\Rules;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 
 class SecureMixedUpload implements ValidationRule
 {
@@ -22,12 +23,12 @@ class SecureMixedUpload implements ValidationRule
      * Magic bytes signatures for validation
      */
     private const MAGIC_BYTES = [
-        'jpg'  => ["\xFF\xD8\xFF"],
+        'jpg' => ["\xFF\xD8\xFF"],
         'jpeg' => ["\xFF\xD8\xFF"],
-        'png'  => ["\x89\x50\x4E\x47\x0D\x0A\x1A\x0A"],
-        'gif'  => ["\x47\x49\x46\x38\x37\x61", "\x47\x49\x46\x38\x39\x61"],
+        'png' => ["\x89\x50\x4E\x47\x0D\x0A\x1A\x0A"],
+        'gif' => ["\x47\x49\x46\x38\x37\x61", "\x47\x49\x46\x38\x39\x61"],
         'webp' => ["\x52\x49\x46\x46"],
-        'pdf'  => ["%PDF-"],
+        'pdf' => ['%PDF-'],
     ];
 
     /**
@@ -57,14 +58,27 @@ class SecureMixedUpload implements ValidationRule
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         // Check if value is an UploadedFile
-        if (!$value instanceof UploadedFile) {
+        if (! $value instanceof UploadedFile) {
             $fail('File upload tidak valid.');
+
             return;
         }
 
-        // 1. Check file size
-        if ($value->getSize() > self::MAX_FILE_SIZE) {
+        // 1. Check file size (Livewire temp can be missing across replicas or after cleanup)
+        try {
+            $size = $value->getSize();
+        } catch (\Throwable $e) {
+            Log::warning('SecureMixedUpload: cannot read temporary upload', [
+                'message' => $e->getMessage(),
+            ]);
+            $fail('File sementara tidak ditemukan di server. Silakan unggah ulang.');
+
+            return;
+        }
+
+        if ($size > self::MAX_FILE_SIZE) {
             $fail('Ukuran file maksimal 10MB.');
+
             return;
         }
 
@@ -75,18 +89,21 @@ class SecureMixedUpload implements ValidationRule
         // 3. Block files without name (e.g., .htaccess, .env)
         if (empty($originalName) || str_starts_with($originalName, '.')) {
             $fail('Nama file tidak valid.');
+
             return;
         }
 
         // 4. Check for double extensions (e.g., file.php.jpg, file.html.pdf)
         if ($this->hasDoubleExtension($originalName)) {
             $fail('File dengan ekstensi ganda tidak diperbolehkan.');
+
             return;
         }
 
         // 5. Validate extension against whitelist
-        if (!in_array($extension, self::ALLOWED_EXTENSIONS, true)) {
+        if (! in_array($extension, self::ALLOWED_EXTENSIONS, true)) {
             $fail('Hanya file gambar (JPG, PNG, GIF, WEBP) atau PDF yang diperbolehkan.');
+
             return;
         }
 
@@ -94,20 +111,23 @@ class SecureMixedUpload implements ValidationRule
         $mimeType = $value->getMimeType();
         $validMimeTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'];
 
-        if (!in_array($mimeType, $validMimeTypes, true)) {
+        if (! in_array($mimeType, $validMimeTypes, true)) {
             $fail('Tipe file harus berupa gambar atau PDF.');
+
             return;
         }
 
         // 7. Validate magic bytes (file signature)
-        if (!$this->validateMagicBytes($value, $extension)) {
+        if (! $this->validateMagicBytes($value, $extension)) {
             $fail('File tidak valid atau rusak. Signature file tidak sesuai.');
+
             return;
         }
 
         // 8. Scan file content for dangerous patterns
-        if ($this->containsDangerousContent($value)) {
+        if ($this->containsDangerousContent($value, $size)) {
             $fail('File mengandung konten berbahaya dan tidak dapat diunggah.');
+
             return;
         }
     }
@@ -155,7 +175,7 @@ class SecureMixedUpload implements ValidationRule
             'wsf',
         ];
 
-        return !empty($secondExtension) && in_array(strtolower($secondExtension), $dangerousExtensions, true);
+        return ! empty($secondExtension) && in_array(strtolower($secondExtension), $dangerousExtensions, true);
     }
 
     /**
@@ -163,12 +183,12 @@ class SecureMixedUpload implements ValidationRule
      */
     private function validateMagicBytes(UploadedFile $file, string $extension): bool
     {
-        if (!isset(self::MAGIC_BYTES[$extension])) {
+        if (! isset(self::MAGIC_BYTES[$extension])) {
             return false;
         }
 
         $handle = fopen($file->getRealPath(), 'rb');
-        if (!$handle) {
+        if (! $handle) {
             return false;
         }
 
@@ -194,7 +214,7 @@ class SecureMixedUpload implements ValidationRule
      * Scan file content for dangerous patterns
      * Only scans first 1MB to avoid performance issues
      */
-    private function containsDangerousContent(UploadedFile $file): bool
+    private function containsDangerousContent(UploadedFile $file, int $fileSize): bool
     {
         $extension = strtolower($file->getClientOriginalExtension());
 
@@ -208,11 +228,10 @@ class SecureMixedUpload implements ValidationRule
         // Only scan JPG and PDF files
         // Only scan first 1MB for performance
         $maxScanSize = 1024 * 1024; // 1MB
-        $fileSize = $file->getSize();
         $scanSize = min($fileSize, $maxScanSize);
 
         $handle = fopen($file->getRealPath(), 'rb');
-        if (!$handle) {
+        if (! $handle) {
             return true; // If we can't read the file, consider it dangerous
         }
 

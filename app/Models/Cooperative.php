@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\CooperativeType;
+use App\Support\MediaUrl;
 use Filament\Models\Contracts\HasAvatar;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
@@ -140,13 +141,21 @@ class Cooperative extends Model implements HasAvatar
     }
 
     /**
+     * URL logo lewat proxy /media (bukan endpoint MinIO langsung).
+     */
+    public function getLogoUrlAttribute(): ?string
+    {
+        return MediaUrl::fromKey($this->logo);
+    }
+
+    /**
      * Return the URL used by Filament for the tenant avatar.
      * Prioritas: logo unggahan koperasi → default per tipe (umum: Koperasi Indonesia, KDKMP: ikon lama).
      */
     public function getFilamentAvatarUrl(): ?string
     {
-        if (filled($this->logo)) {
-            return asset('storage/'.$this->logo);
+        if ($url = $this->logo_url) {
+            return $url;
         }
 
         $type = $this->type ?? CooperativeType::KDKMP;
@@ -193,13 +202,13 @@ class Cooperative extends Model implements HasAvatar
 
         // Loop sampai menemukan slug yang unik
         while ($this->slugExists($slug, $excludeId)) {
-            $slug = $baseSlug.'-'.$counter;
+            $slug = $baseSlug . '-' . $counter;
             $counter++;
 
             // Safety limit untuk menghindari infinite loop
             if ($counter > 1000) {
                 // Fallback: gunakan timestamp jika masih duplikat setelah 1000 attempts
-                $slug = $baseSlug.'-'.time();
+                $slug = $baseSlug . '-' . time();
                 break;
             }
         }

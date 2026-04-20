@@ -95,7 +95,7 @@
         <!-- Featured Image -->
         @if($article->featured_image)
         <div class="px-6 sm:px-8 py-8">
-          <img src="{{ url('storage/' . $article->featured_image) }}"
+          <img src="{{ $article->featured_image_url }}"
             alt="{{ $article->title }}"
             class="w-full h-auto rounded-xl">
         </div>

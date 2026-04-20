@@ -15,16 +15,17 @@ use App\Repositories\Contracts\OrderRepositoryInterface;
 use App\Services\DeliveryFeeCalculator;
 use App\Services\ProductFifoStockService;
 use App\Support\MediaUrl;
+use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Validation\ValidationException;
 
 class OrderController extends Controller
 {
     protected $orderRepository;
+
+    use ApiResponse;
 
     public function __construct(OrderRepositoryInterface $orderRepository)
     {
@@ -39,7 +40,6 @@ class OrderController extends Controller
         try {
             // Member is injected by EnsureMemberExists middleware
             $member = $request->attributes->get('member');
-            $user = Auth::user();
 
             // Get cart items using relationship (optimized)
             // Filter by product type if provided (untuk memisahkan checkout sembako dan apotek)
@@ -61,20 +61,14 @@ class OrderController extends Controller
                   ? "Keranjang {$request->type} kosong. Tidak dapat melakukan checkout"
                   : 'Keranjang kosong. Tidak dapat melakukan checkout';
 
-                return response()->json([
-                    'success' => false,
-                    'message' => $typeMessage,
-                ], 422);
+                return $this->errorResponse($typeMessage, 422);
             }
 
             // Validate delivery address if delivery
             $deliveryAddress = null;
             if ($request->delivery_type === 'delivery') {
                 if (! $request->delivery_address_id) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Alamat pengiriman wajib diisi untuk pengiriman',
-                    ], 422);
+                    return $this->errorResponse('Alamat pengiriman wajib diisi untuk pengiriman', 422);
                 }
 
                 // Use relationship for better query optimization
@@ -84,10 +78,7 @@ class OrderController extends Controller
                     ->first();
 
                 if (! $deliveryAddress) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Alamat pengiriman tidak ditemukan atau tidak aktif',
-                    ], 404);
+                    return $this->notFoundResponse('Alamat pengiriman tidak ditemukan atau tidak aktif');
                 }
             }
 
@@ -97,10 +88,7 @@ class OrderController extends Controller
                 ->find($request->payment_method_id);
 
             if (! $paymentMethod) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Metode pembayaran tidak ditemukan atau tidak aktif',
-                ], 404);
+                return $this->notFoundResponse('Metode pembayaran tidak ditemukan atau tidak aktif');
             }
 
             // Check if prescription is required for pharmacy products
@@ -109,10 +97,7 @@ class OrderController extends Controller
             });
 
             if ($hasPharmacyProducts && ! $request->hasFile('prescription_file')) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Resep dokter diperlukan untuk produk farmasi yang memerlukan resep',
-                ], 422);
+                return $this->errorResponse('Resep dokter diperlukan untuk produk farmasi yang memerlukan resep', 422);
             }
 
             DB::beginTransaction();
@@ -145,11 +130,7 @@ class OrderController extends Controller
             if (! empty($errors)) {
                 DB::rollBack();
 
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Validasi gagal',
-                    'errors' => $errors,
-                ], 422);
+                return $this->errorResponse('Validasi gagal', 422, ['items' => $errors]);
             }
 
             // Calculate fees
@@ -326,30 +307,14 @@ class OrderController extends Controller
                 'order_notes' => $order->order_notes,
                 'order_date' => $order->order_date->format('Y-m-d'),
                 'stores' => $groupedByStore,
-                'created_at' => $order->created_at->format('Y-m-d H:i:s'),
+                'created_at' => $order->created_at?->toISOString(),
             ];
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Pesanan berhasil dibuat',
-                'data' => $responseData,
-            ], 201);
-        } catch (ValidationException $e) {
+            return $this->createdResponse($responseData, 'Pesanan berhasil dibuat');
+        } catch (\Throwable $e) {
             DB::rollBack();
 
-            return response()->json([
-                'success' => false,
-                'message' => 'Validasi gagal',
-                'errors' => $e->errors(),
-            ], 422);
-        } catch (\Exception $e) {
-            DB::rollBack();
-
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal membuat pesanan',
-                'error' => $e->getMessage(),
-            ], 500);
+            return $this->serverErrorResponse('Gagal membuat pesanan', $e);
         }
     }
 
@@ -359,15 +324,7 @@ class OrderController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $member = $user->member;
-
-            if (! $member) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data anggota tidak ditemukan',
-                ], 404);
-            }
+            $member = $request->attributes->get('member');
 
             $perPage = $request->get('per_page', 15);
 
@@ -422,7 +379,7 @@ class OrderController extends Controller
                         'latitude' => $order->latestDeliveryTracking->latitude,
                         'longitude' => $order->latestDeliveryTracking->longitude,
                         'photo' => $order->latestDeliveryTracking->photo ? MediaUrl::fromKey($order->latestDeliveryTracking->photo) : null,
-                        'updated_at' => $order->latestDeliveryTracking->updated_at->format('Y-m-d H:i:s'),
+                        'updated_at' => $order->latestDeliveryTracking->updated_at?->toISOString(),
                     ] : null,
                     'delivery_address' => $order->deliveryAddress ? [
                         'id' => $order->deliveryAddress->id,
@@ -435,58 +392,38 @@ class OrderController extends Controller
                         'name' => $order->paymentMethod->name,
                     ] : null,
                     'order_date' => $order->order_date->format('Y-m-d'),
-                    'created_at' => $order->created_at->format('Y-m-d H:i:s'),
+                    'created_at' => $order->created_at?->toISOString(),
                 ];
             });
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Daftar pesanan berhasil diambil',
-                'data' => [
+            return $this->successResponse(
+                [
                     'orders' => $formattedOrders,
-                    'pagination' => [
-                        'current_page' => $orders->currentPage(),
-                        'last_page' => $orders->lastPage(),
-                        'per_page' => $orders->perPage(),
-                        'total' => $orders->total(),
-                        'from' => $orders->firstItem(),
-                        'to' => $orders->lastItem(),
-                    ],
                 ],
-            ], 200);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal mengambil daftar pesanan',
-                'error' => $e->getMessage(),
-            ], 500);
+                'Daftar pesanan berhasil diambil',
+                200,
+                [
+                    'pagination' => $this->paginationFrom($orders),
+                ]
+            );
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengambil daftar pesanan', $e);
         }
     }
 
     /**
      * Get order detail
      */
-    public function show(string $id): JsonResponse
+    public function show(Request $request, string $id): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $member = $user->member;
-
-            if (! $member) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data anggota tidak ditemukan',
-                ], 404);
-            }
+            $member = $request->attributes->get('member');
 
             // Use repository
             $order = $this->orderRepository->findByIdAndMember($id, $member->id);
 
             if (! $order) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Pesanan tidak ditemukan',
-                ], 404);
+                return $this->notFoundResponse('Pesanan tidak ditemukan');
             }
 
             // Group by store
@@ -529,8 +466,8 @@ class OrderController extends Controller
                     'latitude' => $tracking->latitude,
                     'longitude' => $tracking->longitude,
                     'photo' => $tracking->photo ? MediaUrl::fromKey($tracking->photo) : null,
-                    'created_at' => $tracking->created_at->format('Y-m-d H:i:s'),
-                    'updated_at' => $tracking->updated_at->format('Y-m-d H:i:s'),
+                    'created_at' => $tracking->created_at?->toISOString(),
+                    'updated_at' => $tracking->updated_at?->toISOString(),
                 ];
             })->sortBy('created_at')->values();
 
@@ -550,7 +487,7 @@ class OrderController extends Controller
                     'name' => $order->courier->name,
                     'phone' => $order->courier->phone,
                 ] : null,
-                'courier_assigned_at' => $order->courier_assigned_at ? $order->courier_assigned_at->format('Y-m-d H:i:s') : null,
+                'courier_assigned_at' => $order->courier_assigned_at?->toISOString(),
                 'courier_notes' => $order->courier_notes,
                 'latest_tracking' => $order->latestDeliveryTracking ? [
                     'status' => $order->latestDeliveryTracking->status,
@@ -558,7 +495,7 @@ class OrderController extends Controller
                     'latitude' => $order->latestDeliveryTracking->latitude,
                     'longitude' => $order->latestDeliveryTracking->longitude,
                     'photo' => $order->latestDeliveryTracking->photo ? MediaUrl::fromKey($order->latestDeliveryTracking->photo) : null,
-                    'updated_at' => $order->latestDeliveryTracking->updated_at->format('Y-m-d H:i:s'),
+                    'updated_at' => $order->latestDeliveryTracking->updated_at?->toISOString(),
                 ] : null,
                 'tracking_history' => $trackingHistory, // History lengkap tracking
                 'delivery_address' => $order->deliveryAddress ? [
@@ -584,21 +521,13 @@ class OrderController extends Controller
                 'delivery_date' => $order->delivery_date ? $order->delivery_date->format('Y-m-d') : null,
                 'completed_date' => $order->completed_date ? $order->completed_date->format('Y-m-d') : null,
                 'stores' => $groupedByStore,
-                'created_at' => $order->created_at->format('Y-m-d H:i:s'),
-                'updated_at' => $order->updated_at->format('Y-m-d H:i:s'),
+                'created_at' => $order->created_at?->toISOString(),
+                'updated_at' => $order->updated_at?->toISOString(),
             ];
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Detail pesanan berhasil diambil',
-                'data' => $responseData,
-            ], 200);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal mengambil detail pesanan',
-                'error' => $e->getMessage(),
-            ], 500);
+            return $this->successResponse($responseData, 'Detail pesanan berhasil diambil');
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengambil detail pesanan', $e);
         }
     }
 
@@ -615,18 +544,12 @@ class OrderController extends Controller
                 ->find($id);
 
             if (! $order) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Pesanan tidak ditemukan',
-                ], 404);
+                return $this->notFoundResponse('Pesanan tidak ditemukan');
             }
 
             // Only allow cancellation for pending or confirmed orders
             if (! in_array($order->status, ['pending', 'confirmed'])) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Pesanan tidak dapat dibatalkan karena sudah diproses',
-                ], 422);
+                return $this->errorResponse('Pesanan tidak dapat dibatalkan karena sudah diproses', 422);
             }
 
             DB::beginTransaction();
@@ -650,80 +573,50 @@ class OrderController extends Controller
 
             DB::commit();
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Pesanan berhasil dibatalkan',
-                'data' => [
-                    'id' => $order->id,
-                    'order_number' => $order->order_number,
-                    'status' => 'cancelled',
-                    'cancellation_reason' => $request->cancellation_reason ?? 'Dibatalkan oleh anggota',
-                ],
-            ], 200);
-        } catch (\Exception $e) {
+            return $this->successResponse([
+                'id' => $order->id,
+                'order_number' => $order->order_number,
+                'status' => 'cancelled',
+                'cancellation_reason' => $request->cancellation_reason ?? 'Dibatalkan oleh anggota',
+            ], 'Pesanan berhasil dibatalkan');
+        } catch (\Throwable $e) {
             DB::rollBack();
 
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal membatalkan pesanan',
-                'error' => $e->getMessage(),
-            ], 500);
+            return $this->serverErrorResponse('Gagal membatalkan pesanan', $e);
         }
     }
 
     /**
      * Confirm delivery (mark as completed by member)
      */
-    public function confirmDelivery(string $id): JsonResponse
+    public function confirmDelivery(Request $request, string $id): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $member = $user->member;
-
-            if (! $member) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data anggota tidak ditemukan',
-                ], 404);
-            }
+            $member = $request->attributes->get('member');
 
             $order = Order::where('member_id', $member->id)
                 ->find($id);
 
             if (! $order) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Pesanan tidak ditemukan',
-                ], 404);
+                return $this->notFoundResponse('Pesanan tidak ditemukan');
             }
 
             // Allow confirmation for both 'on_delivery' and 'delivered' statuses
             if (! in_array($order->status, ['on_delivery', 'delivered'])) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Pesanan hanya dapat dikonfirmasi saat status on_delivery atau delivered',
-                ], 422);
+                return $this->errorResponse('Pesanan hanya dapat dikonfirmasi saat status on_delivery atau delivered', 422);
             }
 
             // Use repository to confirm delivery
             $this->orderRepository->confirmDelivery($order);
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Pesanan telah berhasil dikonfirmasi sebagai selesai oleh anggota',
-                'data' => [
-                    'id' => $order->id,
-                    'order_number' => $order->order_number,
-                    'status' => 'completed',
-                    'completed_date' => now()->format('Y-m-d'),
-                ],
-            ], 200);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal mengonfirmasi pesanan',
-                'error' => $e->getMessage(),
-            ], 500);
+            return $this->successResponse([
+                'id' => $order->id,
+                'order_number' => $order->order_number,
+                'status' => 'completed',
+                'completed_date' => now()->format('Y-m-d'),
+            ], 'Pesanan telah berhasil dikonfirmasi sebagai selesai oleh anggota');
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengonfirmasi pesanan', $e);
         }
     }
 
@@ -744,7 +637,7 @@ class OrderController extends Controller
                 'cart_item_ids.*' => 'integer|exists:carts,id',
             ]);
 
-            $user = Auth::user();
+            $member = $request->attributes->get('member');
 
             // Determine destination coordinates
             $destinationLat = null;
@@ -752,33 +645,18 @@ class OrderController extends Controller
 
             if ($request->has('delivery_address_id')) {
                 // Mode 1: Using delivery_address_id (requires member)
-                $member = $user->member;
-
-                if (! $member) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Data anggota tidak ditemukan',
-                    ], 404);
-                }
-
                 // Ambil alamat pengiriman
                 $deliveryAddress = MemberAddress::where('id', $request->delivery_address_id)
                     ->where('member_id', $member->id)
                     ->first();
 
                 if (! $deliveryAddress) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Alamat pengiriman tidak ditemukan',
-                    ], 404);
+                    return $this->notFoundResponse('Alamat pengiriman tidak ditemukan');
                 }
 
                 // Validasi koordinat alamat
                 if (empty($deliveryAddress->latitude) || empty($deliveryAddress->longitude)) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Koordinat alamat pengiriman belum diatur. Silakan update alamat dengan koordinat GPS.',
-                    ], 422);
+                    return $this->errorResponse('Koordinat alamat pengiriman belum diatur. Silakan update alamat dengan koordinat GPS.', 422);
                 }
 
                 $destinationLat = (float) $deliveryAddress->latitude;
@@ -797,15 +675,6 @@ class OrderController extends Controller
                 $totalWeight = (float) $request->total_weight;
             } elseif ($request->has('delivery_address_id')) {
                 // Mode: Calculate from cart (requires member)
-                $member = $user->member;
-
-                if (! $member) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Data anggota tidak ditemukan',
-                    ], 404);
-                }
-
                 if ($request->has('cart_item_ids') && ! empty($request->cart_item_ids)) {
                     // Hitung dari cart items yang dipilih
                     $cartItems = Cart::whereIn('id', $request->cart_item_ids)
@@ -837,28 +706,21 @@ class OrderController extends Controller
                 $totalWeight
             );
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Perhitungan ongkir berhasil',
-                'data' => [
-                    'distance' => $feeResult['distance'],
-                    'base_fee' => $feeResult['base_fee'],
-                    'weight_fee' => $feeResult['weight_fee'],
-                    'total_fee' => $feeResult['total_fee'],
-                    'breakdown' => $feeResult['breakdown'],
-                    'formatted' => [
-                        'distance' => number_format($feeResult['distance'], 2, ',', '.').' km',
-                        'base_fee' => 'Rp '.number_format($feeResult['base_fee'], 0, ',', '.'),
-                        'weight_fee' => 'Rp '.number_format($feeResult['weight_fee'], 0, ',', '.'),
-                        'total_fee' => 'Rp '.number_format($feeResult['total_fee'], 0, ',', '.'),
-                    ],
+            return $this->successResponse([
+                'distance' => $feeResult['distance'],
+                'base_fee' => $feeResult['base_fee'],
+                'weight_fee' => $feeResult['weight_fee'],
+                'total_fee' => $feeResult['total_fee'],
+                'breakdown' => $feeResult['breakdown'],
+                'formatted' => [
+                    'distance' => number_format($feeResult['distance'], 2, ',', '.').' km',
+                    'base_fee' => 'Rp '.number_format($feeResult['base_fee'], 0, ',', '.'),
+                    'weight_fee' => 'Rp '.number_format($feeResult['weight_fee'], 0, ',', '.'),
+                    'total_fee' => 'Rp '.number_format($feeResult['total_fee'], 0, ',', '.'),
                 ],
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal menghitung ongkir: '.$e->getMessage(),
-            ], 500);
+            ], 'Perhitungan ongkir berhasil');
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal menghitung ongkir', $e);
         }
     }
 }

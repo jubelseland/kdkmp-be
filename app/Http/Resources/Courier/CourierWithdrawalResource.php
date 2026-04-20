@@ -2,10 +2,10 @@
 
 namespace App\Http\Resources\Courier;
 
+use App\Http\Resources\ApiJsonResource;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\JsonResource;
 
-class CourierWithdrawalResource extends JsonResource
+class CourierWithdrawalResource extends ApiJsonResource
 {
     /**
      * Transform the resource into an array.
@@ -20,9 +20,10 @@ class CourierWithdrawalResource extends JsonResource
             'amount' => (int) $this->amount,
             'status' => $this->status,
             'bank_account' => $this->when($this->relationLoaded('courierBank'), function () {
-                if (!$this->courierBank) {
+                if (! $this->courierBank) {
                     return null;
                 }
+
                 return [
                     'bank_name' => $this->courierBank->bank_name,
                     'account_number' => $this->courierBank->account_number,

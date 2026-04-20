@@ -2,10 +2,10 @@
 
 namespace App\Http\Resources\Courier;
 
+use App\Http\Resources\ApiJsonResource;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\JsonResource;
 
-class CourierWalletResource extends JsonResource
+class CourierWalletResource extends ApiJsonResource
 {
     /**
      * Transform the resource into an array.

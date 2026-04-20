@@ -6,15 +6,18 @@ use App\Http\Controllers\Controller;
 use App\Models\MemberResignation;
 use App\Services\MemberResignationService;
 use App\Services\NotificationService;
-use Illuminate\Http\Request;
+use App\Traits\ApiResponse;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 class MemberResignationController extends Controller
 {
     protected $resignationService;
+
+    use ApiResponse;
 
     public function __construct(MemberResignationService $resignationService)
     {
@@ -23,22 +26,11 @@ class MemberResignationController extends Controller
 
     /**
      * Get list of resignation requests
-     * 
-     * @param Request $request
-     * @return JsonResponse
      */
     public function index(Request $request): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $member = $user->member;
-
-            if (!$member) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data anggota tidak ditemukan',
-                ], 404);
-            }
+            $member = $request->attributes->get('member');
 
             $perPage = $request->get('per_page', 15);
             $status = $request->get('status');
@@ -67,117 +59,75 @@ class MemberResignationController extends Controller
                         'id' => $resignation->approvedBy->id,
                         'name' => $resignation->approvedBy->name,
                     ] : null,
-                    'created_at' => $resignation->created_at->format('Y-m-d H:i:s'),
-                    'updated_at' => $resignation->updated_at->format('Y-m-d H:i:s'),
+                    'created_at' => $resignation->created_at?->toISOString(),
+                    'updated_at' => $resignation->updated_at?->toISOString(),
                 ];
             });
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Daftar pengajuan pengunduran diri berhasil diambil',
-                'data' => [
+            return $this->successResponse(
+                [
                     'resignations' => $formattedResignations,
-                    'pagination' => [
-                        'current_page' => $resignations->currentPage(),
-                        'last_page' => $resignations->lastPage(),
-                        'per_page' => $resignations->perPage(),
-                        'total' => $resignations->total(),
-                        'from' => $resignations->firstItem(),
-                        'to' => $resignations->lastItem(),
-                    ],
                 ],
-            ], 200);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal mengambil daftar pengajuan pengunduran diri',
-                'error' => $e->getMessage(),
-            ], 500);
+                'Daftar pengajuan pengunduran diri berhasil diambil',
+                200,
+                [
+                    'pagination' => $this->paginationFrom($resignations),
+                ]
+            );
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengambil daftar pengajuan pengunduran diri', $e);
         }
     }
 
     /**
      * Get resignation detail by ID
-     * 
-     * @param int $id
-     * @return JsonResponse
      */
-    public function show(int $id): JsonResponse
+    public function show(Request $request, int $id): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $member = $user->member;
-
-            if (!$member) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data anggota tidak ditemukan',
-                ], 404);
-            }
+            $member = $request->attributes->get('member');
 
             $resignation = MemberResignation::where('member_id', $member->id)
                 ->with(['approvedBy', 'member'])
                 ->find($id);
 
-            if (!$resignation) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Pengajuan pengunduran diri tidak ditemukan',
-                ], 404);
+            if (! $resignation) {
+                return $this->notFoundResponse('Pengajuan pengunduran diri tidak ditemukan');
             }
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Detail pengajuan pengunduran diri berhasil diambil',
-                'data' => [
-                    'id' => $resignation->id,
-                    'resignation_number' => $resignation->resignation_number,
-                    'reason' => $resignation->reason,
-                    'status' => $resignation->status,
-                    'request_date' => $resignation->request_date->format('Y-m-d'),
-                    'approval_date' => $resignation->approval_date?->format('Y-m-d'),
-                    'approval_notes' => $resignation->approval_notes,
-                    'resign_date' => $resignation->resign_date?->format('Y-m-d'),
-                    'approved_by' => $resignation->approvedBy ? [
-                        'id' => $resignation->approvedBy->id,
-                        'name' => $resignation->approvedBy->name,
-                    ] : null,
-                    'member' => [
-                        'id' => $resignation->member->id,
-                        'member_number' => $resignation->member->member_number,
-                        'full_name' => $resignation->member->full_name,
-                    ],
-                    'created_at' => $resignation->created_at->format('Y-m-d H:i:s'),
-                    'updated_at' => $resignation->updated_at->format('Y-m-d H:i:s'),
+            return $this->successResponse([
+                'id' => $resignation->id,
+                'resignation_number' => $resignation->resignation_number,
+                'reason' => $resignation->reason,
+                'status' => $resignation->status,
+                'request_date' => $resignation->request_date->format('Y-m-d'),
+                'approval_date' => $resignation->approval_date?->format('Y-m-d'),
+                'approval_notes' => $resignation->approval_notes,
+                'resign_date' => $resignation->resign_date?->format('Y-m-d'),
+                'approved_by' => $resignation->approvedBy ? [
+                    'id' => $resignation->approvedBy->id,
+                    'name' => $resignation->approvedBy->name,
+                ] : null,
+                'member' => [
+                    'id' => $resignation->member->id,
+                    'member_number' => $resignation->member->member_number,
+                    'full_name' => $resignation->member->full_name,
                 ],
-            ], 200);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal mengambil detail pengajuan pengunduran diri',
-                'error' => $e->getMessage(),
-            ], 500);
+                'created_at' => $resignation->created_at?->toISOString(),
+                'updated_at' => $resignation->updated_at?->toISOString(),
+            ], 'Detail pengajuan pengunduran diri berhasil diambil');
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengambil detail pengajuan pengunduran diri', $e);
         }
     }
 
     /**
      * Create new resignation request
-     * 
-     * @param Request $request
-     * @return JsonResponse
      */
     public function store(Request $request): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $member = $user->member;
-
-            if (!$member) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data anggota tidak ditemukan',
-                ], 404);
-            }
+            $member = $request->attributes->get('member');
 
             // Validate input
             $validator = Validator::make($request->all(), [
@@ -190,11 +140,7 @@ class MemberResignationController extends Controller
             ]);
 
             if ($validator->fails()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data tidak valid',
-                    'errors' => $validator->errors(),
-                ], 422);
+                return $this->validationErrorResponse($validator->errors()->toArray(), 'Data tidak valid');
             }
 
             // Check if member already has pending resignation
@@ -203,18 +149,12 @@ class MemberResignationController extends Controller
                 ->first();
 
             if ($pendingResignation) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Anda masih memiliki pengajuan pengunduran diri yang sedang diproses',
-                ], 400);
+                return $this->errorResponse('Anda masih memiliki pengajuan pengunduran diri yang sedang diproses', 400);
             }
 
             // Check if member is already resigned
             if ($member->membership_status === 'resigned') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Anda sudah mengundurkan diri',
-                ], 400);
+                return $this->errorResponse('Anda sudah mengundurkan diri', 400);
             }
 
             // Create resignation request with retry mechanism to handle duplicate key errors
@@ -236,7 +176,7 @@ class MemberResignationController extends Controller
 
                     // Success, break out of retry loop
                     break;
-                } catch (\Illuminate\Database\QueryException $e) {
+                } catch (QueryException $e) {
                     // Check if it's a duplicate key error
                     if ($e->getCode() == 23000 && strpos($e->getMessage(), 'Duplicate entry') !== false) {
                         $retryCount++;
@@ -246,6 +186,7 @@ class MemberResignationController extends Controller
                         }
                         // Wait a bit before retrying (exponential backoff)
                         usleep(100000 * $retryCount); // 100ms, 200ms, 300ms
+
                         continue;
                     }
                     // If it's not a duplicate error, re-throw
@@ -253,76 +194,47 @@ class MemberResignationController extends Controller
                 }
             }
 
-            if (!$resignation) {
+            if (! $resignation) {
                 throw new \Exception('Gagal membuat pengajuan pengunduran diri');
             }
 
             // Send notification to admins about new resignation request
             NotificationService::notifyAdminsMemberResignationRequested($member, $resignation);
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Pengajuan pengunduran diri berhasil dibuat',
-                'data' => [
-                    'id' => $resignation->id,
-                    'resignation_number' => $resignation->resignation_number,
-                    'reason' => $resignation->reason,
-                    'status' => $resignation->status,
-                    'request_date' => $resignation->request_date->format('Y-m-d'),
-                    'created_at' => $resignation->created_at->format('Y-m-d H:i:s'),
-                ],
-            ], 201);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal membuat pengajuan pengunduran diri',
-                'error' => $e->getMessage(),
-            ], 500);
+            return $this->createdResponse([
+                'id' => $resignation->id,
+                'resignation_number' => $resignation->resignation_number,
+                'reason' => $resignation->reason,
+                'status' => $resignation->status,
+                'request_date' => $resignation->request_date->format('Y-m-d'),
+                'created_at' => $resignation->created_at?->toISOString(),
+            ], 'Pengajuan pengunduran diri berhasil dibuat');
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal membuat pengajuan pengunduran diri', $e);
         }
     }
 
     /**
      * Cancel resignation request (only for pending status)
-     * 
-     * @param int $id
-     * @return JsonResponse
      */
-    public function cancel(int $id): JsonResponse
+    public function cancel(Request $request, int $id): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $member = $user->member;
-
-            if (!$member) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data anggota tidak ditemukan',
-                ], 404);
-            }
+            $member = $request->attributes->get('member');
 
             $resignation = MemberResignation::where('member_id', $member->id)
                 ->where('status', 'pending')
                 ->find($id);
 
-            if (!$resignation) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Pengajuan pengunduran diri tidak ditemukan atau tidak dapat dibatalkan',
-                ], 404);
+            if (! $resignation) {
+                return $this->notFoundResponse('Pengajuan pengunduran diri tidak ditemukan atau tidak dapat dibatalkan');
             }
 
             $resignation->delete();
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Pengajuan pengunduran diri berhasil dibatalkan',
-            ], 200);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal membatalkan pengajuan pengunduran diri',
-                'error' => $e->getMessage(),
-            ], 500);
+            return $this->successResponse(null, 'Pengajuan pengunduran diri berhasil dibatalkan');
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal membatalkan pengajuan pengunduran diri', $e);
         }
     }
 }

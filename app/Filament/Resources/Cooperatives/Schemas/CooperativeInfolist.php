@@ -20,8 +20,7 @@ class CooperativeInfolist
                     ->description('Data utama koperasi')
                     ->icon('heroicon-o-building-office-2')
                     ->schema([
-                        ImageEntry::make('logo')
-                            ->disk('s3-proxy')
+                        ImageEntry::make('logo_url')
                             ->defaultImageUrl(fn ($record) => match ($record->type ?? null) {
                                 CooperativeType::Umum => url('/assets/logos/logo-koperasi.png'),
                                 default => url('/assets/logos/logo-kdkmp.png'),

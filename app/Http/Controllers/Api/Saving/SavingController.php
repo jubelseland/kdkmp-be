@@ -14,6 +14,7 @@ use App\Models\Member;
 use App\Models\SavingTransaction;
 use App\Models\SavingObligation;
 use App\Models\PaymentMethod;
+use App\Support\MediaUrl;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -241,7 +242,7 @@ class SavingController extends Controller
       $transferProofPath = null;
       if ($request->hasFile('transfer_proof')) {
         $file = $request->file('transfer_proof');
-        $transferProofPath = $file->store('transfer-proofs/' . $member->id, 'public');
+        $transferProofPath = $file->store('transfer-proofs/' . $member->id, 's3');
       }
 
       // Create transaction using repository
@@ -461,7 +462,7 @@ class SavingController extends Controller
         'rejection_reason' => $transaction->rejection_reason,
         'description' => $transaction->description,
         'transaction_date' => $transaction->transaction_date,
-        'transfer_proof_url' => $transaction->transfer_proof ? Storage::url($transaction->transfer_proof) : null,
+        'transfer_proof_url' => MediaUrl::fromKey($transaction->transfer_proof),
         'saving_account' => [
           'id' => $transaction->savingAccount->id,
           'account_number' => $transaction->savingAccount->account_number,
@@ -862,7 +863,7 @@ class SavingController extends Controller
     $transferProofPath = null;
     if ($request->hasFile('transfer_proof')) {
       $file = $request->file('transfer_proof');
-      $transferProofPath = $file->store('transfer-proofs/' . $member->id, 'public');
+      $transferProofPath = $file->store('transfer-proofs/' . $member->id, 's3');
     }
 
     foreach ($obligationsBySavingType as $savingTypeId => $typeObligations) {

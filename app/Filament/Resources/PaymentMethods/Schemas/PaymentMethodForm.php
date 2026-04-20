@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\PaymentMethods\Schemas;
 
+use App\Support\UploadHelper;
 use Filament\Forms\Components\FileUpload;
 use Filament\Schemas\Components\Group;
 use Filament\Forms\Components\KeyValue;
@@ -109,7 +110,9 @@ class PaymentMethodForm
                                         'mimetypes' => 'File harus berupa gambar yang valid (JPG, PNG, GIF, atau WEBP).',
                                     ])
                                     ->directory('qris')
-                                    ->disk('public')
+                                    ->disk('s3-proxy')
+                                    ->visibility('public')
+                                    ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                                     ->columnSpanFull(),
                             ])
                             ->columnSpanFull(),
@@ -160,7 +163,9 @@ class PaymentMethodForm
                                 'mimetypes' => 'File harus berupa gambar yang valid (JPG, PNG, GIF, atau WEBP).',
                             ])
                             ->directory('payment_methods')
-                            ->disk('public')
+                            ->disk('s3-proxy')
+                            ->visibility('public')
+                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                             ->columnSpanFull(),
 
                         Toggle::make('requires_proof')

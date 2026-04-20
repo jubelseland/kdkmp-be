@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\SavingAccounts\RelationManagers;
 
 use App\Filament\Exports\SavingTransactionExporter;
+use App\Support\UploadHelper;
 use App\Filament\Imports\SavingTransactionImporter;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
@@ -125,8 +126,10 @@ class SavingTransactionsRelationManager extends RelationManager
                                 ->label('Bukti Transfer')
                                 ->image()
                                 ->directory('transfer-proofs')
-                                ->maxSize(2048)
-                                ->visibility('private'),
+                                ->disk('s3-proxy')
+                                ->visibility('public')
+                                ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
+                                ->maxSize(2048),
                             Textarea::make('description')
                                 ->label('Keterangan')
                                 ->placeholder('Catatan transaksi (opsional)')

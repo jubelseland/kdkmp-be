@@ -99,7 +99,7 @@ class DeliveryTrackingsRelationManager extends RelationManager
                 ImageColumn::make('photo')
                     ->label('Foto')
                     ->circular()
-                    ->disk('public')
+                    ->disk('s3-proxy')
                     ->placeholder('Tidak ada foto'),
                 TextColumn::make('created_at')
                     ->label('Waktu')

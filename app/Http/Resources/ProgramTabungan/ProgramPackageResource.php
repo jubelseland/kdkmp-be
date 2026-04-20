@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\ProgramTabungan;
 
+use App\Support\MediaUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -19,15 +20,13 @@ class ProgramPackageResource extends JsonResource
       'name' => $this->name,
       'description' => $this->description,
       'price' => (float) $this->price,
-      'images' => $this->images ? array_map(function ($image) {
-        return asset('storage/' . $image);
-      }, $this->images) : [],
+      'images' => $this->images ? array_map(fn ($image) => MediaUrl::fromKey($image), $this->images) : [],
       'is_active' => $this->is_active,
       'program_type' => $this->when($this->relationLoaded('programType') && $this->programType, [
         'id' => $this->programType->id,
         'code' => $this->programType->code,
         'name' => $this->programType->name,
-        'icon' => $this->programType->icon,
+        'icon' => MediaUrl::fromKey($this->programType->icon),
       ]),
       'partner' => $this->when($this->relationLoaded('partner') && $this->partner, [
         'id' => $this->partner->id,

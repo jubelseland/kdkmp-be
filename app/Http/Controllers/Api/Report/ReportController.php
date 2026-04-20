@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Report;
 
 use App\Http\Controllers\Controller;
+use App\Support\MediaUrl;
 use App\Models\Member;
 use App\Models\SavingAccount;
 use Illuminate\Http\JsonResponse;
@@ -85,9 +86,9 @@ class ReportController extends Controller
             $adFileExists = false;
 
             if ($cooperative->ad_file) {
-                $adFileExists = Storage::disk('public')->exists($cooperative->ad_file);
+                $adFileExists = Storage::disk('s3')->exists($cooperative->ad_file);
                 if ($adFileExists) {
-                    $adFileUrl = asset('storage/' . $cooperative->ad_file);
+                    $adFileUrl = MediaUrl::fromKey($cooperative->ad_file);
                 }
             }
 
@@ -96,9 +97,9 @@ class ReportController extends Controller
             $artFileExists = false;
 
             if ($cooperative->art_file) {
-                $artFileExists = Storage::disk('public')->exists($cooperative->art_file);
+                $artFileExists = Storage::disk('s3')->exists($cooperative->art_file);
                 if ($artFileExists) {
-                    $artFileUrl = asset('storage/' . $cooperative->art_file);
+                    $artFileUrl = MediaUrl::fromKey($cooperative->art_file);
                 }
             }
 
@@ -123,7 +124,7 @@ class ReportController extends Controller
                         'phone' => $cooperative->phone,
                         'email' => $cooperative->email,
                         'established_date' => $cooperative->established_date ? $cooperative->established_date->format('Y-m-d') : null,
-                        'logo' => $cooperative->logo ? asset('storage/' . $cooperative->logo) : null,
+                        'logo' => MediaUrl::fromKey($cooperative->logo),
                     ],
                     'ad' => [
                         'file_exists' => $adFileExists,
@@ -373,20 +374,16 @@ class ReportController extends Controller
                 ], 404);
             }
 
-            // Check if file exists
-            if (!Storage::disk('public')->exists($cooperative->ad_file)) {
+            if (! Storage::disk('s3')->exists($cooperative->ad_file)) {
                 return response()->json([
                     'success' => false,
                     'message' => 'File AD tidak ditemukan di server',
                 ], 404);
             }
 
-            // Get file path
-            $filePath = Storage::disk('public')->path($cooperative->ad_file);
             $fileName = 'AD_' . str_replace(' ', '_', $cooperative->name) . '.pdf';
 
-            // Return file download response
-            return response()->download($filePath, $fileName, [
+            return Storage::disk('s3')->download($cooperative->ad_file, $fileName, [
                 'Content-Type' => 'application/pdf',
             ]);
         } catch (\Exception $e) {
@@ -432,20 +429,16 @@ class ReportController extends Controller
                 ], 404);
             }
 
-            // Check if file exists
-            if (!Storage::disk('public')->exists($cooperative->art_file)) {
+            if (! Storage::disk('s3')->exists($cooperative->art_file)) {
                 return response()->json([
                     'success' => false,
                     'message' => 'File ART tidak ditemukan di server',
                 ], 404);
             }
 
-            // Get file path
-            $filePath = Storage::disk('public')->path($cooperative->art_file);
             $fileName = 'ART_' . str_replace(' ', '_', $cooperative->name) . '.pdf';
 
-            // Return file download response
-            return response()->download($filePath, $fileName, [
+            return Storage::disk('s3')->download($cooperative->art_file, $fileName, [
                 'Content-Type' => 'application/pdf',
             ]);
         } catch (\Exception $e) {

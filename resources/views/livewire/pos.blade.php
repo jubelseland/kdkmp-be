@@ -70,7 +70,7 @@
                                 @php
                                 $img = is_array($item->images) ? ($item->images[0] ?? null) : null;
                                 @endphp
-                                <img src="{{ $img ? asset('storage/' . $img) : asset('assets/icons/ic-cube.png') }}" alt="{{ $item->name }}"
+                                <img src="{{ $img ? \App\Support\MediaUrl::fromKey($img) : asset('assets/icons/ic-cube.png') }}" alt="{{ $item->name }}"
                                     class="w-full h-32 object-cover">
                                 @if ($isLowStock)
                                 <span class="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-900 shadow">
@@ -287,7 +287,7 @@
                         <div
                             class="bg-gray-50 dark:bg-gray-700 rounded-xl p-3 transition-all duration-200 hover:shadow-md">
                             <div class="flex items-center gap-3">
-                                <img src="{{ $item['image_url'] ? asset('storage/' . $item['image_url']) : asset('assets/icons/ic-cube.png') }}"
+                                <img src="{{ $item['image_url'] ? \App\Support\MediaUrl::fromKey($item['image_url']) : asset('assets/icons/ic-cube.png') }}"
                                     alt="{{ $item['name'] }}"
                                     class="w-16 h-16 object-cover rounded-lg shadow-sm">
                                 <div class="flex-1 min-w-0">

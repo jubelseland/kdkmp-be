@@ -254,7 +254,7 @@ class LoanPaymentController extends Controller
     $transferProofPath = null;
     if ($request->hasFile('transfer_proof')) {
       $file = $request->file('transfer_proof');
-      $transferProofPath = $file->store('loan-payments/' . $loan->id, 'public');
+      $transferProofPath = $file->store('loan-payments/' . $loan->id, 's3');
     }
 
     // Generate payment number

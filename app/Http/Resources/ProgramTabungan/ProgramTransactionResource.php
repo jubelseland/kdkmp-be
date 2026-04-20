@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\ProgramTabungan;
 
+use App\Support\MediaUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -26,7 +27,7 @@ class ProgramTransactionResource extends JsonResource
       'rejection_reason' => $this->rejection_reason,
       'description' => $this->description,
       'transaction_date' => $this->transaction_date->format('Y-m-d'),
-      'transfer_proof' => $this->transfer_proof ? asset('storage/' . $this->transfer_proof) : null,
+      'transfer_proof' => MediaUrl::fromKey($this->transfer_proof),
       'obligation' => $this->whenLoaded('programObligation', function () {
         return [
           'id' => $this->programObligation->id,

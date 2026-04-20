@@ -8,6 +8,7 @@ use App\Models\Regency;
 use App\Models\Village;
 use App\Rules\SecureImageUpload;
 use App\Rules\SecurePdfUpload;
+use App\Support\UploadHelper;
 use Cheesegrits\FilamentGoogleMaps\Fields\Map;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
@@ -215,7 +216,9 @@ class CooperativeForm
                                 'mimetypes' => 'File harus berupa gambar yang valid (JPG, PNG, GIF, atau WEBP).',
                             ])
                             ->directory('cooperatives/logos')
-                            ->disk('public')
+                            ->disk('s3-proxy')
+                            ->visibility('public')
+                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                             ->imageEditor()
                             ->maxSize(2048)
                             ->helperText('Upload logo koperasi (maksimal 2MB)')
@@ -223,7 +226,9 @@ class CooperativeForm
                         FileUpload::make('ad_file')
                             ->label('File AD (Anggaran Dasar)')
                             ->directory('cooperatives/ad')
-                            ->disk('public')
+                            ->disk('s3-proxy')
+                            ->visibility('public')
+                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                             ->acceptedFileTypes(['application/pdf'])
                             ->rules([new SecurePdfUpload])
                             ->validationMessages([
@@ -237,7 +242,9 @@ class CooperativeForm
                         FileUpload::make('art_file')
                             ->label('File ART (Anggaran Rumah Tangga)')
                             ->directory('cooperatives/art')
-                            ->disk('public')
+                            ->disk('s3-proxy')
+                            ->visibility('public')
+                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                             ->acceptedFileTypes(['application/pdf'])
                             ->rules([new SecurePdfUpload])
                             ->validationMessages([

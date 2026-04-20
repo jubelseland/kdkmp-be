@@ -262,7 +262,7 @@ class OrderInfolist
                       ->placeholder('Belum dipilih'),
                     ImageEntry::make('transfer_proof')
                       ->label('Bukti Transfer')
-                      ->disk('public')
+                      ->disk('s3-proxy')
                       ->imageWidth(222)
                       ->imageHeight(222),
                   ])->collapsible(),

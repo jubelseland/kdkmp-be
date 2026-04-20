@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Members\Schemas;
 
+use App\Support\UploadHelper;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
@@ -237,8 +238,9 @@ class MemberForm
                                                 'mimetypes' => 'File harus berupa gambar yang valid (JPG, PNG, GIF, atau WEBP).',
                                             ])
                                             ->directory('members/profile_photos')
-                                            ->disk('public')
-                                            ->visibility('public'),
+                                            ->disk('s3-proxy')
+                                            ->visibility('public')
+                                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute()),
                                     ])->columns(2),
 
                                 Section::make('Tanggal Bergabung')
@@ -285,8 +287,9 @@ class MemberForm
                                                     ->maxSize(2048)
                                                     ->helperText('Maksimal 2MB. Format yang diperbolehkan: PDF, JPG, PNG, JPEG.')
                                                     ->directory('members/documents')
-                                                    ->disk('public')
+                                                    ->disk('s3-proxy')
                                                     ->visibility('public')
+                                                    ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                                                     ->required(fn($get) => !empty($get('document_type'))),
                                             ])
                                             ->itemLabel(fn(array $state): ?string => $state['document_type'] ?? 'Dokumen')

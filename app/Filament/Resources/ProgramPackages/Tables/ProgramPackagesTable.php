@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ProgramPackages\Tables;
 
 use App\Models\ProgramPackage;
+use App\Support\MediaUrl;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -31,7 +32,17 @@ class ProgramPackagesTable
                     ->stacked()
                     ->limit(3)
                     ->overlap(4)
-                    ->disk('s3-proxy'),
+                    ->getStateUsing(function ($record) {
+                        $paths = $record->images ?? [];
+                        if (! is_array($paths)) {
+                            return [];
+                        }
+
+                        return array_values(array_filter(array_map(
+                            fn ($p) => MediaUrl::fromKey($p),
+                            $paths
+                        )));
+                    }),
                 TextColumn::make('programType.name')
                     ->label('Jenis Tabungan')
                     ->badge()

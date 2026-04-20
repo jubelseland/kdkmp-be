@@ -193,13 +193,13 @@ class Cooperative extends Model implements HasAvatar
 
         // Loop sampai menemukan slug yang unik
         while ($this->slugExists($slug, $excludeId)) {
-            $slug = $baseSlug.'-'.$counter;
+            $slug = $baseSlug . '-' . $counter;
             $counter++;
 
             // Safety limit untuk menghindari infinite loop
             if ($counter > 1000) {
                 // Fallback: gunakan timestamp jika masih duplikat setelah 1000 attempts
-                $slug = $baseSlug.'-'.time();
+                $slug = $baseSlug . '-' . time();
                 break;
             }
         }

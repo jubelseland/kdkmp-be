@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Cooperatives\Tables;
 
 use App\Enums\CooperativeType;
+use App\Support\MediaUrl;
 use App\Filament\Imports\CooperativeImporter;
 use App\Models\User;
 use Filament\Actions\BulkActionGroup;
@@ -45,9 +46,9 @@ class CooperativesTable
             ->columns([
                 ImageColumn::make('logo')
                     ->label('Logo')
-                    ->disk('s3-proxy')
+                    ->getStateUsing(fn ($record) => MediaUrl::fromKey($record->logo))
                     ->imageHeight(40)
-                    ->defaultImageUrl(fn ($record) => match ($record->type ?? null) {
+                    ->defaultImageUrl(fn($record) => match ($record->type ?? null) {
                         CooperativeType::Umum => url('/assets/logos/logo-koperasi.png'),
                         default => url('/assets/logos/logo-kdkmp.png'),
                     }),

@@ -26,7 +26,6 @@ class ArticlesTable
                 ImageColumn::make('featured_image_url')
                     ->label('Thumbnail')
                     ->imageHeight(60)
-                    ->disk('s3-proxy')
                     ->circular()
                     ->defaultImageUrl(url('/assets/icons/ic-cube.png')),
 

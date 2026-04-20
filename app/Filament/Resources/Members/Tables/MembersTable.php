@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Members\Tables;
 
 use App\Filament\Imports\MemberImporter;
+use App\Support\MediaUrl;
 use App\Filament\Resources\Members\Actions\ApproveMemberAction;
 use App\Filament\Resources\Members\Actions\BulkApproveMemberAction;
 use App\Filament\Resources\Members\Actions\BulkRejectMemberAction;
@@ -31,7 +32,7 @@ class MembersTable
                     ->label('Foto Profil')
                     ->imageHeight(40)
                     ->circular()
-                    ->disk('s3-proxy')
+                    ->getStateUsing(fn ($record) => MediaUrl::fromKey($record->profile_photo))
                     ->defaultImageUrl(fn ($record) => match ($record->gender ?? null) {
                         'male' => asset('assets/images/img-man.jpeg'),
                         'female' => asset('assets/images/img-girl.jpeg'),

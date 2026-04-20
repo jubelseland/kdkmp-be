@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Partners\Tables;
 
 use App\Models\Partner;
+use App\Support\MediaUrl;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -29,7 +30,7 @@ class PartnersTable
                     ->label('Logo')
                     ->imageHeight(40)
                     ->circular()
-                    ->disk('s3-proxy'),
+                    ->getStateUsing(fn ($record) => MediaUrl::fromKey($record->logo)),
                 TextColumn::make('programType.name')
                     ->label('Jenis Program')
                     ->badge()

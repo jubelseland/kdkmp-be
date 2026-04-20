@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ProgramTypes;
 
 use App\Filament\Resources\ProgramTypes\Pages\ManageProgramTypes;
+use App\Support\MediaUrl;
 use App\Support\UploadHelper;
 use App\Models\ProgramType;
 use BackedEnum;
@@ -87,7 +88,7 @@ class ProgramTypeResource extends Resource
             ->columns([
                 ImageColumn::make('icon')
                     ->label('Icon')
-                    ->disk('s3-proxy'),
+                    ->getStateUsing(fn ($record) => MediaUrl::fromKey($record->icon)),
                 TextColumn::make('code')
                     ->label('Kode')
                     ->weight(FontWeight::Bold)

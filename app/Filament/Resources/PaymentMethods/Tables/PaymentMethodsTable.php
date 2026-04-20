@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\PaymentMethods\Tables;
 
+use App\Support\MediaUrl;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -23,7 +24,7 @@ class PaymentMethodsTable
             ->columns([
                 ImageColumn::make('icon')
                     ->label('Logo')
-                    ->disk('s3-proxy'),
+                    ->getStateUsing(fn ($record) => MediaUrl::fromKey($record->icon)),
                 TextColumn::make('name')
                     ->label('Nama')
                     ->searchable()

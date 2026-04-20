@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ProductCategories\Tables;
 
+use App\Support\MediaUrl;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -23,7 +24,7 @@ class ProductCategoriesTable
             ->columns([
                 ImageColumn::make('icon')
                     ->label('Ikon')
-                    ->disk('s3-proxy')
+                    ->getStateUsing(fn ($record) => MediaUrl::fromKey($record->icon))
                     ->defaultImageUrl('/assets/icons/ic-tag.png'),
 
                 TextColumn::make('name')

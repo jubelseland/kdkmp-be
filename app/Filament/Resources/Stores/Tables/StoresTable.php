@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Stores\Tables;
 
+use App\Support\MediaUrl;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -23,7 +24,7 @@ class StoresTable
             ->columns([
                 ImageColumn::make('logo')
                     ->label('Logo')
-                    ->disk('s3-proxy')
+                    ->getStateUsing(fn ($record) => MediaUrl::fromKey($record->logo))
                     ->defaultImageUrl('/assets/icons/ic-building-storefront.png'),
 
                 TextColumn::make('name')

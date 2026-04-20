@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Couriers\Tables;
 
 use App\Models\Courier;
+use App\Support\MediaUrl;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -31,7 +32,7 @@ class CouriersTable
                 ImageColumn::make('photo')
                     ->label('Foto')
                     ->circular()
-                    ->disk('s3-proxy'),
+                    ->getStateUsing(fn ($record) => MediaUrl::fromKey($record->photo)),
                 TextColumn::make('code')
                     ->label('ID Driver')
                     ->searchable()

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Orders\RelationManagers;
 
 use App\Models\Courier;
+use App\Support\MediaUrl;
 use App\Models\DeliveryTracking;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\FileUpload;
@@ -99,7 +100,7 @@ class DeliveryTrackingsRelationManager extends RelationManager
                 ImageColumn::make('photo')
                     ->label('Foto')
                     ->circular()
-                    ->disk('s3-proxy')
+                    ->getStateUsing(fn ($record) => MediaUrl::fromKey($record->photo))
                     ->placeholder('Tidak ada foto'),
                 TextColumn::make('created_at')
                     ->label('Waktu')

@@ -1,181 +1,142 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Traits;
 
+use App\Support\ApiResponder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Http\Resources\Json\ResourceCollection;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Pagination\Paginator;
+use Throwable;
 
 trait ApiResponse
 {
-  /**
-   * Return a success JSON response
-   *
-   * @param mixed $data
-   * @param string $message
-   * @param int $code
-   * @return JsonResponse
-   */
-  protected function successResponse($data = null, string $message = 'Success', int $code = 200): JsonResponse
-  {
-    $response = [
-      'success' => true,
-      'message' => $message,
-    ];
-
-    if ($data !== null) {
-      $response['data'] = $data;
+    /**
+     * Bangun payload pagination yang konsisten.
+     *
+     * @return array{current_page:int,last_page:int,per_page:int,total:int,from:int|null,to:int|null}
+     */
+    protected function paginationFrom(LengthAwarePaginator $paginator): array
+    {
+        return [
+            'current_page' => $paginator->currentPage(),
+            'last_page' => $paginator->lastPage(),
+            'per_page' => $paginator->perPage(),
+            'total' => $paginator->total(),
+            'from' => $paginator->firstItem(),
+            'to' => $paginator->lastItem(),
+        ];
     }
 
-    return response()->json($response, $code);
-  }
+    /**
+     * @return array{current_page:int,last_page:int,per_page:int,total:int,from:int|null,to:int|null}
+     */
+    protected function simplePaginationFrom(Paginator $paginator): array
+    {
+        $count = $paginator->count();
+        $current = $paginator->currentPage();
 
-  /**
-   * Return a created JSON response (201)
-   *
-   * @param mixed $data
-   * @param string $message
-   * @return JsonResponse
-   */
-  protected function createdResponse($data = null, string $message = 'Resource created successfully'): JsonResponse
-  {
-    return $this->successResponse($data, $message, 201);
-  }
-
-  /**
-   * Return an error JSON response
-   *
-   * @param string $message
-   * @param int $code
-   * @param mixed $errors
-   * @return JsonResponse
-   */
-  protected function errorResponse(string $message = 'Error occurred', int $code = 400, $errors = null): JsonResponse
-  {
-    $response = [
-      'success' => false,
-      'message' => $message,
-    ];
-
-    if ($errors !== null) {
-      $response['errors'] = $errors;
+        return [
+            'current_page' => $current,
+            'last_page' => $current,
+            'per_page' => $paginator->perPage(),
+            'total' => $count,
+            'from' => $count > 0 ? (($current - 1) * $paginator->perPage()) + 1 : null,
+            'to' => $count > 0 ? (($current - 1) * $paginator->perPage()) + $count : null,
+        ];
     }
 
-    return response()->json($response, $code);
-  }
-
-  /**
-   * Return a validation error JSON response (422)
-   *
-   * @param mixed $errors
-   * @param string $message
-   * @return JsonResponse
-   */
-  protected function validationErrorResponse($errors, string $message = 'Validation failed'): JsonResponse
-  {
-    return $this->errorResponse($message, 422, $errors);
-  }
-
-  /**
-   * Return a not found JSON response (404)
-   *
-   * @param string $message
-   * @return JsonResponse
-   */
-  protected function notFoundResponse(string $message = 'Resource not found'): JsonResponse
-  {
-    return $this->errorResponse($message, 404);
-  }
-
-  /**
-   * Return an unauthorized JSON response (401)
-   *
-   * @param string $message
-   * @return JsonResponse
-   */
-  protected function unauthorizedResponse(string $message = 'Unauthorized'): JsonResponse
-  {
-    return $this->errorResponse($message, 401);
-  }
-
-  /**
-   * Return a forbidden JSON response (403)
-   *
-   * @param string $message
-   * @return JsonResponse
-   */
-  protected function forbiddenResponse(string $message = 'Forbidden'): JsonResponse
-  {
-    return $this->errorResponse($message, 403);
-  }
-
-  /**
-   * Return a server error JSON response (500)
-   *
-   * @param string $message
-   * @param mixed $error
-   * @return JsonResponse
-   */
-  protected function serverErrorResponse(string $message = 'Internal server error', $error = null): JsonResponse
-  {
-    return $this->errorResponse($message, 500, $error);
-  }
-
-  /**
-   * Return a paginated JSON response
-   *
-   * @param ResourceCollection $collection
-   * @param string $message
-   * @param \Illuminate\Contracts\Pagination\LengthAwarePaginator|null $paginator
-   * @return JsonResponse
-   */
-  protected function paginatedResponse(ResourceCollection $collection, string $message = 'Success', $paginator = null): JsonResponse
-  {
-    // If paginator is provided, use it for pagination metadata
-    if ($paginator) {
-      return response()->json([
-        'success' => true,
-        'message' => $message,
-        'data' => $collection->resolve(),
-        'pagination' => [
-          'current_page' => $paginator->currentPage(),
-          'last_page' => $paginator->lastPage(),
-          'per_page' => $paginator->perPage(),
-          'total' => $paginator->total(),
-          'from' => $paginator->firstItem(),
-          'to' => $paginator->lastItem(),
-        ],
-      ]);
+    /**
+     * @param  mixed  $data
+     * @param  array<string, mixed>|null  $extra  Kunci tambahan di root JSON (mis. pagination).
+     */
+    protected function successResponse($data = null, string $message = 'Success', int $code = 200, ?array $extra = null): JsonResponse
+    {
+        return ApiResponder::success($data, $message, $code, $extra);
     }
 
-    // Fallback: try to get pagination from collection if it's a paginated resource collection
-    return response()->json([
-      'success' => true,
-      'message' => $message,
-      'data' => $collection->resolve(),
-      'pagination' => [
-        'current_page' => 1,
-        'last_page' => 1,
-        'per_page' => count($collection),
-        'total' => count($collection),
-      ],
-    ]);
-  }
+    /**
+     * @param  mixed  $data
+     */
+    protected function createdResponse($data = null, string $message = 'Resource created successfully'): JsonResponse
+    {
+        return ApiResponder::success($data, $message, 201);
+    }
 
-  /**
-   * Return a resource JSON response
-   *
-   * @param JsonResource $resource
-   * @param string $message
-   * @param int $code
-   * @return JsonResponse
-   */
-  protected function resourceResponse(JsonResource $resource, string $message = 'Success', int $code = 200): JsonResponse
-  {
-    return response()->json([
-      'success' => true,
-      'message' => $message,
-      'data' => $resource,
-    ], $code);
-  }
+    /**
+     * @param  array<string, array<int, string>>|null  $errors
+     */
+    protected function errorResponse(string $message = 'Error occurred', int $code = 400, ?array $errors = null): JsonResponse
+    {
+        return ApiResponder::failure($message, $code, $errors);
+    }
+
+    /**
+     * @param  array<string, array<int, string>>  $errors
+     */
+    protected function validationErrorResponse(array $errors, string $message = 'Validation failed'): JsonResponse
+    {
+        return ApiResponder::validationFailed($errors, $message);
+    }
+
+    protected function notFoundResponse(string $message = 'Resource not found'): JsonResponse
+    {
+        return ApiResponder::failure($message, 404);
+    }
+
+    protected function unauthorizedResponse(string $message = 'Unauthorized'): JsonResponse
+    {
+        return ApiResponder::failure($message, 401);
+    }
+
+    protected function forbiddenResponse(string $message = 'Forbidden'): JsonResponse
+    {
+        return ApiResponder::failure($message, 403);
+    }
+
+    protected function unprocessableResponse(string $message = 'Unprocessable entity', ?array $errors = null): JsonResponse
+    {
+        return ApiResponder::failure($message, 422, $errors);
+    }
+
+    protected function serverErrorResponse(string $message = 'Internal server error', Throwable|string|null $debug = null): JsonResponse
+    {
+        return ApiResponder::serverError($message, $debug);
+    }
+
+    protected function paginatedResponse(ResourceCollection $collection, string $message = 'Success', $paginator = null): JsonResponse
+    {
+        if ($paginator) {
+            return ApiResponder::success(
+                $collection->resolve(),
+                $message,
+                200,
+                [
+                    'pagination' => $this->paginationFrom($paginator),
+                ]
+            );
+        }
+
+        return ApiResponder::success(
+            $collection->resolve(),
+            $message,
+            200,
+            [
+                'pagination' => [
+                    'current_page' => 1,
+                    'last_page' => 1,
+                    'per_page' => count($collection),
+                    'total' => count($collection),
+                ],
+            ]
+        );
+    }
+
+    protected function resourceResponse(JsonResource $resource, string $message = 'Success', int $code = 200): JsonResponse
+    {
+        return ApiResponder::success($resource, $message, $code);
+    }
 }

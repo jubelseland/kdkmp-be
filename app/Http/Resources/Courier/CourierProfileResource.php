@@ -2,11 +2,11 @@
 
 namespace App\Http\Resources\Courier;
 
+use App\Http\Resources\ApiJsonResource;
 use App\Support\MediaUrl;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\JsonResource;
 
-class CourierProfileResource extends JsonResource
+class CourierProfileResource extends ApiJsonResource
 {
     /**
      * Transform the resource into an array.

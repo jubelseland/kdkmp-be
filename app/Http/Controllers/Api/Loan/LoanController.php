@@ -11,16 +11,17 @@ use App\Models\LoanType;
 use App\Models\MemberBankAccount;
 use App\Repositories\Contracts\LoanRepositoryInterface;
 use App\Support\MediaUrl;
+use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\ValidationException;
 
 class LoanController extends Controller
 {
     protected $loanRepository;
+
+    use ApiResponse;
 
     public function __construct(LoanRepositoryInterface $loanRepository)
     {
@@ -33,15 +34,7 @@ class LoanController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $member = $user->member;
-
-            if (! $member) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data anggota tidak ditemukan',
-                ], 404);
-            }
+            $member = $request->attributes->get('member');
 
             $perPage = $request->get('per_page', 15);
 
@@ -63,54 +56,34 @@ class LoanController extends Controller
             // Use repository
             $loans = $this->loanRepository->getPaginatedByMember($member->id, $filters, $perPage);
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Daftar pengajuan pinjaman berhasil diambil',
-                'data' => [
+            return $this->successResponse(
+                [
                     'loans' => LoanResource::collection($loans),
-                    'pagination' => [
-                        'current_page' => $loans->currentPage(),
-                        'last_page' => $loans->lastPage(),
-                        'per_page' => $loans->perPage(),
-                        'total' => $loans->total(),
-                        'from' => $loans->firstItem(),
-                        'to' => $loans->lastItem(),
-                    ],
                 ],
-            ], 200);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal mengambil daftar pengajuan pinjaman',
-                'error' => $e->getMessage(),
-            ], 500);
+                'Daftar pengajuan pinjaman berhasil diambil',
+                200,
+                [
+                    'pagination' => $this->paginationFrom($loans),
+                ]
+            );
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengambil daftar pengajuan pinjaman', $e);
         }
     }
 
     /**
      * Get loan application detail by ID (using Repository)
      */
-    public function show(int $id): JsonResponse
+    public function show(Request $request, int $id): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $member = $user->member;
-
-            if (! $member) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data anggota tidak ditemukan',
-                ], 404);
-            }
+            $member = $request->attributes->get('member');
 
             // Use repository
             $loan = $this->loanRepository->findByIdAndMember($id, $member->id);
 
             if (! $loan) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Pengajuan pinjaman tidak ditemukan',
-                ], 404);
+                return $this->notFoundResponse('Pengajuan pinjaman tidak ditemukan');
             }
 
             $data = [
@@ -155,22 +128,14 @@ class LoanController extends Controller
                         'interest_amount' => (float) $schedule->interest_amount,
                         'total_amount' => (float) $schedule->total_amount,
                         'status' => $schedule->status,
-                        'paid_at' => $schedule->paid_at ? $schedule->paid_at->format('Y-m-d H:i:s') : null,
+                        'paid_at' => $schedule->paid_at?->toISOString(),
                     ];
                 }),
             ];
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Detail pengajuan pinjaman berhasil diambil',
-                'data' => $data,
-            ], 200);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal mengambil detail pengajuan pinjaman',
-                'error' => $e->getMessage(),
-            ], 500);
+            return $this->successResponse($data, 'Detail pengajuan pinjaman berhasil diambil');
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengambil detail pengajuan pinjaman', $e);
         }
     }
 
@@ -182,7 +147,6 @@ class LoanController extends Controller
         try {
             // Member is injected by EnsureMemberExists middleware
             $member = $request->attributes->get('member');
-            $user = Auth::user();
 
             // Check if loan type exists and is active
             $loanType = LoanType::where('cooperative_id', $member->cooperative_id)
@@ -190,18 +154,12 @@ class LoanController extends Controller
                 ->find($request->loan_type_id);
 
             if (! $loanType) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Jenis pinjaman tidak ditemukan atau tidak aktif',
-                ], 404);
+                return $this->notFoundResponse('Jenis pinjaman tidak ditemukan atau tidak aktif');
             }
 
             // Validate amount range
             if ($request->amount < $loanType->min_amount || $request->amount > $loanType->max_amount) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Jumlah pinjaman harus antara Rp '.number_format($loanType->min_amount, 0, ',', '.').' - Rp '.number_format($loanType->max_amount, 0, ',', '.'),
-                ], 400);
+                return $this->errorResponse('Jumlah pinjaman harus antara Rp '.number_format($loanType->min_amount, 0, ',', '.').' - Rp '.number_format($loanType->max_amount, 0, ',', '.'), 400);
             }
 
             // Check if member bank account belongs to the member
@@ -210,10 +168,7 @@ class LoanController extends Controller
                 ->find($request->member_bank_account_id);
 
             if (! $memberBankAccount) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Rekening bank tidak ditemukan atau tidak aktif',
-                ], 404);
+                return $this->notFoundResponse('Rekening bank tidak ditemukan atau tidak aktif');
             }
 
             // Check if member has pending loan applications
@@ -222,10 +177,7 @@ class LoanController extends Controller
                 ->first();
 
             if ($pendingLoan) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Anda masih memiliki pengajuan pinjaman yang sedang diproses',
-                ], 400);
+                return $this->errorResponse('Anda masih memiliki pengajuan pinjaman yang sedang diproses', 400);
             }
 
             DB::beginTransaction();
@@ -283,27 +235,13 @@ class LoanController extends Controller
 
                 $loan->load(['loanType', 'memberBankAccount', 'member']);
 
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Pengajuan pinjaman berhasil dibuat',
-                    'data' => new LoanResource($loan),
-                ], 201);
+                return $this->createdResponse(new LoanResource($loan), 'Pengajuan pinjaman berhasil dibuat');
             } catch (\Exception $e) {
                 DB::rollback();
                 throw $e;
             }
-        } catch (ValidationException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Data tidak valid',
-                'errors' => $e->errors(),
-            ], 422);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal membuat pengajuan pinjaman',
-                'error' => $e->getMessage(),
-            ], 500);
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal membuat pengajuan pinjaman', $e);
         }
     }
 
@@ -321,10 +259,7 @@ class LoanController extends Controller
                 ->find($id);
 
             if (! $loan) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Pengajuan pinjaman tidak ditemukan atau tidak dapat diubah',
-                ], 404);
+                return $this->notFoundResponse('Pengajuan pinjaman tidak ditemukan atau tidak dapat diubah');
             }
 
             DB::beginTransaction();
@@ -337,10 +272,7 @@ class LoanController extends Controller
 
                     // Validate amount range
                     if ($amount < $loan->loanType->min_amount || $amount > $loan->loanType->max_amount) {
-                        return response()->json([
-                            'success' => false,
-                            'message' => 'Jumlah pinjaman harus antara Rp '.number_format($loan->loanType->min_amount, 0, ',', '.').' - Rp '.number_format($loan->loanType->max_amount, 0, ',', '.'),
-                        ], 400);
+                        return $this->errorResponse('Jumlah pinjaman harus antara Rp '.number_format($loan->loanType->min_amount, 0, ',', '.').' - Rp '.number_format($loan->loanType->max_amount, 0, ',', '.'), 400);
                     }
 
                     // Recalculate loan details
@@ -384,10 +316,7 @@ class LoanController extends Controller
                         ->find($request->member_bank_account_id);
 
                     if (! $memberBankAccount) {
-                        return response()->json([
-                            'success' => false,
-                            'message' => 'Rekening bank tidak ditemukan atau tidak aktif',
-                        ], 404);
+                        return $this->notFoundResponse('Rekening bank tidak ditemukan atau tidak aktif');
                     }
 
                     $updateData['member_bank_account_id'] = $request->member_bank_account_id;
@@ -414,84 +343,51 @@ class LoanController extends Controller
 
                 DB::commit();
 
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Pengajuan pinjaman berhasil diperbarui',
-                    'data' => [
-                        'id' => $loan->id,
-                        'loan_number' => $loan->loan_number,
-                        'amount' => (float) $loan->amount,
-                        'term_months' => $loan->term_months,
-                        'total_loan_amount' => (float) $loan->total_loan_amount,
-                        'status' => $loan->status,
-                        'updated_at' => $loan->updated_at->format('Y-m-d H:i:s'),
-                    ],
-                ], 200);
+                return $this->successResponse([
+                    'id' => $loan->id,
+                    'loan_number' => $loan->loan_number,
+                    'amount' => (float) $loan->amount,
+                    'term_months' => $loan->term_months,
+                    'total_loan_amount' => (float) $loan->total_loan_amount,
+                    'status' => $loan->status,
+                    'updated_at' => $loan->updated_at?->toISOString(),
+                ], 'Pengajuan pinjaman berhasil diperbarui');
             } catch (\Exception $e) {
                 DB::rollback();
                 throw $e;
             }
-        } catch (ValidationException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Data tidak valid',
-                'errors' => $e->errors(),
-            ], 422);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal memperbarui pengajuan pinjaman',
-                'error' => $e->getMessage(),
-            ], 500);
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal memperbarui pengajuan pinjaman', $e);
         }
     }
 
     /**
      * Cancel loan application
      */
-    public function cancel(int $id): JsonResponse
+    public function cancel(Request $request, int $id): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $member = $user->member;
-
-            if (! $member) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data anggota tidak ditemukan',
-                ], 404);
-            }
+            $member = $request->attributes->get('member');
 
             $loan = Loan::where('member_id', $member->id)
                 ->where('status', 'pending')
                 ->find($id);
 
             if (! $loan) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Pengajuan pinjaman tidak ditemukan atau tidak dapat dibatalkan',
-                ], 404);
+                return $this->notFoundResponse('Pengajuan pinjaman tidak ditemukan atau tidak dapat dibatalkan');
             }
 
             // Use repository to cancel
             $this->loanRepository->cancel($loan);
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Pengajuan pinjaman berhasil dibatalkan',
-                'data' => [
-                    'id' => $loan->id,
-                    'loan_number' => $loan->loan_number,
-                    'status' => 'cancelled',
-                    'cancelled_at' => now()->format('Y-m-d H:i:s'),
-                ],
-            ], 200);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal membatalkan pengajuan pinjaman',
-                'error' => $e->getMessage(),
-            ], 500);
+            return $this->successResponse([
+                'id' => $loan->id,
+                'loan_number' => $loan->loan_number,
+                'status' => 'cancelled',
+                'cancelled_at' => now()->toISOString(),
+            ], 'Pengajuan pinjaman berhasil dibatalkan');
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal membatalkan pengajuan pinjaman', $e);
         }
     }
 
@@ -501,15 +397,7 @@ class LoanController extends Controller
     public function estimate(Request $request): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $member = $user->member;
-
-            if (! $member) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data anggota tidak ditemukan',
-                ], 404);
-            }
+            $member = $request->attributes->get('member');
 
             // Validate input
             $request->validate([
@@ -534,18 +422,12 @@ class LoanController extends Controller
                 ->find($request->loan_type_id);
 
             if (! $loanType) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Jenis pinjaman tidak ditemukan atau tidak aktif',
-                ], 404);
+                return $this->notFoundResponse('Jenis pinjaman tidak ditemukan atau tidak aktif');
             }
 
             // Validate amount range
             if ($request->amount < $loanType->min_amount || $request->amount > $loanType->max_amount) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Jumlah pinjaman harus antara Rp '.number_format($loanType->min_amount, 0, ',', '.').' - Rp '.number_format($loanType->max_amount, 0, ',', '.'),
-                ], 400);
+                return $this->errorResponse('Jumlah pinjaman harus antara Rp '.number_format($loanType->min_amount, 0, ',', '.').' - Rp '.number_format($loanType->max_amount, 0, ',', '.'), 400);
             }
 
             $amount = (float) $request->amount;
@@ -606,49 +488,35 @@ class LoanController extends Controller
                 ];
             }
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Estimasi pinjaman berhasil dihitung',
-                'data' => [
-                    'loan_type' => [
-                        'id' => $loanType->id,
-                        'name' => $loanType->name,
-                        'code' => $loanType->code,
-                        'interest_rate' => round($interestRate, 4),
-                        'admin_fee' => $adminFee,
-                        'provision_fee' => $provisionFee,
-                        'other_fee' => $otherFee,
-                    ],
-                    'loan_details' => [
-                        'amount' => round($amount, 2),
-                        'term_months' => $termMonths,
-                        'interest_rate' => round($interestRate, 4),
-                        'admin_fee' => $adminFee,
-                        'provision_fee' => $provisionFee,
-                        'other_fee' => $otherFee,
-                        'total_fee' => $adminFee + $provisionFee + $otherFee,
-                        'amount_received' => round($amountReceived, 2), // Amount after admin fee
-                        'monthly_principal' => round($principalPerMonth, 2), // Using ceil to match schedule
-                        'monthly_interest' => round($interestPerMonth, 2),
-                        'monthly_payment' => round($monthlyPayment, 2),
-                        'total_interest' => round($totalInterest, 2),
-                        'total_payment' => round($totalPayment, 2),
-                    ],
-                    'schedules' => $schedules,
+            return $this->successResponse([
+                'loan_type' => [
+                    'id' => $loanType->id,
+                    'name' => $loanType->name,
+                    'code' => $loanType->code,
+                    'interest_rate' => round($interestRate, 4),
+                    'admin_fee' => $adminFee,
+                    'provision_fee' => $provisionFee,
+                    'other_fee' => $otherFee,
                 ],
-            ], 200);
-        } catch (ValidationException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Data tidak valid',
-                'errors' => $e->errors(),
-            ], 422);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal menghitung estimasi pinjaman',
-                'error' => $e->getMessage(),
-            ], 500);
+                'loan_details' => [
+                    'amount' => round($amount, 2),
+                    'term_months' => $termMonths,
+                    'interest_rate' => round($interestRate, 4),
+                    'admin_fee' => $adminFee,
+                    'provision_fee' => $provisionFee,
+                    'other_fee' => $otherFee,
+                    'total_fee' => $adminFee + $provisionFee + $otherFee,
+                    'amount_received' => round($amountReceived, 2), // Amount after admin fee
+                    'monthly_principal' => round($principalPerMonth, 2), // Using ceil to match schedule
+                    'monthly_interest' => round($interestPerMonth, 2),
+                    'monthly_payment' => round($monthlyPayment, 2),
+                    'total_interest' => round($totalInterest, 2),
+                    'total_payment' => round($totalPayment, 2),
+                ],
+                'schedules' => $schedules,
+            ], 'Estimasi pinjaman berhasil dihitung');
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal menghitung estimasi pinjaman', $e);
         }
     }
 

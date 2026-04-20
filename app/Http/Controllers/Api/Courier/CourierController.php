@@ -3,37 +3,38 @@
 namespace App\Http\Controllers\Api\Courier;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Courier\UpdateDeliveryStatusRequest;
-use App\Http\Requests\Courier\RequestWithdrawalRequest;
 use App\Http\Requests\Courier\AddBankAccountRequest;
+use App\Http\Requests\Courier\RequestWithdrawalRequest;
 use App\Http\Requests\Courier\UpdateBankAccountRequest;
-use App\Http\Resources\Courier\CourierProfileResource;
-use App\Http\Resources\Courier\CourierOrderResource;
+use App\Http\Requests\Courier\UpdateDeliveryStatusRequest;
+use App\Http\Resources\Courier\CourierBankAccountResource;
+use App\Http\Resources\Courier\CourierEducationContentResource;
 use App\Http\Resources\Courier\CourierOrderDetailResource;
+use App\Http\Resources\Courier\CourierOrderResource;
+use App\Http\Resources\Courier\CourierProfileResource;
 use App\Http\Resources\Courier\CourierWalletResource;
 use App\Http\Resources\Courier\CourierWalletTransactionResource;
-use App\Http\Resources\Courier\CourierBankAccountResource;
 use App\Http\Resources\Courier\CourierWithdrawalResource;
-use App\Http\Resources\Courier\CourierEducationContentResource;
 use App\Http\Resources\Courier\DeliveryTrackingResource;
-use App\Repositories\Contracts\CourierRepositoryInterface;
 use App\Models\Courier;
 use App\Models\CourierBankAccount;
 use App\Models\CourierEducationContent;
-use App\Models\DeliveryTracking;
 use App\Models\CourierWithdrawal;
+use App\Models\DeliveryTracking;
+use App\Repositories\Contracts\CourierRepositoryInterface;
+use App\Services\FirebaseService;
 use App\Traits\ApiResponse;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use App\Services\FirebaseService;
 
 class CourierController extends Controller
 {
     use ApiResponse;
 
     protected $courierRepository;
+
     protected FirebaseService $firebase;
 
     public function __construct(
@@ -50,6 +51,7 @@ class CourierController extends Controller
     protected function getCourier(): ?Courier
     {
         $user = Auth::user();
+
         return $this->courierRepository->findByUserId($user->id);
     }
 
@@ -62,7 +64,7 @@ class CourierController extends Controller
         try {
             $courier = $this->getCourier();
 
-            if (!$courier) {
+            if (! $courier) {
                 return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
@@ -84,10 +86,8 @@ class CourierController extends Controller
         try {
             $courier = $this->getCourier();
 
-            if (!$courier) {
-                return response()->json([
-                    'message' => 'tidak ditemukan',
-                ]);
+            if (! $courier) {
+                return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
             // Get or create wallet
@@ -98,10 +98,7 @@ class CourierController extends Controller
             //     new CourierProfileResource($courier),
             //     'Data profil berhasil diambil'
             // );
-            return response()->json([
-                'message' => 'FCM token updated for courier',
-                'data' => $courier,
-            ]);
+            return $this->successResponse($courier, 'FCM token updated for courier');
         } catch (\Exception $e) {
             return $this->serverErrorResponse('Gagal mengambil data profil', $e->getMessage());
         }
@@ -116,7 +113,7 @@ class CourierController extends Controller
         try {
             $courier = $this->getCourier();
 
-            if (!$courier) {
+            if (! $courier) {
                 return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
@@ -163,13 +160,13 @@ class CourierController extends Controller
         try {
             $courier = $this->getCourier();
 
-            if (!$courier) {
+            if (! $courier) {
                 return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
             $order = $this->courierRepository->findOrderByIdAndCourier((int) $id, $courier->id);
 
-            if (!$order) {
+            if (! $order) {
                 return $this->notFoundResponse('Pesanan tidak ditemukan');
             }
 
@@ -194,13 +191,13 @@ class CourierController extends Controller
         try {
             $courier = $this->getCourier();
 
-            if (!$courier) {
+            if (! $courier) {
                 return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
             $order = $this->courierRepository->findOrderByIdAndCourier((int) $id, $courier->id);
 
-            if (!$order) {
+            if (! $order) {
                 return $this->notFoundResponse('Pesanan tidak ditemukan');
             }
 
@@ -214,18 +211,18 @@ class CourierController extends Controller
             }
 
             // Validate status transition (additional safety check)
-            if (!DeliveryTracking::isValidStatusTransition($currentStatus, $request->status, $order->id)) {
+            if (! DeliveryTracking::isValidStatusTransition($currentStatus, $request->status, $order->id)) {
                 $validNextStatuses = DeliveryTracking::getValidNextStatuses($currentStatus, $order->id);
                 $validNextStatusesText = implode('", "', $validNextStatuses);
 
                 return $this->errorResponse(
-                    "Status tidak dapat diubah. Status berikutnya yang valid: \"" . $validNextStatusesText . "\"",
+                    'Status tidak dapat diubah. Status berikutnya yang valid: "'.$validNextStatusesText.'"',
                     422
                 );
             }
 
             // Validate photo requirement (additional safety check)
-            if (DeliveryTracking::isPhotoRequired($request->status) && !$request->hasFile('photo')) {
+            if (DeliveryTracking::isPhotoRequired($request->status) && ! $request->hasFile('photo')) {
                 $photoRequirement = match ($request->status) {
                     'picked_up' => 'bukti pengambilan paket',
                     'delivered' => 'bukti pengiriman',
@@ -303,7 +300,7 @@ class CourierController extends Controller
         try {
             $courier = $this->getCourier();
 
-            if (!$courier) {
+            if (! $courier) {
                 return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
@@ -327,7 +324,7 @@ class CourierController extends Controller
         try {
             $courier = $this->getCourier();
 
-            if (!$courier) {
+            if (! $courier) {
                 return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
@@ -383,14 +380,14 @@ class CourierController extends Controller
         try {
             $courier = $this->getCourier();
 
-            if (!$courier) {
+            if (! $courier) {
                 return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
             $wallet = $courier->getOrCreateWallet();
 
             // Check if available balance is sufficient (considering pending withdrawals)
-            if (!$wallet->hasSufficientAvailableBalance($request->amount)) {
+            if (! $wallet->hasSufficientAvailableBalance($request->amount)) {
                 $availableBalance = $wallet->getAvailableBalance();
                 $pendingWithdrawals = $wallet->getPendingWithdrawalsTotal();
 
@@ -415,8 +412,9 @@ class CourierController extends Controller
                     $courier->id
                 );
 
-                if (!$bankAccount) {
+                if (! $bankAccount) {
                     DB::rollBack();
+
                     return $this->notFoundResponse('Rekening bank tidak ditemukan');
                 }
 
@@ -458,7 +456,7 @@ class CourierController extends Controller
         try {
             $courier = $this->getCourier();
 
-            if (!$courier) {
+            if (! $courier) {
                 return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
@@ -491,7 +489,7 @@ class CourierController extends Controller
         try {
             $courier = $this->getCourier();
 
-            if (!$courier) {
+            if (! $courier) {
                 return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
@@ -515,7 +513,7 @@ class CourierController extends Controller
         try {
             $courier = $this->getCourier();
 
-            if (!$courier) {
+            if (! $courier) {
                 return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
@@ -567,13 +565,13 @@ class CourierController extends Controller
         try {
             $courier = $this->getCourier();
 
-            if (!$courier) {
+            if (! $courier) {
                 return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
             $bankAccount = $this->courierRepository->findBankAccountByIdAndCourier((int) $id, $courier->id);
 
-            if (!$bankAccount) {
+            if (! $bankAccount) {
                 return $this->notFoundResponse('Rekening bank tidak ditemukan');
             }
 
@@ -661,13 +659,13 @@ class CourierController extends Controller
         try {
             $courier = $this->getCourier();
 
-            if (!$courier) {
+            if (! $courier) {
                 return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
             $bankAccount = $this->courierRepository->findBankAccountByIdAndCourier((int) $id, $courier->id);
 
-            if (!$bankAccount) {
+            if (! $bankAccount) {
                 return $this->notFoundResponse('Rekening bank tidak ditemukan');
             }
 
@@ -691,13 +689,13 @@ class CourierController extends Controller
         try {
             $courier = $this->getCourier();
 
-            if (!$courier) {
+            if (! $courier) {
                 return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
             $bankAccount = $this->courierRepository->findBankAccountByIdAndCourier((int) $id, $courier->id);
 
-            if (!$bankAccount) {
+            if (! $bankAccount) {
                 return $this->notFoundResponse('Rekening bank tidak ditemukan');
             }
 
@@ -738,7 +736,7 @@ class CourierController extends Controller
         try {
             $courier = $this->getCourier();
 
-            if (!$courier) {
+            if (! $courier) {
                 return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
@@ -782,7 +780,7 @@ class CourierController extends Controller
         try {
             $courier = $this->getCourier();
 
-            if (!$courier) {
+            if (! $courier) {
                 return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
@@ -792,7 +790,7 @@ class CourierController extends Controller
                 ->with('author:id,name')
                 ->first();
 
-            if (!$content) {
+            if (! $content) {
                 return $this->notFoundResponse('Konten edukasi tidak ditemukan');
             }
 
@@ -814,12 +812,12 @@ class CourierController extends Controller
         try {
             $courier = $this->getCourier();
 
-            if (!$courier) {
+            if (! $courier) {
                 return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
             // Toggle is_available
-            $courier->is_available = !$courier->is_available;
+            $courier->is_available = ! $courier->is_available;
             $courier->save();
 
             $status = $courier->is_available ? 'online' : 'offline';
@@ -848,7 +846,7 @@ class CourierController extends Controller
         try {
             $courier = $this->getCourier();
 
-            if (!$courier) {
+            if (! $courier) {
                 return $this->notFoundResponse('Data kurir tidak ditemukan');
             }
 
@@ -865,35 +863,36 @@ class CourierController extends Controller
 
     public function updateFcmToken(Request $request)
     {
-        $request->validate([
-            'fcm_token' => 'required|string',
-            'device_type' => 'required|string',
-        ]);
+        try {
+            $request->validate([
+                'fcm_token' => 'required|string',
+                'device_type' => 'required|string',
+            ]);
 
-        // FIX: Ambil ID dari user yang sedang login (via Token), bukan dari input body
-        $user = $request->user();
+            // FIX: Ambil ID dari user yang sedang login (via Token), bukan dari input body
+            $user = $request->user();
 
-        if (!$user) {
-            return response()->json(['message' => 'Unauthenticated'], 401);
+            if (! $user) {
+                return $this->unauthorizedResponse('Unauthenticated');
+            }
+
+            $courier = Courier::where('user_id', $user->id)->first();
+
+            if (! $courier) {
+                return $this->notFoundResponse('Courier not found for this user');
+            }
+
+            $courier->update([
+                'fcm_token' => $request->fcm_token,
+                'device_type' => $request->device_type,
+            ]);
+
+            return $this->successResponse(null, 'FCM token updated for courier');
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengupdate FCM token', $e);
         }
-
-        $courier = Courier::where('user_id', $user->id)->first();
-
-        if (!$courier) {
-            return response()->json([
-                'message' => 'Courier not found for this user'
-            ], 404);
-        }
-
-        $courier->update([
-            'fcm_token' => $request->fcm_token,
-            'device_type' => $request->device_type,
-        ]);
-
-        return response()->json([
-            'message' => 'FCM token updated for courier',
-        ]);
     }
+
     public function assignCourier(int $orderId, $courierUserId, FirebaseService $firebase)
     {
         // 1️⃣ Update order
@@ -905,10 +904,8 @@ class CourierController extends Controller
         // 2️⃣ Ambil courier by user_id
         $courier = Courier::where('user_id', $courierUserId)->first();
 
-        if (!$courier || !$courier->fcm_token) {
-            return response()->json([
-                'message' => 'Courier or FCM token not found'
-            ], 404);
+        if (! $courier || ! $courier->fcm_token) {
+            return $this->notFoundResponse('Courier or FCM token not found');
         }
 
         // 3️⃣ Kirim notifikasi ke courier
@@ -918,12 +915,10 @@ class CourierController extends Controller
             'Ada order baru untuk kamu',
             [
                 'order_id' => (string) $orderId,
-                'type' => 'NEW_ORDER'
+                'type' => 'NEW_ORDER',
             ]
         );
 
-        return response()->json([
-            'message' => 'Courier assigned & notification sent'
-        ]);
+        return $this->successResponse(null, 'Courier assigned & notification sent');
     }
 }

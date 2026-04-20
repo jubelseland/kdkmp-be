@@ -2,11 +2,12 @@
 
 namespace App\Http\Resources\Store;
 
+use App\Http\Resources\ApiJsonResource;
+use App\Models\Member;
 use App\Support\MediaUrl;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\JsonResource;
 
-class ProductResource extends JsonResource
+class ProductResource extends ApiJsonResource
 {
     /**
      * Transform the resource into an array.
@@ -15,7 +16,7 @@ class ProductResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        /** @var \App\Models\Member|null $member */
+        /** @var Member|null $member */
         $member = $request->attributes->get('member');
         $effectiveSellingPrice = method_exists($this->resource, 'effectiveSellingPriceForMember')
             ? $this->resource->effectiveSellingPriceForMember($member?->id)

@@ -3,6 +3,7 @@
 use App\Enums\CooperativeType;
 use App\Models\User;
 use Illuminate\Auth\Events\Lockout;
+use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
@@ -80,23 +81,23 @@ new #[Layout('components.layouts.auth')] class extends Component {
     protected function resolvePanelRedirect(User $user): string
     {
         if ($user->isSuperAdmin() || $user->hasRole('super_admin')) {
-            return '/superadmin';
+            return Filament::getPanel('superadmin')->getUrl();
         }
 
         // Logged in from KDKMP-branded auth → admin panel
         if (request()->routeIs('portal.kdkmp.*')) {
-            return '/admin';
+            return Filament::getPanel('admin')->getUrl();
         }
 
         // Logged in from general-cooperative-branded auth → koperasi panel
         if (request()->routeIs('portal.general.*')) {
-            return '/koperasi';
+            return Filament::getPanel('koperasi')->getUrl();
         }
 
         // Fallback: gunakan tipe koperasi
         return $user->cooperative?->type === CooperativeType::Umum
-            ? '/koperasi'
-            : '/admin';
+            ? Filament::getPanel('koperasi')->getUrl()
+            : Filament::getPanel('admin')->getUrl();
     }
 
     /**

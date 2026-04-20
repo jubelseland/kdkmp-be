@@ -5,6 +5,7 @@ use App\Http\Controllers\MediaController;
 use App\Http\Controllers\NewsController;
 use App\Models\Article;
 use App\Models\User;
+use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Features;
@@ -63,12 +64,12 @@ Route::get('dashboard', function () {
     }
 
     if ($user->isSuperAdmin() || $user->hasRole('super_admin')) {
-        return redirect('/superadmin');
+        return redirect(Filament::getPanel('superadmin')->getUrl());
     }
 
     return $user->cooperative?->type === CooperativeType::Umum
-        ? redirect('/koperasi')
-        : redirect('/admin');
+        ? redirect(Filament::getPanel('koperasi')->getUrl())
+        : redirect(Filament::getPanel('admin')->getUrl());
 })
     ->middleware(['auth', 'verified'])
     ->name('dashboard');

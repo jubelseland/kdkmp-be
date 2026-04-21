@@ -46,6 +46,7 @@ class SuperadminUmumPanelProvider extends PanelProvider
             ->path('superadmin-umum')
             ->loginRouteSlug('login')
             ->sidebarCollapsibleOnDesktop()
+            ->darkMode(false)
             ->viteTheme('resources/css/filament/koperasi/theme.css')
             ->brandName('Koperasi Umum - Superadmin')
             ->brandLogo(asset('assets/logos/logo-dashboard-eksisting.png'))
@@ -122,12 +123,12 @@ class SuperadminUmumPanelProvider extends PanelProvider
                     ->enableBrowserSessions(),
             ])
             ->userMenuItems([
-                'logout' => fn (Action $action) => $action
+                'logout' => fn(Action $action) => $action
                     ->label('Keluar')
                     ->url(route('logout')),
                 Action::make('settings')
                     ->label('Pengaturan')
-                    ->url(fn (): string => MyProfilePage::getUrl())
+                    ->url(fn(): string => MyProfilePage::getUrl())
                     ->icon('heroicon-o-cog-6-tooth'),
             ])
             ->databaseNotifications()

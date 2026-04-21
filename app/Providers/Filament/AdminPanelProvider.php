@@ -44,6 +44,7 @@ class AdminPanelProvider extends PanelProvider
             ->searchableTenantMenu()
             ->sidebarCollapsibleOnDesktop()
             ->viteTheme('resources/css/filament/admin/theme.css')
+            ->darkMode(false)
             // ->spa()
             ->spaUrlExceptions([
                 '*/pos',
@@ -116,7 +117,7 @@ class AdminPanelProvider extends PanelProvider
                 GlobalSearchModalPlugin::make(),
                 EnvironmentIndicatorPlugin::make()
                     // ->visible(fn() => auth()->user()?->can('see_indicator'))
-                    ->color(fn () => match (app()->environment()) {
+                    ->color(fn() => match (app()->environment()) {
                         'production' => null,
                         'staging' => Color::Orange,
                         default => Color::Red,
@@ -146,12 +147,12 @@ class AdminPanelProvider extends PanelProvider
 
             ])
             ->userMenuItems([
-                'logout' => fn (Action $action) => $action
+                'logout' => fn(Action $action) => $action
                     ->label('Keluar')
                     ->url(route('logout')),
                 Action::make('settings')
                     ->label('Pengaturan')
-                    ->url(fn (): string => MyProfilePage::getUrl())
+                    ->url(fn(): string => MyProfilePage::getUrl())
                     ->icon('heroicon-o-cog-6-tooth'),
             ])
             ->topbar(! request()->is('*/pos'))

@@ -22,12 +22,12 @@ class Dashboard extends BaseDashboard
 
     public static function getNavigationLabel(): string
     {
-        return 'Dashboard Superadmin';
+        return 'Dashboard';
     }
 
     public function getTitle(): string
     {
-        return 'Dashboard Superadmin';
+        return 'Dashboard Koperasi Merah Putih';
     }
 
     public function filtersForm(Schema $schema): Schema
@@ -51,10 +51,10 @@ class Dashboard extends BaseDashboard
                             ->native(false),
                         DatePicker::make('startDate')
                             ->label('Tanggal Mulai')
-                            ->maxDate(fn (Get $get) => $get('endDate') ?: now()),
+                            ->maxDate(fn(Get $get) => $get('endDate') ?: now()),
                         DatePicker::make('endDate')
                             ->label('Tanggal Akhir')
-                            ->minDate(fn (Get $get) => $get('startDate') ?: now())
+                            ->minDate(fn(Get $get) => $get('startDate') ?: now())
                             ->maxDate(now()),
                     ])
                     ->columns(3)

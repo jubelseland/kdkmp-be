@@ -2,33 +2,27 @@
 
 namespace App\Filament\Resources\SavingTransactions\Tables;
 
-use App\Filament\Exports\SavingTransactionExporter;
-use App\Filament\Imports\SavingTransactionImporter;
-use App\Models\SavingTransaction;
-use App\Models\SavingAccount;
-use Illuminate\Support\Facades\DB;
+use App\Services\SavingTransactionSettlementService;
+use App\Support\MediaUrl;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
-use Filament\Actions\Action;
-use Filament\Actions\ActionGroup;
-use Filament\Actions\ExportAction;
-use Filament\Actions\ExportBulkAction;
-use Filament\Actions\ImportAction;
-use Filament\Notifications\Notification;
-use Illuminate\Support\Facades\Auth;
-use Filament\Forms\Components\Textarea;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\TrashedFilter;
-use Filament\Tables\Filters\SelectFilter;
-use Filament\Tables\Filters\Filter;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Textarea;
+use Filament\Notifications\Notification;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 
 class SavingTransactionsTable
 {
@@ -48,27 +42,27 @@ class SavingTransactionsTable
                     ->label('Rekening Simpanan')
                     ->badge()
                     ->color('info')
-                    ->description(fn($record) => $record->savingAccount->savingType->name)
+                    ->description(fn ($record) => $record->savingAccount->savingType->name)
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('transaction_type')
                     ->label('Jenis Transaksi')
                     ->badge()
-                    ->color(fn(string $state): string => match ($state) {
+                    ->color(fn (string $state): string => match ($state) {
                         'pokok' => 'primary',
                         'wajib' => 'info',
                         'sukarela' => 'success',
                         'penarikan' => 'danger',
                         default => 'gray',
                     })
-                    ->formatStateUsing(fn(string $state): string => match ($state) {
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
                         'pokok' => 'Simpanan Pokok',
                         'wajib' => 'Simpanan Wajib',
                         'sukarela' => 'Simpanan Sukarela',
                         'penarikan' => 'Penarikan',
                         default => $state,
                     })
-                    ->icon(fn(string $state): ?string => match ($state) {
+                    ->icon(fn (string $state): ?string => match ($state) {
                         'pokok' => 'heroicon-o-banknotes',
                         'wajib' => 'heroicon-o-check-circle',
                         'sukarela' => 'heroicon-o-plus-circle',
@@ -81,15 +75,15 @@ class SavingTransactionsTable
                 TextColumn::make('amount')
                     ->label('Jumlah')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
                 TextColumn::make('balance_before')
                     ->label('Saldo Sebelum')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
                 TextColumn::make('balance_after')
                     ->label('Saldo Sesudah')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
                 TextColumn::make('paymentMethod.name')
                     ->label('Metode Pembayaran')
                     ->searchable()
@@ -97,22 +91,25 @@ class SavingTransactionsTable
                 TextColumn::make('confirmation_status')
                     ->label('Status')
                     ->badge()
-                    ->icon(fn(string $state): ?string => match ($state) {
+                    ->icon(fn (string $state): ?string => match ($state) {
                         'pending' => 'heroicon-o-clock',
                         'confirmed' => 'heroicon-o-check-circle',
                         'rejected' => 'heroicon-o-x-circle',
+                        'cancelled' => 'heroicon-o-arrow-uturn-left',
                         default => null,
                     })
-                    ->color(fn(string $state): string => match ($state) {
+                    ->color(fn (string $state): string => match ($state) {
                         'pending' => 'warning',
                         'confirmed' => 'success',
                         'rejected' => 'danger',
+                        'cancelled' => 'gray',
                         default => 'gray',
                     })
-                    ->formatStateUsing(fn(string $state): string => match ($state) {
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
                         'pending' => 'Pending',
                         'confirmed' => 'Dikonfirmasi',
                         'rejected' => 'Ditolak',
+                        'cancelled' => 'Dibatalkan',
                         default => $state,
                     })
                     ->sortable(),
@@ -137,9 +134,10 @@ class SavingTransactionsTable
                         if (strlen($state) <= 50) {
                             return null;
                         }
+
                         return $state;
                     })
-                    ->visible(fn($record) => $record && $record->confirmation_status === 'rejected'),
+                    ->visible(fn ($record) => $record && $record->confirmation_status === 'rejected'),
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([
@@ -173,23 +171,23 @@ class SavingTransactionsTable
                         return $query
                             ->when(
                                 $data['transaction_from'],
-                                fn(Builder $query, $date): Builder => $query->whereDate('transaction_date', '>=', $date),
+                                fn (Builder $query, $date): Builder => $query->whereDate('transaction_date', '>=', $date),
                             )
                             ->when(
                                 $data['transaction_until'],
-                                fn(Builder $query, $date): Builder => $query->whereDate('transaction_date', '<=', $date),
+                                fn (Builder $query, $date): Builder => $query->whereDate('transaction_date', '<=', $date),
                             );
                     }),
 
                 // Filter untuk transaksi hari ini
                 Filter::make('today')
                     ->label('Hari Ini')
-                    ->query(fn(Builder $query): Builder => $query->whereDate('transaction_date', today())),
+                    ->query(fn (Builder $query): Builder => $query->whereDate('transaction_date', today())),
 
                 // Filter untuk transaksi minggu ini
                 Filter::make('this_week')
                     ->label('Minggu Ini')
-                    ->query(fn(Builder $query): Builder => $query->whereBetween('transaction_date', [
+                    ->query(fn (Builder $query): Builder => $query->whereBetween('transaction_date', [
                         now()->startOfWeek(),
                         now()->endOfWeek(),
                     ])),
@@ -197,7 +195,7 @@ class SavingTransactionsTable
                 // Filter untuk transaksi bulan ini
                 Filter::make('this_month')
                     ->label('Bulan Ini')
-                    ->query(fn(Builder $query): Builder => $query->whereMonth('transaction_date', now()->month)
+                    ->query(fn (Builder $query): Builder => $query->whereMonth('transaction_date', now()->month)
                         ->whereYear('transaction_date', now()->year)),
 
                 TrashedFilter::make(),
@@ -209,90 +207,33 @@ class SavingTransactionsTable
                     Action::make('view_transfer_proof')
                         ->label('Lihat Bukti Transfer')
                         ->icon('heroicon-o-photo')
-                        ->visible(fn($record) => filled($record->transfer_proof))
-                        ->url(fn ($record) => \App\Support\MediaUrl::fromKey($record->transfer_proof))
+                        ->visible(fn ($record) => filled($record->transfer_proof))
+                        ->url(fn ($record) => MediaUrl::fromKey($record->transfer_proof))
                         ->openUrlInNewTab(),
                     Action::make('approve')
                         ->label('Setujui')
                         ->icon('heroicon-o-check-badge')
                         ->color('success')
-                        ->visible(fn($record) => $record && $record->confirmation_status === 'pending')
+                        ->visible(fn ($record) => $record && $record->confirmation_status === 'pending')
                         ->requiresConfirmation()
                         ->modalHeading('Setujui Transaksi')
                         ->modalDescription('Apakah Anda yakin ingin menyetujui transaksi ini?')
                         ->action(function ($record) {
-                            DB::transaction(function () use ($record) {
-                                // Lock saving account untuk mencegah race condition
-                                $savingAccount = SavingAccount::lockForUpdate()
-                                    ->find($record->saving_account_id);
+                            try {
+                                app(SavingTransactionSettlementService::class)->settle($record, Auth::id());
 
-                                // Hitung balance_before berdasarkan transaksi terakhir yang sudah dikonfirmasi
-                                // Gunakan updated_at untuk mendapatkan transaksi yang benar-benar terakhir dikonfirmasi
-                                $lastConfirmedTransaction = SavingTransaction::where('saving_account_id', $savingAccount->id)
-                                    ->where('confirmation_status', 'confirmed')
-                                    ->orderBy('updated_at', 'desc')
-                                    ->first();
-
-                                $balanceBefore = $lastConfirmedTransaction
-                                    ? $lastConfirmedTransaction->balance_after
-                                    : $savingAccount->balance;
-
-                                $amount = $record->amount;
-
-                                // Hitung balance_after berdasarkan jenis transaksi
-                                $balanceAfter = $balanceBefore;
-                                if ($record->transaction_type === 'pokok' || $record->transaction_type === 'wajib' || $record->transaction_type === 'sukarela') {
-                                    $balanceAfter = $balanceBefore + $amount;
-                                } elseif ($record->transaction_type === 'penarikan') {
-                                    // Validasi saldo cukup untuk penarikan
-                                    if ($balanceBefore < $amount) {
-                                        Notification::make()
-                                            ->title('Gagal Approve')
-                                            ->body('Saldo tidak mencukupi untuk penarikan')
-                                            ->danger()
-                                            ->send();
-                                        return;
-                                    }
-                                    $balanceAfter = $balanceBefore - $amount;
-                                }
-
-                                // Update transaksi dengan balance yang benar
-                                $record->update([
-                                    'balance_before' => $balanceBefore, // Update balance_before yang benar
-                                    'confirmation_status' => 'confirmed',
-                                    'balance_after' => $balanceAfter,
-                                    'processed_by' => Auth::id(),
-                                ]);
-
-                                // Update saldo rekening
-                                $savingAccount->update([
-                                    'balance' => $balanceAfter,
-                                    'total_deposits' => $savingAccount->total_deposits + (in_array($record->transaction_type, ['pokok', 'wajib', 'sukarela']) ? $amount : 0),
-                                    'total_withdrawals' => $savingAccount->total_withdrawals + ($record->transaction_type === 'penarikan' ? $amount : 0),
-                                ]);
-
-                                // Update saving obligation jika transaksi terkait dengan obligation
-                                if ($record->saving_obligation_id) {
-                                    $obligation = \App\Models\SavingObligation::find($record->saving_obligation_id);
-                                    if ($obligation) {
-                                        $obligation->updatePaidAmount();
-
-                                        // Update status dan paid_off_date jika sudah lunas
-                                        if ($obligation->remaining_amount <= 0) {
-                                            $obligation->update([
-                                                'status' => 'paid',
-                                                'paid_off_date' => now(),
-                                            ]);
-                                        }
-                                    }
-                                }
-                            });
-
-                            Notification::make()
-                                ->title('Transaksi Disetujui')
-                                ->body('Saldo rekening telah diperbarui')
-                                ->success()
-                                ->send();
+                                Notification::make()
+                                    ->title('Transaksi Disetujui')
+                                    ->body('Saldo rekening telah diperbarui')
+                                    ->success()
+                                    ->send();
+                            } catch (\Throwable $e) {
+                                Notification::make()
+                                    ->title('Gagal Approve')
+                                    ->body($e->getMessage())
+                                    ->danger()
+                                    ->send();
+                            }
                         }),
 
                     Action::make('reject')
@@ -300,7 +241,7 @@ class SavingTransactionsTable
                         ->label('Tolak')
                         ->icon('heroicon-o-x-circle')
                         ->color('danger')
-                        ->visible(fn($record) => $record && $record->confirmation_status === 'pending')
+                        ->visible(fn ($record) => $record && $record->confirmation_status === 'pending')
                         ->form([
                             Textarea::make('rejection_reason')
                                 ->label('Alasan Penolakan')
@@ -318,6 +259,7 @@ class SavingTransactionsTable
                                     ->body('Hanya transaksi dengan status Pending yang dapat ditolak.')
                                     ->warning()
                                     ->send();
+
                                 return;
                             }
 
@@ -329,29 +271,56 @@ class SavingTransactionsTable
 
                             Notification::make()
                                 ->title('Transaksi Ditolak')
-                                ->body('Alasan: ' . $data['rejection_reason'])
+                                ->body('Alasan: '.$data['rejection_reason'])
                                 ->danger()
                                 ->send();
                         }),
-                ])
+
+                    Action::make('cancel')
+                        ->slideOver()
+                        ->label('Batalkan')
+                        ->icon('heroicon-o-arrow-uturn-left')
+                        ->color('gray')
+                        ->visible(fn ($record) => $record && $record->confirmation_status === 'confirmed')
+                        ->form([
+                            Textarea::make('reason')
+                                ->label('Alasan Pembatalan')
+                                ->placeholder('Masukkan alasan pembatalan transaksi...')
+                                ->required()
+                                ->rows(3),
+                        ])
+                        ->modalHeading('Batalkan Transaksi')
+                        ->modalIcon('heroicon-o-arrow-uturn-left')
+                        ->requiresConfirmation()
+                        ->action(function ($record, array $data) {
+                            try {
+                                app(SavingTransactionSettlementService::class)->cancelLastConfirmed(
+                                    $record,
+                                    $data['reason'],
+                                    Auth::id(),
+                                );
+
+                                Notification::make()
+                                    ->title('Transaksi Dibatalkan')
+                                    ->body('Saldo rekening telah dikembalikan.')
+                                    ->success()
+                                    ->send();
+                            } catch (\Throwable $e) {
+                                Notification::make()
+                                    ->title('Gagal Membatalkan')
+                                    ->body($e->getMessage())
+                                    ->danger()
+                                    ->send();
+                            }
+                        }),
+                ]),
 
             ])
             ->headerActions([
-                ExportAction::make()
-                    ->label('Export Transaksi')
-                    ->exporter(SavingTransactionExporter::class)
-                    ->icon('heroicon-m-arrow-up-tray'),
-                ImportAction::make()
-                    ->label('Import Transaksi')
-                    ->importer(SavingTransactionImporter::class)
-                    ->icon('heroicon-m-arrow-down-tray'),
+                //
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    ExportBulkAction::make()
-                        ->label('Export Transaksi selected')
-                        ->exporter(SavingTransactionExporter::class)
-                        ->icon('heroicon-m-arrow-up-tray'),
                     BulkAction::make('bulk_approve')
                         ->label('Setujui Terpilih')
                         ->icon('heroicon-o-check-badge')
@@ -362,81 +331,22 @@ class SavingTransactionsTable
                         ->action(function ($records) {
                             $approvedCount = 0;
 
-                            /** @var \Illuminate\Support\Collection|\Illuminate\Database\Eloquent\Collection $records */
+                            /** @var Collection|\Illuminate\Database\Eloquent\Collection $records */
                             foreach ($records as $record) {
                                 if ($record->confirmation_status !== 'pending') {
                                     continue;
                                 }
 
-                                DB::transaction(function () use ($record, &$approvedCount) {
-                                    // Lock saving account untuk mencegah race condition
-                                    $savingAccount = SavingAccount::lockForUpdate()
-                                        ->find($record->saving_account_id);
-
-                                    if (! $savingAccount) {
-                                        return;
-                                    }
-
-                                    // Hitung balance_before berdasarkan transaksi terakhir yang sudah dikonfirmasi
-                                    $lastConfirmedTransaction = SavingTransaction::where('saving_account_id', $savingAccount->id)
-                                        ->where('confirmation_status', 'confirmed')
-                                        ->orderBy('updated_at', 'desc')
-                                        ->first();
-
-                                    $balanceBefore = $lastConfirmedTransaction
-                                        ? $lastConfirmedTransaction->balance_after
-                                        : $savingAccount->balance;
-
-                                    $amount = $record->amount;
-
-                                    // Hitung balance_after berdasarkan jenis transaksi
-                                    $balanceAfter = $balanceBefore;
-                                    if (in_array($record->transaction_type, ['pokok', 'wajib', 'sukarela'], true)) {
-                                        $balanceAfter = $balanceBefore + $amount;
-                                    } elseif ($record->transaction_type === 'penarikan') {
-                                        if ($balanceBefore < $amount) {
-                                            Notification::make()
-                                                ->title('Gagal Approve')
-                                                ->body("Saldo tidak mencukupi untuk penarikan pada transaksi {$record->reference_number}")
-                                                ->danger()
-                                                ->send();
-                                            return;
-                                        }
-                                        $balanceAfter = $balanceBefore - $amount;
-                                    }
-
-                                    // Update transaksi dengan balance yang benar
-                                    $record->update([
-                                        'balance_before' => $balanceBefore,
-                                        'confirmation_status' => 'confirmed',
-                                        'balance_after' => $balanceAfter,
-                                        'processed_by' => Auth::id(),
-                                    ]);
-
-                                    // Update saldo rekening
-                                    $savingAccount->update([
-                                        'balance' => $balanceAfter,
-                                        'total_deposits' => $savingAccount->total_deposits + (in_array($record->transaction_type, ['pokok', 'wajib', 'sukarela'], true) ? $amount : 0),
-                                        'total_withdrawals' => $savingAccount->total_withdrawals + ($record->transaction_type === 'penarikan' ? $amount : 0),
-                                    ]);
-
-                                    // Update saving obligation jika transaksi terkait dengan obligation
-                                    if ($record->saving_obligation_id) {
-                                        $obligation = \App\Models\SavingObligation::find($record->saving_obligation_id);
-                                        if ($obligation) {
-                                            $obligation->updatePaidAmount();
-
-                                            if ($obligation->remaining_amount <= 0) {
-                                                $obligation->update([
-                                                    'status' => 'paid',
-                                                    'paid_off_date' => now(),
-                                                ]);
-                                            }
-                                        }
-                                    }
-
+                                try {
+                                    app(SavingTransactionSettlementService::class)->settle($record, Auth::id());
                                     $approvedCount++;
-                                });
+                                } catch (\Throwable $e) {
+                                    Notification::make()
+                                        ->title('Gagal Approve')
+                                        ->body("Transaksi {$record->reference_number}: {$e->getMessage()}")
+                                        ->danger()
+                                        ->send();
+                                }
                             }
 
                             if ($approvedCount > 0) {
@@ -467,7 +377,7 @@ class SavingTransactionsTable
                         ->action(function ($records, array $data) {
                             $rejectedCount = 0;
 
-                            /** @var \Illuminate\Support\Collection|\Illuminate\Database\Eloquent\Collection $records */
+                            /** @var Collection|\Illuminate\Database\Eloquent\Collection $records */
                             foreach ($records as $record) {
                                 // Hanya proses transaksi pending
                                 if ($record->confirmation_status !== 'pending') {
@@ -487,7 +397,7 @@ class SavingTransactionsTable
                                 Notification::make()
                                     ->title("{$rejectedCount} transaksi berhasil ditolak")
                                     ->danger()
-                                    ->body('Alasan: ' . $data['rejection_reason'])
+                                    ->body('Alasan: '.$data['rejection_reason'])
                                     ->send();
                             } else {
                                 Notification::make()

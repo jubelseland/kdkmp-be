@@ -23,6 +23,7 @@ class Inventory extends Model
         'type',
         'source',
         'payment_method_type',
+        'purchased_at',
         'total',
         'notes',
         'created_by',
@@ -35,6 +36,7 @@ class Inventory extends Model
      */
     protected $casts = [
         'total' => 'decimal:2',
+        'purchased_at' => 'date',
     ];
 
     /**

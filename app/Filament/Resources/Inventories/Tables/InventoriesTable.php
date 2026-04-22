@@ -6,7 +6,6 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
-use Filament\Support\Colors\Color;
 use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -30,19 +29,19 @@ class InventoriesTable
                 TextColumn::make('type')
                     ->label('Tipe')
                     ->badge()
-                    ->formatStateUsing(fn(string $state): string => match ($state) {
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
                         'in' => 'Masuk',
                         'out' => 'Keluar',
                         'adjustment' => 'Penyesuaian',
                         default => $state,
                     })
-                    ->icon(fn(string $state): string => match ($state) {
+                    ->icon(fn (string $state): string => match ($state) {
                         'in' => 'heroicon-o-arrow-down-circle',
                         'out' => 'heroicon-o-arrow-up-circle',
                         'adjustment' => 'heroicon-o-adjustments-horizontal',
                         default => 'heroicon-o-question-mark-circle',
                     })
-                    ->color(fn(string $state): string => match ($state) {
+                    ->color(fn (string $state): string => match ($state) {
                         'in' => 'success',
                         'out' => 'danger',
                         'adjustment' => 'info',
@@ -61,7 +60,7 @@ class InventoriesTable
                 TextColumn::make('total')
                     ->label('Total')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->sortable(),
 
                 TextColumn::make('creator.name')
@@ -69,9 +68,9 @@ class InventoriesTable
                     ->searchable()
                     ->toggleable(isToggledHiddenByDefault: true),
 
-                TextColumn::make('created_at')
-                    ->label('Tanggal')
-                    ->dateTime('d M Y H:i')
+                TextColumn::make('purchased_at')
+                    ->label('Tanggal Pembelian')
+                    ->date('d M Y')
                     ->sortable()
                     ->toggleable(),
 

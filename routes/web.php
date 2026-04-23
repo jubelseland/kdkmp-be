@@ -1,10 +1,19 @@
 <?php
 
+use App\Enums\CooperativeType;
+use App\Http\Controllers\MediaController;
 use App\Http\Controllers\NewsController;
 use App\Models\Article;
+use App\Models\User;
+use Filament\Facades\Filament;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Features;
 use Livewire\Volt\Volt;
+
+Route::get('/media/{path}', [MediaController::class, 'show'])
+    ->where('path', '.+')
+    ->name('media.show');
 
 Route::get('/', function () {
     // Ambil artikel unggulan terbaru yang sudah dipublikasikan untuk ditampilkan di homepage
@@ -16,9 +25,8 @@ Route::get('/', function () {
         ->get()
         ->map(function (Article $article) {
             return [
-                'image' => $article->featured_image
-                    ? url('storage/' . $article->featured_image)
-                    : 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?ixlib=rb-4.0.3&auto=format&fit=crop&w=3603&q=80',
+                'image' => $article->featured_image_url
+                    ?? 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?ixlib=rb-4.0.3&auto=format&fit=crop&w=3603&q=80',
                 'date' => $article->published_at?->format('Y-m-d'),
                 'date_display' => $article->formatted_published_date,
                 'category' => $article->category,
@@ -37,10 +45,31 @@ Route::get('/', function () {
 })->name('home');
 
 Route::get('/news', [NewsController::class, 'index'])->name('news.index');
+
+// Cooperative portal onboarding (choose KDKMP vs general cooperative)
+Route::get('/onboarding', fn () => view('pages.onboarding'))
+    ->middleware('guest')
+    ->name('onboarding');
 Route::get('/news/{slug}', [NewsController::class, 'show'])->name('news.show');
 
+Route::view('/privacy-policy', 'pages.legal.privacy')->name('privacy.policy');
+Route::view('/terms-of-service', 'pages.legal.terms')->name('terms.of.service');
+
 Route::get('dashboard', function () {
-    return redirect()->intended('/admin');
+    /** @var User|null $user */
+    $user = Auth::user();
+
+    if (! $user) {
+        return redirect()->route('login');
+    }
+
+    if ($user->isSuperAdmin() || $user->hasRole('super_admin')) {
+        return redirect(Filament::getPanel('superadmin')->getUrl());
+    }
+
+    return $user->cooperative?->type === CooperativeType::Umum
+        ? redirect(Filament::getPanel('koperasi')->getUrl())
+        : redirect(Filament::getPanel('admin')->getUrl());
 })
     ->middleware(['auth', 'verified'])
     ->name('dashboard');
@@ -64,4 +93,4 @@ Route::middleware(['auth'])->group(function () {
         ->name('two-factor.show');
 });
 
-require __DIR__ . '/auth.php';
+require __DIR__.'/auth.php';

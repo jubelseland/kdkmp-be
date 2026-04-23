@@ -3,9 +3,9 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class LoanType extends Model
 {
@@ -19,6 +19,10 @@ class LoanType extends Model
         'max_amount',
         'interest_rate',
         'admin_fee',
+        'provision_fee_value',
+        'provision_fee_type',
+        'other_fee_value',
+        'other_fee_type',
         'penalty_rate',
         'required_documents',
         'description',
@@ -30,6 +34,8 @@ class LoanType extends Model
         'max_amount' => 'decimal:2',
         'interest_rate' => 'decimal:4',
         'admin_fee' => 'decimal:2',
+        'provision_fee_value' => 'decimal:2',
+        'other_fee_value' => 'decimal:2',
         'penalty_rate' => 'decimal:4',
         'required_documents' => 'array',
         'is_active' => 'boolean',
@@ -75,7 +81,7 @@ class LoanType extends Model
      */
     public function getMinAmountFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->min_amount, 0, ',', '.');
+        return 'Rp '.number_format($this->min_amount, 0, ',', '.');
     }
 
     /**
@@ -83,7 +89,7 @@ class LoanType extends Model
      */
     public function getMaxAmountFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->max_amount, 0, ',', '.');
+        return 'Rp '.number_format($this->max_amount, 0, ',', '.');
     }
 
     /**
@@ -91,7 +97,7 @@ class LoanType extends Model
      */
     public function getAdminFeeFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->admin_fee, 0, ',', '.');
+        return 'Rp '.number_format($this->admin_fee, 0, ',', '.');
     }
 
     /**

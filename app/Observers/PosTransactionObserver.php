@@ -3,8 +3,11 @@
 namespace App\Observers;
 
 use App\Models\PosTransaction;
+use App\Models\Product;
 use App\Services\AutoJournalService;
+use App\Services\ProductFifoStockService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class PosTransactionObserver
@@ -20,11 +23,11 @@ class PosTransactionObserver
         if (empty($transaction->transaction_number)) {
             $today = now();
             $datePart = $today->format('Ymd');
-            $prefix = 'TRX' . $datePart;
+            $prefix = 'TRX'.$datePart;
 
             // Get last transaction for today in this cooperative with lockForUpdate to prevent race conditions
             $lastTransaction = PosTransaction::where('cooperative_id', $transaction->cooperative_id)
-                ->where('transaction_number', 'LIKE', $prefix . '%')
+                ->where('transaction_number', 'LIKE', $prefix.'%')
                 ->orderBy('transaction_number', 'desc')
                 ->lockForUpdate()
                 ->first();
@@ -35,7 +38,7 @@ class PosTransactionObserver
                 $sequence = 1;
             }
 
-            $transaction->transaction_number = $prefix . str_pad((string)$sequence, 4, '0', STR_PAD_LEFT);
+            $transaction->transaction_number = $prefix.str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
         }
 
         // Set transaction date to today if not provided
@@ -81,6 +84,22 @@ class PosTransactionObserver
                     Log::error("PosTransactionObserver: Failed to create auto journal for POS transaction #{$transaction->id}");
                 }
             } elseif (in_array($newStatus, ['cancelled', 'refunded']) && $oldStatus === 'completed') {
+                $fifo = app(ProductFifoStockService::class);
+                DB::transaction(function () use ($transaction, $fifo) {
+                    foreach ($transaction->details as $item) {
+                        $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
+                        if (! $product) {
+                            continue;
+                        }
+                        $product->increment('stock_quantity', $item->quantity);
+                        $fifo->restoreAfterSale(
+                            $product,
+                            (int) $item->quantity,
+                            (float) ($item->cost_price ?? $product->purchase_price ?? 0)
+                        );
+                    }
+                });
+
                 // Transaction was cancelled or refunded - create reversal journal
                 $reversalJournal = AutoJournalService::reverseFromPosTransaction($transaction);
                 if ($reversalJournal) {
@@ -97,12 +116,21 @@ class PosTransactionObserver
      */
     public function deleted(PosTransaction $transaction): void
     {
-        // Restore stock
-        foreach ($transaction->details as $item) {
-            if ($item->product) {
-                $item->product->increment('stock_quantity', $item->quantity);
+        $fifo = app(ProductFifoStockService::class);
+        DB::transaction(function () use ($transaction, $fifo) {
+            foreach ($transaction->details as $item) {
+                $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
+                if (! $product) {
+                    continue;
+                }
+                $product->increment('stock_quantity', $item->quantity);
+                $fifo->restoreAfterSale(
+                    $product,
+                    (int) $item->quantity,
+                    (float) ($item->cost_price ?? $product->purchase_price ?? 0)
+                );
             }
-        }
+        });
 
         // Create reversal journal entry if transaction was completed
         if ($transaction->status === 'completed') {
@@ -118,11 +146,17 @@ class PosTransactionObserver
      */
     public function restored(PosTransaction $transaction): void
     {
-        foreach ($transaction->details as $item) {
-            if ($item->product) {
-                $item->product->decrement('stock_quantity', $item->quantity);
+        $fifo = app(ProductFifoStockService::class);
+        DB::transaction(function () use ($transaction, $fifo) {
+            foreach ($transaction->details as $item) {
+                $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
+                if (! $product) {
+                    continue;
+                }
+                $fifo->consumeFifoLayers($product, (int) $item->quantity);
+                $product->decrement('stock_quantity', $item->quantity);
             }
-        }
+        });
     }
 
     /**
@@ -130,12 +164,22 @@ class PosTransactionObserver
      */
     public function forceDeleted(PosTransaction $transaction): void
     {
-        if (!$transaction->trashed()) {
-            foreach ($transaction->details as $item) {
-                if ($item->product) {
-                    $item->product->increment('stock_quantity', $item->quantity);
+        if (! $transaction->trashed()) {
+            $fifo = app(ProductFifoStockService::class);
+            DB::transaction(function () use ($transaction, $fifo) {
+                foreach ($transaction->details as $item) {
+                    $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
+                    if (! $product) {
+                        continue;
+                    }
+                    $product->increment('stock_quantity', $item->quantity);
+                    $fifo->restoreAfterSale(
+                        $product,
+                        (int) $item->quantity,
+                        (float) ($item->cost_price ?? $product->purchase_price ?? 0)
+                    );
                 }
-            }
+            });
         }
     }
 }

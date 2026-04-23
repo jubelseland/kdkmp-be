@@ -2,10 +2,12 @@
 
 namespace App\Filament\Resources\Cooperatives\Schemas;
 
-use Filament\Infolists\Components\TextEntry;
+use App\Enums\CooperativeType;
+use App\Support\MediaUrl;
 use Filament\Infolists\Components\ImageEntry;
-use Filament\Schemas\Components\Section;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 
 class CooperativeInfolist
@@ -18,6 +20,11 @@ class CooperativeInfolist
                     ->description('Data utama koperasi')
                     ->icon('heroicon-o-building-office-2')
                     ->schema([
+                        ImageEntry::make('logo_url')
+                            ->defaultImageUrl(fn ($record) => match ($record->type ?? null) {
+                                CooperativeType::Umum => url('/assets/logos/logo-koperasi.png'),
+                                default => url('/assets/logos/logo-kdkmp.png'),
+                            }),
                         TextEntry::make('name')
                             ->label('Nama Koperasi')
                             ->size('lg')
@@ -39,21 +46,10 @@ class CooperativeInfolist
                             ->label('Alamat Lengkap')
                             ->columnSpanFull()
                             ->markdown()
+                            ->placeholder('Belum diisi')
                             ->prose(),
                     ])
-                    ->collapsible(),
-
-                Section::make('Logo Koperasi')
-                    ->description('Logo resmi koperasi')
-                    ->icon('heroicon-o-photo')
-                    ->schema([
-                        ImageEntry::make('logo')
-                            ->hiddenLabel()
-                            ->imageHeight(222)
-                            ->imageWidth(222)
-                            ->disk('public')
-                            ->defaultImageUrl('/images/placeholder-cooperative.png'),
-                    ])
+                    ->columnSpanFull()
                     ->collapsible(),
 
                 Section::make('Lokasi')
@@ -92,29 +88,32 @@ class CooperativeInfolist
                                     ->label('Nomor Telepon')
                                     ->icon('heroicon-o-phone')
                                     ->copyable()
-                                    ->copyMessage('Nomor telepon disalin!'),
+                                    ->copyMessage('Nomor telepon disalin!')
+                                    ->placeholder('Belum diisi'),
                                 TextEntry::make('email')
                                     ->label('Email')
                                     ->icon('heroicon-o-envelope')
                                     ->copyable()
                                     ->copyMessage('Email disalin!')
-                                    ->url(fn($record) => "mailto:{$record->email}"),
+                                    ->url(fn ($record) => "mailto:{$record->email}")
+                                    ->placeholder('Belum diisi'),
                             ]),
                         Grid::make(2)
                             ->schema([
                                 TextEntry::make('established_date')
                                     ->label('Tanggal Berdiri')
                                     ->date('d F Y')
-                                    ->icon('heroicon-o-calendar-days'),
+                                    ->icon('heroicon-o-calendar-days')
+                                    ->placeholder('Belum diisi'),
                                 TextEntry::make('status')
                                     ->label('Status')
                                     ->badge()
-                                    ->color(fn(string $state): string => match ($state) {
+                                    ->color(fn (string $state): string => match ($state) {
                                         'active' => 'success',
                                         'inactive' => 'gray',
                                         'suspended' => 'danger',
                                     })
-                                    ->formatStateUsing(fn(string $state): string => match ($state) {
+                                    ->formatStateUsing(fn (string $state): string => match ($state) {
                                         'active' => 'Aktif',
                                         'inactive' => 'Tidak Aktif',
                                         'suspended' => 'Ditangguhkan',
@@ -131,24 +130,25 @@ class CooperativeInfolist
                             ->schema([
                                 TextEntry::make('ad_file')
                                     ->label('File AD (Anggaran Dasar)')
-                                    ->formatStateUsing(fn($state) => $state ? 'File tersedia' : 'Belum ada file')
+                                    ->formatStateUsing(fn ($state) => $state ? 'File tersedia' : 'Belum ada file')
                                     ->badge()
-                                    ->color(fn($state) => $state ? 'success' : 'gray')
-                                    ->icon(fn($state) => $state ? 'heroicon-o-document-check' : 'heroicon-o-document-minus')
-                                    ->url(fn($record) => $record->ad_file ? asset('storage/' . $record->ad_file) : null)
+                                    ->color(fn ($state) => $state ? 'success' : 'gray')
+                                    ->icon(fn ($state) => $state ? 'heroicon-o-document-check' : 'heroicon-o-document-minus')
+                                    ->url(fn ($record) => MediaUrl::fromKey($record->ad_file))
                                     ->openUrlInNewTab()
-                                    ->helperText(fn($record) => $record->ad_file ? 'Klik untuk membuka file AD' : null),
+                                    ->helperText(fn ($record) => $record->ad_file ? 'Klik untuk membuka file AD' : null),
                                 TextEntry::make('art_file')
                                     ->label('File ART (Anggaran Rumah Tangga)')
-                                    ->formatStateUsing(fn($state) => $state ? 'File tersedia' : 'Belum ada file')
+                                    ->formatStateUsing(fn ($state) => $state ? 'File tersedia' : 'Belum ada file')
                                     ->badge()
-                                    ->color(fn($state) => $state ? 'success' : 'gray')
-                                    ->icon(fn($state) => $state ? 'heroicon-o-document-check' : 'heroicon-o-document-minus')
-                                    ->url(fn($record) => $record->art_file ? asset('storage/' . $record->art_file) : null)
+                                    ->color(fn ($state) => $state ? 'success' : 'gray')
+                                    ->icon(fn ($state) => $state ? 'heroicon-o-document-check' : 'heroicon-o-document-minus')
+                                    ->url(fn ($record) => MediaUrl::fromKey($record->art_file))
                                     ->openUrlInNewTab()
-                                    ->helperText(fn($record) => $record->art_file ? 'Klik untuk membuka file ART' : null),
+                                    ->helperText(fn ($record) => $record->art_file ? 'Klik untuk membuka file ART' : null),
                             ]),
                     ])
+                    ->columnSpanFull()
                     ->collapsible(),
             ]);
     }

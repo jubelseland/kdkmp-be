@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\SavingTransactions\Schemas;
 
 use App\Models\PaymentMethod;
+use App\Support\UploadHelper;
 use App\Models\SavingAccount;
 use App\Models\SavingType;
 use Filament\Schemas\Components\Wizard\Step;
@@ -14,7 +15,6 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\ToggleButtons;
-use Filament\Support\RawJs;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Auth;
 
@@ -143,8 +143,7 @@ class SavingTransactionForm
                                 ->prefix('Rp')
                                 ->required()
                                 ->placeholder('10,000')
-                                ->mask(RawJs::make('$money($input)'))
-                                ->stripCharacters(',')
+                                ->inputMode('decimal')
                                 ->minValue(10000),
                         ]),
 
@@ -166,7 +165,9 @@ class SavingTransactionForm
                                 ->image()
                                 ->maxSize(2048)
                                 ->directory('transfer-proofs')
-                                ->disk('public')
+                                ->disk('s3-proxy')
+                                ->visibility('public')
+                                ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute()),
                         ]),
                 ])
             ])->columns(1);

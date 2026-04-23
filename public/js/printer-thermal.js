@@ -43,7 +43,6 @@ async function getPrinter() {
     }
 }
 
-// Fungsi ini di lempar dari livewire untuk ngeprint dan mengerimkan data
 document.addEventListener("livewire:init", () => {
     Livewire.on("doPrintReceipt", async (...payload) => {
         const data = payload && payload.length === 1 ? payload[0] : payload;
@@ -102,15 +101,32 @@ async function printThermalReceipt(data) {
         receipt += formatRow("Nama Barang", "Qty", "Harga") + "\n";
         receipt += "--------------------------------\n";
 
-        data.items.forEach((item) => {
+        (data.items || []).forEach((item) => {
             const name =
                 item.product_name || (item.product && item.product.name) || "";
             const qty = item.quantity || 0;
-            const unitPrice = item.unit_price || 0;
-            receipt += formatRow(name, qty, formatRibuan(unitPrice)) + "\n";
+            const gross = Number(item.unit_price || 0);
+            const disc = Number(item.discount_per_item || 0);
+            const netUnit = Math.max(0, gross - disc);
+            receipt += formatRow(name, qty, formatRibuan(netUnit)) + "\n";
         });
 
         receipt += "--------------------------------\n";
+        const subtotalVal =
+            data.order && data.order.subtotal != null
+                ? data.order.subtotal
+                : data.order && data.order.total_amount
+                  ? data.order.total_amount
+                  : 0;
+        receipt += formatRow("Subtotal", "", formatRibuan(subtotalVal)) + "\n";
+        const discVal =
+            data.order && data.order.discount_amount
+                ? Number(data.order.discount_amount)
+                : 0;
+        if (discVal > 0) {
+            receipt +=
+                formatRow("Diskon", "", "-" + formatRibuan(discVal)) + "\n";
+        }
         receipt +=
             formatRow(
                 "Total",
@@ -118,8 +134,8 @@ async function printThermalReceipt(data) {
                 formatRibuan(
                     data.order && data.order.total_amount
                         ? data.order.total_amount
-                        : 0
-                )
+                        : 0,
+                ),
             ) + "\n";
         receipt +=
             formatRow(
@@ -128,8 +144,8 @@ async function printThermalReceipt(data) {
                 formatRibuan(
                     data.order && data.order.cash_received
                         ? data.order.cash_received
-                        : 0
-                )
+                        : 0,
+                ),
             ) + "\n";
         receipt +=
             formatRow(
@@ -138,8 +154,8 @@ async function printThermalReceipt(data) {
                 formatRibuan(
                     data.order && data.order.change_amount
                         ? data.order.change_amount
-                        : 0
-                )
+                        : 0,
+                ),
             ) + "\n";
         receipt += "================================\n";
         receipt += "\x1B\x61\x01"; // Perataan Tengah
@@ -155,6 +171,8 @@ async function printThermalReceipt(data) {
         console.error("Failed to print thermal", e);
     }
 }
+
+window.printPosThermalReceipt = printThermalReceipt;
 
 //  Fungsi untuk Mengirim Data dalam Potongan Kecil agar tidak ada batasan print
 async function sendChunks(characteristic, data) {
@@ -211,7 +229,7 @@ async function getPrinterCharacteristic(server) {
         try {
             const service = await server.getPrimaryService(p.service);
             const characteristic = await service.getCharacteristic(
-                p.characteristic
+                p.characteristic,
             );
             return characteristic;
         } catch (e) {}

@@ -2,40 +2,38 @@
 
 namespace App\Filament\Resources\SavingAccounts\RelationManagers;
 
-use App\Filament\Exports\SavingTransactionExporter;
-use App\Filament\Imports\SavingTransactionImporter;
+use App\Filament\Resources\SavingTransactions\Schemas\SavingTransactionForm;
+use App\Models\SavingAccount;
+use App\Models\User;
+use App\Support\UploadHelper;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
-use Filament\Actions\Action;
-use Filament\Actions\ActionGroup;
-use Filament\Actions\ExportAction;
-use Filament\Actions\ExportBulkAction;
-use Filament\Actions\ImportAction;
-use Filament\Notifications\Notification;
-use Illuminate\Support\Facades\Auth;
-use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
-use Filament\Resources\RelationManagers\RelationManager;
-use Filament\Schemas\Schema;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\TrashedFilter;
-use Filament\Tables\Filters\SelectFilter;
-use Filament\Tables\Filters\Filter;
-use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
-use Filament\Forms\Components\ToggleButtons;
 use Filament\Forms\Components\FileUpload;
-use Filament\Support\RawJs;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\ToggleButtons;
+use Filament\Notifications\Notification;
+use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Wizard;
 use Filament\Schemas\Components\Wizard\Step;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TrashedFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Facades\Auth;
 
 class SavingTransactionsRelationManager extends RelationManager
 {
@@ -44,6 +42,7 @@ class SavingTransactionsRelationManager extends RelationManager
     public static function getTitle(Model $ownerRecord, string $pageClass): string
     {
         $savingType = $ownerRecord->savingType->name ?? 'Simpanan';
+
         return "Transaksi {$savingType}";
     }
 
@@ -63,7 +62,7 @@ class SavingTransactionsRelationManager extends RelationManager
                                 ->disabled()
                                 ->dehydrated()
                                 ->default(function () {
-                                    return \App\Filament\Resources\SavingTransactions\Schemas\SavingTransactionForm::generateReferenceNumber();
+                                    return SavingTransactionForm::generateReferenceNumber();
                                 }),
                             ToggleButtons::make('transaction_type')
                                 ->label('Jenis Transaksi')
@@ -106,8 +105,7 @@ class SavingTransactionsRelationManager extends RelationManager
                                 ->prefix('Rp')
                                 ->required()
                                 ->placeholder('10,000')
-                                ->mask(RawJs::make('$money($input)'))
-                                ->stripCharacters(',')
+                                ->inputMode('decimal')
                                 ->minValue(1000),
                         ]),
 
@@ -127,8 +125,10 @@ class SavingTransactionsRelationManager extends RelationManager
                                 ->label('Bukti Transfer')
                                 ->image()
                                 ->directory('transfer-proofs')
-                                ->maxSize(2048)
-                                ->visibility('private'),
+                                ->disk('s3-proxy')
+                                ->visibility('public')
+                                ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
+                                ->maxSize(2048),
                             Textarea::make('description')
                                 ->label('Keterangan')
                                 ->placeholder('Catatan transaksi (opsional)')
@@ -142,17 +142,17 @@ class SavingTransactionsRelationManager extends RelationManager
     protected function mutateFormDataBeforeCreate(array $data): array
     {
         // balance_before dari saldo rekening (parent record)
-        /** @var \App\Models\SavingAccount $account */
+        /** @var SavingAccount $account */
         $account = $this->getOwnerRecord();
         $data['balance_before'] = (float) ($account->balance ?? 0);
         $data['balance_after'] = $data['balance_before'];
         $data['confirmation_status'] = 'pending';
         $data['processed_by'] = null;
-        $data['cooperative_id'] = \Illuminate\Support\Facades\Auth::id() ? (\App\Models\User::find(\Illuminate\Support\Facades\Auth::id())->cooperative_id ?? null) : null;
+        $data['cooperative_id'] = Auth::id() ? (User::find(Auth::id())->cooperative_id ?? null) : null;
 
         // reference_number jika belum ada
         if (empty($data['reference_number'])) {
-            $data['reference_number'] = \App\Filament\Resources\SavingTransactions\Schemas\SavingTransactionForm::generateReferenceNumber();
+            $data['reference_number'] = SavingTransactionForm::generateReferenceNumber();
         }
 
         return $data;
@@ -176,21 +176,21 @@ class SavingTransactionsRelationManager extends RelationManager
                     ->label('Jenis Transaksi')
                     ->badge()
                     ->searchable()
-                    ->color(fn(string $state): string => match ($state) {
+                    ->color(fn (string $state): string => match ($state) {
                         'pokok' => 'primary',
                         'wajib' => 'info',
                         'sukarela' => 'success',
                         'penarikan' => 'danger',
                         default => 'gray',
                     })
-                    ->formatStateUsing(fn(string $state): string => match ($state) {
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
                         'pokok' => 'Simpanan Pokok',
                         'wajib' => 'Simpanan Wajib',
                         'sukarela' => 'Simpanan Sukarela',
                         'penarikan' => 'Penarikan',
                         default => $state,
                     })
-                    ->icon(fn(string $state): ?string => match ($state) {
+                    ->icon(fn (string $state): ?string => match ($state) {
                         'pokok' => 'heroicon-o-banknotes',
                         'wajib' => 'heroicon-o-check-circle',
                         'sukarela' => 'heroicon-o-plus-circle',
@@ -201,15 +201,15 @@ class SavingTransactionsRelationManager extends RelationManager
                 TextColumn::make('amount')
                     ->label('Jumlah')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
                 TextColumn::make('balance_before')
                     ->label('Saldo Sebelum')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
                 TextColumn::make('balance_after')
                     ->label('Saldo Sesudah')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
                 TextColumn::make('paymentMethod.name')
                     ->label('Metode Pembayaran')
                     ->searchable()
@@ -217,19 +217,19 @@ class SavingTransactionsRelationManager extends RelationManager
                 TextColumn::make('confirmation_status')
                     ->label('Status')
                     ->badge()
-                    ->icon(fn(string $state): ?string => match ($state) {
+                    ->icon(fn (string $state): ?string => match ($state) {
                         'pending' => 'heroicon-o-clock',
                         'confirmed' => 'heroicon-o-check-circle',
                         'rejected' => 'heroicon-o-x-circle',
                         default => null,
                     })
-                    ->color(fn(string $state): string => match ($state) {
+                    ->color(fn (string $state): string => match ($state) {
                         'pending' => 'warning',
                         'confirmed' => 'success',
                         'rejected' => 'danger',
                         default => 'gray',
                     })
-                    ->formatStateUsing(fn(string $state): string => match ($state) {
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
                         'pending' => 'Pending',
                         'confirmed' => 'Dikonfirmasi',
                         'rejected' => 'Ditolak',
@@ -262,8 +262,8 @@ class SavingTransactionsRelationManager extends RelationManager
                     ])
                     ->query(function (Builder $query, array $data): Builder {
                         return $query
-                            ->when($data['from'] ?? null, fn(Builder $q, $date) => $q->whereDate('transaction_date', '>=', $date))
-                            ->when($data['until'] ?? null, fn(Builder $q, $date) => $q->whereDate('transaction_date', '<=', $date));
+                            ->when($data['from'] ?? null, fn (Builder $q, $date) => $q->whereDate('transaction_date', '>=', $date))
+                            ->when($data['until'] ?? null, fn (Builder $q, $date) => $q->whereDate('transaction_date', '<=', $date));
                     }),
                 TrashedFilter::make(),
             ])
@@ -274,7 +274,7 @@ class SavingTransactionsRelationManager extends RelationManager
                         ->label('Approve')
                         ->icon('heroicon-m-check-circle')
                         ->color('success')
-                        ->visible(fn($record) => $record && $record->confirmation_status === 'pending')
+                        ->visible(fn ($record) => $record && $record->confirmation_status === 'pending')
                         ->requiresConfirmation()
                         ->modalHeading('Approve Transaksi')
                         ->modalDescription('Apakah Anda yakin ingin menyetujui transaksi ini?')
@@ -295,6 +295,7 @@ class SavingTransactionsRelationManager extends RelationManager
                                         ->body('Saldo tidak mencukupi untuk penarikan')
                                         ->danger()
                                         ->send();
+
                                     return;
                                 }
                                 $balanceAfter = $balanceBefore - $amount;
@@ -326,7 +327,7 @@ class SavingTransactionsRelationManager extends RelationManager
                         ->label('Reject')
                         ->icon('heroicon-m-x-circle')
                         ->color('danger')
-                        ->visible(fn($record) => $record && $record->confirmation_status === 'pending')
+                        ->visible(fn ($record) => $record && $record->confirmation_status === 'pending')
                         ->form([
                             Textarea::make('rejection_reason')
                                 ->label('Alasan Penolakan')
@@ -362,38 +363,30 @@ class SavingTransactionsRelationManager extends RelationManager
 
                             Notification::make()
                                 ->title('Transaksi Ditolak')
-                                ->body('Alasan: ' . $data['rejection_reason'])
+                                ->body('Alasan: '.$data['rejection_reason'])
                                 ->danger()
                                 ->send();
                         }),
-                ])
+                ]),
             ])
             ->headerActions([
-                ExportAction::make()
-                    ->label('Export Transaksi')
-                    ->exporter(SavingTransactionExporter::class)
-                    ->icon('heroicon-m-arrow-up-tray'),
-                ImportAction::make()
-                    ->label('Import Transaksi')
-                    ->importer(SavingTransactionImporter::class)
-                    ->icon('heroicon-m-arrow-down-tray'),
                 CreateAction::make()
                     ->label('Transaksi Baru')
                     ->icon('heroicon-m-plus-circle')
                     ->modalHeading('Transaksi Baru')
                     ->mutateFormDataUsing(function (array $data): array {
                         // balance_before dari saldo rekening (parent record)
-                        /** @var \App\Models\SavingAccount $account */
+                        /** @var SavingAccount $account */
                         $account = $this->getOwnerRecord();
                         $data['balance_before'] = (float) ($account->balance ?? 0);
                         $data['balance_after'] = $data['balance_before'];
                         $data['confirmation_status'] = 'pending';
                         $data['processed_by'] = null;
-                        $data['cooperative_id'] = \Illuminate\Support\Facades\Auth::id() ? (\App\Models\User::find(\Illuminate\Support\Facades\Auth::id())->cooperative_id ?? null) : null;
+                        $data['cooperative_id'] = Auth::id() ? (User::find(Auth::id())->cooperative_id ?? null) : null;
 
                         // reference_number jika belum ada
                         if (empty($data['reference_number'])) {
-                            $data['reference_number'] = \App\Filament\Resources\SavingTransactions\Schemas\SavingTransactionForm::generateReferenceNumber();
+                            $data['reference_number'] = SavingTransactionForm::generateReferenceNumber();
                         }
 
                         return $data;
@@ -401,16 +394,12 @@ class SavingTransactionsRelationManager extends RelationManager
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    ExportBulkAction::make()
-                        ->label('Export Transaksi selected')
-                        ->exporter(SavingTransactionExporter::class)
-                        ->icon('heroicon-m-arrow-up-tray'),
                     DeleteBulkAction::make(),
                     ForceDeleteBulkAction::make(),
                     RestoreBulkAction::make(),
                 ]),
             ])
-            ->modifyQueryUsing(fn(Builder $query) => $query
+            ->modifyQueryUsing(fn (Builder $query) => $query
                 ->withoutGlobalScopes([
                     SoftDeletingScope::class,
                 ]));

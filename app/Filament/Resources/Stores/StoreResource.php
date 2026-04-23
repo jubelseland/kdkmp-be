@@ -31,19 +31,9 @@ class StoreResource extends Resource
 
     protected static ?string $navigationLabel = 'Data Toko';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Marketplace';
+    protected static string | UnitEnum | null $navigationGroup = 'Master Data';
 
-    protected static ?int $navigationSort = 1;
-
-    public static function getNavigationBadge(): ?string
-    {
-        return static::getModel()::count();
-    }
-
-    public static function getNavigationBadgeTooltip(): ?string
-    {
-        return 'Jumlah total toko';
-    }
+    protected static ?int $navigationSort = 4;
 
     public static function form(Schema $schema): Schema
     {

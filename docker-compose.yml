@@ -1,0 +1,56 @@
+version: "3.8"
+
+services:
+  app:
+    image: 10.25.255.133:5000/kdkmp-cms:${IMAGE_TAG}
+    ports:
+      - target: 8080 # Container port
+        published: 8110 # Host port exposed on the nodes
+        protocol: tcp
+        mode: ingress
+    stop_grace_period: 20s
+    deploy:
+      # Keep at least two tasks so one can serve while the other updates.
+      # Jika tidak pakai sticky Traefik + volume bersama untuk livewire-tmp, set APP_REPLICAS=1
+      # untuk menghindari error file temp Livewire hilang antar-replica.
+      replicas: ${APP_REPLICAS:-2}
+      endpoint_mode: vip
+      restart_policy:
+        condition: any
+        delay: 5s
+        max_attempts: 3
+      update_config:
+        parallelism: 1
+        delay: 10s
+        order: start-first
+        monitor: 20s
+        failure_action: rollback
+      rollback_config:
+        parallelism: 1
+        delay: 5s
+        order: stop-first
+      labels:
+        # Enable Service discovery for Traefik
+        - "traefik.enable=true"
+        # Define the service and port
+        - "traefik.http.services.kdkmp-cms.loadbalancer.server.port=80"
+        # Affinity: unggahan sementara Livewire ada di disk lokal per task; tanpa ini
+        # load balancer bisa mengarahkan request berikutnya ke task lain → file hilang.
+        - "traefik.http.services.kdkmp-cms.loadbalancer.sticky.cookie=true"
+        - "traefik.http.services.kdkmp-cms.loadbalancer.sticky.cookie.name=kdkmp_cms_affinity"
+        - "traefik.http.services.kdkmp-cms.loadbalancer.sticky.cookie.secure=true"
+        - "traefik.http.services.kdkmp-cms.loadbalancer.sticky.cookie.httpOnly=true"
+        # Define the router rule
+        - "traefik.http.routers.kdkmp-cms.rule=Host(`swarm.localhost`) && PathPrefix(`/kdkmp-cms`)"
+        # Link router to service
+        - "traefik.http.routers.kdkmp-cms.service=kdkmp-cms"
+        # Expose kdkmp on the HTTPS entrypoint
+        - "traefik.http.routers.kdkmp-cms.entrypoints=websecure"
+        # Note: No path manipulation middleware - Next.js handles the basePath internally
+    networks:
+      - traefik_proxy_network
+
+networks:
+  traefik_proxy_network:
+    name: "traefik_proxy_network"
+    external: true

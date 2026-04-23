@@ -2,12 +2,13 @@
 
 namespace App\Models;
 
+use App\Helpers\NumberGeneratorMultiTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Str;
+use RuntimeException;
 
 class Order extends Model
 {
@@ -70,6 +71,26 @@ class Order extends Model
                 $order->order_date = now();
             }
         });
+
+        static::updating(function (Order $order) {
+            if (! $order->isDirty('status')) {
+                return;
+            }
+
+            $oldStatus = (string) $order->getOriginal('status');
+            $newStatus = (string) $order->status;
+
+            // Kunci status terminal agar tidak bisa "dibuka" lagi.
+            // - cancelled: tidak boleh berubah ke status lain
+            // - completed: hanya boleh tetap completed atau dibatalkan (cancelled) untuk kasus koreksi admin
+            if ($oldStatus === 'cancelled' && $newStatus !== 'cancelled') {
+                throw new RuntimeException('Status pesanan sudah dibatalkan dan tidak bisa diubah lagi.');
+            }
+
+            if ($oldStatus === 'completed' && ! in_array($newStatus, ['completed', 'cancelled'], true)) {
+                throw new RuntimeException('Status pesanan sudah selesai dan tidak bisa diubah lagi.');
+            }
+        });
     }
 
     /**
@@ -78,7 +99,7 @@ class Order extends Model
      */
     public static function generateOrderNumber(int $cooperativeId): string
     {
-        return \App\Helpers\NumberGeneratorMultiTenant::generateOrderNumber($cooperativeId);
+        return NumberGeneratorMultiTenant::generateOrderNumber($cooperativeId);
     }
 
     /**
@@ -173,7 +194,7 @@ class Order extends Model
      */
     public function getTotalAmountFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->total_amount, 0, ',', '.');
+        return 'Rp '.number_format($this->total_amount, 0, ',', '.');
     }
 
     /**
@@ -181,7 +202,7 @@ class Order extends Model
      */
     public function getSubtotalFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->subtotal, 0, ',', '.');
+        return 'Rp '.number_format($this->subtotal, 0, ',', '.');
     }
 
     /**
@@ -189,7 +210,7 @@ class Order extends Model
      */
     public function getDeliveryFeeFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->delivery_fee, 0, ',', '.');
+        return 'Rp '.number_format($this->delivery_fee, 0, ',', '.');
     }
 
     /**
@@ -226,7 +247,7 @@ class Order extends Model
             return 0;
         }
 
-        $deliverySetting = \App\Models\DeliverySetting::where('cooperative_id', $this->cooperative_id)
+        $deliverySetting = DeliverySetting::where('cooperative_id', $this->cooperative_id)
             ->where('is_active', true)
             ->first();
 

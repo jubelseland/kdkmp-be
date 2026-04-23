@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Couriers\Schemas;
 
 use App\Models\User;
+use App\Support\UploadHelper;
 use Filament\Forms\Components\FileUpload;
 use Filament\Schemas\Components\Section;
 use Filament\Forms\Components\Select;
@@ -113,7 +114,9 @@ class CourierForm
                             ->image()
                             ->directory('couriers/photos')
                             ->imageEditor()
-                            ->disk('public')
+                            ->disk('s3-proxy')
+                            ->visibility('public')
+                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                             ->maxSize(2048)
                             ->required()
                             ->imagePreviewHeight('150')
@@ -121,7 +124,9 @@ class CourierForm
                         FileUpload::make('ktp')
                             ->label('Foto KTP')
                             ->directory('couriers/ktp')
-                            ->disk('public')
+                            ->disk('s3-proxy')
+                            ->visibility('public')
+                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                             ->maxSize(4096)
                             ->required()
                             ->helperText('Simpan berkas KTP sebagai bukti identitas.'),

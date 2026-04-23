@@ -2,8 +2,11 @@
 
 namespace App\Observers;
 
+use App\Models\Inventory;
 use App\Models\InventoryItem;
+use App\Models\JournalEntry;
 use App\Services\AutoJournalService;
+use App\Services\ProductFifoStockService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -14,7 +17,7 @@ class InventoryItemObserver
      */
     public function created(InventoryItem $inventoryItem): void
     {
-        $this->applyStockChange($inventoryItem, $this->resolveDeltaForType($inventoryItem));
+        $this->applyStockChange($inventoryItem, $this->resolveDeltaForType($inventoryItem), false);
 
         // Trigger journal creation after item is created
         $this->triggerJournalCreation($inventoryItem);
@@ -28,7 +31,7 @@ class InventoryItemObserver
         $delta = $this->resolveDeltaForUpdate($inventoryItem);
 
         if ($delta !== 0) {
-            $this->applyStockChange($inventoryItem, $delta);
+            $this->applyStockChange($inventoryItem, $delta, false);
         }
     }
 
@@ -39,9 +42,20 @@ class InventoryItemObserver
     {
         $delta = $this->resolveDeltaForDeletion($inventoryItem);
 
-        if ($delta !== 0) {
-            $this->applyStockChange($inventoryItem, $delta);
+        if ($delta === 0) {
+            return;
         }
+
+        $skipInboundShrinkFifo = false;
+        if ($inventoryItem->inventory?->type === 'in') {
+            app(ProductFifoStockService::class)->deleteLayersForInventoryItem(
+                (int) $inventoryItem->id,
+                $inventoryItem->product_id ? (int) $inventoryItem->product_id : null
+            );
+            $skipInboundShrinkFifo = true;
+        }
+
+        $this->applyStockChange($inventoryItem, $delta, $skipInboundShrinkFifo);
     }
 
     /**
@@ -57,7 +71,7 @@ class InventoryItemObserver
      */
     public function forceDeleted(InventoryItem $inventoryItem): void
     {
-        //
+        $this->deleted($inventoryItem);
     }
 
     /**
@@ -114,31 +128,65 @@ class InventoryItemObserver
     /**
      * Apply stock delta to related product safely.
      */
-    protected function applyStockChange(InventoryItem $inventoryItem, int $delta): void
+    protected function applyStockChange(InventoryItem $inventoryItem, int $delta, bool $skipInboundShrinkFifo = false): void
     {
-        if ($delta === 0 || !$inventoryItem->product) {
+        if ($delta === 0 || ! $inventoryItem->product) {
             return;
         }
 
         $product = $inventoryItem->product;
         $inventory = $inventoryItem->inventory;
 
-        DB::transaction(function () use ($product, $delta, $inventory, $inventoryItem) {
+        DB::transaction(function () use ($product, $delta, $inventory, $inventoryItem, $skipInboundShrinkFifo) {
             $product->refresh();
             $currentStock = (int) ($product->stock_quantity ?? 0);
             $newStock = max(0, $currentStock + $delta);
+
+            $fifo = app(ProductFifoStockService::class);
+
+            if ($inventory && $inventory->type === 'adjustment') {
+                // Adjustment di sini bermakna "set stok akhir" (delta = target - stok sekarang).
+                // Untuk menjaga konsistensi FIFO:
+                // - delta < 0: stok turun → konsumsi lapisan FIFO (shrink/write-off)
+                // - delta > 0: stok naik → tambah lapisan baru dengan unit cost (found stock/correction)
+                if ($delta < 0) {
+                    $alloc = $fifo->consumeFifoLayers($product, abs($delta));
+                    $inventoryItem->forceFill([
+                        'cost_price' => $alloc['weighted_unit_cost'],
+                    ])->saveQuietly();
+                } elseif ($delta > 0) {
+                    $unit = (float) ($inventoryItem->cost_price ?? 0);
+                    if ($unit <= 0) {
+                        // Default: gunakan purchase_price rata-rata yang ada saat ini agar tidak membuat layer 0.
+                        $unit = (float) ($product->purchase_price ?? 0);
+                    }
+
+                    $fifo->restoreAfterSale($product, $delta, $unit);
+                }
+            }
+
+            if ($inventory && $inventory->type === 'out' && $delta < 0) {
+                $fifo->consumeFifoLayers($product, abs($delta));
+            }
+
+            if ($inventory && $inventory->type === 'out' && $delta > 0) {
+                $unit = (float) ($inventoryItem->cost_price ?? 0);
+                $fifo->restoreAfterSale($product, $delta, $unit);
+            }
+
+            if ($inventory && $inventory->type === 'in' && $delta < 0 && ! $skipInboundShrinkFifo) {
+                $fifo->consumeLifoLayers($product, abs($delta));
+            }
 
             $updateData = [
                 'stock_quantity' => $newStock,
             ];
 
-            // Update purchase_price dengan harga terakhir saat stock masuk (type 'in')
-            // Ini akan menjadi referensi untuk transaksi inventory berikutnya
-            if ($inventory && $inventory->type === 'in' && $inventoryItem->cost_price > 0) {
-                $updateData['purchase_price'] = $inventoryItem->cost_price;
-            }
-
             $product->forceFill($updateData)->save();
+
+            if ($inventory && $inventory->type === 'in' && $delta > 0) {
+                $fifo->addInboundFromInventoryItem($inventoryItem, $delta);
+            }
         });
     }
 
@@ -149,17 +197,12 @@ class InventoryItemObserver
     {
         $inventory = $inventoryItem->inventory;
 
-        if (!$inventory) {
-            return;
-        }
-
-        // Skip adjustment type
-        if ($inventory->type === 'adjustment') {
+        if (! $inventory) {
             return;
         }
 
         // Check if journal already exists
-        $existingJournal = \App\Models\JournalEntry::where('reference_type', \App\Models\Inventory::class)
+        $existingJournal = JournalEntry::where('reference_type', Inventory::class)
             ->where('reference_id', $inventory->id)
             ->first();
 
@@ -169,8 +212,21 @@ class InventoryItemObserver
 
         // Calculate total from all items
         $inventory->refresh();
-        $total = $inventory->inventoryItems->sum(function ($item) {
-            return ($item->cost_price ?? 0) * ($item->quantity ?? 0);
+        $total = $inventory->inventoryItems->sum(function ($item) use ($inventory) {
+            $cost = (float) ($item->cost_price ?? 0);
+            if ($cost <= 0) {
+                return 0;
+            }
+
+            if ($inventory->type === 'adjustment') {
+                $before = (int) ($item->stock ?? 0);
+                $after = (int) ($item->quantity ?? 0);
+                $deltaQty = abs($after - $before);
+
+                return $cost * $deltaQty;
+            }
+
+            return $cost * (int) ($item->quantity ?? 0);
         });
 
         // Only create journal if total > 0

@@ -13,7 +13,6 @@ use Filament\Forms\Components\ToggleButtons;
 use Filament\Forms\Components\Hidden;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Filament\Support\RawJs;
 
 class JournalEntryForm
 {
@@ -72,8 +71,7 @@ class JournalEntryForm
                             ->required()
                             ->numeric()
                             ->prefix('Rp')
-                            ->mask(RawJs::make('$money($input)'))
-                            ->stripCharacters(',')
+                            ->inputMode('decimal')
                             ->minValue(1)
                             ->helperText('Masukkan jumlah uang yang diterima atau dikeluarkan'),
 
@@ -248,9 +246,9 @@ class JournalEntryForm
                                 TextInput::make('debit_amount')
                                     ->label('Debit')
                                     ->prefix('Rp')
-                                    ->mask(RawJs::make('$money($input)'))
-                                    ->stripCharacters(',')
+                                    ->inputMode('decimal')
                                     ->numeric()
+                                    ->minValue(0)
                                     ->default(0)
                                     ->live(onBlur: true)
                                     ->afterStateUpdated(function (callable $set, callable $get, $state) {
@@ -264,9 +262,9 @@ class JournalEntryForm
                                 TextInput::make('credit_amount')
                                     ->label('Kredit')
                                     ->prefix('Rp')
-                                    ->mask(RawJs::make('$money($input)'))
-                                    ->stripCharacters(',')
+                                    ->inputMode('decimal')
                                     ->numeric()
+                                    ->minValue(0)
                                     ->default(0)
                                     ->live(onBlur: true)
                                     ->afterStateUpdated(function (callable $set, callable $get, $state) {

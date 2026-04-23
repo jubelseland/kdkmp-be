@@ -21,6 +21,9 @@ class CreateMember extends CreateRecord
             $data['member_number'] = NumberGenerator::generateMemberNumber($data['cooperative_id']);
         }
 
+        // Ensure membership_status is always 'pending' for new members
+        $data['membership_status'] = 'pending';
+
         return $data;
     }
 

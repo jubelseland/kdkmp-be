@@ -32,13 +32,13 @@
                             </div>
                             <x-filament::button x-data="" x-on:click="$dispatch('toggle-scanner')"
                                 class="px-4 py-3 bg-white hover:bg-gray-100 border border-gray-200 text-black rounded-xl shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-200">
-                                <img src="{{ asset('assets/images/qrcode-scan.svg') }}" class="w-6 h-6" />
+                                <img src="{{ asset('assets/icons/ic-qrcode-scan.svg') }}" class="w-6 h-6" />
                             </x-filament::button>
                         </div>
                     </div>
 
                     {{-- MODAL SCAN CAMERA --}}
-                    <livewire:scanner-modal-component>
+                <livewire:scanner-modal-component />
                 </div>
 
                 <!-- Categories Section -->
@@ -61,27 +61,48 @@
                 <!-- Products Grid -->
                 <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-6">
                     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-4">
+                        @php $lowStockThreshold = (int) env('POS_LOW_STOCK_THRESHOLD', \App\Models\Product::LOW_STOCK_THRESHOLD); @endphp
                         @foreach ($products as $item)
+                        @php $isLowStock = $item->stock_quantity > 0 && $item->stock_quantity <= $lowStockThreshold; @endphp
                         <div wire:click="addToOrder({{ $item->id }})"
-                            class="group bg-white dark:bg-gray-700 rounded-xl shadow-md hover:shadow-2xl transform hover:scale-105 transition-all duration-300 cursor-pointer overflow-hidden">
+                            class="group bg-white dark:bg-gray-700 rounded-xl shadow-md hover:shadow-2xl transform hover:scale-105 transition-all duration-300 cursor-pointer overflow-hidden {{ $isLowStock ? 'ring-2 ring-amber-400 dark:ring-amber-500' : '' }}">
                             <div class="relative">
                                 @php
                                 $img = is_array($item->images) ? ($item->images[0] ?? null) : null;
                                 @endphp
-                                <img src="{{ $img ? asset('storage/' . $img) : asset('assets/images/placeholder/building-storefront.png') }}" alt="{{ $item->name }}"
+                                <img src="{{ $img ? \App\Support\MediaUrl::fromKey($img) : asset('assets/icons/ic-cube.png') }}" alt="{{ $item->name }}"
                                     class="w-full h-32 object-cover">
+                                @if ($isLowStock)
+                                <span class="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-900 shadow">
+                                    ⚠ Hampir habis
+                                </span>
+                                @endif
                             </div>
                             <div class="p-4">
-                                <h3 class="text-sm font-semibold text-gray-800 dark:text-white line-clamp-2 mb-2">
+                                <h3 class="text-sm font-semibold text-gray-800 dark:text-white line-clamp-2 mb-3 min-h-[2.5rem]">
                                     {{ $item->name }}
                                 </h3>
-                                <div class="flex items-center justify-between w-full">
-                                    <p class="text-lg font-bold text-red-600 dark:text-red-400">
-                                        Rp {{ number_format($item->selling_price, 0, ',', '.') }}
-                                    </p>
-                                    <p class="text-sm font-medium text-gray-600 dark:text-gray-400">
-                                        ({{ $item->stock_quantity }})
-                                    </p>
+                                <div class="flex items-start justify-between gap-3">
+                                    <div class="min-w-0 flex-1 space-y-1.5">
+                                        <p class="text-lg font-bold text-red-600 dark:text-red-400 leading-tight whitespace-nowrap">
+                                            <span class="text-base font-semibold opacity-90">Rp</span>
+                                            <span class="ml-0.5 tabular-nums">{{ number_format($this->posDisplayUnitPrice($item), 0, ',', '.') }}</span>
+                                        </p>
+                                        @if ($member_id && $item->member_selling_price !== null)
+                                        <span
+                                            class="inline-flex w-fit items-center rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-800 ring-1 ring-inset ring-emerald-600/20 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-500/30">
+                                            Harga anggota
+                                        </span>
+                                        @endif
+                                    </div>
+                                    <span
+                                        class="shrink-0 rounded-md px-2 py-1 text-xs font-medium tabular-nums
+                                            {{ $isLowStock
+                                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                                                : 'bg-gray-100 text-gray-600 dark:bg-gray-600 dark:text-gray-200' }}"
+                                        title="Stok">
+                                        {{ $item->stock_quantity }}
+                                    </span>
                                 </div>
                             </div>
                         </div>
@@ -107,9 +128,154 @@
                         </button>
                     </div>
 
+                    @php
+                        $memberPickerOptions = collect($members)
+                            ->map(function ($m) {
+                                if (is_array($m)) {
+                                    return [
+                                        'id' => (int) ($m['id'] ?? 0),
+                                        'label' => ($m['full_name'] ?? '').' — '.($m['member_number'] ?? ''),
+                                    ];
+                                }
+
+                                return [
+                                    'id' => (int) $m->id,
+                                    'label' => $m->full_name.' — '.$m->member_number,
+                                ];
+                            })
+                            ->values()
+                            ->all();
+                    @endphp
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 dark:text-white mb-2">
+                            Pembeli / anggota
+                        </label>
+                        <div
+                            class="relative"
+                            x-data="{
+                                open: false,
+                                q: '',
+                                members: {{ \Illuminate\Support\Js::from($memberPickerOptions) }},
+                                memberId: @entangle('member_id').live,
+                                filterMembers() {
+                                    const s = this.q.trim().toLowerCase();
+                                    if (! s) {
+                                        return this.members;
+                                    }
+                                    return this.members.filter((m) => m.label.toLowerCase().includes(s));
+                                },
+                                displayLabel() {
+                                    if (this.memberId === null || this.memberId === '' || this.memberId === undefined) {
+                                        return 'Umum (harga reguler)';
+                                    }
+                                    const id = Number(this.memberId);
+                                    const m = this.members.find((x) => Number(x.id) === id);
+                                    return m ? m.label : 'Umum (harga reguler)';
+                                },
+                                pickMember(id) {
+                                    this.memberId = id;
+                                    this.open = false;
+                                    this.q = '';
+                                },
+                            }"
+                            @keydown.escape.window="if (open) { open = false }"
+                            @click.outside="open = false"
+                        >
+                            <div
+                                class="flex w-full overflow-hidden rounded-xl border border-gray-200 bg-white text-sm text-gray-900 transition focus-within:ring-2 focus-within:ring-red-500 focus-within:border-transparent dark:border-gray-600 dark:bg-gray-700 dark:text-white">
+                                <button
+                                    type="button"
+                                    @click="open = !open"
+                                    class="min-w-0 flex-1 truncate px-4 py-3 text-left font-normal outline-none"
+                                >
+                                    <span x-text="displayLabel()"></span>
+                                </button>
+                                <div
+                                    class="flex shrink-0 items-stretch divide-x divide-gray-200 dark:divide-gray-600">
+                                    <button
+                                        type="button"
+                                        class="px-2.5 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+                                        x-show="memberId !== null && memberId !== ''"
+                                        x-cloak
+                                        @click.stop="pickMember(null)"
+                                        aria-label="Kosongkan pilihan anggota"
+                                    >
+                                        <svg class="mx-auto h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                            aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M6 18L18 6M6 6l12 12" />
+                                        </svg>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="px-3 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+                                        @click.stop="open = !open"
+                                        aria-label="Buka atau tutup daftar anggota"
+                                    >
+                                        <svg class="h-5 w-5 transition-transform duration-200" :class="{ 'rotate-180': open }"
+                                            fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M19 9l-7 7-7-7" />
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+                            <div
+                                x-show="open"
+                                x-cloak
+                                x-transition:enter="transition ease-out duration-100"
+                                x-transition:enter-start="opacity-0 scale-95"
+                                x-transition:enter-end="opacity-100 scale-100"
+                                class="absolute z-[60] mt-1 flex max-h-64 w-full flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg dark:border-gray-600 dark:bg-gray-800"
+                            >
+                                <div class="border-b border-gray-100 p-2 dark:border-gray-700">
+                                    <input
+                                        type="search"
+                                        x-model="q"
+                                        @click.stop
+                                        autocomplete="off"
+                                        placeholder="Ketik untuk mencari..."
+                                        class="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-200 dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500 dark:focus:ring-red-900/40"
+                                    />
+                                </div>
+                                <ul class="max-h-52 overflow-y-auto py-1 text-sm">
+                                    <li>
+                                        <button
+                                            type="button"
+                                            @click="pickMember(null)"
+                                            class="flex w-full px-4 py-2.5 text-left text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700/80"
+                                            :class="{ 'bg-gray-100 dark:bg-gray-700': memberId === null || memberId === '' }"
+                                        >
+                                            Umum (harga reguler)
+                                        </button>
+                                    </li>
+                                    <template x-for="m in filterMembers()" :key="m.id">
+                                        <li>
+                                            <button
+                                                type="button"
+                                                @click="pickMember(m.id)"
+                                                class="flex w-full px-4 py-2.5 text-left text-gray-800 hover:bg-gray-100 dark:text-gray-100 dark:hover:bg-gray-700/80"
+                                                :class="{ 'bg-gray-100 dark:bg-gray-700': Number(memberId) === Number(m.id) }"
+                                                x-text="m.label"
+                                            ></button>
+                                        </li>
+                                    </template>
+                                </ul>
+                                <p class="border-t border-gray-100 px-3 py-2 text-center text-xs text-gray-400 dark:border-gray-700 dark:text-gray-500"
+                                    x-show="q.trim() !== '' && filterMembers().length === 0"
+                                    x-cloak>
+                                    Tidak ada anggota dengan kata kunci tersebut.
+                                </p>
+                            </div>
+                        </div>
+                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                            Pilih anggota untuk memakai <strong>harga jual khusus anggota</strong> (jika diisi di master produk).
+                        </p>
+                    </div>
+
                     @if (count($order_items) === 0)
                     <div class="flex flex-col items-center justify-center py-12">
-                        <img src="{{ asset('assets/images/cart-empty.png') }}" alt="Empty Cart"
+                        <img src="{{ asset('assets/icons/ic-cart-empty.png') }}" alt="Empty Cart"
                             class="w-24 h-24 mb-4 opacity-50">
                         <p class="text-gray-500 dark:text-gray-400 font-medium">Keranjang Kosong</p>
                         <p class="text-sm text-gray-400 dark:text-gray-500 mt-1">Pilih produk untuk memulai</p>
@@ -121,7 +287,7 @@
                         <div
                             class="bg-gray-50 dark:bg-gray-700 rounded-xl p-3 transition-all duration-200 hover:shadow-md">
                             <div class="flex items-center gap-3">
-                                <img src="{{ $item['image_url'] ? asset('storage/' . $item['image_url']) : asset('assets/images/placeholder/building-storefront.png') }}"
+                                <img src="{{ $item['image_url'] ? \App\Support\MediaUrl::fromKey($item['image_url']) : asset('assets/icons/ic-cube.png') }}"
                                     alt="{{ $item['name'] }}"
                                     class="w-16 h-16 object-cover rounded-lg shadow-sm">
                                 <div class="flex-1 min-w-0">
@@ -130,14 +296,22 @@
                                         {{ $item['name'] }}
                                     </h4>
                                     <p class="text-sm text-gray-600 dark:text-gray-400">
-                                        Rp {{ number_format($item['price'], 0, ',', '.') }}
+                                        Harga Rp {{ number_format($item['price'], 0, ',', '.') }}
                                     </p>
                                 </div>
+                            </div>
+                            <div class="mt-2">
+                                <label class="block text-xs text-gray-500 dark:text-gray-400 mb-1">Diskon / unit
+                                    (Rp)</label>
+                                <input type="number" min="0" step="1"
+                                    wire:model.lazy="order_items.{{ $index }}.discount_per_item"
+                                    class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white text-sm"
+                                    placeholder="0">
                             </div>
                             <div class="flex items-center justify-between mt-3">
                                 <span class="text-sm text-gray-500 dark:text-gray-400">
                                     Subtotal: Rp
-                                    {{ number_format($item['price'] * $item['quantity'], 0, ',', '.') }}
+                                    {{ number_format($this->lineSubtotal($item), 0, ',', '.') }}
                                 </span>
                                 <div class="flex items-center gap-2">
                                     <button wire:click="decreaseQuantity({{ $item['product_id'] }})"
@@ -158,13 +332,113 @@
                         @endforeach
                     </div>
 
-                    <!-- Total Section -->
-                    <div class="mt-6 pt-6 border-t-2 border-gray-200 dark:border-gray-700">
-                        <div class="flex justify-between items-center mb-4">
-                            <span class="text-lg font-medium text-gray-600 dark:text-gray-400">Total</span>
-                            <span class="text-2xl font-bold text-gray-800 dark:text-white">
-                                Rp {{ number_format($this->calculateTotal(), 0, ',', '.') }}
-                            </span>
+                    <!-- Diskon (toggle) & ringkasan total -->
+                    @php
+                        $hasDiscountInput = trim((string) $discount_percent_input) !== '' || trim((string) $discount_amount_input) !== '';
+                        $shouldOpenDiscount = $applied_discount_amount > 0 || $hasDiscountInput;
+                    @endphp
+                    <div
+                        class="mt-6 pt-6 border-t-2 border-gray-200 dark:border-gray-700 space-y-4"
+                        x-data="{ discountOpen: {{ $shouldOpenDiscount ? 'true' : 'false' }} }"
+                    >
+                        <div class="rounded-xl border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-900/30">
+                            <div class="flex items-center justify-between gap-3">
+                                <button
+                                    type="button"
+                                    class="flex min-w-0 flex-1 items-center justify-between gap-3 text-left"
+                                    @click="discountOpen = !discountOpen"
+                                    aria-controls="pos-discount-panel"
+                                    :aria-expanded="discountOpen"
+                                >
+                                    <span class="flex items-center gap-2 min-w-0">
+                                        <span class="text-sm font-semibold text-gray-800 dark:text-gray-200">Diskon</span>
+                                        @if ($applied_discount_amount > 0)
+                                            <span class="shrink-0 rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                                                Aktif
+                                            </span>
+                                        @endif
+                                    </span>
+                                    <svg class="h-5 w-5 shrink-0 text-gray-400 transition-transform duration-200"
+                                        :class="{ 'rotate-180': discountOpen }"
+                                        fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    wire:click="clearDiscount"
+                                    class="shrink-0 text-xs font-medium text-red-600 hover:underline dark:text-red-400"
+                                    @if (! $shouldOpenDiscount) x-cloak x-show="discountOpen" @endif
+                                >
+                                    Hapus
+                                </button>
+                            </div>
+
+                            <div
+                                id="pos-discount-panel"
+                                class="mt-3"
+                                x-show="discountOpen"
+                                x-cloak
+                                x-transition:enter="transition ease-out duration-150"
+                                x-transition:enter-start="opacity-0 -translate-y-1"
+                                x-transition:enter-end="opacity-100 translate-y-0"
+                            >
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs text-gray-500 dark:text-gray-400 mb-1">Persen (%)</label>
+                                        <input type="text" inputmode="decimal" wire:model.live="discount_percent_input"
+                                            placeholder="0"
+                                            class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs text-gray-500 dark:text-gray-400 mb-1">Nominal (Rp)</label>
+                                        <input type="text" wire:model.live="discount_amount_input"
+                                            placeholder="0"
+                                            x-data="{
+                                                formatCurrency(value) {
+                                                    return value.toString().replace(/\\B(?=(\\d{3})+(?!\\d))/g, '.')
+                                                }
+                                            }"
+                                            x-on:input="
+                                                let value = $event.target.value.replace(/\\./g, '');
+                                                if (!isNaN(value) && value !== '') {
+                                                    $event.target.value = formatCurrency(value);
+                                                }
+                                            "
+                                            class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm">
+                                    </div>
+                                </div>
+                                <p class="text-xs text-gray-500 dark:text-gray-400 mt-2">
+                                    Jika diisi keduanya, <strong>nominal</strong> yang dipakai.
+                                </p>
+                                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                    Subtotal di bawah sudah <strong>setelah diskon per item</strong> (jika ada).
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2 text-sm">
+                            <div class="flex justify-between text-gray-600 dark:text-gray-400">
+                                <span>Subtotal</span>
+                                <span>Rp {{ number_format($total_price, 0, ',', '.') }}</span>
+                            </div>
+                            @if ($applied_discount_amount > 0)
+                            <div class="flex justify-between text-amber-700 dark:text-amber-400">
+                                <span>Diskon
+                                    @if ($applied_discount_percentage !== null)
+                                        ({{ number_format($applied_discount_percentage, 2, ',', '.') }}%)
+                                    @endif
+                                </span>
+                                <span>− Rp {{ number_format($applied_discount_amount, 0, ',', '.') }}</span>
+                            </div>
+                            @endif
+                            <div class="flex justify-between items-center pt-2 border-t border-gray-200 dark:border-gray-600">
+                                <span class="text-lg font-medium text-gray-600 dark:text-gray-400">Total bayar</span>
+                                <span class="text-2xl font-bold text-gray-800 dark:text-white">
+                                    Rp {{ number_format($grand_total, 0, ',', '.') }}
+                                </span>
+                            </div>
                         </div>
                     </div>
                     @endif
@@ -205,27 +479,52 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div class="col-span-1">
                             <!-- Total Belanja Display -->
-                            <div class="bg-gradient-to-r from-blue-500 to-blue-600 rounded-xl p-4 mb-6 text-white">
-                                <div class="text-sm opacity-90">Total Belanja</div>
+                            <div class="bg-gradient-to-r from-blue-500 to-blue-600 rounded-xl p-4 mb-6 text-white space-y-1">
+                                <div class="text-xs opacity-90 flex justify-between">
+                                    <span>Subtotal</span>
+                                    <span>Rp {{ number_format($total_price, 0, ',', '.') }}</span>
+                                </div>
+                                @if ($applied_discount_amount > 0)
+                                <div class="text-xs opacity-90 flex justify-between">
+                                    <span>Diskon</span>
+                                    <span>− Rp {{ number_format($applied_discount_amount, 0, ',', '.') }}</span>
+                                </div>
+                                @endif
+                                <div class="text-sm opacity-90 pt-1 border-t border-white/30">Total bayar</div>
                                 <div class="text-3xl font-bold">
-                                    Rp {{ number_format($total_price, 0, ',', '.') }}
+                                    Rp {{ number_format($grand_total, 0, ',', '.') }}
                                 </div>
                             </div>
 
-                            <!-- Customer Name -->
-                            <div class="mb-4">
-                                <label class="block text-sm font-medium text-gray-700 dark:text-white mb-2">
-                                    Anggota/Member (opsional)
-                                </label>
-                                <select wire:model.live="member_id"
-                                    class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
-                                    <option value="">Customer Umum</option>
-                                    @foreach ($members as $m)
-                                    <option value="{{ $m->id }}">{{ $m->full_name }}</option>
-                                    @endforeach
-                                </select>
+                            <!-- Pembeli: satu sumber di panel Keranjang -->
+                            <div class="mb-4 rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-600 dark:bg-gray-900/40">
+                                <p class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                                    Pembeli
+                                </p>
+                                @if ($member_id)
+                                    @php
+                                        $checkoutMember = $members->firstWhere('id', (int) $member_id);
+                                    @endphp
+                                    <p class="mt-1 text-sm font-semibold text-gray-900 dark:text-white">
+                                        {{ $checkoutMember?->full_name ?? 'Anggota' }}
+                                        @if ($checkoutMember)
+                                            <span class="font-normal text-gray-600 dark:text-gray-300">—
+                                                {{ $checkoutMember->member_number }}</span>
+                                        @endif
+                                    </p>
+                                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Harga mengikuti pengaturan anggota.
+                                        Ubah pembeli di panel <strong>Keranjang</strong>.</p>
+                                @else
+                                    <p class="mt-1 text-sm text-gray-800 dark:text-gray-200">Umum (non-anggota)</p>
+                                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Pilih anggota di dropdown
+                                        <strong>Pembeli / anggota</strong> di atas keranjang bila perlu harga khusus.</p>
+                                @endif
+                                <button type="button" wire:click="$set('showCheckoutModal', false)"
+                                    class="mt-3 text-xs font-medium text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300">
+                                    ← Kembali ke keranjang untuk ubah pembeli
+                                </button>
                                 @error('member_id')
-                                <span class="text-red-500 text-sm mt-1">{{ $message }}</span>
+                                    <span class="mt-2 block text-red-500 text-sm">{{ $message }}</span>
                                 @enderror
                             </div>
 
@@ -302,6 +601,13 @@
 
                                 <!-- Quick Cash Buttons -->
                                 <div class="grid grid-cols-3 gap-2 mt-3">
+                                    @if ($grand_total > 0)
+                                    <button type="button"
+                                        wire:click="$set('cash_received', '{{ number_format($grand_total, 0, '', '.') }}')"
+                                        class="py-2 px-3 bg-emerald-100 dark:bg-emerald-900/40 rounded-lg text-sm font-semibold text-emerald-800 dark:text-emerald-200 transition-colors duration-200 col-span-3">
+                                        Uang pas (Rp {{ number_format($grand_total, 0, ',', '.') }})
+                                    </button>
+                                    @endif
                                     @php
                                     $quickAmounts = [50000, 100000, 150000, 200000, 500000, 1000000];
                                     @endphp
@@ -342,7 +648,7 @@
                             class="flex-1 py-3 bg-gradient-to-r from-red-500 to-pink-600 hover:from-red-600 hover:to-pink-700 text-white font-medium rounded-xl transition-all duration-200 transform hover:scale-[0.98]">
                             Batal
                         </button>
-                        <button type="submit" @if ($is_cash && ($change < 0 || empty($cash_received))) disabled @endif
+                        <button type="submit" @if ($is_cash && $grand_total > 0 && ($change < 0 || trim((string) $cash_received) === '')) disabled @endif
                             class="flex-1 py-3 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-medium rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 transform hover:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100">
                             <span>Bayar</span>
                         </button>
@@ -392,7 +698,24 @@
                                 class="font-medium text-gray-800 dark:text-white">{{ $order->transaction_number }}</span>
                         </div>
                         <div class="flex justify-between">
-                            <span class="text-gray-600 dark:text-gray-400">Total Bayar</span>
+                            <span class="text-gray-600 dark:text-gray-400">Subtotal</span>
+                            <span class="font-medium text-gray-800 dark:text-white">Rp
+                                {{ number_format($order->subtotal, 0, ',', '.') }}</span>
+                        </div>
+                        @if ((float) ($order->discount_amount ?? 0) > 0)
+                        <div class="flex justify-between">
+                            <span class="text-gray-600 dark:text-gray-400">Diskon</span>
+                            <span class="font-medium text-amber-700 dark:text-amber-400">− Rp
+                                {{ number_format($order->discount_amount, 0, ',', '.') }}</span>
+                        </div>
+                        @endif
+                        <div class="flex justify-between">
+                            <span class="text-gray-600 dark:text-gray-400">Total</span>
+                            <span class="font-medium text-gray-800 dark:text-white">Rp
+                                {{ number_format($order->total_amount, 0, ',', '.') }}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-600 dark:text-gray-400">Dibayar</span>
                             <span class="font-medium text-gray-800 dark:text-white">Rp
                                 {{ number_format($order->cash_received, 0, ',', '.') }}</span>
                         </div>

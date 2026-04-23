@@ -3,14 +3,15 @@
 namespace App\Filament\Resources\ChartOfAccounts\Schemas;
 
 use App\Models\ChartOfAccount;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
-use Illuminate\Database\Eloquent\Model;
 
 class ChartOfAccountForm
 {
@@ -21,13 +22,35 @@ class ChartOfAccountForm
                 Section::make('Informasi Akun')
                     ->description('Data dasar akun dalam kode akun')
                     ->schema([
+                        Select::make('cooperative_id')
+                            ->label('Lingkup koperasi')
+                            ->relationship('cooperative', 'name', fn ($query) => $query->orderBy('name'))
+                            ->searchable()
+                            ->preload()
+                            ->nullable()
+                            ->placeholder('Global — dipakai semua koperasi')
+                            ->helperText('Kosongkan untuk COA global. Pilih koperasi untuk akun khusus koperasi umum.')
+                            ->visible(fn (): bool => Filament::getTenant() === null)
+                            ->live(),
+
                         TextInput::make('code')
                             ->label('Kode Akun')
                             ->placeholder('Contoh: 1.1.1.1 atau 1000, 1100')
                             ->required()
                             ->maxLength(50)
-                            ->unique(ignoreRecord: true)
-                            ->helperText('Kode unik untuk akun ini. Gunakan format hierarki seperti 1.1.1.1 atau numerik seperti 1000, 1100'),
+                            ->scopedUnique(
+                                modifyQueryUsing: function ($query, Get $get) {
+                                    if (Filament::getTenant()) {
+                                        return $query->where('cooperative_id', Filament::getTenant()->id);
+                                    }
+                                    $coopId = $get('cooperative_id');
+
+                                    return $coopId
+                                        ? $query->where('cooperative_id', $coopId)
+                                        : $query->whereNull('cooperative_id');
+                                },
+                            )
+                            ->helperText('Kode unik per lingkup (global atau per koperasi).'),
 
                         TextInput::make('name')
                             ->label('Nama Akun')
@@ -87,7 +110,7 @@ class ChartOfAccountForm
                             ])
                             ->inline()
                             ->required()
-                            ->disabled(fn($get) => !$get('account_type'))
+                            ->disabled(fn ($get) => ! $get('account_type'))
                             ->helperText('Saldo normal akan otomatis diset berdasarkan tipe akun'),
 
                         Select::make('category')
@@ -130,14 +153,19 @@ class ChartOfAccountForm
                             ->relationship(
                                 'parent',
                                 'name',
-                                modifyQueryUsing: function ($query, ?Model $record) {
-                                    // Exclude current record dan child-nya untuk mencegah circular reference
-                                    if ($record) {
+                                modifyQueryUsing: function ($query, ?string $search, Get $get, Select $component) {
+                                    if (Filament::getTenant()) {
+                                        $query->forCooperative(Filament::getTenant()->getKey());
+                                    } elseif ($cid = $get('cooperative_id')) {
+                                        $query->forCooperative((int) $cid);
+                                    }
+
+                                    $record = $component->getRecord();
+                                    if ($record instanceof ChartOfAccount) {
                                         $excludeIds = self::getExcludedIds($record);
                                         $query->whereNotIn('id', $excludeIds);
                                     }
 
-                                    // Hanya tampilkan akun aktif
                                     $query->where('is_active', true)
                                         ->orderBy('account_type')
                                         ->orderBy('code');
@@ -145,7 +173,7 @@ class ChartOfAccountForm
                             )
                             ->searchable()
                             ->preload()
-                            ->getOptionLabelFromRecordUsing(fn($record) => "{$record->code} - {$record->name}")
+                            ->getOptionLabelFromRecordUsing(fn ($record) => "{$record->code} - {$record->name}")
                             ->helperText('Pilih akun induk jika ini adalah sub-akun. Kosongkan jika ini adalah akun utama.')
                             ->live()
                             ->afterStateUpdated(function (callable $set, $state) {

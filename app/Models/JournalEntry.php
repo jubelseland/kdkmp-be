@@ -3,9 +3,9 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
 class JournalEntry extends Model
@@ -52,20 +52,22 @@ class JournalEntry extends Model
     }
 
     /**
-     * Generate unique journal number.
-     * Note: Excludes soft deleted records to prevent duplicate journal numbers.
+     * Generate unique journal number per cooperative and calendar day.
+     *
+     * Must include soft-deleted rows when finding the last sequence: the DB unique index
+     * on (cooperative_id, journal_number) still applies to trashed records, so skipping them
+     * would reuse a number and trigger UniqueConstraintViolationException.
      */
     protected static function generateJournalNumber(int $cooperativeId): string
     {
         $prefix = 'JRN';
         $date = now()->format('Ymd');
 
-        // Explicitly exclude soft deleted records and use lockForUpdate to prevent race conditions
-        $lastNumber = static::where('cooperative_id', $cooperativeId)
+        $lastNumber = static::withTrashed()
+            ->where('cooperative_id', $cooperativeId)
             ->where('journal_number', 'like', "{$prefix}-{$date}-%")
-            ->whereNull('deleted_at') // Exclude soft deleted records
             ->orderBy('journal_number', 'desc')
-            ->lockForUpdate() // Prevent race conditions
+            ->lockForUpdate()
             ->value('journal_number');
 
         if ($lastNumber) {

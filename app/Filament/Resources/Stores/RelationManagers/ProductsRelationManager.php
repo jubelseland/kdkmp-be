@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Stores\RelationManagers;
 
 use App\Filament\Resources\Products\Tables\ProductsTable;
+use App\Support\UploadHelper;
 use Filament\Actions\AssociateAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
@@ -23,7 +24,6 @@ use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\RichEditor;
 use Filament\Resources\RelationManagers\RelationManager;
-use Filament\Support\RawJs;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
@@ -135,20 +135,20 @@ class ProductsRelationManager extends RelationManager
                                                     ->label('Harga Beli')
                                                     ->numeric()
                                                     ->prefix('Rp')
-                                                    ->mask(RawJs::make('$money($input)'))
-                                                    ->stripCharacters(',')
+                                                    ->inputMode('decimal')
                                                     ->required()
                                                     ->step(0.01)
+                                                    ->minValue(0)
                                                     ->helperText('Harga beli dari supplier'),
 
                                                 TextInput::make('selling_price')
                                                     ->label('Harga Jual')
                                                     ->numeric()
                                                     ->prefix('Rp')
-                                                    ->mask(RawJs::make('$money($input)'))
-                                                    ->stripCharacters(',')
+                                                    ->inputMode('decimal')
                                                     ->required()
                                                     ->step(0.01)
+                                                    ->minValue(0)
                                                     ->helperText('Harga jual ke customer'),
 
                                                 TextInput::make('weight')
@@ -207,7 +207,9 @@ class ProductsRelationManager extends RelationManager
                                             ->maxFiles(10)
                                             ->maxSize(2048)
                                             ->directory('products/images')
-                                            ->visibility('private')
+                                            ->disk('s3-proxy')
+                                            ->visibility('public')
+                                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                                             ->helperText('Format: JPG, PNG, WEBP. Maksimal 2MB per file. Rekomendasi: 16:9 atau 4:3')
                                             ->columnSpanFull(),
                                     ]),

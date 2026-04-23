@@ -8,9 +8,9 @@ use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
+use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
@@ -27,7 +27,7 @@ class ProductsTable
                     ->imageHeight(40)
                     ->circular()
                     ->stacked()
-                    ->defaultImageUrl(asset('assets/images/placeholder/cube.png')),
+                    ->defaultImageUrl(asset('assets/icons/ic-cube.png')),
 
                 TextColumn::make('name')
                     ->label('Nama Produk')
@@ -35,7 +35,7 @@ class ProductsTable
                     ->searchable()
                     ->sortable()
                     ->weight('bold')
-                    ->description(fn($record) => collect([
+                    ->description(fn ($record) => collect([
                         $record->sku ? "SKU: {$record->sku}" : null,
                         $record->barcode ? "Barcode: {$record->barcode}" : null,
                     ])->filter()->implode(' | ')),
@@ -44,19 +44,19 @@ class ProductsTable
                     ->label('Tipe')
                     ->badge()
                     ->toggleable(isToggledHiddenByDefault: true)
-                    ->icon(fn($state) => match ($state) {
+                    ->icon(fn ($state) => match ($state) {
                         'grocery' => 'heroicon-o-shopping-bag',
                         'pharmacy' => 'heroicon-o-beaker',
                         'general' => 'heroicon-o-building-storefront',
                         default => null,
                     })
-                    ->formatStateUsing(fn($state) => match ($state) {
+                    ->formatStateUsing(fn ($state) => match ($state) {
                         'grocery' => 'Sembako',
                         'pharmacy' => 'Apotek',
                         'general' => 'General',
                         default => $state,
                     })
-                    ->color(fn($state) => match ($state) {
+                    ->color(fn ($state) => match ($state) {
                         'grocery' => 'danger',
                         'pharmacy' => 'info',
                         'general' => 'gray',
@@ -70,13 +70,19 @@ class ProductsTable
 
                 TextColumn::make('selling_price')
                     ->label('Harga Jual')
-                    ->formatStateUsing(fn($state) => 'Rp ' . number_format($state, 0, ',', '.'))
+                    ->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.'))
                     ->sortable()
                     ->weight('bold'),
 
+                TextColumn::make('member_selling_price')
+                    ->label('Harga Anggota')
+                    ->formatStateUsing(fn ($state) => $state !== null ? 'Rp '.number_format((float) $state, 0, ',', '.') : '—')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
                 TextColumn::make('purchase_price')
                     ->label('Harga Beli')
-                    ->formatStateUsing(fn($state) => 'Rp ' . number_format($state, 0, ',', '.'))
+                    ->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.'))
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
 
@@ -86,7 +92,7 @@ class ProductsTable
                     ->sortable()
                     ->alignCenter()
                     ->badge()
-                    ->color(fn($state) => $state > 10 ? 'success' : ($state > 0 ? 'warning' : 'danger')),
+                    ->color(fn ($state) => $state > 10 ? 'success' : ($state > 0 ? 'warning' : 'danger')),
 
                 TextColumn::make('unit')
                     ->label('Satuan')
@@ -94,7 +100,7 @@ class ProductsTable
 
                 TextColumn::make('weight')
                     ->label('Berat')
-                    ->formatStateUsing(fn($state) => $state ? $state . ' kg' : '-')
+                    ->formatStateUsing(fn ($state) => $state ? $state.' kg' : '-')
                     ->alignCenter()
                     ->toggleable(isToggledHiddenByDefault: true),
 
@@ -120,15 +126,15 @@ class ProductsTable
                     ->placeholder('Tidak diisi')
                     ->date('d M Y')
                     ->sortable()
-                    ->color(fn($state) => $state && $state < now()->addDays(30) ? 'danger' : 'gray')
+                    ->color(fn ($state) => $state && $state < now()->addDays(30) ? 'danger' : 'gray')
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 IconColumn::make('is_featured')
                     ->label('Unggulan')
                     ->boolean()
                     ->alignCenter()
-                    ->icon(fn($state) => $state ? 'heroicon-o-star' : 'heroicon-o-star')
-                    ->color(fn($state) => $state ? 'warning' : 'gray'),
+                    ->icon(fn ($state) => $state ? 'heroicon-o-star' : 'heroicon-o-star')
+                    ->color(fn ($state) => $state ? 'warning' : 'gray'),
 
                 ToggleColumn::make('is_active')
                     ->label('Status'),

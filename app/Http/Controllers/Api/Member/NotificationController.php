@@ -4,26 +4,22 @@ namespace App\Http\Controllers\Api\Member;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Member\NotificationResource;
+use App\Traits\ApiResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 
 class NotificationController extends Controller
 {
+    use ApiResponse;
+
     /**
      * Get notifications for authenticated member (using Resource)
      * GET /api/notifications
      */
-    public function index(Request $request)
+    public function index(Request $request): JsonResponse
     {
         try {
-            $user = Auth::user();
-
-            if (!$user) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'User tidak terautentikasi'
-                ], 401);
-            }
+            $user = $request->user();
 
             $perPage = $request->get('per_page', 15);
             $unreadOnly = $request->get('unread_only', false);
@@ -37,25 +33,19 @@ class NotificationController extends Controller
             $notifications = $query->orderBy('created_at', 'desc')
                 ->paginate($perPage);
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Daftar notifikasi anggota berhasil diambil',
-                'data' => [
+            return $this->successResponse(
+                [
                     'notifications' => NotificationResource::collection($notifications),
-                    'pagination' => [
-                        'current_page' => $notifications->currentPage(),
-                        'last_page' => $notifications->lastPage(),
-                        'per_page' => $notifications->perPage(),
-                        'total' => $notifications->total(),
-                    ],
                     'unread_count' => $user->unreadNotifications()->count(),
+                ],
+                'Daftar notifikasi anggota berhasil diambil',
+                200,
+                [
+                    'pagination' => $this->paginationFrom($notifications),
                 ]
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Terjadi kesalahan server: ' . $e->getMessage()
-            ], 500);
+            );
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengambil daftar notifikasi', $e);
         }
     }
 
@@ -63,38 +53,22 @@ class NotificationController extends Controller
      * Mark notification as read
      * PUT /api/notifications/{id}/read
      */
-    public function markAsRead($id)
+    public function markAsRead(Request $request, string $id): JsonResponse
     {
         try {
-            $user = Auth::user();
-
-            if (!$user) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'User tidak terautentikasi'
-                ], 401);
-            }
+            $user = $request->user();
 
             $notification = $user->notifications()->find($id);
 
-            if (!$notification) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Notifikasi tidak ditemukan'
-                ], 404);
+            if (! $notification) {
+                return $this->notFoundResponse('Notifikasi tidak ditemukan');
             }
 
             $notification->markAsRead();
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Notifikasi anggota berhasil ditandai sebagai dibaca'
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Terjadi kesalahan server: ' . $e->getMessage()
-            ], 500);
+            return $this->successResponse(null, 'Notifikasi anggota berhasil ditandai sebagai dibaca');
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal menandai notifikasi sebagai dibaca', $e);
         }
     }
 
@@ -102,29 +76,16 @@ class NotificationController extends Controller
      * Mark all notifications as read
      * PUT /api/notifications/mark-all-read
      */
-    public function markAllAsRead()
+    public function markAllAsRead(Request $request): JsonResponse
     {
         try {
-            $user = Auth::user();
-
-            if (!$user) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'User tidak terautentikasi'
-                ], 401);
-            }
+            $user = $request->user();
 
             $user->unreadNotifications()->update(['read_at' => now()]);
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Semua notifikasi anggota berhasil ditandai sebagai dibaca'
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Terjadi kesalahan server: ' . $e->getMessage()
-            ], 500);
+            return $this->successResponse(null, 'Semua notifikasi anggota berhasil ditandai sebagai dibaca');
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal menandai semua notifikasi sebagai dibaca', $e);
         }
     }
 
@@ -132,32 +93,18 @@ class NotificationController extends Controller
      * Get unread count
      * GET /api/notifications/unread-count
      */
-    public function unreadCount()
+    public function unreadCount(Request $request): JsonResponse
     {
         try {
-            $user = Auth::user();
-
-            if (!$user) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'User tidak terautentikasi'
-                ], 401);
-            }
+            $user = $request->user();
 
             $unreadCount = $user->unreadNotifications()->count();
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Jumlah notifikasi anggota belum dibaca berhasil diambil',
-                'data' => [
-                    'unread_count' => $unreadCount
-                ]
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Terjadi kesalahan server: ' . $e->getMessage()
-            ], 500);
+            return $this->successResponse([
+                'unread_count' => $unreadCount,
+            ], 'Jumlah notifikasi anggota belum dibaca berhasil diambil');
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengambil jumlah notifikasi belum dibaca', $e);
         }
     }
 }

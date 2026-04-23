@@ -8,7 +8,6 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\ToggleButtons;
-use Filament\Support\RawJs;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Schema;
@@ -123,8 +122,8 @@ class FixedAssetForm
                                     ->required()
                                     ->numeric()
                                     ->prefix('Rp')
-                                    ->mask(RawJs::make('$money($input)'))
-                                    ->stripCharacters(',')
+                                    ->inputMode('decimal')
+                                    ->minValue(0)
                                     ->step(0.01),
 
                                 ToggleButtons::make('payment_method_type')
@@ -171,8 +170,8 @@ class FixedAssetForm
                                     ->required()
                                     ->numeric()
                                     ->prefix('Rp')
-                                    ->mask(RawJs::make('$money($input)'))
-                                    ->stripCharacters(',')
+                                    ->inputMode('decimal')
+                                    ->minValue(0)
                                     ->step(0.01)
                                     ->default(0)
                                     ->helperText('Nilai sisa setelah habis disusutkan (bisa 0)'),

@@ -5,6 +5,7 @@ namespace App\Filament\Resources\SavingWithdrawals\Pages;
 use App\Filament\Resources\SavingWithdrawals\SavingWithdrawalResource;
 use App\Models\SavingWithdrawal;
 use Filament\Actions\CreateAction;
+use Filament\Facades\Filament;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,7 +20,14 @@ class ListSavingWithdrawals extends ListRecords
             CreateAction::make()
                 ->label('Ajukan Penarikan')
                 ->icon('heroicon-o-plus-circle')
-                ->modalHeading('Ajukan Penarikan'),
+                ->modalHeading('Ajukan Penarikan')
+                ->mutateFormDataUsing(function (array $data): array {
+                    if ($tenant = Filament::getTenant()) {
+                        $data['cooperative_id'] = $tenant->getKey();
+                    }
+
+                    return $data;
+                }),
         ];
     }
 
@@ -35,25 +43,25 @@ class ListSavingWithdrawals extends ListRecords
                 ->icon('heroicon-o-clock')
                 ->badge(SavingWithdrawal::query()->where('status', 'requested')->count())
                 ->badgeColor('warning')
-                ->modifyQueryUsing(fn(Builder $query) => $query->where('status', 'requested')),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'requested')),
 
             'approved' => Tab::make('Disetujui')
                 ->icon('heroicon-o-check-circle')
                 ->badge(SavingWithdrawal::query()->where('status', 'approved')->count())
                 ->badgeColor('success')
-                ->modifyQueryUsing(fn(Builder $query) => $query->where('status', 'approved')),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'approved')),
 
             'rejected' => Tab::make('Ditolak')
                 ->icon('heroicon-o-x-circle')
                 ->badge(SavingWithdrawal::query()->where('status', 'rejected')->count())
                 ->badgeColor('danger')
-                ->modifyQueryUsing(fn(Builder $query) => $query->where('status', 'rejected')),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'rejected')),
 
             'disbursed' => Tab::make('Dicairkan')
                 ->icon('heroicon-o-banknotes')
                 ->badge(SavingWithdrawal::query()->where('status', 'disbursed')->count())
                 ->badgeColor('info')
-                ->modifyQueryUsing(fn(Builder $query) => $query->where('status', 'disbursed')),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'disbursed')),
         ];
     }
 }

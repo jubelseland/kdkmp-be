@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Articles\Schemas;
 
+use App\Support\UploadHelper;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
@@ -10,7 +11,6 @@ use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Illuminate\Support\Str;
 
 class ArticleForm
 {
@@ -56,9 +56,10 @@ class ArticleForm
                                 '4:3',
                                 '1:1',
                             ])
+                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                             ->directory('articles')
                             ->visibility('public')
-                            ->disk('public')
+                            ->disk('s3-proxy')
                             ->maxSize(5120)
                             ->helperText('Ukuran maksimal 5MB. Rasio yang disarankan: 16:9'),
 
@@ -69,10 +70,10 @@ class ArticleForm
                                 ['bold', 'italic', 'underline', 'strike', 'subscript', 'superscript', 'link'],
                                 ['h2', 'h3', 'alignStart', 'alignCenter', 'alignEnd'],
                                 ['blockquote', 'codeBlock', 'bulletList', 'orderedList'],
-                                ['table', 'attachFiles'], // The `customBlocks` and `mergeTags` tools are also added here if those features are used.
+                                ['table', 'attachFiles'],
                                 ['undo', 'redo'],
                             ])
-                            ->fileAttachmentsDisk('public')
+                            ->fileAttachmentsDisk('s3-proxy')
                             ->fileAttachmentsDirectory('articles')
                             ->fileAttachmentsVisibility('public'),
 

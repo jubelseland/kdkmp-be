@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Stores\Tables;
 
+use App\Support\MediaUrl;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -23,8 +24,8 @@ class StoresTable
             ->columns([
                 ImageColumn::make('logo')
                     ->label('Logo')
-                    ->disk('public')
-                    ->defaultImageUrl('/assets/images/placeholder/building-storefront.png'),
+                    ->getStateUsing(fn ($record) => MediaUrl::fromKey($record->logo))
+                    ->defaultImageUrl('/assets/icons/ic-building-storefront.png'),
 
                 TextColumn::make('name')
                     ->label('Nama Toko')
@@ -35,19 +36,19 @@ class StoresTable
                 TextColumn::make('store_type')
                     ->label('Tipe Toko')
                     ->badge()
-                    ->formatStateUsing(fn(string $state): string => match ($state) {
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
                         'grocery' => 'Sembako',
                         'pharmacy' => 'Apotek',
                         'general' => 'General',
                         default => $state,
                     })
-                    ->color(fn(string $state): string => match ($state) {
+                    ->color(fn (string $state): string => match ($state) {
                         'grocery' => 'danger',
                         'pharmacy' => 'info',
                         'general' => 'gray',
                         default => 'gray',
                     })
-                    ->icon(fn(string $state): string => match ($state) {
+                    ->icon(fn (string $state): string => match ($state) {
                         'grocery' => 'heroicon-o-shopping-bag',
                         'pharmacy' => 'heroicon-o-beaker',
                         'general' => 'heroicon-o-building-storefront',
@@ -78,9 +79,9 @@ class StoresTable
                 TextColumn::make('is_official')
                     ->label('Official POS')
                     ->badge()
-                    ->formatStateUsing(fn($state) => $state ? 'Official' : 'Regular')
-                    ->color(fn($state) => $state ? 'success' : 'gray')
-                    ->icon(fn($state) => $state ? 'heroicon-o-check-circle' : 'heroicon-o-x-circle')
+                    ->formatStateUsing(fn ($state) => $state ? 'Official' : 'Regular')
+                    ->color(fn ($state) => $state ? 'success' : 'gray')
+                    ->icon(fn ($state) => $state ? 'heroicon-o-check-circle' : 'heroicon-o-x-circle')
                     ->alignCenter(),
 
                 ToggleColumn::make('is_active')

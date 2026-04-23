@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,6 +13,7 @@ class ChartOfAccount extends Model
   use SoftDeletes;
 
   protected $fillable = [
+    'cooperative_id',
     'code',
     'name',
     'account_type',
@@ -35,6 +37,14 @@ class ChartOfAccount extends Model
     'updated_at' => 'datetime',
     'deleted_at' => 'datetime',
   ];
+
+  /**
+   * Koperasi pemilik COA ini (null = COA global).
+   */
+  public function cooperative(): BelongsTo
+  {
+    return $this->belongsTo(Cooperative::class);
+  }
 
   /**
    * Get the parent account.
@@ -93,6 +103,31 @@ class ChartOfAccount extends Model
       ->orderBy('level')
       ->orderBy('order')
       ->orderBy('code');
+  }
+
+  /**
+   * Hanya COA global (bawaan sistem, cooperative_id = null).
+   */
+  public function scopeGlobal(Builder $query): Builder
+  {
+    return $query->whereNull('cooperative_id');
+  }
+
+  /**
+   * COA yang tersedia untuk koperasi tertentu:
+   * COA global + COA milik koperasi itu sendiri.
+   */
+  public function scopeForCooperative(Builder $query, int $cooperativeId): Builder
+  {
+    return $query->where(function (Builder $q) use ($cooperativeId) {
+      $q->whereNull('cooperative_id')
+        ->orWhere('cooperative_id', $cooperativeId);
+    });
+  }
+
+  public function isGlobal(): bool
+  {
+    return $this->cooperative_id === null;
   }
 
   /**

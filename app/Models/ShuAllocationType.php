@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,6 +13,7 @@ class ShuAllocationType extends Model
     use SoftDeletes;
 
     protected $fillable = [
+        'cooperative_id',
         'name',
         'code',
         'allocation_type',
@@ -26,6 +28,14 @@ class ShuAllocationType extends Model
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',
     ];
+
+    /**
+     * Koperasi pemilik tipe alokasi ini (null = tipe global).
+     */
+    public function cooperative(): BelongsTo
+    {
+        return $this->belongsTo(Cooperative::class);
+    }
 
     /**
      * Get the chart of account for this allocation type.
@@ -73,5 +83,30 @@ class ShuAllocationType extends Model
     public function scopeDefault($query)
     {
         return $query->whereBetween('order', [1, 9]);
+    }
+
+    /**
+     * Hanya tipe alokasi global (cooperative_id = null).
+     */
+    public function scopeGlobal(Builder $query): Builder
+    {
+        return $query->whereNull('cooperative_id');
+    }
+
+    /**
+     * Tipe alokasi yang tersedia untuk koperasi tertentu:
+     * global + milik koperasi itu sendiri.
+     */
+    public function scopeForCooperative(Builder $query, int $cooperativeId): Builder
+    {
+        return $query->where(function (Builder $q) use ($cooperativeId) {
+            $q->whereNull('cooperative_id')
+              ->orWhere('cooperative_id', $cooperativeId);
+        });
+    }
+
+    public function isGlobal(): bool
+    {
+        return $this->cooperative_id === null;
     }
 }

@@ -15,7 +15,6 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
-use Filament\Support\RawJs;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -170,9 +169,9 @@ class CreateOpeningBalanceAction
             TextInput::make('debit_amount')
               ->label('Saldo Debit')
               ->prefix('Rp')
-              ->mask(RawJs::make('$money($input)'))
-              ->stripCharacters(',')
+              ->inputMode('decimal')
               ->numeric()
+              ->minValue(0)
               ->default(0)
               ->required()
               ->live(onBlur: true)
@@ -193,9 +192,9 @@ class CreateOpeningBalanceAction
             TextInput::make('credit_amount')
               ->label('Saldo Kredit')
               ->prefix('Rp')
-              ->mask(RawJs::make('$money($input)'))
-              ->stripCharacters(',')
+              ->inputMode('decimal')
               ->numeric()
+              ->minValue(0)
               ->default(0)
               ->required()
               ->live(onBlur: true)

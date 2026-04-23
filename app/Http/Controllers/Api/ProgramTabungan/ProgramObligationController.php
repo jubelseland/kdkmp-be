@@ -6,192 +6,153 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\ProgramTabungan\ProgramObligationResource;
 use App\Models\ProgramAccount;
 use App\Models\ProgramObligation;
+use App\Traits\ApiResponse;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Carbon\Carbon;
 
 class ProgramObligationController extends Controller
 {
-  /**
-   * List semua obligations untuk account tertentu
-   * GET /api/program-accounts/{account_id}/obligations
-   */
-  public function index(Request $request, int $accountId): JsonResponse
-  {
-    try {
-      $member = $request->attributes->get('member');
-      $user = Auth::user();
+    use ApiResponse;
 
-      // Verify account belongs to member
-      $account = ProgramAccount::where('member_id', $member->id)
-        ->where('cooperative_id', $user->cooperative_id)
-        ->find($accountId);
+    /**
+     * List semua obligations untuk account tertentu
+     * GET /api/program-accounts/{account_id}/obligations
+     */
+    public function index(Request $request, int $accountId): JsonResponse
+    {
+        try {
+            $member = $request->attributes->get('member');
+            $user = $request->user();
 
-      if (!$account) {
-        return response()->json([
-          'success' => false,
-          'message' => 'Rekening tabungan tidak ditemukan',
-        ], 404);
-      }
+            // Verify account belongs to member
+            $account = ProgramAccount::where('member_id', $member->id)
+                ->where('cooperative_id', $user->cooperative_id)
+                ->find($accountId);
 
-      $perPage = $request->get('per_page', 15);
-      $status = $request->get('status');
-      $periodYear = $request->get('period_year');
-      $periodMonth = $request->get('period_month');
+            if (! $account) {
+                return $this->notFoundResponse('Rekening tabungan tidak ditemukan');
+            }
 
-      $query = ProgramObligation::where('program_account_id', $account->id)
-        ->orderBy('period_year')
-        ->orderBy('period_month');
+            $perPage = $request->get('per_page', 15);
+            $status = $request->get('status');
+            $periodYear = $request->get('period_year');
+            $periodMonth = $request->get('period_month');
 
-      if ($status) {
-        $query->where('status', $status);
-      }
+            $query = ProgramObligation::where('program_account_id', $account->id)
+                ->orderBy('period_year')
+                ->orderBy('period_month');
 
-      if ($periodYear) {
-        $query->where('period_year', $periodYear);
-      }
+            if ($status) {
+                $query->where('status', $status);
+            }
 
-      if ($periodMonth) {
-        $query->where('period_month', $periodMonth);
-      }
+            if ($periodYear) {
+                $query->where('period_year', $periodYear);
+            }
 
-      $obligations = $query->paginate($perPage);
+            if ($periodMonth) {
+                $query->where('period_month', $periodMonth);
+            }
 
-      // Calculate summary
-      $allObligations = ProgramObligation::where('program_account_id', $account->id)->get();
-      $summary = [
-        'total' => $allObligations->count(),
-        'paid' => $allObligations->where('status', 'paid')->count(),
-        'pending' => $allObligations->where('status', 'pending')->count(),
-        'overdue' => $allObligations->where('status', 'overdue')->count(),
-        'total_obligated' => (float) $allObligations->sum('obligated_amount'),
-        'total_paid' => (float) $allObligations->sum('paid_amount'),
-        'total_remaining' => (float) $allObligations->sum('remaining_amount'),
-      ];
+            $obligations = $query->paginate($perPage);
 
-      return response()->json([
-        'success' => true,
-        'message' => 'Daftar jadwal tagihan berhasil diambil',
-        'data' => [
-          'obligations' => ProgramObligationResource::collection($obligations),
-          'summary' => $summary,
-          'pagination' => [
-            'current_page' => $obligations->currentPage(),
-            'last_page' => $obligations->lastPage(),
-            'per_page' => $obligations->perPage(),
-            'total' => $obligations->total(),
-            'from' => $obligations->firstItem(),
-            'to' => $obligations->lastItem(),
-          ],
-        ],
-      ], 200);
-    } catch (\Exception $e) {
-      return response()->json([
-        'success' => false,
-        'message' => 'Gagal mengambil daftar jadwal tagihan',
-        'error' => $e->getMessage(),
-      ], 500);
+            // Calculate summary
+            $allObligations = ProgramObligation::where('program_account_id', $account->id)->get();
+            $summary = [
+                'total' => $allObligations->count(),
+                'paid' => $allObligations->where('status', 'paid')->count(),
+                'pending' => $allObligations->where('status', 'pending')->count(),
+                'overdue' => $allObligations->where('status', 'overdue')->count(),
+                'total_obligated' => (float) $allObligations->sum('obligated_amount'),
+                'total_paid' => (float) $allObligations->sum('paid_amount'),
+                'total_remaining' => (float) $allObligations->sum('remaining_amount'),
+            ];
+
+            return $this->successResponse(
+                [
+                    'obligations' => ProgramObligationResource::collection($obligations),
+                    'summary' => $summary,
+                ],
+                'Daftar jadwal tagihan berhasil diambil',
+                200,
+                [
+                    'pagination' => $this->paginationFrom($obligations),
+                ]
+            );
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengambil daftar jadwal tagihan', $e);
+        }
     }
-  }
 
-  /**
-   * Detail obligation tertentu
-   * GET /api/program-accounts/{account_id}/obligations/{id}
-   */
-  public function show(Request $request, int $accountId, int $id): JsonResponse
-  {
-    try {
-      $member = $request->attributes->get('member');
-      $user = Auth::user();
+    /**
+     * Detail obligation tertentu
+     * GET /api/program-accounts/{account_id}/obligations/{id}
+     */
+    public function show(Request $request, int $accountId, int $id): JsonResponse
+    {
+        try {
+            $member = $request->attributes->get('member');
+            $user = $request->user();
 
-      // Verify account belongs to member
-      $account = ProgramAccount::where('member_id', $member->id)
-        ->where('cooperative_id', $user->cooperative_id)
-        ->find($accountId);
+            // Verify account belongs to member
+            $account = ProgramAccount::where('member_id', $member->id)
+                ->where('cooperative_id', $user->cooperative_id)
+                ->find($accountId);
 
-      if (!$account) {
-        return response()->json([
-          'success' => false,
-          'message' => 'Rekening tabungan tidak ditemukan',
-        ], 404);
-      }
+            if (! $account) {
+                return $this->notFoundResponse('Rekening tabungan tidak ditemukan');
+            }
 
-      $obligation = ProgramObligation::where('program_account_id', $account->id)
-        ->with(['programTransactions' => function ($query) {
-          $query->where('confirmation_status', 'confirmed')
-            ->orderByDesc('transaction_date');
-        }])
-        ->find($id);
+            $obligation = ProgramObligation::where('program_account_id', $account->id)
+                ->with(['programTransactions' => function ($query) {
+                    $query->where('confirmation_status', 'confirmed')
+                        ->orderByDesc('transaction_date');
+                }])
+                ->find($id);
 
-      if (!$obligation) {
-        return response()->json([
-          'success' => false,
-          'message' => 'Jadwal tagihan tidak ditemukan',
-        ], 404);
-      }
+            if (! $obligation) {
+                return $this->notFoundResponse('Jadwal tagihan tidak ditemukan');
+            }
 
-      return response()->json([
-        'success' => true,
-        'message' => 'Detail jadwal tagihan berhasil diambil',
-        'data' => new ProgramObligationResource($obligation),
-      ], 200);
-    } catch (\Exception $e) {
-      return response()->json([
-        'success' => false,
-        'message' => 'Gagal mengambil detail jadwal tagihan',
-        'error' => $e->getMessage(),
-      ], 500);
+            return $this->resourceResponse(new ProgramObligationResource($obligation), 'Detail jadwal tagihan berhasil diambil');
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengambil detail jadwal tagihan', $e);
+        }
     }
-  }
 
-  /**
-   * Tagihan bulan ini (current)
-   * GET /api/program-accounts/{account_id}/obligations/current
-   */
-  public function current(Request $request, int $accountId): JsonResponse
-  {
-    try {
-      $member = $request->attributes->get('member');
-      $user = Auth::user();
+    /**
+     * Tagihan bulan ini (current)
+     * GET /api/program-accounts/{account_id}/obligations/current
+     */
+    public function current(Request $request, int $accountId): JsonResponse
+    {
+        try {
+            $member = $request->attributes->get('member');
+            $user = $request->user();
 
-      $account = ProgramAccount::where('member_id', $member->id)
-        ->where('cooperative_id', $user->cooperative_id)
-        ->find($accountId);
+            $account = ProgramAccount::where('member_id', $member->id)
+                ->where('cooperative_id', $user->cooperative_id)
+                ->find($accountId);
 
-      if (!$account) {
-        return response()->json([
-          'success' => false,
-          'message' => 'Rekening tabungan tidak ditemukan',
-        ], 404);
-      }
+            if (! $account) {
+                return $this->notFoundResponse('Rekening tabungan tidak ditemukan');
+            }
 
-      $currentDate = Carbon::now();
-      $obligation = ProgramObligation::where('program_account_id', $account->id)
-        ->where('period_year', $currentDate->year)
-        ->where('period_month', $currentDate->month)
-        ->where('status', '!=', 'paid')
-        ->first();
+            $currentDate = Carbon::now();
+            $obligation = ProgramObligation::where('program_account_id', $account->id)
+                ->where('period_year', $currentDate->year)
+                ->where('period_month', $currentDate->month)
+                ->where('status', '!=', 'paid')
+                ->first();
 
-      if (!$obligation) {
-        return response()->json([
-          'success' => true,
-          'message' => 'Tidak ada tagihan untuk bulan ini',
-          'data' => null,
-        ], 200);
-      }
+            if (! $obligation) {
+                return $this->successResponse(null, 'Tidak ada tagihan untuk bulan ini');
+            }
 
-      return response()->json([
-        'success' => true,
-        'message' => 'Tagihan bulan ini berhasil diambil',
-        'data' => new ProgramObligationResource($obligation),
-      ], 200);
-    } catch (\Exception $e) {
-      return response()->json([
-        'success' => false,
-        'message' => 'Gagal mengambil tagihan bulan ini',
-        'error' => $e->getMessage(),
-      ], 500);
+            return $this->resourceResponse(new ProgramObligationResource($obligation), 'Tagihan bulan ini berhasil diambil');
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengambil tagihan bulan ini', $e);
+        }
     }
-  }
 }

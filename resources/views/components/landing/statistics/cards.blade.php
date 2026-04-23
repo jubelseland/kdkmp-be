@@ -5,7 +5,7 @@
                 Membangun Kepercayaan dengan Kinerja Terbukti
             </h2>
             <p class="mt-6 text-base leading-7 text-gray-600 dark:text-gray-300">
-                Koperasi Desa Merah Putih terus berkomitmen memberikan layanan terbaik dengan teknologi digital yang inovatif untuk kesejahteraan anggota dan masyarakat.
+                Koperasi umum Kabupaten Tangerang terus berkomitmen memberikan layanan terbaik dengan teknologi digital yang inovatif untuk kesejahteraan anggota dan masyarakat.
             </p>
         </div>
         

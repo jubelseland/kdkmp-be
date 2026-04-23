@@ -5,7 +5,7 @@
   @include('partials.head')
 
   <!-- Page Title -->
-  <title>@yield('title', 'Koperasi Desa Merah Putih')</title>
+  <title>@yield('title', 'Portal Koperasi Umum Kabupaten Tangerang')</title>
 
   <!-- Custom Landing Page Styles -->
   <link rel="stylesheet" href="{{ asset('css/landing.css') }}">
@@ -14,7 +14,7 @@
   @stack('styles')
 </head>
 
-<body class="bg-white dark:bg-gray-900 transition-colors" x-data="landingPage">
+<body class="bg-white transition-colors" x-data="landingPage">
   <!-- Header -->
   @include('components.landing.header.navbar')
   @include('components.landing.header.mobile-menu')

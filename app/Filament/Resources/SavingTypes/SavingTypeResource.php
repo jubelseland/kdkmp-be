@@ -29,9 +29,9 @@ class SavingTypeResource extends Resource
 
     protected static ?string $navigationLabel = 'Data Jenis Simpanan';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Simpanan';
+    protected static string | UnitEnum | null $navigationGroup = 'Master Data';
 
-    protected static ?int $navigationSort = 0;
+    protected static ?int $navigationSort = 2;
 
     public static function form(Schema $schema): Schema
     {

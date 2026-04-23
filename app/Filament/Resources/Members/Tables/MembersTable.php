@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Members\Tables;
 
 use App\Filament\Imports\MemberImporter;
+use App\Support\MediaUrl;
 use App\Filament\Resources\Members\Actions\ApproveMemberAction;
 use App\Filament\Resources\Members\Actions\BulkApproveMemberAction;
 use App\Filament\Resources\Members\Actions\BulkRejectMemberAction;
@@ -31,11 +32,11 @@ class MembersTable
                     ->label('Foto Profil')
                     ->imageHeight(40)
                     ->circular()
-                    ->disk('public')
-                    ->defaultImageUrl(fn($record) => match ($record->gender ?? null) {
-                        'male' => asset('assets/images/man.jpeg'),
-                        'female' => asset('assets/images/girl.jpeg'),
-                        default => asset('assets/images/man.jpeg'),
+                    ->getStateUsing(fn ($record) => MediaUrl::fromKey($record->profile_photo))
+                    ->defaultImageUrl(fn ($record) => match ($record->gender ?? null) {
+                        'male' => asset('assets/images/img-man.jpeg'),
+                        'female' => asset('assets/images/img-girl.jpeg'),
+                        default => asset('assets/images/img-man.jpeg'),
                     }),
                 TextColumn::make('full_name')
                     ->label('Nama')
@@ -54,12 +55,12 @@ class MembersTable
                     ->label('Jenis Kelamin')
                     ->sortable()
                     ->badge()
-                    ->color(fn(string $state): string => match ($state) {
+                    ->color(fn (string $state): string => match ($state) {
                         'male' => 'info',
                         'female' => 'danger',
                         default => 'gray',
                     })
-                    ->formatStateUsing(fn(string $state): string => match ($state) {
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
                         'male' => 'Laki-laki',
                         'female' => 'Perempuan',
                         default => $state,
@@ -68,14 +69,15 @@ class MembersTable
                     ->label('NIK')
                     ->searchable()
                     ->formatStateUsing(function ($state) {
-                        if (!$state || strlen($state) < 6) {
+                        if (! $state || strlen($state) < 6) {
                             return $state;
                         }
                         // Show first 3 and last 4 digits, mask the rest
                         $start = substr($state, 0, 3);
                         $end = substr($state, -4);
                         $masked = str_repeat('*', strlen($state) - 7);
-                        return $start . $masked . $end;
+
+                        return $start.$masked.$end;
                     }),
                 TextColumn::make('phone')
                     ->label('No. Telepon')
@@ -87,7 +89,7 @@ class MembersTable
                 TextColumn::make('membership_status')
                     ->label('Status')
                     ->badge()
-                    ->icon(fn(string $state): string => match ($state) {
+                    ->icon(fn (string $state): string => match ($state) {
                         'active' => 'heroicon-o-check-badge',
                         'inactive' => 'heroicon-o-x-circle',
                         'suspended' => 'heroicon-o-exclamation-triangle',
@@ -95,7 +97,7 @@ class MembersTable
                         'pending' => 'heroicon-o-clock',
                         default => 'heroicon-o-question-mark-circle',
                     })
-                    ->color(fn(string $state): string => match ($state) {
+                    ->color(fn (string $state): string => match ($state) {
                         'active' => 'success',
                         'inactive' => 'gray',
                         'suspended' => 'danger',
@@ -103,7 +105,7 @@ class MembersTable
                         'pending' => 'warning',
                         default => 'gray',
                     })
-                    ->formatStateUsing(fn(string $state): string => match ($state) {
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
                         'active' => 'Aktif',
                         'inactive' => 'Tidak Aktif',
                         'suspended' => 'Ditangguhkan',
@@ -144,12 +146,12 @@ class MembersTable
                     EditAction::make(),
                     ApproveMemberAction::make(),
                     RejectMemberAction::make(),
-                ])
+                ]),
             ])
             ->headerActions([
-                ImportAction::make()
-                    ->importer(MemberImporter::class)
-                    ->icon('heroicon-m-arrow-down-tray'),
+                // ImportAction::make()
+                //     ->importer(MemberImporter::class)
+                //     ->icon('heroicon-m-arrow-down-tray'),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

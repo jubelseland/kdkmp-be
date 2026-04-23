@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ProgramTransactions\Tables;
 
 use App\Filament\Resources\ProgramTransactions\Actions\ApproveProgramTransactionAction;
+use App\Support\MediaUrl;
 use App\Filament\Resources\ProgramTransactions\Actions\RejectProgramTransactionAction;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -19,7 +20,6 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Storage;
 
 class ProgramTransactionsTable
 {
@@ -142,7 +142,7 @@ class ProgramTransactionsTable
                     Action::make('view-proof')
                         ->label('Bukti Transfer')
                         ->icon('heroicon-o-photo')
-                        ->url(fn($record) => $record->transfer_proof ? Storage::url($record->transfer_proof) : null, true)
+                        ->url(fn ($record) => MediaUrl::fromKey($record->transfer_proof), true)
                         ->openUrlInNewTab()
                         ->visible(fn($record) => filled($record->transfer_proof)),
                     ViewAction::make()

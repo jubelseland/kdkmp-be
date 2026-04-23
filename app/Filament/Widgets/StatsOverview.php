@@ -3,6 +3,9 @@
 namespace App\Filament\Widgets;
 
 use App\Models\Member;
+use App\Models\Loan;
+use App\Models\LoanPayment;
+use App\Models\ProgramAccount;
 use App\Models\SavingAccount;
 use App\Models\SavingTransaction;
 use App\Models\SavingWithdrawal;
@@ -34,6 +37,8 @@ class StatsOverview extends StatsOverviewWidget
             $startDate = $dateRange['start'];
             $endDate = $dateRange['end'];
         }
+
+        $cooperativeId = Filament::getTenant()?->id ?? Auth::user()?->cooperative_id;
 
         // Total Anggota (Filament tenancy otomatis filter cooperative_id)
         $totalMembersQuery = Member::query();
@@ -98,12 +103,71 @@ class StatsOverview extends StatsOverviewWidget
         $averageBalance = $totalMembers > 0 ? $totalSavings / $totalMembers : 0;
         $averageBalanceFormatted = 'Rp ' . number_format($averageBalance, 0, ',', '.');
 
+        // ---- Kartu Pinjaman ----
+        $loanBaseQuery = Loan::query();
+        if ($cooperativeId) {
+            $loanBaseQuery->where('cooperative_id', $cooperativeId);
+        }
+        if ($startDate) {
+            $loanBaseQuery->whereDate('created_at', '>=', $startDate);
+        }
+        if ($endDate) {
+            $loanBaseQuery->whereDate('created_at', '<=', $endDate);
+        }
+
+        $activeLoans = (clone $loanBaseQuery)
+            ->where('status', 'active')
+            ->count();
+
+        $totalLoanDisbursed = (clone $loanBaseQuery)
+            ->whereIn('status', ['active', 'completed'])
+            ->sum('amount') ?? 0;
+        $totalLoanDisbursedFormatted = 'Rp ' . number_format($totalLoanDisbursed, 0, ',', '.');
+
+        $confirmedPaymentsSubQuery = LoanPayment::query()
+            ->select('loan_id', DB::raw('COALESCE(SUM(amount), 0) as total_paid'))
+            ->where('status', 'confirmed')
+            ->groupBy('loan_id');
+        if ($cooperativeId) {
+            $confirmedPaymentsSubQuery->where('cooperative_id', $cooperativeId);
+        }
+
+        $outstandingLoanTotal = (float) (Loan::query()
+            ->when($cooperativeId, fn(Builder $query) => $query->where('cooperative_id', $cooperativeId))
+            ->when($startDate, fn(Builder $query) => $query->whereDate('created_at', '>=', $startDate))
+            ->when($endDate, fn(Builder $query) => $query->whereDate('created_at', '<=', $endDate))
+            ->whereIn('status', ['active', 'defaulted'])
+            ->leftJoinSub($confirmedPaymentsSubQuery, 'payment_summary', function ($join) {
+                $join->on('loans.id', '=', 'payment_summary.loan_id');
+            })
+            ->selectRaw('COALESCE(SUM(loans.total_loan_amount - COALESCE(payment_summary.total_paid, 0)), 0) as outstanding_total')
+            ->value('outstanding_total') ?? 0);
+        $outstandingLoanTotalFormatted = 'Rp ' . number_format($outstandingLoanTotal, 0, ',', '.');
+
+        $outstandingBorrowerCount = Loan::query()
+            ->when($cooperativeId, fn(Builder $query) => $query->where('cooperative_id', $cooperativeId))
+            ->when($startDate, fn(Builder $query) => $query->whereDate('created_at', '>=', $startDate))
+            ->when($endDate, fn(Builder $query) => $query->whereDate('created_at', '<=', $endDate))
+            ->whereIn('status', ['active', 'defaulted'])
+            ->distinct('member_id')
+            ->count('member_id');
+
+        // ---- Kartu Program Tabungan ----
+        $runningProgramAccountsQuery = ProgramAccount::query()
+            ->when($cooperativeId, fn(Builder $query) => $query->where('cooperative_id', $cooperativeId))
+            ->when($startDate, fn(Builder $query) => $query->whereDate('created_at', '>=', $startDate))
+            ->when($endDate, fn(Builder $query) => $query->whereDate('created_at', '<=', $endDate))
+            ->where('status', 'saving');
+
+        $runningProgramAccounts = (clone $runningProgramAccountsQuery)->count();
+        $runningProgramMembers = (clone $runningProgramAccountsQuery)
+            ->distinct('member_id')
+            ->count('member_id');
+
         // ---- Kartu Laporan Keuangan (SHU, Aset, Ekuitas) ----
-        $cooperativeId = Filament::getTenant()?->id ?? Auth::user()?->cooperative_id;
         $financeStats = [
             'shu' => null,
             'total_assets' => null,
-            'total_liabilities_equity' => null,
         ];
 
         if ($cooperativeId && $startDate && $endDate) {
@@ -121,7 +185,6 @@ class StatsOverview extends StatsOverviewWidget
             try {
                 $balanceSheet = $financeService->getBalanceSheet($cooperativeId, $endDate);
                 $financeStats['total_assets'] = $balanceSheet['assets']['total_assets'] ?? null;
-                $financeStats['total_liabilities_equity'] = $balanceSheet['total_liabilities_and_equity'] ?? null;
             } catch (\Throwable $e) {
                 // Biarkan kosong jika ada error data
             }
@@ -138,7 +201,7 @@ class StatsOverview extends StatsOverviewWidget
                 ->descriptionIcon('heroicon-m-user-plus')
                 ->color('success'),
 
-            Stat::make('Total Tabungan', $totalSavingsFormatted)
+            Stat::make('Total Simpanan', $totalSavingsFormatted)
                 ->description('Saldo keseluruhan koperasi')
                 ->descriptionIcon('heroicon-m-banknotes')
                 ->color('primary'),
@@ -153,10 +216,25 @@ class StatsOverview extends StatsOverviewWidget
             //     ->descriptionIcon('heroicon-m-arrow-down-tray')
             //     ->color('warning'),
 
-            Stat::make('Rata-rata Saldo', $averageBalanceFormatted)
+            Stat::make('Rata-rata Saldo Simpanan', $averageBalanceFormatted)
                 ->description('Per anggota')
                 ->descriptionIcon('heroicon-m-calculator')
                 ->color('info'),
+
+            Stat::make('Pinjaman Berjalan', $activeLoans)
+                ->description('Jumlah pinjaman aktif')
+                ->descriptionIcon('heroicon-m-check-circle')
+                ->color('warning'),
+
+            Stat::make('Total Pencairan Pinjaman', $totalLoanDisbursedFormatted)
+                ->description('Akumulasi pokok pinjaman aktif & selesai')
+                ->descriptionIcon('heroicon-m-banknotes')
+                ->color('primary'),
+
+            Stat::make('Sisa Piutang Pinjaman', $outstandingLoanTotalFormatted)
+                ->description('Outstanding dari ' . $outstandingBorrowerCount . ' anggota peminjam')
+                ->descriptionIcon('heroicon-m-scale')
+                ->color('danger'),
 
             // SHU / Laba Bersih periode
             Stat::make('SHU Berjalan', $formatCurrency($financeStats['shu']))
@@ -170,9 +248,9 @@ class StatsOverview extends StatsOverviewWidget
                 ->descriptionIcon('heroicon-m-building-library')
                 ->color('primary'),
 
-            Stat::make('Total Kewajiban + Ekuitas', $formatCurrency($financeStats['total_liabilities_equity']))
-                ->description('Harus seimbang dengan total aset')
-                ->descriptionIcon('heroicon-m-scale')
+            Stat::make('Program Tabungan (Sedang Berjalan)', $runningProgramAccounts)
+                ->description('Dari ' . $runningProgramMembers . ' anggota')
+                ->descriptionIcon('heroicon-m-clock')
                 ->color('secondary'),
         ];
     }

@@ -3,41 +3,40 @@
 namespace App\Http\Controllers\Api\Report;
 
 use App\Http\Controllers\Controller;
+use App\Models\LoanPayment;
 use App\Models\Member;
+use App\Models\Order;
 use App\Models\SavingAccount;
+use App\Models\SavingTransaction;
+use App\Models\SavingWithdrawal;
+use App\Support\MediaUrl;
+use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ReportController extends Controller
 {
+    use ApiResponse;
+
     /**
      * Get summary report (total members, total savings, AD/ART info)
-     *
-     * @param Request $request
-     * @return JsonResponse
      */
     public function summary(Request $request): JsonResponse
     {
         try {
-            $user = Auth::user();
+            $user = $request->user();
             $cooperativeId = $user->cooperative_id;
 
-            if (!$cooperativeId) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'User tidak terhubung dengan koperasi',
-                ], 404);
+            if (! $cooperativeId) {
+                return $this->notFoundResponse('User tidak terhubung dengan koperasi');
             }
 
             $cooperative = $user->cooperative;
 
-            if (!$cooperative) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data koperasi tidak ditemukan',
-                ], 404);
+            if (! $cooperative) {
+                return $this->notFoundResponse('Data koperasi tidak ditemukan');
             }
 
             // Get total members (active only)
@@ -85,9 +84,9 @@ class ReportController extends Controller
             $adFileExists = false;
 
             if ($cooperative->ad_file) {
-                $adFileExists = Storage::disk('public')->exists($cooperative->ad_file);
+                $adFileExists = Storage::disk('s3')->exists($cooperative->ad_file);
                 if ($adFileExists) {
-                    $adFileUrl = asset('storage/' . $cooperative->ad_file);
+                    $adFileUrl = MediaUrl::fromKey($cooperative->ad_file);
                 }
             }
 
@@ -96,73 +95,56 @@ class ReportController extends Controller
             $artFileExists = false;
 
             if ($cooperative->art_file) {
-                $artFileExists = Storage::disk('public')->exists($cooperative->art_file);
+                $artFileExists = Storage::disk('s3')->exists($cooperative->art_file);
                 if ($artFileExists) {
-                    $artFileUrl = asset('storage/' . $cooperative->art_file);
+                    $artFileUrl = MediaUrl::fromKey($cooperative->art_file);
                 }
             }
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Laporan berhasil diambil',
-                'data' => [
-                    'members' => [
-                        'total' => $totalMembers,
-                        'male' => $totalMaleMember,
-                        'female' => $totalFemaleMember,
-                    ],
-                    'savings' => [
-                        'total' => $totalSavings,
-                        'by_type' => $savingsByTypeFormatted,
-                    ],
-                    'cooperative' => [
-                        'id' => $cooperative->id,
-                        'name' => $cooperative->name,
-                        'legal_number' => $cooperative->legal_number,
-                        'address' => $cooperative->address,
-                        'phone' => $cooperative->phone,
-                        'email' => $cooperative->email,
-                        'established_date' => $cooperative->established_date ? $cooperative->established_date->format('Y-m-d') : null,
-                        'logo' => $cooperative->logo ? asset('storage/' . $cooperative->logo) : null,
-                    ],
-                    'ad' => [
-                        'file_exists' => $adFileExists,
-                        'file_url' => $adFileUrl,
-                        'file_name' => $cooperative->ad_file ? basename($cooperative->ad_file) : null,
-                    ],
-                    'art' => [
-                        'file_exists' => $artFileExists,
-                        'file_url' => $artFileUrl,
-                        'file_name' => $cooperative->art_file ? basename($cooperative->art_file) : null,
-                    ],
+            return $this->successResponse([
+                'members' => [
+                    'total' => $totalMembers,
+                    'male' => $totalMaleMember,
+                    'female' => $totalFemaleMember,
                 ],
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Terjadi kesalahan server: ' . $e->getMessage(),
-            ], 500);
+                'savings' => [
+                    'total' => $totalSavings,
+                    'by_type' => $savingsByTypeFormatted,
+                ],
+                'cooperative' => [
+                    'id' => $cooperative->id,
+                    'name' => $cooperative->name,
+                    'legal_number' => $cooperative->legal_number,
+                    'address' => $cooperative->address,
+                    'phone' => $cooperative->phone,
+                    'email' => $cooperative->email,
+                    'established_date' => $cooperative->established_date ? $cooperative->established_date->format('Y-m-d') : null,
+                    'logo' => MediaUrl::fromKey($cooperative->logo),
+                ],
+                'ad' => [
+                    'file_exists' => $adFileExists,
+                    'file_url' => $adFileUrl,
+                    'file_name' => $cooperative->ad_file ? basename($cooperative->ad_file) : null,
+                ],
+                'art' => [
+                    'file_exists' => $artFileExists,
+                    'file_url' => $artFileUrl,
+                    'file_name' => $cooperative->art_file ? basename($cooperative->art_file) : null,
+                ],
+            ], 'Laporan berhasil diambil');
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengambil laporan', $e);
         }
     }
 
     /**
      * Get all transactions for authenticated member
-     *
-     * @param Request $request
-     * @return JsonResponse
      */
     public function getAllTransactions(Request $request): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $member = $user->member;
-
-            if (!$member) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data anggota tidak ditemukan',
-                ], 404);
-            }
+            $user = $request->user();
+            $member = $request->attributes->get('member');
 
             // Get query parameters
             $perPage = $request->get('per_page', 15);
@@ -174,8 +156,8 @@ class ReportController extends Controller
             $transactions = collect();
 
             // Get Saving Transactions
-            if (!$type || $type === 'savings') {
-                $savingTransactions = \App\Models\SavingTransaction::with(['savingAccount.savingType', 'paymentMethod'])
+            if (! $type || $type === 'savings') {
+                $savingTransactions = SavingTransaction::with(['savingAccount.savingType', 'paymentMethod'])
                     ->whereHas('savingAccount', function ($q) use ($member) {
                         $q->where('member_id', $member->id);
                     })
@@ -209,8 +191,8 @@ class ReportController extends Controller
             }
 
             // Get Loan Payments
-            if (!$type || $type === 'loans') {
-                $loanPayments = \App\Models\LoanPayment::with(['loan.loanType', 'paymentMethod'])
+            if (! $type || $type === 'loans') {
+                $loanPayments = LoanPayment::with(['loan.loanType', 'paymentMethod'])
                     ->whereHas('loan', function ($q) use ($member) {
                         $q->where('member_id', $member->id);
                     })
@@ -232,7 +214,7 @@ class ReportController extends Controller
                             'type_label' => 'Pembayaran Pinjaman',
                             'reference_number' => $payment->reference_number,
                             'amount' => (float) $payment->amount,
-                            'description' => 'Pembayaran Angsuran - ' . $payment->loan->loanType->name,
+                            'description' => 'Pembayaran Angsuran - '.$payment->loan->loanType->name,
                             'status' => $payment->status,
                             'status_label' => $this->getStatusLabel($payment->status),
                             'transaction_date' => $payment->payment_date->format('Y-m-d'),
@@ -244,8 +226,8 @@ class ReportController extends Controller
             }
 
             // Get Orders
-            if (!$type || $type === 'orders') {
-                $orders = \App\Models\Order::with(['paymentMethod'])
+            if (! $type || $type === 'orders') {
+                $orders = Order::with(['paymentMethod'])
                     ->where('member_id', $member->id)
                     ->where('cooperative_id', $user->cooperative_id)
                     ->when($status, function ($q) use ($status) {
@@ -277,8 +259,8 @@ class ReportController extends Controller
             }
 
             // Get Withdrawals
-            if (!$type || $type === 'withdrawals') {
-                $withdrawals = \App\Models\SavingWithdrawal::with(['savingAccount.savingType', 'memberBankAccount'])
+            if (! $type || $type === 'withdrawals') {
+                $withdrawals = SavingWithdrawal::with(['savingAccount.savingType', 'memberBankAccount'])
                     ->where('member_id', $member->id)
                     ->where('cooperative_id', $user->cooperative_id)
                     ->when($status, function ($q) use ($status) {
@@ -298,7 +280,7 @@ class ReportController extends Controller
                             'type_label' => 'Penarikan Simpanan',
                             'reference_number' => $withdrawal->bank_reference_number,
                             'amount' => (float) $withdrawal->amount,
-                            'description' => 'Penarikan - ' . $withdrawal->savingAccount->savingType->name,
+                            'description' => 'Penarikan - '.$withdrawal->savingAccount->savingType->name,
                             'status' => $withdrawal->status,
                             'status_label' => $this->getWithdrawalStatusLabel($withdrawal->status),
                             'transaction_date' => $withdrawal->request_date->format('Y-m-d'),
@@ -318,141 +300,103 @@ class ReportController extends Controller
             $offset = ($page - 1) * $perPage;
             $paginatedTransactions = $transactions->slice($offset, $perPage)->values();
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Daftar transaksi berhasil diambil',
-                'data' => $paginatedTransactions,
-                'meta' => [
-                    'current_page' => (int) $page,
-                    'last_page' => (int) ceil($total / $perPage),
-                    'per_page' => (int) $perPage,
-                    'total' => $total,
+            return $this->successResponse(
+                [
+                    'transactions' => $paginatedTransactions,
                 ],
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal mengambil daftar transaksi',
-                'error' => $e->getMessage(),
-            ], 500);
+                'Daftar transaksi berhasil diambil',
+                200,
+                [
+                    'pagination' => [
+                        'current_page' => (int) $page,
+                        'last_page' => (int) ceil($total / $perPage),
+                        'per_page' => (int) $perPage,
+                        'total' => $total,
+                        'from' => $total > 0 ? ($offset + 1) : null,
+                        'to' => $total > 0 ? min($offset + $paginatedTransactions->count(), $total) : null,
+                    ],
+                ]
+            );
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengambil daftar transaksi', $e);
         }
     }
 
     /**
      * Download AD file
      *
-     * @param Request $request
-     * @return JsonResponse|\Symfony\Component\HttpFoundation\BinaryFileResponse
+     * @return JsonResponse|BinaryFileResponse
      */
     public function downloadAd(Request $request)
     {
         try {
-            $user = Auth::user();
+            $user = $request->user();
             $cooperativeId = $user->cooperative_id;
 
-            if (!$cooperativeId) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'User tidak terhubung dengan koperasi',
-                ], 404);
+            if (! $cooperativeId) {
+                return $this->notFoundResponse('User tidak terhubung dengan koperasi');
             }
 
             $cooperative = $user->cooperative;
 
-            if (!$cooperative) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data koperasi tidak ditemukan',
-                ], 404);
+            if (! $cooperative) {
+                return $this->notFoundResponse('Data koperasi tidak ditemukan');
             }
 
-            if (!$cooperative->ad_file) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'File AD tidak tersedia',
-                ], 404);
+            if (! $cooperative->ad_file) {
+                return $this->notFoundResponse('File AD tidak tersedia');
             }
 
-            // Check if file exists
-            if (!Storage::disk('public')->exists($cooperative->ad_file)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'File AD tidak ditemukan di server',
-                ], 404);
+            if (! Storage::disk('s3')->exists($cooperative->ad_file)) {
+                return $this->notFoundResponse('File AD tidak ditemukan di server');
             }
 
-            // Get file path
-            $filePath = Storage::disk('public')->path($cooperative->ad_file);
-            $fileName = 'AD_' . str_replace(' ', '_', $cooperative->name) . '.pdf';
+            $fileName = 'AD_'.str_replace(' ', '_', $cooperative->name).'.pdf';
 
-            // Return file download response
-            return response()->download($filePath, $fileName, [
+            return Storage::disk('s3')->download($cooperative->ad_file, $fileName, [
                 'Content-Type' => 'application/pdf',
             ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Terjadi kesalahan server: ' . $e->getMessage(),
-            ], 500);
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengunduh file AD', $e);
         }
     }
 
     /**
      * Download ART file
      *
-     * @param Request $request
-     * @return JsonResponse|\Symfony\Component\HttpFoundation\BinaryFileResponse
+     * @return JsonResponse|BinaryFileResponse
      */
     public function downloadArt(Request $request)
     {
         try {
-            $user = Auth::user();
+            $user = $request->user();
             $cooperativeId = $user->cooperative_id;
 
-            if (!$cooperativeId) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'User tidak terhubung dengan koperasi',
-                ], 404);
+            if (! $cooperativeId) {
+                return $this->notFoundResponse('User tidak terhubung dengan koperasi');
             }
 
             $cooperative = $user->cooperative;
 
-            if (!$cooperative) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data koperasi tidak ditemukan',
-                ], 404);
+            if (! $cooperative) {
+                return $this->notFoundResponse('Data koperasi tidak ditemukan');
             }
 
-            if (!$cooperative->art_file) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'File ART tidak tersedia',
-                ], 404);
+            if (! $cooperative->art_file) {
+                return $this->notFoundResponse('File ART tidak tersedia');
             }
 
-            // Check if file exists
-            if (!Storage::disk('public')->exists($cooperative->art_file)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'File ART tidak ditemukan di server',
-                ], 404);
+            if (! Storage::disk('s3')->exists($cooperative->art_file)) {
+                return $this->notFoundResponse('File ART tidak ditemukan di server');
             }
 
-            // Get file path
-            $filePath = Storage::disk('public')->path($cooperative->art_file);
-            $fileName = 'ART_' . str_replace(' ', '_', $cooperative->name) . '.pdf';
+            $fileName = 'ART_'.str_replace(' ', '_', $cooperative->name).'.pdf';
 
-            // Return file download response
-            return response()->download($filePath, $fileName, [
+            return Storage::disk('s3')->download($cooperative->art_file, $fileName, [
                 'Content-Type' => 'application/pdf',
             ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Terjadi kesalahan server: ' . $e->getMessage(),
-            ], 500);
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengunduh file ART', $e);
         }
     }
 
@@ -460,8 +404,7 @@ class ReportController extends Controller
      * Download AD/ART file (deprecated - kept for backward compatibility)
      * Use downloadAd() or downloadArt() instead
      *
-     * @param Request $request
-     * @return JsonResponse|\Symfony\Component\HttpFoundation\BinaryFileResponse
+     * @return JsonResponse|BinaryFileResponse
      */
     public function downloadAdArt(Request $request)
     {

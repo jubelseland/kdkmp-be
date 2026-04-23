@@ -5,11 +5,20 @@
 'descriptionClass' => 'text-zinc-600',
 ])
 
+@php
+    $isKdkmpAuth = request()->routeIs('portal.kdkmp.*');
+    $logoSrc = $isKdkmpAuth
+        ? asset('assets/logos/logo-auth-kdkmp.png')
+        : asset('assets/logos/logo-auth-eksisting.png');
+    $logoAlt = $isKdkmpAuth
+        ? 'Koperasi Merah Putih Kabupaten Tangerang'
+        : 'Portal Koperasi Umum Kabupaten Tangerang';
+@endphp
+
 <div class="flex w-full flex-col items-center gap-4 text-center">
-    {{-- Logo sama seperti di navbar --}}
     <a href="{{ route('home') }}" class="-m-1.5 p-1.5 flex items-center gap-2">
-        <img src="{{ asset('assets/landing-page/logo.svg') }}"
-            alt="Koperasi Desa Merah Putih"
+        <img src="{{ $logoSrc }}"
+            alt="{{ $logoAlt }}"
             class="h-16 w-auto">
     </a>
 

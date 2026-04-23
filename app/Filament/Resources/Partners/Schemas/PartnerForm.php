@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Partners\Schemas;
 
 use App\Models\ProgramType;
+use App\Support\UploadHelper;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
@@ -37,7 +38,8 @@ class PartnerForm
                             ->label('Nomor Izin Berusaha')
                             ->numeric()
                             ->placeholder('Contoh: 9120000792674')
-                            ->maxLength(255),
+                            ->maxLength(255)
+                            ->required(),
                         TextInput::make('sk_number')
                             ->label('Nomor SK Kemenkumham')
                             ->placeholder('Contoh: AHU-0027149.AH.01.01.TAHUN 2021')
@@ -73,9 +75,10 @@ class PartnerForm
                             ->columnSpanFull(),
                         FileUpload::make('logo')
                             ->label('Logo')
-                            ->disk('public')
+                            ->disk('s3-proxy')
                             ->directory('partners/logos')
                             ->visibility('public')
+                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                             ->image()
                             ->imageEditor()
                             ->imageEditorAspectRatios([

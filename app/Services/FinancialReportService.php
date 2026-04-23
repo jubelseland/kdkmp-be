@@ -5,8 +5,9 @@ namespace App\Services;
 use App\Models\ChartOfAccount;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryDetail;
-use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -15,6 +16,14 @@ use Illuminate\Support\Facades\Log;
  */
 class FinancialReportService
 {
+  /**
+   * COA yang dipakai untuk laporan suatu koperasi: global + milik koperasi tersebut.
+   */
+  protected function chartOfAccountsForCooperative(int $cooperativeId): Builder
+  {
+    return ChartOfAccount::query()->forCooperative($cooperativeId);
+  }
+
   /**
    * Get Trial Balance (Neraca Saldo)
    *
@@ -26,8 +35,8 @@ class FinancialReportService
   {
     $date = Carbon::parse($date);
 
-    // Get all active accounts (COA sekarang global, tidak ada cooperative_id)
-    $accounts = ChartOfAccount::where('is_active', true)
+    $accounts = $this->chartOfAccountsForCooperative($cooperativeId)
+      ->where('is_active', true)
       ->orderBy('code')
       ->get();
 
@@ -101,8 +110,8 @@ class FinancialReportService
     $startDate = Carbon::parse($startDate);
     $endDate = Carbon::parse($endDate);
 
-    // Get all accounts with transactions in the period (COA sekarang global, tidak ada cooperative_id)
-    $allAccounts = ChartOfAccount::where('is_active', true)
+    $allAccounts = $this->chartOfAccountsForCooperative($cooperativeId)
+      ->where('is_active', true)
       ->whereIn('category', [
         'Pendapatan Operasional',
         'Pendapatan Non Operasional',
@@ -375,8 +384,8 @@ class FinancialReportService
     $startDate = Carbon::parse($startDate);
     $endDate = Carbon::parse($endDate);
 
-    // COA sekarang global, tidak ada cooperative_id
-    $account = ChartOfAccount::where('code', $accountCode)
+    $account = $this->chartOfAccountsForCooperative($cooperativeId)
+      ->where('code', $accountCode)
       ->firstOrFail();
 
     // Get beginning balance (before start date)
@@ -446,13 +455,13 @@ class FinancialReportService
     $startDate = Carbon::parse($startDate);
     $endDate = Carbon::parse($endDate);
 
-    // Get cash and bank accounts (Kas 1101 dan Bank 1102) - COA sekarang global
-    // Hanya transaksi yang berpasangan dengan Kas atau Bank yang masuk laporan arus kas
-    $cashAccount = ChartOfAccount::where('code', '1101')
+    $cashAccount = $this->chartOfAccountsForCooperative($cooperativeId)
+      ->where('code', '1101')
       ->where('is_active', true)
       ->first();
 
-    $bankAccount = ChartOfAccount::where('code', '1102')
+    $bankAccount = $this->chartOfAccountsForCooperative($cooperativeId)
+      ->where('code', '1102')
       ->where('is_active', true)
       ->first();
 
@@ -533,8 +542,8 @@ class FinancialReportService
     $startDate = Carbon::parse($startDate);
     $endDate = Carbon::parse($endDate);
 
-    // Get all equity accounts (COA is now global, no cooperative_id filter)
-    $equityAccounts = ChartOfAccount::where('account_type', 'equity')
+    $equityAccounts = $this->chartOfAccountsForCooperative($cooperativeId)
+      ->where('account_type', 'equity')
       ->where('category', 'Ekuitas')
       ->where('is_active', true)
       ->orderBy('code')
@@ -688,8 +697,8 @@ class FinancialReportService
    */
   protected function getAccountsByCategory(int $cooperativeId, string $category, ?Carbon $startDate, Carbon $endDate, bool $includeZeroBalances = false): array
   {
-    // COA sekarang global, tidak ada cooperative_id
-    $accounts = ChartOfAccount::where('category', $category)
+    $accounts = $this->chartOfAccountsForCooperative($cooperativeId)
+      ->where('category', $category)
       ->where('is_active', true)
       ->orderBy('code')
       ->get();
@@ -744,7 +753,8 @@ class FinancialReportService
   {
     // Identify accumulated depreciation accounts by name or code pattern
     // Common patterns: "Akumulasi Penyusutan", "Akumulasi Depresiasi", codes like 1202, 1204, 1206, 1208, 1211
-    $depreciationAccounts = ChartOfAccount::where('is_active', true)
+    $depreciationAccounts = $this->chartOfAccountsForCooperative($cooperativeId)
+      ->where('is_active', true)
       ->where(function ($query) {
         $query->where('name', 'like', '%Akumulasi%Penyusutan%')
           ->orWhere('name', 'like', '%Akumulasi%Depresiasi%')
@@ -833,7 +843,9 @@ class FinancialReportService
 
       // Strategy 2: If no match found, try to match by FixedAsset model relationships
       if ($depreciationAmount == 0) {
-        $assetAccount = ChartOfAccount::where('code', $assetCode)->first();
+        $assetAccount = $this->chartOfAccountsForCooperative($cooperativeId)
+          ->where('code', $assetCode)
+          ->first();
         if ($assetAccount) {
           // Try to find FixedAsset that uses this account
           $fixedAsset = \App\Models\FixedAsset::where('chart_of_account_id', $assetAccount->id)
@@ -880,13 +892,13 @@ class FinancialReportService
    */
   protected function getCashFlowByCategory(int $cooperativeId, string $cashFlowCategory, Carbon $startDate, Carbon $endDate): array
   {
-    // Get Kas (1101) and Bank (1102) accounts - COA sekarang global
-    // Hanya transaksi yang berpasangan dengan Kas atau Bank yang masuk laporan arus kas
-    $cashAccount = ChartOfAccount::where('code', '1101')
+    $cashAccount = $this->chartOfAccountsForCooperative($cooperativeId)
+      ->where('code', '1101')
       ->where('is_active', true)
       ->first();
 
-    $bankAccount = ChartOfAccount::where('code', '1102')
+    $bankAccount = $this->chartOfAccountsForCooperative($cooperativeId)
+      ->where('code', '1102')
       ->where('is_active', true)
       ->first();
 

@@ -2,11 +2,12 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
 class Store extends Model
@@ -28,6 +29,7 @@ class Store extends Model
         'display_order',
         'latitude',
         'longitude',
+        'location',
     ];
 
     protected $casts = [
@@ -120,5 +122,41 @@ class Store extends Model
     public function scopeOfficial($query)
     {
         return $query->where('is_official', true);
+    }
+
+    /**
+     * Koordinat peta (Filament Google Maps) — bukan kolom database; disimpan ke latitude/longitude.
+     */
+    protected function location(): Attribute
+    {
+        return Attribute::make(
+            get: function (): ?array {
+                if ($this->latitude === null || $this->longitude === null) {
+                    return null;
+                }
+
+                if ($this->latitude === '' || $this->longitude === '') {
+                    return null;
+                }
+
+                return [
+                    'lat' => (float) $this->latitude,
+                    'lng' => (float) $this->longitude,
+                ];
+            },
+            set: function (?array $value): array {
+                if (! is_array($value)) {
+                    return [
+                        'latitude' => null,
+                        'longitude' => null,
+                    ];
+                }
+
+                return [
+                    'latitude' => isset($value['lat']) ? (string) $value['lat'] : null,
+                    'longitude' => isset($value['lng']) ? (string) $value['lng'] : null,
+                ];
+            },
+        );
     }
 }

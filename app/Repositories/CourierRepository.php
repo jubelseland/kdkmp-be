@@ -73,6 +73,8 @@ class CourierRepository implements CourierRepositoryInterface
                 'deliveryAddress',
                 'orderDetails.product',
                 'orderDetails.store',
+                'latestDeliveryTracking',
+                'paymentMethod',
                 'deliveryTrackings',
             ])
             ->find($orderId);

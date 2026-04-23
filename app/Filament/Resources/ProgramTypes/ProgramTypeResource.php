@@ -3,6 +3,8 @@
 namespace App\Filament\Resources\ProgramTypes;
 
 use App\Filament\Resources\ProgramTypes\Pages\ManageProgramTypes;
+use App\Support\MediaUrl;
+use App\Support\UploadHelper;
 use App\Models\ProgramType;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
@@ -68,7 +70,10 @@ class ProgramTypeResource extends Resource
                             ->maxLength(500),
                         FileUpload::make('icon')
                             ->label('Icon')
-                            ->disk('public')
+                            ->disk('s3-proxy')
+                            ->directory('program-types/icons')
+                            ->visibility('public')
+                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                             ->image()
                             ->imageEditor()
                             ->maxSize(2048),
@@ -83,7 +88,7 @@ class ProgramTypeResource extends Resource
             ->columns([
                 ImageColumn::make('icon')
                     ->label('Icon')
-                    ->disk('public'),
+                    ->getStateUsing(fn ($record) => MediaUrl::fromKey($record->icon)),
                 TextColumn::make('code')
                     ->label('Kode')
                     ->weight(FontWeight::Bold)

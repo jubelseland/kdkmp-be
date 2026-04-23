@@ -11,7 +11,6 @@ use App\Models\MemberBankAccount;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
-use Filament\Support\RawJs;
 use Filament\Forms\Get;
 
 class SavingWithdrawalForm
@@ -70,8 +69,7 @@ class SavingWithdrawalForm
                             ->label('Jumlah Penarikan')
                             ->numeric()
                             ->prefix('Rp')
-                            ->mask(RawJs::make('$money($input)'))
-                            ->stripCharacters(',')
+                            ->inputMode('decimal')
                             ->required()
                             ->minValue(10000)
                             ->live()

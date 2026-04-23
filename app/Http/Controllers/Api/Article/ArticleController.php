@@ -4,16 +4,16 @@ namespace App\Http\Controllers\Api\Article;
 
 use App\Http\Controllers\Controller;
 use App\Models\Article;
+use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class ArticleController extends Controller
 {
+    use ApiResponse;
+
     /**
      * Get list of published articles (using Resource)
-     *
-     * @param Request $request
-     * @return JsonResponse
      */
     public function index(Request $request): JsonResponse
     {
@@ -48,17 +48,15 @@ class ArticleController extends Controller
 
             $articles = $query->paginate($perPage);
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Daftar artikel berhasil diambil',
-                'data' => $articles->map(function ($article) {
+            return $this->successResponse([
+                'articles' => $articles->map(function ($article) {
                     return [
                         'id' => $article->id,
                         'title' => $article->title,
                         'slug' => $article->slug,
                         'excerpt' => $article->excerpt,
                         'category' => $article->category,
-                        'featured_image' => $article->featured_image ? url('storage/' . $article->featured_image) : null,
+                        'featured_image' => $article->featured_image_url,
                         'author' => [
                             'id' => $article->author->id,
                             'name' => $article->author->name,
@@ -70,28 +68,16 @@ class ArticleController extends Controller
                         'published_at_human' => $article->published_at_human,
                     ];
                 }),
-                'meta' => [
-                    'current_page' => $articles->currentPage(),
-                    'last_page' => $articles->lastPage(),
-                    'per_page' => $articles->perPage(),
-                    'total' => $articles->total(),
-                ],
+            ], 'Daftar artikel berhasil diambil', 200, [
+                'pagination' => $this->paginationFrom($articles),
             ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal mengambil daftar artikel',
-                'error' => $e->getMessage(),
-            ], 500);
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengambil daftar artikel', $e);
         }
     }
 
     /**
      * Get article detail by slug (using Resource)
-     *
-     * @param Request $request
-     * @param string $slug
-     * @return JsonResponse
      */
     public function show(Request $request, string $slug): JsonResponse
     {
@@ -102,52 +88,41 @@ class ArticleController extends Controller
                 ->with('author:id,name')
                 ->first();
 
-            if (!$article) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Artikel tidak ditemukan',
-                ], 404);
+            if (! $article) {
+                return $this->notFoundResponse('Artikel tidak ditemukan');
             }
 
             // Increment views dengan throttle sederhana berbasis IP & user-agent (maksimal sekali per hari)
-            $fingerprint = sha1($request->ip() . '|' . $request->userAgent() . '|' . $article->id);
-            $cacheKey = 'article_viewed_' . $fingerprint;
+            $fingerprint = sha1($request->ip().'|'.$request->userAgent().'|'.$article->id);
+            $cacheKey = 'article_viewed_'.$fingerprint;
 
-            if (!cache()->has($cacheKey)) {
+            if (! cache()->has($cacheKey)) {
                 $article->incrementViews();
                 // Tandai sebagai sudah dihitung selama 1 hari
                 cache()->put($cacheKey, true, now()->addDay());
             }
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Detail artikel berhasil diambil',
-                'data' => [
-                    'id' => $article->id,
-                    'title' => $article->title,
-                    'slug' => $article->slug,
-                    'excerpt' => $article->excerpt,
-                    'content' => $article->content,
-                    'category' => $article->category,
-                    'featured_image' => $article->featured_image ? url('storage/' . $article->featured_image) : null,
-                    'author' => [
-                        'id' => $article->author->id,
-                        'name' => $article->author->name,
-                    ],
-                    'views' => $article->views,
-                    'reading_time' => $article->reading_time,
-                    'is_featured' => $article->is_featured,
-                    'published_at' => $article->published_at?->toISOString(),
-                    'published_at_human' => $article->published_at_human,
-                    'formatted_published_date' => $article->formatted_published_date,
+            return $this->successResponse([
+                'id' => $article->id,
+                'title' => $article->title,
+                'slug' => $article->slug,
+                'excerpt' => $article->excerpt,
+                'content' => $article->content,
+                'category' => $article->category,
+                'featured_image' => $article->featured_image_url,
+                'author' => [
+                    'id' => $article->author->id,
+                    'name' => $article->author->name,
                 ],
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal mengambil detail artikel',
-                'error' => $e->getMessage(),
-            ], 500);
+                'views' => $article->views,
+                'reading_time' => $article->reading_time,
+                'is_featured' => $article->is_featured,
+                'published_at' => $article->published_at?->toISOString(),
+                'published_at_human' => $article->published_at_human,
+                'formatted_published_date' => $article->formatted_published_date,
+            ], 'Detail artikel berhasil diambil');
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengambil detail artikel', $e);
         }
     }
 }

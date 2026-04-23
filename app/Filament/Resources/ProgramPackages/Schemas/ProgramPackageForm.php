@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ProgramPackages\Schemas;
 
 use App\Models\Partner;
+use App\Support\UploadHelper;
 use App\Models\ProgramType;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
@@ -12,7 +13,6 @@ use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Filament\Support\RawJs;
 
 class ProgramPackageForm
 {
@@ -43,6 +43,7 @@ class ProgramPackageForm
                                     ->where('is_active', true)
                                     ->pluck('name', 'id');
                             })
+                            ->required()
                             ->searchable()
                             ->placeholder('Pilih mitra tabungan (opsional)')
                             ->helperText('Pilih mitra tabungan yang menyediakan paket ini'),
@@ -55,8 +56,8 @@ class ProgramPackageForm
                             ->label('Harga Dasar')
                             ->numeric()
                             ->prefix('Rp')
-                            ->mask(RawJs::make('$money($input)'))
-                            ->stripCharacters(',')
+                            ->inputMode('decimal')
+                            ->minValue(0)
                             ->placeholder('0')
                             ->required()
                             ->helperText('Harga dasar paket. Jika ada varian, harga varian akan digunakan'),
@@ -66,9 +67,10 @@ class ProgramPackageForm
                             ->columnSpanFull(),
                         FileUpload::make('images')
                             ->label('Gambar Paket')
-                            ->disk('public')
+                            ->disk('s3-proxy')
                             ->directory('program-packages/images')
                             ->visibility('public')
+                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                             ->image()
                             ->imageEditor()
                             ->imageEditorAspectRatios([
@@ -104,8 +106,8 @@ class ProgramPackageForm
                                     ->label('Harga')
                                     ->numeric()
                                     ->prefix('Rp')
-                                    ->mask(RawJs::make('$money($input)'))
-                                    ->stripCharacters(',')
+                                    ->inputMode('decimal')
+                                    ->minValue(0)
                                     ->placeholder('0')
                                     ->required()
                                     ->helperText('Harga untuk varian ini'),

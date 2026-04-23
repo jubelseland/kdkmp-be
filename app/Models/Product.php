@@ -3,15 +3,18 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Str;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Storage;
 
 class Product extends Model
 {
     use SoftDeletes;
+
+    /** Batas stok "hampir habis" (unit). Bisa di-override via env POS_LOW_STOCK_THRESHOLD. */
+    public const LOW_STOCK_THRESHOLD = 5;
 
     protected $fillable = [
         'cooperative_id',
@@ -23,6 +26,7 @@ class Product extends Model
         'description',
         'purchase_price',
         'selling_price',
+        'member_selling_price',
         'unit',
         'stock_quantity',
         'weight',
@@ -37,6 +41,7 @@ class Product extends Model
     protected $casts = [
         'purchase_price' => 'decimal:2',
         'selling_price' => 'decimal:2',
+        'member_selling_price' => 'decimal:2',
         'stock_quantity' => 'integer',
         'weight' => 'decimal:2',
         'requires_prescription' => 'boolean',
@@ -56,6 +61,30 @@ class Product extends Model
     public function setNameAttribute($value)
     {
         $this->attributes['name'] = $value;
+    }
+
+    /**
+     * True jika stok produk berada di batas "hampir habis" atau di bawahnya.
+     */
+    public function isLowStock(): bool
+    {
+        $threshold = (int) env('POS_LOW_STOCK_THRESHOLD', static::LOW_STOCK_THRESHOLD);
+
+        return $this->stock_quantity > 0 && $this->stock_quantity <= $threshold;
+    }
+
+    /**
+     * Harga jual per unit untuk konteks POS: anggota terpilih + ada harga anggota → pakai member_selling_price.
+     */
+    public function effectiveSellingPriceForMember(?int $memberId): float
+    {
+        $regular = (float) $this->selling_price;
+
+        if ($memberId && $this->member_selling_price !== null) {
+            return max(0.0, (float) $this->member_selling_price);
+        }
+
+        return $regular;
     }
 
     /**
@@ -99,6 +128,14 @@ class Product extends Model
     }
 
     /**
+     * Lapisan stok FIFO (batch masuk + sisa qty + harga pokok).
+     */
+    public function stockLayers(): HasMany
+    {
+        return $this->hasMany(ProductStockLayer::class);
+    }
+
+    /**
      * Scope a query to only include active products.
      */
     public function scopeActive($query)
@@ -127,7 +164,7 @@ class Product extends Model
      */
     public function getSellingPriceFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->selling_price, 0, ',', '.');
+        return 'Rp '.number_format($this->selling_price, 0, ',', '.');
     }
 
     /**
@@ -135,7 +172,7 @@ class Product extends Model
      */
     public function getPurchasePriceFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->purchase_price, 0, ',', '.');
+        return 'Rp '.number_format($this->purchase_price, 0, ',', '.');
     }
 
     /**
@@ -195,12 +232,12 @@ class Product extends Model
     public function getImageUrlsAttribute(): array
     {
         $imagePaths = $this->images;
-        if (is_null($imagePaths) || !is_array($imagePaths)) {
+        if (is_null($imagePaths) || ! is_array($imagePaths)) {
             return [];
         }
 
         return array_map(function ($path) {
-            return \Illuminate\Support\Facades\Storage::disk('public')->url($path);
+            return Storage::disk('s3-proxy')->url($path);
         }, $imagePaths);
     }
 }

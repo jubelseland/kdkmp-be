@@ -2,51 +2,92 @@
 
 namespace App\Livewire;
 
-use App\Models\Product;
-use Livewire\Component;
-use Livewire\WithPagination;
+use App\Models\Member;
 use App\Models\PaymentMethod;
-use App\Services\DirectPrintService;
-use Filament\Notifications\Notification;
-use Illuminate\Support\Facades\Auth;
-use App\Models\ProductCategory;
 use App\Models\PosTransaction;
 use App\Models\PosTransactionDetail;
+use App\Models\Product;
+use App\Models\ProductCategory;
 use App\Models\Store;
+use App\Services\AutoJournalService;
+use App\Services\DirectPrintService;
+use App\Services\ProductFifoStockService;
+use Filament\Notifications\Notification;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Livewire\Component;
+use Livewire\WithPagination;
 
 class Pos extends Component
 {
     use WithPagination;
 
-    public int | string $perPage = 10;
+    public int|string $perPage = 10;
+
     public $categories;
+
     public $selectedCategory;
+
     public $search = '';
+
     public $print_via_bluetooth = true;
+
     public $barcode = '';
+
     public $name = 'Umum';
+
     public $member_id = null;
+
     public $members = [];
+
     public $payment_method_id;
+
     public $payment_methods;
+
     public $order_items = [];
+
+    /** Subtotal keranjang (sebelum diskon). */
     public $total_price = 0;
+
+    /** Input diskon: persen (0–100) dan/atau nominal Rp (format ribuan pakai titik). */
+    public string $discount_percent_input = '';
+
+    public string $discount_amount_input = '';
+
+    /** Total setelah diskon — dipakai untuk bayar, validasi, dan jurnal. */
+    public float $grand_total = 0;
+
+    public float $applied_discount_amount = 0;
+
+    public ?float $applied_discount_percentage = null;
+
     public $cash_received = '';
+
     public $change = 0;
+
     public $showConfirmationModal = false;
+
     public $showCheckoutModal = false;
+
     public $orderToPrint = null;
+
     public $is_cash = true;
+
     public $selected_payment_method = null;
 
     protected $listeners = [
         'scanResult' => 'handleScanResult',
     ];
 
+    public function updatedOrderItems(): void
+    {
+        $this->refreshTotalsFromCart();
+    }
+
     public function mount()
     {
         $user = Auth::user();
-        if (!$user || !$user->cooperative_id) {
+        if (! $user || ! $user->cooperative_id) {
             Notification::make()
                 ->title('Akses ditolak')
                 ->body('Akun Anda belum terhubung dengan koperasi. Hubungi admin untuk menghubungkan akun Anda.')
@@ -64,15 +105,40 @@ class Pos extends Component
 
         // Jika session 'orderItems' ada, maka ambil data nya dan simpan ke dalam property $order_items
         if (session()->has('orderItems')) {
-            $this->order_items = session('orderItems');
-            $this->calculateTotal();
+            $this->order_items = $this->normalizeOrderItemsFromSession(session('orderItems'));
         }
+
+        if (session()->has('pos_discount_percent_input')) {
+            $this->discount_percent_input = (string) session('pos_discount_percent_input', '');
+        }
+        if (session()->has('pos_discount_amount_input')) {
+            $this->discount_amount_input = (string) session('pos_discount_amount_input', '');
+        }
+
+        if (session()->has('pos_member_id')) {
+            $mid = (int) session('pos_member_id');
+            $member = Member::query()
+                ->select('id', 'full_name', 'member_number')
+                ->where('id', $mid)
+                ->where('cooperative_id', $user->cooperative_id)
+                ->where('membership_status', 'active')
+                ->first();
+            if ($member) {
+                $this->member_id = $member->id;
+                $this->name = $member->full_name;
+            } else {
+                session()->forget('pos_member_id');
+            }
+        }
+
+        $this->syncCartPricesToMemberContext();
+        $this->calculateTotal();
 
         $this->payment_methods = PaymentMethod::query()->where('is_active', true)->get();
 
         // Muat daftar anggota aktif berdasarkan koperasi user
-        $this->members = \App\Models\Member::query()
-            ->select('id', 'full_name')
+        $this->members = Member::query()
+            ->select('id', 'full_name', 'member_number')
             ->where('cooperative_id', $user->cooperative_id)
             ->where('membership_status', 'active')
             ->orderBy('full_name')
@@ -97,9 +163,9 @@ class Pos extends Component
                 });
             })
             ->where(function ($query) {
-                return $query->where('name', 'LIKE', '%' . $this->search . '%')
-                    ->orWhere('sku', 'LIKE', '%' . $this->search . '%')
-                    ->orWhere('barcode', 'LIKE', '%' . $this->search . '%');
+                return $query->where('name', 'LIKE', '%'.$this->search.'%')
+                    ->orWhere('sku', 'LIKE', '%'.$this->search.'%')
+                    ->orWhere('barcode', 'LIKE', '%'.$this->search.'%');
             })
             ->orderBy('name')
             ->paginate($this->perPage);
@@ -116,8 +182,10 @@ class Pos extends Component
             $this->selected_payment_method = $paymentMethod;
             $this->is_cash = $paymentMethod ? (($paymentMethod->type === 'cash') || (strtoupper($paymentMethod->code ?? '') === 'CASH')) : false;
 
-            if (!$this->is_cash) {
-                $this->cash_received = $this->total_price;
+            if (! $this->is_cash) {
+                $this->cash_received = $this->grand_total > 0
+                    ? number_format($this->grand_total, 0, '', '.')
+                    : '';
                 $this->change = 0;
             } else {
                 $this->calculateChange();
@@ -134,31 +202,193 @@ class Pos extends Component
         }
     }
 
-    public function updatedMemberId($value)
+    public function updatedMemberId($value): void
     {
-        // Jika memilih anggota, otomatis isi nama customer untuk struk
         if ($value) {
-            $member = \App\Models\Member::select('id', 'full_name')->find($value);
+            session()->put('pos_member_id', (int) $value);
+            $member = Member::select('id', 'full_name', 'member_number')->find($value);
             if ($member) {
                 $this->name = $member->full_name;
             }
         } else {
-            // Jika kembali ke umum, set nama default
+            session()->forget('pos_member_id');
             $this->name = 'Umum';
         }
+
+        $this->syncCartPricesToMemberContext();
+        $this->calculateTotal();
+        if ($this->is_cash && $this->cash_received !== '' && $this->cash_received !== null) {
+            $this->calculateChange();
+        }
+        if (! $this->is_cash && $this->payment_method_id) {
+            $this->cash_received = $this->grand_total > 0
+                ? number_format($this->grand_total, 0, '', '.')
+                : '';
+            $this->change = 0;
+        }
+    }
+
+    /**
+     * Harga per unit yang ditampilkan di grid produk POS (sesuai anggota terpilih).
+     */
+    public function posDisplayUnitPrice(Product $product): float
+    {
+        $memberId = $this->member_id ? (int) $this->member_id : null;
+
+        return $product->effectiveSellingPriceForMember($memberId);
+    }
+
+    /**
+     * Samakan harga baris keranjang dengan master produk & konteks anggota.
+     */
+    protected function syncCartPricesToMemberContext(): void
+    {
+        $memberId = $this->member_id ? (int) $this->member_id : null;
+
+        foreach ($this->order_items as $i => $item) {
+            $product = Product::find($item['product_id'] ?? null);
+            if (! $product) {
+                continue;
+            }
+
+            $effective = $product->effectiveSellingPriceForMember($memberId);
+            $cost = (float) ($product->purchase_price ?? 0);
+
+            $this->order_items[$i]['price'] = $effective;
+            $this->order_items[$i]['cost_price'] = $cost;
+            $this->order_items[$i]['total_profit'] = $effective - $cost;
+            $this->order_items[$i] = $this->normalizeSingleOrderItem($this->order_items[$i]);
+        }
+
+        session()->put('orderItems', $this->order_items);
     }
 
     public function calculateChange()
     {
-        // Remove thousand separator dots and convert to number
-        $cleanValue = str_replace('.', '', $this->cash_received);
+        $cleanValue = str_replace('.', '', (string) $this->cash_received);
         $cashReceived = floatval($cleanValue);
-        $totalPrice = floatval($this->total_price);
+        $due = (float) $this->grand_total;
 
-        if ($cashReceived >= $totalPrice) {
-            $this->change = $cashReceived - $totalPrice;
+        $this->change = $cashReceived - $due;
+    }
+
+    /**
+     * Pastikan setiap baris keranjang punya diskon per unit & nilai valid (0 … harga jual).
+     *
+     * @param  array<int, array<string, mixed>>  $items
+     * @return array<int, array<string, mixed>>
+     */
+    protected function normalizeOrderItemsFromSession(array $items): array
+    {
+        foreach ($items as $i => $item) {
+            $items[$i] = $this->normalizeSingleOrderItem($item);
+        }
+
+        return array_values($items);
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     * @return array<string, mixed>
+     */
+    protected function normalizeSingleOrderItem(array $item): array
+    {
+        if (! isset($item['discount_per_item'])) {
+            $item['discount_per_item'] = 0;
+        }
+
+        $unit = (float) ($item['price'] ?? 0);
+        $disc = (float) $item['discount_per_item'];
+        if ($disc < 0) {
+            $disc = 0;
+        }
+        if ($disc > $unit) {
+            $disc = $unit;
+        }
+        $item['discount_per_item'] = round($disc, 2);
+
+        return $item;
+    }
+
+    /** Harga jual efektif per unit setelah diskon baris. */
+    public function lineNetUnit(array $item): float
+    {
+        $item = $this->normalizeSingleOrderItem($item);
+        $unit = (float) $item['price'];
+
+        return max(0.0, $unit - (float) $item['discount_per_item']);
+    }
+
+    /** Subtotal baris (qty × harga net per unit). */
+    public function lineSubtotal(array $item): float
+    {
+        return (int) ($item['quantity'] ?? 0) * $this->lineNetUnit($item);
+    }
+
+    public function updatedDiscountPercentInput(): void
+    {
+        $this->calculateTotal();
+    }
+
+    public function updatedDiscountAmountInput(): void
+    {
+        $this->calculateTotal();
+    }
+
+    /** Hapus diskon transaksi (input + angka terpasang). */
+    public function clearDiscount(): void
+    {
+        $this->discount_percent_input = '';
+        $this->discount_amount_input = '';
+        $this->calculateTotal();
+    }
+
+    protected function parseIdRupiahInput(string $value): float
+    {
+        $clean = preg_replace('/[^\d]/', '', $value);
+
+        return $clean === '' ? 0.0 : (float) $clean;
+    }
+
+    /**
+     * Menghitung diskon efektif: nominal input (jika > 0) mengalahkan persen.
+     * Menyimpan ke session agar konsisten dengan keranjang.
+     */
+    protected function resolveDiscountFromInputs(): void
+    {
+        $subtotal = (float) $this->total_price;
+        $amountFromInput = $this->parseIdRupiahInput($this->discount_amount_input);
+        $percentRaw = str_replace(',', '.', trim($this->discount_percent_input));
+        $percent = is_numeric($percentRaw) ? (float) $percentRaw : 0.0;
+
+        if ($amountFromInput > 0) {
+            $this->applied_discount_amount = min($amountFromInput, $subtotal);
+            $this->applied_discount_percentage = $subtotal > 0
+                ? round(($this->applied_discount_amount / $subtotal) * 100, 2)
+                : null;
+        } elseif ($percent > 0) {
+            $this->applied_discount_percentage = min($percent, 100.0);
+            $this->applied_discount_amount = min(
+                round($subtotal * $this->applied_discount_percentage / 100, 0),
+                $subtotal
+            );
         } else {
+            $this->applied_discount_amount = 0.0;
+            $this->applied_discount_percentage = null;
+        }
+
+        $this->grand_total = max(0.0, $subtotal - $this->applied_discount_amount);
+
+        session()->put('pos_discount_percent_input', $this->discount_percent_input);
+        session()->put('pos_discount_amount_input', $this->discount_amount_input);
+
+        if (! $this->is_cash && $this->payment_method_id) {
+            $this->cash_received = $this->grand_total > 0
+                ? number_format($this->grand_total, 0, '', '.')
+                : '';
             $this->change = 0;
+        } elseif ($this->is_cash && $this->cash_received !== '' && $this->cash_received !== null) {
+            $this->calculateChange();
         }
     }
 
@@ -185,7 +415,7 @@ class Pos extends Component
             $this->addToOrder($product->id);
         } else {
             Notification::make()
-                ->title('Product not found ' . $barcode)
+                ->title('Product not found '.$barcode)
                 ->danger()
                 ->send();
         }
@@ -211,7 +441,7 @@ class Pos extends Component
             $this->addToOrder($product->id);
         } else {
             Notification::make()
-                ->title('Product not found ' . $decodedText)
+                ->title('Product not found '.$decodedText)
                 ->danger()
                 ->send();
         }
@@ -240,10 +470,21 @@ class Pos extends Component
                         ->title('Stok barang tidak mencukupi')
                         ->danger()
                         ->send();
+
                     return;
-                } else {
-                    $this->order_items[$existingItemKey]['quantity']++;
                 }
+
+                $this->order_items[$existingItemKey]['quantity']++;
+                $effective = $product->effectiveSellingPriceForMember(
+                    $this->member_id ? (int) $this->member_id : null
+                );
+                $purchase = (float) ($product->purchase_price ?? 0);
+                $this->order_items[$existingItemKey]['price'] = $effective;
+                $this->order_items[$existingItemKey]['cost_price'] = $purchase;
+                $this->order_items[$existingItemKey]['total_profit'] = $effective - $purchase;
+                $this->order_items[$existingItemKey] = $this->normalizeSingleOrderItem(
+                    $this->order_items[$existingItemKey]
+                );
             }
             // Jika item belum ada, tambahkan item baru ke dalam order
             else {
@@ -253,8 +494,10 @@ class Pos extends Component
                     $image = $images[0];
                 }
 
-                $selling = $product->selling_price;
-                $purchase = $product->purchase_price ?? 0;
+                $selling = $product->effectiveSellingPriceForMember(
+                    $this->member_id ? (int) $this->member_id : null
+                );
+                $purchase = (float) ($product->purchase_price ?? 0);
 
                 $this->order_items[] = [
                     'product_id' => $product->id,
@@ -265,26 +508,40 @@ class Pos extends Component
                     'total_profit' => $selling - $purchase,
                     'image_url' => $image,
                     'quantity' => 1,
+                    'discount_per_item' => 0,
                 ];
             }
 
-            // Simpan perubahan order ke session
-            session()->put('orderItems', $this->order_items);
-
-            // Recalculate total
+            // Recalculate total (termasuk simpan session)
             $this->calculateTotal();
 
             // Recalculate change if cash payment
-            if ($this->is_cash && !empty($this->cash_received)) {
+            if ($this->is_cash && ! empty($this->cash_received)) {
                 $this->calculateChange();
+            }
+
+            // Notifikasi jika stok produk hampir habis setelah penambahan ini
+            $qtyInCart = collect($this->order_items)
+                ->firstWhere('product_id', $product->id)['quantity'] ?? 0;
+            $remainingStock = $product->stock_quantity - $qtyInCart;
+            $threshold = (int) env('POS_LOW_STOCK_THRESHOLD', Product::LOW_STOCK_THRESHOLD);
+
+            if ($remainingStock > 0 && $remainingStock <= $threshold) {
+                Notification::make()
+                    ->title('Stok hampir habis')
+                    ->body("{$product->name}: sisa {$remainingStock} unit di gudang.")
+                    ->warning()
+                    ->send();
             }
         }
     }
 
     public function loadOrderItems($orderItems)
     {
-        $this->order_items = $orderItems;
-        session()->put('orderItems', $orderItems);
+        $this->order_items = $this->normalizeOrderItemsFromSession($orderItems);
+        session()->put('orderItems', $this->order_items);
+        $this->syncCartPricesToMemberContext();
+        $this->calculateTotal();
     }
 
     public function updateQuantity($product_id, $index)
@@ -307,7 +564,7 @@ class Pos extends Component
         // Cek apakah produk ada
         $product = Product::find($product_id);
 
-        if (!$product) {
+        if (! $product) {
             Notification::make()
                 ->title('Produk tidak ditemukan')
                 ->danger()
@@ -321,26 +578,29 @@ class Pos extends Component
             $this->order_items[$index]['quantity'] = $product->stock_quantity;
 
             Notification::make()
-                ->title('Stok barang tidak mencukupi. Maksimal: ' . $product->stock)
+                ->title('Stok barang tidak mencukupi. Maksimal: '.$product->stock)
                 ->danger()
                 ->send();
 
             return;
         }
 
-        // Simpan session (jika semua validasi lolos)
-        session()->put('orderItems', $this->order_items);
+        $this->calculateTotal();
+        if ($this->is_cash && $this->cash_received !== '' && $this->cash_received !== null) {
+            $this->calculateChange();
+        }
     }
 
     public function increaseQuantity($product_id)
     {
         $product = Product::find($product_id);
 
-        if (!$product) {
+        if (! $product) {
             Notification::make()
                 ->title('Produk tidak ditemukan')
                 ->danger()
                 ->send();
+
             return;
         }
 
@@ -349,7 +609,7 @@ class Pos extends Component
             // Jika item yang sedang di-loop sama dengan item yang ingin di tambah
             if ($item['product_id'] == $product_id) {
                 // Jika quantity item ditambah 1 masih kurang dari atau sama dengan stok produk maka tambah 1 quantity
-                if ($item['quantity'] + 1 <= $product->stock_quantity) {
+                if ($product->stock_quantity >= $item['quantity'] + 1) {
                     $this->order_items[$key]['quantity']++;
                 }
                 // Jika quantity item yang ingin di tambah lebih besar dari stok produk maka tampilkan notifikasi
@@ -364,11 +624,8 @@ class Pos extends Component
             }
         }
 
-        session()->put('orderItems', $this->order_items);
-
-        // Recalculate total and change
         $this->calculateTotal();
-        if ($this->is_cash && !empty($this->cash_received)) {
+        if ($this->is_cash && ! empty($this->cash_received)) {
             $this->calculateChange();
         }
     }
@@ -392,43 +649,59 @@ class Pos extends Component
             }
         }
 
-        // Simpan perubahan cart ke session
-        session()->put('orderItems', $this->order_items);
-
-        // Recalculate total and change
         $this->calculateTotal();
-        if ($this->is_cash && !empty($this->cash_received)) {
+        if ($this->is_cash && ! empty($this->cash_received)) {
             $this->calculateChange();
         }
     }
 
     public function calculateTotal()
     {
-        // Inisialisasi total harga
-        $total = 0;
-
-        // Loop setiap item yang ada di cart
-        foreach ($this->order_items as $item) {
-            // Tambahkan harga setiap item ke total
-            $total += $item['quantity'] * $item['price'];
+        foreach ($this->order_items as $i => $item) {
+            $this->order_items[$i] = $this->normalizeSingleOrderItem($item);
         }
 
-        // Simpan total harga di property $total_price
-        $this->total_price = $total;
+        $total = 0.0;
+        foreach ($this->order_items as $item) {
+            $total += $this->lineSubtotal($item);
+        }
 
-        // Return total harga
+        $this->total_price = $total;
+        session()->put('orderItems', $this->order_items);
+
+        $this->resolveDiscountFromInputs();
+
         return $total;
+    }
+
+    /** Panggil setelah edit diskon per baris (debounce di view). */
+    public function refreshTotalsFromCart(): void
+    {
+        $this->calculateTotal();
+        if ($this->is_cash && $this->cash_received !== '' && $this->cash_received !== null) {
+            $this->calculateChange();
+        }
     }
 
     public function resetOrder()
     {
-        // Hapus semua session terkait
-        session()->forget(['orderItems', 'name', 'payment_method_id']);
+        session()->forget([
+            'orderItems',
+            'name',
+            'payment_method_id',
+            'pos_discount_percent_input',
+            'pos_discount_amount_input',
+            'pos_member_id',
+        ]);
 
-        // Reset variabel Livewire
         $this->order_items = [];
         $this->payment_method_id = null;
         $this->total_price = 0;
+        $this->discount_percent_input = '';
+        $this->discount_amount_input = '';
+        $this->grand_total = 0;
+        $this->applied_discount_amount = 0;
+        $this->applied_discount_percentage = null;
         $this->cash_received = '';
         $this->change = 0;
         $this->is_cash = true;
@@ -444,38 +717,46 @@ class Pos extends Component
 
     public function checkout()
     {
-        // Convert formatted cash_received to numeric for validation
+        $this->calculateTotal();
+
         $cashReceivedNumeric = $this->getCashReceivedNumeric();
+
+        if ($this->is_cash && $this->grand_total <= 0) {
+            $this->cash_received = '0';
+            $this->change = 0;
+            $cashReceivedNumeric = 0;
+        }
 
         // Custom validation messages
         $messages = [
             'payment_method_id.required' => 'Metode pembayaran harus dipilih',
             'cash_received.required' => 'Nominal bayar harus diisi',
-            'cash_received_numeric.min' => 'Nominal bayar kurang dari total belanja'
+            'cash_received_numeric.min' => 'Nominal bayar kurang dari total belanja',
         ];
 
         // Base validation
         $this->validate([
             'name' => 'string|max:255',
             'member_id' => 'nullable|exists:members,id',
-            'payment_method_id' => 'required'
+            'payment_method_id' => 'required',
         ], $messages);
 
-        // Additional validation for cash payment
-        if ($this->is_cash) {
-            if (empty($this->cash_received)) {
+        if ($this->is_cash && $this->grand_total > 0) {
+            if (trim((string) $this->cash_received) === '') {
                 $this->addError('cash_received', 'Nominal bayar harus diisi');
+
                 return;
             }
 
-            if ($cashReceivedNumeric < $this->total_price) {
+            if ($cashReceivedNumeric < $this->grand_total) {
                 $this->addError('cash_received', 'Nominal bayar kurang dari total belanja');
+
                 return;
             }
         }
 
         $payment_method_id_temp = $this->payment_method_id;
-        $cash_received_value = $this->is_cash ? $cashReceivedNumeric : $this->total_price;
+        $cash_received_value = $this->is_cash ? $cashReceivedNumeric : $this->grand_total;
 
         if (session('orderItems') === null || count(session('orderItems')) == 0) {
             Notification::make()
@@ -488,82 +769,117 @@ class Pos extends Component
             $user = Auth::user();
             $officialStore = $this->getOfficialStore();
 
-            if (!$officialStore) {
+            if (! $officialStore) {
                 Notification::make()
                     ->title('Toko official koperasi belum diset')
                     ->body('Silakan set toko resmi (is_official) untuk koperasi Anda sebelum melakukan transaksi POS.')
                     ->danger()
                     ->send();
                 $this->showCheckoutModal = false;
+
                 return;
             }
 
-            // Generate nomor transaksi dengan format: TRX202411190001 (urut berdasarkan hari)
-            $today = now();
-            $transactionCount = PosTransaction::whereDate('created_at', $today->toDateString())->count();
-            $transactionNumber = 'TRX' . $today->format('Ymd') . str_pad($transactionCount + 1, 4, '0', STR_PAD_LEFT);
+            $cooperativeId = (int) $user->cooperative_id;
 
-            $order = PosTransaction::create([
-                'payment_method_id' => $payment_method_id_temp,
-                'transaction_number' => $transactionNumber,
-                'member_id' => $this->member_id,
-                'customer_name' => $this->name,
-                'subtotal' => $this->total_price,
-                'total_amount' => $this->total_price,
-                'cash_received' => $cash_received_value,
-                'change_amount' => $this->change,
-                'status' => 'completed',
-                'cashier_id' => $user?->id,
-                'transaction_date' => now(),
-                'store_id' => $officialStore?->id,
-                'cooperative_id' => $user?->cooperative_id,
-            ]);
+            try {
+                // Seluruh operasi checkout dalam satu DB transaction untuk atomicity.
+                // Nomor transaksi di-generate dengan advisory lock agar tidak race condition.
+                $order = DB::transaction(function () use (
+                    $payment_method_id_temp,
+                    $cash_received_value,
+                    $cooperativeId,
+                    $user,
+                    $officialStore,
+                ) {
+                    $transactionNumber = PosTransaction::generateTransactionNumber($cooperativeId);
 
-            foreach ($this->order_items as $item) {
-                $qty = (int)$item['quantity'];
-                $unit = (float)$item['price'];
-                $cost = (float)($item['cost_price'] ?? 0);
+                    $txn = PosTransaction::create([
+                        'payment_method_id' => $payment_method_id_temp,
+                        'transaction_number' => $transactionNumber,
+                        'member_id' => $this->member_id,
+                        'customer_name' => $this->name,
+                        'subtotal' => round($this->total_price, 2),
+                        'discount_percentage' => $this->applied_discount_percentage,
+                        'discount_amount' => round($this->applied_discount_amount, 2),
+                        'tax_amount' => 0,
+                        'total_amount' => round($this->grand_total, 2),
+                        'cash_received' => $cash_received_value,
+                        'change_amount' => max(0, round($this->change, 2)),
+                        'status' => 'completed',
+                        'cashier_id' => $user?->id,
+                        'transaction_date' => now(),
+                        'store_id' => $officialStore?->id,
+                        'cooperative_id' => $cooperativeId,
+                    ]);
 
-                // Fallback: if cost_price is 0 or null, try to get from product
-                if ($cost <= 0) {
-                    $product = Product::find($item['product_id']);
-                    if ($product && $product->purchase_price) {
-                        $cost = (float)$product->purchase_price;
+                    $fifo = app(ProductFifoStockService::class);
+
+                    foreach ($this->order_items as $item) {
+                        $item = $this->normalizeSingleOrderItem($item);
+                        $qty = (int) $item['quantity'];
+                        $unit = (float) $item['price'];
+                        $discPerItem = (float) ($item['discount_per_item'] ?? 0);
+                        $netUnit = max(0.0, $unit - $discPerItem);
+
+                        $product = Product::query()->whereKey($item['product_id'])->lockForUpdate()->firstOrFail();
+                        $fifoAlloc = $fifo->consumeFifoLayers($product, $qty);
+                        $cost = (float) $fifoAlloc['weighted_unit_cost'];
+
+                        PosTransactionDetail::create([
+                            'pos_transaction_id' => $txn->id,
+                            'product_id' => $item['product_id'],
+                            'product_name' => $item['name'] ?? null,
+                            'sku' => $item['sku'] ?? null,
+                            'quantity' => $qty,
+                            'unit_price' => $unit,
+                            'cost_price' => $cost,
+                            'discount_per_item' => round($discPerItem, 2),
+                            'subtotal' => round($qty * $netUnit, 2),
+                            'profit' => round(($netUnit - $cost) * $qty, 2),
+                        ]);
                     }
-                }
 
-                PosTransactionDetail::create([
-                    'pos_transaction_id' => $order->id,
-                    'product_id' => $item['product_id'],
-                    'product_name' => $item['name'] ?? null,
-                    'sku' => $item['sku'] ?? null,
-                    'quantity' => $qty,
-                    'unit_price' => $unit,
-                    'cost_price' => $cost,
-                    'subtotal' => $qty * $unit,
-                    'profit' => ($unit - $cost) * $qty,
-                ]);
+                    return $txn;
+                });
+
+                // Jurnal dibuat di luar DB transaction agar tidak memperpanjang lock
+                $order->refresh();
+                $order->load('details.product');
+                AutoJournalService::createFromPosTransaction($order);
+
+                // Simpan ID order untuk cetak
+                $this->orderToPrint = $order->id;
+
+                // Tampilkan modal konfirmasi
+                $this->showConfirmationModal = true;
+                $this->showCheckoutModal = false;
+
+                Notification::make()
+                    ->title('Order berhasil disimpan')
+                    ->success()
+                    ->send();
+
+                $this->resetOrder();
+
+            } catch (\RuntimeException $e) {
+                $this->handleCheckoutException($e);
+            } catch (\Throwable $e) {
+                $this->handleCheckoutException($e);
             }
-
-            // Create journal after all details are created
-            $order->refresh();
-            $order->load('details.product');
-            \App\Services\AutoJournalService::createFromPosTransaction($order);
-
-            // Simpan ID order untuk cetak
-            $this->orderToPrint = $order->id;
-
-            // Tampilkan modal konfirmasi
-            $this->showConfirmationModal = true;
-            $this->showCheckoutModal = false;
-
-            Notification::make()
-                ->title('Order berhasil disimpan')
-                ->success()
-                ->send();
-
-            $this->resetOrder();
         }
+    }
+
+    /**
+     * Tangani exception checkout yang perlu ditampilkan ke kasir.
+     */
+    protected function handleCheckoutException(\Throwable $e): void
+    {
+        Notification::make()
+            ->title('Checkout gagal')
+            ->body($e->getMessage())
+            ->danger()
+            ->send();
     }
 
     public function printLocalKabel()
@@ -597,7 +913,7 @@ class Pos extends Component
     protected function getOfficialStore(): ?Store
     {
         $user = Auth::user();
-        if (!$user || !$user->cooperative_id) {
+        if (! $user || ! $user->cooperative_id) {
             return null;
         }
 

@@ -36,7 +36,7 @@ class CourierEducationContentForm
                         RichEditor::make('content')
                             ->label('Konten Lengkap')
                             ->required()
-                            ->fileAttachmentsDisk('public')
+                            ->fileAttachmentsDisk('s3-proxy')
                             ->fileAttachmentsDirectory('courier_education_contents')
                             ->fileAttachmentsVisibility('public')
                             ->helperText('Isi lengkap artikel edukasi. Dapat menggunakan format teks, heading, list, dan link.'),

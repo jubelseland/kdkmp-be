@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Members\Schemas;
 
+use App\Support\UploadHelper;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
@@ -15,7 +16,6 @@ use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Forms\Components\Radio;
-use Filament\Support\RawJs;
 use Filament\Forms\Get;
 
 class MemberForm
@@ -217,8 +217,8 @@ class MemberForm
                                         TextInput::make('monthly_income')
                                             ->label('Penghasilan Bulanan')
                                             ->prefix('Rp')
-                                            ->mask(RawJs::make('$money($input)'))
-                                            ->stripCharacters(',')
+                                            ->inputMode('decimal')
+                                            ->minValue(0)
                                             ->numeric(),
                                         TextInput::make('emergency_contact_name')
                                             ->label('Nama Kontak Darurat')
@@ -232,33 +232,26 @@ class MemberForm
                                         FileUpload::make('profile_photo')
                                             ->label('Foto Profil')
                                             ->image()
+                                            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
+                                            ->rules([new \App\Rules\SecureImageUpload()])
+                                            ->validationMessages([
+                                                'mimetypes' => 'File harus berupa gambar yang valid (JPG, PNG, GIF, atau WEBP).',
+                                            ])
                                             ->directory('members/profile_photos')
-                                            ->disk('public')
-                                            ->visibility('public'),
+                                            ->disk('s3-proxy')
+                                            ->visibility('public')
+                                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute()),
                                     ])->columns(2),
 
-                                Section::make('Status Keanggotaan')
+                                Section::make('Tanggal Bergabung')
+                                    ->description('Tanggal resmi anggota bergabung dengan koperasi')
                                     ->schema([
-                                        Select::make('membership_status')
-                                            ->label('Status Keanggotaan')
-                                            ->options([
-                                                'pending' => 'Menunggu Persetujuan',
-                                                'active' => 'Aktif',
-                                                'inactive' => 'Tidak Aktif',
-                                                'suspended' => 'Ditangguhkan',
-                                                'resigned' => 'Keluar',
-                                            ])
-                                            ->searchable()
-                                            ->default('pending')
-                                            ->required(),
                                         DatePicker::make('join_date')
                                             ->label('Tanggal Bergabung')
                                             ->default(now())
+                                            ->maxDate(now())
                                             ->required(),
-                                        DatePicker::make('resign_date')
-                                            ->label('Tanggal Keluar')
-                                            ->maxDate(now()),
-                                    ])->columns(3),
+                                    ]),
                             ]),
 
                         // Tab 3: Dokumen
@@ -286,12 +279,17 @@ class MemberForm
                                                     ->required(fn($get) => !empty($get('file_path'))),
                                                 FileUpload::make('file_path')
                                                     ->label('File Dokumen')
-                                                    ->acceptedFileTypes(['application/pdf', 'image/*'])
+                                                    ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png', 'image/gif', 'image/webp'])
+                                                    ->rules([new \App\Rules\SecureMixedUpload()])
+                                                    ->validationMessages([
+                                                        'mimetypes' => 'File harus berupa PDF atau gambar yang valid (JPG, PNG, GIF, WEBP).',
+                                                    ])
                                                     ->maxSize(2048)
                                                     ->helperText('Maksimal 2MB. Format yang diperbolehkan: PDF, JPG, PNG, JPEG.')
                                                     ->directory('members/documents')
-                                                    ->disk('public')
+                                                    ->disk('s3-proxy')
                                                     ->visibility('public')
+                                                    ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                                                     ->required(fn($get) => !empty($get('document_type'))),
                                             ])
                                             ->itemLabel(fn(array $state): ?string => $state['document_type'] ?? 'Dokumen')

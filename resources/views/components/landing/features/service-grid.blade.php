@@ -1,47 +1,47 @@
 @php
 $services = [
 [
-'icon' => 'banknotes.svg',
+'icon' => 'ic-banknotes.svg',
 'title' => 'Simpan Pinjam',
 'description' => 'Layanan simpanan dan pinjaman dengan bunga kompetitif dan proses cepat untuk membantu kebutuhan finansial anggota koperasi.'
 ],
 [
-'icon' => 'shopping-bag.svg',
+'icon' => 'ic-shopping-bag.svg',
 'title' => 'Marketplace Sembako',
 'description' => 'Belanja kebutuhan pokok seperti sembako secara online dengan harga bersaing dan pengiriman cepat langsung ke rumah anggota.'
 ],
 [
-'icon' => 'beaker.svg',
+'icon' => 'ic-beaker.svg',
 'title' => 'Marketplace Apotek',
 'description' => 'Pesan dan beli produk kesehatan, obat-obatan, serta dapatkan layanan konsultasi dari apoteker secara online.'
 ],
 [
-'icon' => 'tv.svg',
+'icon' => 'ic-tv.svg',
 'title' => 'Point of Sales',
 'description' => 'Solusi kasir digital untuk memudahkan transaksi bisnis usaha pengurus koperasi di berbagai bidang usaha.'
 ],
 [
-'icon' => 'currency-dollar.svg',
+'icon' => 'ic-currency-dollar.svg',
 'title' => 'Program Tabungan',
 'description' => 'Beragam program tabungan khusus anggota untuk berbagai keperluan seperti haji, umroh, hingga kurban.'
 ],
 [
-'icon' => 'truck.svg',
+'icon' => 'ic-truck.svg',
 'title' => 'Logistik',
 'description' => 'Layanan pengiriman dan distribusi barang untuk anggota, mendukung supply chain, dan usaha logistik koperasi secara efisien.'
 ],
 ];
 @endphp
 
-<div class="mx-auto max-w-7xl px-6 lg:px-8" id="marketplace">
+<div class="mx-auto max-w-7xl px-6 py-12 sm:py-16 lg:px-8" id="marketplace">
   <!-- Header -->
   <div class="mx-auto max-w-4xl text-center">
-    <h2 class="text-base font-semibold leading-7 text-red-600">Layanan Lengkap</h2>
+    <h2 class="text-base font-semibold leading-7 text-[#A72283] dark:text-purple-300">Layanan Lengkap</h2>
     <p class="mt-2 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
       Semua yang Anda butuhkan untuk kesejahteraan
     </p>
     <p class="mx-auto mt-6 max-w-2xl text-lg leading-8 text-gray-600 dark:text-gray-300 lg:max-w-xl">
-      Koperasi Desa Merah Putih menyediakan berbagai layanan mulai dari simpan pinjam, marketplace, hingga layanan kesehatan dan apotek untuk memenuhi kebutuhan anggota.
+      Koperasi umum di Kabupaten Tangerang menyediakan berbagai layanan mulai dari simpan pinjam, marketplace, hingga layanan kesehatan dan apotek untuk memenuhi kebutuhan anggota.
     </p>
   </div>
 
@@ -54,7 +54,7 @@ $services = [
         <div class="absolute inset-0 bg-white dark:bg-gray-800 transition-opacity duration-500 group-hover:opacity-0"></div>
 
         <!-- Hover Background with Gradient & Decorative Elements -->
-        <div class="absolute inset-0 bg-gradient-to-br from-red-600 to-red-700 dark:from-red-700 dark:to-red-800 opacity-0 transition-opacity duration-500 group-hover:opacity-100">
+        <div class="absolute inset-0 bg-gradient-to-br from-[#A72283] to-purple-800 dark:from-purple-700 dark:to-purple-900 opacity-0 transition-opacity duration-500 group-hover:opacity-100">
           <!-- Decorative background elements -->
           <div class="absolute top-0 right-0 w-32 h-32 bg-white opacity-30 rounded-full blur-2xl transform translate-x-1/2 -translate-y-1/2"></div>
           <div class="absolute bottom-0 left-0 w-32 h-32 bg-white opacity-30 rounded-full blur-2xl transform -translate-x-1/2 translate-y-1/2"></div>
@@ -64,7 +64,7 @@ $services = [
         <!-- Content -->
         <div class="relative z-10">
           <dt class="flex items-center gap-x-3 text-base font-semibold leading-7 text-gray-900 dark:text-white transition-colors duration-500 group-hover:text-white">
-            <div class="flex items-center justify-center w-12 h-12 rounded-xl bg-red-50 dark:bg-red-900/20 transition-all duration-500 group-hover:bg-white/90 group-hover:scale-110 group-hover:rotate-6">
+            <div class="flex items-center justify-center w-12 h-12 rounded-xl bg-purple-50 dark:bg-purple-900/20 transition-all duration-500 group-hover:bg-white/90 group-hover:scale-110 group-hover:rotate-6">
               <img src="{{ asset('assets/icons/' . $service['icon']) }}"
                 alt="{{ $service['title'] }}"
                 loading="lazy"

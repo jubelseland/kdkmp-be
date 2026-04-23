@@ -5,11 +5,26 @@ use Illuminate\Support\Facades\Route;
 use Livewire\Volt\Volt;
 
 Route::middleware('guest')->group(function () {
+    // Route login/register generik (dipakai Fortify internal: reset password, dll.)
     Volt::route('login', 'auth.login')
         ->name('login');
 
     Volt::route('register', 'auth.register')
         ->name('register');
+
+    // Branded auth — KDKMP (red theme)
+    Volt::route('portal-kdkmp/login', 'auth.login')
+        ->name('portal.kdkmp.login');
+
+    Volt::route('portal-kdkmp/register', 'auth.register')
+        ->name('portal.kdkmp.register');
+
+    // Branded auth — general / conventional cooperatives (purple theme)
+    Volt::route('portal-umum/login', 'auth.login')
+        ->name('portal.general.login');
+
+    Volt::route('portal-umum/register', 'auth.register')
+        ->name('portal.general.register');
 
     Volt::route('forgot-password', 'auth.forgot-password')
         ->name('password.request');

@@ -23,19 +23,18 @@ class ArticlesTable
     {
         return $table
             ->columns([
-                ImageColumn::make('featured_image')
+                ImageColumn::make('featured_image_url')
                     ->label('Thumbnail')
                     ->imageHeight(60)
-                    ->disk('public')
                     ->circular()
-                    ->defaultImageUrl(url('/assets/images/placeholder/cube.png')),
+                    ->defaultImageUrl(url('/assets/icons/ic-cube.png')),
 
                 TextColumn::make('title')
                     ->label('Judul')
                     ->searchable()
                     ->weight(FontWeight::SemiBold)
                     ->limit(50)
-                    ->tooltip(fn($record) => $record->title),
+                    ->tooltip(fn ($record) => $record->title),
 
                 TextColumn::make('category')
                     ->label('Kategori')
@@ -55,7 +54,7 @@ class ArticlesTable
                     ->label('Status Publikasi')
                     ->alignCenter()
                     ->afterStateUpdated(function ($record, $state) {
-                        if ($state && !$record->published_at) {
+                        if ($state && ! $record->published_at) {
                             $record->update(['published_at' => now()]);
                         }
                     }),
@@ -128,7 +127,7 @@ class ArticlesTable
             ->recordActions([
                 ViewAction::make()
                     ->label('Lihat')
-                    ->url(fn($record) => route('news.show', $record->slug))
+                    ->url(fn ($record) => route('news.show', $record->slug))
                     ->openUrlInNewTab(),
                 EditAction::make(),
             ])

@@ -2,10 +2,10 @@
 
 namespace App\Http\Resources\Courier;
 
+use App\Http\Resources\ApiJsonResource;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\JsonResource;
 
-class CourierOrderResource extends JsonResource
+class CourierOrderResource extends ApiJsonResource
 {
     /**
      * Transform the resource into an array.
@@ -36,10 +36,11 @@ class CourierOrderResource extends JsonResource
             ]),
             'pickup_address' => $this->when($this->relationLoaded('orderDetails'), function () {
                 $firstDetail = $this->orderDetails->first();
-                if (!$firstDetail || !$firstDetail->store) {
+                if (! $firstDetail || ! $firstDetail->store) {
                     return null;
                 }
                 $store = $firstDetail->store;
+
                 return [
                     'store_id' => $store->id,
                     'store_name' => $store->name,
@@ -50,9 +51,10 @@ class CourierOrderResource extends JsonResource
                 ];
             }),
             'delivery_address' => $this->when($this->relationLoaded('deliveryAddress'), function () {
-                if (!$this->deliveryAddress) {
+                if (! $this->deliveryAddress) {
                     return null;
                 }
+
                 return [
                     'recipient_name' => $this->deliveryAddress->recipient_name,
                     'phone' => $this->deliveryAddress->phone,
@@ -62,9 +64,10 @@ class CourierOrderResource extends JsonResource
                 ];
             }),
             'latest_tracking' => $this->when($this->relationLoaded('latestDeliveryTracking'), function () {
-                if (!$this->latestDeliveryTracking) {
+                if (! $this->latestDeliveryTracking) {
                     return null;
                 }
+
                 return [
                     'status' => $this->latestDeliveryTracking->status,
                     'notes' => $this->latestDeliveryTracking->notes,
@@ -75,9 +78,10 @@ class CourierOrderResource extends JsonResource
                 return $this->orderDetails->count();
             }),
             'payment_method' => $this->when($this->relationLoaded('paymentMethod'), function () {
-                if (!$this->paymentMethod) {
+                if (! $this->paymentMethod) {
                     return null;
                 }
+
                 return [
                     'id' => $this->paymentMethod->id,
                     'name' => $this->paymentMethod->name,

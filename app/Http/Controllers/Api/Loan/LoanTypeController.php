@@ -5,96 +5,71 @@ namespace App\Http\Controllers\Api\Loan;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Loan\LoanTypeResource;
 use App\Models\LoanType;
-use Illuminate\Http\Request;
+use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\Request;
 
 class LoanTypeController extends Controller
 {
-  /**
-   * Get list of loan types (using Resource)
-   *
-   * @param Request $request
-   * @return JsonResponse
-   */
-  public function index(Request $request): JsonResponse
-  {
-    try {
-      // Member is injected by EnsureMemberExists middleware
-      $member = $request->attributes->get('member');
+    use ApiResponse;
 
-      $perPage = $request->get('per_page', 15);
-      $status = $request->get('status'); // active, inactive, all
+    /**
+     * Get list of loan types (using Resource)
+     */
+    public function index(Request $request): JsonResponse
+    {
+        try {
+            // Member is injected by EnsureMemberExists middleware
+            $member = $request->attributes->get('member');
 
-      $query = LoanType::where('cooperative_id', $member->cooperative_id)
-        ->orderBy('name');
+            $perPage = $request->get('per_page', 15);
+            $status = $request->get('status'); // active, inactive, all
 
-      if ($status === 'active') {
-        $query->where('is_active', true);
-      } elseif ($status === 'inactive') {
-        $query->where('is_active', false);
-      }
+            $query = LoanType::where('cooperative_id', $member->cooperative_id)
+                ->orderBy('name');
 
-      $loanTypes = $query->paginate($perPage);
+            if ($status === 'active') {
+                $query->where('is_active', true);
+            } elseif ($status === 'inactive') {
+                $query->where('is_active', false);
+            }
 
-      return response()->json([
-        'success' => true,
-        'message' => 'Daftar jenis pinjaman berhasil diambil',
-        'data' => [
-          'loan_types' => LoanTypeResource::collection($loanTypes),
-          'pagination' => [
-            'current_page' => $loanTypes->currentPage(),
-            'last_page' => $loanTypes->lastPage(),
-            'per_page' => $loanTypes->perPage(),
-            'total' => $loanTypes->total(),
-            'from' => $loanTypes->firstItem(),
-            'to' => $loanTypes->lastItem(),
-          ],
-        ],
-      ], 200);
-    } catch (\Exception $e) {
-      return response()->json([
-        'success' => false,
-        'message' => 'Gagal mengambil daftar jenis pinjaman',
-        'error' => $e->getMessage(),
-      ], 500);
+            $loanTypes = $query->paginate($perPage);
+
+            return $this->successResponse(
+                [
+                    'loan_types' => LoanTypeResource::collection($loanTypes),
+                ],
+                'Daftar jenis pinjaman berhasil diambil',
+                200,
+                [
+                    'pagination' => $this->paginationFrom($loanTypes),
+                ]
+            );
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengambil daftar jenis pinjaman', $e);
+        }
     }
-  }
 
-  /**
-   * Get loan type detail by ID (using Resource)
-   *
-   * @param Request $request
-   * @param int $id
-   * @return JsonResponse
-   */
-  public function show(Request $request, int $id): JsonResponse
-  {
-    try {
-      // Member is injected by EnsureMemberExists middleware
-      $member = $request->attributes->get('member');
+    /**
+     * Get loan type detail by ID (using Resource)
+     */
+    public function show(Request $request, int $id): JsonResponse
+    {
+        try {
+            // Member is injected by EnsureMemberExists middleware
+            $member = $request->attributes->get('member');
 
-      $loanType = LoanType::where('cooperative_id', $member->cooperative_id)
-        ->find($id);
+            $loanType = LoanType::where('cooperative_id', $member->cooperative_id)
+                ->find($id);
 
-      if (!$loanType) {
-        return response()->json([
-          'success' => false,
-          'message' => 'Jenis pinjaman tidak ditemukan',
-        ], 404);
-      }
+            if (! $loanType) {
+                return $this->notFoundResponse('Jenis pinjaman tidak ditemukan');
+            }
 
-      return response()->json([
-        'success' => true,
-        'message' => 'Detail jenis pinjaman berhasil diambil',
-        'data' => new LoanTypeResource($loanType),
-      ], 200);
-    } catch (\Exception $e) {
-      return response()->json([
-        'success' => false,
-        'message' => 'Gagal mengambil detail jenis pinjaman',
-        'error' => $e->getMessage(),
-      ], 500);
+            return $this->resourceResponse(new LoanTypeResource($loanType), 'Detail jenis pinjaman berhasil diambil');
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengambil detail jenis pinjaman', $e);
+        }
     }
-  }
 }

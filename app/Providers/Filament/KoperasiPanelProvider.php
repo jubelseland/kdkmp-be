@@ -40,6 +40,7 @@ class KoperasiPanelProvider extends PanelProvider
             ->searchableTenantMenu()
             ->sidebarCollapsibleOnDesktop()
             ->viteTheme('resources/css/filament/koperasi/theme.css')
+            ->darkMode(false)
             ->spaUrlExceptions([
                 '*/pos',
             ])
@@ -107,7 +108,7 @@ class KoperasiPanelProvider extends PanelProvider
             ->plugins([
                 GlobalSearchModalPlugin::make(),
                 EnvironmentIndicatorPlugin::make()
-                    ->color(fn () => match (app()->environment()) {
+                    ->color(fn() => match (app()->environment()) {
                         'production' => null,
                         'staging' => Color::Orange,
                         default => Color::Violet,
@@ -135,12 +136,12 @@ class KoperasiPanelProvider extends PanelProvider
                     ->enableBrowserSessions(),
             ])
             ->userMenuItems([
-                'logout' => fn (Action $action) => $action
+                'logout' => fn(Action $action) => $action
                     ->label('Keluar')
                     ->url(route('logout')),
                 Action::make('settings')
                     ->label('Pengaturan')
-                    ->url(fn (): string => MyProfilePage::getUrl())
+                    ->url(fn(): string => MyProfilePage::getUrl())
                     ->icon('heroicon-o-cog-6-tooth'),
             ])
             ->topbar(! request()->is('*/pos'))

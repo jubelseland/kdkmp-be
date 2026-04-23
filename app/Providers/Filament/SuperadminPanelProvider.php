@@ -45,6 +45,7 @@ class SuperadminPanelProvider extends PanelProvider
             ->path('superadmin')
             ->loginRouteSlug('login')
             ->sidebarCollapsibleOnDesktop()
+            ->darkMode(false)
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->brandName('KDKMP APP - SUPERADMIN')
             ->brandLogo(asset('assets/logos/logo-dashboard-kdkmp.png'))
@@ -120,12 +121,12 @@ class SuperadminPanelProvider extends PanelProvider
                     ->enableBrowserSessions(),
             ])
             ->userMenuItems([
-                'logout' => fn (Action $action) => $action
+                'logout' => fn(Action $action) => $action
                     ->label('Keluar')
                     ->url(route('logout')),
                 Action::make('settings')
                     ->label('Pengaturan')
-                    ->url(fn (): string => MyProfilePage::getUrl())
+                    ->url(fn(): string => MyProfilePage::getUrl())
                     ->icon('heroicon-o-cog-6-tooth'),
             ])
             ->databaseNotifications()

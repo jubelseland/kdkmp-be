@@ -3,14 +3,12 @@
 namespace App\Filament\Resources\Cooperatives\Tables;
 
 use App\Enums\CooperativeType;
-use App\Support\MediaUrl;
-use App\Filament\Imports\CooperativeImporter;
 use App\Models\User;
+use App\Support\MediaUrl;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
-use Filament\Actions\ImportAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\ImageColumn;
@@ -48,7 +46,7 @@ class CooperativesTable
                     ->label('Logo')
                     ->getStateUsing(fn ($record) => MediaUrl::fromKey($record->logo))
                     ->imageHeight(40)
-                    ->defaultImageUrl(fn($record) => match ($record->type ?? null) {
+                    ->defaultImageUrl(fn ($record) => match ($record->type ?? null) {
                         CooperativeType::Umum => url('/assets/logos/logo-koperasi.png'),
                         default => url('/assets/logos/logo-kdkmp.png'),
                     }),
@@ -103,23 +101,6 @@ class CooperativesTable
             ])
             ->filters([
                 TrashedFilter::make(),
-            ])
-            ->headerActions([
-                ImportAction::make()
-                    ->importer(CooperativeImporter::class)
-                    ->icon('heroicon-o-arrow-down-tray')
-                    ->visible(function () {
-                        /** @var User|null $user */
-                        $user = Auth::user();
-
-                        if (! $user) {
-                            return false;
-                        }
-
-                        // Hanya super admin yang bisa import
-                        return (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin())
-                            || (method_exists($user, 'hasRole') && $user->hasRole('super_admin'));
-                    }),
             ])
             ->recordActions([
                 ViewAction::make(),

@@ -157,7 +157,6 @@ app/Repositories/
 ```
 app/Services/
 ├── CacheService.php
-├── CashLedgerService.php
 └── NotificationService.php
 ```
 

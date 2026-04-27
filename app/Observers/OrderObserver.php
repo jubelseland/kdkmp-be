@@ -7,7 +7,6 @@ use App\Models\DeliverySetting;
 use App\Models\Order;
 use App\Models\Product;
 use App\Services\AutoJournalService;
-use App\Services\CashLedgerService;
 use App\Services\NotificationService;
 use App\Services\ProductFifoStockService;
 use Illuminate\Support\Facades\DB;
@@ -20,10 +19,7 @@ class OrderObserver
      */
     public function created(Order $order): void
     {
-        // Post to cash ledger if order is immediately completed
         if ($order->status === 'completed') {
-            CashLedgerService::post('order', $order);
-
             // Create auto journal entry
             $journal = AutoJournalService::createFromOrder($order);
             if ($journal) {
@@ -70,10 +66,7 @@ class OrderObserver
                 NotificationService::notifyMemberOrderDelivered($order);
             }
 
-            // Post to cash ledger when order is completed
             if ($newStatus === 'completed' && $oldStatus !== 'completed') {
-                CashLedgerService::post('order', $order);
-
                 // Create auto journal entry
                 $journal = AutoJournalService::createFromOrder($order);
                 if ($journal) {
@@ -127,10 +120,8 @@ class OrderObserver
                 }
             }
 
-            // Reverse ledger and journal if order is cancelled after being completed
             if ($newStatus === 'cancelled' && in_array($oldStatus, ['processed', 'on_delivery', 'delivered', 'completed'], true)) {
                 $this->restoreStockAndFifoForOrder($order);
-                CashLedgerService::reverse('order', $order);
 
                 // Create reversal journal entry
                 $reversalJournal = AutoJournalService::reverseFromOrder($order);
@@ -148,10 +139,8 @@ class OrderObserver
      */
     public function deleted(Order $order): void
     {
-        // Reverse ledger entry if order was completed
         if ($order->status === 'completed') {
             $this->restoreStockAndFifoForOrder($order);
-            CashLedgerService::reverse('order', $order);
 
             // Create reversal journal entry
             $reversalJournal = AutoJournalService::reverseFromOrder($order);

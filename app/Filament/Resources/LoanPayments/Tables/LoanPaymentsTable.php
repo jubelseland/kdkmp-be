@@ -4,22 +4,20 @@ namespace App\Filament\Resources\LoanPayments\Tables;
 
 use App\Filament\Resources\LoanPayments\Actions\ApprovePaymentAction;
 use App\Filament\Resources\LoanPayments\Actions\RejectPaymentAction;
-use App\Filament\Exports\LoanPaymentExporter;
+use App\Models\PaymentMethod;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
-use Filament\Actions\ActionGroup;
 use Filament\Actions\ViewAction;
-use Filament\Tables\Filters\TrashedFilter;
-use Filament\Tables\Filters\SelectFilter;
-use Filament\Tables\Filters\Filter;
-use Filament\Tables\Table;
-use App\Models\PaymentMethod;
-use Filament\Actions\ExportAction;
-use Filament\Actions\ExportBulkAction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TrashedFilter;
+use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 
 class LoanPaymentsTable
@@ -48,34 +46,34 @@ class LoanPaymentsTable
                 TextColumn::make('loanSchedule.installment_number')
                     ->label('Angsuran Ke')
                     ->sortable()
-                    ->formatStateUsing(fn($state) => $state ? "Angsuran ke-{$state}" : '-'),
+                    ->formatStateUsing(fn ($state) => $state ? "Angsuran ke-{$state}" : '-'),
 
                 TextColumn::make('amount')
                     ->label('Jumlah Pembayaran')
                     ->sortable()
                     ->searchable()
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->weight('bold'),
 
                 TextColumn::make('principal_payment')
                     ->label('Pokok')
                     ->sortable()
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
 
                 TextColumn::make('interest_payment')
                     ->label('Bunga')
                     ->sortable()
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
 
                 TextColumn::make('late_fee_payment')
                     ->label('Denda')
                     ->sortable()
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
-                    ->color(fn($state) => $state > 0 ? 'danger' : null),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->color(fn ($state) => $state > 0 ? 'danger' : null),
 
                 TextColumn::make('paymentMethod.name')
                     ->label('Metode Pembayaran')
@@ -90,19 +88,19 @@ class LoanPaymentsTable
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
-                    ->color(fn(string $state): string => match ($state) {
+                    ->color(fn (string $state): string => match ($state) {
                         'pending' => 'warning',
                         'confirmed' => 'success',
                         'rejected' => 'danger',
                         default => 'gray',
                     })
-                    ->icon(fn(string $state): string => match ($state) {
+                    ->icon(fn (string $state): string => match ($state) {
                         'pending' => 'heroicon-o-clock',
                         'confirmed' => 'heroicon-o-check-circle',
                         'rejected' => 'heroicon-o-x-circle',
                         default => 'heroicon-o-question-mark-circle',
                     })
-                    ->formatStateUsing(fn(string $state): string => match ($state) {
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
                         'pending' => 'Pending',
                         'confirmed' => 'Dikonfirmasi',
                         'rejected' => 'Ditolak',
@@ -145,20 +143,20 @@ class LoanPaymentsTable
 
                 Filter::make('payment_date')
                     ->form([
-                        \Filament\Forms\Components\DatePicker::make('from')
+                        DatePicker::make('from')
                             ->label('Dari Tanggal'),
-                        \Filament\Forms\Components\DatePicker::make('until')
+                        DatePicker::make('until')
                             ->label('Sampai Tanggal'),
                     ])
                     ->query(function (Builder $query, array $data): Builder {
                         return $query
                             ->when(
                                 $data['from'],
-                                fn(Builder $query, $date): Builder => $query->whereDate('payment_date', '>=', $date),
+                                fn (Builder $query, $date): Builder => $query->whereDate('payment_date', '>=', $date),
                             )
                             ->when(
                                 $data['until'],
-                                fn(Builder $query, $date): Builder => $query->whereDate('payment_date', '<=', $date),
+                                fn (Builder $query, $date): Builder => $query->whereDate('payment_date', '<=', $date),
                             );
                     }),
 
@@ -172,12 +170,8 @@ class LoanPaymentsTable
                 ]),
                 // EditAction::make(),
             ])
-            ->headerActions([
-                ExportAction::make()->exporter(LoanPaymentExporter::class)->label('Export Excel')->icon('heroicon-m-arrow-up-tray'),
-            ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    ExportBulkAction::make()->exporter(LoanPaymentExporter::class)->label('Export Excel')->icon('heroicon-m-arrow-up-tray'),
                     DeleteBulkAction::make(),
                     ForceDeleteBulkAction::make(),
                     RestoreBulkAction::make(),

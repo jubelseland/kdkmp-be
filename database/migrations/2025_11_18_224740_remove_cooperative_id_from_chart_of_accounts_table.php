@@ -3,7 +3,6 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
@@ -24,10 +23,8 @@ return new class extends Migration
             $table->dropIndex(['cooperative_id', 'code']);
             $table->dropIndex(['cooperative_id', 'account_type']);
 
-            // Drop index from add_category_fields migration if exists
-            // Check if index exists before dropping
-            $indexExists = DB::select("SHOW INDEX FROM chart_of_accounts WHERE Key_name = 'idx_coa_category'");
-            if (!empty($indexExists)) {
+            // Drop idx_coa_category index if it exists (driver-agnostic check)
+            if (Schema::hasIndex('chart_of_accounts', 'idx_coa_category')) {
                 $table->dropIndex('idx_coa_category');
             }
 

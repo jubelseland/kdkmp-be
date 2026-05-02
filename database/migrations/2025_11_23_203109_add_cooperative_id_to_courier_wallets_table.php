@@ -17,12 +17,20 @@ return new class extends Migration
             $table->index('cooperative_id');
         });
 
-        // Update existing wallets dengan cooperative_id dari courier
-        DB::statement('
-            UPDATE courier_wallets 
-            INNER JOIN couriers ON courier_wallets.courier_id = couriers.id 
-            SET courier_wallets.cooperative_id = couriers.cooperative_id
-        ');
+        // Update existing wallets dengan cooperative_id dari courier (SQLite-safe)
+        if (DB::connection()->getDriverName() === 'mysql') {
+            DB::statement('
+                UPDATE courier_wallets
+                INNER JOIN couriers ON courier_wallets.courier_id = couriers.id
+                SET courier_wallets.cooperative_id = couriers.cooperative_id
+            ');
+        } else {
+            DB::statement('
+                UPDATE courier_wallets
+                SET cooperative_id = (SELECT cooperative_id FROM couriers WHERE couriers.id = courier_wallets.courier_id)
+                WHERE courier_id IS NOT NULL
+            ');
+        }
 
         // Set cooperative_id menjadi NOT NULL setelah data di-update
         Schema::table('courier_wallets', function (Blueprint $table) {

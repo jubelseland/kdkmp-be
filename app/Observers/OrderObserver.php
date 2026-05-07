@@ -7,6 +7,7 @@ use App\Models\DeliverySetting;
 use App\Models\Order;
 use App\Models\Product;
 use App\Services\AutoJournalService;
+use App\Services\CourierAutoAssignService;
 use App\Services\NotificationService;
 use App\Services\ProductFifoStockService;
 use Illuminate\Support\Facades\DB;
@@ -59,6 +60,14 @@ class OrderObserver
             // Send notification to member when order is confirmed (status becomes 'processed')
             if ($newStatus === 'processed' && $oldStatus !== 'processed') {
                 NotificationService::notifyMemberOrderConfirmed($order);
+
+                // Try auto assign driver (feature-flagged per cooperative delivery setting).
+                // If no candidate or feature disabled, order remains manual assign as usual.
+                try {
+                    app(CourierAutoAssignService::class)->autoAssign($order);
+                } catch (\Throwable $e) {
+                    Log::error("OrderObserver: Failed auto assign courier for order #{$order->id}. Error: ".$e->getMessage());
+                }
             }
 
             // Send notification to member when order is delivered

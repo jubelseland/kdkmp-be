@@ -3,10 +3,12 @@
 namespace App\Providers;
 
 use App\Livewire\UpdatePassword;
+use App\Models\Activity;
 use App\Models\Courier;
 use App\Models\DeliveryTracking;
 use App\Models\Inventory;
 use App\Models\InventoryItem;
+use App\Models\JournalEntry;
 use App\Models\Loan;
 use App\Models\LoanPayment;
 use App\Models\Order;
@@ -24,6 +26,7 @@ use App\Observers\CourierObserver;
 use App\Observers\DeliveryTrackingObserver;
 use App\Observers\InventoryItemObserver;
 use App\Observers\InventoryObserver;
+use App\Observers\JournalEntryObserver;
 use App\Observers\LoanObserver;
 use App\Observers\LoanPaymentObserver;
 use App\Observers\OrderObserver;
@@ -34,12 +37,12 @@ use App\Observers\ProductObserver;
 use App\Observers\ProgramTransactionObserver;
 use App\Observers\SavingTransactionObserver;
 use App\Observers\SavingWithdrawalObserver;
+use App\Policies\ActivityPolicy;
 use BezhanSalleh\PanelSwitch\PanelSwitch;
 use Filament\Events\ServingFilament;
 use Filament\Facades\Filament;
 use Filament\Support\Assets\AlpineComponent;
 use Filament\Support\Facades\FilamentAsset;
-use Flux\AssetManager;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -47,7 +50,6 @@ use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
@@ -94,6 +96,9 @@ class AppServiceProvider extends ServiceProvider
         PosTransaction::observe(PosTransactionObserver::class);
         PosTransactionDetail::observe(PosTransactionDetailObserver::class);
         ProgramTransaction::observe(ProgramTransactionObserver::class);
+        JournalEntry::observe(JournalEntryObserver::class);
+
+        Gate::policy(Activity::class, ActivityPolicy::class);
 
         // Super admin bypass untuk semua permissions
         Gate::before(function ($user, $ability) {
@@ -153,7 +158,6 @@ class AppServiceProvider extends ServiceProvider
 
         $this->configureLivewireAndFluxSubpath();
 
-
     }
 
     /**
@@ -172,7 +176,7 @@ class AppServiceProvider extends ServiceProvider
         if ($this->applicationSubpath() === '') {
             return;
         }
-        
+
         // Override Livewire script directives AFTER all providers boot so ours wins over Livewire's.
         // Needed when APP_URL has a subpath: forceRootUrl causes toRoute(..., false) to embed the
         // subpath, then url() prepends it again → doubled data-update-uri.

@@ -207,6 +207,7 @@ class EquityStatementReport extends Page
             \Filament\Actions\Action::make('export_excel')
                 ->label('Export Excel')
                 ->icon('heroicon-o-document-arrow-up')
+                ->color('success')
                 ->form([
                     \Filament\Forms\Components\Select::make('period')
                         ->label('Pilih Periode')

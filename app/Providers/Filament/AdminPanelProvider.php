@@ -90,6 +90,9 @@ class AdminPanelProvider extends PanelProvider
                     ->label('System'),
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
+            ->resources([
+                config('filament-logger.activity_resource'),
+            ])
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
@@ -117,7 +120,7 @@ class AdminPanelProvider extends PanelProvider
                 GlobalSearchModalPlugin::make(),
                 EnvironmentIndicatorPlugin::make()
                     // ->visible(fn() => auth()->user()?->can('see_indicator'))
-                    ->color(fn() => match (app()->environment()) {
+                    ->color(fn () => match (app()->environment()) {
                         'production' => null,
                         'staging' => Color::Orange,
                         default => Color::Red,
@@ -147,12 +150,12 @@ class AdminPanelProvider extends PanelProvider
 
             ])
             ->userMenuItems([
-                'logout' => fn(Action $action) => $action
+                'logout' => fn (Action $action) => $action
                     ->label('Keluar')
                     ->url(route('logout')),
                 Action::make('settings')
                     ->label('Pengaturan')
-                    ->url(fn(): string => MyProfilePage::getUrl())
+                    ->url(fn (): string => MyProfilePage::getUrl())
                     ->icon('heroicon-o-cog-6-tooth'),
             ])
             ->topbar(! request()->is('*/pos'))

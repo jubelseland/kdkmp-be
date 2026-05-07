@@ -52,7 +52,7 @@ export default function filamentGoogleMapsWidget({
         // Prefer config.gmaps if provided by package helper.
         let baseUrl = mergedConfig.gmaps?.trim()
             ? mergedConfig.gmaps.trim()
-            : `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=places,geometry`;
+            : `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=places,geometry,marker`;
 
         const cbName = `__kdmpGmapsCb_${Math.random().toString(36).slice(2)}`;
         // Reduce console warning: "loaded directly without loading=async"
@@ -97,7 +97,16 @@ export default function filamentGoogleMapsWidget({
 
     function clearMarkers() {
         for (const marker of markers) {
-            marker.setMap(null);
+            // google.maps.Marker
+            if (typeof marker?.setMap === "function") {
+                marker.setMap(null);
+                continue;
+            }
+
+            // google.maps.marker.AdvancedMarkerElement
+            if ("map" in marker) {
+                marker.map = null;
+            }
         }
         markers = [];
 
@@ -112,32 +121,73 @@ export default function filamentGoogleMapsWidget({
 
         const bounds = new google.maps.LatLngBounds();
         for (const marker of markers) {
-            bounds.extend(marker.getPosition());
+            if (typeof marker?.getPosition === "function") {
+                bounds.extend(marker.getPosition());
+                continue;
+            }
+
+            if (marker?.position) {
+                bounds.extend(marker.position);
+            }
         }
         map.fitBounds(bounds);
+    }
+
+    function openInfoWindowForMarker(marker, location) {
+        const html = location.popup ?? location.label ?? "";
+        infoWindow.setContent(html);
+
+        // AdvancedMarkerElement
+        if (marker && "position" in marker && "map" in marker && !marker.getPosition) {
+            infoWindow.open({ map, anchor: marker });
+            return;
+        }
+
+        // Classic Marker
+        infoWindow.open(map, marker);
     }
 
     function createMarkersFromData(data, mergedConfig) {
         clearMarkers();
 
+        const AdvancedMarker =
+            window.google?.maps?.marker?.AdvancedMarkerElement ?? null;
+
         for (const location of data ?? []) {
             if (!location?.location) continue;
 
-            const marker = new google.maps.Marker({
-                position: location.location,
-                title: location.label ?? "",
-                ...(location.icon?.url
-                    ? { icon: { url: location.icon.url } }
-                    : {}),
-            });
+            const title = location.label ?? "";
+            const hasIcon = !!location.icon?.url;
 
-            marker.addListener("click", () => {
-                const html = location.popup ?? location.label ?? "";
-                infoWindow.setContent(html);
-                infoWindow.open(map, marker);
-            });
+            let marker = null;
 
-            marker.setMap(map);
+            // Prefer AdvancedMarkerElement (removes deprecation warning).
+            if (AdvancedMarker && !hasIcon) {
+                marker = new AdvancedMarker({
+                    map,
+                    position: location.location,
+                    title,
+                });
+
+                marker.addListener("gmp-click", () => {
+                    openInfoWindowForMarker(marker, location);
+                });
+            } else {
+                // Fallback to classic Marker when icon URL is used (keeps current behavior),
+                // or when AdvancedMarkerElement isn't available.
+                marker = new google.maps.Marker({
+                    position: location.location,
+                    title,
+                    ...(hasIcon ? { icon: { url: location.icon.url } } : {}),
+                });
+
+                marker.addListener("click", () => {
+                    openInfoWindowForMarker(marker, location);
+                });
+
+                marker.setMap(map);
+            }
+
             markers.push(marker);
         }
 

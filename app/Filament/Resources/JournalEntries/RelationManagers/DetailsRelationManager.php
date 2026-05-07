@@ -49,7 +49,7 @@ class DetailsRelationManager extends RelationManager
                     ->label('Debit')
                     ->prefix('Rp ')
                     ->formatStateUsing(fn($state) => $state > 0 ? number_format($state, 0, ',', '.') : '0')
-                    ->summarize(Sum::make('debit_amount'))
+                    ->summarize(Sum::make()->money('IDR', decimalPlaces: 0))
                     ->alignEnd()
                     ->sortable(),
 
@@ -57,7 +57,7 @@ class DetailsRelationManager extends RelationManager
                     ->label('Kredit')
                     ->prefix('Rp ')
                     ->formatStateUsing(fn($state) => $state > 0 ? number_format($state, 0, ',', '.') : '0')
-                    ->summarize(Sum::make('credit_amount'))
+                    ->summarize(Sum::make()->money('IDR', decimalPlaces: 0))
                     ->alignEnd()
                     ->sortable(),
 

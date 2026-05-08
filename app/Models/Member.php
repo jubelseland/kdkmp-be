@@ -3,13 +3,12 @@
 namespace App\Models;
 
 use App\Helpers\NumberGenerator;
+use App\Services\NotificationService;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Log;
-use App\Models\Cooperative;
-use App\Services\NotificationService;
 
 class Member extends Model
 {
@@ -56,7 +55,7 @@ class Member extends Model
 
         static::creating(function ($member) {
             // Set default status pending saat pendaftaran
-            if (!$member->membership_status) {
+            if (! $member->membership_status) {
                 $member->membership_status = 'pending';
             }
         });
@@ -72,10 +71,13 @@ class Member extends Model
      */
     public function approve($approvedBy = null)
     {
-        // Generate member_number jika belum ada (hanya untuk yang approved)
-        // Format: {VILLAGE_CODE}{SEQ} via NumberGenerator
-        if (!$this->member_number) {
-            $this->member_number = NumberGenerator::generateMemberNumber($this->cooperative_id);
+        // Generate member_number jika belum ada (hanya untuk yang approved).
+        // Prioritas NIK, fallback ke pola existing berdasarkan wilayah/coop.
+        if (! $this->member_number) {
+            $this->member_number = NumberGenerator::generateMemberNumber(
+                $this->cooperative_id,
+                $this->nik,
+            );
         }
 
         $this->update([
@@ -125,6 +127,7 @@ class Member extends Model
 
         if ($savingTypes->isEmpty()) {
             Log::warning("No saving types found for cooperative {$this->cooperative_id}");
+
             return;
         }
 
@@ -151,7 +154,7 @@ class Member extends Model
                 ->where('saving_type_id', $pokokSavingType->id)
                 ->first();
 
-            if (!$existingObligation) {
+            if (! $existingObligation) {
                 SavingObligation::create([
                     'cooperative_id' => $this->cooperative_id,
                     'member_id' => $this->id,
@@ -225,7 +228,7 @@ class Member extends Model
         };
 
         // Cari nomor urut terakhir untuk jenis simpanan ini di tahun ini
-        $lastAccount = SavingAccount::where('account_number', 'like', $currentYear . $typeCode . '%')
+        $lastAccount = SavingAccount::where('account_number', 'like', $currentYear.$typeCode.'%')
             ->orderBy('account_number', 'desc')
             ->first();
 
@@ -240,7 +243,7 @@ class Member extends Model
         // Format dengan padding 3 digit
         $sequenceNumber = str_pad($nextNumber, 3, '0', STR_PAD_LEFT);
 
-        return $currentYear . $typeCode . $sequenceNumber;
+        return $currentYear.$typeCode.$sequenceNumber;
     }
 
     /**

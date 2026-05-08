@@ -57,7 +57,8 @@ class CooperativesTable
                 TextColumn::make('village.name')
                     ->label('Desa/Kelurahan')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->placeholder('Tidak dipetakan'),
                 TextColumn::make('nik')
                     ->label('NIK')
                     ->searchable()

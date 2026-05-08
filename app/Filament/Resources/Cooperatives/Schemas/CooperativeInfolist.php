@@ -61,19 +61,23 @@ class CooperativeInfolist
                                 TextEntry::make('village.district.regency.province.name')
                                     ->label('Provinsi')
                                     ->badge()
-                                    ->color('success'),
+                                    ->color('success')
+                                    ->placeholder('Tidak dipetakan'),
                                 TextEntry::make('village.district.regency.name')
                                     ->label('Kabupaten/Kota')
                                     ->badge()
-                                    ->color('info'),
+                                    ->color('info')
+                                    ->placeholder('Tidak dipetakan'),
                                 TextEntry::make('village.district.name')
                                     ->label('Kecamatan')
                                     ->badge()
-                                    ->color('warning'),
+                                    ->color('warning')
+                                    ->placeholder('Tidak dipetakan'),
                                 TextEntry::make('village.name')
                                     ->label('Desa/Kelurahan')
                                     ->badge()
-                                    ->color('primary'),
+                                    ->color('primary')
+                                    ->placeholder('Tidak dipetakan'),
                             ]),
                     ])
                     ->collapsible(),

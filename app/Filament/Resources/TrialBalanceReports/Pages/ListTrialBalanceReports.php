@@ -118,7 +118,8 @@ class ListTrialBalanceReports extends ListRecords
         return [
             Action::make('export_excel')
                 ->label('Export Excel')
-                ->icon('heroicon-o-arrow-up-tray')
+                ->icon('heroicon-o-document-arrow-up')
+                ->color('success')
                 ->form([
                     Select::make('period')
                         ->label('Pilih Periode')

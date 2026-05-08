@@ -512,7 +512,7 @@ class AuthController extends Controller
                 'phone' => $cooperative->phone,
                 'email' => $cooperative->email,
             ],
-            'location' => [
+            'location' => $cooperative->village ? [
                 'province' => [
                     'id' => $cooperative->village->district->regency->province->id,
                     'name' => $cooperative->village->district->regency->province->name,
@@ -529,7 +529,7 @@ class AuthController extends Controller
                     'id' => $cooperative->village->id,
                     'name' => $cooperative->village->name,
                 ],
-            ],
+            ] : null,
         ]);
     }
 

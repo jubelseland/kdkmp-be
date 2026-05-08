@@ -4,13 +4,13 @@ namespace App\Filament\Resources\JournalEntries\Schemas;
 
 use App\Models\ChartOfAccount;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
-use Filament\Forms\Components\Hidden;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 
@@ -33,7 +33,7 @@ class JournalEntryForm
                                 'simple' => 'heroicon-o-sparkles',
                                 'advanced' => 'heroicon-o-calculator',
                             ])
-                            ->default('simple')
+                            ->default('advanced')
                             ->inline()
                             ->live()
                             ->helperText('Pilih mode input: Sederhana (untuk pengguna umum) atau Akuntansi (untuk yang paham debit-kredit)')
@@ -149,7 +149,7 @@ class JournalEntryForm
                         Hidden::make('journal_type')
                             ->default('general'),
                     ])
-                    ->visible(fn(callable $get) => $get('entry_mode') === 'simple')
+                    ->visible(fn (callable $get) => $get('entry_mode') === 'simple')
                     ->columns(2),
 
                 // Advanced Mode Form (existing)
@@ -168,7 +168,7 @@ class JournalEntryForm
                             ->default(now())
                             ->displayFormat('d/m/Y')
                             ->native(false)
-                            ->visible(fn(callable $get) => $get('entry_mode') !== 'simple'),
+                            ->visible(fn (callable $get) => $get('entry_mode') !== 'simple'),
 
                         ToggleButtons::make('journal_type')
                             ->label('Tipe Jurnal')
@@ -193,7 +193,7 @@ class JournalEntryForm
                             ->default('general')
                             ->required()
                             ->inline()
-                            ->visible(fn(callable $get) => $get('entry_mode') !== 'simple'),
+                            ->visible(fn (callable $get) => $get('entry_mode') !== 'simple'),
 
                         Textarea::make('description')
                             ->label('Keterangan')
@@ -201,21 +201,21 @@ class JournalEntryForm
                             ->maxLength(500)
                             ->rows(2)
                             ->placeholder('Masukkan keterangan jurnal...')
-                            ->visible(fn(callable $get) => $get('entry_mode') !== 'simple'),
+                            ->visible(fn (callable $get) => $get('entry_mode') !== 'simple'),
 
                         Textarea::make('notes')
                             ->label('Catatan')
                             ->maxLength(1000)
                             ->rows(3)
                             ->placeholder('Catatan tambahan (opsional)...')
-                            ->visible(fn(callable $get) => $get('entry_mode') !== 'simple'),
+                            ->visible(fn (callable $get) => $get('entry_mode') !== 'simple'),
                     ])
                     ->columns(2)
-                    ->visible(fn(callable $get) => $get('entry_mode') === 'advanced'),
+                    ->visible(fn (callable $get) => $get('entry_mode') === 'advanced'),
 
                 Section::make('Detail Jurnal')
                     ->description('Masukkan detail debit dan kredit. Total debit harus sama dengan total kredit.')
-                    ->visible(fn(callable $get) => $get('entry_mode') === 'advanced')
+                    ->visible(fn (callable $get) => $get('entry_mode') === 'advanced')
                     ->schema([
                         Repeater::make('details')
                             ->label('Detail Jurnal')

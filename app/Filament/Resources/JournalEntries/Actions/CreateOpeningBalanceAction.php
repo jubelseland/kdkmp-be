@@ -5,6 +5,7 @@ namespace App\Filament\Resources\JournalEntries\Actions;
 use App\Models\ChartOfAccount;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryDetail;
+use App\Services\AccountingPeriodLockService;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -36,8 +37,8 @@ class CreateOpeningBalanceAction
      */
     public static function sumOpeningBalanceRows(array $rows): array
     {
-        $totalDebit = (float) collect($rows)->sum(fn (array $row): float => (float) ($row['debit_amount'] ?? 0));
-        $totalCredit = (float) collect($rows)->sum(fn (array $row): float => (float) ($row['credit_amount'] ?? 0));
+        $totalDebit = (float) collect($rows)->sum(fn(array $row): float => (float) ($row['debit_amount'] ?? 0));
+        $totalCredit = (float) collect($rows)->sum(fn(array $row): float => (float) ($row['credit_amount'] ?? 0));
 
         return [$totalDebit, $totalCredit];
     }
@@ -99,7 +100,7 @@ class CreateOpeningBalanceAction
 
                             [$totalDebit, $totalCredit] = self::sumOpeningBalanceRows($rows);
 
-                            $fail('Total debit ('.number_format($totalDebit, 0, ',', '.').') harus sama dengan total kredit ('.number_format($totalCredit, 0, ',', '.').').');
+                            $fail('Total debit (' . number_format($totalDebit, 0, ',', '.') . ') harus sama dengan total kredit (' . number_format($totalCredit, 0, ',', '.') . ').');
                         };
                     })
                     ->schema([
@@ -203,9 +204,9 @@ class CreateOpeningBalanceAction
                     ->minItems(1)
                     ->addActionLabel('Tambah Akun')
                     ->itemLabel(
-                        fn (array $state): ?string => $state['account_id']
-                          ? ChartOfAccount::find($state['account_id'])?->name
-                          : 'Akun Baru'
+                        fn(array $state): ?string => $state['account_id']
+                            ? ChartOfAccount::find($state['account_id'])?->name
+                            : 'Akun Baru'
                     )
                     ->columnSpanFull()
                     ->reorderable()
@@ -218,6 +219,22 @@ class CreateOpeningBalanceAction
                     Notification::make()
                         ->title('Tenant tidak ditemukan')
                         ->body('Koperasi aktif tidak terdeteksi. Silakan refresh halaman dan coba lagi.')
+                        ->danger()
+                        ->send();
+
+                    return;
+                }
+
+                try {
+                    app(AccountingPeriodLockService::class)->assertUnlocked(
+                        $cooperativeId,
+                        $data['opening_balance_date'],
+                        'Pembuatan saldo awal'
+                    );
+                } catch (\RuntimeException $exception) {
+                    Notification::make()
+                        ->title('Periode Terkunci')
+                        ->body($exception->getMessage())
                         ->danger()
                         ->send();
 

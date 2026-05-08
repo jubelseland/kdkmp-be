@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\AccountingPeriodLockService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -45,9 +46,41 @@ class JournalEntry extends Model
         parent::boot();
 
         static::creating(function ($journalEntry) {
+            if ($journalEntry->cooperative_id && $journalEntry->journal_date) {
+                app(AccountingPeriodLockService::class)->assertUnlocked(
+                    (int) $journalEntry->cooperative_id,
+                    $journalEntry->journal_date,
+                    'Pembuatan jurnal'
+                );
+            }
+
             if (empty($journalEntry->journal_number)) {
                 $journalEntry->journal_number = static::generateJournalNumber($journalEntry->cooperative_id);
             }
+        });
+
+        static::updating(function (self $journalEntry) {
+            if (! $journalEntry->cooperative_id || ! $journalEntry->journal_date) {
+                return;
+            }
+
+            app(AccountingPeriodLockService::class)->assertUnlocked(
+                (int) $journalEntry->cooperative_id,
+                $journalEntry->getOriginal('journal_date') ?? $journalEntry->journal_date,
+                'Perubahan jurnal'
+            );
+        });
+
+        static::deleting(function (self $journalEntry) {
+            if (! $journalEntry->cooperative_id || ! $journalEntry->journal_date) {
+                return;
+            }
+
+            app(AccountingPeriodLockService::class)->assertUnlocked(
+                (int) $journalEntry->cooperative_id,
+                $journalEntry->journal_date,
+                'Penghapusan jurnal'
+            );
         });
     }
 
@@ -58,8 +91,12 @@ class JournalEntry extends Model
      * on (cooperative_id, journal_number) still applies to trashed records, so skipping them
      * would reuse a number and trigger UniqueConstraintViolationException.
      */
-    protected static function generateJournalNumber(int $cooperativeId): string
+    protected static function generateJournalNumber(?int $cooperativeId): string
     {
+        if (! $cooperativeId) {
+            throw new \RuntimeException('Gagal membuat nomor jurnal: cooperative_id tidak boleh kosong.');
+        }
+
         $prefix = 'JRN';
         $date = now()->format('Ymd');
 

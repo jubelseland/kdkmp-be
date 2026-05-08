@@ -10,6 +10,7 @@ use App\Rules\SecureImageUpload;
 use App\Rules\SecurePdfUpload;
 use App\Support\UploadHelper;
 use Cheesegrits\FilamentGoogleMaps\Fields\Map;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
@@ -99,7 +100,11 @@ class CooperativeForm
                             })
                             ->searchable()
                             ->live()
-                            ->required()
+                            ->nullable()
+                            ->required(fn (): bool => self::villageRequiredForCurrentPanel())
+                            ->helperText(fn (): string => self::villageRequiredForCurrentPanel()
+                                ? 'Wajib untuk koperasi Merah Putih (KDKMP) agar terikat wilayah desa.'
+                                : 'Opsional untuk koperasi umum; boleh dikosongkan jika belum dipetakan ke master wilayah.')
                             ->disabled(fn ($get) => blank($get('district_id'))),
                         TextInput::make('nik')
                             ->label('Nomor Induk Koperasi')
@@ -257,5 +262,15 @@ class CooperativeForm
                             ->columnSpanFull(),
                     ]),
             ])->columns(1);
+    }
+
+    /**
+     * Panel koperasi umum mengizinkan koperasi tanpa pemetaan desa (village_id null).
+     */
+    protected static function villageRequiredForCurrentPanel(): bool
+    {
+        $panelId = Filament::getCurrentPanel()?->getId() ?? '';
+
+        return ! in_array($panelId, ['superadmin-umum', 'koperasi'], true);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Cooperatives\Pages;
 
+use App\Enums\CooperativeType;
 use App\Exports\CooperativeExport;
 use App\Exports\CooperativeTemplateExport;
 use App\Filament\Resources\Cooperatives\CooperativeResource;
@@ -10,6 +11,7 @@ use App\Models\Cooperative;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Placeholder;
 use Filament\Notifications\Notification;
@@ -74,7 +76,14 @@ class ListCooperatives extends ListRecords
                     try {
                         $filePath = Storage::disk('local')->path($data['file']);
 
-                        $importer = new CooperativeImport;
+                        $panelId = Filament::getCurrentPanel()?->getId();
+                        $cooperativeType = match ($panelId) {
+                            'superadmin-umum', 'koperasi' => CooperativeType::Umum->value,
+                            'superadmin', 'admin' => CooperativeType::KDKMP->value,
+                            default => CooperativeType::KDKMP->value,
+                        };
+
+                        $importer = new CooperativeImport($cooperativeType);
                         Excel::import($importer, $filePath);
 
                         Storage::disk('local')->delete($data['file']);

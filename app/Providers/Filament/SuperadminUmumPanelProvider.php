@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use AchyutN\FilamentLogViewer\FilamentLogViewer;
 use App\Filament\Pages\HomePage;
 use App\Filament\Resources\Articles\ArticleResource;
 use App\Filament\Resources\ChartOfAccounts\ChartOfAccountResource;
@@ -15,6 +16,8 @@ use App\Filament\Resources\Villages\VillageResource;
 use App\Filament\Superadmin\Resources\AdminVerifications\AdminVerificationResource;
 use App\Filament\SuperadminUmum\Pages\Dashboard;
 use App\Livewire\UpdatePassword;
+use App\Models\User;
+use App\Support\SafePermission;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
@@ -32,6 +35,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Jeffgreco13\FilamentBreezy\BreezyCore;
@@ -58,6 +62,9 @@ class SuperadminUmumPanelProvider extends PanelProvider
             ])
             ->navigationGroups([
                 NavigationGroup::make()->label('Manajemen Pengguna'),
+                NavigationGroup::make()
+                    ->label('Log & Aktivitas')
+                    ->icon('heroicon-o-clipboard-document-list'),
                 NavigationGroup::make()->label('Master Data'),
                 NavigationGroup::make()->label('Sisa Hasil Usaha'),
                 NavigationGroup::make()->label('Manajemen Koperasi'),
@@ -67,6 +74,7 @@ class SuperadminUmumPanelProvider extends PanelProvider
                     ->icon('heroicon-o-map'),
             ])
             ->resources([
+                config('filament-logger.activity_resource'),
                 CooperativeResource::class,
                 AdminVerificationResource::class,
                 ArticleResource::class,
@@ -107,6 +115,21 @@ class SuperadminUmumPanelProvider extends PanelProvider
                 FilamentShieldPlugin::make()
                     ->scopeToTenant(false)
                     ->navigationGroup('Manajemen Pengguna'),
+                FilamentLogViewer::make()
+                    ->navigationLabel('Log Aplikasi')
+                    ->navigationGroup('Log & Aktivitas')
+                    ->navigationSort(20)
+                    ->authorize(function (): bool {
+                        $user = Auth::user();
+                        if (! $user instanceof User) {
+                            return false;
+                        }
+
+                        return SafePermission::userCanAny($user, [
+                            'View:LogTable',
+                            'View:LogViewer',
+                        ]);
+                    }),
                 BreezyCore::make()
                     ->myProfile(
                         shouldRegisterUserMenu: true,
@@ -124,12 +147,12 @@ class SuperadminUmumPanelProvider extends PanelProvider
                     ->enableBrowserSessions(),
             ])
             ->userMenuItems([
-                'logout' => fn(Action $action) => $action
+                'logout' => fn (Action $action) => $action
                     ->label('Keluar')
                     ->url(route('logout')),
                 Action::make('settings')
                     ->label('Pengaturan')
-                    ->url(fn(): string => MyProfilePage::getUrl())
+                    ->url(fn (): string => MyProfilePage::getUrl())
                     ->icon('heroicon-o-cog-6-tooth'),
             ])
             ->databaseNotifications()

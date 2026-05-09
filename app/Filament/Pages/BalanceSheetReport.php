@@ -31,6 +31,8 @@ class BalanceSheetReport extends Page
 
     protected static ?string $slug = 'balance-sheet-report';
 
+    protected static ?string $title = 'Laporan Posisi Keuangan';
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentText;
 
     protected static ?string $navigationLabel = 'Laporan Posisi Keuangan';
@@ -122,7 +124,7 @@ class BalanceSheetReport extends Page
                             'last_year_end' => 'Akhir Tahun Lalu',
                             'custom' => 'Kustom (Pilih Tanggal)',
                         ])
-                        ->default(fn() => $this->getCurrentPeriod())
+                        ->default(fn () => $this->getCurrentPeriod())
                         ->native(false)
                         ->reactive()
                         ->afterStateUpdated(function ($set, $state) {
@@ -137,11 +139,11 @@ class BalanceSheetReport extends Page
                         ->label('Tanggal Laporan')
                         ->displayFormat('d/m/Y')
                         ->native(false)
-                        ->default(fn() => $this->getFilterReportDate())
+                        ->default(fn () => $this->getFilterReportDate())
                         ->maxDate(now())
-                        ->visible(fn($get) => $get('period') === 'custom')
+                        ->visible(fn ($get) => $get('period') === 'custom')
                         ->reactive()
-                        ->required(fn($get) => $get('period') === 'custom'),
+                        ->required(fn ($get) => $get('period') === 'custom'),
                 ])
                 ->modalHeading('Filter Tanggal Laporan')
                 ->modalDescription('Pilih tanggal untuk melihat laporan posisi keuangan')
@@ -203,9 +205,9 @@ class BalanceSheetReport extends Page
                         ->displayFormat('d/m/Y')
                         ->native(false)
                         ->maxDate(now())
-                        ->visible(fn($get) => $get('period') === 'custom')
+                        ->visible(fn ($get) => $get('period') === 'custom')
                         ->reactive()
-                        ->required(fn($get) => $get('period') === 'custom'),
+                        ->required(fn ($get) => $get('period') === 'custom'),
                 ])
                 ->modalHeading('Export Laporan Posisi Keuangan')
                 ->modalDescription('Pilih tanggal untuk export data laporan posisi keuangan')
@@ -225,7 +227,7 @@ class BalanceSheetReport extends Page
                         $reportDate = $date->format('Y-m-d');
                     }
 
-                    $fileName = 'Laporan_Posisi_Keuangan_' . Carbon::parse($reportDate)->format('Y-m-d') . '.xlsx';
+                    $fileName = 'Laporan_Posisi_Keuangan_'.Carbon::parse($reportDate)->format('Y-m-d').'.xlsx';
 
                     return Excel::download(
                         new BalanceSheetExport($cooperativeId, $reportDate),
@@ -287,7 +289,7 @@ class BalanceSheetReport extends Page
 
             return $service->getBalanceSheet($cooperativeId, $reportDate);
         } catch (\Exception $e) {
-            Log::error('Error getting balance sheet: ' . $e->getMessage(), [
+            Log::error('Error getting balance sheet: '.$e->getMessage(), [
                 'cooperative_id' => $cooperativeId,
                 'report_date' => $reportDate,
                 'error' => $e->getMessage(),

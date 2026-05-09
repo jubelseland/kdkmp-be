@@ -45,6 +45,7 @@ class SuperadminPanelProvider extends PanelProvider
             ->path('superadmin')
             ->loginRouteSlug('login')
             ->sidebarCollapsibleOnDesktop()
+            ->spa()
             ->darkMode(false)
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->brandName('KDKMP APP - SUPERADMIN')

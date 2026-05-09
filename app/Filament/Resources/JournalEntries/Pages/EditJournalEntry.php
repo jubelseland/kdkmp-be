@@ -26,8 +26,6 @@ class EditJournalEntry extends EditRecord
 
     protected function mutateFormDataBeforeFill(array $data): array
     {
-        $data['entry_mode'] = 'advanced';
-
         // Load details for the repeater (since we removed ->relationship())
         if ($this->record) {
             $data['details'] = $this->record->details()

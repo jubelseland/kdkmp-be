@@ -8,7 +8,7 @@
         if (open) {
             $nextTick(() => {
                 scanner = new Html5Qrcode('reader');
-                scanner.start(
+                const startPromise = scanner.start(
                     { facingMode: 'environment' },
                     {
                         fps: 30,
@@ -21,6 +21,13 @@
                     },
                     (error) => console.warn(error)
                 );
+                if (startPromise && typeof startPromise.catch === 'function') {
+                    startPromise.catch((err) => {
+                        console.error(err);
+                        alert('Kamera tidak bisa dipakai. Pastikan izin kamera di browser diaktifkan, atau gunakan kolom ketik barcode. Jika baru mengubah pengaturan server, muat ulang halaman (Ctrl+F5).');
+                        open = false;
+                    });
+                }
             });
         } else if (scanner) {
             scanner.stop();

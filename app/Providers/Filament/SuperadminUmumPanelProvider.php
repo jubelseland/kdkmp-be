@@ -46,6 +46,7 @@ class SuperadminUmumPanelProvider extends PanelProvider
             ->path('superadmin-umum')
             ->loginRouteSlug('login')
             ->sidebarCollapsibleOnDesktop()
+            ->spa()
             ->darkMode(false)
             ->viteTheme('resources/css/filament/koperasi/theme.css')
             ->brandName('Koperasi Umum - Superadmin')

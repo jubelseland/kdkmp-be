@@ -5,6 +5,7 @@ namespace App\Filament\Resources\GeneralLedgerReports;
 use App\Filament\Resources\GeneralLedgerReports\Pages\ListGeneralLedgerReports;
 use App\Models\ChartOfAccount;
 use App\Models\User;
+use App\Support\SafePermission;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -231,9 +232,9 @@ class GeneralLedgerReportResource extends Resource
             return true;
         }
 
-        // Cek custom permission untuk GeneralLedgerReport (snake_case di database)
-        return $user->can('view_any:_general_ledger_report')
-            || $user->can('ViewAny:GeneralLedgerReport')
-            || $user->hasPermissionTo('view_any:_general_ledger_report');
+        return SafePermission::userCanAny($user, [
+            'ViewAny:GeneralLedgerReport',
+            'view_any:_general_ledger_report',
+        ]);
     }
 }

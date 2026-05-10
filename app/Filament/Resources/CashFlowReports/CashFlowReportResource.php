@@ -4,6 +4,7 @@ namespace App\Filament\Resources\CashFlowReports;
 
 use App\Filament\Resources\CashFlowReports\Pages\ListCashFlowReports;
 use App\Models\User;
+use App\Support\SafePermission;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\Summarizers\Sum;
@@ -109,11 +110,10 @@ class CashFlowReportResource extends Resource
             return true;
         }
 
-        // Cek custom permission untuk CashFlowReport
-        // Shield menyimpan custom permission sebagai snake_case di database
-        // Cek beberapa kemungkinan format untuk kompatibilitas
-        return $user->can('view_any:_cash_flow_report')
-            || $user->can('ViewAny:CashFlowReport')
-            || $user->hasPermissionTo('view_any:_cash_flow_report');
+        // Custom Shield: ViewAny:CashFlowReport; nama snake_case lama mungkin dipakai role lama
+        return SafePermission::userCanAny($user, [
+            'ViewAny:CashFlowReport',
+            'view_any:_cash_flow_report',
+        ]);
     }
 }

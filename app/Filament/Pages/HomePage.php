@@ -8,6 +8,8 @@ class HomePage extends Page
 {
     protected string $view = 'filament.pages.home-page';
 
+    protected static ?string $title = 'Halaman Beranda';
+
     protected static ?string $navigationLabel = 'Halaman Beranda';
 
     public static function getNavigationIcon(): ?string

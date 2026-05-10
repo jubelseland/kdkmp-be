@@ -231,13 +231,27 @@ class FinancialReportService
         // Total pendapatan = pendapatan usaha + pendapatan lain-lain (42xx)
         $totalRevenue = $totalOperatingRevenue + $totalOtherIncome;
 
+        $taxExpenseCodes = config('accounting.tax_expense_account_codes', ['5210']);
+        $taxExpenseBooked = collect($expensesData)
+            ->filter(fn (array $row): bool => in_array((string) ($row['code'] ?? ''), $taxExpenseCodes, true))
+            ->sum('amount');
+
+        // Beban operasional untuk laba sebelum pajak: exclude akun beban pajak (5210 dll.)
+        $totalOperatingExpensesExcludingTax = collect($expensesData)
+            ->reject(fn (array $row): bool => in_array((string) ($row['code'] ?? ''), $taxExpenseCodes, true))
+            ->sum('amount');
+
         // Laba kotor tetap dihitung dari pendapatan usaha saja (standar umum)
         $grossProfit = $totalOperatingRevenue - $totalCOGS;
-        $operatingIncome = $grossProfit - $totalExpenses;
+        $operatingIncome = $grossProfit - $totalOperatingExpensesExcludingTax;
         $incomeBeforeTax = $operatingIncome + $totalOtherIncome - $totalOtherExpenses;
 
-        // Tax calculation (0.5% of revenue)
-        $tax = $totalRevenue * 0.005;
+        $fallbackRate = (float) config('accounting.fallback_tax_rate_on_revenue', 0.005);
+        $taxIsBooked = $taxExpenseBooked > 0.01;
+        $tax = $taxIsBooked
+            ? round($taxExpenseBooked, 2)
+            : round($totalRevenue * $fallbackRate, 2);
+        $taxSource = $taxIsBooked ? 'booked' : 'estimated';
         $netIncome = $incomeBeforeTax - $tax;
 
         // Get other comprehensive income (account 612)
@@ -266,6 +280,14 @@ class FinancialReportService
             'operating_income' => $operatingIncome,
             'income_before_tax' => $incomeBeforeTax,
             'tax' => $tax,
+            'tax_source' => $taxSource,
+            'tax_expense_booked' => round($taxExpenseBooked, 2),
+            'tax_label' => $taxIsBooked
+                ? 'Beban pajak (jurnal akun '.implode(', ', $taxExpenseCodes).')'
+                : sprintf(
+                    'Estimasi pajak (%.2f%% × omset; belum ada jurnal Beban Pajak)',
+                    $fallbackRate * 100
+                ),
             'net_income' => $netIncome,
             'other_comprehensive_income' => $otherComprehensiveIncome,
             'comprehensive_income' => $comprehensiveIncome,

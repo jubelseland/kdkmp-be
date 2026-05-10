@@ -30,6 +30,10 @@ class JournalEntriesTable
                     ->label('Nomor Jurnal')
                     ->sortable()
                     ->searchable()
+                    ->copyable()
+                    ->copyMessage('Nomor jurnal berhasil disalin!')
+                    ->copyMessageDuration(1500)
+                    ->icon('heroicon-o-clipboard-document')
                     ->weight('bold')
                     ->color('primary'),
 

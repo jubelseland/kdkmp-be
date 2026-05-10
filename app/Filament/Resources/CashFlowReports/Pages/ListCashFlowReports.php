@@ -4,8 +4,8 @@ namespace App\Filament\Resources\CashFlowReports\Pages;
 
 use App\Exports\CashFlowExport;
 use App\Filament\Resources\CashFlowReports\CashFlowReportResource;
-use App\Models\ChartOfAccount;
 use App\Models\Cooperative;
+use App\Services\FinancialReportService;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -48,23 +48,16 @@ class ListCashFlowReports extends ListRecords
             return $this->emptyQuery();
         }
 
-        $cashEquivalentIds = ChartOfAccount::forCooperative((int) $cooperativeId)
-            ->whereIn('code', ['1101', '1102'])
-            ->where('is_active', true)
-            ->pluck('id')
-            ->all();
-
-        if (empty($cashEquivalentIds)) {
-            return $this->emptyQuery();
-        }
-
         $startDate = $this->filterStartDate ?: Carbon::now()->startOfYear()->format('Y-m-d');
         $endDate = $this->filterEndDate ?: Carbon::now()->format('Y-m-d');
 
-        $subQuery = DB::table('journal_entry_details')
+        $reportService = app(FinancialReportService::class);
+
+        $subQuery = $reportService
+            ->queryCashFlowJournalDetailLines((int) $cooperativeId, $startDate, $endDate)
             ->select([
-                DB::raw('MIN(journal_entry_details.id) as id'),
-                'journal_entry_details.journal_entry_id',
+                'jed.id',
+                'jed.journal_entry_id',
                 'journal_entries.journal_date',
                 'journal_entries.journal_number',
                 'journal_entries.description as account_name',
@@ -77,28 +70,8 @@ class ListCashFlowReports extends ListRecords
                         ELSE other_detail_coa.cash_flow_category
                     END as category
                 "),
-                DB::raw('(journal_entry_details.debit_amount - journal_entry_details.credit_amount) as cash_amount'),
+                DB::raw('(jed.debit_amount - jed.credit_amount) as cash_amount'),
             ])
-            ->join('journal_entries', 'journal_entry_details.journal_entry_id', '=', 'journal_entries.id')
-            ->join('journal_entry_details as other_detail', function ($join) use ($cashEquivalentIds) {
-                $join->on('journal_entry_details.journal_entry_id', '=', 'other_detail.journal_entry_id')
-                    ->whereNotIn('other_detail.chart_of_account_id', $cashEquivalentIds);
-            })
-            ->join('chart_of_accounts as other_detail_coa', 'other_detail.chart_of_account_id', '=', 'other_detail_coa.id')
-            ->whereIn('journal_entry_details.chart_of_account_id', $cashEquivalentIds)
-            ->where('journal_entries.cooperative_id', $cooperativeId)
-            ->where('journal_entries.status', 'posted')
-            ->whereBetween('journal_entries.journal_date', [$startDate, $endDate])
-            ->whereNotNull('other_detail_coa.cash_flow_category')
-            ->groupBy(
-                'journal_entry_details.journal_entry_id',
-                'other_detail_coa.cash_flow_category',
-                'journal_entry_details.debit_amount',
-                'journal_entry_details.credit_amount',
-                'journal_entries.journal_date',
-                'journal_entries.journal_number',
-                'journal_entries.description'
-            )
             ->orderByRaw("FIELD(other_detail_coa.cash_flow_category, 'operating', 'investing', 'financing')")
             ->orderBy('journal_entries.journal_date')
             ->orderBy('journal_entries.journal_number');
@@ -122,19 +95,19 @@ class ListCashFlowReports extends ListRecords
     {
         return [
             Action::make('filter_period')
-                ->label(fn() => Carbon::parse($this->filterStartDate)->format('d/m/Y') . ' – ' . Carbon::parse($this->filterEndDate)->format('d/m/Y'))
+                ->label(fn () => Carbon::parse($this->filterStartDate)->format('d/m/Y').' – '.Carbon::parse($this->filterEndDate)->format('d/m/Y'))
                 ->icon('heroicon-o-calendar-days')
                 ->color('gray')
                 ->schema([
                     DatePicker::make('start_date')
                         ->label('Tanggal Mulai')
-                        ->default(fn() => $this->filterStartDate)
+                        ->default(fn () => $this->filterStartDate)
                         ->native(false)
                         ->displayFormat('d/m/Y')
                         ->required(),
                     DatePicker::make('end_date')
                         ->label('Tanggal Akhir')
-                        ->default(fn() => $this->filterEndDate)
+                        ->default(fn () => $this->filterEndDate)
                         ->native(false)
                         ->displayFormat('d/m/Y')
                         ->required(),
@@ -159,7 +132,7 @@ class ListCashFlowReports extends ListRecords
         $cooperativeId = $this->resolveCooperativeId();
         $startDate = $this->filterStartDate ?: Carbon::now()->startOfYear()->format('Y-m-d');
         $endDate = $this->filterEndDate ?: Carbon::now()->format('Y-m-d');
-        $fileName = 'Laporan_Arus_Kas_' . Carbon::parse($startDate)->format('Y-m-d') . '_to_' . Carbon::parse($endDate)->format('Y-m-d') . '.xlsx';
+        $fileName = 'Laporan_Arus_Kas_'.Carbon::parse($startDate)->format('Y-m-d').'_to_'.Carbon::parse($endDate)->format('Y-m-d').'.xlsx';
 
         return Excel::download(
             new CashFlowExport($cooperativeId, $startDate, $endDate),

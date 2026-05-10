@@ -3,9 +3,9 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ShuAllocationSetting extends Model
 {
@@ -49,6 +49,46 @@ class ShuAllocationSetting extends Model
     }
 
     /**
+     * Sisa persentase yang masih boleh dialokasikan agar total tidak melebihi 100%,
+     * relatif terhadap item lain pada pengaturan ini.
+     */
+    public function remainingPercentageCapacity(?int $excludeShuAllocationItemId = null): float
+    {
+        $used = $excludeShuAllocationItemId !== null
+            ? (float) $this->items()->whereKeyNot($excludeShuAllocationItemId)->sum('percentage')
+            : (float) $this->items()->sum('percentage');
+
+        return round(max(0.0, 100.0 - $used), 2);
+    }
+
+    /**
+     * Apakah tipe alokasi master sudah dipakai pada item pengaturan ini
+     * (satu tipe hanya boleh muncul sekali per pengaturan).
+     */
+    public function allocationTypeAlreadyUsed(int $allocationTypeId, ?int $excludeShuAllocationItemId = null): bool
+    {
+        $query = $this->items()->where('shu_allocation_type_id', $allocationTypeId);
+
+        if ($excludeShuAllocationItemId !== null) {
+            $query->whereKeyNot($excludeShuAllocationItemId);
+        }
+
+        return $query->exists();
+    }
+
+    /**
+     * Apakah tipe master boleh dipakai pada pengaturan ini:
+     * tipe global (semua koperasi) atau tipe yang cooperative_id-nya sama dengan pengaturan.
+     */
+    public function allocationTypeIsAssignableToCooperative(int $allocationTypeId): bool
+    {
+        return ShuAllocationType::query()
+            ->forCooperative((int) $this->cooperative_id)
+            ->whereKey($allocationTypeId)
+            ->exists();
+    }
+
+    /**
      * Scope a query to only include active settings.
      */
     public function scopeActive($query)
@@ -68,7 +108,7 @@ class ShuAllocationSetting extends Model
         ]);
 
         // Global + tipe milik koperasi ini (bukan tipe koperasi lain)
-        $allocationTypes = \App\Models\ShuAllocationType::query()
+        $allocationTypes = ShuAllocationType::query()
             ->forCooperative($cooperativeId)
             ->orderBy('order')
             ->get();

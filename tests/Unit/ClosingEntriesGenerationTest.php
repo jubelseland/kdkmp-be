@@ -372,4 +372,6 @@ it('keeps PHU totals visible after closing entries are posted', function () {
     expect($incomeStatement['total_cogs'])->toBe(40000.0);
     expect($incomeStatement['total_expenses'])->toBe(10000.0);
     expect($incomeStatement['income_before_tax'])->toBe(50000.0);
+    expect($incomeStatement['tax'])->toBe(500.0);
+    expect($incomeStatement['net_income'])->toBe(49500.0);
 });

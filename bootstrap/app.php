@@ -10,6 +10,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Validation\ValidationException;
+use League\Flysystem\UnableToRetrieveMetadata;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -43,6 +44,19 @@ return Application::configure(basePath: dirname(__DIR__))
         );
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        // Livewire temporary file race condition: file uploaded to one container but
+        // form submitted to a different container (load balancer). Instead of a 500,
+        // surface a validation error asking the user to re-upload.
+        $exceptions->render(function (UnableToRetrieveMetadata $e, $request) {
+            if ($request->hasHeader('X-Livewire')) {
+                report($e);
+
+                throw ValidationException::withMessages([
+                    'file_upload' => ['File tidak ditemukan di server. Muat ulang halaman lalu upload kembali.'],
+                ]);
+            }
+        });
+
         // Handle API exceptions
         $exceptions->render(function (ModelNotFoundException $e, $request) {
             if ($request->is('api/*')) {

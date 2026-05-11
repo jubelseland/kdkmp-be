@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Str;
+use RuntimeException;
 
 class FixedAsset extends Model
 {
@@ -45,6 +45,28 @@ class FixedAsset extends Model
     /**
      * Boot the model.
      */
+    /**
+     * Atribut master yang tidak boleh diubah dari form setelah terikat buku (posted) atau ada penyusutan.
+     *
+     * Catatan: current_book_value dan accumulated_depreciation tidak dikunci di sini — keduanya diperbarui
+     * oleh sistem (penyusutan). Form tidak menyediakan input untuk mengubahnya secara manual.
+     *
+     * @var array<int, string>
+     */
+    public const ACCOUNTING_LOCKED_ATTRIBUTES = [
+        'asset_type',
+        'purchase_date',
+        'purchase_price',
+        'payment_method_type',
+        'depreciation_method',
+        'useful_life_value',
+        'useful_life_unit',
+        'residual_value',
+        'chart_of_account_id',
+        'depreciation_account_id',
+        'accumulation_account_id',
+    ];
+
     protected static function booted(): void
     {
         static::creating(function (FixedAsset $asset) {
@@ -57,20 +79,108 @@ class FixedAsset extends Model
                 $asset->current_book_value = $asset->purchase_price;
             }
         });
+
+        static::updating(function (FixedAsset $asset) {
+            if (! $asset->financialFieldsAreLocked()) {
+                return;
+            }
+
+            foreach (self::ACCOUNTING_LOCKED_ATTRIBUTES as $attribute) {
+                if ($asset->isDirty($attribute)) {
+                    $asset->setAttribute($attribute, $asset->getOriginal($attribute));
+                }
+            }
+        });
+
+        static::deleting(function (FixedAsset $asset) {
+            if (! $asset->canBeDeleted()) {
+                throw new RuntimeException($asset->deleteBlockedReason() ?? 'Aset tidak dapat dihapus.');
+            }
+        });
+
+        static::deleted(function (FixedAsset $asset) {
+            if ($asset->isForceDeleting()) {
+                return;
+            }
+
+            JournalEntry::query()
+                ->where('reference_type', self::class)
+                ->where('reference_id', $asset->getKey())
+                ->where('status', 'draft')
+                ->each(fn (JournalEntry $journal) => $journal->delete());
+        });
+    }
+
+    /**
+     * Field akuntansi / dasar penyusutan dikunci setelah jurnal referensi diposting atau ada riwayat penyusutan.
+     */
+    public function financialFieldsAreLocked(): bool
+    {
+        if (! $this->exists) {
+            return false;
+        }
+
+        if ($this->depreciationEntries()->exists()) {
+            return true;
+        }
+
+        return JournalEntry::query()
+            ->where('reference_type', self::class)
+            ->where('reference_id', $this->getKey())
+            ->where('status', 'posted')
+            ->exists();
+    }
+
+    /**
+     * Penghapusan (soft delete) diizinkan hanya jika belum ada bukti di buku besar yang diposting dan belum ada penyusutan.
+     */
+    public function canBeDeleted(): bool
+    {
+        if ($this->depreciationEntries()->exists()) {
+            return false;
+        }
+
+        return ! JournalEntry::query()
+            ->where('reference_type', self::class)
+            ->where('reference_id', $this->getKey())
+            ->where('status', 'posted')
+            ->exists();
+    }
+
+    public function deleteBlockedReason(): ?string
+    {
+        if ($this->depreciationEntries()->exists()) {
+            return 'Aset yang sudah memiliki riwayat penyusutan tidak dapat dihapus. Lakukan penyesuaian melalui jurnal jika diperlukan.';
+        }
+
+        if (JournalEntry::query()
+            ->where('reference_type', self::class)
+            ->where('reference_id', $this->getKey())
+            ->where('status', 'posted')
+            ->exists()) {
+            return 'Aset yang memiliki jurnal yang sudah diposting tidak dapat dihapus. Gunakan jurnal pembalik atau penyesuaian.';
+        }
+
+        return null;
     }
 
     /**
      * Generate unique asset code
      * Format: ASET-{YYYYMMDD}-{SEQUENCE}
      * Unique per cooperative (database should have composite unique: cooperative_id + asset_code)
+     *
+     * Termasuk baris soft-deleted dalam penomoran: kode tetap ada di DB dan memenuhi unique index,
+     * sehingga tanpa ini nomor urut bisa bentrok setelah hapus (soft).
      */
     public static function generateAssetCode(?int $cooperativeId = null): string
     {
         $datePart = now()->format('Ymd');
-        $prefix = 'ASET-' . $datePart . '-';
+        $prefix = 'ASET-'.$datePart.'-';
 
-        // Build query with lockForUpdate to prevent race conditions
-        $query = self::where('asset_code', 'LIKE', $prefix . '%')
+        // Build query with lockForUpdate to prevent race conditions.
+        // withTrashed(): urutan harus melihat semua baris termasuk yang di-soft-delete.
+        $query = self::withTrashed()
+            ->where('asset_code', 'LIKE', $prefix.'%')
             ->orderBy('asset_code', 'desc')
             ->lockForUpdate();
 
@@ -87,7 +197,7 @@ class FixedAsset extends Model
             $sequence = 1;
         }
 
-        return $prefix . str_pad((string)$sequence, 4, '0', STR_PAD_LEFT);
+        return $prefix.str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
     }
 
     /**
@@ -179,6 +289,7 @@ class FixedAsset extends Model
             : $this->useful_life_value * 12;
 
         $depreciatedMonths = $this->depreciationEntries()->count();
+
         return max(0, $totalMonths - $depreciatedMonths);
     }
 
@@ -195,6 +306,6 @@ class FixedAsset extends Model
      */
     public function getFormattedUsefulLife(): string
     {
-        return $this->useful_life_value . ' ' . $this->getUsefulLifeUnitLabel();
+        return $this->useful_life_value.' '.$this->getUsefulLifeUnitLabel();
     }
 }

@@ -7,6 +7,7 @@ use App\Models\FixedAsset;
 use App\Models\JournalEntryDetail;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -230,13 +231,27 @@ class FinancialReportService
         // Total pendapatan = pendapatan usaha + pendapatan lain-lain (42xx)
         $totalRevenue = $totalOperatingRevenue + $totalOtherIncome;
 
+        $taxExpenseCodes = config('accounting.tax_expense_account_codes', ['5210']);
+        $taxExpenseBooked = collect($expensesData)
+            ->filter(fn (array $row): bool => in_array((string) ($row['code'] ?? ''), $taxExpenseCodes, true))
+            ->sum('amount');
+
+        // Beban operasional untuk laba sebelum pajak: exclude akun beban pajak (5210 dll.)
+        $totalOperatingExpensesExcludingTax = collect($expensesData)
+            ->reject(fn (array $row): bool => in_array((string) ($row['code'] ?? ''), $taxExpenseCodes, true))
+            ->sum('amount');
+
         // Laba kotor tetap dihitung dari pendapatan usaha saja (standar umum)
         $grossProfit = $totalOperatingRevenue - $totalCOGS;
-        $operatingIncome = $grossProfit - $totalExpenses;
+        $operatingIncome = $grossProfit - $totalOperatingExpensesExcludingTax;
         $incomeBeforeTax = $operatingIncome + $totalOtherIncome - $totalOtherExpenses;
 
-        // Tax calculation (0.5% of revenue)
-        $tax = $totalRevenue * 0.005;
+        $fallbackRate = (float) config('accounting.fallback_tax_rate_on_revenue', 0.005);
+        $taxIsBooked = $taxExpenseBooked > 0.01;
+        $tax = $taxIsBooked
+            ? round($taxExpenseBooked, 2)
+            : round($totalRevenue * $fallbackRate, 2);
+        $taxSource = $taxIsBooked ? 'booked' : 'estimated';
         $netIncome = $incomeBeforeTax - $tax;
 
         // Get other comprehensive income (account 612)
@@ -265,6 +280,14 @@ class FinancialReportService
             'operating_income' => $operatingIncome,
             'income_before_tax' => $incomeBeforeTax,
             'tax' => $tax,
+            'tax_source' => $taxSource,
+            'tax_expense_booked' => round($taxExpenseBooked, 2),
+            'tax_label' => $taxIsBooked
+                ? 'Beban pajak (jurnal akun '.implode(', ', $taxExpenseCodes).')'
+                : sprintf(
+                    'Estimasi pajak (%.2f%% × omset; belum ada jurnal Beban Pajak)',
+                    $fallbackRate * 100
+                ),
             'net_income' => $netIncome,
             'other_comprehensive_income' => $otherComprehensiveIncome,
             'comprehensive_income' => $comprehensiveIncome,
@@ -910,55 +933,16 @@ class FinancialReportService
             default => strtolower($cashFlowCategory),
         };
 
-        $cashAccount = $this->chartOfAccountsForCooperative($cooperativeId)
-            ->where('code', '1101')
-            ->where('is_active', true)
-            ->first();
-
-        $bankAccount = $this->chartOfAccountsForCooperative($cooperativeId)
-            ->where('code', '1102')
-            ->where('is_active', true)
-            ->first();
-
-        if (! $cashAccount && ! $bankAccount) {
+        if ($this->resolveCashEquivalentAccountIds($cooperativeId) === []) {
             return [];
         }
 
-        // Collect cash equivalent account IDs (Kas dan Bank)
-        $cashEquivalentIds = [];
-        if ($cashAccount) {
-            $cashEquivalentIds[] = $cashAccount->id;
-        }
-        if ($bankAccount) {
-            $cashEquivalentIds[] = $bankAccount->id;
-        }
-
-        if (empty($cashEquivalentIds)) {
-            return [];
-        }
-
-        // Get all journal entries that involve Kas or Bank and have the specified cash flow category
-        // Logika: Cari transaksi jurnal yang memiliki detail dengan akun Kas/Bank DAN detail dengan akun lain yang memiliki cash_flow_category
-        // Query ini konsisten dengan query di ListCashFlowReports
-        $cashFlowItems = DB::table('journal_entry_details')
+        $cashFlowItems = $this->queryCashFlowJournalDetailLines($cooperativeId, $startDate, $endDate)
+            ->where('other_detail_coa.cash_flow_category', $cashFlowCategory)
             ->select([
                 'journal_entries.description as account_name',
-                'other_detail_coa.cash_flow_category as category',
-                DB::raw('(journal_entry_details.debit_amount - journal_entry_details.credit_amount) as net_amount'),
+                DB::raw('(jed.debit_amount - jed.credit_amount) as net_amount'),
             ])
-            ->join('journal_entries', 'journal_entry_details.journal_entry_id', '=', 'journal_entries.id')
-            ->join('journal_entry_details as other_detail', function ($join) use ($cashEquivalentIds) {
-                $join->on('journal_entry_details.journal_entry_id', '=', 'other_detail.journal_entry_id')
-                    ->whereNotIn('other_detail.chart_of_account_id', $cashEquivalentIds);
-            })
-            ->join('chart_of_accounts as other_detail_coa', 'other_detail.chart_of_account_id', '=', 'other_detail_coa.id')
-            ->whereIn('journal_entry_details.chart_of_account_id', $cashEquivalentIds)
-            ->where('journal_entries.cooperative_id', $cooperativeId)
-            ->where('journal_entries.status', 'posted')
-            ->whereBetween('journal_entries.journal_date', [$startDate, $endDate])
-            ->whereNotNull('other_detail_coa.cash_flow_category')
-            ->where('other_detail_coa.cash_flow_category', $cashFlowCategory)
-            ->groupBy('journal_entry_details.journal_entry_id', 'other_detail_coa.cash_flow_category', 'journal_entry_details.debit_amount', 'journal_entry_details.credit_amount', 'journal_entries.description')
             ->get()
             ->groupBy('account_name')
             ->map(function ($group) {
@@ -972,5 +956,62 @@ class FinancialReportService
             ->toArray();
 
         return $cashFlowItems;
+    }
+
+    /**
+     * Basis query laporan arus kas: satu baris per detail Kas/Bank, dengan satu akun lawan representatif
+     * (baris non-kas bernilai terbesar yang punya cash_flow_category) agar mutasi kas tidak terduplikasi.
+     *
+     * @param  string|Carbon  $startDate
+     * @param  string|Carbon  $endDate
+     */
+    public function queryCashFlowJournalDetailLines(int $cooperativeId, $startDate, $endDate): QueryBuilder
+    {
+        $start = Carbon::parse($startDate)->format('Y-m-d');
+        $end = Carbon::parse($endDate)->format('Y-m-d');
+
+        $cashEquivalentIds = $this->resolveCashEquivalentAccountIds($cooperativeId);
+
+        if ($cashEquivalentIds === []) {
+            return DB::table('journal_entry_details as jed')->whereRaw('0 = 1');
+        }
+
+        $idsSql = implode(',', $cashEquivalentIds);
+
+        return DB::table('journal_entry_details as jed')
+            ->join('journal_entries', 'jed.journal_entry_id', '=', 'journal_entries.id')
+            ->join('journal_entry_details as other_detail', function ($join) use ($idsSql) {
+                $join->whereRaw("other_detail.id = (
+                    SELECT od.id
+                    FROM journal_entry_details od
+                    INNER JOIN chart_of_accounts coa ON od.chart_of_account_id = coa.id
+                    WHERE od.journal_entry_id = jed.journal_entry_id
+                      AND od.chart_of_account_id NOT IN ({$idsSql})
+                      AND coa.cash_flow_category IS NOT NULL
+                    ORDER BY (COALESCE(od.debit_amount, 0) + COALESCE(od.credit_amount, 0)) DESC, od.id ASC
+                    LIMIT 1
+                )");
+            })
+            ->join('chart_of_accounts as other_detail_coa', 'other_detail.chart_of_account_id', '=', 'other_detail_coa.id')
+            ->whereIn('jed.chart_of_account_id', $cashEquivalentIds)
+            ->where('journal_entries.cooperative_id', $cooperativeId)
+            ->where('journal_entries.status', 'posted')
+            ->whereBetween('journal_entries.journal_date', [$start, $end])
+            ->whereNotNull('other_detail_coa.cash_flow_category');
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    protected function resolveCashEquivalentAccountIds(int $cooperativeId): array
+    {
+        return $this->chartOfAccountsForCooperative($cooperativeId)
+            ->whereIn('code', ['1101', '1102'])
+            ->where('is_active', true)
+            ->orderBy('code')
+            ->pluck('id')
+            ->map(fn ($id): int => (int) $id)
+            ->values()
+            ->all();
     }
 }

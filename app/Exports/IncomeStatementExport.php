@@ -245,7 +245,7 @@ class IncomeStatementExport implements FromCollection, WithColumnWidths, WithCus
         $rows[] = [
             'type' => 'summary',
             'code' => '',
-            'name' => 'PAJAK BADAN (0,5% dari Omset)',
+            'name' => $this->incomeStatementData['tax_label'] ?? 'Pajak penghasilan badan',
             'amount' => $this->incomeStatementData['tax'],
         ];
 

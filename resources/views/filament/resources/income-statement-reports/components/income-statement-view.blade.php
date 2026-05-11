@@ -307,7 +307,7 @@ count($incomeStatement['expenses']) > 0;
           </tr>
 
           <tr>
-            <td colspan="2" class="px-6 py-2 text-sm font-semibold text-gray-700 dark:text-gray-300">PAJAK BADAN (0,5% dari Omset)</td>
+            <td colspan="2" class="px-6 py-2 text-sm font-semibold text-gray-700 dark:text-gray-300">{{ $incomeStatement['tax_label'] ?? 'Pajak penghasilan badan' }}</td>
             <td class="px-4 py-2 text-sm text-right font-bold text-danger-600">
               Rp {{ number_format($incomeStatement['tax'], 0, ',', '.') }}
             </td>

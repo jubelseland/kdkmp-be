@@ -51,9 +51,12 @@ return Application::configure(basePath: dirname(__DIR__))
             if ($request->hasHeader('X-Livewire')) {
                 report($e);
 
-                throw ValidationException::withMessages([
-                    'file_upload' => ['File tidak ditemukan di server. Muat ulang halaman lalu upload kembali.'],
-                ]);
+                return response()->json([
+                    'message' => 'File tidak ditemukan di server. Muat ulang halaman lalu upload kembali.',
+                    'errors' => [
+                        'file_upload' => ['File tidak ditemukan di server. Muat ulang halaman lalu upload kembali.'],
+                    ],
+                ], 422);
             }
         });
 

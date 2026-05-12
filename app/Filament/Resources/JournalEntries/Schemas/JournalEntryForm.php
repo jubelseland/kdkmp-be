@@ -29,10 +29,7 @@ class JournalEntryForm
 
                         DatePicker::make('journal_date')
                             ->label('Tanggal Jurnal')
-                            ->required()
-                            ->default(now())
-                            ->displayFormat('d/m/Y')
-                            ->native(false),
+                            ->required(),
 
                         ToggleButtons::make('journal_type')
                             ->label('Tipe Jurnal')
@@ -105,14 +102,13 @@ class JournalEntryForm
                                 TextInput::make('debit_amount')
                                     ->label('Debit')
                                     ->prefix('Rp')
-                                    ->inputMode('decimal')
+                                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 2)
                                     ->numeric()
                                     ->minValue(0)
                                     ->default(0)
                                     ->live(onBlur: true)
-                                    ->afterStateUpdated(function (callable $set, callable $get, $state) {
-                                        // Jika debit diisi, set credit ke 0
-                                        if ($state > 0) {
+                                    ->afterStateUpdated(function (callable $set, $state) {
+                                        if ((float) $state > 0) {
                                             $set('credit_amount', 0);
                                         }
                                     })
@@ -121,14 +117,13 @@ class JournalEntryForm
                                 TextInput::make('credit_amount')
                                     ->label('Kredit')
                                     ->prefix('Rp')
-                                    ->inputMode('decimal')
+                                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 2)
                                     ->numeric()
                                     ->minValue(0)
                                     ->default(0)
                                     ->live(onBlur: true)
-                                    ->afterStateUpdated(function (callable $set, callable $get, $state) {
-                                        // Jika credit diisi, set debit ke 0
-                                        if ($state > 0) {
+                                    ->afterStateUpdated(function (callable $set, $state) {
+                                        if ((float) $state > 0) {
                                             $set('debit_amount', 0);
                                         }
                                     })

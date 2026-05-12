@@ -18,7 +18,8 @@ class ListDeliverySettings extends ListRecords
             CreateAction::make()
                 ->label('Buat Pengaturan')
                 ->icon('heroicon-o-cog-6-tooth')
-                ->visible(fn() => !$this->hasExistingSetting()),
+                ->createAnother(false)
+                ->visible(fn() => ! $this->hasExistingSetting()),
         ];
     }
 

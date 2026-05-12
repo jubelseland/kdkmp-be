@@ -74,10 +74,7 @@ class CreateOpeningBalanceAction
                         DatePicker::make('opening_balance_date')
                             ->label('Tanggal Saldo Awal')
                             ->required()
-                            ->default(now()->startOfYear())
-                            ->helperText('Tanggal saldo awal biasanya tanggal 1 Januari tahun berjalan atau tanggal mulai menggunakan sistem.')
-                            ->displayFormat('d/m/Y')
-                            ->native(false),
+                            ->helperText('Tanggal saldo awal biasanya tanggal 1 Januari tahun berjalan atau tanggal mulai menggunakan sistem.'),
 
                         Textarea::make('description')
                             ->label('Keterangan')
@@ -143,15 +140,14 @@ class CreateOpeningBalanceAction
                                 TextInput::make('debit_amount')
                                     ->label('Saldo Debit')
                                     ->prefix('Rp')
-                                    ->inputMode('decimal')
+                                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 2)
                                     ->numeric()
                                     ->minValue(0)
                                     ->default(0)
                                     ->required()
                                     ->live(onBlur: true)
-                                    ->afterStateUpdated(function (callable $set, callable $get, $state) {
-                                        // Jika debit diisi, set credit ke 0
-                                        if ($state > 0) {
+                                    ->afterStateUpdated(function (callable $set, $state) {
+                                        if ((float) $state > 0) {
                                             $set('credit_amount', 0);
                                         }
                                     })
@@ -169,15 +165,14 @@ class CreateOpeningBalanceAction
                                 TextInput::make('credit_amount')
                                     ->label('Saldo Kredit')
                                     ->prefix('Rp')
-                                    ->inputMode('decimal')
+                                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 2)
                                     ->numeric()
                                     ->minValue(0)
                                     ->default(0)
                                     ->required()
                                     ->live(onBlur: true)
-                                    ->afterStateUpdated(function (callable $set, callable $get, $state) {
-                                        // Jika credit diisi, set debit ke 0
-                                        if ($state > 0) {
+                                    ->afterStateUpdated(function (callable $set, $state) {
+                                        if ((float) $state > 0) {
                                             $set('debit_amount', 0);
                                         }
                                     })

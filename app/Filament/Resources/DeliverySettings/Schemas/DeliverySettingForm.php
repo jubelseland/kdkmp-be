@@ -26,11 +26,11 @@ class DeliverySettingForm
                                     ->label('Harga per Kilometer')
                                     ->prefix('Rp')
                                     ->suffix('per km')
+                                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                                     ->numeric()
                                     ->default(0)
                                     ->required()
                                     ->minValue(0)
-                                    ->step(100)
                                     ->helperText('Tarif yang dikenakan per kilometer jarak pengiriman')
                                     ->columnSpan(1),
 
@@ -48,11 +48,11 @@ class DeliverySettingForm
                                 TextInput::make('minimum_fee')
                                     ->label('Biaya Minimal')
                                     ->prefix('Rp')
+                                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                                     ->numeric()
                                     ->default(0)
                                     ->required()
                                     ->minValue(0)
-                                    ->step(100)
                                     ->helperText('Biaya minimal yang dikenakan jika jarak < jarak minimal (contoh: Rp 2.000)')
                                     ->columnSpan(1),
                             ])
@@ -75,11 +75,11 @@ class DeliverySettingForm
                                 TextInput::make('additional_fee')
                                     ->label('Charge Tambahan')
                                     ->prefix('Rp')
+                                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                                     ->numeric()
                                     ->default(0)
                                     ->required()
                                     ->minValue(0)
-                                    ->step(100)
                                     ->helperText('Charge tambahan jika berat produk > threshold (contoh: Rp 5.000)')
                                     ->columnSpan(1),
                             ])

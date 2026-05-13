@@ -43,7 +43,7 @@ class KoperasiPanelProvider extends PanelProvider
             ->sidebarCollapsibleOnDesktop()
             ->viteTheme('resources/css/filament/koperasi/theme.css')
             ->darkMode(false)
-            ->spa()
+            // ->spa()
             ->spaUrlExceptions([
                 '*/pos',
             ])
@@ -149,12 +149,12 @@ class KoperasiPanelProvider extends PanelProvider
                     ->enableBrowserSessions(),
             ])
             ->userMenuItems([
-                'logout' => fn (Action $action) => $action
+                'logout' => fn(Action $action) => $action
                     ->label('Keluar')
                     ->url(route('logout')),
                 Action::make('settings')
                     ->label('Pengaturan')
-                    ->url(fn (): string => MyProfilePage::getUrl())
+                    ->url(fn(): string => MyProfilePage::getUrl())
                     ->icon('heroicon-o-cog-6-tooth'),
             ])
             ->topbar(! request()->is('*/pos'))

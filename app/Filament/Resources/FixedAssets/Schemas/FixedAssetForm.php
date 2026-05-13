@@ -59,7 +59,7 @@ class FixedAssetForm
         return $schema
             ->components([
                 Section::make('Informasi Dasar Aset')
-                    ->description(fn (?FixedAsset $record): string => self::isAccountingLocked($record)
+                    ->description(fn(?FixedAsset $record): string => self::isAccountingLocked($record)
                         ? 'Harga, tanggal, jenis aset, dan metode pembayaran dikunci setelah jurnal diposting atau ada penyusutan. Ubah nominal melalui jurnal penyesuaian jika diperlukan.'
                         : 'Data dasar aset tetap')
                     ->schema([
@@ -85,7 +85,7 @@ class FixedAssetForm
                                     ->required()
                                     ->inline()
                                     ->live()
-                                    ->disabled(fn (?FixedAsset $record): bool => self::isAccountingLocked($record))
+                                    ->disabled(fn(?FixedAsset $record): bool => self::isAccountingLocked($record))
                                     ->afterStateUpdated(function (callable $set, $state) {
                                         // Auto-map akun berdasarkan jenis aset
                                         if ($state) {
@@ -120,8 +120,7 @@ class FixedAssetForm
                                 DatePicker::make('purchase_date')
                                     ->label('Tanggal Pembelian')
                                     ->required()
-                                    ->default(now())
-                                    ->disabled(fn (?FixedAsset $record): bool => self::isAccountingLocked($record)),
+                                    ->disabled(fn(?FixedAsset $record): bool => self::isAccountingLocked($record)),
 
                                 TextInput::make('purchase_price')
                                     ->label('Harga Beli')
@@ -129,10 +128,9 @@ class FixedAssetForm
                                     ->required()
                                     ->numeric()
                                     ->prefix('Rp')
-                                    ->inputMode('decimal')
+                                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                                     ->minValue(0)
-                                    ->step(0.01)
-                                    ->disabled(fn (?FixedAsset $record): bool => self::isAccountingLocked($record)),
+                                    ->disabled(fn(?FixedAsset $record): bool => self::isAccountingLocked($record)),
 
                                 ToggleButtons::make('payment_method_type')
                                     ->label('Metode Pembayaran')
@@ -145,12 +143,12 @@ class FixedAssetForm
                                     ->required()
                                     ->inline()
                                     ->helperText('Metode pembayaran untuk pembelian aset. Akan digunakan untuk jurnal pembelian.')
-                                    ->disabled(fn (?FixedAsset $record): bool => self::isAccountingLocked($record)),
+                                    ->disabled(fn(?FixedAsset $record): bool => self::isAccountingLocked($record)),
                             ]),
                     ]),
 
                 Section::make('Pengaturan Penyusutan')
-                    ->description(fn (?FixedAsset $record): string => self::isAccountingLocked($record)
+                    ->description(fn(?FixedAsset $record): string => self::isAccountingLocked($record)
                         ? 'Umur manfaat dan nilai residu dikunci bersama data akuntansi lain.'
                         : 'Konfigurasi metode dan periode penyusutan aset')
                     ->schema([
@@ -163,7 +161,7 @@ class FixedAssetForm
                                     ->numeric()
                                     ->minValue(1)
                                     ->helperText('Masukkan nilai umur ekonomis')
-                                    ->disabled(fn (?FixedAsset $record): bool => self::isAccountingLocked($record)),
+                                    ->disabled(fn(?FixedAsset $record): bool => self::isAccountingLocked($record)),
 
                                 ToggleButtons::make('useful_life_unit')
                                     ->label('Unit')
@@ -175,7 +173,7 @@ class FixedAssetForm
                                     ->required()
                                     ->inline()
                                     ->helperText('Pilih unit: Tahun atau Bulan')
-                                    ->disabled(fn (?FixedAsset $record): bool => self::isAccountingLocked($record)),
+                                    ->disabled(fn(?FixedAsset $record): bool => self::isAccountingLocked($record)),
 
                                 TextInput::make('residual_value')
                                     ->label('Nilai Residu')
@@ -183,17 +181,16 @@ class FixedAssetForm
                                     ->required()
                                     ->numeric()
                                     ->prefix('Rp')
-                                    ->inputMode('decimal')
+                                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                                     ->minValue(0)
-                                    ->step(0.01)
                                     ->default(0)
                                     ->helperText('Nilai sisa setelah habis disusutkan (bisa 0)')
-                                    ->disabled(fn (?FixedAsset $record): bool => self::isAccountingLocked($record)),
+                                    ->disabled(fn(?FixedAsset $record): bool => self::isAccountingLocked($record)),
                             ]),
                     ]),
 
                 Section::make('Mapping Akun')
-                    ->description(fn (?FixedAsset $record): string => self::isAccountingLocked($record)
+                    ->description(fn(?FixedAsset $record): string => self::isAccountingLocked($record)
                         ? 'Pemetaan akun dikunci setelah terikat buku atau penyusutan.'
                         : 'Akun akan otomatis terisi berdasarkan jenis aset. Bisa diubah jika diperlukan.')
                     ->collapsible()
@@ -215,7 +212,7 @@ class FixedAssetForm
                                     ->searchable()
                                     ->preload()
                                     ->required()
-                                    ->disabled(fn (?FixedAsset $record): bool => self::isAccountingLocked($record)),
+                                    ->disabled(fn(?FixedAsset $record): bool => self::isAccountingLocked($record)),
 
                                 Select::make('depreciation_account_id')
                                     ->label('Akun Beban Penyusutan')
@@ -232,7 +229,7 @@ class FixedAssetForm
                                     ->searchable()
                                     ->preload()
                                     ->required()
-                                    ->disabled(fn (?FixedAsset $record): bool => self::isAccountingLocked($record)),
+                                    ->disabled(fn(?FixedAsset $record): bool => self::isAccountingLocked($record)),
 
                                 Select::make('accumulation_account_id')
                                     ->label('Akun Akumulasi Penyusutan')
@@ -249,7 +246,7 @@ class FixedAssetForm
                                     ->searchable()
                                     ->preload()
                                     ->required()
-                                    ->disabled(fn (?FixedAsset $record): bool => self::isAccountingLocked($record)),
+                                    ->disabled(fn(?FixedAsset $record): bool => self::isAccountingLocked($record)),
                             ]),
                     ]),
 

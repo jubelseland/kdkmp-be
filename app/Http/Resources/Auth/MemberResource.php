@@ -33,18 +33,44 @@ class MemberResource extends ApiJsonResource
             'join_date' => $this->join_date?->format('Y-m-d'),
             'resign_date' => $this->resign_date?->format('Y-m-d'),
             'profile_photo' => $this->profile_photo,
-            'cooperative' => $this->when($this->relationLoaded('cooperative'), [
-                'id' => $this->cooperative->id,
-                'name' => $this->cooperative->name,
-                'code' => $this->cooperative->code,
-            ]),
-            'user' => $this->when($this->relationLoaded('user'), [
-                'id' => $this->user->id,
-                'name' => $this->user->name,
-                'email' => $this->user->email,
-            ]),
+            'ktp_photo' => $this->when($this->relationLoaded('documents'), fn (): ?string => $this->documentFilePath('ktp')),
+            'selfie_photo' => $this->when($this->relationLoaded('documents'), fn (): ?string => $this->documentFilePath('selfie_photo')),
+            'cooperative' => $this->when($this->relationLoaded('cooperative'), function () {
+                if (! $this->cooperative) {
+                    return null;
+                }
+
+                return [
+                    'id' => $this->cooperative->id,
+                    'name' => $this->cooperative->name,
+                    'code' => $this->cooperative->code,
+                ];
+            }),
+            'user' => $this->when($this->relationLoaded('user'), function () {
+                if (! $this->user) {
+                    return null;
+                }
+
+                return [
+                    'id' => $this->user->id,
+                    'name' => $this->user->name,
+                    'email' => $this->user->email,
+                ];
+            }),
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),
         ];
+    }
+
+    /**
+     * Path file di storage untuk tipe dokumen anggota (mis. ktp, selfie_photo).
+     */
+    protected function documentFilePath(string $documentType): ?string
+    {
+        if (! $this->relationLoaded('documents')) {
+            return null;
+        }
+
+        return $this->documents->firstWhere('document_type', $documentType)?->file_path;
     }
 }

@@ -656,8 +656,8 @@ class AuthController extends Controller
                 ]);
             }
 
-            // Load relasi untuk response
-            $member->load(['cooperative', 'user']);
+            // Load relasi untuk response (termasuk path KTP & selfie dari member_documents)
+            $member->load(['cooperative', 'user', 'documents']);
 
             // Send notification to admins for re-verification
             if ($isReVerification) {

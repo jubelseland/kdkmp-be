@@ -7,7 +7,6 @@ use App\Exports\CooperativeExport;
 use App\Exports\CooperativeTemplateExport;
 use App\Filament\Resources\Cooperatives\CooperativeResource;
 use App\Imports\CooperativeImport;
-use App\Models\Cooperative;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
@@ -143,8 +142,8 @@ class ListCooperatives extends ListRecords
                 ->label('Export Excel')
                 ->icon('heroicon-o-document-arrow-up')
                 ->action(function () {
-                    // Build query dengan filter yang sama seperti di CooperativesTable
-                    $query = Cooperative::with('village');
+                    // Query dasar mengikuti scope panel (KDKMP vs umum) seperti tabel
+                    $query = CooperativeResource::getEloquentQuery()->with('village');
 
                     /** @var User|null $user */
                     $user = Auth::user();
@@ -174,7 +173,13 @@ class ListCooperatives extends ListRecords
 
                     $query->orderBy('name');
 
-                    $fileName = 'Data_Koperasi_'.now()->format('Y-m-d_His').'.xlsx';
+                    $typeLabel = match (Filament::getCurrentPanel()?->getId()) {
+                        'superadmin', 'admin' => 'KDKMP',
+                        'superadmin-umum', 'koperasi' => 'Umum',
+                        default => 'Semua',
+                    };
+
+                    $fileName = 'Data_Koperasi_'.$typeLabel.'_'.now()->format('Y-m-d_His').'.xlsx';
 
                     return Excel::download(
                         new CooperativeExport($query),

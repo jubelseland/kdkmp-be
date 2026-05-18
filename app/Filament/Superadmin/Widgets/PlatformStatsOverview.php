@@ -21,7 +21,7 @@ class PlatformStatsOverview extends StatsOverviewWidget
     use InteractsWithPageFilters;
 
     /** Override in subclasses to scope stats to a specific cooperative type */
-    protected ?CooperativeType $cooperativeType = null;
+    protected ?CooperativeType $cooperativeType = CooperativeType::KDKMP;
 
     protected function getStats(): array
     {
@@ -60,7 +60,7 @@ class PlatformStatsOverview extends StatsOverviewWidget
 
         if ($cooperativeIds) {
             $activeMembersQuery->whereIn('cooperative_id', $cooperativeIds);
-            $savingsTransactionsQuery->whereHas('savingAccount', fn($q) => $q->whereIn('cooperative_id', $cooperativeIds));
+            $savingsTransactionsQuery->whereHas('savingAccount', fn ($q) => $q->whereIn('cooperative_id', $cooperativeIds));
             $completedOrdersQuery->whereIn('cooperative_id', $cooperativeIds);
             $completedPosTransactionsQuery->whereIn('cooperative_id', $cooperativeIds);
             $loanPortfolioQuery->whereIn('cooperative_id', $cooperativeIds);
@@ -117,7 +117,7 @@ class PlatformStatsOverview extends StatsOverviewWidget
 
         return [
             Stat::make('Total Koperasi Terdaftar', number_format($cooperativesCount, 0, ',', '.'))
-                ->description($activeCooperatives . ' koperasi aktif')
+                ->description($activeCooperatives.' koperasi aktif')
                 ->descriptionIcon('heroicon-m-building-office-2')
                 ->color('primary'),
 
@@ -157,22 +157,22 @@ class PlatformStatsOverview extends StatsOverviewWidget
                 ->color('primary'),
 
             Stat::make('Omset Sembako Marketplace', $this->formatCurrency($marketplaceRevenue))
-                ->description($completedOrders . ' order selesai')
+                ->description($completedOrders.' order selesai')
                 ->descriptionIcon('heroicon-m-globe-alt')
                 ->color('primary'),
 
             Stat::make('Omset Sembako POS', $this->formatCurrency($posRevenue))
-                ->description($completedPosTransactions . ' transaksi selesai | Rata-rata nilai per transaksi ' . $this->formatCurrency($posAov))
+                ->description($completedPosTransactions.' transaksi selesai | Rata-rata nilai per transaksi '.$this->formatCurrency($posAov))
                 ->descriptionIcon('heroicon-m-calculator')
                 ->color('info'),
 
             Stat::make('Piutang Pinjaman', $this->formatCurrency($loanExposure))
-                ->description($loanPortfolioCount . ' pinjaman aktif/overdue/defaulted')
+                ->description($loanPortfolioCount.' pinjaman aktif/overdue/defaulted')
                 ->descriptionIcon('heroicon-m-scale')
                 ->color('warning'),
 
             Stat::make('Tingkat Pinjaman Bermasalah', $this->formatPercentage($nplPercentage))
-                ->description($problematicLoanCount . ' pinjaman bermasalah (overdue/defaulted)')
+                ->description($problematicLoanCount.' pinjaman bermasalah (overdue/defaulted)')
                 ->descriptionIcon('heroicon-m-exclamation-triangle')
                 ->color($this->getNplColor($nplPercentage)),
         ];
@@ -180,12 +180,12 @@ class PlatformStatsOverview extends StatsOverviewWidget
 
     private function formatCurrency(float $amount): string
     {
-        return 'Rp ' . number_format($amount, 0, ',', '.');
+        return 'Rp '.number_format($amount, 0, ',', '.');
     }
 
     private function formatPercentage(float $value): string
     {
-        return number_format($value, 2, ',', '.') . '%';
+        return number_format($value, 2, ',', '.').'%';
     }
 
     private function getNplColor(float $nplPercentage): string
@@ -213,7 +213,7 @@ class PlatformStatsOverview extends StatsOverviewWidget
     private function getSavingBalanceByTypeKeyword(string $keyword): float
     {
         $query = SavingAccount::query()
-            ->whereHas('savingType', fn($q) => $q->where('name', 'like', '%' . $keyword . '%'));
+            ->whereHas('savingType', fn ($q) => $q->where('name', 'like', '%'.$keyword.'%'));
 
         if ($this->cooperativeType) {
             $cooperativeIds = Cooperative::where('type', $this->cooperativeType->value)->pluck('id');

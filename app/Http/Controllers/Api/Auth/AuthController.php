@@ -447,6 +447,9 @@ class AuthController extends Controller
         $validator = Validator::make($request->all(), [
             'type' => ['nullable', 'in:kdkmp,umum'],
             'village_id' => ['nullable', 'integer', 'exists:villages,id'],
+            'search' => ['nullable', 'string', 'max:100'],
+            'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
         if ($validator->fails()) {
@@ -455,6 +458,8 @@ class AuthController extends Controller
 
         $type = $request->input('type');
         $villageId = $request->input('village_id');
+        $search = $request->input('search');
+        $perPage = (int) $request->input('per_page', 15);
 
         // Jika tipe tidak disediakan, defaultkan ke kdkmp (untuk kompatibilitas flow lama)
         // tetapi tetap wajib village_id agar tidak mengembalikan seluruh koperasi tanpa konteks.
@@ -477,9 +482,23 @@ class AuthController extends Controller
             $cooperativesQuery->where('village_id', $villageId);
         }
 
-        $cooperatives = $cooperativesQuery->get();
+        if (filled($search)) {
+            $cooperativesQuery->where(function ($query) use ($search): void {
+                $query->where('name', 'like', '%'.$search.'%')
+                    ->orWhere('legal_number', 'like', '%'.$search.'%');
+            });
+        }
 
-        return $this->successResponse($cooperatives);
+        $cooperatives = $cooperativesQuery->paginate($perPage);
+
+        return $this->successResponse(
+            $cooperatives->items(),
+            'Daftar koperasi berhasil diambil',
+            200,
+            [
+                'pagination' => $this->paginationFrom($cooperatives),
+            ]
+        );
     }
 
     /**

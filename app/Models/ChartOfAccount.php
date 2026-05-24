@@ -127,6 +127,15 @@ class ChartOfAccount extends Model
         });
     }
 
+    /**
+     * Akun kas, bank, dan sub-rekening yang diklasifikasi setara kas (untuk laporan arus kas).
+     */
+    public function scopeCashEquivalent(Builder $query): Builder
+    {
+        return $query->where('cash_flow_category', 'cash_equivalent')
+            ->where('is_active', true);
+    }
+
     public function isGlobal(): bool
     {
         return $this->cooperative_id === null;

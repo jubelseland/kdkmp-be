@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Support\SafePermission;
 use Carbon\Carbon;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
@@ -187,7 +188,10 @@ class GeneralLedgerReportResource extends Resource
                 SelectFilter::make('category')
                     ->label('Kategori')
                     ->options(function () {
+                        $cooperativeId = Filament::getTenant()?->id;
+
                         return ChartOfAccount::query()
+                            ->when($cooperativeId, fn ($q) => $q->forCooperative($cooperativeId))
                             ->where('is_active', true)
                             ->whereNotNull('category')
                             ->distinct()

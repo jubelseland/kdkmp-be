@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\JournalEntries\Schemas;
 
 use App\Models\ChartOfAccount;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -85,7 +86,10 @@ class JournalEntryForm
                                 Select::make('chart_of_account_id')
                                     ->label('Akun')
                                     ->options(function () {
+                                        $cooperativeId = Filament::getTenant()?->id;
+
                                         return ChartOfAccount::query()
+                                            ->when($cooperativeId, fn ($q) => $q->forCooperative($cooperativeId))
                                             ->where('is_active', true)
                                             ->orderBy('account_type')
                                             ->orderBy('code')

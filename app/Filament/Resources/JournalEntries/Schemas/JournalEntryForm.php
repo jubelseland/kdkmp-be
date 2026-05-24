@@ -25,8 +25,8 @@ class JournalEntryForm
                         TextInput::make('journal_number')
                             ->label('Nomor Jurnal')
                             ->disabled()
-                            ->dehydrated()
-                            ->helperText('Nomor jurnal akan otomatis dibuat saat menyimpan'),
+                            ->dehydrated(false)
+                            ->hiddenOn('create'),
 
                         DatePicker::make('journal_date')
                             ->label('Tanggal Jurnal')
@@ -89,7 +89,7 @@ class JournalEntryForm
                                         $cooperativeId = Filament::getTenant()?->id;
 
                                         return ChartOfAccount::query()
-                                            ->when($cooperativeId, fn ($q) => $q->forCooperative($cooperativeId))
+                                            ->when($cooperativeId, fn($q) => $q->forCooperative($cooperativeId))
                                             ->where('is_active', true)
                                             ->orderBy('account_type')
                                             ->orderBy('code')
@@ -109,11 +109,11 @@ class JournalEntryForm
                                     ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 2)
                                     ->numeric()
                                     ->minValue(0)
-                                    ->default(0)
+                                    ->nullable()
                                     ->live(onBlur: true)
                                     ->afterStateUpdated(function (callable $set, $state) {
                                         if ((float) $state > 0) {
-                                            $set('credit_amount', 0);
+                                            $set('credit_amount', null);
                                         }
                                     })
                                     ->columnSpan(2),
@@ -124,11 +124,11 @@ class JournalEntryForm
                                     ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 2)
                                     ->numeric()
                                     ->minValue(0)
-                                    ->default(0)
+                                    ->nullable()
                                     ->live(onBlur: true)
                                     ->afterStateUpdated(function (callable $set, $state) {
                                         if ((float) $state > 0) {
-                                            $set('debit_amount', 0);
+                                            $set('debit_amount', null);
                                         }
                                     })
                                     ->columnSpan(2),

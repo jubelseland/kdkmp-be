@@ -317,12 +317,21 @@ class FinancialReportService
                 && ! str_contains($name, 'akumulasi depresiasi');
         }));
         $intangibleAssets = $this->getAccountsByCategory($cooperativeId, 'Aset Tak Berwujud', null, $date, true);
+        $intangibleAssets = array_values(array_filter($intangibleAssets, function (array $asset): bool {
+            $name = strtolower((string) ($asset['account_name'] ?? ''));
 
-        // Get accumulated depreciation accounts
+            return ! str_contains($name, 'akumulasi amortisasi')
+                && ! str_contains($name, 'akumulasi depresiasi');
+        }));
+
+        // Get accumulated depreciation / amortization contra-asset accounts
         $accumulatedDepreciation = $this->getAccumulatedDepreciation($cooperativeId, $date);
 
         // Apply accumulated depreciation to fixed assets
         $fixedAssets = $this->applyDepreciationToFixedAssets($cooperativeId, $fixedAssets, $accumulatedDepreciation);
+
+        // Apply accumulated amortization to intangible assets (mis. 1301 dikurangi 1302)
+        $intangibleAssets = $this->applyDepreciationToFixedAssets($cooperativeId, $intangibleAssets, $accumulatedDepreciation);
 
         // Get liabilities - IMPORTANT: Tampilkan SEMUA akun walaupun saldonya 0
         $currentLiabilities = $this->getAccountsByCategory($cooperativeId, 'Kewajiban Jk Pendek', null, $date, true);
@@ -331,7 +340,7 @@ class FinancialReportService
         // Calculate totals for Assets and Liabilities first
         $totalCurrentAssets = array_sum(array_column($currentAssets, 'amount'));
         $totalFixedAssets = array_sum(array_column($fixedAssets, 'net_amount'));
-        $totalIntangibleAssets = array_sum(array_column($intangibleAssets, 'amount'));
+        $totalIntangibleAssets = array_sum(array_column($intangibleAssets, 'net_amount'));
         $totalAssets = $totalCurrentAssets + $totalFixedAssets + $totalIntangibleAssets;
 
         $totalCurrentLiabilities = array_sum(array_column($currentLiabilities, 'amount'));
@@ -355,7 +364,7 @@ class FinancialReportService
                 $equity[] = [
                     'account_code' => $account['account_code'],
                     'account_name' => $account['account_name'],
-                    'amount' => abs($account['ending_balance']), // Always positive for display
+                    'amount' => $account['ending_balance'],
                 ];
                 $totalEquity += $account['ending_balance'];
             }
@@ -780,9 +789,10 @@ class FinancialReportService
             ->where('is_active', true)
             ->where(function ($query) {
                 $query->where('name', 'like', '%Akumulasi%Penyusutan%')
+                    ->orWhere('name', 'like', '%Akumulasi%Amortisasi%')
                     ->orWhere('name', 'like', '%Akumulasi%Depresiasi%')
                     ->orWhere('name', 'like', '%Accumulated%Depreciation%')
-                    ->orWhereIn('code', ['1202', '1204', '1206', '1208', '1211', '1205']);
+                    ->orWhereIn('code', ['1202', '1204', '1206', '1208', '1211', '1205', '1302']);
             })
             ->orderBy('code')
             ->get();

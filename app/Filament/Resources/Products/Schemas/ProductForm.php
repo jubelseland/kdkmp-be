@@ -4,10 +4,12 @@ namespace App\Filament\Resources\Products\Schemas;
 
 use App\Models\Store;
 use App\Rules\SecureImageUpload;
+use App\Support\SimkopdesNationalProductForm;
 use App\Support\UploadHelper;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -17,6 +19,8 @@ use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Validation\Rules\Unique;
 
@@ -76,6 +80,25 @@ class ProductForm
                                                         $set('store_id', null);
                                                     }),
 
+                                                Select::make('simkopdes_product_code')
+                                                    ->label('Produk Nasional')
+                                                    ->helperText('Ketik minimal 2 huruf (mis. kopi) untuk mencari ke SIMKOPDES. Pilih BARANG LAINNYA jika tidak ditemukan.')
+                                                    ->searchable()
+                                                    ->preload()
+                                                    ->options(fn (): array => SimkopdesNationalProductForm::searchOptions(''))
+                                                    ->getSearchResultsUsing(
+                                                        fn (string $search): array => SimkopdesNationalProductForm::searchOptions($search),
+                                                    )
+                                                    ->getOptionLabelUsing(
+                                                        fn (?string $value): ?string => SimkopdesNationalProductForm::optionLabel($value),
+                                                    )
+                                                    ->required(fn (): bool => SimkopdesNationalProductForm::isEnabled())
+                                                    ->visible(fn (): bool => SimkopdesNationalProductForm::isEnabled())
+                                                    ->live()
+                                                    ->afterStateUpdated(function (?string $state, Set $set, Get $get): void {
+                                                        SimkopdesNationalProductForm::applySelection($state, $set, $get);
+                                                    }),
+
                                                 TextInput::make('name')
                                                     ->label('Nama Produk')
                                                     ->placeholder('Contoh: Beras Premium 5kg')
@@ -85,14 +108,14 @@ class ProductForm
                                                 TextInput::make('sku')
                                                     ->label('SKU')
                                                     ->placeholder('Auto-generate jika kosong')
-                                                    ->unique(ignoreRecord: true, modifyRuleUsing: fn(Unique $rule) => $rule->where('cooperative_id', Filament::getTenant()->id))
+                                                    ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule) => $rule->where('cooperative_id', Filament::getTenant()->id))
                                                     ->maxLength(100)
                                                     ->helperText('Kode unik produk. Otomatis di-generate jika tidak diisi.'),
 
                                                 TextInput::make('barcode')
                                                     ->label('Barcode')
                                                     ->placeholder('Auto-generate jika kosong')
-                                                    ->unique(ignoreRecord: true, modifyRuleUsing: fn(Unique $rule) => $rule->where('cooperative_id', Filament::getTenant()->id))
+                                                    ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule) => $rule->where('cooperative_id', Filament::getTenant()->id))
                                                     ->maxLength(100)
                                                     ->helperText('Barcode 13 digit untuk scan di POS. Otomatis di-generate jika tidak diisi.'),
 
@@ -306,7 +329,7 @@ class ProductForm
                                             ->offColor('gray')
                                             ->helperText('Centang jika produk memerlukan resep dokter'),
                                     ])
-                                    ->visible(fn($get) => $get('type') === 'pharmacy'),
+                                    ->visible(fn ($get) => $get('type') === 'pharmacy'),
 
                                 Section::make('Gambar Produk')
                                     ->description('Upload gambar produk')

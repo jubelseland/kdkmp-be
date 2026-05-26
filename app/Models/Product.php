@@ -21,6 +21,7 @@ class Product extends Model
         'store_id',
         'sku',
         'barcode',
+        'simkopdes_product_code',
         'name',
         'slug',
         'description',
@@ -101,6 +102,11 @@ class Product extends Model
     public function store(): BelongsTo
     {
         return $this->belongsTo(Store::class);
+    }
+
+    public function simkopdesNationalProduct(): BelongsTo
+    {
+        return $this->belongsTo(SimkopdesNationalProduct::class, 'simkopdes_product_code', 'product_code');
     }
 
     /**

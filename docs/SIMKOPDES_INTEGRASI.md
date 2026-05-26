@@ -26,12 +26,12 @@ Dokumen ini merangkum spesifikasi API, status implementasi di codebase KDMP, uru
 
 Saat sync dari SIMKOPDES, sistem membedakan field **identitas resmi** vs **data operasional** yang mungkin sudah diisi admin koperasi:
 
-| Field | Perilaku sync |
-|-------|----------------|
-| `nik`, `legal_number`, `name` | **Selalu** diperbarui dari pusat (sumber hukum) |
-| `address`, `rt`, `rw`, `postal_code`, `village_id` | Hanya diisi jika masih **kosong** di KDMP |
-| `phone`, `email`, logo, koordinat | Tidak disentuh sync (bukan bagian mapper) |
-| Pengurus & KBLI | Replace data yang pernah di-sync dari SIMKOPDES |
+| Field                                              | Perilaku sync                                   |
+| -------------------------------------------------- | ----------------------------------------------- |
+| `nik`, `legal_number`, `name`                      | **Selalu** diperbarui dari pusat (sumber hukum) |
+| `address`, `rt`, `rw`, `postal_code`, `village_id` | Hanya diisi jika masih **kosong** di KDMP       |
+| `phone`, `email`, logo, koordinat                  | Tidak disentuh sync (bukan bagian mapper)       |
+| Pengurus & KBLI                                    | Replace data yang pernah di-sync dari SIMKOPDES |
 
 **Sync otomatis saat admin simpan koperasi:** default **mati** (`SIMKOPDES_AUTO_SYNC_ON_SAVE=false`).  
 Gunakan tombol **Sync SIMKOPDES** (superadmin), command `simkopdes:sync-cooperative`, atau batch untuk 274 koperasi.
@@ -102,12 +102,12 @@ Endpoint API **tidak** di `.env`; didefinisikan di `config/simkopdes.php`.
 
 ### Auth
 
-| Item | Nilai |
-|------|--------|
-| URL | `POST {BASE_URL}/api/technology-provider-member/auth` |
-| Body | `{ "customer_identification_number": "<CIN>" }` |
-| Response | `{ "message": "Success", "token": "..." }` |
-| Header request lain | `Authorization: Bearer {token}` |
+| Item                | Nilai                                                 |
+| ------------------- | ----------------------------------------------------- |
+| URL                 | `POST {BASE_URL}/api/technology-provider-member/auth` |
+| Body                | `{ "customer_identification_number": "<CIN>" }`       |
+| Response            | `{ "message": "Success", "token": "..." }`            |
+| Header request lain | `Authorization: Bearer {token}`                       |
 
 ### Enkripsi AES-256-CBC
 
@@ -115,11 +115,11 @@ Endpoint API **tidak** di `.env`; didefinisikan di `config/simkopdes.php`.
 - Output OpenSSL default: **base64**.
 - Implementasi: `App\Services\Simkopdes\SimkopdesCrypto`
 
-| Konteks | Format data |
-|---------|-------------|
-| Partnership `nikop`, `partnership_code` | Enkripsi **per field** (multipart) |
-| `GET sync-cooperative` — NIKOP di URL | **Plaintext** di path |
-| `GET sync-cooperative` — response `data` | **Terenkripsi** → decrypt → JSON |
+| Konteks                                             | Format data                                        |
+| --------------------------------------------------- | -------------------------------------------------- |
+| Partnership `nikop`, `partnership_code`             | Enkripsi **per field** (multipart)                 |
+| `GET sync-cooperative` — NIKOP di URL               | **Plaintext** di path                              |
+| `GET sync-cooperative` — response `data`            | **Terenkripsi** → decrypt → JSON                   |
 | `POST` umum (anggota, transaksi, simpanan, laporan) | Body `{ "data": "<ciphertext base64 dari JSON>" }` |
 
 ---
@@ -130,78 +130,87 @@ Base URL dev: `https://dev.api.merahputih.kop.id`
 
 ### a. Permohonan verifikasi koperasi
 
-| # | Method | Endpoint | Keterangan |
-|---|--------|----------|------------|
-| 1 | POST | `/api/technology-provider-member/auth` | CIN → token |
-| 2 | POST | `/api/technology-provider-member/cooperative-provider-partnership/institution-partnership-verification` | Multipart: `nikop` (encrypted), `partnership_code` (encrypted), `dokumen_kerjasama` (PDF max 25MB) |
+| #   | Method | Endpoint                                                                                                | Keterangan                                                                                         |
+| --- | ------ | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 1   | POST   | `/api/technology-provider-member/auth`                                                                  | CIN → token                                                                                        |
+| 2   | POST   | `/api/technology-provider-member/cooperative-provider-partnership/institution-partnership-verification` | Multipart: `nikop` (encrypted), `partnership_code` (encrypted), `dokumen_kerjasama` (PDF max 25MB) |
 
 Response sukses partnership: `{ "message": "Success", "data": [] }` atau `"Verification successful"`.
 
 ### b. Kelengkapan data koperasi
 
-| # | Method | Endpoint | Keterangan |
-|---|--------|----------|------------|
-| 1 | POST | `/api/technology-provider-member/auth` | Sama |
-| 2 | GET | `/api/technology-provider-member/sync-cooperative/by-nik/{nikop}` | NIKOP **plaintext** di URL; response `data` terenkripsi |
+| #   | Method | Endpoint                                                          | Keterangan                                              |
+| --- | ------ | ----------------------------------------------------------------- | ------------------------------------------------------- |
+| 1   | POST   | `/api/technology-provider-member/auth`                            | Sama                                                    |
+| 2   | GET    | `/api/technology-provider-member/sync-cooperative/by-nik/{nikop}` | NIKOP **plaintext** di URL; response `data` terenkripsi |
 
 **Contoh struktur JSON setelah decrypt** (dari testing Rancailat, 2026):
 
 ```json
 {
-  "koperasi": {
-    "nik": 6300000000220,
-    "nama_sk": "KOPERASI DESA MERAH PUTIH RANCAILAT",
-    "nomor_sk": "AHU-0000220.AH.01.01.TAHUN 2026",
-    "nama_koperasi": "KOPERASI DESA MERAH PUTIH RANCAILAT"
-  },
-  "kedudukan": {
-    "rt": "004",
-    "rw": "001",
-    "alamat": "RANCAILAT",
-    "kode_pos": "70247",
-    "provinsi": "36",
-    "kabupaten": "36.03",
-    "kecamatan": "36.03.06",
-    "kelurahan": "36.03.06.2003",
-    "provinsi_name": "BANTEN",
-    "kabupaten_name": "KAB. TANGERANG",
-    "kecamatan_name": "Kresek",
-    "kelurahan_name": "Rancailat"
-  },
-  "anggota": [],
-  "aktivitas_usaha": [ { "kode": "...", "judul": "...", "jenis_usaha": "Utama" } ],
-  "pengawas_pengurus": [ { "nik": "...", "nama": "...", "jabatan": "KETUA", "status": "PENGURUS" } ]
+    "koperasi": {
+        "nik": 6300000000220,
+        "nama_sk": "KOPERASI DESA MERAH PUTIH RANCAILAT",
+        "nomor_sk": "AHU-0000220.AH.01.01.TAHUN 2026",
+        "nama_koperasi": "KOPERASI DESA MERAH PUTIH RANCAILAT"
+    },
+    "kedudukan": {
+        "rt": "004",
+        "rw": "001",
+        "alamat": "RANCAILAT",
+        "kode_pos": "70247",
+        "provinsi": "36",
+        "kabupaten": "36.03",
+        "kecamatan": "36.03.06",
+        "kelurahan": "36.03.06.2003",
+        "provinsi_name": "BANTEN",
+        "kabupaten_name": "KAB. TANGERANG",
+        "kecamatan_name": "Kresek",
+        "kelurahan_name": "Rancailat"
+    },
+    "anggota": [],
+    "aktivitas_usaha": [
+        { "kode": "...", "judul": "...", "jenis_usaha": "Utama" }
+    ],
+    "pengawas_pengurus": [
+        {
+            "nik": "...",
+            "nama": "...",
+            "jabatan": "KETUA",
+            "status": "PENGURUS"
+        }
+    ]
 }
 ```
 
 ### 6. Pertukaran data koperasi dan anggota
 
-| Method | Endpoint | Body |
-|--------|----------|------|
-| POST | `/api/technology-provider-member/sync-cooperative-member` | `{ "data": encrypted }` — satu anggota per request |
+| Method | Endpoint                                                  | Body                                               |
+| ------ | --------------------------------------------------------- | -------------------------------------------------- |
+| POST   | `/api/technology-provider-member/sync-cooperative-member` | `{ "data": encrypted }` — satu anggota per request |
 
 Struktur anggota (sebelum encrypt): `nama`, `jenis_kelamin`, `jabatan`, `posisi`, `niak`, `nik`, `phone`, `email`, `nikop`.
 
 ### Aktivasi anggota awal (koperasi yang sudah punya anggota sebelum integrasi SIMKOPDES)
 
-| Method | Endpoint | Body |
-|--------|----------|------|
-| POST | `/api/technology-provider-member/sync-initial-activation-cooperative-member` | `{ "data": encrypted }` — bulk `nikop` + array `anggota` |
+| Method | Endpoint                                                                     | Body                                                     |
+| ------ | ---------------------------------------------------------------------------- | -------------------------------------------------------- |
+| POST   | `/api/technology-provider-member/sync-initial-activation-cooperative-member` | `{ "data": encrypted }` — bulk `nikop` + array `anggota` |
 
 ### 7. Laporan keuangan
 
-| Method | Endpoint | Body |
-|--------|----------|------|
-| POST | `/api/technology-provider-member/sync-technology-provider-financial-report` | `{ "data": encrypted }` |
+| Method | Endpoint                                                                    | Body                    |
+| ------ | --------------------------------------------------------------------------- | ----------------------- |
+| POST   | `/api/technology-provider-member/sync-technology-provider-financial-report` | `{ "data": encrypted }` |
 
 Referensi SAK: https://s.simkopdes.go.id/sakkdmp  
 Periode: Kuartal 1–4 + Tahunan.
 
 ### 9–10. Standarisasi produk nasional
 
-| Method | Endpoint | Keterangan |
-|--------|----------|------------|
-| GET | `/api/technology-provider-member/sync-national-product?search=&page=4` | Response paginated, `data` terenkripsi |
+| Method | Endpoint                                                               | Keterangan                             |
+| ------ | ---------------------------------------------------------------------- | -------------------------------------- |
+| GET    | `/api/technology-provider-member/sync-national-product?search=&page=4` | Response paginated, `data` terenkripsi |
 
 **Struktur respons (teruji 2026):**
 
@@ -224,18 +233,18 @@ php artisan simkopdes:decrypt-file simkopdes-national-product-page1.txt --limit=
 
 ### 10. Transaksi produk (harian)
 
-| Method | Endpoint | Body |
-|--------|----------|------|
-| POST | `/api/technology-provider-member/sync-technology-provider-product-transaction` | `{ "data": encrypted }` |
+| Method | Endpoint                                                                       | Body                    |
+| ------ | ------------------------------------------------------------------------------ | ----------------------- |
+| POST   | `/api/technology-provider-member/sync-technology-provider-product-transaction` | `{ "data": encrypted }` |
 
 - Cut-off pengiriman: **03:00** untuk periode hari sebelumnya.
 - Produk tidak standar → `kode_produk_terstandarisasi`: `SKU999999999` (Barang Lainnya).
 
 ### 11. Simpanan anggota
 
-| Method | Endpoint | Body |
-|--------|----------|------|
-| POST | `/api/technology-provider-member/sync-technology-provider-cooperative-saving` | `{ "data": encrypted }` |
+| Method | Endpoint                                                                      | Body                    |
+| ------ | ----------------------------------------------------------------------------- | ----------------------- |
+| POST   | `/api/technology-provider-member/sync-technology-provider-cooperative-saving` | `{ "data": encrypted }` |
 
 Tipe: Simpanan Pokok, Simpanan Wajib, Simpanan Sukarela.
 
@@ -243,23 +252,23 @@ Tipe: Simpanan Pokok, Simpanan Wajib, Simpanan Sukarela.
 
 ## Status implementasi di KDMP
 
-| Modul API | Status | Catatan |
-|-----------|--------|---------|
-| Auth + token cache | ✅ | `SimkopdesTokenManager` |
-| AES encrypt/decrypt | ✅ | `SimkopdesCrypto` |
-| Partnership verification | ✅ | Command + HTTP multipart |
-| Sync koperasi GET | ✅ | Observer + outbox + decrypt |
-| Mapper inbound koperasi | ✅ | `nik`, `legal_number`, `name`, `address`, `rt`, `rw`, `postal_code`, `village_id` |
-| `pengawas_pengurus` | ✅ | Tabel `cooperative_officials` (replace on resync) |
-| `aktivitas_usaha` (KBLI) | ✅ | Tabel `cooperative_business_activities` (replace on resync) |
-| Sync anggota (§6 inbound TPM) | ✅ | `POST /api/technology-provider-member/auth` + `sync-cooperative-member` |
-| Initial activation anggota (§8) | ✅ | `simkopdes:sync-initial-activation-members` + outbox POST |
-| Produk nasional GET | ✅ | Cache `simkopdes_national_products` + command sync |
-| Form produk → Produk Nasional | ✅ | `products.simkopdes_product_code` + auto-fill nama |
-| Transaksi produk POST | ❌ | |
-| Simpanan POST | ⚠️ | Observer ada; endpoint belum di `config/simkopdes.php` |
-| Laporan keuangan POST | ❌ | |
-| UI antrian Superadmin | ✅ | `SimkopdesOutboxResource` — developer/superadmin saja |
+| Modul API                       | Status | Catatan                                                                           |
+| ------------------------------- | ------ | --------------------------------------------------------------------------------- |
+| Auth + token cache              | ✅     | `SimkopdesTokenManager`                                                           |
+| AES encrypt/decrypt             | ✅     | `SimkopdesCrypto`                                                                 |
+| Partnership verification        | ✅     | Command + HTTP multipart                                                          |
+| Sync koperasi GET               | ✅     | Observer + outbox + decrypt                                                       |
+| Mapper inbound koperasi         | ✅     | `nik`, `legal_number`, `name`, `address`, `rt`, `rw`, `postal_code`, `village_id` |
+| `pengawas_pengurus`             | ✅     | Tabel `cooperative_officials` (replace on resync)                                 |
+| `aktivitas_usaha` (KBLI)        | ✅     | Tabel `cooperative_business_activities` (replace on resync)                       |
+| Sync anggota (§6 inbound TPM)   | ✅     | `POST /api/technology-provider-member/auth` + `sync-cooperative-member`           |
+| Initial activation anggota (§8) | ✅     | `simkopdes:sync-initial-activation-members` + outbox POST                         |
+| Produk nasional GET             | ✅     | Cache `simkopdes_national_products` + command sync                                |
+| Form produk → Produk Nasional   | ✅     | `products.simkopdes_product_code` + auto-fill nama                                |
+| Transaksi produk POST           | ❌     |                                                                                   |
+| Simpanan POST                   | ⚠️     | Observer ada; endpoint belum di `config/simkopdes.php`                            |
+| Laporan keuangan POST           | ❌     |                                                                                   |
+| UI antrian Superadmin           | ✅     | `SimkopdesOutboxResource` — developer/superadmin saja                             |
 
 ---
 
@@ -334,9 +343,9 @@ Env opsional: `SIMKOPDES_INITIAL_ACTIVATION_CHUNK_SIZE=50`, `SIMKOPDES_INITIAL_A
 
 SIMKOPDES memanggil KDMP (bukan sebaliknya). Daftarkan URL + `SIMKOPDES_SOURCE_IDENTIFICATION_NUMBER` ke tim SIMKOPDES.
 
-| Endpoint | URL relatif |
-|----------|-------------|
-| Auth | `POST /api/technology-provider-member/auth` body `{ "source_identification_number": "..." }` |
+| Endpoint     | URL relatif                                                                                                                             |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Auth         | `POST /api/technology-provider-member/auth` body `{ "source_identification_number": "..." }`                                            |
 | Sync anggota | `POST /api/technology-provider-member/sync-cooperative-member` header `Authorization: Bearer {token}`, body `{ "data": "<encrypted>" }` |
 
 Contoh base URL production: `https://simerahputihdiskum.tangerangkab.go.id`  
@@ -344,10 +353,10 @@ Staging (subfolder): `https://dev.tangerangkab.my.id/kdkmp-cms`
 
 ### 7. Verifikasi hasil
 
-| Tempat | Yang dicek |
-|--------|------------|
-| **Antrian SIMKOPDES** (superadmin) | Status **Berhasil**, JSON respons terdekripsi |
-| **Data Koperasi** | Nama, NIK, nomor SK, alamat, desa (jika kode wilayah cocok) |
+| Tempat                             | Yang dicek                                                  |
+| ---------------------------------- | ----------------------------------------------------------- |
+| **Antrian SIMKOPDES** (superadmin) | Status **Berhasil**, JSON respons terdekripsi               |
+| **Data Koperasi**                  | Nama, NIK, nomor SK, alamat, desa (jika kode wilayah cocok) |
 
 ### Checklist testing selesai
 
@@ -360,13 +369,13 @@ Staging (subfolder): `https://dev.tangerangkab.my.id/kdkmp-cms`
 
 ## UI Superadmin (antrian)
 
-| Item | Detail |
-|------|--------|
-| URL panel | `/superadmin` |
-| Menu | **Integrasi SIMKOPDES → Antrian SIMKOPDES** |
-| Akses | Hanya **superadmin platform** (`cooperative_id` null) — untuk developer/ops teknis |
-| Fitur | Daftar antrian, filter status, view JSON, proses ulang, proses antrian menunggu, sync koperasi manual |
-| Auto-refresh tabel | 10 detik |
+| Item               | Detail                                                                                                |
+| ------------------ | ----------------------------------------------------------------------------------------------------- |
+| URL panel          | `/superadmin`                                                                                         |
+| Menu               | **Integrasi SIMKOPDES → Antrian SIMKOPDES**                                                           |
+| Akses              | Hanya **superadmin platform** (`cooperative_id` null) — untuk developer/ops teknis                    |
+| Fitur              | Daftar antrian, filter status, view JSON, proses ulang, proses antrian menunggu, sync koperasi manual |
+| Auto-refresh tabel | 10 detik                                                                                              |
 
 Admin koperasi **tidak** melihat menu ini; operasional cukup lewat **Data Koperasi**.
 
@@ -374,37 +383,37 @@ Admin koperasi **tidak** melihat menu ini; operasional cukup lewat **Data Kopera
 
 ## Struktur kode
 
-| Path | Fungsi |
-|------|--------|
-| `config/simkopdes.php` | Config & endpoint hardcoded |
-| `app/Services/Simkopdes/SimkopdesCrypto.php` | AES-256-CBC |
-| `app/Services/Simkopdes/SimkopdesTokenManager.php` | Auth + cache token |
-| `app/Services/Simkopdes/SimkopdesHttpClient.php` | HTTP GET/POST + multipart partnership |
-| `app/Services/Simkopdes/SimkopdesOutboxService.php` | Enqueue, retry, dispatch pending |
-| `app/Services/Simkopdes/SimkopdesResponseDecoder.php` | Decrypt field `data` |
-| `app/Services/Simkopdes/SimkopdesCooperativeSyncService.php` | Map JSON → `Cooperative`, officials, KBLI |
-| `app/Services/Simkopdes/SimkopdesNationalProductSyncService.php` | Pull cache produk nasional |
-| `app/Models/SimkopdesNationalProduct.php` | Master produk nasional (global) |
-| `app/Models/CooperativeOfficial.php` | Pengurus/pengawas dari SIMKOPDES |
-| `app/Models/CooperativeBusinessActivity.php` | Aktivitas usaha (KBLI) |
-| `app/Services/Simkopdes/SimkopdesPayloadMapper.php` | Map outbound (laporan simpanan, dll.) |
-| `app/Models/SimkopdesOutbox.php` | Model outbox |
-| `app/Jobs/ProcessSimkopdesOutbox.php` | Proses antrian |
-| `app/Observers/CooperativeObserver.php` | Trigger sync saat koperasi disimpan |
-| `app/Observers/SavingTransactionObserver.php` | Antre laporan simpanan (jika endpoint dikonfigurasi) |
-| `app/Filament/Superadmin/Resources/SimkopdesOutboxes/` | UI antrian |
+| Path                                                             | Fungsi                                               |
+| ---------------------------------------------------------------- | ---------------------------------------------------- |
+| `config/simkopdes.php`                                           | Config & endpoint hardcoded                          |
+| `app/Services/Simkopdes/SimkopdesCrypto.php`                     | AES-256-CBC                                          |
+| `app/Services/Simkopdes/SimkopdesTokenManager.php`               | Auth + cache token                                   |
+| `app/Services/Simkopdes/SimkopdesHttpClient.php`                 | HTTP GET/POST + multipart partnership                |
+| `app/Services/Simkopdes/SimkopdesOutboxService.php`              | Enqueue, retry, dispatch pending                     |
+| `app/Services/Simkopdes/SimkopdesResponseDecoder.php`            | Decrypt field `data`                                 |
+| `app/Services/Simkopdes/SimkopdesCooperativeSyncService.php`     | Map JSON → `Cooperative`, officials, KBLI            |
+| `app/Services/Simkopdes/SimkopdesNationalProductSyncService.php` | Pull cache produk nasional                           |
+| `app/Models/SimkopdesNationalProduct.php`                        | Master produk nasional (global)                      |
+| `app/Models/CooperativeOfficial.php`                             | Pengurus/pengawas dari SIMKOPDES                     |
+| `app/Models/CooperativeBusinessActivity.php`                     | Aktivitas usaha (KBLI)                               |
+| `app/Services/Simkopdes/SimkopdesPayloadMapper.php`              | Map outbound (laporan simpanan, dll.)                |
+| `app/Models/SimkopdesOutbox.php`                                 | Model outbox                                         |
+| `app/Jobs/ProcessSimkopdesOutbox.php`                            | Proses antrian                                       |
+| `app/Observers/CooperativeObserver.php`                          | Trigger sync saat koperasi disimpan                  |
+| `app/Observers/SavingTransactionObserver.php`                    | Antre laporan simpanan (jika endpoint dikonfigurasi) |
+| `app/Filament/Superadmin/Resources/SimkopdesOutboxes/`           | UI antrian                                           |
 
 ### Artisan commands
 
-| Command | Fungsi |
-|---------|--------|
-| `simkopdes:test-auth` | Tes CIN + AES roundtrip |
-| `simkopdes:encrypt-fields {nikop} {partnership_code}` | Ciphertext untuk Bruno |
-| `simkopdes:submit-partnership {nikop} {code} {pdf}` | Submit partnership |
-| `simkopdes:sync-cooperative {nikop?}` | Antre sync satu/semua koperasi |
-| `simkopdes:process-outbox` | Dispatch pending (scheduler tiap 5 menit) |
-| `simkopdes:sync-national-products` | Pull cache produk nasional (`--page`, `--max-pages`, `--search`) |
-| `simkopdes:decrypt-file {path}` | Decrypt ciphertext file (debug Bruno) |
+| Command                                               | Fungsi                                                           |
+| ----------------------------------------------------- | ---------------------------------------------------------------- |
+| `simkopdes:test-auth`                                 | Tes CIN + AES roundtrip                                          |
+| `simkopdes:encrypt-fields {nikop} {partnership_code}` | Ciphertext untuk Bruno                                           |
+| `simkopdes:submit-partnership {nikop} {code} {pdf}`   | Submit partnership                                               |
+| `simkopdes:sync-cooperative {nikop?}`                 | Antre sync satu/semua koperasi                                   |
+| `simkopdes:process-outbox`                            | Dispatch pending (scheduler tiap 5 menit)                        |
+| `simkopdes:sync-national-products`                    | Pull cache produk nasional (`--page`, `--max-pages`, `--search`) |
+| `simkopdes:decrypt-file {path}`                       | Decrypt ciphertext file (debug Bruno)                            |
 
 ### Tes otomatis
 
@@ -419,32 +428,32 @@ Admin koperasi **tidak** melihat menu ini; operasional cukup lewat **Data Kopera
 
 ## Troubleshooting
 
-| Gejala | Penyebab umum | Solusi |
-|--------|---------------|--------|
-| 404 Resource not found (sync) | Endpoint/auth salah | Pakai `technology-provider-member`, bukan `technology-provider` |
-| Partnership not found (sync) | Belum partnership | Submit verification dulu |
-| Cooperative not found (partnership) | `nikop`/`partnership_code` plaintext | Enkripsi per field |
-| 422 CIN invalid | URL auth salah | `POST .../technology-provider-member/auth` |
-| UI tidak update | Queue mati | `composer run dev` atau `queue:listen` |
-| Desa tidak terisi | Kode kelurahan tidak ada di `villages.code` | Samakan master wilayah (contoh: `36.03.06.2003`) |
-| Menu antrian tidak muncul | Bukan superadmin platform | Login akun tanpa `cooperative_id` |
+| Gejala                              | Penyebab umum                               | Solusi                                                          |
+| ----------------------------------- | ------------------------------------------- | --------------------------------------------------------------- |
+| 404 Resource not found (sync)       | Endpoint/auth salah                         | Pakai `technology-provider-member`, bukan `technology-provider` |
+| Partnership not found (sync)        | Belum partnership                           | Submit verification dulu                                        |
+| Cooperative not found (partnership) | `nikop`/`partnership_code` plaintext        | Enkripsi per field                                              |
+| 422 CIN invalid                     | URL auth salah                              | `POST .../technology-provider-member/auth`                      |
+| UI tidak update                     | Queue mati                                  | `composer run dev` atau `queue:listen`                          |
+| Desa tidak terisi                   | Kode kelurahan tidak ada di `villages.code` | Samakan master wilayah (contoh: `36.03.06.2003`)                |
+| Menu antrian tidak muncul           | Bukan superadmin platform                   | Login akun tanpa `cooperative_id`                               |
 
 ---
 
 ## Riwayat keputusan teknis
 
-| Tanggal | Keputusan |
-|---------|-----------|
-| 2026-02 | Refactor penamaan Merah Putih → **SIMKOPDES** (`config/simkopdes.php`, tabel `simkopdes_outboxes`) |
-| 2026-02 | Auth default: **`technology-provider-member/auth`** + body `customer_identification_number` |
-| 2026-02 | Sync koperasi: **GET** (bukan POST terenkripsi); NIKOP plaintext di URL |
-| 2026-02 | Partnership: field terenkripsi terpisah; PDF multipart |
-| 2026-02 | Job outbox **tidak re-throw** ke UI (aman saat `SyncQueue` / edit koperasi) |
-| 2026-02 | Endpoint tidak di `.env` (hardcode di config) |
-| 2026-02 | UI **Antrian SIMKOPDES** hanya Superadmin — bukan admin koperasi |
+| Tanggal | Keputusan                                                                                                    |
+| ------- | ------------------------------------------------------------------------------------------------------------ |
+| 2026-02 | Refactor penamaan Merah Putih → **SIMKOPDES** (`config/simkopdes.php`, tabel `simkopdes_outboxes`)           |
+| 2026-02 | Auth default: **`technology-provider-member/auth`** + body `customer_identification_number`                  |
+| 2026-02 | Sync koperasi: **GET** (bukan POST terenkripsi); NIKOP plaintext di URL                                      |
+| 2026-02 | Partnership: field terenkripsi terpisah; PDF multipart                                                       |
+| 2026-02 | Job outbox **tidak re-throw** ke UI (aman saat `SyncQueue` / edit koperasi)                                  |
+| 2026-02 | Endpoint tidak di `.env` (hardcode di config)                                                                |
+| 2026-02 | UI **Antrian SIMKOPDES** hanya Superadmin — bukan admin koperasi                                             |
 | 2026-02 | Testing sukses: NIKOP `6300000000220`, Koperasi Desa Merah Putih Rancailat — partnership + sync + decrypt OK |
-| 2026-05 | Fase 2: `cooperative_officials`, `cooperative_business_activities`, kolom `rt`/`rw`/`postal_code` |
-| 2026-05 | Merge aman: fill-only-empty + auto sync on save default off |
+| 2026-05 | Fase 2: `cooperative_officials`, `cooperative_business_activities`, kolom `rt`/`rw`/`postal_code`            |
+| 2026-05 | Merge aman: fill-only-empty + auto sync on save default off                                                  |
 
 ---
 
@@ -456,4 +465,4 @@ Admin koperasi **tidak** melihat menu ini; operasional cukup lewat **Data Kopera
 
 ---
 
-*Terakhir diperbarui: Mei 2026 — sesuai implementasi branch integrasi SIMKOPDES KDMP.*
+_Terakhir diperbarui: Mei 2026 — sesuai implementasi branch integrasi SIMKOPDES KDMP._

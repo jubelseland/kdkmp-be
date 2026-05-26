@@ -2,33 +2,28 @@
 
 namespace App\Exports;
 
-use App\Models\ChartOfAccount;
 use App\Models\Cooperative;
-use App\Models\JournalEntryDetail;
+use App\Models\ChartOfAccount;
 use App\Services\FinancialReportService;
 use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\FromCollection;
-use Maatwebsite\Excel\Concerns\WithColumnWidths;
-use Maatwebsite\Excel\Concerns\WithCustomStartCell;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
+use Maatwebsite\Excel\Concerns\WithColumnWidths;
+use Maatwebsite\Excel\Concerns\WithCustomStartCell;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
-use PhpOffice\PhpSpreadsheet\Style\Fill;
-use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class TrialBalanceExport implements FromCollection, WithColumnWidths, WithCustomStartCell, WithHeadings, WithMapping, WithStyles, WithTitle
+class TrialBalanceExport implements FromCollection, WithHeadings, WithMapping, WithStyles, WithTitle, WithColumnWidths, WithCustomStartCell
 {
     protected int $cooperativeId;
-
     protected string $reportDate;
-
     protected array $trialBalanceData;
-
     protected ?Cooperative $cooperative = null;
-
     protected FinancialReportService $service;
 
     public function __construct(int $cooperativeId, string $reportDate)
@@ -36,7 +31,7 @@ class TrialBalanceExport implements FromCollection, WithColumnWidths, WithCustom
         $this->cooperativeId = $cooperativeId;
         $this->reportDate = $reportDate;
         $this->cooperative = Cooperative::find($cooperativeId);
-        $this->service = new FinancialReportService;
+        $this->service = new FinancialReportService();
 
         // Get trial balance data (for totals)
         $this->trialBalanceData = $this->service->getTrialBalance($cooperativeId, $reportDate);
@@ -51,8 +46,8 @@ class TrialBalanceExport implements FromCollection, WithColumnWidths, WithCustom
     {
         $date = Carbon::parse($this->reportDate);
 
-        $accounts = ChartOfAccount::forCooperative($this->cooperativeId)
-            ->where('is_active', true)
+        // Get all active accounts (COA sekarang global, tidak ada cooperative_id)
+        $accounts = ChartOfAccount::where('is_active', true)
             ->orderBy('code')
             ->get();
 
@@ -101,12 +96,14 @@ class TrialBalanceExport implements FromCollection, WithColumnWidths, WithCustom
 
     /**
      * Get account balance for export (helper method)
-     *
+     * 
+     * @param int $accountId
+     * @param Carbon $date
      * @return array ['debit' => float, 'credit' => float]
      */
     protected function getAccountBalanceForExport(int $accountId, Carbon $date): array
     {
-        $balance = JournalEntryDetail::whereHas('journalEntry', function ($query) use ($date) {
+        $balance = \App\Models\JournalEntryDetail::whereHas('journalEntry', function ($query) use ($date) {
             $query->where('cooperative_id', $this->cooperativeId)
                 ->where('status', 'posted')
                 ->where('journal_date', '<=', $date);
@@ -164,7 +161,7 @@ class TrialBalanceExport implements FromCollection, WithColumnWidths, WithCustom
         $cooperativeName = $this->cooperative?->name ?? 'Koperasi';
 
         // Format period
-        $periodText = 'Periode: '.Carbon::parse($this->reportDate)->format('F Y');
+        $periodText = 'Periode: ' . Carbon::parse($this->reportDate)->format('F Y');
 
         // Add header rows
         // Row 1: Title "NERACA SALDO"

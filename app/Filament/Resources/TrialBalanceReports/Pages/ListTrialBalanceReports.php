@@ -57,7 +57,7 @@ class ListTrialBalanceReports extends ListRecords
         $endDateValue = $tableFilters['date_range']['end_date'] ?? null;
 
         // If not found, try from old report_date filter
-        if (! $endDateValue) {
+        if (!$endDateValue) {
             $reportDateValue = $tableFilters['report_date']['report_date'] ?? $tableFilters['report_date'] ?? null;
             if ($reportDateValue) {
                 if (is_array($reportDateValue)) {
@@ -69,14 +69,14 @@ class ListTrialBalanceReports extends ListRecords
         }
 
         // If still not found, try from filtersForm
-        if (! $endDateValue) {
+        if (!$endDateValue) {
             $endDateValue = $tableFilters['report_date'] ?? null;
         }
 
         // Parse date - handle string, Carbon, or array
         if (is_array($endDateValue)) {
             $reportDate = $endDateValue['end_date'] ?? $endDateValue['report_date'] ?? $endDateValue ?? Carbon::now()->format('Y-m-d');
-        } elseif ($endDateValue instanceof Carbon) {
+        } elseif ($endDateValue instanceof \Carbon\Carbon) {
             $reportDate = $endDateValue->format('Y-m-d');
         } elseif (is_string($endDateValue)) {
             $reportDate = Carbon::parse($endDateValue)->format('Y-m-d');
@@ -85,7 +85,6 @@ class ListTrialBalanceReports extends ListRecords
         }
 
         return ChartOfAccount::query()
-            ->forCooperative($cooperativeId)
             ->select([
                 'chart_of_accounts.id',
                 'chart_of_accounts.code',
@@ -149,9 +148,9 @@ class ListTrialBalanceReports extends ListRecords
                         ->maxDate(Carbon::now())
                         ->native(false)
                         ->displayFormat('d/m/Y')
-                        ->visible(fn (Get $get) => $get('period') === 'custom')
+                        ->visible(fn(Get $get) => $get('period') === 'custom')
                         ->reactive()
-                        ->required(fn (Get $get) => $get('period') === 'custom'),
+                        ->required(fn(Get $get) => $get('period') === 'custom'),
                 ])
                 ->modalHeading('Export Neraca Saldo')
                 ->modalDescription('Pilih periode untuk export data neraca saldo')
@@ -164,7 +163,7 @@ class ListTrialBalanceReports extends ListRecords
 
                     if ($period === 'custom') {
                         // Gunakan tanggal yang dipilih user
-                        if (! $reportDate) {
+                        if (!$reportDate) {
                             throw new \Exception('Tanggal laporan harus diisi.');
                         }
                         $reportDate = Carbon::parse($reportDate)->format('Y-m-d');
@@ -175,7 +174,7 @@ class ListTrialBalanceReports extends ListRecords
                         $reportDate = $dateRange['end'];
                     }
 
-                    $fileName = 'Neraca_Saldo_'.Carbon::parse($reportDate)->format('Y-m-d').'.xlsx';
+                    $fileName = 'Neraca_Saldo_' . Carbon::parse($reportDate)->format('Y-m-d') . '.xlsx';
 
                     return Excel::download(
                         new TrialBalanceExport($cooperativeId, $reportDate),
@@ -196,7 +195,7 @@ class ListTrialBalanceReports extends ListRecords
         $endDateValue = $tableFilters['date_range']['end_date'] ?? null;
 
         // If not found, try from old report_date filter
-        if (! $endDateValue) {
+        if (!$endDateValue) {
             $reportDateValue = $tableFilters['report_date']['report_date'] ?? $tableFilters['report_date'] ?? null;
             if ($reportDateValue) {
                 if (is_array($reportDateValue)) {
@@ -208,14 +207,14 @@ class ListTrialBalanceReports extends ListRecords
         }
 
         // If still not found, try from filtersForm
-        if (! $endDateValue) {
+        if (!$endDateValue) {
             $endDateValue = $tableFilters['report_date'] ?? null;
         }
 
         // Parse date - handle string, Carbon, or array
         if (is_array($endDateValue)) {
             $reportDate = $endDateValue['end_date'] ?? $endDateValue['report_date'] ?? $endDateValue ?? Carbon::now()->format('Y-m-d');
-        } elseif ($endDateValue instanceof Carbon) {
+        } elseif ($endDateValue instanceof \Carbon\Carbon) {
             $reportDate = $endDateValue->format('Y-m-d');
         } elseif (is_string($endDateValue)) {
             $reportDate = Carbon::parse($endDateValue)->format('Y-m-d');
@@ -223,7 +222,7 @@ class ListTrialBalanceReports extends ListRecords
             $reportDate = Carbon::now()->format('Y-m-d');
         }
 
-        $service = new FinancialReportService;
+        $service = new FinancialReportService();
         $trialBalance = $service->getTrialBalance($cooperativeId, $reportDate);
 
         return [

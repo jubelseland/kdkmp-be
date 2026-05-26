@@ -133,7 +133,7 @@ class JournalEntryService
             $reverseJournal = new JournalEntry;
             $reverseJournal->cooperative_id = $journalEntry->cooperative_id;
             $reverseJournal->journal_number = ''; // Will be auto-generated
-            $reverseJournal->journal_date = $journalEntry->journal_date;
+            $reverseJournal->journal_date = now();
             $reverseJournal->description = 'Pembalik: '.$journalEntry->description;
             $reverseJournal->journal_type = $journalEntry->journal_type;
             $reverseJournal->status = 'draft';

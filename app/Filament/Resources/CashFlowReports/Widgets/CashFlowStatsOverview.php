@@ -2,159 +2,139 @@
 
 namespace App\Filament\Resources\CashFlowReports\Widgets;
 
-use App\Models\Cooperative;
 use App\Services\FinancialReportService;
 use Carbon\Carbon;
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Number;
-use Livewire\Attributes\On;
-use Throwable;
+use Illuminate\Support\Facades\Log;
 
 class CashFlowStatsOverview extends StatsOverviewWidget
 {
+    use InteractsWithPageFilters;
+
     protected static bool $isLazy = false;
 
-    public ?string $filterStartDate = null;
-
-    public ?string $filterEndDate = null;
-
-    #[On('cash-flow-period-updated')]
-    public function syncPeriodFromPage(string $filterStartDate, string $filterEndDate): void
-    {
-        $this->filterStartDate = $filterStartDate;
-        $this->filterEndDate = $filterEndDate;
-    }
-
-    protected function getColumns(): int
-    {
-        return 4;
-    }
+    protected ?string $pollingInterval = '5s';
 
     protected function getStats(): array
     {
-        $cooperativeId = $this->resolveCooperativeId();
+        $cooperativeId = filament()->getTenant()?->id;
 
-        if (! $cooperativeId) {
-            return $this->emptyStats('Tenant koperasi tidak ditemukan');
-        }
-
-        [$startDate, $endDate] = $this->resolvePeriodDates();
-
-        try {
-            $cashFlow = app(FinancialReportService::class)->getCashFlowStatement(
-                $cooperativeId,
-                $startDate,
-                $endDate
-            );
-        } catch (Throwable) {
-            return $this->emptyStats('Belum ada akun Kas/Bank aktif (Kas / Setara Kas)');
-        }
-
-        $beginningCash = (float) ($cashFlow['beginning_cash_balance'] ?? 0);
-        $endingCash = (float) ($cashFlow['ending_cash_balance'] ?? 0);
-        $netCashFlow = (float) ($cashFlow['net_cash_flow'] ?? 0);
-        $totalOperating = (float) ($cashFlow['operating_activities']['total'] ?? 0);
-        $isBalanced = (bool) ($cashFlow['is_balanced'] ?? false);
-
-        $periodLabel = Carbon::parse($startDate)->format('d/m/Y')
-            . ' – '
-            . Carbon::parse($endDate)->format('d/m/Y');
-
-        return [
-            Stat::make('Saldo Awal Kas', 'Rp ' . Number::format($beginningCash, locale: 'id'))
-                ->description("Semua rekening setara kas · {$periodLabel}")
-                ->descriptionIcon('heroicon-o-calendar')
-                ->icon('heroicon-o-banknotes')
-                ->color('info'),
-
-            Stat::make('Arus Kas Operasional', 'Rp ' . Number::format($totalOperating, locale: 'id'))
-                ->description('Aktivitas operasional periode ini')
-                ->descriptionIcon('heroicon-o-briefcase')
-                ->icon('heroicon-o-briefcase')
-                ->color($totalOperating >= 0 ? 'success' : 'danger'),
-
-            Stat::make('Arus Kas Bersih', 'Rp ' . Number::format($netCashFlow, locale: 'id'))
-                ->description('Perubahan kas & setara kas')
-                ->descriptionIcon($netCashFlow >= 0 ? 'heroicon-o-arrow-trending-up' : 'heroicon-o-arrow-trending-down')
-                ->icon('heroicon-o-arrow-path')
-                ->color($netCashFlow >= 0 ? 'success' : 'danger'),
-
-            Stat::make('Saldo Akhir Kas', 'Rp ' . Number::format($endingCash, locale: 'id'))
-                ->description($isBalanced ? 'Selaras dengan buku besar' : 'Perlu validasi saldo')
-                ->descriptionIcon($isBalanced ? 'heroicon-o-check-circle' : 'heroicon-o-exclamation-triangle')
-                ->icon('heroicon-o-currency-dollar')
-                ->color($isBalanced ? 'success' : 'warning'),
-        ];
-    }
-
-    /**
-     * @return array{0: string, 1: string}
-     */
-    protected function resolvePeriodDates(): array
-    {
-        if (filled($this->filterStartDate) && filled($this->filterEndDate)) {
+        if (!$cooperativeId) {
             return [
-                Carbon::parse($this->filterStartDate)->format('Y-m-d'),
-                Carbon::parse($this->filterEndDate)->format('Y-m-d'),
+                Stat::make('Saldo Awal Kas', 'Rp 0')
+                    ->description('Tidak ada data')
+                    ->icon('heroicon-o-currency-dollar')
+                    ->color('gray'),
+                Stat::make('Saldo Akhir Kas', 'Rp 0')
+                    ->description('Tidak ada data')
+                    ->icon('heroicon-o-currency-dollar')
+                    ->color('gray'),
+                Stat::make('Arus Kas Bersih', 'Rp 0')
+                    ->description('Tidak ada data')
+                    ->icon('heroicon-o-arrow-trending-up')
+                    ->color('gray'),
+                Stat::make('Status', 'Tidak ada data')
+                    ->description('Tidak ada data')
+                    ->icon('heroicon-o-check-circle')
+                    ->color('gray'),
             ];
         }
 
-        return [
-            Carbon::now()->startOfYear()->format('Y-m-d'),
-            Carbon::now()->format('Y-m-d'),
-        ];
-    }
+        // Ambil filter dari parent page - gunakan cara yang sama seperti getTableQuery()
+        $startDateValue = null;
+        $endDateValue = null;
 
-    protected function resolveCooperativeId(): ?int
-    {
-        $tenantId = filament()->getTenant()?->getKey();
-        if (is_numeric($tenantId)) {
-            return (int) $tenantId;
-        }
+        if (method_exists($this, 'getPage')) {
+            $parentPage = $this->getPage();
 
-        $userCooperativeId = Auth::user()?->cooperative_id;
-        if (is_numeric($userCooperativeId)) {
-            return (int) $userCooperativeId;
-        }
-
-        $tenantSlug = request()->route('tenant') ?? request()->segment(2);
-        if (is_string($tenantSlug) && $tenantSlug !== '') {
-            $cooperativeId = Cooperative::query()
-                ->where('slug', $tenantSlug)
-                ->value('id');
-
-            if (is_numeric($cooperativeId)) {
-                return (int) $cooperativeId;
+            if ($parentPage && property_exists($parentPage, 'filters')) {
+                // HasFiltersForm menyimpan filter di property 'filters'
+                $filters = $parentPage->filters ?? [];
+                $startDateValue = $filters['start_date'] ?? null;
+                $endDateValue = $filters['end_date'] ?? null;
             }
         }
 
-        return null;
-    }
+        // Fallback: coba dari pageFilters (untuk kompatibilitas)
+        if (!$startDateValue) {
+            $startDateValue = $this->pageFilters['start_date'] ?? null;
+        }
+        if (!$endDateValue) {
+            $endDateValue = $this->pageFilters['end_date'] ?? null;
+        }
 
-    /**
-     * @return array<int, Stat>
-     */
-    protected function emptyStats(string $reason): array
-    {
+        // Jika masih tidak ada, gunakan default value yang sama seperti di ListCashFlowReports
+        // (start of month untuk start_date, today untuk end_date)
+        if (!$startDateValue) {
+            $startDateValue = Carbon::now()->startOfMonth();
+        }
+        if (!$endDateValue) {
+            $endDateValue = Carbon::now();
+        }
+
+        // Parse start date - handle string, Carbon, or array
+        if (is_array($startDateValue)) {
+            $startDate = $startDateValue['start_date'] ?? $startDateValue ?? Carbon::now()->startOfMonth()->format('Y-m-d');
+        } elseif ($startDateValue instanceof \Carbon\Carbon) {
+            $startDate = $startDateValue->format('Y-m-d');
+        } elseif (is_string($startDateValue)) {
+            $startDate = Carbon::parse($startDateValue)->format('Y-m-d');
+        } else {
+            $startDate = Carbon::now()->startOfMonth()->format('Y-m-d');
+        }
+
+        // Parse end date - handle string, Carbon, or array
+        if (is_array($endDateValue)) {
+            $endDate = $endDateValue['end_date'] ?? $endDateValue ?? Carbon::now()->format('Y-m-d');
+        } elseif ($endDateValue instanceof \Carbon\Carbon) {
+            $endDate = $endDateValue->format('Y-m-d');
+        } elseif (is_string($endDateValue)) {
+            $endDate = Carbon::parse($endDateValue)->format('Y-m-d');
+        } else {
+            $endDate = Carbon::now()->format('Y-m-d');
+        }
+
+        // Get cash flow data
+        $service = new FinancialReportService();
+        $cashFlow = $service->getCashFlowStatement($cooperativeId, $startDate, $endDate);
+
+        $beginningCash = $cashFlow['beginning_cash_balance'] ?? 0;
+        $endingCash = $cashFlow['ending_cash_balance'] ?? 0;
+        $netCashFlow = $cashFlow['net_cash_flow'] ?? 0;
+        $totalOperating = $cashFlow['operating_activities']['total'] ?? 0;
+        $totalInvesting = $cashFlow['investing_activities']['total'] ?? 0;
+        $totalFinancing = $cashFlow['financing_activities']['total'] ?? 0;
+        $isBalanced = $cashFlow['is_balanced'] ?? false;
+
         return [
-            Stat::make('Saldo Awal Kas', '—')
-                ->description($reason)
-                ->icon('heroicon-o-banknotes')
-                ->color('gray'),
-            Stat::make('Arus Kas Operasional', '—')
-                ->description($reason)
-                ->icon('heroicon-o-briefcase')
-                ->color('gray'),
-            Stat::make('Arus Kas Bersih', '—')
-                ->description($reason)
-                ->icon('heroicon-o-arrow-path')
-                ->color('gray'),
-            Stat::make('Saldo Akhir Kas', '—')
-                ->description($reason)
+            Stat::make('Saldo Awal Kas', 'Rp ' . Number::format($beginningCash, locale: 'id'))
+                ->description('Saldo Kas + Bank awal periode')
+                ->descriptionIcon('heroicon-o-arrow-trending-up')
                 ->icon('heroicon-o-currency-dollar')
-                ->color('gray'),
+                ->color('info')
+                ->chart([7, 3, 4, 5, 6, 3, 5]),
+
+            Stat::make('Arus Kas Operasional', 'Rp ' . Number::format($totalOperating, locale: 'id'))
+                ->description('Aktivitas operasional')
+                ->descriptionIcon('heroicon-o-arrow-trending-up')
+                ->icon('heroicon-o-briefcase')
+                ->color($totalOperating >= 0 ? 'success' : 'danger')
+                ->chart([3, 2, 4, 3, 5, 4, 6]),
+
+            Stat::make('Arus Kas Bersih', 'Rp ' . Number::format($netCashFlow, locale: 'id'))
+                ->description('Total perubahan kas')
+                ->descriptionIcon($netCashFlow >= 0 ? 'heroicon-o-arrow-trending-up' : 'heroicon-o-arrow-trending-down')
+                ->icon('heroicon-o-arrow-trending-up')
+                ->color($netCashFlow >= 0 ? 'success' : 'danger'),
+
+            Stat::make('Saldo Akhir Kas', 'Rp ' . Number::format($endingCash, locale: 'id'))
+                ->description($isBalanced ? 'Sesuai dengan Balance Sheet' : 'Perlu validasi')
+                ->descriptionIcon($isBalanced ? 'heroicon-o-check-circle' : 'heroicon-o-exclamation-triangle')
+                ->icon('heroicon-o-currency-dollar')
+                ->color($isBalanced ? 'success' : 'warning'),
         ];
     }
 }

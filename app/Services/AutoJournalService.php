@@ -185,7 +185,7 @@ class AutoJournalService
             return DB::transaction(function () use ($transaction, $originalJournal, $originalDetails) {
                 $reversalJournal = JournalEntry::create([
                     'cooperative_id' => $transaction->cooperative_id,
-                    'journal_date' => $originalJournal->journal_date,
+                    'journal_date' => now()->toDateString(),
                     'description' => 'Pembalikan: '.$originalJournal->description,
                     'journal_type' => 'auto', // Enum: 'general', 'auto', 'adjusting', 'closing'
                     'reference_type' => SavingTransaction::class,
@@ -456,7 +456,7 @@ class AutoJournalService
             return DB::transaction(function () use ($loan, $originalJournal, $originalDetails) {
                 $reversalJournal = JournalEntry::create([
                     'cooperative_id' => $loan->cooperative_id,
-                    'journal_date' => $originalJournal->journal_date,
+                    'journal_date' => now()->toDateString(),
                     'description' => 'Pembalikan: '.$originalJournal->description,
                     'journal_type' => 'auto', // Enum: 'general', 'auto', 'adjusting', 'closing'
                     'reference_type' => Loan::class,
@@ -650,7 +650,7 @@ class AutoJournalService
             return DB::transaction(function () use ($loanPayment, $originalJournal, $originalDetails) {
                 $reversalJournal = JournalEntry::create([
                     'cooperative_id' => $loanPayment->cooperative_id,
-                    'journal_date' => $originalJournal->journal_date,
+                    'journal_date' => now()->toDateString(),
                     'description' => 'Pembalikan: '.$originalJournal->description,
                     'journal_type' => 'auto', // Enum: 'general', 'auto', 'adjusting', 'closing'
                     'reference_type' => LoanPayment::class,
@@ -874,7 +874,7 @@ class AutoJournalService
             return DB::transaction(function () use ($posTransaction, $originalJournal, $originalDetails) {
                 $reversalJournal = JournalEntry::create([
                     'cooperative_id' => $posTransaction->cooperative_id,
-                    'journal_date' => $originalJournal->journal_date,
+                    'journal_date' => now()->toDateString(),
                     'description' => 'Pembalikan: '.$originalJournal->description,
                     'journal_type' => 'auto', // Enum: 'general', 'auto', 'adjusting', 'closing'
                     'reference_type' => PosTransaction::class,
@@ -1239,7 +1239,7 @@ class AutoJournalService
             return DB::transaction(function () use ($inventory, $originalJournal, $originalDetails) {
                 $reversalJournal = JournalEntry::create([
                     'cooperative_id' => $inventory->cooperative_id,
-                    'journal_date' => $originalJournal->journal_date,
+                    'journal_date' => now()->toDateString(),
                     'description' => 'Pembalikan: '.$originalJournal->description,
                     'journal_type' => 'auto', // Enum: 'general', 'auto', 'adjusting', 'closing'
                     'reference_type' => Inventory::class,
@@ -1539,7 +1539,7 @@ class AutoJournalService
             return DB::transaction(function () use ($order, $originalJournal, $originalDetails) {
                 $reversalJournal = JournalEntry::create([
                     'cooperative_id' => $order->cooperative_id,
-                    'journal_date' => $originalJournal->journal_date,
+                    'journal_date' => now()->toDateString(),
                     'description' => 'Pembalikan: '.$originalJournal->description,
                     'journal_type' => 'auto',
                     'reference_type' => Order::class,

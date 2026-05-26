@@ -10,485 +10,308 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Maatwebsite\Excel\Concerns\ToCollection;
+use Maatwebsite\Excel\Concerns\WithHeadingRow;
+use Maatwebsite\Excel\Concerns\WithValidation;
 use Maatwebsite\Excel\Concerns\SkipsOnError;
 use Maatwebsite\Excel\Concerns\SkipsOnFailure;
-use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithBatchInserts;
 use Maatwebsite\Excel\Concerns\WithChunkReading;
-use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Maatwebsite\Excel\Validators\Failure;
-use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use Throwable;
 
-class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBatchInserts, WithChunkReading, WithHeadingRow
+class MemberImport implements
+  ToCollection,
+  WithHeadingRow,
+  SkipsOnError,
+  SkipsOnFailure,
+  WithBatchInserts,
+  WithChunkReading
 {
-    protected $errors = [];
+  protected $errors = [];
+  protected $successCount = 0;
+  protected $failureCount = 0;
 
-    protected $successCount = 0;
+  /**
+   * Process each row from Excel
+   */
+  public function collection(Collection $rows)
+  {
+    $cooperativeId = Auth::user()?->cooperative_id;
 
-    protected $failureCount = 0;
-
-    /**
-     * Process each row from Excel
-     */
-    public function collection(Collection $rows)
-    {
-        $cooperativeId = Auth::user()?->cooperative_id;
-
-        if (! $cooperativeId) {
-            throw new \Exception('Cooperative ID tidak ditemukan. Pastikan Anda sudah login.');
-        }
-
-        foreach ($rows as $index => $row) {
-            try {
-                $cleanedRow = $this->normalizeImportRow($row->toArray());
-
-                if ($this->isEmptyImportRow($cleanedRow)) {
-                    continue;
-                }
-
-                $cleanedRow['nik'] = $this->normalizeNikCell($cleanedRow['nik'] ?? null);
-                $cleanedRow['no_telepon'] = $this->normalizePhoneCell($cleanedRow['no_telepon'] ?? null);
-                $cleanedRow['no_telepon_kontak_darurat'] = $this->normalizePhoneCell($cleanedRow['no_telepon_kontak_darurat'] ?? null);
-
-                $rawBirthDate = $cleanedRow['tanggal_lahir'] ?? null;
-                $rawJoinDate = $cleanedRow['tanggal_bergabung'] ?? null;
-                $cleanedRow['tanggal_lahir'] = $this->parseImportedDateCell($rawBirthDate);
-                $cleanedRow['tanggal_bergabung'] = $this->parseImportedDateCell($rawJoinDate);
-
-                $existingMemberId = Member::withTrashed()
-                    ->where('cooperative_id', $cooperativeId)
-                    ->where('nik', $cleanedRow['nik'] ?? '')
-                    ->value('id');
-
-                // Validasi data
-                $validator = Validator::make($cleanedRow, [
-                    'nama_lengkap' => 'required|string|max:255',
-                    'jenis_kelamin' => 'required|in:L,P,Laki-laki,Perempuan,male,female',
-                    'nik' => [
-                        'required',
-                        'string',
-                        'digits:16',
-                        Rule::unique('members', 'nik')
-                            ->where('cooperative_id', $cooperativeId)
-                            ->whereNull('deleted_at')
-                            ->ignore($existingMemberId),
-                    ],
-                    'no_telepon' => 'required|string|max:20',
-                    'alamat' => 'nullable|string',
-                    'email' => 'nullable|email|max:255',
-                    'password' => 'nullable|string|min:6',
-                    'tempat_lahir' => 'nullable|string|max:100',
-                    'tanggal_lahir' => 'nullable|date_format:Y-m-d',
-                    'tanggal_bergabung' => 'nullable|date_format:Y-m-d',
-                    'pekerjaan' => 'nullable|string|max:100',
-                    'pendidikan' => 'nullable|string|max:50',
-                    'penghasilan_bulanan' => 'nullable|numeric|min:0',
-                    'nama_kontak_darurat' => 'nullable|string|max:255',
-                    'no_telepon_kontak_darurat' => 'nullable|string|max:20',
-                ]);
-
-                $validator->after(function ($validator) use ($rawBirthDate, $rawJoinDate, $cleanedRow): void {
-                    if ($this->importDateCellWasProvided($rawBirthDate) && ($cleanedRow['tanggal_lahir'] ?? null) === null) {
-                        $validator->errors()->add(
-                            'tanggal_lahir',
-                            'Tanggal lahir tidak dapat dibaca (periksa format sel Excel).',
-                        );
-                    }
-
-                    if ($this->importDateCellWasProvided($rawJoinDate) && ($cleanedRow['tanggal_bergabung'] ?? null) === null) {
-                        $validator->errors()->add(
-                            'tanggal_bergabung',
-                            'Tanggal bergabung tidak dapat dibaca (periksa format sel Excel).',
-                        );
-                    }
-                });
-
-                if ($validator->fails()) {
-                    $this->errors[] = [
-                        'row' => $index + 2, // +2 karena row 1 adalah header, index dimulai dari 0
-                        'errors' => $validator->errors()->all(),
-                        'data' => $cleanedRow,
-                    ];
-                    $this->failureCount++;
-
-                    continue;
-                }
-
-                // Use cleaned data for processing (keep as array)
-                $row = $cleanedRow;
-
-                // Normalize gender
-                $gender = $this->normalizeGender($row['jenis_kelamin']);
-
-                // Handle user/email
-                $userId = null;
-
-                // Generate email from name if not provided
-                if (empty($row['email'])) {
-                    $email = $this->generateEmailFromName($row['nama_lengkap']);
-                } else {
-                    $email = strtolower(trim($row['email']));
-                }
-
-                // Get password from Excel or use default
-                $password = ! empty($row['password']) ? $row['password'] : 'kdkmp123';
-
-                $user = User::where('email', $email)->first();
-
-                if (! $user) {
-                    // Create new user with password from Excel
-                    $user = User::create([
-                        'name' => $row['nama_lengkap'],
-                        'email' => $email,
-                        'password' => Hash::make($password),
-                        'cooperative_id' => $cooperativeId,
-                    ]);
-                } else {
-                    // Update cooperative_id if empty
-                    if (empty($user->cooperative_id)) {
-                        $user->cooperative_id = $cooperativeId;
-                        $user->save();
-                    }
-                }
-
-                $userId = $user->id;
-
-                // Clean phone numbers (remove non-digits)
-                $phone = preg_replace('/\D+/', '', $row['no_telepon']);
-                // Add leading 0 if starts with 8
-                if (strlen($phone) >= 9 && str_starts_with($phone, '8')) {
-                    $phone = '0'.$phone;
-                }
-
-                $emergencyPhone = null;
-                if (! empty($row['no_telepon_kontak_darurat'])) {
-                    $emergencyPhone = preg_replace('/\D+/', '', $row['no_telepon_kontak_darurat']);
-                }
-
-                $birthDate = $row['tanggal_lahir'] ?? null;
-                $joinDate = $row['tanggal_bergabung'] ?? null;
-
-                // Create or update member (termasuk yang pernah di-soft-delete)
-                $member = Member::withTrashed()->updateOrCreate(
-                    [
-                        'nik' => $row['nik'],
-                        'cooperative_id' => $cooperativeId,
-                    ],
-                    [
-                        'user_id' => $userId,
-                        'full_name' => $row['nama_lengkap'],
-                        'gender' => $gender,
-                        'phone' => $phone,
-                        'address' => $row['alamat'] ?? null,
-                        'birth_place' => $row['tempat_lahir'] ?? null,
-                        'birth_date' => $birthDate,
-                        'join_date' => $joinDate,
-                        'occupation' => $row['pekerjaan'] ?? null,
-                        'education' => $row['pendidikan'] ?? null,
-                        'monthly_income' => $row['penghasilan_bulanan'] ?? null,
-                        'emergency_contact_name' => $row['nama_kontak_darurat'] ?? null,
-                        'emergency_contact_phone' => $emergencyPhone,
-                        'membership_status' => 'pending', // Default status
-                    ]
-                );
-
-                if ($member->trashed()) {
-                    $member->restore();
-                }
-
-                $this->successCount++;
-            } catch (\Exception $e) {
-                $this->errors[] = [
-                    'row' => $index + 2,
-                    'errors' => [$e->getMessage()],
-                    'data' => is_array($row) ? $row : $row->toArray(),
-                ];
-                $this->failureCount++;
-            }
-        }
+    if (!$cooperativeId) {
+      throw new \Exception('Cooperative ID tidak ditemukan. Pastikan Anda sudah login.');
     }
 
-    /**
-     * Lewati baris kosong di bawah data (Excel sering menyertakan ribuan baris kosong).
-     *
-     * @param  array<string, mixed>  $row
-     */
-    protected function isEmptyImportRow(array $row): bool
-    {
-        $requiredKeys = ['nama_lengkap', 'jenis_kelamin', 'nik', 'no_telepon'];
-
-        foreach ($requiredKeys as $key) {
-            $value = $row[$key] ?? null;
-
-            if ($value !== null && trim((string) $value) !== '') {
-                return false;
-            }
+    foreach ($rows as $index => $row) {
+      try {
+        // Clean data: remove leading apostrophe from NIK and phone numbers (Excel text format)
+        $cleanedRow = $row->toArray();
+        if (isset($cleanedRow['nik'])) {
+          $cleanedRow['nik'] = ltrim($cleanedRow['nik'], "'");
+        }
+        if (isset($cleanedRow['no_telepon'])) {
+          $cleanedRow['no_telepon'] = ltrim($cleanedRow['no_telepon'], "'");
+        }
+        if (isset($cleanedRow['no_telepon_kontak_darurat'])) {
+          $cleanedRow['no_telepon_kontak_darurat'] = ltrim($cleanedRow['no_telepon_kontak_darurat'], "'");
         }
 
-        return true;
-    }
+        // Validasi data
+        $validator = Validator::make($cleanedRow, [
+          'nama_lengkap' => 'required|string|max:255',
+          'jenis_kelamin' => 'required|in:L,P,Laki-laki,Perempuan,male,female',
+          'nik' => [
+            'required',
+            'string',
+            'digits:16',
+            Rule::unique('members', 'nik')
+              ->where('cooperative_id', $cooperativeId)
+              ->whereNull('deleted_at'),
+          ],
+          'no_telepon' => 'required|string|max:20',
+          'alamat' => 'nullable|string',
+          'email' => 'nullable|email|max:255',
+          'password' => 'nullable|string|min:6',
+          'tempat_lahir' => 'nullable|string|max:100',
+          'tanggal_lahir' => 'nullable|date',
+          'tanggal_bergabung' => 'nullable|date',
+          'pekerjaan' => 'nullable|string|max:100',
+          'pendidikan' => 'nullable|string|max:50',
+          'penghasilan_bulanan' => 'nullable|numeric|min:0',
+          'nama_kontak_darurat' => 'nullable|string|max:255',
+          'no_telepon_kontak_darurat' => 'nullable|string|max:20',
+        ]);
 
-    protected function normalizeNikCell(mixed $raw): ?string
-    {
-        if ($raw === null || $raw === '') {
-            return null;
+        if ($validator->fails()) {
+          $this->errors[] = [
+            'row' => $index + 2, // +2 karena row 1 adalah header, index dimulai dari 0
+            'errors' => $validator->errors()->all(),
+            'data' => $cleanedRow,
+          ];
+          $this->failureCount++;
+          continue;
         }
 
-        $digits = preg_replace('/\D+/', '', $this->stringifyImportCell($raw));
+        // Use cleaned data for processing (keep as array)
+        $row = $cleanedRow;
 
-        return $digits !== '' ? $digits : null;
-    }
+        // Normalize gender
+        $gender = $this->normalizeGender($row['jenis_kelamin']);
 
-    protected function normalizePhoneCell(mixed $raw): ?string
-    {
-        if ($raw === null || $raw === '') {
-            return null;
+        // Handle user/email
+        $userId = null;
+
+        // Generate email from name if not provided
+        if (empty($row['email'])) {
+          $email = $this->generateEmailFromName($row['nama_lengkap']);
+        } else {
+          $email = strtolower(trim($row['email']));
         }
 
-        return ltrim($this->stringifyImportCell($raw), "'\"");
-    }
+        // Get password from Excel or use default
+        $password = !empty($row['password']) ? $row['password'] : 'kdkmp123';
 
-    protected function stringifyImportCell(mixed $raw): string
-    {
-        if ($raw instanceof \DateTimeInterface) {
-            return $raw->format('Y-m-d');
+        $user = User::where('email', $email)->first();
+
+        if (!$user) {
+          // Create new user with password from Excel
+          $user = User::create([
+            'name' => $row['nama_lengkap'],
+            'email' => $email,
+            'password' => Hash::make($password),
+            'cooperative_id' => $cooperativeId,
+          ]);
+        } else {
+          // Update cooperative_id if empty
+          if (empty($user->cooperative_id)) {
+            $user->cooperative_id = $cooperativeId;
+            $user->save();
+          }
         }
 
-        if (is_numeric($raw) && ! is_string($raw)) {
-            return number_format((float) $raw, 0, '', '');
+        $userId = $user->id;
+
+        // Clean phone numbers (remove non-digits)
+        $phone = preg_replace('/\D+/', '', $row['no_telepon']);
+        // Add leading 0 if starts with 8
+        if (strlen($phone) >= 9 && str_starts_with($phone, '8')) {
+          $phone = '0' . $phone;
         }
 
-        return trim((string) $raw);
-    }
-
-    /**
-     * Tanggal dari Excel sering berupa serial number (float), bukan string Y-m-d.
-     */
-    protected function parseImportedDateCell(mixed $raw): ?string
-    {
-        if ($raw === null || $raw === '') {
-            return null;
+        $emergencyPhone = null;
+        if (!empty($row['no_telepon_kontak_darurat'])) {
+          $emergencyPhone = preg_replace('/\D+/', '', $row['no_telepon_kontak_darurat']);
         }
 
-        if ($raw instanceof \DateTimeInterface) {
-            return Carbon::parse($raw)->format('Y-m-d');
+        // Parse dates
+        $birthDate = null;
+        if (!empty($row['tanggal_lahir'])) {
+          try {
+            $birthDate = Carbon::parse($row['tanggal_lahir'])->format('Y-m-d');
+          } catch (\Exception $e) {
+            // Invalid date, skip
+          }
         }
 
-        if (is_numeric($raw)) {
-            $n = (float) $raw;
-
-            if ($n >= 1 && $n < 2958467) {
-                try {
-                    $dt = ExcelDate::excelToDateTimeObject($n);
-                    $year = (int) $dt->format('Y');
-
-                    if ($year >= 1800 && $year <= 2200) {
-                        return Carbon::instance($dt)->format('Y-m-d');
-                    }
-                } catch (Throwable) {
-                    //
-                }
-            }
+        $joinDate = null;
+        if (!empty($row['tanggal_bergabung'])) {
+          try {
+            $joinDate = Carbon::parse($row['tanggal_bergabung'])->format('Y-m-d');
+          } catch (\Exception $e) {
+            // Invalid date, skip
+          }
         }
 
-        $str = trim($this->stringifyImportCell($raw));
-        $str = preg_replace('/^\xEF\xBB\xBF/', '', $str) ?? $str;
+        // Create or update member
+        $member = Member::updateOrCreate(
+          [
+            'nik' => $row['nik'],
+            'cooperative_id' => $cooperativeId,
+          ],
+          [
+            'user_id' => $userId,
+            'full_name' => $row['nama_lengkap'],
+            'gender' => $gender,
+            'phone' => $phone,
+            'address' => $row['alamat'],
+            'birth_place' => $row['tempat_lahir'] ?? null,
+            'birth_date' => $birthDate,
+            'join_date' => $joinDate,
+            'occupation' => $row['pekerjaan'] ?? null,
+            'education' => $row['pendidikan'] ?? null,
+            'monthly_income' => $row['penghasilan_bulanan'] ?? null,
+            'emergency_contact_name' => $row['nama_kontak_darurat'] ?? null,
+            'emergency_contact_phone' => $emergencyPhone,
+            'membership_status' => 'pending', // Default status
+          ]
+        );
 
-        foreach (['!', "'", '"'] as $ch) {
-            $str = ltrim($str, $ch);
-        }
-
-        if ($str === '') {
-            return null;
-        }
-
-        foreach (['Y-m-d', 'd/m/Y', 'd-m-Y', 'm/d/Y'] as $format) {
-            try {
-                $parsed = Carbon::createFromFormat($format, $str);
-                if ($parsed instanceof Carbon && $parsed->format($format) === $str) {
-                    return $parsed->format('Y-m-d');
-                }
-            } catch (Throwable) {
-                //
-            }
-        }
-
-        try {
-            return Carbon::parse($str)->format('Y-m-d');
-        } catch (Throwable) {
-            return null;
-        }
-    }
-
-    protected function importDateCellWasProvided(mixed $raw): bool
-    {
-        if ($raw === null || $raw === '') {
-            return false;
-        }
-
-        if ($raw instanceof \DateTimeInterface) {
-            return true;
-        }
-
-        if (is_numeric($raw)) {
-            return true;
-        }
-
-        return trim((string) $raw) !== '';
-    }
-
-    /**
-     * Map heading row keys (Indonesia / legacy snake_case) ke field impor.
-     *
-     * @param  array<string, mixed>  $row
-     * @return array<string, mixed>
-     */
-    protected function normalizeImportRow(array $row): array
-    {
-        $aliases = [
-            'nama_lengkap' => 'nama_lengkap',
-            'jenis_kelamin' => 'jenis_kelamin',
-            'nik' => 'nik',
-            'no_telepon' => 'no_telepon',
-            'email' => 'email',
-            'password' => 'password',
-            'tempat_lahir' => 'tempat_lahir',
-            'tanggal_lahir' => 'tanggal_lahir',
-            'tanggal_bergabung' => 'tanggal_bergabung',
-            'alamat' => 'alamat',
-            'pekerjaan' => 'pekerjaan',
-            'pendidikan' => 'pendidikan',
-            'penghasilan_bulanan' => 'penghasilan_bulanan',
-            'nama_kontak_darurat' => 'nama_kontak_darurat',
-            'no_telepon_kontak_darurat' => 'no_telepon_kontak_darurat',
-        ];
-
-        $normalized = [];
-
-        foreach ($row as $key => $value) {
-            $key = strtolower(trim((string) $key));
-            $key = preg_replace('/\s*\*+\s*$/', '', $key) ?? $key;
-            $key = str_replace('-', '_', $key);
-
-            $canonical = $aliases[$key] ?? $key;
-            $normalized[$canonical] = $value;
-        }
-
-        return $normalized;
-    }
-
-    /**
-     * Normalize gender input
-     */
-    protected function normalizeGender($gender): string
-    {
-        $gender = strtoupper(trim($gender));
-
-        return match ($gender) {
-            'L', 'LAKI-LAKI', 'MALE' => 'male',
-            'P', 'PEREMPUAN', 'FEMALE' => 'female',
-            default => 'male',
-        };
-    }
-
-    /**
-     * Generate email from full name
-     * Example: "Budi Santoso" => "budisantoso@kdkmp.co.id"
-     * If duplicate: "budisantoso1@kdkmp.co.id", "budisantoso2@kdkmp.co.id", etc.
-     */
-    protected function generateEmailFromName(string $fullName): string
-    {
-        // Convert to lowercase
-        $email = strtolower($fullName);
-
-        // Remove all spaces (no dots between names)
-        $email = str_replace(' ', '', $email);
-
-        // Remove special characters, keep only letters and numbers
-        $email = preg_replace('/[^a-z0-9]/', '', $email);
-
-        // Store base email (without domain)
-        $baseEmail = $email;
-
-        // Add domain
-        $email = $baseEmail.'@kdkmp.co.id';
-
-        // Check if email already exists, add number suffix if needed
-        $counter = 1;
-
-        while (User::where('email', $email)->exists()) {
-            $email = $baseEmail.$counter.'@kdkmp.co.id';
-            $counter++;
-        }
-
-        return $email;
-    }
-
-    /**
-     * Handle errors
-     */
-    public function onError(Throwable $e)
-    {
+        $this->successCount++;
+      } catch (\Exception $e) {
         $this->errors[] = [
-            'row' => 'Unknown',
-            'errors' => [$e->getMessage()],
-            'data' => [],
+          'row' => $index + 2,
+          'errors' => [$e->getMessage()],
+          'data' => $row->toArray(),
         ];
+        $this->failureCount++;
+      }
+    }
+  }
+
+  /**
+   * Normalize gender input
+   */
+  protected function normalizeGender($gender): string
+  {
+    $gender = strtoupper(trim($gender));
+
+    return match ($gender) {
+      'L', 'LAKI-LAKI', 'MALE' => 'male',
+      'P', 'PEREMPUAN', 'FEMALE' => 'female',
+      default => 'male',
+    };
+  }
+
+  /**
+   * Generate email from full name
+   * Example: "Budi Santoso" => "budisantoso@kdkmp.com"
+   * If duplicate: "budisantoso1@kdkmp.com", "budisantoso2@kdkmp.com", etc.
+   */
+  protected function generateEmailFromName(string $fullName): string
+  {
+    // Convert to lowercase
+    $email = strtolower($fullName);
+
+    // Remove all spaces (no dots between names)
+    $email = str_replace(' ', '', $email);
+
+    // Remove special characters, keep only letters and numbers
+    $email = preg_replace('/[^a-z0-9]/', '', $email);
+
+    // Store base email (without domain)
+    $baseEmail = $email;
+
+    // Add domain
+    $email = $baseEmail . '@kdkmp.com';
+
+    // Check if email already exists, add number suffix if needed
+    $counter = 1;
+
+    while (User::where('email', $email)->exists()) {
+      $email = $baseEmail . $counter . '@kdkmp.com';
+      $counter++;
     }
 
-    /**
-     * Handle validation failures
-     */
-    public function onFailure(Failure ...$failures)
-    {
-        foreach ($failures as $failure) {
-            $this->errors[] = [
-                'row' => $failure->row(),
-                'errors' => $failure->errors(),
-                'data' => $failure->values(),
-            ];
-            $this->failureCount++;
-        }
-    }
+    return $email;
+  }
 
-    /**
-     * Get errors
-     */
-    public function getErrors(): array
-    {
-        return $this->errors;
-    }
 
-    /**
-     * Get success count
-     */
-    public function getSuccessCount(): int
-    {
-        return $this->successCount;
-    }
 
-    /**
-     * Get failure count
-     */
-    public function getFailureCount(): int
-    {
-        return $this->failureCount;
-    }
+  /**
+   * Handle errors
+   */
+  public function onError(Throwable $e)
+  {
+    $this->errors[] = [
+      'row' => 'Unknown',
+      'errors' => [$e->getMessage()],
+      'data' => [],
+    ];
+  }
 
-    /**
-     * Batch insert size
-     */
-    public function batchSize(): int
-    {
-        return 100;
+  /**
+   * Handle validation failures
+   */
+  public function onFailure(Failure ...$failures)
+  {
+    foreach ($failures as $failure) {
+      $this->errors[] = [
+        'row' => $failure->row(),
+        'errors' => $failure->errors(),
+        'data' => $failure->values(),
+      ];
+      $this->failureCount++;
     }
+  }
 
-    /**
-     * Chunk reading size
-     */
-    public function chunkSize(): int
-    {
-        return 100;
-    }
+  /**
+   * Get errors
+   */
+  public function getErrors(): array
+  {
+    return $this->errors;
+  }
+
+  /**
+   * Get success count
+   */
+  public function getSuccessCount(): int
+  {
+    return $this->successCount;
+  }
+
+  /**
+   * Get failure count
+   */
+  public function getFailureCount(): int
+  {
+    return $this->failureCount;
+  }
+
+  /**
+   * Batch insert size
+   */
+  public function batchSize(): int
+  {
+    return 100;
+  }
+
+  /**
+   * Chunk reading size
+   */
+  public function chunkSize(): int
+  {
+    return 100;
+  }
 }

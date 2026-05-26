@@ -3,8 +3,6 @@
 namespace App\Filament\Resources\ChartOfAccounts\Schemas;
 
 use App\Models\ChartOfAccount;
-use App\Support\ChartOfAccountClassification;
-use Closure;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -86,18 +84,14 @@ class ChartOfAccountForm
                             ->inline()
                             ->required()
                             ->live()
-                            ->afterStateUpdated(function (callable $set, Get $get, $state) {
+                            ->afterStateUpdated(function (callable $set, $state) {
+                                // Auto-set normal balance berdasarkan account type
                                 $normalBalance = match ($state) {
                                     'asset', 'expense' => 'debit',
                                     'liability', 'equity', 'revenue' => 'credit',
                                     default => 'debit',
                                 };
                                 $set('normal_balance', $normalBalance);
-
-                                $category = $get('category');
-                                if ($category && ! ChartOfAccountClassification::isReportCategoryValidForType($category, $state)) {
-                                    $set('category', null);
-                                }
                             }),
 
                         ToggleButtons::make('normal_balance')
@@ -121,35 +115,33 @@ class ChartOfAccountForm
 
                         Select::make('category')
                             ->label('Kategori Laporan')
-                            ->options(fn (Get $get): array => ChartOfAccountClassification::reportCategoriesFor($get('account_type')))
-                            ->required()
+                            ->options([
+                                'Aset Lancar' => 'Aset Lancar',
+                                'Aset Tetap' => 'Aset Tetap',
+                                'Aset Tak Berwujud' => 'Aset Tak Berwujud',
+                                'Kewajiban Jk Pendek' => 'Kewajiban Jk Pendek',
+                                'Kewajiban Jk Panjang' => 'Kewajiban Jk Panjang',
+                                'Ekuitas' => 'Ekuitas',
+                                'Pendapatan Operasional' => 'Pendapatan Operasional',
+                                'Pendapatan Non Operasional' => 'Pendapatan Non Operasional',
+                                'Harga Pokok Penjualan' => 'Harga Pokok Penjualan',
+                                'Beban Operasional' => 'Beban Operasional',
+                                'Beban Perkoperasian' => 'Beban Perkoperasian',
+                                'Beban Lain-lain' => 'Beban Lain-lain',
+                            ])
                             ->searchable()
-                            ->live()
-                            ->disabled(fn (Get $get): bool => ! $get('account_type'))
-                            ->helperText('Wajib diisi. Menentukan posisi akun di neraca atau laporan PHU.'),
+                            ->helperText('Kategori untuk pengelompokan di laporan keuangan'),
 
                         Select::make('cash_flow_category')
                             ->label('Kategori Arus Kas')
-                            ->options(ChartOfAccountClassification::cashFlowCategoryOptions())
-                            ->required()
-                            ->searchable()
-                            ->live()
-                            ->rules([
-                                fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
-                                    $result = ChartOfAccountClassification::validateCashFlowCategory(
-                                        is_string($value) ? $value : null,
-                                        $get('account_type'),
-                                        $get('category'),
-                                        $get('code'),
-                                        $get('parent_id') ? (int) $get('parent_id') : null,
-                                    );
-
-                                    if (! $result['valid']) {
-                                        $fail($result['message']);
-                                    }
-                                },
+                            ->options([
+                                'cash_equivalent' => 'Kas / Setara Kas (untuk akun Kas dan Bank)',
+                                'operating' => 'Operasi (transaksi operasional)',
+                                'investing' => 'Investasi (transaksi investasi)',
+                                'financing' => 'Pendanaan (transaksi pendanaan)',
                             ])
-                            ->helperText('Wajib diisi. Kas/Bank & sub-rekening bank → "Kas / Setara Kas". Beban/pendapatan/hutang yang berpasangan dengan kas → Operasi / Investasi / Pendanaan.'),
+                            ->searchable()
+                            ->helperText('⚠️ WAJIB diisi jika akun ini terlibat dalam transaksi KAS/BANK. Pilih "Kas / Setara Kas" hanya untuk akun Kas (1101) dan Bank (1102). Pilih Operasi/Investasi/Pendanaan untuk akun lain yang transaksinya berpasangan dengan Kas/Bank.'),
                     ])
                     ->columns(1),
 
@@ -188,17 +180,12 @@ class ChartOfAccountForm
                                 if ($state) {
                                     $parent = ChartOfAccount::find($state);
                                     if ($parent) {
+                                        // Set level berdasarkan parent
                                         $set('level', $parent->level + 1);
+                                        // Set account_type sama dengan parent
                                         $set('account_type', $parent->account_type);
+                                        // Set normal_balance sama dengan parent
                                         $set('normal_balance', $parent->normal_balance);
-
-                                        $suggested = ChartOfAccountClassification::suggestFromParent((int) $state);
-                                        if ($suggested['category']) {
-                                            $set('category', $suggested['category']);
-                                        }
-                                        if ($suggested['cash_flow_category']) {
-                                            $set('cash_flow_category', $suggested['cash_flow_category']);
-                                        }
                                     }
                                 } else {
                                     $set('level', 1);

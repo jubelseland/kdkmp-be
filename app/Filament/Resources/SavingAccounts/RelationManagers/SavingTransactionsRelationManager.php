@@ -101,12 +101,12 @@ class SavingTransactionsRelationManager extends RelationManager
                         ->schema([
                             TextInput::make('amount')
                                 ->label('Jumlah Transaksi')
-                                ->placeholder('Contoh: 10.000')
+                                ->numeric()
                                 ->prefix('Rp')
-                                ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
-                                ->minValue(1000)
                                 ->required()
-                                ->numeric(),
+                                ->placeholder('10,000')
+                                ->inputMode('decimal')
+                                ->minValue(1000),
                         ]),
 
                     Step::make('payment_method')

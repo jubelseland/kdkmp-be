@@ -35,27 +35,23 @@ class MemberForm
                             ->icon(Heroicon::UserCircle)
                             ->schema([
                                 Section::make('Informasi Akun')
-                                    ->description(fn ($context, $record) => $context === 'edit'
-                                        ? ($record?->user_id
-                                            ? 'Admin dapat mengubah email dan kata sandi login anggota. Kosongkan kata sandi jika tidak ingin mengubahnya.'
-                                            : 'Isi data di bawah untuk membuat akun login anggota.')
+                                    ->description(fn ($context) => $context === 'edit'
+                                        ? 'Data akun tidak dapat diubah setelah dibuat'
                                         : 'Kosongkan jika tidak ingin membuat akun login untuk anggota')
                                     ->schema([
                                         TextInput::make('user.name')
                                             ->label('Nama Pengguna')
                                             ->placeholder('Contoh: John Doe')
                                             ->maxLength(255)
-                                            ->required(fn ($get, $context, $record) => $context === 'edit' && $record?->user_id
-                                                || ! empty($get('user.email'))
-                                                || ! empty($get('user.password'))),
+                                            ->required(fn ($get) => ! empty($get('user.email')) || ! empty($get('user.password')))
+                                            ->readOnly(fn ($context) => $context === 'edit'),
                                         TextInput::make('user.email')
                                             ->label('Email')
                                             ->placeholder('Contoh: john.doe@example.com')
                                             ->email()
                                             ->maxLength(255)
-                                            ->required(fn ($get, $context, $record) => $context === 'edit' && $record?->user_id
-                                                || ! empty($get('user.name'))
-                                                || ! empty($get('user.password')))
+                                            ->required(fn ($get) => ! empty($get('user.name')) || ! empty($get('user.password')))
+                                            ->readOnly(fn ($context) => $context === 'edit')
                                             ->rules(fn ($context, $record) => [
                                                 'nullable',
                                                 'email',
@@ -69,18 +65,10 @@ class MemberForm
                                             ->revealable()
                                             ->maxLength(255)
                                             ->minLength(8)
+                                            ->hiddenOn('edit')
                                             ->autocomplete('new-password')
-                                            ->required(fn ($get, $context, $record) => $context === 'create'
-                                                && (! empty($get('user.name')) || ! empty($get('user.email')))
-                                                || $context === 'edit'
-                                                && ! $record?->user_id
-                                                && (! empty($get('user.name')) || ! empty($get('user.email'))))
-                                            ->dehydrated(fn ($state) => filled($state))
-                                            ->helperText(fn ($context, $record) => match (true) {
-                                                $context === 'edit' && (bool) $record?->user_id => 'Kosongkan jika tidak ingin mengubah kata sandi',
-                                                $context === 'edit' => 'Wajib diisi saat membuat akun login baru untuk anggota ini',
-                                                default => null,
-                                            }),
+                                            ->required(fn ($get) => ! empty($get('user.name')) || ! empty($get('user.email')))
+                                            ->dehydrated(fn ($state) => filled($state)),
                                     ]),
                             ]),
 
@@ -138,10 +126,6 @@ class MemberForm
                                         DatePicker::make('birth_date')
                                             ->label('Tanggal Lahir')
                                             ->maxDate(now()),
-                                        DatePicker::make('join_date')
-                                            ->label('Tanggal Bergabung')
-                                            ->maxDate(now())
-                                            ->required(),
                                         Textarea::make('address')
                                             ->label('Alamat')
                                             ->placeholder('Contoh: Jl. Raya Kosambi No. 789, Desa Kosambi, Kecamatan Sukadiri, Kabupaten Tangerang')
@@ -252,10 +236,9 @@ class MemberForm
                                         TextInput::make('monthly_income')
                                             ->label('Penghasilan Bulanan')
                                             ->prefix('Rp')
-                                            ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 2)
-                                            ->numeric()
+                                            ->inputMode('decimal')
                                             ->minValue(0)
-                                            ->nullable(),
+                                            ->numeric(),
                                         TextInput::make('emergency_contact_name')
                                             ->label('Nama Kontak Darurat')
                                             ->placeholder('Contoh: Budi Santoso')
@@ -278,6 +261,16 @@ class MemberForm
                                             ->visibility('public')
                                             ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute()),
                                     ])->columns(2),
+
+                                Section::make('Tanggal Bergabung')
+                                    ->description('Tanggal resmi anggota bergabung dengan koperasi')
+                                    ->schema([
+                                        DatePicker::make('join_date')
+                                            ->label('Tanggal Bergabung')
+                                            ->default(now())
+                                            ->maxDate(now())
+                                            ->required(),
+                                    ]),
                             ]),
 
                         // Tab 3: Dokumen

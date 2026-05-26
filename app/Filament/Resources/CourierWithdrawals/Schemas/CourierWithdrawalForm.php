@@ -167,9 +167,7 @@ class CourierWithdrawalForm
                         DatePicker::make('request_date')
                             ->label('Tanggal Permintaan')
                             ->required()
-                            ->default(now())
-                            ->displayFormat('d/m/Y')
-                            ->native(false),
+                            ->default(now()),
 
                         Textarea::make('notes')
                             ->label('Catatan')

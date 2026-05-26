@@ -183,8 +183,6 @@ class ProductsRelationManager extends RelationManager
 
                                         DatePicker::make('expiry_date')
                                             ->label('Tanggal Kadaluarsa')
-                                            ->native(false)
-                                            ->displayFormat('d/m/Y')
                                             ->helperText('Tanggal kadaluarsa produk (opsional)'),
                                     ])
                                     ->visible(fn ($livewire) => $livewire->ownerRecord->store_type === 'pharmacy'),

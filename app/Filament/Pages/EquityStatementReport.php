@@ -115,8 +115,6 @@ class EquityStatementReport extends Page
                             ->label('Tanggal Mulai')
                             ->default(Carbon::now()->startOfMonth())
                             ->maxDate(fn ($get) => $get('end_date') ?? Carbon::now())
-                            ->native(false)
-                            ->displayFormat('d/m/Y')
                             ->required()
                             ->live(),
                         DatePicker::make('end_date')
@@ -124,8 +122,6 @@ class EquityStatementReport extends Page
                             ->default(Carbon::now()->endOfMonth())
                             ->minDate(fn ($get) => $get('start_date'))
                             ->maxDate(Carbon::now())
-                            ->native(false)
-                            ->displayFormat('d/m/Y')
                             ->required()
                             ->live(),
                     ])
@@ -166,8 +162,6 @@ class EquityStatementReport extends Page
                         }),
                     DatePicker::make('start_date')
                         ->label('Tanggal Mulai')
-                        ->displayFormat('d/m/Y')
-                        ->native(false)
                         ->default(fn () => $this->getFilterStartDate())
                         ->maxDate(fn (Get $get) => $get('end_date') ?: now())
                         ->maxDate(now())
@@ -176,8 +170,6 @@ class EquityStatementReport extends Page
                         ->required(fn (Get $get) => $get('period') === 'custom'),
                     DatePicker::make('end_date')
                         ->label('Tanggal Akhir')
-                        ->displayFormat('d/m/Y')
-                        ->native(false)
                         ->default(fn () => $this->getFilterEndDate())
                         ->minDate(fn (Get $get) => $get('start_date'))
                         ->maxDate(now())
@@ -244,8 +236,6 @@ class EquityStatementReport extends Page
                         }),
                     DatePicker::make('start_date')
                         ->label('Tanggal Mulai')
-                        ->displayFormat('d/m/Y')
-                        ->native(false)
                         ->maxDate(fn (Get $get) => $get('end_date') ?: now())
                         ->maxDate(now())
                         ->visible(fn (Get $get) => $get('period') === 'custom')
@@ -253,8 +243,6 @@ class EquityStatementReport extends Page
                         ->required(fn (Get $get) => $get('period') === 'custom'),
                     DatePicker::make('end_date')
                         ->label('Tanggal Akhir')
-                        ->displayFormat('d/m/Y')
-                        ->native(false)
                         ->minDate(fn (Get $get) => $get('start_date'))
                         ->maxDate(now())
                         ->visible(fn (Get $get) => $get('period') === 'custom')

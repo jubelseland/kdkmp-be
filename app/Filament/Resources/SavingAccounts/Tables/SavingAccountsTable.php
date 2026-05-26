@@ -2,16 +2,16 @@
 
 namespace App\Filament\Resources\SavingAccounts\Tables;
 
-use App\Models\SavingType;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use App\Models\SavingType;
 
 class SavingAccountsTable
 {
@@ -21,7 +21,6 @@ class SavingAccountsTable
             ->columns([
                 TextColumn::make('member.full_name')
                     ->label('Nama Anggota')
-                    ->description(fn ($record) => $record->member?->member_number)
                     ->sortable()
                     ->searchable(),
                 TextColumn::make('savingType.name')
@@ -34,15 +33,15 @@ class SavingAccountsTable
                 TextColumn::make('balance')
                     ->label('Saldo')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.')),
                 TextColumn::make('total_deposits')
                     ->label('Total Setoran')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.')),
                 TextColumn::make('total_withdrawals')
                     ->label('Total Penarikan')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.')),
             ])
             ->filters([
                 // Filter berdasarkan jenis simpanan

@@ -8,8 +8,6 @@ use App\Models\Member;
 use App\Models\PosTransaction;
 use App\Models\ProgramAccount;
 use App\Models\ProgramPackage;
-use App\Models\SavingAccount;
-use App\Models\SavingType;
 
 class NumberGenerator
 {
@@ -193,36 +191,5 @@ class NumberGenerator
         }
 
         return NumberGeneratorMultiTenant::generateResignationNumber($cooperativeId);
-    }
-
-    /**
-     * Generate nomor rekening simpanan.
-     * Format: [TAHUN][JENIS][URUT] — contoh: 2025001001
-     */
-    public static function generateSavingAccountNumber(SavingType $savingType): string
-    {
-        $currentYear = date('Y');
-
-        $typeCode = match (strtolower($savingType->name)) {
-            'simpanan pokok' => '001',
-            'simpanan wajib' => '002',
-            'simpanan sukarela' => '003',
-            'simpanan berjangka' => '004',
-            'simpanan hari tua' => '005',
-            default => '999',
-        };
-
-        $lastAccount = SavingAccount::query()
-            ->where('account_number', 'like', $currentYear.$typeCode.'%')
-            ->orderByDesc('account_number')
-            ->first();
-
-        if ($lastAccount) {
-            $nextNumber = (int) substr($lastAccount->account_number, -3) + 1;
-        } else {
-            $nextNumber = 1;
-        }
-
-        return $currentYear.$typeCode.str_pad((string) $nextNumber, 3, '0', STR_PAD_LEFT);
     }
 }

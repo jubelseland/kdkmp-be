@@ -7,7 +7,6 @@ use App\Filament\Resources\Loans\Actions\CompleteLoanAction;
 use App\Filament\Resources\Loans\Actions\DisburseLoanAction;
 use App\Filament\Resources\Loans\Actions\RejectLoanAction;
 use App\Models\LoanType;
-use App\Support\CurrencyInputHelper;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -55,7 +54,7 @@ class LoansTable
                     ->sortable()
                     ->suffix('%')
                     ->searchable()
-                    ->formatStateUsing(fn ($state) => CurrencyInputHelper::formatPercent($state)),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
                 TextColumn::make('admin_fee')
                     ->label('Biaya Administrasi')
                     ->sortable()

@@ -317,21 +317,12 @@ class FinancialReportService
                 && ! str_contains($name, 'akumulasi depresiasi');
         }));
         $intangibleAssets = $this->getAccountsByCategory($cooperativeId, 'Aset Tak Berwujud', null, $date, true);
-        $intangibleAssets = array_values(array_filter($intangibleAssets, function (array $asset): bool {
-            $name = strtolower((string) ($asset['account_name'] ?? ''));
 
-            return ! str_contains($name, 'akumulasi amortisasi')
-                && ! str_contains($name, 'akumulasi depresiasi');
-        }));
-
-        // Get accumulated depreciation / amortization contra-asset accounts
+        // Get accumulated depreciation accounts
         $accumulatedDepreciation = $this->getAccumulatedDepreciation($cooperativeId, $date);
 
         // Apply accumulated depreciation to fixed assets
         $fixedAssets = $this->applyDepreciationToFixedAssets($cooperativeId, $fixedAssets, $accumulatedDepreciation);
-
-        // Apply accumulated amortization to intangible assets (mis. 1301 dikurangi 1302)
-        $intangibleAssets = $this->applyDepreciationToFixedAssets($cooperativeId, $intangibleAssets, $accumulatedDepreciation);
 
         // Get liabilities - IMPORTANT: Tampilkan SEMUA akun walaupun saldonya 0
         $currentLiabilities = $this->getAccountsByCategory($cooperativeId, 'Kewajiban Jk Pendek', null, $date, true);
@@ -340,7 +331,7 @@ class FinancialReportService
         // Calculate totals for Assets and Liabilities first
         $totalCurrentAssets = array_sum(array_column($currentAssets, 'amount'));
         $totalFixedAssets = array_sum(array_column($fixedAssets, 'net_amount'));
-        $totalIntangibleAssets = array_sum(array_column($intangibleAssets, 'net_amount'));
+        $totalIntangibleAssets = array_sum(array_column($intangibleAssets, 'amount'));
         $totalAssets = $totalCurrentAssets + $totalFixedAssets + $totalIntangibleAssets;
 
         $totalCurrentLiabilities = array_sum(array_column($currentLiabilities, 'amount'));
@@ -364,7 +355,7 @@ class FinancialReportService
                 $equity[] = [
                     'account_code' => $account['account_code'],
                     'account_name' => $account['account_name'],
-                    'amount' => $account['ending_balance'],
+                    'amount' => abs($account['ending_balance']), // Always positive for display
                 ];
                 $totalEquity += $account['ending_balance'];
             }
@@ -491,14 +482,30 @@ class FinancialReportService
         $startDate = Carbon::parse($startDate);
         $endDate = Carbon::parse($endDate);
 
-        if ($this->resolveCashEquivalentAccountIds($cooperativeId) === []) {
-            throw new \Exception('Tidak ada akun Kas/Bank aktif. Pastikan ada akun dengan kategori arus kas "Kas / Setara Kas".');
+        $cashAccount = $this->chartOfAccountsForCooperative($cooperativeId)
+            ->where('code', '1101')
+            ->where('is_active', true)
+            ->first();
+
+        $bankAccount = $this->chartOfAccountsForCooperative($cooperativeId)
+            ->where('code', '1102')
+            ->where('is_active', true)
+            ->first();
+
+        if (! $cashAccount && ! $bankAccount) {
+            throw new \Exception('Akun Kas (1101) atau Bank (1102) tidak ditemukan');
         }
 
-        $beginningCashBalance = $this->getTotalCashEquivalentBalance(
-            $cooperativeId,
-            $startDate->copy()->subDay()
-        );
+        // Get beginning cash and bank balance (Kas + Bank)
+        $beginningCashBalance = 0;
+        if ($cashAccount) {
+            $beginningCash = $this->getAccountBalance($cooperativeId, $cashAccount->id, $startDate->copy()->subDay());
+            $beginningCashBalance += $beginningCash['debit'] - $beginningCash['credit'];
+        }
+        if ($bankAccount) {
+            $beginningBank = $this->getAccountBalance($cooperativeId, $bankAccount->id, $startDate->copy()->subDay());
+            $beginningCashBalance += $beginningBank['debit'] - $beginningBank['credit'];
+        }
 
         // Get cash flows by category (hanya transaksi yang melibatkan Kas atau Bank)
         $operatingCashFlow = $this->getCashFlowByCategory($cooperativeId, 'operating', $startDate, $endDate);
@@ -512,9 +519,18 @@ class FinancialReportService
         $netCashFlow = $totalOperating + $totalInvesting + $totalFinancing;
         $endingCashBalance = $beginningCashBalance + $netCashFlow;
 
-        $endingCashFromBS = $this->getTotalCashEquivalentBalance($cooperativeId, $endDate);
+        // Get ending cash and bank balance for validation (Kas + Bank dari Balance Sheet)
+        $endingCashFromBS = 0;
+        if ($cashAccount) {
+            $endingCash = $this->getAccountBalance($cooperativeId, $cashAccount->id, $endDate);
+            $endingCashFromBS += $endingCash['debit'] - $endingCash['credit'];
+        }
+        if ($bankAccount) {
+            $endingBank = $this->getAccountBalance($cooperativeId, $bankAccount->id, $endDate);
+            $endingCashFromBS += $endingBank['debit'] - $endingBank['credit'];
+        }
 
-        // Validasi: saldo akhir harus sama dengan total semua akun setara kas
+        // Validasi: saldo akhir harus sama dengan Kas + Bank di Balance Sheet
         $isBalanced = abs($endingCashBalance - $endingCashFromBS) < 0.01;
 
         return [
@@ -789,10 +805,9 @@ class FinancialReportService
             ->where('is_active', true)
             ->where(function ($query) {
                 $query->where('name', 'like', '%Akumulasi%Penyusutan%')
-                    ->orWhere('name', 'like', '%Akumulasi%Amortisasi%')
                     ->orWhere('name', 'like', '%Akumulasi%Depresiasi%')
                     ->orWhere('name', 'like', '%Accumulated%Depreciation%')
-                    ->orWhereIn('code', ['1202', '1204', '1206', '1208', '1211', '1205', '1302']);
+                    ->orWhereIn('code', ['1202', '1204', '1206', '1208', '1211', '1205']);
             })
             ->orderBy('code')
             ->get();
@@ -991,31 +1006,12 @@ class FinancialReportService
     protected function resolveCashEquivalentAccountIds(int $cooperativeId): array
     {
         return $this->chartOfAccountsForCooperative($cooperativeId)
-            ->cashEquivalent()
+            ->whereIn('code', ['1101', '1102'])
+            ->where('is_active', true)
             ->orderBy('code')
             ->pluck('id')
             ->map(fn ($id): int => (int) $id)
             ->values()
             ->all();
-    }
-
-    /**
-     * Total saldo semua akun setara kas (Kas, Bank, sub-rekening bank) pada tanggal tertentu.
-     */
-    protected function getTotalCashEquivalentBalance(int $cooperativeId, Carbon $date): float
-    {
-        $total = 0.0;
-
-        $accounts = $this->chartOfAccountsForCooperative($cooperativeId)
-            ->cashEquivalent()
-            ->orderBy('code')
-            ->get();
-
-        foreach ($accounts as $account) {
-            $balance = $this->getAccountBalance($cooperativeId, $account->id, $date);
-            $total += $balance['debit'] - $balance['credit'];
-        }
-
-        return $total;
     }
 }

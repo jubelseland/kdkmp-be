@@ -34,7 +34,7 @@ class ListGeneralLedgerReports extends ListRecords
                         DatePicker::make('start_date')
                             ->label('Tanggal Mulai')
                             ->default(Carbon::now()->startOfMonth())
-                            ->maxDate(fn ($get) => $get('end_date') ?? Carbon::now())
+                            ->maxDate(fn($get) => $get('end_date') ?? Carbon::now())
                             ->native(false)
                             ->displayFormat('d/m/Y')
                             ->required()
@@ -42,7 +42,7 @@ class ListGeneralLedgerReports extends ListRecords
                         DatePicker::make('end_date')
                             ->label('Tanggal Akhir')
                             ->default(Carbon::now())
-                            ->minDate(fn ($get) => $get('start_date'))
+                            ->minDate(fn($get) => $get('start_date'))
                             ->maxDate(Carbon::now())
                             ->native(false)
                             ->displayFormat('d/m/Y')
@@ -66,7 +66,6 @@ class ListGeneralLedgerReports extends ListRecords
         $beginningDate = Carbon::parse($startDate)->subDay()->format('Y-m-d');
 
         return ChartOfAccount::query()
-            ->forCooperative($cooperativeId)
             ->select([
                 'chart_of_accounts.id',
                 'chart_of_accounts.code',
@@ -138,21 +137,21 @@ class ListGeneralLedgerReports extends ListRecords
                         ->label('Tanggal Mulai')
                         ->displayFormat('d/m/Y')
                         ->native(false)
-                        ->maxDate(fn (Get $get) => $get('end_date') ?: now())
+                        ->maxDate(fn(Get $get) => $get('end_date') ?: now())
                         ->maxDate(now())
-                        ->visible(fn (Get $get) => $get('period') === 'custom')
+                        ->visible(fn(Get $get) => $get('period') === 'custom')
                         ->reactive()
-                        ->required(fn (Get $get) => $get('period') === 'custom'),
+                        ->required(fn(Get $get) => $get('period') === 'custom'),
 
                     DatePicker::make('end_date')
                         ->label('Tanggal Akhir')
                         ->displayFormat('d/m/Y')
                         ->native(false)
-                        ->minDate(fn (Get $get) => $get('start_date'))
+                        ->minDate(fn(Get $get) => $get('start_date'))
                         ->maxDate(now())
-                        ->visible(fn (Get $get) => $get('period') === 'custom')
+                        ->visible(fn(Get $get) => $get('period') === 'custom')
                         ->reactive()
-                        ->required(fn (Get $get) => $get('period') === 'custom'),
+                        ->required(fn(Get $get) => $get('period') === 'custom'),
                 ])
                 ->modalHeading('Export Buku Besar')
                 ->modalDescription('Pilih periode untuk export data buku besar')
@@ -175,11 +174,11 @@ class ListGeneralLedgerReports extends ListRecords
                     }
 
                     // Validasi: pastikan start_date dan end_date tidak null
-                    if (! $startDate || ! $endDate) {
+                    if (!$startDate || !$endDate) {
                         throw new \Exception('Tanggal mulai dan tanggal akhir harus diisi.');
                     }
 
-                    $fileName = 'Buku_Besar_'.Carbon::parse($startDate)->format('Y-m-d').'_to_'.Carbon::parse($endDate)->format('Y-m-d').'.xlsx';
+                    $fileName = 'Buku_Besar_' . Carbon::parse($startDate)->format('Y-m-d') . '_to_' . Carbon::parse($endDate)->format('Y-m-d') . '.xlsx';
 
                     return Excel::download(
                         new GeneralLedgerExport($cooperativeId, $startDate, $endDate),

@@ -1,7 +1,6 @@
 <?php
 
 use App\Enums\CooperativeType;
-use App\Http\Controllers\JournalEntryPdfController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\NewsController;
 use App\Models\Article;
@@ -76,9 +75,6 @@ Route::get('dashboard', function () {
     ->name('dashboard');
 
 Route::middleware(['auth'])->group(function () {
-    Route::get('/journal-entries/{journalEntry}/pdf', [JournalEntryPdfController::class, 'show'])
-        ->name('journal-entries.pdf');
-
     Route::redirect('settings', 'settings/profile');
 
     Volt::route('settings/profile', 'settings.profile')->name('profile.edit');

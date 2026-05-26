@@ -9,6 +9,7 @@ use App\Services\AccountingPeriodLockService;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -28,23 +29,6 @@ class CreateOpeningBalanceAction
         [$totalDebit, $totalCredit] = self::sumOpeningBalanceRows($rows);
 
         return abs($totalDebit - $totalCredit) <= 0.01;
-    }
-
-    /**
-     * @param  array<int, array<string, mixed>>  $rows
-     */
-    public static function openingBalanceRowsHaveEntries(array $rows): bool
-    {
-        return collect($rows)->contains(function (array $row): bool {
-            if (empty($row['account_id'])) {
-                return false;
-            }
-
-            $debit = (float) ($row['debit_amount'] ?? 0);
-            $credit = (float) ($row['credit_amount'] ?? 0);
-
-            return $debit > 0 || $credit > 0;
-        });
     }
 
     /**
@@ -94,7 +78,7 @@ class CreateOpeningBalanceAction
 
                         Textarea::make('description')
                             ->label('Keterangan')
-                            ->placeholder('Contoh: Saldo awal per 1 Januari 2026')
+                            ->default('Jurnal Saldo Awal')
                             ->required()
                             ->rows(2)
                             ->helperText('Keterangan untuk jurnal saldo awal'),
@@ -103,15 +87,9 @@ class CreateOpeningBalanceAction
                 Repeater::make('opening_balances')
                     ->label('Saldo Awal per Akun')
                     ->live()
-                    ->rule(function (): Closure {
+                    ->rule(static function (Field $_component): Closure {
                         return function (string $attribute, mixed $value, Closure $fail): void {
                             $rows = is_array($value) ? $value : [];
-
-                            if (! self::openingBalanceRowsHaveEntries($rows)) {
-                                $fail('Minimal satu akun dengan saldo debit atau kredit harus diisi.');
-
-                                return;
-                            }
 
                             if (self::openingBalanceRowsAreBalanced($rows)) {
                                 return;
@@ -146,6 +124,17 @@ class CreateOpeningBalanceAction
                                     ->preload()
                                     ->required()
                                     ->live()
+                                    ->afterStateUpdated(function (callable $set, $state) {
+                                        // Auto-set debit/credit berdasarkan normal balance
+                                        if ($state) {
+                                            $account = ChartOfAccount::find($state);
+                                            if ($account) {
+                                                // Set default 0, user akan input sendiri
+                                                $set('debit_amount', 0);
+                                                $set('credit_amount', 0);
+                                            }
+                                        }
+                                    })
                                     ->columnSpan(6),
 
                                 TextInput::make('debit_amount')
@@ -154,11 +143,12 @@ class CreateOpeningBalanceAction
                                     ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 2)
                                     ->numeric()
                                     ->minValue(0)
-                                    ->nullable()
+                                    ->default(0)
+                                    ->required()
                                     ->live(onBlur: true)
                                     ->afterStateUpdated(function (callable $set, $state) {
                                         if ((float) $state > 0) {
-                                            $set('credit_amount', null);
+                                            $set('credit_amount', 0);
                                         }
                                     })
                                     ->visible(function (callable $get) {
@@ -178,11 +168,12 @@ class CreateOpeningBalanceAction
                                     ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 2)
                                     ->numeric()
                                     ->minValue(0)
-                                    ->nullable()
+                                    ->default(0)
+                                    ->required()
                                     ->live(onBlur: true)
                                     ->afterStateUpdated(function (callable $set, $state) {
                                         if ((float) $state > 0) {
-                                            $set('debit_amount', null);
+                                            $set('debit_amount', 0);
                                         }
                                     })
                                     ->visible(function (callable $get) {
@@ -204,7 +195,8 @@ class CreateOpeningBalanceAction
                             ]),
                     ])
                     ->columns(1)
-                    ->defaultItems(0)
+                    ->defaultItems(1)
+                    ->minItems(1)
                     ->addActionLabel('Tambah Akun')
                     ->itemLabel(
                         fn(array $state): ?string => $state['account_id']
@@ -217,30 +209,6 @@ class CreateOpeningBalanceAction
                     ->helperText('Tambahkan akun yang memiliki saldo awal. Pastikan total debit = total kredit.'),
             ])
             ->action(function (array $data) {
-                $rows = $data['opening_balances'] ?? [];
-
-                if (! self::openingBalanceRowsHaveEntries($rows)) {
-                    Notification::make()
-                        ->title('Saldo awal belum diisi')
-                        ->body('Tambahkan minimal satu akun dengan saldo debit atau kredit.')
-                        ->danger()
-                        ->send();
-
-                    return;
-                }
-
-                if (! self::openingBalanceRowsAreBalanced($rows)) {
-                    [$totalDebit, $totalCredit] = self::sumOpeningBalanceRows($rows);
-
-                    Notification::make()
-                        ->title('Jurnal tidak seimbang')
-                        ->body('Total debit (' . number_format($totalDebit, 0, ',', '.') . ') harus sama dengan total kredit (' . number_format($totalCredit, 0, ',', '.') . ').')
-                        ->danger()
-                        ->send();
-
-                    return;
-                }
-
                 $cooperativeId = self::resolveCooperativeId();
                 if (! $cooperativeId) {
                     Notification::make()

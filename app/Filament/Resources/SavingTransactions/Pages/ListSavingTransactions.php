@@ -35,6 +35,7 @@ class ListSavingTransactions extends ListRecords
             Action::make('import_excel')
                 ->label('Import Excel')
                 ->icon('heroicon-o-document-arrow-down')
+                ->color('success')
                 ->form([
                     Placeholder::make('download_hint')
                         ->label('Unduh Template')
@@ -127,6 +128,7 @@ class ListSavingTransactions extends ListRecords
             Action::make('export_excel')
                 ->label('Export Excel')
                 ->icon('heroicon-o-document-arrow-up')
+                ->color('success')
                 ->form([
                     Select::make('confirmation_status')
                         ->label('Filter Status Konfirmasi')

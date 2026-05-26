@@ -35,7 +35,7 @@ class ListProgramTransactions extends ListRecords
             Action::make('export')
                 ->label('Export Excel')
                 ->icon('heroicon-o-document-arrow-up')
-                ->color('primary')
+                ->color('success')
                 ->form([
                     Section::make('Filter Periode')
                         ->description('Pilih periode untuk export transaksi tabungan')

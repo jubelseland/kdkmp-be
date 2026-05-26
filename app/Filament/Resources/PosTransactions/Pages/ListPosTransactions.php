@@ -24,7 +24,7 @@ class ListPosTransactions extends ListRecords
             Action::make('export')
                 ->label('Export Excel')
                 ->icon('heroicon-o-document-arrow-up')
-                ->color('primary')
+                ->color('success')
                 ->form([
                     Select::make('period')
                         ->label('Pilih Periode')

@@ -45,3 +45,8 @@ Schedule::command('journal:generate-opening-balance')
     ->yearlyOn(1, 1, '00:05')
     ->description('Generate saldo awal tahun baru otomatis dari saldo akhir tahun sebelumnya (1 Januari)')
     ->withoutOverlapping();
+
+Schedule::command('simkopdes:process-outbox --limit=100')
+    ->everyFiveMinutes()
+    ->description('Dispatch pending SIMKOPDES outbox items')
+    ->withoutOverlapping();

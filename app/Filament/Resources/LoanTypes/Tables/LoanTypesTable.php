@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\LoanTypes\Tables;
 
+use App\Support\CurrencyInputHelper;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -40,7 +41,7 @@ class LoanTypesTable
                     ->label('Bunga Per Bulan')
                     ->sortable()
                     ->suffix('%')
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => CurrencyInputHelper::formatPercent($state)),
                 TextColumn::make('admin_fee')
                     ->label('Biaya Administrasi')
                     ->sortable()
@@ -53,7 +54,7 @@ class LoanTypesTable
                         $type = $record?->provision_fee_type;
 
                         if ($type === 'percentage') {
-                            return number_format((float) $state, 2, ',', '.').'%';
+                            return CurrencyInputHelper::formatPercent($state).'%';
                         }
 
                         return 'Rp '.number_format((float) $state, 0, ',', '.');
@@ -65,7 +66,7 @@ class LoanTypesTable
                         $type = $record?->other_fee_type;
 
                         if ($type === 'percentage') {
-                            return number_format((float) $state, 2, ',', '.').'%';
+                            return CurrencyInputHelper::formatPercent($state).'%';
                         }
 
                         return 'Rp '.number_format((float) $state, 0, ',', '.');
@@ -74,7 +75,7 @@ class LoanTypesTable
                     ->label('Denda Keterlambatan')
                     ->sortable()
                     ->suffix('%')
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => CurrencyInputHelper::formatPercent($state)),
                 ToggleColumn::make('is_active')
                     ->label('Status'),
             ])

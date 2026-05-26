@@ -16,15 +16,17 @@ use App\Http\Controllers\Api\Member\PaymentMethodController;
 use App\Http\Controllers\Api\Member\ShuController;
 use App\Http\Controllers\Api\Order\CartController;
 use App\Http\Controllers\Api\Order\OrderController;
-use App\Http\Controllers\Api\ProgramTabungan\ProgramPackageController;
 use App\Http\Controllers\Api\ProgramTabungan\ProgramAccountController;
 use App\Http\Controllers\Api\ProgramTabungan\ProgramObligationController;
+use App\Http\Controllers\Api\ProgramTabungan\ProgramPackageController;
 use App\Http\Controllers\Api\ProgramTabungan\ProgramTransactionController;
 use App\Http\Controllers\Api\ProgramTabungan\ProgramTypeController;
 use App\Http\Controllers\Api\Report\ReportController;
 use App\Http\Controllers\Api\Saving\SavingController;
-use App\Http\Controllers\Api\Saving\SavingWithdrawalController;
 use App\Http\Controllers\Api\Saving\SavingTypeController;
+use App\Http\Controllers\Api\Saving\SavingWithdrawalController;
+use App\Http\Controllers\Api\Simkopdes\SimkopdesCooperativeMemberController;
+use App\Http\Controllers\Api\Simkopdes\SimkopdesPartnerAuthController;
 use App\Http\Controllers\Api\Store\ProductCategoryController;
 use App\Http\Controllers\Api\Store\ProductController;
 use App\Http\Controllers\Api\Store\StoreController;
@@ -42,7 +44,7 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::middleware('auth:sanctum')->get('/user', fn(Request $request) => $request->user());
+Route::middleware('auth:sanctum')->get('/user', fn (Request $request) => $request->user());
 
 /*
 |--------------------------------------------------------------------------
@@ -305,4 +307,16 @@ Route::middleware('throttle:api')
     ->group(function () {
         Route::get('/', 'index');
         Route::get('/{slug}', 'show');
+    });
+
+/*
+| SIMKOPDES inbound (§6) — SIMKOPDES calls KDMP (TPM)
+|--------------------------------------------------------------------------
+*/
+Route::middleware('throttle:simkopdes-inbound')
+    ->prefix('technology-provider-member')
+    ->group(function (): void {
+        Route::post('auth', [SimkopdesPartnerAuthController::class, 'store']);
+        Route::post('sync-cooperative-member', [SimkopdesCooperativeMemberController::class, 'store'])
+            ->middleware('simkopdes.inbound');
     });

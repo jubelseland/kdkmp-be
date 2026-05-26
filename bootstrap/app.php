@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AuthenticateSimkopdesInbound;
 use App\Http\Middleware\EnsureMemberExists;
 use App\Http\Middleware\SecurityHeaders;
 use App\Support\ApiResponder;
@@ -28,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'member.exists' => EnsureMemberExists::class,
+            'simkopdes.inbound' => AuthenticateSimkopdesInbound::class,
         ]);
 
         // Trust all private-network and loopback addresses so that reverse-proxy

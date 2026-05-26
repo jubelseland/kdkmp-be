@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Livewire\UpdatePassword;
 use App\Models\Activity;
+use App\Models\Cooperative;
 use App\Models\Courier;
 use App\Models\DeliveryTracking;
 use App\Models\Inventory;
@@ -22,6 +23,7 @@ use App\Models\Role;
 use App\Models\SavingTransaction;
 use App\Models\SavingWithdrawal;
 use App\Models\User as AppUser;
+use App\Observers\CooperativeObserver;
 use App\Observers\CourierObserver;
 use App\Observers\DeliveryTrackingObserver;
 use App\Observers\InventoryItemObserver;
@@ -82,6 +84,7 @@ class AppServiceProvider extends ServiceProvider
             ->setRoleClass(Role::class);
 
         // Register model observers
+        Cooperative::observe(CooperativeObserver::class);
         Courier::observe(CourierObserver::class);
         DeliveryTracking::observe(DeliveryTrackingObserver::class);
         Loan::observe(LoanObserver::class);
@@ -157,7 +160,6 @@ class AppServiceProvider extends ServiceProvider
         $url->forceRootUrl(config('app.url'));
 
         $this->configureLivewireAndFluxSubpath();
-
     }
 
     /**
@@ -239,6 +241,11 @@ class AppServiceProvider extends ServiceProvider
         // File uploads - 20 per minute
         RateLimiter::for('uploads', function (Request $request) {
             return Limit::perMinute(20)->by($request->user()?->id ?: $request->ip());
+        });
+
+        // SIMKOPDES inbound callbacks (§6)
+        RateLimiter::for('simkopdes-inbound', function (Request $request) {
+            return Limit::perMinute(120)->by($request->ip());
         });
     }
 }

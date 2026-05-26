@@ -48,6 +48,18 @@ class CooperativeInfolist
                             ->markdown()
                             ->placeholder('Belum diisi')
                             ->prose(),
+                        Grid::make(3)
+                            ->schema([
+                                TextEntry::make('rt')
+                                    ->label('RT')
+                                    ->placeholder('-'),
+                                TextEntry::make('rw')
+                                    ->label('RW')
+                                    ->placeholder('-'),
+                                TextEntry::make('postal_code')
+                                    ->label('Kode Pos')
+                                    ->placeholder('-'),
+                            ]),
                     ])
                     ->columnSpanFull()
                     ->collapsible(),

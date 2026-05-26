@@ -24,6 +24,9 @@ class Cooperative extends Model implements HasAvatar
         'name',
         'slug',
         'address',
+        'rt',
+        'rw',
+        'postal_code',
         'latitude',
         'longitude',
         'location',
@@ -135,6 +138,16 @@ class Cooperative extends Model implements HasAvatar
     public function partners(): HasMany
     {
         return $this->hasMany(Partner::class);
+    }
+
+    public function officials(): HasMany
+    {
+        return $this->hasMany(CooperativeOfficial::class);
+    }
+
+    public function businessActivities(): HasMany
+    {
+        return $this->hasMany(CooperativeBusinessActivity::class);
     }
 
     /**

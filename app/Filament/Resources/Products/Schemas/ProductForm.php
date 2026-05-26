@@ -315,6 +315,127 @@ class ProductForm
                                     ]),
                             ]),
 
+                        Tab::make('Satuan & Harga')
+                            ->icon('heroicon-o-scale')
+                            ->schema([
+                                Section::make('Multi Satuan Penjualan')
+                                    ->description('Atur beberapa satuan penjualan (pcs, pack, dus, dll) beserta harganya. Jika diisi, harga di tab "Harga & Stok" menjadi fallback untuk produk lama.')
+                                    ->schema([
+                                        Repeater::make('units')
+                                            ->relationship()
+                                            ->hiddenLabel()
+                                            ->schema([
+                                                Grid::make(2)
+                                                    ->schema([
+                                                        TextInput::make('label')
+                                                            ->label('Label Satuan')
+                                                            ->placeholder('Contoh: Dus (24 Pcs)')
+                                                            ->required()
+                                                            ->maxLength(100),
+
+                                                        TextInput::make('unit')
+                                                            ->label('Kode Satuan')
+                                                            ->placeholder('Contoh: dus')
+                                                            ->required()
+                                                            ->maxLength(50),
+
+                                                        TextInput::make('conversion_factor')
+                                                            ->label('Konversi ke Base Unit')
+                                                            ->numeric()
+                                                            ->integer()
+                                                            ->required()
+                                                            ->default(1)
+                                                            ->minValue(1)
+                                                            ->helperText('Berapa base unit dalam 1 satuan ini. Contoh: 1 dus = 24 pcs → isi 24.'),
+
+                                                        TextInput::make('selling_price')
+                                                            ->label('Harga Jual')
+                                                            ->numeric()
+                                                            ->prefix('Rp')
+                                                            ->required()
+                                                            ->minValue(0)
+                                                            ->helperText('Harga tetap untuk satuan ini.'),
+
+                                                        TextInput::make('member_selling_price')
+                                                            ->label('Harga Anggota')
+                                                            ->numeric()
+                                                            ->prefix('Rp')
+                                                            ->nullable()
+                                                            ->minValue(0)
+                                                            ->helperText('Kosongkan jika sama dengan harga umum.'),
+
+                                                        TextInput::make('sort_order')
+                                                            ->label('Urutan Tampil')
+                                                            ->numeric()
+                                                            ->integer()
+                                                            ->default(0)
+                                                            ->minValue(0),
+                                                    ]),
+
+                                                Grid::make(2)
+                                                    ->schema([
+                                                        Toggle::make('is_default')
+                                                            ->label('Satuan Default')
+                                                            ->helperText('Satuan yang ditampilkan pertama di POS dan storefront.')
+                                                            ->onColor('success'),
+
+                                                        Toggle::make('is_active')
+                                                            ->label('Aktif')
+                                                            ->default(true)
+                                                            ->onColor('success'),
+                                                    ]),
+
+                                                Section::make('Tier Harga Grosir')
+                                                    ->description('Opsional: atur harga grosir bertingkat untuk satuan ini.')
+                                                    ->collapsed()
+                                                    ->schema([
+                                                        Repeater::make('tiers')
+                                                            ->relationship()
+                                                            ->hiddenLabel()
+                                                            ->schema([
+                                                                Grid::make(3)
+                                                                    ->schema([
+                                                                        TextInput::make('min_quantity')
+                                                                            ->label('Min Qty')
+                                                                            ->numeric()
+                                                                            ->integer()
+                                                                            ->required()
+                                                                            ->minValue(1)
+                                                                            ->helperText('Minimum qty untuk mendapat harga ini.'),
+
+                                                                        TextInput::make('price')
+                                                                            ->label('Harga')
+                                                                            ->numeric()
+                                                                            ->prefix('Rp')
+                                                                            ->required()
+                                                                            ->minValue(0),
+
+                                                                        TextInput::make('member_price')
+                                                                            ->label('Harga Anggota')
+                                                                            ->numeric()
+                                                                            ->prefix('Rp')
+                                                                            ->nullable()
+                                                                            ->minValue(0),
+                                                                    ]),
+                                                            ])
+                                                            ->addActionLabel('+ Tambah Tier Harga')
+                                                            ->defaultItems(0)
+                                                            ->orderColumn('min_quantity'),
+                                                    ]),
+                                            ])
+                                            ->addActionLabel('+ Tambah Satuan')
+                                            ->defaultItems(0)
+                                            ->itemLabel(fn (array $state): ?string => $state['label'] ?? null)
+                                            ->collapsible()
+                                            ->columnSpanFull()
+                                            ->mutateRelationshipDataBeforeCreateUsing(function (array $data): array {
+                                                $data['cooperative_id'] = Filament::getTenant()->id;
+
+                                                return $data;
+                                            }),
+                                    ]),
+                            ]),
+
                         Tab::make('Detail Tambahan')
                             ->icon('heroicon-o-cog-6-tooth')
                             ->schema([

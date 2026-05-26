@@ -142,6 +142,14 @@ class Product extends Model
     }
 
     /**
+     * Satuan-satuan jual produk (multi satuan / harga).
+     */
+    public function units(): HasMany
+    {
+        return $this->hasMany(ProductUnit::class)->orderBy('sort_order');
+    }
+
+    /**
      * Scope a query to only include active products.
      */
     public function scopeActive($query)

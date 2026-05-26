@@ -35,8 +35,6 @@ class ListGeneralLedgerReports extends ListRecords
                             ->label('Tanggal Mulai')
                             ->default(Carbon::now()->startOfMonth())
                             ->maxDate(fn ($get) => $get('end_date') ?? Carbon::now())
-                            ->native(false)
-                            ->displayFormat('d/m/Y')
                             ->required()
                             ->live(),
                         DatePicker::make('end_date')
@@ -44,8 +42,6 @@ class ListGeneralLedgerReports extends ListRecords
                             ->default(Carbon::now())
                             ->minDate(fn ($get) => $get('start_date'))
                             ->maxDate(Carbon::now())
-                            ->native(false)
-                            ->displayFormat('d/m/Y')
                             ->required()
                             ->live(),
                     ])
@@ -136,8 +132,6 @@ class ListGeneralLedgerReports extends ListRecords
 
                     DatePicker::make('start_date')
                         ->label('Tanggal Mulai')
-                        ->displayFormat('d/m/Y')
-                        ->native(false)
                         ->maxDate(fn (Get $get) => $get('end_date') ?: now())
                         ->maxDate(now())
                         ->visible(fn (Get $get) => $get('period') === 'custom')
@@ -146,8 +140,6 @@ class ListGeneralLedgerReports extends ListRecords
 
                     DatePicker::make('end_date')
                         ->label('Tanggal Akhir')
-                        ->displayFormat('d/m/Y')
-                        ->native(false)
                         ->minDate(fn (Get $get) => $get('start_date'))
                         ->maxDate(now())
                         ->visible(fn (Get $get) => $get('period') === 'custom')

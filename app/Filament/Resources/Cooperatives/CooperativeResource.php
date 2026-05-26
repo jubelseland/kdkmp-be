@@ -2,14 +2,16 @@
 
 namespace App\Filament\Resources\Cooperatives;
 
+use App\Enums\CooperativeType;
 use App\Filament\Resources\Cooperatives\Pages\CreateCooperative;
 use App\Filament\Resources\Cooperatives\Pages\EditCooperative;
 use App\Filament\Resources\Cooperatives\Pages\ListCooperatives;
 use App\Filament\Resources\Cooperatives\Pages\ViewCooperative;
+use App\Filament\Resources\Cooperatives\RelationManagers\BusinessActivitiesRelationManager;
+use App\Filament\Resources\Cooperatives\RelationManagers\OfficialsRelationManager;
 use App\Filament\Resources\Cooperatives\Schemas\CooperativeForm;
 use App\Filament\Resources\Cooperatives\Schemas\CooperativeInfolist;
 use App\Filament\Resources\Cooperatives\Tables\CooperativesTable;
-use App\Enums\CooperativeType;
 use App\Models\Cooperative;
 use BackedEnum;
 use Filament\Facades\Filament;
@@ -35,7 +37,7 @@ class CooperativeResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Data Koperasi';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Master Data';
+    protected static string|UnitEnum|null $navigationGroup = 'Master Data';
 
     public static function form(Schema $schema): Schema
     {
@@ -55,7 +57,8 @@ class CooperativeResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
+            OfficialsRelationManager::class,
+            BusinessActivitiesRelationManager::class,
         ];
     }
 

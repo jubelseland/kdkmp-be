@@ -3,12 +3,14 @@
 namespace App\Filament\Resources\LoanTypes\Schemas;
 
 use App\Models\LoanType;
+use App\Services\LoanTypeService;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\KeyValue;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
 
@@ -31,6 +33,27 @@ class LoanTypeForm
                         TextInput::make('code')
                             ->label('Kode Jenis Pinjaman')
                             ->placeholder('Contoh: PJ')
+                            ->live(onBlur: true)
+                            ->helperText(function (Get $get, $context, $record): ?string {
+                                if ($context === 'edit') {
+                                    return null;
+                                }
+
+                                $cooperativeId = Filament::getTenant()?->id ?? Auth::user()?->cooperative_id;
+                                $code = $get('code');
+
+                                if (! $cooperativeId || ! $code) {
+                                    return null;
+                                }
+
+                                $trashed = app(LoanTypeService::class)->findTrashedByCode((int) $cooperativeId, $code);
+
+                                if ($trashed) {
+                                    return "Kode \"{$code}\" pernah dipakai (\"{$trashed->name}\"). Menyimpan akan memulihkan data tersebut.";
+                                }
+
+                                return null;
+                            })
                             ->rules([
                                 'required',
                                 // Custom unique rule for code per cooperative
@@ -67,7 +90,7 @@ class LoanTypeForm
                             ->label('Jumlah Minimum')
                             ->placeholder('Contoh: 100.000')
                             ->prefix('Rp')
-                            ->inputMode('decimal')
+                            ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                             ->minValue(0)
                             ->required()
                             ->numeric(),
@@ -75,23 +98,25 @@ class LoanTypeForm
                             ->label('Jumlah Maksimum')
                             ->placeholder('Contoh: 5.000.000')
                             ->prefix('Rp')
-                            ->inputMode('decimal')
+                            ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                             ->minValue(0)
                             ->required()
                             ->numeric(),
                         TextInput::make('interest_rate')
                             ->label('Bunga Per Bulan')
-                            ->placeholder('Contoh: 10')
+                            ->placeholder('Contoh: 1,5')
                             ->suffix('%')
+                            ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 2)
                             ->required()
                             ->numeric()
                             ->minValue(0)
-                            ->maxValue(2),
+                            ->maxValue(2)
+                            ->helperText('Gunakan koma untuk desimal, contoh: 1,6'),
                         TextInput::make('admin_fee')
                             ->label('Biaya Administrasi')
                             ->placeholder('Contoh: 10.000')
                             ->prefix('Rp')
-                            ->inputMode('decimal')
+                            ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                             ->minValue(0)
                             ->required()
                             ->numeric(),
@@ -104,21 +129,30 @@ class LoanTypeForm
                             ])
                             ->inline()
                             ->default('nominal')
+                            ->live()
+                            ->afterStateUpdated(fn (callable $set) => $set('provision_fee_value', null))
                             ->required(),
                         TextInput::make('provision_fee_value')
-                            ->label('Biaya Provisi')
-                            ->placeholder('Contoh: 10.000 atau 2.5')
-                            ->inputMode('decimal')
+                            ->label('Biaya Provisi (Nominal)')
+                            ->placeholder('Contoh: 10.000')
+                            ->prefix('Rp')
+                            ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                             ->minValue(0)
-                            ->required()
+                            ->required(fn (Get $get): bool => ($get('provision_fee_type') ?? 'nominal') === 'nominal')
                             ->numeric()
-                            ->helperText(function ($get) {
-                                $type = $get('provision_fee_type');
-
-                                return $type === 'percentage'
-                                    ? 'Jika persentase, isi nilai persen (%)'
-                                    : 'Jika nominal, isi nilai Rp';
-                            }),
+                            ->visible(fn (Get $get): bool => ($get('provision_fee_type') ?? 'nominal') === 'nominal')
+                            ->helperText('Isi nilai dalam Rupiah'),
+                        TextInput::make('provision_fee_value')
+                            ->label('Biaya Provisi (Persentase)')
+                            ->placeholder('Contoh: 2,5')
+                            ->suffix('%')
+                            ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 2)
+                            ->minValue(0)
+                            ->maxValue(100)
+                            ->required(fn (Get $get): bool => $get('provision_fee_type') === 'percentage')
+                            ->numeric()
+                            ->visible(fn (Get $get): bool => $get('provision_fee_type') === 'percentage')
+                            ->helperText('Gunakan koma untuk desimal, contoh: 1,6'),
 
                         ToggleButtons::make('other_fee_type')
                             ->label('Tipe Biaya Lain-Lain')
@@ -128,30 +162,41 @@ class LoanTypeForm
                             ])
                             ->inline()
                             ->default('nominal')
+                            ->live()
+                            ->afterStateUpdated(fn (callable $set) => $set('other_fee_value', null))
                             ->required(),
                         TextInput::make('other_fee_value')
-                            ->label('Biaya Lain-Lain')
-                            ->placeholder('Contoh: 5.000 atau 1.0')
-                            ->inputMode('decimal')
+                            ->label('Biaya Lain-Lain (Nominal)')
+                            ->placeholder('Contoh: 5.000')
+                            ->prefix('Rp')
+                            ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                             ->minValue(0)
-                            ->required()
+                            ->required(fn (Get $get): bool => ($get('other_fee_type') ?? 'nominal') === 'nominal')
                             ->numeric()
-                            ->helperText(function ($get) {
-                                $type = $get('other_fee_type');
-
-                                return $type === 'percentage'
-                                    ? 'Jika persentase, isi nilai persen (%)'
-                                    : 'Jika nominal, isi nilai Rp';
-                            }),
+                            ->visible(fn (Get $get): bool => ($get('other_fee_type') ?? 'nominal') === 'nominal')
+                            ->helperText('Isi nilai dalam Rupiah'),
+                        TextInput::make('other_fee_value')
+                            ->label('Biaya Lain-Lain (Persentase)')
+                            ->placeholder('Contoh: 1,6')
+                            ->suffix('%')
+                            ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 2)
+                            ->minValue(0)
+                            ->maxValue(100)
+                            ->required(fn (Get $get): bool => $get('other_fee_type') === 'percentage')
+                            ->numeric()
+                            ->visible(fn (Get $get): bool => $get('other_fee_type') === 'percentage')
+                            ->helperText('Gunakan koma untuk desimal, contoh: 1,6'),
 
                         TextInput::make('penalty_rate')
                             ->label('Denda Keterlambatan')
-                            ->placeholder('Contoh: 5')
+                            ->placeholder('Contoh: 5 atau 2,5')
                             ->suffix('%')
+                            ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 2)
                             ->required()
                             ->numeric()
                             ->minValue(0)
-                            ->maxValue(100),
+                            ->maxValue(100)
+                            ->helperText('Gunakan koma untuk desimal, contoh: 1,6'),
                     ]),
 
                 // Card 3: Dokumen & Keterangan

@@ -4,10 +4,12 @@ namespace App\Filament\Resources\Products\Schemas;
 
 use App\Models\Store;
 use App\Rules\SecureImageUpload;
+use App\Support\SimkopdesNationalProductForm;
 use App\Support\UploadHelper;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -17,6 +19,8 @@ use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Validation\Rules\Unique;
 
@@ -76,6 +80,25 @@ class ProductForm
                                                         $set('store_id', null);
                                                     }),
 
+                                                Select::make('simkopdes_product_code')
+                                                    ->label('Produk Nasional')
+                                                    ->helperText('Ketik minimal 2 huruf (mis. kopi) untuk mencari ke SIMKOPDES. Pilih BARANG LAINNYA jika tidak ditemukan.')
+                                                    ->searchable()
+                                                    ->preload()
+                                                    ->options(fn (): array => SimkopdesNationalProductForm::searchOptions(''))
+                                                    ->getSearchResultsUsing(
+                                                        fn (string $search): array => SimkopdesNationalProductForm::searchOptions($search),
+                                                    )
+                                                    ->getOptionLabelUsing(
+                                                        fn (?string $value): ?string => SimkopdesNationalProductForm::optionLabel($value),
+                                                    )
+                                                    ->required(fn (): bool => SimkopdesNationalProductForm::isEnabled())
+                                                    ->visible(fn (): bool => SimkopdesNationalProductForm::isEnabled())
+                                                    ->live()
+                                                    ->afterStateUpdated(function (?string $state, Set $set, Get $get): void {
+                                                        SimkopdesNationalProductForm::applySelection($state, $set, $get);
+                                                    }),
+
                                                 TextInput::make('name')
                                                     ->label('Nama Produk')
                                                     ->placeholder('Contoh: Beras Premium 5kg')
@@ -85,14 +108,14 @@ class ProductForm
                                                 TextInput::make('sku')
                                                     ->label('SKU')
                                                     ->placeholder('Auto-generate jika kosong')
-                                                    ->unique(ignoreRecord: true, modifyRuleUsing: fn(Unique $rule) => $rule->where('cooperative_id', Filament::getTenant()->id))
+                                                    ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule) => $rule->where('cooperative_id', Filament::getTenant()->id))
                                                     ->maxLength(100)
                                                     ->helperText('Kode unik produk. Otomatis di-generate jika tidak diisi.'),
 
                                                 TextInput::make('barcode')
                                                     ->label('Barcode')
                                                     ->placeholder('Auto-generate jika kosong')
-                                                    ->unique(ignoreRecord: true, modifyRuleUsing: fn(Unique $rule) => $rule->where('cooperative_id', Filament::getTenant()->id))
+                                                    ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule) => $rule->where('cooperative_id', Filament::getTenant()->id))
                                                     ->maxLength(100)
                                                     ->helperText('Barcode 13 digit untuk scan di POS. Otomatis di-generate jika tidak diisi.'),
 
@@ -292,6 +315,127 @@ class ProductForm
                                     ]),
                             ]),
 
+                        Tab::make('Satuan & Harga')
+                            ->icon('heroicon-o-scale')
+                            ->schema([
+                                Section::make('Multi Satuan Penjualan')
+                                    ->description('Atur beberapa satuan penjualan (pcs, pack, dus, dll) beserta harganya. Jika diisi, harga di tab "Harga & Stok" menjadi fallback untuk produk lama.')
+                                    ->schema([
+                                        Repeater::make('units')
+                                            ->relationship()
+                                            ->hiddenLabel()
+                                            ->schema([
+                                                Grid::make(2)
+                                                    ->schema([
+                                                        TextInput::make('label')
+                                                            ->label('Label Satuan')
+                                                            ->placeholder('Contoh: Dus (24 Pcs)')
+                                                            ->required()
+                                                            ->maxLength(100),
+
+                                                        TextInput::make('unit')
+                                                            ->label('Kode Satuan')
+                                                            ->placeholder('Contoh: dus')
+                                                            ->required()
+                                                            ->maxLength(50),
+
+                                                        TextInput::make('conversion_factor')
+                                                            ->label('Konversi ke Base Unit')
+                                                            ->numeric()
+                                                            ->integer()
+                                                            ->required()
+                                                            ->default(1)
+                                                            ->minValue(1)
+                                                            ->helperText('Berapa base unit dalam 1 satuan ini. Contoh: 1 dus = 24 pcs → isi 24.'),
+
+                                                        TextInput::make('selling_price')
+                                                            ->label('Harga Jual')
+                                                            ->numeric()
+                                                            ->prefix('Rp')
+                                                            ->required()
+                                                            ->minValue(0)
+                                                            ->helperText('Harga tetap untuk satuan ini.'),
+
+                                                        TextInput::make('member_selling_price')
+                                                            ->label('Harga Anggota')
+                                                            ->numeric()
+                                                            ->prefix('Rp')
+                                                            ->nullable()
+                                                            ->minValue(0)
+                                                            ->helperText('Kosongkan jika sama dengan harga umum.'),
+
+                                                        TextInput::make('sort_order')
+                                                            ->label('Urutan Tampil')
+                                                            ->numeric()
+                                                            ->integer()
+                                                            ->default(0)
+                                                            ->minValue(0),
+                                                    ]),
+
+                                                Grid::make(2)
+                                                    ->schema([
+                                                        Toggle::make('is_default')
+                                                            ->label('Satuan Default')
+                                                            ->helperText('Satuan yang ditampilkan pertama di POS dan storefront.')
+                                                            ->onColor('success'),
+
+                                                        Toggle::make('is_active')
+                                                            ->label('Aktif')
+                                                            ->default(true)
+                                                            ->onColor('success'),
+                                                    ]),
+
+                                                Section::make('Tier Harga Grosir')
+                                                    ->description('Opsional: atur harga grosir bertingkat untuk satuan ini.')
+                                                    ->collapsed()
+                                                    ->schema([
+                                                        Repeater::make('tiers')
+                                                            ->relationship()
+                                                            ->hiddenLabel()
+                                                            ->schema([
+                                                                Grid::make(3)
+                                                                    ->schema([
+                                                                        TextInput::make('min_quantity')
+                                                                            ->label('Min Qty')
+                                                                            ->numeric()
+                                                                            ->integer()
+                                                                            ->required()
+                                                                            ->minValue(1)
+                                                                            ->helperText('Minimum qty untuk mendapat harga ini.'),
+
+                                                                        TextInput::make('price')
+                                                                            ->label('Harga')
+                                                                            ->numeric()
+                                                                            ->prefix('Rp')
+                                                                            ->required()
+                                                                            ->minValue(0),
+
+                                                                        TextInput::make('member_price')
+                                                                            ->label('Harga Anggota')
+                                                                            ->numeric()
+                                                                            ->prefix('Rp')
+                                                                            ->nullable()
+                                                                            ->minValue(0),
+                                                                    ]),
+                                                            ])
+                                                            ->addActionLabel('+ Tambah Tier Harga')
+                                                            ->defaultItems(0)
+                                                            ->orderColumn('min_quantity'),
+                                                    ]),
+                                            ])
+                                            ->addActionLabel('+ Tambah Satuan')
+                                            ->defaultItems(0)
+                                            ->itemLabel(fn (array $state): ?string => $state['label'] ?? null)
+                                            ->collapsible()
+                                            ->columnSpanFull()
+                                            ->mutateRelationshipDataBeforeCreateUsing(function (array $data): array {
+                                                $data['cooperative_id'] = Filament::getTenant()->id;
+
+                                                return $data;
+                                            }),
+                                    ]),
+                            ]),
+
                         Tab::make('Detail Tambahan')
                             ->icon('heroicon-o-cog-6-tooth')
                             ->schema([
@@ -306,7 +450,7 @@ class ProductForm
                                             ->offColor('gray')
                                             ->helperText('Centang jika produk memerlukan resep dokter'),
                                     ])
-                                    ->visible(fn($get) => $get('type') === 'pharmacy'),
+                                    ->visible(fn ($get) => $get('type') === 'pharmacy'),
 
                                 Section::make('Gambar Produk')
                                     ->description('Upload gambar produk')

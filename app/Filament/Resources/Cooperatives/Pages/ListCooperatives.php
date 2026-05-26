@@ -31,6 +31,7 @@ class ListCooperatives extends ListRecords
             Action::make('import_excel')
                 ->label('Import Excel')
                 ->icon('heroicon-o-document-arrow-down')
+                ->color('success')
                 ->visible(function (): bool {
                     /** @var User|null $user */
                     $user = Auth::user();
@@ -141,6 +142,7 @@ class ListCooperatives extends ListRecords
             Action::make('export_excel')
                 ->label('Export Excel')
                 ->icon('heroicon-o-document-arrow-up')
+                ->color('success')
                 ->action(function () {
                     // Query dasar mengikuti scope panel (KDKMP vs umum) seperti tabel
                     $query = CooperativeResource::getEloquentQuery()->with('village');

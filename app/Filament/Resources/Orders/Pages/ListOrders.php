@@ -26,7 +26,8 @@ class ListOrders extends ListRecords
         return [
             Action::make('export_excel')
                 ->label('Export Excel')
-                ->icon('heroicon-m-arrow-up-tray')
+                ->icon('heroicon-o-document-arrow-up')
+                ->color('success')
                 ->form([
                     Select::make('status')
                         ->label('Filter Status')

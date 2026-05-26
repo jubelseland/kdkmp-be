@@ -90,8 +90,6 @@ class BalanceSheetReport extends Page
                             ->label('Tanggal Laporan')
                             ->default(Carbon::now())
                             ->maxDate(Carbon::now())
-                            ->native(false)
-                            ->displayFormat('d/m/Y')
                             ->required()
                             ->live()
                             ->afterStateUpdated(function ($state) {
@@ -137,8 +135,6 @@ class BalanceSheetReport extends Page
                         }),
                     DatePicker::make('report_date')
                         ->label('Tanggal Laporan')
-                        ->displayFormat('d/m/Y')
-                        ->native(false)
                         ->default(fn () => $this->getFilterReportDate())
                         ->maxDate(now())
                         ->visible(fn ($get) => $get('period') === 'custom')
@@ -202,8 +198,6 @@ class BalanceSheetReport extends Page
                         }),
                     DatePicker::make('report_date')
                         ->label('Tanggal Laporan')
-                        ->displayFormat('d/m/Y')
-                        ->native(false)
                         ->maxDate(now())
                         ->visible(fn ($get) => $get('period') === 'custom')
                         ->reactive()

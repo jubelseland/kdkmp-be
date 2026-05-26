@@ -166,8 +166,6 @@ class IncomeStatementReport extends Page
                             ->label('Tanggal Mulai')
                             ->default(Carbon::now()->startOfYear())
                             ->maxDate(fn ($get) => $get('end_date') ?? Carbon::now())
-                            ->native(false)
-                            ->displayFormat('d/m/Y')
                             ->required()
                             ->live()
                             ->afterStateUpdated(function () {
@@ -179,8 +177,6 @@ class IncomeStatementReport extends Page
                             ->default(Carbon::now()->endOfYear())
                             ->minDate(fn ($get) => $get('start_date'))
                             ->maxDate(Carbon::now())
-                            ->native(false)
-                            ->displayFormat('d/m/Y')
                             ->required()
                             ->live()
                             ->afterStateUpdated(function () {
@@ -225,8 +221,6 @@ class IncomeStatementReport extends Page
                         }),
                     DatePicker::make('start_date')
                         ->label('Tanggal Mulai')
-                        ->displayFormat('d/m/Y')
-                        ->native(false)
                         ->default(fn () => $this->getFilterStartDate())
                         ->maxDate(fn (Get $get) => $get('end_date') ?: now())
                         ->maxDate(now())
@@ -235,8 +229,6 @@ class IncomeStatementReport extends Page
                         ->required(fn (Get $get) => $get('period') === 'custom'),
                     DatePicker::make('end_date')
                         ->label('Tanggal Akhir')
-                        ->displayFormat('d/m/Y')
-                        ->native(false)
                         ->default(fn () => $this->getFilterEndDate())
                         ->minDate(fn (Get $get) => $get('start_date'))
                         ->maxDate(now())
@@ -313,8 +305,6 @@ class IncomeStatementReport extends Page
                         }),
                     DatePicker::make('start_date')
                         ->label('Tanggal Mulai')
-                        ->displayFormat('d/m/Y')
-                        ->native(false)
                         ->maxDate(fn (Get $get) => $get('end_date') ?: now())
                         ->maxDate(now())
                         ->visible(fn (Get $get) => $get('period') === 'custom')
@@ -322,8 +312,6 @@ class IncomeStatementReport extends Page
                         ->required(fn (Get $get) => $get('period') === 'custom'),
                     DatePicker::make('end_date')
                         ->label('Tanggal Akhir')
-                        ->displayFormat('d/m/Y')
-                        ->native(false)
                         ->minDate(fn (Get $get) => $get('start_date'))
                         ->maxDate(now())
                         ->visible(fn (Get $get) => $get('period') === 'custom')

@@ -37,8 +37,6 @@ class ListTrialBalanceReports extends ListRecords
                             ->label('Tanggal Laporan')
                             ->default(now())
                             ->maxDate(now())
-                            ->native(false)
-                            ->displayFormat('d/m/Y')
                             ->required()
                             ->live(),
                     ])
@@ -147,8 +145,6 @@ class ListTrialBalanceReports extends ListRecords
                         ->label('Tanggal Laporan')
                         ->default(Carbon::now())
                         ->maxDate(Carbon::now())
-                        ->native(false)
-                        ->displayFormat('d/m/Y')
                         ->visible(fn (Get $get) => $get('period') === 'custom')
                         ->reactive()
                         ->required(fn (Get $get) => $get('period') === 'custom'),

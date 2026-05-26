@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Helpers\NumberGenerator;
 use App\Services\NotificationService;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -80,10 +81,12 @@ class Member extends Model
             );
         }
 
+        $effectiveJoinDate = $this->join_date ?? now();
+
         $this->update([
             'member_number' => $this->member_number,
             'membership_status' => 'active',
-            'join_date' => now(),
+            'join_date' => $effectiveJoinDate,
         ]);
 
         // Create saving accounts after approval
@@ -140,56 +143,113 @@ class Member extends Model
     /**
      * Buat kewajiban Simpanan Pokok (invoice) setelah approval
      */
-    public function createSimpananPokokObligation()
+    public function createSimpananPokokObligation(): void
     {
-        // Cari Simpanan Pokok di cooperative yang sama
-        $pokokSavingType = SavingType::where('cooperative_id', $this->cooperative_id)
+        $pokokSavingType = SavingType::query()
+            ->where('cooperative_id', $this->cooperative_id)
             ->where('name', 'LIKE', '%pokok%')
             ->where('is_active', true)
             ->first();
 
         if ($pokokSavingType) {
-            // Cek apakah sudah ada obligation untuk Simpanan Pokok
-            $existingObligation = SavingObligation::where('member_id', $this->id)
-                ->where('saving_type_id', $pokokSavingType->id)
-                ->first();
+            $this->ensureSimpananPokokObligation($pokokSavingType);
 
-            if (! $existingObligation) {
-                SavingObligation::create([
-                    'cooperative_id' => $this->cooperative_id,
-                    'member_id' => $this->id,
-                    'saving_type_id' => $pokokSavingType->id,
-                    'period_year' => now()->year,
-                    'period_month' => now()->month,
-                    'status' => 'pending', // Belum dibayar
-                    'is_release' => true, // Tampilkan ke member
-                ]);
-
-                Log::info("Simpanan Pokok obligation created for member {$this->id}");
-            }
-        } else {
-            Log::warning("Simpanan Pokok saving type not found for cooperative {$this->cooperative_id}");
+            return;
         }
+
+        Log::warning("Simpanan Pokok saving type not found for cooperative {$this->cooperative_id}");
     }
 
     /**
-     * Buat rekening simpanan untuk jenis tertentu
+     * Pastikan tagihan Simpanan Pokok ada (idempotent), periode mengikuti tanggal bergabung.
      */
-    public function createSavingAccount(SavingType $savingType)
+    public function ensureSimpananPokokObligation(SavingType $pokokSavingType): void
     {
-        // Generate nomor rekening
-        $accountNumber = $this->generateAccountNumber($savingType);
+        if (! $this->isPokokSavingType($pokokSavingType)) {
+            return;
+        }
 
-        // Buat rekening simpanan
-        SavingAccount::create([
+        $existingObligation = SavingObligation::query()
+            ->where('member_id', $this->id)
+            ->where('saving_type_id', $pokokSavingType->id)
+            ->first();
+
+        if ($existingObligation) {
+            return;
+        }
+
+        $period = $this->obligationPeriodFromJoinDate();
+
+        SavingObligation::create([
+            'cooperative_id' => $this->cooperative_id,
+            'member_id' => $this->id,
+            'saving_type_id' => $pokokSavingType->id,
+            'period_year' => $period['period_year'],
+            'period_month' => $period['period_month'],
+            'status' => 'pending',
+            'is_release' => true,
+        ]);
+
+        Log::info("Simpanan Pokok obligation created for member {$this->id}");
+    }
+
+    protected function isPokokSavingType(SavingType $savingType): bool
+    {
+        return stripos($savingType->name, 'pokok') !== false;
+    }
+
+    /**
+     * Periode tagihan simpanan pokok mengikuti tanggal bergabung anggota.
+     *
+     * @return array{period_year: int, period_month: int}
+     */
+    protected function obligationPeriodFromJoinDate(): array
+    {
+        $date = Carbon::parse($this->join_date ?? now());
+
+        return [
+            'period_year' => (int) $date->year,
+            'period_month' => (int) $date->month,
+        ];
+    }
+
+    /**
+     * Buat rekening simpanan untuk jenis tertentu (idempotent: satu anggota satu jenis).
+     */
+    public function createSavingAccount(SavingType $savingType): SavingAccount
+    {
+        $existing = SavingAccount::withTrashed()
+            ->where('member_id', $this->id)
+            ->where('saving_type_id', $savingType->id)
+            ->first();
+
+        if ($existing) {
+            if ($existing->trashed()) {
+                $existing->restore();
+            }
+
+            if ($this->isPokokSavingType($savingType)) {
+                $this->ensureSimpananPokokObligation($savingType);
+            }
+
+            return $existing;
+        }
+
+        $account = SavingAccount::create([
             'cooperative_id' => $this->cooperative_id,
             'member_id' => $this->id,
             'saving_type_id' => $savingType->id,
-            'account_number' => $accountNumber,
-            'balance' => 0, // Belum bayar
+            'account_number' => NumberGenerator::generateSavingAccountNumber($savingType),
+            'balance' => 0,
             'total_deposits' => 0,
             'total_withdrawals' => 0,
         ]);
+
+        if ($this->isPokokSavingType($savingType)) {
+            $this->ensureSimpananPokokObligation($savingType);
+        }
+
+        return $account;
     }
 
     /**
@@ -206,44 +266,6 @@ class Member extends Model
         if ($pokokSavingType) {
             $this->createSavingAccount($pokokSavingType);
         }
-    }
-
-    /**
-     * Generate nomor rekening simpanan
-     * Menggunakan logic yang sama dengan SavingAccountForm
-     */
-    private function generateAccountNumber(SavingType $savingType)
-    {
-        // Tahun saat ini (4 digit)
-        $currentYear = date('Y');
-
-        // Kode jenis simpanan berdasarkan nama
-        $typeCode = match (strtolower($savingType->name)) {
-            'simpanan pokok' => '001',
-            'simpanan wajib' => '002',
-            'simpanan sukarela' => '003',
-            'simpanan berjangka' => '004',
-            'simpanan hari tua' => '005',
-            default => '999', // Default untuk jenis lain
-        };
-
-        // Cari nomor urut terakhir untuk jenis simpanan ini di tahun ini
-        $lastAccount = SavingAccount::where('account_number', 'like', $currentYear.$typeCode.'%')
-            ->orderBy('account_number', 'desc')
-            ->first();
-
-        if ($lastAccount) {
-            // Ambil 3 digit terakhir dan tambah 1
-            $lastNumber = (int) substr($lastAccount->account_number, -3);
-            $nextNumber = $lastNumber + 1;
-        } else {
-            $nextNumber = 1;
-        }
-
-        // Format dengan padding 3 digit
-        $sequenceNumber = str_pad($nextNumber, 3, '0', STR_PAD_LEFT);
-
-        return $currentYear.$typeCode.$sequenceNumber;
     }
 
     /**

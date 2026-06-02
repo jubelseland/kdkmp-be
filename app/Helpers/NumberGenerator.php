@@ -2,14 +2,14 @@
 
 namespace App\Helpers;
 
-use App\Models\Cooperative;
 use App\Models\Inventory;
-use App\Models\Member;
 use App\Models\PosTransaction;
 use App\Models\ProgramAccount;
 use App\Models\ProgramPackage;
 use App\Models\SavingAccount;
 use App\Models\SavingType;
+use App\Support\MemberNumberGenerator;
+use Carbon\CarbonInterface;
 
 class NumberGenerator
 {
@@ -57,76 +57,9 @@ class NumberGenerator
         return $prefix.str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
     }
 
-    public static function generateMemberNumber(int $cooperativeId, ?string $nik = null): string
+    public static function generateMemberNumber(int $cooperativeId, ?CarbonInterface $joinDate = null): string
     {
-        $normalizedNik = preg_replace('/\D+/', '', (string) $nik);
-        if (! blank($normalizedNik)) {
-            return $normalizedNik;
-        }
-
-        // Get village code from cooperative
-        $cooperative = Cooperative::with('village')->find($cooperativeId);
-
-        if (! $cooperative) {
-            throw new \InvalidArgumentException("Cooperative dengan ID {$cooperativeId} tidak ditemukan");
-        }
-
-        if (! $cooperative->village) {
-            $prefix = 'U'.str_pad((string) $cooperative->id, 5, '0', STR_PAD_LEFT);
-
-            $lastMember = Member::where('cooperative_id', $cooperativeId)
-                ->where('member_number', 'LIKE', $prefix.'%')
-                ->whereNotNull('member_number')
-                ->orderBy('member_number', 'desc')
-                ->lockForUpdate()
-                ->first();
-
-            if ($lastMember && preg_match('/^'.preg_quote($prefix, '/').'(\d{4})$/', $lastMember->member_number, $matches)) {
-                $sequence = intval($matches[1]) + 1;
-            } else {
-                $sequence = 1;
-            }
-
-            if ($sequence > 9999) {
-                throw new \OverflowException("Maximum member number reached for cooperative prefix {$prefix}");
-            }
-
-            return $prefix.str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
-        }
-
-        $villageCode = $cooperative->village->code;
-
-        if (empty($villageCode)) {
-            throw new \InvalidArgumentException("Village untuk cooperative {$cooperativeId} tidak memiliki code");
-        }
-
-        // Format: village_code + 4 digit sequence
-        // Get last member for this village
-        $lastMember = Member::whereHas('cooperative', function ($query) use ($villageCode) {
-            $query->whereHas('village', function ($q) use ($villageCode) {
-                $q->where('code', $villageCode);
-            });
-        })
-            ->where('member_number', 'LIKE', $villageCode.'%')
-            ->whereNotNull('member_number')
-            ->orderBy('member_number', 'desc')
-            ->lockForUpdate()
-            ->first();
-
-        if ($lastMember && preg_match('/^'.preg_quote($villageCode, '/').'(\d{4})$/', $lastMember->member_number, $matches)) {
-            $sequence = intval($matches[1]) + 1;
-        } else {
-            $sequence = 1;
-        }
-
-        // Validate maximum sequence (9999 per village)
-        if ($sequence > 9999) {
-            throw new \OverflowException("Maximum member number reached for village dengan code {$villageCode}");
-        }
-
-        $sequencePart = str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
-
-        return $villageCode.$sequencePart; // 36031020010001, 36031020010002, etc.
+        return MemberNumberGenerator::generate($cooperativeId, $joinDate);
     }
 
     public static function generateTrackingNumber(int $cooperativeId): string

@@ -72,16 +72,14 @@ class Member extends Model
      */
     public function approve($approvedBy = null)
     {
-        // Generate member_number jika belum ada (hanya untuk yang approved).
-        // Prioritas NIK, fallback ke pola existing berdasarkan wilayah/coop.
+        $effectiveJoinDate = $this->join_date ?? now();
+
         if (! $this->member_number) {
             $this->member_number = NumberGenerator::generateMemberNumber(
                 $this->cooperative_id,
-                $this->nik,
+                $effectiveJoinDate,
             );
         }
-
-        $effectiveJoinDate = $this->join_date ?? now();
 
         $this->update([
             'member_number' => $this->member_number,

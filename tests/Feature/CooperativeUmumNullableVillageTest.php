@@ -6,6 +6,7 @@ use App\Models\Cooperative;
 use App\Models\Member;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 
 uses(RefreshDatabase::class);
 
@@ -21,7 +22,7 @@ it('menyimpan koperasi umum dengan village_id null', function (): void {
         ->and($cooperative->fresh()->type)->toBe(CooperativeType::Umum);
 });
 
-it('membuat nomor anggota saat koperasi tidak punya desa', function (): void {
+it('membuat nomor anggota format KOP saat koperasi tidak punya desa', function (): void {
     $cooperative = Cooperative::create([
         'village_id' => null,
         'name' => 'Koperasi Umum Nomor Anggota',
@@ -29,22 +30,11 @@ it('membuat nomor anggota saat koperasi tidak punya desa', function (): void {
         'status' => 'active',
     ]);
 
-    $number = NumberGenerator::generateMemberNumber($cooperative->id);
+    $number = NumberGenerator::generateMemberNumber($cooperative->id, Carbon::parse('2026-01-01'));
 
-    expect($number)->toMatch('/^U\d{5}\d{4}$/');
-});
+    $coopPart = str_pad((string) $cooperative->id, 5, '0', STR_PAD_LEFT);
 
-it('memprioritaskan nik untuk nomor anggota jika tersedia', function (): void {
-    $cooperative = Cooperative::create([
-        'village_id' => null,
-        'name' => 'Koperasi Prioritas NIK',
-        'type' => CooperativeType::Umum->value,
-        'status' => 'active',
-    ]);
-
-    $number = NumberGenerator::generateMemberNumber($cooperative->id, '3201-2345-6789-0123');
-
-    expect($number)->toBe('3201234567890123');
+    expect($number)->toBe("KOP.{$coopPart}.26.0001");
 });
 
 it('menaikkan urutan nomor anggota per koperasi tanpa desa', function (): void {
@@ -55,20 +45,22 @@ it('menaikkan urutan nomor anggota per koperasi tanpa desa', function (): void {
         'status' => 'active',
     ]);
 
-    $prefix = 'U'.str_pad((string) $cooperative->id, 5, '0', STR_PAD_LEFT);
+    $coopPart = str_pad((string) $cooperative->id, 5, '0', STR_PAD_LEFT);
 
     Member::withoutEvents(fn () => Member::query()->create([
         'cooperative_id' => $cooperative->id,
-        'member_number' => $prefix.'0001',
+        'member_number' => "KOP.{$coopPart}.26.0001",
         'nik' => null,
         'full_name' => 'Anggota Satu',
         'gender' => 'male',
         'address' => 'Alamat',
         'phone' => '081234567890',
         'membership_status' => 'active',
+        'join_date' => '2026-01-01',
     ]));
 
-    expect(NumberGenerator::generateMemberNumber($cooperative->id))->toBe($prefix.'0002');
+    expect(NumberGenerator::generateMemberNumber($cooperative->id, Carbon::parse('2026-01-01')))
+        ->toBe("KOP.{$coopPart}.26.0002");
 });
 
 it('mengizinkan nik sama di koperasi berbeda', function (): void {

@@ -47,6 +47,7 @@ services:
         # Expose kdkmp on the HTTPS entrypoint
         - "traefik.http.routers.kdkmp-cms.entrypoints=websecure"
         # Note: No path manipulation middleware - Next.js handles the basePath internally
+        - io.portainer.accesscontrol.users=kdkmp
     networks:
       - traefik_proxy_network
 

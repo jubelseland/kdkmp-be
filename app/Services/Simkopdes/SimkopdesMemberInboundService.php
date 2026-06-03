@@ -5,6 +5,7 @@ namespace App\Services\Simkopdes;
 use App\Helpers\NumberGenerator;
 use App\Models\Cooperative;
 use App\Models\Member;
+use App\Support\MemberNumberGenerator;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -55,7 +56,7 @@ final class SimkopdesMemberInboundService
             if (empty($attributes['member_number'])) {
                 $attributes['member_number'] = NumberGenerator::generateMemberNumber(
                     $cooperative->id,
-                    $nik,
+                    MemberNumberGenerator::parseJoinDate($attributes['join_date'] ?? null),
                 );
             }
 

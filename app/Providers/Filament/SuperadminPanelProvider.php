@@ -12,6 +12,7 @@ use App\Filament\Resources\ProgramTypes\ProgramTypeResource;
 use App\Filament\Resources\Provinces\ProvinceResource;
 use App\Filament\Resources\Regencies\RegencyResource;
 use App\Filament\Resources\ShuAllocationTypes\ShuAllocationTypeResource;
+use App\Filament\Resources\Users\UserResource;
 use App\Filament\Resources\Villages\VillageResource;
 use App\Filament\Superadmin\Pages\Dashboard;
 use App\Livewire\UpdatePassword;
@@ -75,6 +76,7 @@ class SuperadminPanelProvider extends PanelProvider
             ])
             ->resources([
                 config('filament-logger.activity_resource'),
+                UserResource::class,
                 CooperativeResource::class,
                 ArticleResource::class,
                 ProgramTypeResource::class,

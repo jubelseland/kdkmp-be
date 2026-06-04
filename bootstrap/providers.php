@@ -1,12 +1,23 @@
 <?php
 
+use App\Providers\AppServiceProvider;
+use App\Providers\Filament\AdminPanelProvider;
+use App\Providers\Filament\KoperasiPanelProvider;
+use App\Providers\Filament\SuperadminPanelProvider;
+use App\Providers\Filament\SuperadminUmumPanelProvider;
+use App\Providers\FortifyServiceProvider;
+use App\Providers\RepositoryServiceProvider;
+use App\Providers\S3LivewireServiceProvider;
+use App\Providers\VoltServiceProvider;
+
 return [
-    App\Providers\AppServiceProvider::class,
-    App\Providers\Filament\AdminPanelProvider::class,
-    App\Providers\Filament\KoperasiPanelProvider::class,
-    App\Providers\Filament\SuperadminPanelProvider::class,
-    App\Providers\Filament\SuperadminUmumPanelProvider::class,
-    App\Providers\FortifyServiceProvider::class,
-    App\Providers\RepositoryServiceProvider::class,
-    App\Providers\VoltServiceProvider::class,
+    AppServiceProvider::class,
+    AdminPanelProvider::class,
+    KoperasiPanelProvider::class,
+    SuperadminPanelProvider::class,
+    SuperadminUmumPanelProvider::class,
+    FortifyServiceProvider::class,
+    RepositoryServiceProvider::class,
+    S3LivewireServiceProvider::class,
+    VoltServiceProvider::class,
 ];

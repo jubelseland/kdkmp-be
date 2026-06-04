@@ -39,6 +39,7 @@ use Illuminate\Validation\Rules\Password;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Jeffgreco13\FilamentBreezy\BreezyCore;
 use Jeffgreco13\FilamentBreezy\Pages\MyProfilePage;
+use ShuvroRoy\FilamentSpatieLaravelHealth\FilamentSpatieLaravelHealthPlugin;
 
 class SuperadminPanelProvider extends PanelProvider
 {
@@ -143,14 +144,27 @@ class SuperadminPanelProvider extends PanelProvider
                         requiresCurrentPassword: true
                     )
                     ->enableBrowserSessions(),
+                FilamentSpatieLaravelHealthPlugin::make()
+                    ->navigationLabel('Kesehatan Aplikasi')
+                    ->navigationGroup('Log & Aktivitas')
+                    ->navigationSort(15)
+                    ->navigationIcon('heroicon-o-heart')
+                    ->authorize(function (): bool {
+                        $user = Auth::user();
+                        if (! $user instanceof User) {
+                            return false;
+                        }
+
+                        return $user->isSuperAdmin() || $user->hasRole('super_admin');
+                    }),
             ])
             ->userMenuItems([
-                'logout' => fn(Action $action) => $action
+                'logout' => fn (Action $action) => $action
                     ->label('Keluar')
                     ->url(route('logout')),
                 Action::make('settings')
                     ->label('Pengaturan')
-                    ->url(fn(): string => MyProfilePage::getUrl())
+                    ->url(fn (): string => MyProfilePage::getUrl())
                     ->icon('heroicon-o-cog-6-tooth'),
             ])
             ->databaseNotifications()

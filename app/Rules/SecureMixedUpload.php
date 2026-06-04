@@ -187,7 +187,7 @@ class SecureMixedUpload implements ValidationRule
             return false;
         }
 
-        $handle = fopen($file->getRealPath(), 'rb');
+        $handle = method_exists($file, 'readStream') ? $file->readStream() : @fopen($file->getRealPath(), 'rb');
         if (! $handle) {
             return false;
         }
@@ -230,7 +230,7 @@ class SecureMixedUpload implements ValidationRule
         $maxScanSize = 1024 * 1024; // 1MB
         $scanSize = min($fileSize, $maxScanSize);
 
-        $handle = fopen($file->getRealPath(), 'rb');
+        $handle = method_exists($file, 'readStream') ? $file->readStream() : @fopen($file->getRealPath(), 'rb');
         if (! $handle) {
             return true; // If we can't read the file, consider it dangerous
         }

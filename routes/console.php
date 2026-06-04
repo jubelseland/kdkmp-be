@@ -50,3 +50,20 @@ Schedule::command('simkopdes:process-outbox --limit=100')
     ->everyFiveMinutes()
     ->description('Dispatch pending SIMKOPDES outbox items')
     ->withoutOverlapping();
+
+Schedule::command('health:schedule-check-heartbeat')
+    ->everyMinute()
+    ->description('Heartbeat ScheduleCheck (Spatie Health)')
+    ->withoutOverlapping();
+
+if (config('queue.default') !== 'sync') {
+    Schedule::command('health:queue-check-heartbeat')
+        ->everyMinute()
+        ->description('Heartbeat QueueCheck (Spatie Health)')
+        ->withoutOverlapping();
+}
+
+Schedule::command('health:check')
+    ->everyFiveMinutes()
+    ->description('Jalankan Spatie health checks')
+    ->withoutOverlapping();

@@ -55,6 +55,19 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
+use Spatie\Health\Checks\Check;
+use Spatie\Health\Checks\Checks\CacheCheck;
+use Spatie\Health\Checks\Checks\DatabaseCheck;
+use Spatie\Health\Checks\Checks\DatabaseConnectionCountCheck;
+use Spatie\Health\Checks\Checks\DatabaseTableSizeCheck;
+use Spatie\Health\Checks\Checks\DebugModeCheck;
+use Spatie\Health\Checks\Checks\EnvironmentCheck;
+use Spatie\Health\Checks\Checks\OptimizedAppCheck;
+use Spatie\Health\Checks\Checks\QueueCheck;
+use Spatie\Health\Checks\Checks\RedisCheck;
+use Spatie\Health\Checks\Checks\ScheduleCheck;
+use Spatie\Health\Checks\Checks\UsedDiskSpaceCheck;
+use Spatie\Health\Facades\Health;
 use Spatie\Permission\PermissionRegistrar;
 
 class AppServiceProvider extends ServiceProvider
@@ -102,6 +115,8 @@ class AppServiceProvider extends ServiceProvider
         JournalEntry::observe(JournalEntryObserver::class);
 
         Gate::policy(Activity::class, ActivityPolicy::class);
+
+        $this->configureHealthChecks();
 
         // Super admin bypass untuk semua permissions
         Gate::before(function ($user, $ability) {
@@ -247,5 +262,86 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('simkopdes-inbound', function (Request $request) {
             return Limit::perMinute(120)->by($request->ip());
         });
+    }
+
+    protected function configureHealthChecks(): void
+    {
+        /** @var list<Check> $checks */
+        $checks = [
+            OptimizedAppCheck::new(),
+            DebugModeCheck::new(),
+            EnvironmentCheck::new()
+                ->expectEnvironment(app()->environment()),
+            DatabaseCheck::new(),
+            ...$this->databaseHealthChecks(),
+            CacheCheck::new(),
+            ScheduleCheck::new()
+                ->label('Scheduler (Cron)')
+                ->heartbeatMaxAgeInMinutes(2),
+        ];
+
+        if ($this->applicationUsesRedis()) {
+            $checks[] = RedisCheck::new()
+                ->connectionName('default')
+                ->label('Redis');
+        }
+
+        if (config('queue.default') !== 'sync') {
+            $checks[] = QueueCheck::new()
+                ->label('Queue Worker')
+                ->failWhenHealthJobTakesLongerThanMinutes(10);
+        }
+
+        if (PHP_OS_FAMILY !== 'Windows') {
+            $checks[] = UsedDiskSpaceCheck::new()
+                ->label('Ruang Disk')
+                ->warnWhenUsedSpaceIsAbovePercentage(70)
+                ->failWhenUsedSpaceIsAbovePercentage(90);
+        }
+
+        Health::checks($checks);
+    }
+
+    protected function applicationUsesRedis(): bool
+    {
+        return config('cache.default') === 'redis'
+            || config('queue.default') === 'redis'
+            || config('session.driver') === 'redis';
+    }
+
+    /**
+     * @return list<Check>
+     */
+    protected function databaseHealthChecks(): array
+    {
+        if (! $this->databaseSupportsHealthMetrics()) {
+            return [];
+        }
+
+        return [
+            DatabaseConnectionCountCheck::new()
+                ->label('Database Connection Count')
+                ->warnWhenMoreConnectionsThan(30)
+                ->failWhenMoreConnectionsThan(50),
+            DatabaseTableSizeCheck::new()
+                ->label('Database Table Size')
+                ->table(config('activitylog.table_name', 'activity_log'), 512)
+                ->table('orders', 512)
+                ->table('order_details', 1024)
+                ->table('pos_transactions', 512)
+                ->table('pos_transaction_details', 1024)
+                ->table('journal_entries', 512)
+                ->table('journal_entry_details', 1024)
+                ->table('health_check_result_history_items', 128)
+                ->table('jobs', 256)
+                ->table('failed_jobs', 128),
+        ];
+    }
+
+    protected function databaseSupportsHealthMetrics(): bool
+    {
+        $driver = config('database.connections.'.config('database.default').'.driver');
+
+        return in_array($driver, ['mysql', 'mariadb', 'pgsql'], true);
     }
 }

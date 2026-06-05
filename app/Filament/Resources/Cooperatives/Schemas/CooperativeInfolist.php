@@ -4,11 +4,13 @@ namespace App\Filament\Resources\Cooperatives\Schemas;
 
 use App\Enums\CooperativeType;
 use App\Support\MediaUrl;
+use Carbon\CarbonInterface;
 use Filament\Infolists\Components\ImageEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Carbon;
 
 class CooperativeInfolist
 {
@@ -39,11 +41,19 @@ class CooperativeInfolist
                         TextEntry::make('simkopdes_partnership_verified_at')
                             ->label('Partnership SIMKOPDES')
                             ->badge()
-                            ->formatStateUsing(fn ($state): string => $state
-                                ? 'Terverifikasi — '.$state->format('d M Y H:i')
-                                : 'Belum terverifikasi')
-                            ->color(fn ($state): string => $state ? 'success' : 'gray')
-                            ->icon(fn ($state): string => $state ? 'heroicon-o-check-badge' : 'heroicon-o-clock')
+                            ->formatStateUsing(function (mixed $state): string {
+                                if (! $state) {
+                                    return 'Belum terverifikasi';
+                                }
+
+                                $verifiedAt = $state instanceof CarbonInterface
+                                    ? $state
+                                    : Carbon::parse((string) $state);
+
+                                return 'Terverifikasi — '.$verifiedAt->format('d M Y H:i');
+                            })
+                            ->color(fn (mixed $state): string => $state ? 'success' : 'gray')
+                            ->icon(fn (mixed $state): string => $state ? 'heroicon-o-check-badge' : 'heroicon-o-clock')
                             ->visible(fn (): bool => (bool) config('simkopdes.enabled')),
                         TextEntry::make('legal_number')
                             ->label('Nomor Badan Hukum')

@@ -3,6 +3,7 @@
 use App\Filament\Resources\CashFlowReports\CashFlowReportResource;
 use App\Filament\Resources\GeneralLedgerReports\GeneralLedgerReportResource;
 use App\Filament\Resources\TrialBalanceReports\TrialBalanceReportResource;
+use App\Filament\Superadmin\Pages\Backups;
 use App\Filament\Superadmin\Resources\AdminVerifications\AdminVerificationResource;
 use BezhanSalleh\FilamentShield\Resources\Roles\RoleResource;
 use Filament\Pages\Dashboard;
@@ -216,6 +217,7 @@ return [
             Dashboard::class,
             // Hanya terdaftar di panel superadmin; hindari Shield memanggil plugin di panel lain.
             HealthCheckResults::class,
+            Backups::class,
         ],
     ],
 
@@ -255,6 +257,9 @@ return [
         'ViewAny:GeneralLedgerReport' => 'Lihat Buku Besar',
         'ViewAny:TrialBalanceReport' => 'Lihat Neraca Saldo',
         'ViewSensitiveData:Activity' => 'Lihat data sensitif log aktivitas',
+        'create-backup' => 'Buat cadangan aplikasi',
+        'download-backup' => 'Unduh cadangan aplikasi',
+        'delete-backup' => 'Hapus cadangan aplikasi',
     ],
 
     /*

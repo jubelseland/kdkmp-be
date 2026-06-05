@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Services\Simkopdes\SimkopdesCrypto;
 use App\Services\Simkopdes\SimkopdesHttpClient;
+use App\Services\Simkopdes\SimkopdesHttpExceptionMapper;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Throwable;
@@ -30,7 +31,7 @@ class SimkopdesSubmitPartnership extends Command
     /**
      * Execute the console command.
      */
-    public function handle(SimkopdesHttpClient $client): int
+    public function handle(SimkopdesHttpClient $client, SimkopdesHttpExceptionMapper $exceptionMapper): int
     {
         try {
             if (! (bool) config('simkopdes.enabled')) {
@@ -70,7 +71,7 @@ class SimkopdesSubmitPartnership extends Command
 
             return self::SUCCESS;
         } catch (Throwable $e) {
-            $this->error($e->getMessage());
+            $this->error($exceptionMapper->userMessage($e, 'Submit partnership gagal'));
 
             return self::FAILURE;
         }

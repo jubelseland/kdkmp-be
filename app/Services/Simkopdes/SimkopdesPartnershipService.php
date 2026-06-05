@@ -4,11 +4,13 @@ namespace App\Services\Simkopdes;
 
 use App\Models\Cooperative;
 use RuntimeException;
+use Throwable;
 
 final class SimkopdesPartnershipService
 {
     public function __construct(
         private readonly SimkopdesHttpClient $httpClient,
+        private readonly SimkopdesHttpExceptionMapper $exceptionMapper,
     ) {}
 
     /**
@@ -41,12 +43,23 @@ final class SimkopdesPartnershipService
 
         $crypto = SimkopdesCrypto::fromConfig();
 
-        $result = $this->httpClient->submitInstitutionPartnershipVerification(
-            $nikop,
-            $partnershipCode,
-            $pdfAbsolutePath,
-            $crypto,
-        );
+        try {
+            $result = $this->httpClient->submitInstitutionPartnershipVerification(
+                $nikop,
+                $partnershipCode,
+                $pdfAbsolutePath,
+                $crypto,
+            );
+        } catch (Throwable $exception) {
+            throw new RuntimeException(
+                $this->exceptionMapper->userMessage(
+                    $exception,
+                    'Verifikasi partnership gagal',
+                ),
+                0,
+                $exception,
+            );
+        }
 
         $cooperative->forceFill([
             'simkopdes_partnership_verified_at' => now(),

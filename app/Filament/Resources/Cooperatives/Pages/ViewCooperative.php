@@ -15,6 +15,7 @@ use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
@@ -88,9 +89,14 @@ class ViewCooperative extends ViewRecord
 
                         $this->record->refresh();
 
+                        $verifiedAt = $this->record->simkopdes_partnership_verified_at;
+                        $verifiedLabel = $verifiedAt
+                            ? Carbon::parse($verifiedAt)->format('d M Y H:i')
+                            : now()->format('d M Y H:i');
+
                         Notification::make()
                             ->title('Partnership terverifikasi')
-                            ->body("HTTP {$result['status']}: {$message}. Tercatat pada {$this->record->simkopdes_partnership_verified_at?->format('d M Y H:i')}.")
+                            ->body("{$message} Tercatat pada {$verifiedLabel}.")
                             ->success()
                             ->send();
                     } catch (Throwable $e) {
@@ -98,6 +104,7 @@ class ViewCooperative extends ViewRecord
                             ->title('Partnership gagal')
                             ->body($e->getMessage())
                             ->danger()
+                            ->persistent()
                             ->send();
 
                         return;

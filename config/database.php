@@ -64,6 +64,8 @@ return [
                 'useSingleTransaction' => true,
                 'dump_binary_path' => env('MYSQL_DUMP_PATH', ''),
                 'skip_ssl' => env('MYSQL_DUMP_SKIP_SSL', false),
+                // MariaDB client (Alpine/Docker) pakai skip-ssl; MySQL 8.4+ pakai ssl-mode=DISABLED
+                'ssl_flag' => env('MYSQL_DUMP_SSL_FLAG', 'skip-ssl'),
             ],
         ],
 
@@ -89,6 +91,7 @@ return [
                 'useSingleTransaction' => true,
                 'dump_binary_path' => env('MYSQL_DUMP_PATH', ''),
                 'skip_ssl' => env('MYSQL_DUMP_SKIP_SSL', false),
+                'ssl_flag' => env('MYSQL_DUMP_SSL_FLAG', 'skip-ssl'),
             ],
         ],
 

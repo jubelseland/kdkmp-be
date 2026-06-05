@@ -63,6 +63,14 @@ class CooperativesTable
                     ->label('NIK')
                     ->searchable()
                     ->placeholder('Belum diisi'),
+                TextColumn::make('simkopdes_partnership_verified_at')
+                    ->label('Partnership')
+                    ->badge()
+                    ->formatStateUsing(fn ($state): string => $state ? 'Terverifikasi' : 'Belum')
+                    ->color(fn ($state): string => $state ? 'success' : 'gray')
+                    ->sortable()
+                    ->toggleable()
+                    ->visible(fn (): bool => (bool) config('simkopdes.enabled')),
                 TextColumn::make('legal_number')
                     ->label('Nomor Badan Hukum')
                     ->searchable()

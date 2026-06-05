@@ -36,6 +36,15 @@ class CooperativeInfolist
                             ->copyMessage('NIK disalin!')
                             ->icon('heroicon-o-identification')
                             ->placeholder('Belum diisi'),
+                        TextEntry::make('simkopdes_partnership_verified_at')
+                            ->label('Partnership SIMKOPDES')
+                            ->badge()
+                            ->formatStateUsing(fn ($state): string => $state
+                                ? 'Terverifikasi — '.$state->format('d M Y H:i')
+                                : 'Belum terverifikasi')
+                            ->color(fn ($state): string => $state ? 'success' : 'gray')
+                            ->icon(fn ($state): string => $state ? 'heroicon-o-check-badge' : 'heroicon-o-clock')
+                            ->visible(fn (): bool => (bool) config('simkopdes.enabled')),
                         TextEntry::make('legal_number')
                             ->label('Nomor Badan Hukum')
                             ->copyable()

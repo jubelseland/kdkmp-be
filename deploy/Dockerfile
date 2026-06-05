@@ -49,7 +49,8 @@ RUN apk add --no-cache \
   php83-xml \
   php83-xmlwriter \
   php83-zip \
-  mariadb-client
+  mariadb-client \
+  mariadb-connector-c
 
 COPY docker/nginx.conf /etc/nginx/nginx.conf
 COPY docker/fpm-pool.conf /etc/php83/php-fpm.d/www.conf

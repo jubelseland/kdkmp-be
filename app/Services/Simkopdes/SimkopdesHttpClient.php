@@ -16,6 +16,19 @@ final class SimkopdesHttpClient
 
     public function request(): PendingRequest
     {
+        return $this->baseRequest()->asJson();
+    }
+
+    /**
+     * Request untuk multipart (partnership). Tanpa asJson() agar field form terkirim.
+     */
+    private function multipartRequest(): PendingRequest
+    {
+        return $this->baseRequest();
+    }
+
+    private function baseRequest(): PendingRequest
+    {
         $baseUrl = (string) config('simkopdes.base_url');
         $timeout = (int) config('simkopdes.http.timeout_seconds');
         $connectTimeout = (int) config('simkopdes.http.connect_timeout_seconds');
@@ -25,7 +38,6 @@ final class SimkopdesHttpClient
             ->timeout($timeout)
             ->connectTimeout($connectTimeout)
             ->acceptJson()
-            ->asJson()
             ->withToken($this->tokenManager->getToken())
             ->retry(
                 $retryDelays,
@@ -114,18 +126,17 @@ final class SimkopdesHttpClient
             throw new RuntimeException('Simkopdes endpoint institution_partnership_verification is not configured.');
         }
 
-        $response = $this->request()
-            ->asMultipart()
-            ->attach('dokumen_kerjasama', file_get_contents($pdfPath), basename($pdfPath))
+        // Jangan pakai request() yang memanggil asJson() — field multipart tidak terkirim ke API.
+        $response = $this->multipartRequest()
+            ->attach(
+                'dokumen_kerjasama',
+                file_get_contents($pdfPath),
+                basename($pdfPath),
+                ['Content-Type' => 'application/pdf'],
+            )
             ->post($endpoint, [
-                [
-                    'name' => 'nikop',
-                    'contents' => $crypto->encryptString($nikop),
-                ],
-                [
-                    'name' => 'partnership_code',
-                    'contents' => $crypto->encryptString($partnershipCode),
-                ],
+                'nikop' => $crypto->encryptString($nikop),
+                'partnership_code' => $crypto->encryptString($partnershipCode),
             ]);
 
         $response->throw();

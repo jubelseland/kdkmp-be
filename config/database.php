@@ -63,6 +63,7 @@ return [
             'dump' => [
                 'useSingleTransaction' => true,
                 'dump_binary_path' => env('MYSQL_DUMP_PATH', ''),
+                'skip_ssl' => env('MYSQL_DUMP_SKIP_SSL', false),
             ],
         ],
 
@@ -87,6 +88,7 @@ return [
             'dump' => [
                 'useSingleTransaction' => true,
                 'dump_binary_path' => env('MYSQL_DUMP_PATH', ''),
+                'skip_ssl' => env('MYSQL_DUMP_SKIP_SSL', false),
             ],
         ],
 

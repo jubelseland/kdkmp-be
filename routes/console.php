@@ -67,3 +67,13 @@ Schedule::command('health:check')
     ->everyFiveMinutes()
     ->description('Jalankan Spatie health checks')
     ->withoutOverlapping();
+
+Schedule::command('backup:run --only-db')
+    ->dailyAt('03:00')
+    ->description('Cadangan database (Spatie Backup → S3/MinIO)')
+    ->withoutOverlapping();
+
+Schedule::command('backup:clean')
+    ->dailyAt('03:30')
+    ->description('Bersihkan cadangan lama (Spatie Backup)')
+    ->withoutOverlapping();

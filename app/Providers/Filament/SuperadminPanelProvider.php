@@ -14,6 +14,7 @@ use App\Filament\Resources\Regencies\RegencyResource;
 use App\Filament\Resources\ShuAllocationTypes\ShuAllocationTypeResource;
 use App\Filament\Resources\Users\UserResource;
 use App\Filament\Resources\Villages\VillageResource;
+use App\Filament\Superadmin\Pages\Backups;
 use App\Filament\Superadmin\Pages\Dashboard;
 use App\Livewire\UpdatePassword;
 use App\Models\User;
@@ -40,6 +41,7 @@ use Illuminate\Validation\Rules\Password;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Jeffgreco13\FilamentBreezy\BreezyCore;
 use Jeffgreco13\FilamentBreezy\Pages\MyProfilePage;
+use ShuvroRoy\FilamentSpatieLaravelBackup\FilamentSpatieLaravelBackupPlugin;
 use ShuvroRoy\FilamentSpatieLaravelHealth\FilamentSpatieLaravelHealthPlugin;
 
 class SuperadminPanelProvider extends PanelProvider
@@ -151,6 +153,21 @@ class SuperadminPanelProvider extends PanelProvider
                     ->navigationGroup('Log & Aktivitas')
                     ->navigationSort(15)
                     ->navigationIcon('heroicon-o-heart')
+                    ->authorize(function (): bool {
+                        $user = Auth::user();
+                        if (! $user instanceof User) {
+                            return false;
+                        }
+
+                        return $user->isSuperAdmin() || $user->hasRole('super_admin');
+                    }),
+                FilamentSpatieLaravelBackupPlugin::make()
+                    ->usingPage(Backups::class)
+                    ->navigationLabel('Cadangan Aplikasi')
+                    ->navigationGroup('Log & Aktivitas')
+                    ->navigationSort(25)
+                    ->navigationIcon('heroicon-o-circle-stack')
+                    ->noTimeout()
                     ->authorize(function (): bool {
                         $user = Auth::user();
                         if (! $user instanceof User) {

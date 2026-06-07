@@ -55,8 +55,7 @@ class SimkopdesSyncInitialActivationMembers extends Command
 
             if ($dryRun) {
                 $count = $this->countEligibleMembers($cooperative);
-                $chunks = $chunkSize ?? (int) config('simkopdes.initial_activation_members.chunk_size', 50);
-                $batchCount = $count > 0 ? (int) ceil($count / max(1, $chunks)) : 0;
+                $batchCount = $outboxService->initialActivationRequestCount($cooperative, $chunkSize);
                 $this->line("[dry-run] {$cooperative->name} (NIKOP: {$cooperative->nik}) — {$count} anggota, {$batchCount} request(s)");
                 $totalMembers += $count;
 
@@ -129,12 +128,6 @@ class SimkopdesSyncInitialActivationMembers extends Command
 
     private function countEligibleMembers(Cooperative $cooperative): int
     {
-        $statuses = (array) config('simkopdes.initial_activation_members.statuses', ['active']);
-
-        return (int) $cooperative->members()
-            ->whereNotNull('nik')
-            ->where('nik', '!=', '')
-            ->when($statuses !== [], fn ($query) => $query->whereIn('membership_status', $statuses))
-            ->count();
+        return app(SimkopdesOutboxService::class)->countEligibleInitialActivationMembers($cooperative);
     }
 }

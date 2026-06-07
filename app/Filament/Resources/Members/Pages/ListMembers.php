@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Members\Pages;
 
 use App\Exports\MemberExport;
 use App\Exports\MemberTemplateExport;
+use App\Filament\Resources\Members\Actions\SyncSimkopdesMembersAction;
 use App\Filament\Resources\Members\MemberResource;
 use App\Filament\Resources\Members\Widgets\StatsMember;
 use App\Imports\MemberImport;
@@ -33,6 +34,7 @@ class ListMembers extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            SyncSimkopdesMembersAction::make(),
             Action::make('import_excel')
                 ->label('Import Excel')
                 ->icon('heroicon-o-document-arrow-down')

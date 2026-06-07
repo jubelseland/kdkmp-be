@@ -65,6 +65,30 @@ final class SimkopdesOutboxService
         return $this->enqueue($endpoint, [], $cooperative, 'GET');
     }
 
+    public function countEligibleInitialActivationMembers(Cooperative $cooperative): int
+    {
+        $statuses = (array) config('simkopdes.initial_activation_members.statuses', ['active']);
+
+        return (int) Member::query()
+            ->where('cooperative_id', $cooperative->id)
+            ->whereNotNull('nik')
+            ->where('nik', '!=', '')
+            ->when($statuses !== [], fn (Builder $query) => $query->whereIn('membership_status', $statuses))
+            ->count();
+    }
+
+    public function initialActivationRequestCount(Cooperative $cooperative, ?int $chunkSize = null): int
+    {
+        $eligibleCount = $this->countEligibleInitialActivationMembers($cooperative);
+        if ($eligibleCount === 0) {
+            return 0;
+        }
+
+        $chunkSize = max(1, $chunkSize ?? (int) config('simkopdes.initial_activation_members.chunk_size', 50));
+
+        return (int) ceil($eligibleCount / $chunkSize);
+    }
+
     /**
      * Enqueue PDF §8 bulk member initial activation (one outbox item per chunk).
      *

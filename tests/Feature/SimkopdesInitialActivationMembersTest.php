@@ -32,6 +32,43 @@ beforeEach(function (): void {
     ]);
 });
 
+it('counts eligible initial activation members for a cooperative', function (): void {
+    $cooperative = Cooperative::create([
+        'village_id' => null,
+        'nik' => '6300000000888',
+        'name' => 'Koperasi Hitung',
+        'type' => CooperativeType::KDKMP->value,
+        'status' => 'active',
+    ]);
+
+    Member::create([
+        'cooperative_id' => $cooperative->id,
+        'member_number' => 'M-1',
+        'nik' => '3201010101890001',
+        'full_name' => 'Anggota Aktif',
+        'gender' => 'male',
+        'address' => 'Alamat',
+        'phone' => '628123',
+        'membership_status' => 'active',
+    ]);
+
+    Member::create([
+        'cooperative_id' => $cooperative->id,
+        'member_number' => 'M-2',
+        'nik' => '3201010101890002',
+        'full_name' => 'Tanpa NIK',
+        'gender' => 'male',
+        'address' => 'Alamat',
+        'phone' => '628124',
+        'membership_status' => 'pending',
+    ]);
+
+    $service = app(SimkopdesOutboxService::class);
+
+    expect($service->countEligibleInitialActivationMembers($cooperative))->toBe(1)
+        ->and($service->initialActivationRequestCount($cooperative))->toBe(1);
+});
+
 it('enqueues chunked initial activation outbox items for active members', function (): void {
     $cooperative = Cooperative::create([
         'village_id' => null,

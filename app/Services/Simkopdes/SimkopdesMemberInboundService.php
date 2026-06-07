@@ -40,11 +40,8 @@ final class SimkopdesMemberInboundService
             $attributes = $this->mapAttributes($cooperative, $payload, $nama);
 
             if ($member) {
-                if ($attributes['member_number'] === null) {
-                    unset($attributes['member_number']);
-                }
-
                 $member->update($attributes);
+                $this->ensureLocalMemberNumber($member, $cooperative);
                 $this->ensureSavingAccounts($member);
 
                 return $member->refresh();
@@ -52,13 +49,10 @@ final class SimkopdesMemberInboundService
 
             $attributes['cooperative_id'] = $cooperative->id;
             $attributes['nik'] = $nik;
-
-            if (empty($attributes['member_number'])) {
-                $attributes['member_number'] = NumberGenerator::generateMemberNumber(
-                    $cooperative->id,
-                    MemberNumberGenerator::parseJoinDate($attributes['join_date'] ?? null),
-                );
-            }
+            $attributes['member_number'] = NumberGenerator::generateMemberNumber(
+                $cooperative->id,
+                MemberNumberGenerator::parseJoinDate($attributes['join_date'] ?? null),
+            );
 
             $member = Member::query()->create($attributes);
 
@@ -75,7 +69,6 @@ final class SimkopdesMemberInboundService
     private function mapAttributes(Cooperative $cooperative, array $payload, string $nama): array
     {
         $phone = $this->stringOrNull($payload['phone'] ?? null);
-        $niak = $this->stringOrNull($payload['niak'] ?? null);
 
         $address = trim((string) ($cooperative->address ?? ''));
         if ($address === '') {
@@ -87,10 +80,26 @@ final class SimkopdesMemberInboundService
             'gender' => $this->mapGender((string) ($payload['jenis_kelamin'] ?? '')),
             'phone' => $phone ?? '-',
             'address' => $address,
-            'member_number' => $niak,
             'membership_status' => 'active',
             'join_date' => now()->toDateString(),
         ];
+    }
+
+    /**
+     * Nomor anggota selalu format KDMP; field `niak` dari SIMKOPDES diabaikan.
+     */
+    private function ensureLocalMemberNumber(Member $member, Cooperative $cooperative): void
+    {
+        if (filled($member->member_number)) {
+            return;
+        }
+
+        $member->update([
+            'member_number' => NumberGenerator::generateMemberNumber(
+                $cooperative->id,
+                MemberNumberGenerator::parseJoinDate($member->join_date?->toDateString()),
+            ),
+        ]);
     }
 
     private function mapGender(string $jenisKelamin): string

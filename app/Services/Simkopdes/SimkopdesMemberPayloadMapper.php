@@ -38,7 +38,9 @@ final class SimkopdesMemberPayloadMapper
     }
 
     /**
-     * PDF §6/§8 — single member row (no nikop inside item for §8).
+     * PDF §8 — single member row inside bulk `anggota[]` (no nikop on item).
+     *
+     * `niak` selalu null sesuai dokumentasi SIMKOPDES (bukan nomor anggota lokal).
      *
      * @return array<string, mixed>|null
      */
@@ -56,7 +58,7 @@ final class SimkopdesMemberPayloadMapper
             'jenis_kelamin' => $this->mapGender((string) $member->gender),
             'jabatan' => 'ANGGOTA',
             'posisi' => 'ANGGOTA',
-            'niak' => $this->stringOrNull($member->member_number),
+            'niak' => null,
             'nik' => $nik,
             'phone' => $this->stringOrNull($member->phone),
             'email' => $this->stringOrNull($member->user?->email),

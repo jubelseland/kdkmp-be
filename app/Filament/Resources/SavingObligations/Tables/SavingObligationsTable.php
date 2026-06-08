@@ -5,24 +5,26 @@ namespace App\Filament\Resources\SavingObligations\Tables;
 use App\Filament\Resources\SavingObligations\Actions\ReleaseObligationsBulkAction;
 use App\Filament\Resources\SavingObligations\Actions\UnreleaseObligationsBulkAction;
 use App\Models\Member;
+use App\Models\PaymentMethod;
+use App\Models\SavingTransaction;
+use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
-use Filament\Actions\BulkAction;
-use Filament\Tables\Columns\TextColumn;
+use Filament\Forms\Components\DatePicker;
+use Filament\Notifications\Notification;
+use Filament\Support\Enums\Width;
 use Filament\Tables\Columns\IconColumn;
-use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
-use Filament\Support\Enums\Width;
-use Filament\Tables\Enums\FiltersLayout;
-use Filament\Forms\Components\DatePicker;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
-use Filament\Notifications\Notification;
 
 class SavingObligationsTable
 {
@@ -60,9 +62,10 @@ class SavingObligationsTable
                             9 => 'Sep',
                             10 => 'Okt',
                             11 => 'Nov',
-                            12 => 'Des'
+                            12 => 'Des',
                         ];
-                        return $months[$record->period_month] . ' ' . $record->period_year;
+
+                        return $months[$record->period_month].' '.$record->period_year;
                     })
                     ->sortable(['period_year', 'period_month']),
 
@@ -73,25 +76,25 @@ class SavingObligationsTable
                 TextColumn::make('obligated_amount')
                     ->label('Jumlah Kewajiban')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->sortable(),
 
                 TextColumn::make('paid_amount')
                     ->label('Sudah Dibayar')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->sortable(),
 
                 TextColumn::make('remaining_amount')
                     ->label('Sisa')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->sortable(),
 
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
-                    ->icon(fn(string $state): ?string => match ($state) {
+                    ->icon(fn (string $state): ?string => match ($state) {
                         'pending' => 'heroicon-o-clock',
                         'paid' => 'heroicon-o-check-circle',
                         'overdue' => 'heroicon-o-exclamation-circle',
@@ -102,7 +105,7 @@ class SavingObligationsTable
                         'success' => 'paid',
                         'danger' => 'overdue',
                     ])
-                    ->formatStateUsing(fn(string $state): string => match ($state) {
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
                         'pending' => 'Belum Dibayar',
                         'paid' => 'Lunas',
                         'overdue' => 'Terlambat',
@@ -145,6 +148,7 @@ class SavingObligationsTable
                         for ($i = $currentYear - 2; $i <= $currentYear + 2; $i++) {
                             $years[$i] = $i;
                         }
+
                         return $years;
                     })
                     ->multiple(),
@@ -179,16 +183,16 @@ class SavingObligationsTable
                         return $query
                             ->when(
                                 $data['created_from'],
-                                fn(Builder $query, $date): Builder => $query->whereDate('created_at', '>=', $date),
+                                fn (Builder $query, $date): Builder => $query->whereDate('created_at', '>=', $date),
                             )
                             ->when(
                                 $data['created_until'],
-                                fn(Builder $query, $date): Builder => $query->whereDate('created_at', '<=', $date),
+                                fn (Builder $query, $date): Builder => $query->whereDate('created_at', '<=', $date),
                             );
                     }),
 
                 TrashedFilter::make(),
-            ],  layout: FiltersLayout::Modal)
+            ], layout: FiltersLayout::Modal)
             ->filtersFormWidth(Width::ThreeExtraLarge)
             ->recordActions([
                 EditAction::make(),
@@ -207,32 +211,52 @@ class SavingObligationsTable
                         ->modalDescription('Apakah Anda yakin ingin menandai kewajiban yang dipilih sebagai lunas? Status akan diubah menjadi "lunas" dan tanggal lunas akan diset')
                         ->action(function ($records) {
                             // Validasi: cek apakah ada kewajiban yang sudah lunas
-                            $paidRecords = $records->filter(fn($record) => $record->status === 'paid');
+                            $paidRecords = $records->filter(fn ($record) => $record->status === 'paid');
 
                             if ($paidRecords->count() > 0) {
                                 Notification::make()
                                     ->title('Gagal Update Status')
-                                    ->body('Tidak bisa menandai kewajiban sebagai lunas karena ada ' . $paidRecords->count() . ' kewajiban yang sudah lunas. Silakan pilih hanya kewajiban yang belum lunas!')
+                                    ->body('Tidak bisa menandai kewajiban sebagai lunas karena ada '.$paidRecords->count().' kewajiban yang sudah lunas. Silakan pilih hanya kewajiban yang belum lunas!')
                                     ->danger()
                                     ->send();
+
                                 return;
                             }
 
                             // Validasi: hanya kewajiban yang sudah di-release yang bisa di-set lunas
-                            $unreleasedRecords = $records->filter(fn($record) => !$record->is_release);
+                            $unreleasedRecords = $records->filter(fn ($record) => ! $record->is_release);
 
                             if ($unreleasedRecords->count() > 0) {
                                 Notification::make()
                                     ->title('Gagal Update Status')
-                                    ->body('Tidak bisa menandai kewajiban sebagai lunas karena ada ' . $unreleasedRecords->count() . ' kewajiban yang belum dirilis. Silakan rilis terlebih dahulu!')
+                                    ->body('Tidak bisa menandai kewajiban sebagai lunas karena ada '.$unreleasedRecords->count().' kewajiban yang belum dirilis. Silakan rilis terlebih dahulu!')
                                     ->danger()
                                     ->send();
+
+                                return;
+                            }
+
+                            $cooperativeIds = $records->pluck('cooperative_id')->unique()->filter();
+                            $missingPaymentMethod = $cooperativeIds->first(
+                                fn (int $cooperativeId): bool => ! PaymentMethod::query()
+                                    ->where('cooperative_id', $cooperativeId)
+                                    ->where('is_active', true)
+                                    ->exists(),
+                            );
+
+                            if ($missingPaymentMethod !== null) {
+                                Notification::make()
+                                    ->title('Gagal Update Status')
+                                    ->body('Belum ada metode pembayaran aktif. Atur metode pembayaran terlebih dahulu.')
+                                    ->danger()
+                                    ->send();
+
                                 return;
                             }
 
                             $records->each(function ($record) {
                                 // Load savingType relationship if not loaded
-                                if (!$record->relationLoaded('savingType')) {
+                                if (! $record->relationLoaded('savingType')) {
                                     $record->load('savingType');
                                 }
 
@@ -249,31 +273,21 @@ class SavingObligationsTable
                                     ->first();
 
                                 if ($savingAccount) {
-                                    // Cari payment method default untuk cooperative ini
-                                    $paymentMethod = \App\Models\PaymentMethod::where('cooperative_id', $record->cooperative_id)
+                                    $paymentMethod = PaymentMethod::query()
+                                        ->where('cooperative_id', $record->cooperative_id)
                                         ->where('is_active', true)
                                         ->orderBy('created_at')
                                         ->first();
 
-                                    // Jika tidak ada payment method, skip transaksi
-                                    if (!$paymentMethod) {
-                                        Notification::make()
-                                            ->title('Gagal Create Transaksi')
-                                            ->body('Tidak ada metode pembayaran yang aktif untuk koperasi ini. Silakan tambahkan metode pembayaran terlebih dahulu!')
-                                            ->danger()
-                                            ->send();
-                                        return; // Stop processing untuk record ini
-                                    }
-
                                     // Generate reference number
-                                    $referenceNumber = 'TRX' . date('dmY') . strtoupper(substr(md5(uniqid()), 0, 4));
+                                    $referenceNumber = 'TRX'.date('dmY').strtoupper(substr(md5(uniqid()), 0, 4));
 
                                     // Determine transaction type based on saving type
                                     $savingTypeName = $record->savingType->name ?? '';
                                     $transactionType = self::getTransactionTypeFromSavingType($savingTypeName);
 
                                     // Create transaction
-                                    \App\Models\SavingTransaction::create([
+                                    SavingTransaction::create([
                                         'reference_number' => $referenceNumber,
                                         'transaction_type' => $transactionType, // Ditentukan dari saving type (pokok/wajib/sukarela)
                                         'transaction_date' => now(),
@@ -286,7 +300,7 @@ class SavingObligationsTable
                                         'balance_before' => $savingAccount->balance,
                                         'balance_after' => $savingAccount->balance + $record->obligated_amount,
                                         'processed_by' => Auth::id(),
-                                        'description' => 'Pembayaran kewajiban simpanan ' . $record->savingType->name . ' periode ' . $record->period_month . '/' . $record->period_year,
+                                        'description' => 'Pembayaran kewajiban simpanan '.$record->savingType->name.' periode '.$record->period_month.'/'.$record->period_year,
                                     ]);
 
                                     // Update saving account balance
@@ -304,7 +318,7 @@ class SavingObligationsTable
 
                             Notification::make()
                                 ->title('Status Diperbarui')
-                                ->body($records->count() . ' kewajiban berhasil ditandai sebagai lunas')
+                                ->body($records->count().' kewajiban berhasil ditandai sebagai lunas')
                                 ->success()
                                 ->send();
                         })
@@ -320,9 +334,6 @@ class SavingObligationsTable
 
     /**
      * Get transaction type from saving type name
-     * 
-     * @param string $savingTypeName
-     * @return string
      */
     private static function getTransactionTypeFromSavingType(string $savingTypeName): string
     {

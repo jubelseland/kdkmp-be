@@ -5,6 +5,7 @@ namespace App\Services\Simkopdes;
 use App\Jobs\ProcessSimkopdesOutbox;
 use App\Models\Cooperative;
 use App\Models\Member;
+use App\Models\SavingTransaction;
 use App\Models\SimkopdesOutbox;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -14,6 +15,7 @@ final class SimkopdesOutboxService
 {
     public function __construct(
         private readonly SimkopdesMemberPayloadMapper $memberPayloadMapper,
+        private readonly SimkopdesSavingPayloadMapper $savingPayloadMapper,
     ) {}
 
     /**
@@ -138,6 +140,25 @@ final class SimkopdesOutboxService
         }
 
         return $outboxes;
+    }
+
+    public function enqueueCooperativeSaving(SavingTransaction $transaction): ?SimkopdesOutbox
+    {
+        if (! (bool) config('simkopdes.enabled')) {
+            return null;
+        }
+
+        $endpoint = (string) config('simkopdes.endpoints.sync_cooperative_saving');
+        if ($endpoint === '') {
+            return null;
+        }
+
+        $payload = $this->savingPayloadMapper->cooperativeSaving($transaction);
+        if ($payload === null) {
+            return null;
+        }
+
+        return $this->enqueue($endpoint, $payload, $transaction);
     }
 
     public function dispatchPending(int $limit = 100): int

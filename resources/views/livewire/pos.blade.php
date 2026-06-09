@@ -94,6 +94,18 @@
                                             Harga anggota
                                         </span>
                                         @endif
+                                        @if ($item->relationLoaded('units') && $item->units->count() > 0)
+                                        <div class="flex flex-wrap gap-1 pt-1">
+                                            @foreach ($item->units as $unit)
+                                            <button
+                                                type="button"
+                                                wire:click.stop="addToOrder({{ $item->id }}, {{ $unit->id }})"
+                                                class="inline-flex items-center rounded-md bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-700 ring-1 ring-inset ring-gray-300 hover:bg-red-50 hover:text-red-700 dark:bg-gray-600 dark:text-gray-100 dark:ring-gray-500">
+                                                {{ $unit->label }}
+                                            </button>
+                                            @endforeach
+                                        </div>
+                                        @endif
                                     </div>
                                     <span
                                         class="shrink-0 rounded-md px-2 py-1 text-xs font-medium tabular-nums
@@ -281,6 +293,29 @@
                         <p class="text-sm text-gray-400 dark:text-gray-500 mt-1">Pilih produk untuk memulai</p>
                     </div>
                     @else
+                    @php
+                        $hasDiscountInput = trim((string) $discount_percent_input) !== '' || trim((string) $discount_amount_input) !== '';
+                        $shouldOpenDiscount = $applied_discount_amount > 0 || $hasDiscountInput;
+                        $cartLinesForAlpine = collect($order_items)->map(function ($item, $index) {
+                            $disc = (float) ($item['discount_per_item'] ?? 0);
+
+                            return [
+                                'index' => $index,
+                                'price' => (float) ($item['price'] ?? 0),
+                                'qty' => (int) ($item['quantity'] ?? 0),
+                                'discountInput' => $disc > 0 ? number_format($disc, 0, '', '.') : '',
+                            ];
+                        })->values()->all();
+                    @endphp
+                    <div
+                        x-data="posCartPricing(@js([
+                            'discountOpen' => $shouldOpenDiscount,
+                            'lines' => $cartLinesForAlpine,
+                            'discountPercentInput' => $discount_percent_input,
+                            'discountAmountInput' => $discount_amount_input,
+                        ]))"
+                        x-init="bootstrap($wire)"
+                    >
                     <div
                         class="{{ count($order_items) >= 4 ? 'max-h-[400px] overflow-y-auto pr-2' : '' }} space-y-3">
                         @foreach ($order_items as $index => $item)
@@ -303,18 +338,21 @@
                             <div class="mt-2">
                                 <label class="block text-xs text-gray-500 dark:text-gray-400 mb-1">Diskon / unit
                                     (Rp)</label>
-                                <input type="number" min="0" step="1"
-                                    wire:model.lazy="order_items.{{ $index }}.discount_per_item"
+                                <input type="text"
+                                    inputmode="numeric"
+                                    x-bind:value="lines[{{ $index }}].discountInput"
+                                    x-on:input="onLineDiscountInput(lines[{{ $index }}], $event)"
+                                    x-on:blur="syncLineDiscount($wire, {{ $index }})"
+                                    x-on:keydown.enter.prevent="syncLineDiscount($wire, {{ $index }})"
                                     class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white text-sm"
                                     placeholder="0">
                             </div>
                             <div class="flex items-center justify-between mt-3">
                                 <span class="text-sm text-gray-500 dark:text-gray-400">
-                                    Subtotal: Rp
-                                    {{ number_format($this->lineSubtotal($item), 0, ',', '.') }}
+                                    Subtotal: Rp <span x-text="formatDisplay(lineSubtotal(lines[{{ $index }}]))"></span>
                                 </span>
                                 <div class="flex items-center gap-2">
-                                    <button wire:click="decreaseQuantity({{ $item['product_id'] }})"
+                                    <button wire:click="decreaseQuantity({{ $item['product_id'] }}, {{ $index }})"
                                         class="w-8 h-8 rounded-lg bg-gray-200 dark:bg-gray-600 hover:bg-white dark:hover:bg-gray-500 text-gray-700 dark:text-white font-medium transition-colors duration-200">
                                         -
                                     </button>
@@ -322,7 +360,7 @@
                                         wire:model.lazy="order_items.{{ $index }}.quantity"
                                         wire:change="updateQuantity({{ $item['product_id'] }}, {{ $index }})"
                                         class="w-16 text-center rounded border border-gray-300 dark:bg-gray-800 dark:text-white text-sm">
-                                    <button wire:click="increaseQuantity({{ $item['product_id'] }})"
+                                    <button wire:click="increaseQuantity({{ $item['product_id'] }}, {{ $index }})"
                                         class="w-8 h-8 rounded-lg bg-red-500 hover:bg-red-600 text-white font-medium transition-colors duration-200">
                                         +
                                     </button>
@@ -333,13 +371,8 @@
                     </div>
 
                     <!-- Diskon (toggle) & ringkasan total -->
-                    @php
-                        $hasDiscountInput = trim((string) $discount_percent_input) !== '' || trim((string) $discount_amount_input) !== '';
-                        $shouldOpenDiscount = $applied_discount_amount > 0 || $hasDiscountInput;
-                    @endphp
                     <div
                         class="mt-6 pt-6 border-t-2 border-gray-200 dark:border-gray-700 space-y-4"
-                        x-data="{ discountOpen: {{ $shouldOpenDiscount ? 'true' : 'false' }} }"
                     >
                         <div class="rounded-xl border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-900/30">
                             <div class="flex items-center justify-between gap-3">
@@ -352,11 +385,13 @@
                                 >
                                     <span class="flex items-center gap-2 min-w-0">
                                         <span class="text-sm font-semibold text-gray-800 dark:text-gray-200">Diskon</span>
-                                        @if ($applied_discount_amount > 0)
-                                            <span class="shrink-0 rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
-                                                Aktif
-                                            </span>
-                                        @endif
+                                        <span
+                                            x-show="appliedDiscountAmount > 0"
+                                            x-cloak
+                                            class="shrink-0 rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                                        >
+                                            Aktif
+                                        </span>
                                     </span>
                                     <svg class="h-5 w-5 shrink-0 text-gray-400 transition-transform duration-200"
                                         :class="{ 'rotate-180': discountOpen }"
@@ -367,9 +402,10 @@
 
                                 <button
                                     type="button"
-                                    wire:click="clearDiscount"
+                                    x-on:click="clearDiscount($wire)"
                                     class="shrink-0 text-xs font-medium text-red-600 hover:underline dark:text-red-400"
-                                    @if (! $shouldOpenDiscount) x-cloak x-show="discountOpen" @endif
+                                    x-show="discountOpen"
+                                    x-cloak
                                 >
                                     Hapus
                                 </button>
@@ -387,25 +423,23 @@
                                 <div class="grid grid-cols-2 gap-3">
                                     <div>
                                         <label class="block text-xs text-gray-500 dark:text-gray-400 mb-1">Persen (%)</label>
-                                        <input type="text" inputmode="decimal" wire:model.live="discount_percent_input"
+                                        <input type="text" inputmode="decimal"
+                                            x-bind:value="discountPercentInput"
+                                            x-on:input="onPercentInput($event)"
+                                            x-on:blur="syncTransactionDiscount($wire)"
+                                            x-on:keydown.enter.prevent="syncTransactionDiscount($wire)"
                                             placeholder="0"
                                             class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm">
                                     </div>
                                     <div>
                                         <label class="block text-xs text-gray-500 dark:text-gray-400 mb-1">Nominal (Rp)</label>
-                                        <input type="text" wire:model.live="discount_amount_input"
+                                        <input type="text"
+                                            inputmode="numeric"
+                                            x-bind:value="discountAmountInput"
+                                            x-on:input="onRupiahInput('discountAmountInput', $event)"
+                                            x-on:blur="syncTransactionDiscount($wire)"
+                                            x-on:keydown.enter.prevent="syncTransactionDiscount($wire)"
                                             placeholder="0"
-                                            x-data="{
-                                                formatCurrency(value) {
-                                                    return value.toString().replace(/\\B(?=(\\d{3})+(?!\\d))/g, '.')
-                                                }
-                                            }"
-                                            x-on:input="
-                                                let value = $event.target.value.replace(/\\./g, '');
-                                                if (!isNaN(value) && value !== '') {
-                                                    $event.target.value = formatCurrency(value);
-                                                }
-                                            "
                                             class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm">
                                     </div>
                                 </div>
@@ -421,32 +455,36 @@
                         <div class="space-y-2 text-sm">
                             <div class="flex justify-between text-gray-600 dark:text-gray-400">
                                 <span>Subtotal</span>
-                                <span>Rp {{ number_format($total_price, 0, ',', '.') }}</span>
+                                <span>Rp <span x-text="formatDisplay(cartSubtotal)"></span></span>
                             </div>
-                            @if ($applied_discount_amount > 0)
-                            <div class="flex justify-between text-amber-700 dark:text-amber-400">
-                                <span>Diskon
-                                    @if ($applied_discount_percentage !== null)
-                                        ({{ number_format($applied_discount_percentage, 2, ',', '.') }}%)
-                                    @endif
+                            <div
+                                x-show="appliedDiscountAmount > 0"
+                                x-cloak
+                                class="flex justify-between text-amber-700 dark:text-amber-400"
+                            >
+                                <span>
+                                    Diskon
+                                    <span
+                                        x-show="appliedDiscountPercent !== null"
+                                        x-cloak
+                                        x-text="'(' + formatPercent(appliedDiscountPercent) + '%)'"
+                                    ></span>
                                 </span>
-                                <span>− Rp {{ number_format($applied_discount_amount, 0, ',', '.') }}</span>
+                                <span>− Rp <span x-text="formatDisplay(appliedDiscountAmount)"></span></span>
                             </div>
-                            @endif
                             <div class="flex justify-between items-center pt-2 border-t border-gray-200 dark:border-gray-600">
                                 <span class="text-lg font-medium text-gray-600 dark:text-gray-400">Total bayar</span>
                                 <span class="text-2xl font-bold text-gray-800 dark:text-white">
-                                    Rp {{ number_format($grand_total, 0, ',', '.') }}
+                                    Rp <span x-text="formatDisplay(grandTotal)"></span>
                                 </span>
                             </div>
                         </div>
                     </div>
-                    @endif
 
                     <!-- Checkout Button -->
-                    <button type="button" wire:click="$set('showCheckoutModal', true)"
-                        class="w-full mt-4 py-4 bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-200 {{ count($order_items) === 0 ? 'opacity-50 cursor-not-allowed' : '' }}"
-                        {{ count($order_items) === 0 ? 'disabled' : '' }}>
+                    <button type="button"
+                        x-on:click="openCheckout($wire)"
+                        class="w-full mt-4 py-4 bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-200">
                         <div class="flex items-center justify-center gap-2">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -456,6 +494,8 @@
                             Checkout
                         </div>
                     </button>
+                    </div>
+                    @endif
                 </div>
             </div>
         </div>
@@ -463,19 +503,59 @@
 
     <!-- Checkout Modal -->
     @if ($showCheckoutModal)
-    <div wire:ignore.self x-data="{
-            init() {
-                @this.calculateTotal();
-                if (@this.payment_method_id) {
-                    @this.updatedPaymentMethodId(@this.payment_method_id);
-                }
-            }
-        }"
+    <div wire:ignore.self
         class="fixed inset-0 bg-black/60 backdrop-blur-sm flex justify-center items-center z-50 p-4">
         <div
             class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-2xl transform scale-95 animate-modal-appear">
             <div class="p-6">
-                <form wire:submit="checkout">
+                <form
+                    @if ($is_cash)
+                    x-data="{
+                        grandTotal: {{ (float) $grand_total }},
+                        cashInput: @js($cash_received),
+                        formatCurrency(digits) {
+                            if (! digits) return '';
+                            return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+                        },
+                        formatDisplayAmount(amount) {
+                            const abs = Math.abs(Math.round(amount));
+                            const formatted = this.formatCurrency(String(abs));
+                            return amount < 0 ? '-' + formatted : formatted;
+                        },
+                        get cashNumeric() {
+                            const clean = String(this.cashInput).replace(/\./g, '').replace(/\D/g, '');
+                            if (clean === '') return 0;
+                            const parsed = parseInt(clean, 10);
+                            return Number.isNaN(parsed) ? 0 : parsed;
+                        },
+                        get changeAmount() {
+                            return this.cashNumeric - this.grandTotal;
+                        },
+                        get canPay() {
+                            if (this.grandTotal <= 0) return true;
+                            return String(this.cashInput).trim() !== '' && this.changeAmount >= 0;
+                        },
+                        onCashInput(event) {
+                            const raw = event.target.value.replace(/\./g, '').replace(/\D/g, '');
+                            this.cashInput = raw === '' ? '' : this.formatCurrency(raw);
+                            event.target.value = this.cashInput;
+                        },
+                        async syncToLivewire() {
+                            await $wire.syncCashReceived(this.cashInput);
+                        },
+                        setQuickAmount(amount) {
+                            this.cashInput = this.formatCurrency(String(amount));
+                        },
+                        async handleSubmit() {
+                            await this.syncToLivewire();
+                            await $wire.checkout();
+                        },
+                    }"
+                    x-on:submit.prevent="handleSubmit()"
+                    @else
+                    wire:submit="checkout"
+                    @endif
+                >
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div class="col-span-1">
                             <!-- Total Belanja Display -->
@@ -562,7 +642,11 @@
                                 <div class="bg-gradient-to-r from-yellow-500 to-yellow-600 rounded-xl p-4 mb-6 text-white">
                                     <div class="text-sm opacity-90">Kembalian</div>
                                     <div class="text-3xl font-bold transition-all duration-300">
-                                        Rp {{ number_format($change, 0, ',', '.') }}
+                                        @if ($is_cash)
+                                            <span x-text="'Rp ' + formatDisplayAmount(changeAmount)"></span>
+                                        @else
+                                            Rp {{ number_format($change, 0, ',', '.') }}
+                                        @endif
                                     </div>
                                 </div>
                             </div>
@@ -578,22 +662,13 @@
                                         class="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-500 dark:text-gray-400 font-medium">
                                         Rp
                                     </span>
-                                    <input type="text" wire:model.live="cash_received"
-                                        x-data="{
-                                                    // Fungsi untuk mengubah format angka menjadi format mata uang
-                                                    formatCurrency(value) {
-                                                        // Menggunakan regex untuk menggantikan setiap 3 digit dengan titik
-                                                        return value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')
-                                                    }
-                                                }"
-                                        x-on:input="
-                                        let value = $event.target.value.replace(/\./g, '');
-                                        if (!isNaN(value)) {
-                                            $event.target.value = formatCurrency(value);
-                                        }
-                                    "
+                                    <input type="text"
+                                        x-bind:value="cashInput"
+                                        x-on:input="onCashInput($event)"
+                                        x-on:blur="syncToLivewire()"
+                                        x-on:keydown.enter.prevent="syncToLivewire()"
                                         class="w-full pl-12 pr-4 py-3 rounded-xl border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all duration-200 text-lg font-medium"
-                                        placeholder="0" required autocomplete="off">
+                                        placeholder="0" required autocomplete="off" inputmode="numeric">
                                     @error('cash_received')
                                     <span class="text-red-500 text-sm mt-1">{{ $message }}</span>
                                     @enderror
@@ -603,7 +678,7 @@
                                 <div class="grid grid-cols-3 gap-2 mt-3">
                                     @if ($grand_total > 0)
                                     <button type="button"
-                                        wire:click="$set('cash_received', '{{ number_format($grand_total, 0, '', '.') }}')"
+                                        x-on:click="setQuickAmount({{ (int) $grand_total }})"
                                         class="py-2 px-3 bg-emerald-100 dark:bg-emerald-900/40 rounded-lg text-sm font-semibold text-emerald-800 dark:text-emerald-200 transition-colors duration-200 col-span-3">
                                         Uang pas (Rp {{ number_format($grand_total, 0, ',', '.') }})
                                     </button>
@@ -613,7 +688,7 @@
                                     @endphp
                                     @foreach ($quickAmounts as $amount)
                                     <button type="button"
-                                        wire:click="$set('cash_received', '{{ number_format($amount, 0, '', '.') }}')"
+                                        x-on:click="setQuickAmount({{ $amount }})"
                                         class="py-2 px-3 bg-gray-100 dark:bg-gray-700 rounded-lg text-sm font-medium text-gray-700 dark:text-white transition-colors duration-200">
                                         {{ number_format($amount, 0, ',', '.') }}
                                     </button>
@@ -648,7 +723,10 @@
                             class="flex-1 py-3 bg-gradient-to-r from-red-500 to-pink-600 hover:from-red-600 hover:to-pink-700 text-white font-medium rounded-xl transition-all duration-200 transform hover:scale-[0.98]">
                             Batal
                         </button>
-                        <button type="submit" @if ($is_cash && $grand_total > 0 && ($change < 0 || trim((string) $cash_received) === '')) disabled @endif
+                        <button type="submit"
+                            @if ($is_cash)
+                            x-bind:disabled="!canPay"
+                            @endif
                             class="flex-1 py-3 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-medium rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 transform hover:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100">
                             <span>Bayar</span>
                         </button>

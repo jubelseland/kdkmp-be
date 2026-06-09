@@ -2,6 +2,11 @@
 
 Dokumen ini merangkum spesifikasi API, status implementasi di codebase KDMP, urutan pengembangan, dan panduan testing integrasi dengan sistem pusat **SIMKOPDES** / Merah Putih (`merahputih.kop.id`).
 
+**Dokumen terkait:**
+
+- [SIMKOPDES_UJI_LOKAL.md](./SIMKOPDES_UJI_LOKAL.md) — uji internal lengkap (awal sampai akhir) di mesin development, sebelum UAT
+- [SIMKOPDES_UAT_PERSIAPAN.md](./SIMKOPDES_UAT_PERSIAPAN.md) — checklist persiapan UAT bersama tim teknis SIMKOPDES (staging / GMeet)
+
 > **Catatan:** Semua endpoint memakai prefix `technology-provider-member`, bukan `/technology-provider/`.
 
 ---
@@ -318,6 +323,9 @@ Tipe: Simpanan Pokok, Simpanan Wajib, Simpanan Sukarela.
 ---
 
 ## Panduan testing
+
+Untuk **uji internal lengkap** (Langkah 0–11, semua modul), lihat [SIMKOPDES_UJI_LOKAL.md](./SIMKOPDES_UJI_LOKAL.md).  
+Untuk **persiapan UAT formal** bersama tim SIMKOPDES (9 poin plan, data sheet, urutan GMeet), lihat [SIMKOPDES_UAT_PERSIAPAN.md](./SIMKOPDES_UAT_PERSIAPAN.md).
 
 ### 1. Tes koneksi (CLI)
 

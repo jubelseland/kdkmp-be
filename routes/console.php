@@ -57,6 +57,12 @@ Schedule::command('simkopdes:sync-product-transactions')
     ->description('Enqueue laporan transaksi produk harian SIMKOPDES untuk hari sebelumnya')
     ->withoutOverlapping();
 
+// Awal tiap kuartal (1 Jan/Apr/Jul/Okt 04:00): kirim laporan keuangan SIMKOPDES untuk kuartal sebelumnya
+Schedule::command('simkopdes:sync-financial-report')
+    ->cron('0 4 1 1,4,7,10 *')
+    ->description('Enqueue laporan keuangan kuartalan SIMKOPDES untuk kuartal sebelumnya')
+    ->withoutOverlapping();
+
 Schedule::command('health:schedule-check-heartbeat')
     ->everyMinute()
     ->description('Heartbeat ScheduleCheck (Spatie Health)')

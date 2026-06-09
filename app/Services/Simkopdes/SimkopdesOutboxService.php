@@ -18,6 +18,7 @@ final class SimkopdesOutboxService
         private readonly SimkopdesMemberPayloadMapper $memberPayloadMapper,
         private readonly SimkopdesSavingPayloadMapper $savingPayloadMapper,
         private readonly SimkopdesProductTransactionPayloadMapper $productTransactionPayloadMapper,
+        private readonly SimkopdesFinancialReportPayloadMapper $financialReportPayloadMapper,
     ) {}
 
     /**
@@ -178,6 +179,28 @@ final class SimkopdesOutboxService
         }
 
         $payload = $this->productTransactionPayloadMapper->productTransaction($cooperative, $start, $end);
+        if ($payload === null) {
+            return null;
+        }
+
+        return $this->enqueue($endpoint, $payload, $cooperative);
+    }
+
+    /**
+     * Enqueue PDF §7 financial report (standar KDKMP) for a cooperative + period.
+     */
+    public function enqueueFinancialReport(Cooperative $cooperative, Carbon $start, Carbon $end): ?SimkopdesOutbox
+    {
+        if (! (bool) config('simkopdes.enabled')) {
+            return null;
+        }
+
+        $endpoint = (string) config('simkopdes.endpoints.sync_financial_report');
+        if ($endpoint === '') {
+            return null;
+        }
+
+        $payload = $this->financialReportPayloadMapper->financialReport($cooperative, $start, $end);
         if ($payload === null) {
             return null;
         }

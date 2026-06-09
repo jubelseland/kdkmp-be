@@ -91,11 +91,16 @@ class PosTransactionObserver
                         if (! $product) {
                             continue;
                         }
-                        $product->increment('stock_quantity', $item->quantity);
+                        $factor = max(1, (int) ($item->conversion_factor ?? 1));
+                        $baseQty = (int) $item->quantity * $factor;
+                        if ($baseQty <= 0) {
+                            continue;
+                        }
+                        $product->increment('stock_quantity', $baseQty);
                         $fifo->restoreAfterSale(
                             $product,
-                            (int) $item->quantity,
-                            (float) ($item->cost_price ?? $product->purchase_price ?? 0)
+                            $baseQty,
+                            $this->detailCostToBaseUnit($item, (float) ($item->cost_price ?? $product->purchase_price ?? 0))
                         );
                     }
                 });
@@ -123,11 +128,16 @@ class PosTransactionObserver
                 if (! $product) {
                     continue;
                 }
-                $product->increment('stock_quantity', $item->quantity);
+                $factor = max(1, (int) ($item->conversion_factor ?? 1));
+                $baseQty = (int) $item->quantity * $factor;
+                if ($baseQty <= 0) {
+                    continue;
+                }
+                $product->increment('stock_quantity', $baseQty);
                 $fifo->restoreAfterSale(
                     $product,
-                    (int) $item->quantity,
-                    (float) ($item->cost_price ?? $product->purchase_price ?? 0)
+                    $baseQty,
+                    $this->detailCostToBaseUnit($item, (float) ($item->cost_price ?? $product->purchase_price ?? 0))
                 );
             }
         });
@@ -153,8 +163,13 @@ class PosTransactionObserver
                 if (! $product) {
                     continue;
                 }
-                $fifo->consumeFifoLayers($product, (int) $item->quantity);
-                $product->decrement('stock_quantity', $item->quantity);
+                $factor = max(1, (int) ($item->conversion_factor ?? 1));
+                $baseQty = (int) $item->quantity * $factor;
+                if ($baseQty <= 0) {
+                    continue;
+                }
+                $fifo->consumeFifoLayers($product, $baseQty);
+                $product->decrement('stock_quantity', $baseQty);
             }
         });
     }
@@ -172,14 +187,26 @@ class PosTransactionObserver
                     if (! $product) {
                         continue;
                     }
-                    $product->increment('stock_quantity', $item->quantity);
+                    $factor = max(1, (int) ($item->conversion_factor ?? 1));
+                    $baseQty = (int) $item->quantity * $factor;
+                    if ($baseQty <= 0) {
+                        continue;
+                    }
+                    $product->increment('stock_quantity', $baseQty);
                     $fifo->restoreAfterSale(
                         $product,
-                        (int) $item->quantity,
-                        (float) ($item->cost_price ?? $product->purchase_price ?? 0)
+                        $baseQty,
+                        $this->detailCostToBaseUnit($item, (float) ($item->cost_price ?? $product->purchase_price ?? 0))
                     );
                 }
             });
         }
+    }
+
+    private function detailCostToBaseUnit($detail, float $costPerTransactionUnit): float
+    {
+        $factor = max(1, (int) ($detail->conversion_factor ?? 1));
+
+        return $costPerTransactionUnit / $factor;
     }
 }

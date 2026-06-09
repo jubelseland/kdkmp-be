@@ -100,9 +100,14 @@ class CourierOrderDetailResource extends ApiJsonResource
             'items' => $this->when($this->relationLoaded('orderDetails'), function () {
                 return $this->orderDetails->map(function ($detail) {
                     return [
-                        'product_name' => $detail->product->name,
+                        'product_name' => $detail->product_name ?? $detail->product?->name,
                         'quantity' => $detail->quantity,
-                        'price' => (int) $detail->price,
+                        'product_unit' => [
+                            'id' => $detail->product_unit_id,
+                            'label' => $detail->unit_label,
+                            'conversion_factor' => (int) ($detail->conversion_factor ?? 1),
+                        ],
+                        'price' => (int) $detail->unit_price,
                         'subtotal' => (int) $detail->subtotal,
                     ];
                 });

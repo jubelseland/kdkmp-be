@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Models\OrderDetail;
 use App\Models\PaymentMethod;
 use App\Models\Product;
+use App\Models\ProductUnit;
 use App\Repositories\Contracts\OrderRepositoryInterface;
 use App\Services\DeliveryFeeCalculator;
 use App\Services\ProductFifoStockService;
@@ -44,7 +45,7 @@ class OrderController extends Controller
             // Get cart items using relationship (optimized)
             // Filter by product type if provided (untuk memisahkan checkout sembako dan apotek)
             $cartItems = $member->cartItems()
-                ->with(['product.store']);
+                ->with(['product.store', 'productUnit.tiers']);
 
             // Filter by product type jika ada (opsional)
             if ($request->has('type')) {
@@ -117,13 +118,19 @@ class OrderController extends Controller
                 }
 
                 // Check stock availability
-                if ($product->stock_quantity < $cartItem->quantity) {
+                $conversionFactor = max(1, (int) ($cartItem->productUnit?->conversion_factor ?? 1));
+                $requestedBaseQty = (int) $cartItem->quantity * $conversionFactor;
+
+                if ($product->stock_quantity < $requestedBaseQty) {
                     $errors[] = "Stok '{$product->name}' tidak mencukupi. Stok tersedia: {$product->stock_quantity}";
 
                     continue;
                 }
 
-                $itemSubtotal = $cartItem->quantity * $product->effectiveSellingPriceForMember($member->id);
+                $unitPrice = $cartItem->productUnit
+                    ? $cartItem->productUnit->effectivePrice((int) $cartItem->quantity, (int) $member->id)
+                    : $product->effectiveSellingPriceForMember($member->id);
+                $itemSubtotal = (int) $cartItem->quantity * $unitPrice;
                 $subtotal += $itemSubtotal;
             }
 
@@ -148,7 +155,9 @@ class OrderController extends Controller
                     if ($deliveryAddress && $deliveryAddress->latitude && $deliveryAddress->longitude) {
                         // Hitung total berat dari semua produk di cart
                         $totalWeight = $cartItems->sum(function ($item) {
-                            return ($item->product->weight ?? 0) * $item->quantity;
+                            $factor = max(1, (int) ($item->productUnit?->conversion_factor ?? 1));
+
+                            return ($item->product->weight ?? 0) * ((int) $item->quantity * $factor);
                         });
 
                         // Hitung ongkir menggunakan DeliveryFeeCalculator
@@ -213,24 +222,34 @@ class OrderController extends Controller
             // Create order details and reduce stock (HPP = FIFO)
             foreach ($cartItems as $cartItem) {
                 $product = Product::query()->whereKey($cartItem->product_id)->lockForUpdate()->firstOrFail();
-                $unitPrice = $product->effectiveSellingPriceForMember($member->id);
-                $itemSubtotal = $cartItem->quantity * $unitPrice;
+                $productUnit = $this->resolveOrderProductUnit($product, $cartItem->productUnit);
+                $conversionFactor = max(1, (int) ($productUnit?->conversion_factor ?? 1));
+                $baseQty = (int) $cartItem->quantity * $conversionFactor;
+                $unitPrice = $productUnit
+                    ? $productUnit->effectivePrice((int) $cartItem->quantity, (int) $member->id)
+                    : $product->effectiveSellingPriceForMember($member->id);
+                $itemSubtotal = (int) $cartItem->quantity * $unitPrice;
 
-                $fifoAlloc = $fifo->consumeFifoLayers($product, (int) $cartItem->quantity);
+                $fifoAlloc = $fifo->consumeFifoLayers($product, $baseQty);
+                $baseUnitCost = (float) $fifoAlloc['weighted_unit_cost'];
+                $transactionUnitCost = $baseUnitCost * $conversionFactor;
 
                 OrderDetail::create([
                     'order_id' => $order->id,
                     'product_id' => $product->id,
+                    'product_unit_id' => $productUnit?->id,
+                    'unit_label' => $productUnit?->label ?? $product->unit,
+                    'conversion_factor' => $conversionFactor,
                     'store_id' => $product->store_id,
                     'product_name' => $product->name,
                     'product_sku' => $product->sku,
                     'unit_price' => $unitPrice,
                     'quantity' => $cartItem->quantity,
                     'subtotal' => $itemSubtotal,
-                    'cost_price' => $fifoAlloc['weighted_unit_cost'],
+                    'cost_price' => $transactionUnitCost,
                 ]);
 
-                $product->decrement('stock_quantity', $cartItem->quantity);
+                $product->decrement('stock_quantity', $baseQty);
             }
 
             // Clear only checked out cart items (soft delete)
@@ -246,6 +265,7 @@ class OrderController extends Controller
                 'deliveryAddress.village',
                 'paymentMethod',
                 'orderDetails.product',
+                'orderDetails.productUnit',
                 'orderDetails.store',
             ]);
 
@@ -270,6 +290,11 @@ class OrderController extends Controller
                                 'type' => $detail->product->type ?? null, // grocery, pharmacy, general
                             ],
                             'quantity' => $detail->quantity,
+                            'product_unit' => [
+                                'id' => $detail->product_unit_id,
+                                'label' => $detail->unit_label,
+                                'conversion_factor' => (int) ($detail->conversion_factor ?? 1),
+                            ],
                             'unit_price' => (float) $detail->unit_price,
                             'subtotal' => (float) $detail->subtotal,
                         ];
@@ -449,6 +474,11 @@ class OrderController extends Controller
                                 'images' => $detail->product->images ? array_map(fn ($image) => MediaUrl::fromKey($image), $detail->product->images) : [],
                             ],
                             'quantity' => $detail->quantity,
+                            'product_unit' => [
+                                'id' => $detail->product_unit_id,
+                                'label' => $detail->unit_label,
+                                'conversion_factor' => (int) ($detail->conversion_factor ?? 1),
+                            ],
                             'unit_price' => (float) $detail->unit_price,
                             'subtotal' => (float) $detail->subtotal,
                         ];
@@ -563,9 +593,11 @@ class OrderController extends Controller
                     continue;
                 }
 
-                $product->increment('stock_quantity', $detail->quantity);
-                $unitCost = (float) ($detail->cost_price ?? $product->purchase_price ?? 0);
-                $fifo->restoreAfterSale($product, (int) $detail->quantity, $unitCost);
+                $restoreBaseQty = (int) $detail->quantity * max(1, (int) ($detail->conversion_factor ?? 1));
+                $product->increment('stock_quantity', $restoreBaseQty);
+                $costPerTransactionUnit = (float) ($detail->cost_price ?? $product->purchase_price ?? 0);
+                $factor = max(1, (int) ($detail->conversion_factor ?? 1));
+                $fifo->restoreAfterSale($product, $restoreBaseQty, $costPerTransactionUnit / $factor);
             }
 
             // Update order status using repository
@@ -679,20 +711,24 @@ class OrderController extends Controller
                     // Hitung dari cart items yang dipilih
                     $cartItems = Cart::whereIn('id', $request->cart_item_ids)
                         ->where('member_id', $member->id)
-                        ->with('product')
+                        ->with(['product', 'productUnit'])
                         ->get();
 
                     $totalWeight = $cartItems->sum(function ($item) {
-                        return ($item->product->weight ?? 0) * $item->quantity;
+                        $factor = max(1, (int) ($item->productUnit?->conversion_factor ?? 1));
+
+                        return ($item->product->weight ?? 0) * ((int) $item->quantity * $factor);
                     });
                 } else {
                     // Hitung dari semua cart items member
                     $cartItems = Cart::where('member_id', $member->id)
-                        ->with('product')
+                        ->with(['product', 'productUnit'])
                         ->get();
 
                     $totalWeight = $cartItems->sum(function ($item) {
-                        return ($item->product->weight ?? 0) * $item->quantity;
+                        $factor = max(1, (int) ($item->productUnit?->conversion_factor ?? 1));
+
+                        return ($item->product->weight ?? 0) * ((int) $item->quantity * $factor);
                     });
                 }
             }
@@ -722,5 +758,27 @@ class OrderController extends Controller
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal menghitung ongkir', $e);
         }
+    }
+
+    private function resolveOrderProductUnit(Product $product, ?ProductUnit $cartUnit): ?ProductUnit
+    {
+        if ($cartUnit && (int) $cartUnit->product_id === (int) $product->id) {
+            return ProductUnit::query()
+                ->whereKey($cartUnit->id)
+                ->where('product_id', $product->id)
+                ->where('cooperative_id', $product->cooperative_id)
+                ->where('is_active', true)
+                ->with('tiers')
+                ->first();
+        }
+
+        return ProductUnit::query()
+            ->where('product_id', $product->id)
+            ->where('cooperative_id', $product->cooperative_id)
+            ->where('is_active', true)
+            ->where('is_default', true)
+            ->orderBy('sort_order')
+            ->with('tiers')
+            ->first();
     }
 }

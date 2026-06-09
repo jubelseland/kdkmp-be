@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Order;
 use App\Http\Controllers\Controller;
 use App\Models\Cart;
 use App\Models\Product;
+use App\Models\ProductUnit;
 use App\Support\MediaUrl;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -28,7 +29,7 @@ class CartController extends Controller
 
             // Use relationship for better query optimization
             $cartItems = $member->cartItems()
-                ->with(['product.store', 'product.categories']);
+                ->with(['product.store', 'product.categories', 'productUnit']);
 
             // Filter by product type jika ada
             if ($productType) {
@@ -55,7 +56,7 @@ class CartController extends Controller
 
                 foreach ($items as $item) {
                     $product = $item->product;
-                    $effectivePrice = $product->effectiveSellingPriceForMember($member->id);
+                    $effectivePrice = $this->resolveCartEffectivePrice($item, $member->id);
                     $itemTotal = $item->quantity * $effectivePrice;
                     $storeTotal += $itemTotal;
                     $totalAmount += $itemTotal;
@@ -63,7 +64,10 @@ class CartController extends Controller
 
                     // Check if product is still available
                     $isAvailable = $product->is_active && $product->stock_quantity > 0;
-                    $maxQuantity = $isAvailable ? $product->stock_quantity : $item->quantity;
+                    $conversionFactor = max(1, (int) ($item->productUnit?->conversion_factor ?? 1));
+                    $maxQuantity = $isAvailable
+                        ? (int) floor($product->stock_quantity / $conversionFactor)
+                        : $item->quantity;
 
                     $storeItems[] = [
                         'id' => $item->id,
@@ -82,6 +86,12 @@ class CartController extends Controller
                             'is_active' => $product->is_active,
                         ],
                         'quantity' => $item->quantity,
+                        'product_unit' => $item->productUnit ? [
+                            'id' => $item->productUnit->id,
+                            'label' => $item->productUnit->label,
+                            'unit' => $item->productUnit->unit,
+                            'conversion_factor' => (int) $item->productUnit->conversion_factor,
+                        ] : null,
                         'unit_price' => $effectivePrice,
                         'total_price' => (float) $itemTotal,
                         'is_available' => $isAvailable,
@@ -127,6 +137,7 @@ class CartController extends Controller
             $request->validate([
                 'product_id' => 'required|exists:products,id',
                 'quantity' => 'required|integer|min:1',
+                'product_unit_id' => 'nullable|integer|exists:product_units,id',
             ]);
 
             $product = Product::where('cooperative_id', $member->cooperative_id)
@@ -137,12 +148,22 @@ class CartController extends Controller
                 return $this->notFoundResponse('Produk tidak ditemukan atau tidak aktif');
             }
 
+            $productUnit = $this->resolveRequestedProductUnit(
+                product: $product,
+                productUnitId: $request->integer('product_unit_id')
+            );
+
+            if (! $productUnit) {
+                return $this->errorResponse('Satuan produk tidak valid atau tidak aktif', 422);
+            }
+
             DB::beginTransaction();
 
             // Check if product already in cart (using withTrashed to check soft deleted)
             $existingCart = Cart::withTrashed()
                 ->where('member_id', $member->id)
                 ->where('product_id', $request->product_id)
+                ->where('product_unit_id', $productUnit->id)
                 ->first();
 
             $currentQuantity = 0;
@@ -151,9 +172,10 @@ class CartController extends Controller
             }
 
             $totalQuantity = $currentQuantity + $request->quantity;
+            $requestedBaseQuantity = $totalQuantity * (int) $productUnit->conversion_factor;
 
-            // Check stock availability (considering existing cart quantity)
-            if ($totalQuantity > $product->stock_quantity) {
+            // Validasi stok dalam base unit, bukan dalam satuan cart.
+            if ($requestedBaseQuantity > $product->stock_quantity) {
                 DB::rollBack();
 
                 return $this->errorResponse('Jumlah melebihi stok yang tersedia. Stok tersedia: '.$product->stock_quantity, 422);
@@ -171,15 +193,16 @@ class CartController extends Controller
                 $cartItem = Cart::create([
                     'member_id' => $member->id,
                     'product_id' => $request->product_id,
+                    'product_unit_id' => $productUnit->id,
                     'quantity' => $request->quantity,
                 ]);
             }
 
             DB::commit();
 
-            $cartItem->load(['product.store', 'product.categories']);
+            $cartItem->load(['product.store', 'product.categories', 'productUnit']);
 
-            $effectivePrice = $cartItem->product->effectiveSellingPriceForMember($member->id);
+            $effectivePrice = $this->resolveCartEffectivePrice($cartItem, $member->id);
 
             return $this->createdResponse([
                 'cart_item' => [
@@ -190,6 +213,12 @@ class CartController extends Controller
                         ...$this->memberStorefrontProductPrices($cartItem->product, $effectivePrice),
                     ],
                     'quantity' => $cartItem->quantity,
+                    'product_unit' => [
+                        'id' => $productUnit->id,
+                        'label' => $productUnit->label,
+                        'unit' => $productUnit->unit,
+                        'conversion_factor' => (int) $productUnit->conversion_factor,
+                    ],
                     'unit_price' => $effectivePrice,
                     'total_price' => (float) ($cartItem->quantity * $effectivePrice),
                 ],
@@ -214,7 +243,7 @@ class CartController extends Controller
             ]);
 
             $cartItem = Cart::where('member_id', $member->id)
-                ->with('product')
+                ->with(['product', 'productUnit'])
                 ->find($id);
 
             if (! $cartItem) {
@@ -229,13 +258,16 @@ class CartController extends Controller
             }
 
             // Check stock availability
-            if ($product->stock_quantity < $request->quantity) {
+            $conversionFactor = max(1, (int) ($cartItem->productUnit?->conversion_factor ?? 1));
+            $requestedBaseQuantity = $request->quantity * $conversionFactor;
+
+            if ($product->stock_quantity < $requestedBaseQuantity) {
                 return $this->errorResponse('Stok produk tidak mencukupi. Stok tersedia: '.$product->stock_quantity, 422);
             }
 
             $cartItem->update(['quantity' => $request->quantity]);
 
-            $effectivePrice = $product->effectiveSellingPriceForMember($member->id);
+            $effectivePrice = $this->resolveCartEffectivePrice($cartItem->fresh(['product', 'productUnit']), $member->id);
 
             return $this->successResponse([
                 'cart_item' => [
@@ -246,6 +278,12 @@ class CartController extends Controller
                         ...$this->memberStorefrontProductPrices($product, $effectivePrice),
                     ],
                     'quantity' => $cartItem->quantity,
+                    'product_unit' => $cartItem->productUnit ? [
+                        'id' => $cartItem->productUnit->id,
+                        'label' => $cartItem->productUnit->label,
+                        'unit' => $cartItem->productUnit->unit,
+                        'conversion_factor' => (int) $cartItem->productUnit->conversion_factor,
+                    ] : null,
                     'unit_price' => $effectivePrice,
                     'total_price' => (float) ($cartItem->quantity * $effectivePrice),
                 ],
@@ -275,6 +313,36 @@ class CartController extends Controller
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal menghapus item dari keranjang', $e);
         }
+    }
+
+    private function resolveRequestedProductUnit(Product $product, ?int $productUnitId): ?ProductUnit
+    {
+        if ($productUnitId) {
+            return ProductUnit::query()
+                ->whereKey($productUnitId)
+                ->where('product_id', $product->id)
+                ->where('cooperative_id', $product->cooperative_id)
+                ->where('is_active', true)
+                ->first();
+        }
+
+        return ProductUnit::query()
+            ->where('product_id', $product->id)
+            ->where('cooperative_id', $product->cooperative_id)
+            ->where('is_active', true)
+            ->where('is_default', true)
+            ->orderBy('sort_order')
+            ->first();
+    }
+
+    private function resolveCartEffectivePrice(Cart $cartItem, int $memberId): float
+    {
+        $productUnit = $cartItem->productUnit;
+        if ($productUnit) {
+            return $productUnit->effectivePrice((int) $cartItem->quantity, $memberId);
+        }
+
+        return $cartItem->product->effectiveSellingPriceForMember($memberId);
     }
 
     /**

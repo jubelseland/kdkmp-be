@@ -58,6 +58,8 @@ return [
         'sync_national_product' => '/api/technology-provider-member/sync-national-product',
         'sync_initial_activation_cooperative_member' => '/api/technology-provider-member/sync-initial-activation-cooperative-member',
         'sync_cooperative_saving' => '/api/technology-provider-member/sync-technology-provider-cooperative-saving',
+        'sync_product_transaction' => '/api/technology-provider-member/sync-technology-provider-product-transaction',
+        'sync_financial_report' => '/api/technology-provider-member/sync-technology-provider-financial-report',
     ],
 
     'initial_activation_members' => [

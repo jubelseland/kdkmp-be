@@ -239,6 +239,9 @@ php artisan simkopdes:decrypt-file simkopdes-national-product-page1.txt --limit=
 
 - Cut-off pengiriman: **03:00** untuk periode hari sebelumnya.
 - Produk tidak standar → `kode_produk_terstandarisasi`: `SKU999999999` (Barang Lainnya).
+- Agregasi per produk dari POS `completed`: `nilai_transaksi_produk` = `SUM(subtotal)`, `volume_transaksi_produk` = `SUM(quantity × conversion_factor)` (base unit).
+- `internal_tp_kode_produk` = barcode produk, `internal_tp_nama_produk` = nama produk.
+- Command: `php artisan simkopdes:sync-product-transactions {nikop?} [--date=Y-m-d] [--from= --to=] [--dry-run]` (default: kemarin). Dijadwalkan harian 03:00.
 
 ### 11. Simpanan anggota
 
@@ -247,6 +250,23 @@ php artisan simkopdes:decrypt-file simkopdes-national-product-page1.txt --limit=
 | POST   | `/api/technology-provider-member/sync-technology-provider-cooperative-saving` | `{ "data": encrypted }` |
 
 Tipe: Simpanan Pokok, Simpanan Wajib, Simpanan Sukarela.
+
+### 7. Laporan keuangan (standar KDKMP)
+
+| Method | Endpoint                                                                       | Body                    |
+| ------ | ------------------------------------------------------------------------------ | ----------------------- |
+| POST   | `/api/technology-provider-member/sync-technology-provider-financial-report`    | `{ "data": encrypted }` |
+
+- KDMP memakai standar **KDKMP**; blok `laporan_keuangan_sakep` & `laporan_keuangan_emkm` dikirim **kosong**.
+- Periode: kuartalan (Q1–Q4) atau tahunan.
+- **Posisi keuangan** (`laporan_posisi_keuangan_kdkmp`): saldo **kumulatif** s.d. tanggal akhir periode.
+- **Laba rugi** (`laporan_laba_rugi_kdkmp`): **mutasi** sepanjang periode, jurnal `closing` **dikecualikan**.
+- Hanya jurnal `status = posted` per `cooperative_id` yang dihitung.
+- **Sumber template + pemetaan COA = database** (sejak versi ini). Tabel `simkopdes_financial_accounts` (struktur akun KDKMP) + `simkopdes_financial_account_mappings` (kode COA KDMP per akun). Superadmin mengelola pemetaan lewat UI: **Integrasi SIMKOPDES → Pemetaan Laporan Keuangan** (`SimkopdesFinancialAccountResource`). `config/simkopdes_financial_kdkmp.php` kini menjadi sumber **seed** (`SimkopdesFinancialAccountSeeder`) sekaligus **fallback** bila tabel kosong. Tiap baris bernilai punya `normal` (debit/credit) + daftar kode COA. Roll-up: `amount = normal=='debit' ? (debit-kredit) : (kredit-debit)`, dijumlah lintas akun.
+- **Pemetaan per koperasi**: mapping default bersifat **global** (`cooperative_id = null`, berlaku semua koperasi). Superadmin dapat menambah **override per koperasi**; bila ada override untuk suatu akun, override menggantikan mapping global untuk koperasi tersebut.
+- ⚠️ **Pemetaan COA KDMP → SIMKOPDES adalah asumsi** dan perlu divalidasi tim akuntansi (sektor SIMKOPDES: Sembako/Apotek/Klinik/Logistik/Gudangan ≠ sektor KDMP: Gerai/Pertanian/Perikanan/Perkebunan). Akun tanpa padanan = `amount` 0.
+- **COA kustom koperasi**: koperasi boleh menambah akun sendiri (mis. "Bank BCA"). Agar saldonya ikut terhitung, **buat sebagai sub-akun** (`parent_id`) dari akun global yang sudah dipetakan (mis. induk "1102 Bank"). Mapper otomatis me-roll-up seluruh turunan akun yang dipetakan ke kode SIMKOPDES induknya. Akun kustom **tanpa induk** dan dengan kode di luar `map` tidak akan terhitung.
+- Command: `php artisan simkopdes:sync-financial-report {nikop?} [--quarter=1-4] [--year=] [--annual] [--from= --to=] [--dry-run]` (default: kuartal yang baru selesai). Dijadwalkan tiap awal kuartal (1 Jan/Apr/Jul/Okt 04:00).
 
 ---
 
@@ -265,10 +285,11 @@ Tipe: Simpanan Pokok, Simpanan Wajib, Simpanan Sukarela.
 | Initial activation anggota (§8) | ✅     | `simkopdes:sync-initial-activation-members` + outbox POST                         |
 | Produk nasional GET             | ✅     | Cache `simkopdes_national_products` + command sync                                |
 | Form produk → Produk Nasional   | ✅     | `products.simkopdes_product_code` + auto-fill nama                                |
-| Transaksi produk POST           | ❌     |                                                                                   |
+| Transaksi produk POST (§10)     | ✅     | Command `simkopdes:sync-product-transactions` + `SimkopdesProductTransactionPayloadMapper` + schedule 03:00 |
 | Simpanan POST (§11)             | ✅     | Observer + `SimkopdesSavingPayloadMapper` + outbox saat transaksi dikonfirmasi      |
-| Laporan keuangan POST           | ❌     |                                                                                   |
+| Laporan keuangan POST (§7)      | ✅     | Command `simkopdes:sync-financial-report` + `SimkopdesFinancialReportPayloadMapper` (standar KDKMP) + schedule kuartalan |
 | UI antrian Superadmin           | ✅     | `SimkopdesOutboxResource` — developer/superadmin saja                             |
+| UI pemetaan laporan keuangan    | ✅     | `SimkopdesFinancialAccountResource` + DB (`simkopdes_financial_accounts` & `_mappings`) — superadmin atur mapping/override per koperasi |
 
 ---
 
@@ -285,11 +306,11 @@ Tipe: Simpanan Pokok, Simpanan Wajib, Simpanan Sukarela.
     ↓
 6. Master produk nasional (GET sync-national-product) — **cache lokal + fallback SKU999999999**
     ↓
-7. Transaksi produk harian (POST, agregasi POS)
+[SELESAI] 7. Transaksi produk harian (POST, agregasi POS)
     ↓
-8. Simpanan anggota (POST, dari modul simpanan)
+[SELESAI] 8. Simpanan anggota (POST, dari modul simpanan)
     ↓
-9. Laporan keuangan (POST, paling kompleks — SAK KDMP)
+[SELESAI] 9. Laporan keuangan (POST, paling kompleks — standar KDKMP)
 ```
 
 **Prioritas bisnis:** Fase 4 → 5 → 6 → 7 → 8 → 9.

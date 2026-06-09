@@ -9,6 +9,7 @@ use App\Models\SavingTransaction;
 use App\Models\SimkopdesOutbox;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 final class SimkopdesOutboxService
@@ -16,6 +17,7 @@ final class SimkopdesOutboxService
     public function __construct(
         private readonly SimkopdesMemberPayloadMapper $memberPayloadMapper,
         private readonly SimkopdesSavingPayloadMapper $savingPayloadMapper,
+        private readonly SimkopdesProductTransactionPayloadMapper $productTransactionPayloadMapper,
     ) {}
 
     /**
@@ -159,6 +161,28 @@ final class SimkopdesOutboxService
         }
 
         return $this->enqueue($endpoint, $payload, $transaction);
+    }
+
+    /**
+     * Enqueue PDF §10 daily product transaction report for a cooperative + date range.
+     */
+    public function enqueueProductTransaction(Cooperative $cooperative, Carbon $start, Carbon $end): ?SimkopdesOutbox
+    {
+        if (! (bool) config('simkopdes.enabled')) {
+            return null;
+        }
+
+        $endpoint = (string) config('simkopdes.endpoints.sync_product_transaction');
+        if ($endpoint === '') {
+            return null;
+        }
+
+        $payload = $this->productTransactionPayloadMapper->productTransaction($cooperative, $start, $end);
+        if ($payload === null) {
+            return null;
+        }
+
+        return $this->enqueue($endpoint, $payload, $cooperative);
     }
 
     public function dispatchPending(int $limit = 100): int

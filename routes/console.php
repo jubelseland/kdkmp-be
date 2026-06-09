@@ -51,6 +51,12 @@ Schedule::command('simkopdes:process-outbox --limit=100')
     ->description('Dispatch pending SIMKOPDES outbox items')
     ->withoutOverlapping();
 
+// Cut-off 03:00: kirim laporan transaksi produk SIMKOPDES (§10) untuk periode hari sebelumnya
+Schedule::command('simkopdes:sync-product-transactions')
+    ->dailyAt('03:00')
+    ->description('Enqueue laporan transaksi produk harian SIMKOPDES untuk hari sebelumnya')
+    ->withoutOverlapping();
+
 Schedule::command('health:schedule-check-heartbeat')
     ->everyMinute()
     ->description('Heartbeat ScheduleCheck (Spatie Health)')

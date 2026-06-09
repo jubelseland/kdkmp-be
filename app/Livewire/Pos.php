@@ -13,6 +13,7 @@ use App\Models\Store;
 use App\Services\AutoJournalService;
 use App\Services\DirectPrintService;
 use App\Services\ProductFifoStockService;
+use App\Support\MediaUrl;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -193,6 +194,41 @@ class Pos extends Component
         $this->syncPaymentMethodState();
     }
 
+    public function closeCheckoutModal(): void
+    {
+        $this->showCheckoutModal = false;
+    }
+
+    /**
+     * Sinkron seluruh qty & diskon keranjang dari Alpine dalam satu request, lalu buka modal checkout.
+     *
+     * @param  array<int, array{index: int, qty: int, discountInput?: string}>  $lines
+     */
+    public function prepareAndOpenCheckoutModal(array $lines, string $discountPercentInput, string $discountAmountInput): void
+    {
+        foreach ($lines as $line) {
+            $index = (int) ($line['index'] ?? -1);
+            if (! isset($this->order_items[$index])) {
+                continue;
+            }
+
+            $qty = max(1, (int) ($line['qty'] ?? 1));
+            $this->applyLineQuantityAtIndex($index, $qty, notifyStockCap: true);
+
+            $this->order_items[$index]['discount_per_item'] = round(
+                $this->parseIdRupiahInput((string) ($line['discountInput'] ?? '')),
+                2
+            );
+        }
+
+        $this->discount_percent_input = $discountPercentInput;
+        $this->discount_amount_input = $discountAmountInput;
+        $this->recalculateCartTotals();
+
+        $this->showCheckoutModal = true;
+        $this->syncPaymentMethodState();
+    }
+
     public function syncPaymentMethodState($paymentMethodId = null): void
     {
         $value = $paymentMethodId ?? $this->payment_method_id;
@@ -364,6 +400,12 @@ class Pos extends Component
         }
         $item['discount_per_item'] = round($disc, 2);
 
+        if (! empty($item['image_url'])) {
+            $item['image_display_url'] = MediaUrl::fromKey($item['image_url']);
+        } elseif (empty($item['image_display_url'])) {
+            $item['image_display_url'] = asset('assets/icons/ic-cube.png');
+        }
+
         return $item;
     }
 
@@ -390,6 +432,80 @@ class Pos extends Component
     public function updatedDiscountAmountInput(): void
     {
         // Input diskon transaksi disinkron via syncTransactionDiscount() dari Alpine.
+    }
+
+    /**
+     * Sinkron qty baris keranjang dari Alpine (tanpa re-render penuh).
+     */
+    public function syncLineQuantity(int $index, int $quantity): void
+    {
+        if (! isset($this->order_items[$index])) {
+            return;
+        }
+
+        if ($quantity < 1) {
+            unset($this->order_items[$index]);
+            $this->order_items = array_values($this->order_items);
+            $this->recalculateCartTotals();
+            if ($this->is_cash && $this->cash_received !== '' && $this->cash_received !== null) {
+                $this->calculateChange();
+            }
+
+            return;
+        }
+
+        $this->applyLineQuantityAtIndex($index, $quantity, notifyStockCap: true);
+
+        $this->recalculateCartTotals();
+        if ($this->is_cash && $this->cash_received !== '' && $this->cash_received !== null) {
+            $this->calculateChange();
+        }
+
+        $this->skipRender();
+    }
+
+    protected function applyLineQuantityAtIndex(int $index, int $quantity, bool $notifyStockCap = false): void
+    {
+        if (! isset($this->order_items[$index])) {
+            return;
+        }
+
+        $product = Product::find((int) $this->order_items[$index]['product_id']);
+
+        if (! $product) {
+            if ($notifyStockCap) {
+                Notification::make()
+                    ->title('Produk tidak ditemukan')
+                    ->danger()
+                    ->send();
+            }
+
+            return;
+        }
+
+        $conversionFactor = max(1, (int) ($this->order_items[$index]['conversion_factor'] ?? 1));
+        $maxQtyByUnit = (int) floor($product->stock_quantity / $conversionFactor);
+
+        if ($quantity > $maxQtyByUnit) {
+            $quantity = max(1, $maxQtyByUnit);
+
+            if ($notifyStockCap) {
+                Notification::make()
+                    ->title('Stok barang tidak mencukupi. Maksimal: '.$maxQtyByUnit)
+                    ->danger()
+                    ->send();
+            }
+        }
+
+        $this->order_items[$index]['quantity'] = $quantity;
+
+        if (! empty($this->order_items[$index]['product_unit_id'])) {
+            $productUnit = ProductUnit::query()->with('tiers')->find((int) $this->order_items[$index]['product_unit_id']);
+            if ($productUnit) {
+                $memberId = $this->member_id ? (int) $this->member_id : null;
+                $this->order_items[$index]['price'] = $productUnit->effectivePrice($quantity, $memberId);
+            }
+        }
     }
 
     /**
@@ -654,60 +770,8 @@ class Pos extends Component
 
     public function updateQuantity($product_id, $index)
     {
-        // Ambil nilai quantity dari input
-        $inputQty = $this->order_items[$index]['quantity'];
-
-        // Validasi minimal 1
-        if ($inputQty < 1) {
-            $this->order_items[$index]['quantity'] = 1;
-
-            Notification::make()
-                ->title('Quantity minimal 1')
-                ->warning()
-                ->send();
-
-            return;
-        }
-
-        // Cek apakah produk ada
-        $product = Product::find($product_id);
-
-        if (! $product) {
-            Notification::make()
-                ->title('Produk tidak ditemukan')
-                ->danger()
-                ->send();
-
-            return;
-        }
-
-        // Validasi stok
-        $conversionFactor = max(1, (int) ($this->order_items[$index]['conversion_factor'] ?? 1));
-        $maxQtyByUnit = (int) floor($product->stock_quantity / $conversionFactor);
-
-        if ($inputQty > $maxQtyByUnit) {
-            $this->order_items[$index]['quantity'] = max(1, $maxQtyByUnit);
-
-            Notification::make()
-                ->title('Stok barang tidak mencukupi. Maksimal: ' . $product->stock)
-                ->danger()
-                ->send();
-
-            return;
-        }
-
-        if (! empty($this->order_items[$index]['product_unit_id'])) {
-            $productUnit = ProductUnit::query()->with('tiers')->find((int) $this->order_items[$index]['product_unit_id']);
-            if ($productUnit) {
-                $memberId = $this->member_id ? (int) $this->member_id : null;
-                $this->order_items[$index]['price'] = $productUnit->effectivePrice((int) $this->order_items[$index]['quantity'], $memberId);
-            }
-        }
-
-        $this->calculateTotal();
-        if ($this->is_cash && $this->cash_received !== '' && $this->cash_received !== null) {
-            $this->calculateChange();
-        }
+        $inputQty = (int) ($this->order_items[$index]['quantity'] ?? 1);
+        $this->syncLineQuantity($index, max(1, $inputQty));
     }
 
     public function increaseQuantity($product_id, ?int $index = null)
@@ -867,8 +931,13 @@ class Pos extends Component
         return number_format($value, 0, ',', '.');
     }
 
-    public function checkout()
+    public function checkout(?string $formattedCashReceived = null)
     {
+        if ($this->is_cash && $formattedCashReceived !== null) {
+            $this->cash_received = $formattedCashReceived;
+            $this->calculateChange();
+        }
+
         $this->calculateTotal();
 
         $cashReceivedNumeric = $this->getCashReceivedNumeric();

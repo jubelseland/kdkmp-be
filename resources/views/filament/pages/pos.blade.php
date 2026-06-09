@@ -47,24 +47,49 @@
                 lines: initial.lines ?? [],
                 discountPercentInput: initial.discountPercentInput ?? '',
                 discountAmountInput: initial.discountAmountInput ?? '',
+                defaultImageUrl: initial.defaultImageUrl ?? '',
+                checkoutLoading: false,
 
                 bootstrap(wire) {
-                    // Re-sync baris keranjang setiap kali order_items di server berubah
-                    // (mis. qty +/- lewat Livewire) agar subtotal Alpine tidak basi.
-                    wire.$watch('order_items', (items) => {
+                    const syncFromServer = () => {
+                        const items = Array.isArray(wire.order_items) ? wire.order_items : [];
                         this.lines = this.mapLines(items);
+                    };
+
+                    syncFromServer();
+
+                    wire.$watch('order_items', () => {
+                        syncFromServer();
                     });
+
+                    if (typeof Livewire !== 'undefined') {
+                        Livewire.hook('commit', ({ component, succeed }) => {
+                            succeed(() => {
+                                if (component.name === 'pos') {
+                                    syncFromServer();
+                                }
+                            });
+                        });
+                    }
                 },
 
                 mapLines(items) {
                     return (items || []).map((item, index) => {
+                        const unitId = parseInt(item.product_unit_id ?? 0, 10) || 0;
+                        const lineKey = `${item.product_id}-${unitId}`;
+                        const existing = (this.lines || []).find((line) => line.lineKey === lineKey);
                         const disc = parseFloat(item.discount_per_item ?? 0) || 0;
 
                         return {
+                            lineKey,
                             index,
+                            name: item.name ?? existing?.name ?? '',
+                            imageUrl: item.image_display_url ?? existing?.imageUrl ?? this.defaultImageUrl,
                             price: parseFloat(item.price ?? 0) || 0,
                             qty: parseInt(item.quantity ?? 0, 10) || 0,
-                            discountInput: disc > 0 ? this.formatCurrency(String(Math.round(disc))) : '',
+                            discountInput: existing?.discountInput ?? (disc > 0
+                                ? this.formatCurrency(String(Math.round(disc)))
+                                : ''),
                         };
                     });
                 },
@@ -109,6 +134,65 @@
 
                 lineSubtotal(line) {
                     return line.qty * this.lineNetUnit(line);
+                },
+
+                lineSubtotalAt(index) {
+                    const line = this.lines[index];
+                    if (! line) {
+                        return 0;
+                    }
+
+                    return line.qty * this.lineNetUnit(line);
+                },
+
+                onLineQtyInput(index, event) {
+                    const line = this.lines[index];
+                    if (! line) {
+                        return;
+                    }
+
+                    const raw = String(event.target.value).replace(/\D/g, '');
+                    if (raw === '') {
+                        line.qty = '';
+                        return;
+                    }
+
+                    line.qty = Math.max(1, parseInt(raw, 10) || 1);
+                    event.target.value = String(line.qty);
+                },
+
+                async syncLineQty(wire, index) {
+                    const line = this.lines[index];
+                    if (! line) {
+                        return;
+                    }
+
+                    let qty = parseInt(String(line.qty), 10);
+                    if (Number.isNaN(qty) || qty < 1) {
+                        qty = 1;
+                        line.qty = qty;
+                    }
+
+                    await wire.syncLineQuantity(index, qty);
+                },
+
+                async adjustLineQty(wire, index, delta) {
+                    const line = this.lines[index];
+                    if (! line) {
+                        return;
+                    }
+
+                    const current = parseInt(String(line.qty), 10) || 1;
+                    const next = current + delta;
+
+                    if (next < 1) {
+                        await wire.syncLineQuantity(index, 0);
+
+                        return;
+                    }
+
+                    line.qty = next;
+                    await wire.syncLineQuantity(index, next);
                 },
 
                 get cartSubtotal() {
@@ -194,17 +278,28 @@
                     );
                 },
 
-                async syncAllPricing(wire) {
-                    for (let i = 0; i < this.lines.length; i++) {
-                        await wire.syncLineDiscount(i, this.lines[i].discountInput);
+                async openCheckout(wire) {
+                    if (this.checkoutLoading) {
+                        return;
                     }
 
-                    await this.syncTransactionDiscount(wire);
-                },
+                    this.checkoutLoading = true;
 
-                async openCheckout(wire) {
-                    await this.syncAllPricing(wire);
-                    await wire.openCheckoutModal();
+                    try {
+                        const payload = this.lines.map((line, index) => ({
+                            index,
+                            qty: parseInt(String(line.qty), 10) || 1,
+                            discountInput: line.discountInput ?? '',
+                        }));
+
+                        await wire.prepareAndOpenCheckoutModal(
+                            payload,
+                            this.discountPercentInput,
+                            this.discountAmountInput,
+                        );
+                    } finally {
+                        this.checkoutLoading = false;
+                    }
                 },
 
                 async clearDiscount(wire) {

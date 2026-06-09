@@ -298,9 +298,16 @@
                         $shouldOpenDiscount = $applied_discount_amount > 0 || $hasDiscountInput;
                         $cartLinesForAlpine = collect($order_items)->map(function ($item, $index) {
                             $disc = (float) ($item['discount_per_item'] ?? 0);
+                            $unitId = (int) ($item['product_unit_id'] ?? 0);
 
                             return [
+                                'lineKey' => $item['product_id'].'-'.$unitId,
                                 'index' => $index,
+                                'name' => $item['name'] ?? '',
+                                'imageUrl' => $item['image_display_url']
+                                    ?? ($item['image_url']
+                                        ? \App\Support\MediaUrl::fromKey($item['image_url'])
+                                        : asset('assets/icons/ic-cube.png')),
                                 'price' => (float) ($item['price'] ?? 0),
                                 'qty' => (int) ($item['quantity'] ?? 0),
                                 'discountInput' => $disc > 0 ? number_format($disc, 0, '', '.') : '',
@@ -313,25 +320,28 @@
                             'lines' => $cartLinesForAlpine,
                             'discountPercentInput' => $discount_percent_input,
                             'discountAmountInput' => $discount_amount_input,
+                            'defaultImageUrl' => asset('assets/icons/ic-cube.png'),
                         ]))"
                         x-init="bootstrap($wire)"
                     >
                     <div
-                        class="{{ count($order_items) >= 4 ? 'max-h-[400px] overflow-y-auto pr-2' : '' }} space-y-3">
-                        @foreach ($order_items as $index => $item)
+                        class="space-y-3"
+                        :class="lines.length >= 4 ? 'max-h-[400px] overflow-y-auto pr-2' : ''"
+                    >
+                        <template x-for="(line, index) in lines" :key="line.lineKey">
                         <div
                             class="bg-gray-50 dark:bg-gray-700 rounded-xl p-3 transition-all duration-200 hover:shadow-md">
                             <div class="flex items-center gap-3">
-                                <img src="{{ $item['image_url'] ? \App\Support\MediaUrl::fromKey($item['image_url']) : asset('assets/icons/ic-cube.png') }}"
-                                    alt="{{ $item['name'] }}"
+                                <img x-bind:src="line.imageUrl"
+                                    x-bind:alt="line.name"
                                     class="w-16 h-16 object-cover rounded-lg shadow-sm">
                                 <div class="flex-1 min-w-0">
                                     <h4
-                                        class="text-sm font-semibold text-gray-800 dark:text-white line-clamp-1">
-                                        {{ $item['name'] }}
+                                        class="text-sm font-semibold text-gray-800 dark:text-white line-clamp-1"
+                                        x-text="line.name">
                                     </h4>
                                     <p class="text-sm text-gray-600 dark:text-gray-400">
-                                        Harga Rp {{ number_format($item['price'], 0, ',', '.') }}
+                                        Harga Rp <span x-text="formatDisplay(line.price)"></span>
                                     </p>
                                 </div>
                             </div>
@@ -340,34 +350,40 @@
                                     (Rp)</label>
                                 <input type="text"
                                     inputmode="numeric"
-                                    x-bind:value="lines[{{ $index }}].discountInput"
-                                    x-on:input="onLineDiscountInput(lines[{{ $index }}], $event)"
-                                    x-on:blur="syncLineDiscount($wire, {{ $index }})"
-                                    x-on:keydown.enter.prevent="syncLineDiscount($wire, {{ $index }})"
+                                    x-bind:value="line.discountInput"
+                                    x-on:input="onLineDiscountInput(line, $event)"
+                                    x-on:blur="syncLineDiscount($wire, index)"
+                                    x-on:keydown.enter.prevent="syncLineDiscount($wire, index)"
                                     class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white text-sm"
                                     placeholder="0">
                             </div>
                             <div class="flex items-center justify-between mt-3">
                                 <span class="text-sm text-gray-500 dark:text-gray-400">
-                                    Subtotal: Rp <span x-text="formatDisplay(lineSubtotal(lines[{{ $index }}]))"></span>
+                                    Subtotal: Rp <span x-text="formatDisplay(lineSubtotal(line))"></span>
                                 </span>
                                 <div class="flex items-center gap-2">
-                                    <button wire:click="decreaseQuantity({{ $item['product_id'] }}, {{ $index }})"
+                                    <button type="button"
+                                        x-on:click="adjustLineQty($wire, index, -1)"
                                         class="w-8 h-8 rounded-lg bg-gray-200 dark:bg-gray-600 hover:bg-white dark:hover:bg-gray-500 text-gray-700 dark:text-white font-medium transition-colors duration-200">
                                         -
                                     </button>
                                     <input type="number"
-                                        wire:model.lazy="order_items.{{ $index }}.quantity"
-                                        wire:change="updateQuantity({{ $item['product_id'] }}, {{ $index }})"
+                                        min="1"
+                                        inputmode="numeric"
+                                        x-bind:value="line.qty"
+                                        x-on:input="onLineQtyInput(index, $event)"
+                                        x-on:blur="syncLineQty($wire, index)"
+                                        x-on:keydown.enter.prevent="syncLineQty($wire, index)"
                                         class="w-16 text-center rounded border border-gray-300 dark:bg-gray-800 dark:text-white text-sm">
-                                    <button wire:click="increaseQuantity({{ $item['product_id'] }}, {{ $index }})"
+                                    <button type="button"
+                                        x-on:click="adjustLineQty($wire, index, 1)"
                                         class="w-8 h-8 rounded-lg bg-red-500 hover:bg-red-600 text-white font-medium transition-colors duration-200">
                                         +
                                     </button>
                                 </div>
                             </div>
                         </div>
-                        @endforeach
+                        </template>
                     </div>
 
                     <!-- Diskon (toggle) & ringkasan total -->
@@ -484,14 +500,19 @@
                     <!-- Checkout Button -->
                     <button type="button"
                         x-on:click="openCheckout($wire)"
-                        class="w-full mt-4 py-4 bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-200">
+                        x-bind:disabled="checkoutLoading"
+                        class="w-full mt-4 py-4 bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-200 disabled:opacity-70 disabled:cursor-not-allowed disabled:transform-none disabled:hover:shadow-lg">
                         <div class="flex items-center justify-center gap-2">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg x-show="!checkoutLoading" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z">
                                 </path>
                             </svg>
-                            Checkout
+                            <svg x-show="checkoutLoading" x-cloak class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            </svg>
+                            <span x-text="checkoutLoading ? 'Memproses...' : 'Checkout'"></span>
                         </div>
                     </button>
                     </div>
@@ -513,6 +534,7 @@
                     x-data="{
                         grandTotal: {{ (float) $grand_total }},
                         cashInput: @js($cash_received),
+                        payLoading: false,
                         formatCurrency(digits) {
                             if (! digits) return '';
                             return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -547,8 +569,17 @@
                             this.cashInput = this.formatCurrency(String(amount));
                         },
                         async handleSubmit() {
-                            await this.syncToLivewire();
-                            await $wire.checkout();
+                            if (this.payLoading) {
+                                return;
+                            }
+
+                            this.payLoading = true;
+
+                            try {
+                                await $wire.checkout(this.cashInput);
+                            } finally {
+                                this.payLoading = false;
+                            }
                         },
                     }"
                     x-on:submit.prevent="handleSubmit()"
@@ -719,16 +750,32 @@
 
                     <!-- Action Buttons -->
                     <div class="flex gap-3">
-                        <button type="button" wire:click="$set('showCheckoutModal', false)"
-                            class="flex-1 py-3 bg-gradient-to-r from-red-500 to-pink-600 hover:from-red-600 hover:to-pink-700 text-white font-medium rounded-xl transition-all duration-200 transform hover:scale-[0.98]">
+                        <button type="button"
+                            wire:click="closeCheckoutModal"
+                            @if ($is_cash)
+                            x-bind:disabled="payLoading"
+                            @else
+                            wire:loading.attr="disabled"
+                            wire:target="checkout"
+                            @endif
+                            class="flex-1 py-3 bg-gradient-to-r from-red-500 to-pink-600 hover:from-red-600 hover:to-pink-700 text-white font-medium rounded-xl transition-all duration-200 transform hover:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed">
                             Batal
                         </button>
                         <button type="submit"
                             @if ($is_cash)
-                            x-bind:disabled="!canPay"
+                            x-bind:disabled="!canPay || payLoading"
+                            @else
+                            wire:loading.attr="disabled"
+                            wire:target="checkout"
                             @endif
                             class="flex-1 py-3 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-medium rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 transform hover:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100">
-                            <span>Bayar</span>
+                            @if ($is_cash)
+                            <span x-show="!payLoading">Bayar</span>
+                            <span x-show="payLoading" x-cloak>Memproses...</span>
+                            @else
+                            <span wire:loading.remove wire:target="checkout">Bayar</span>
+                            <span wire:loading wire:target="checkout">Memproses...</span>
+                            @endif
                         </button>
                     </div>
                 </form>

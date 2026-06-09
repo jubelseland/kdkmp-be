@@ -35,4 +35,22 @@ class SimkopdesOutbox extends Model
     {
         return $this->morphTo();
     }
+
+    /**
+     * Nama koperasi terkait antrian (related bisa Cooperative atau SavingTransaction).
+     */
+    public function cooperativeLabel(): ?string
+    {
+        $related = $this->related;
+
+        if ($related instanceof Cooperative) {
+            return $related->name;
+        }
+
+        if ($related instanceof SavingTransaction) {
+            return $related->cooperative?->name;
+        }
+
+        return null;
+    }
 }

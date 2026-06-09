@@ -40,8 +40,9 @@ class SimkopdesOutboxInfolist
                             ->label('Endpoint')
                             ->copyable()
                             ->columnSpanFull(),
-                        TextEntry::make('related.name')
+                        TextEntry::make('cooperative_label')
                             ->label('Koperasi Terkait')
+                            ->state(fn ($record): ?string => $record->cooperativeLabel())
                             ->placeholder('-'),
                         TextEntry::make('attempts')
                             ->label('Jumlah Percobaan'),

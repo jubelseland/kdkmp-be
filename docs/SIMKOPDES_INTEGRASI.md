@@ -266,7 +266,7 @@ Tipe: Simpanan Pokok, Simpanan Wajib, Simpanan Sukarela.
 | Produk nasional GET             | ✅     | Cache `simkopdes_national_products` + command sync                                |
 | Form produk → Produk Nasional   | ✅     | `products.simkopdes_product_code` + auto-fill nama                                |
 | Transaksi produk POST           | ❌     |                                                                                   |
-| Simpanan POST                   | ⚠️     | Observer ada; endpoint belum di `config/simkopdes.php`                            |
+| Simpanan POST (§11)             | ✅     | Observer + `SimkopdesSavingPayloadMapper` + outbox saat transaksi dikonfirmasi      |
 | Laporan keuangan POST           | ❌     |                                                                                   |
 | UI antrian Superadmin           | ✅     | `SimkopdesOutboxResource` — developer/superadmin saja                             |
 

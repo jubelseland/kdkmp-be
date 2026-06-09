@@ -20,28 +20,33 @@ class PosTransactionDetailObserver
         }
 
         $qty = (int) ($detail->quantity ?? 0);
-        if ($qty <= 0) {
+        $factor = max(1, (int) ($detail->conversion_factor ?? 1));
+        $baseQty = $qty * $factor;
+        if ($baseQty <= 0) {
             return;
         }
 
         $fifo = app(ProductFifoStockService::class);
 
-        DB::transaction(function () use ($detail, $qty, $fifo) {
+        DB::transaction(function () use ($detail, $baseQty, $fifo) {
             $product = Product::query()->whereKey($detail->product_id)->lockForUpdate()->first();
             if (! $product) {
                 return;
             }
 
             // Jika detail dibuat tanpa alokasi FIFO (mis. input manual), alokasikan sekarang.
+            // Normalnya cost_price sudah di-set per transaction unit oleh Pos::checkout() sebelum create(),
+            // sehingga cabang ini hanya sebagai fallback untuk data yang dibuat dari luar POS.
             if ((float) ($detail->cost_price ?? 0) <= 0) {
-                $alloc = $fifo->consumeFifoLayers($product, $qty);
+                $alloc = $fifo->consumeFifoLayers($product, $baseQty);
+                $transactionUnitCost = $this->baseToTransactionUnitCost($detail, (float) $alloc['weighted_unit_cost']);
                 $detail->forceFill([
-                    'cost_price' => $alloc['weighted_unit_cost'],
-                    'profit' => $this->recalculateProfit($detail, (float) $alloc['weighted_unit_cost']),
+                    'cost_price' => $transactionUnitCost,
+                    'profit' => $this->recalculateProfit($detail, $transactionUnitCost),
                 ])->save();
             }
 
-            $product->decrement('stock_quantity', $qty);
+            $product->decrement('stock_quantity', $baseQty);
         });
     }
 
@@ -57,7 +62,8 @@ class PosTransactionDetailObserver
 
         $oldQty = (int) $detail->getOriginal('quantity');
         $newQty = (int) ($detail->quantity ?? 0);
-        $delta = $newQty - $oldQty; // positive => need to decrease more, negative => return some stock
+        $factor = max(1, (int) ($detail->conversion_factor ?? 1));
+        $delta = ($newQty - $oldQty) * $factor; // positive => need to decrease more, negative => return some stock
 
         if ($delta === 0) {
             return;
@@ -75,7 +81,9 @@ class PosTransactionDetailObserver
                 // Tambah kuantitas jual → konsumsi FIFO tambahan.
                 $alloc = $fifo->consumeFifoLayers($product, $delta);
                 $unitCost = (float) ($detail->cost_price ?? 0);
-                $newUnitCost = $unitCost > 0 ? $unitCost : (float) $alloc['weighted_unit_cost'];
+                $newUnitCost = $unitCost > 0
+                    ? $unitCost
+                    : $this->baseToTransactionUnitCost($detail, (float) $alloc['weighted_unit_cost']);
 
                 $detail->forceFill([
                     'cost_price' => $newUnitCost,
@@ -91,8 +99,8 @@ class PosTransactionDetailObserver
             $returnQty = abs($delta);
             $product->increment('stock_quantity', $returnQty);
 
-            $unitCost = (float) ($detail->cost_price ?? $product->purchase_price ?? 0);
-            $fifo->restoreAfterSale($product, $returnQty, $unitCost);
+            $unitCostPerTransaction = (float) ($detail->cost_price ?? $product->purchase_price ?? 0);
+            $fifo->restoreAfterSale($product, $returnQty, $this->transactionToBaseUnitCost($detail, $unitCostPerTransaction));
 
             $detail->forceFill([
                 'profit' => $this->recalculateProfit($detail, (float) ($detail->cost_price ?? 0)),
@@ -111,21 +119,23 @@ class PosTransactionDetailObserver
         }
 
         $qty = (int) ($detail->quantity ?? 0);
-        if ($qty <= 0) {
+        $factor = max(1, (int) ($detail->conversion_factor ?? 1));
+        $baseQty = $qty * $factor;
+        if ($baseQty <= 0) {
             return;
         }
 
         $fifo = app(ProductFifoStockService::class);
 
-        DB::transaction(function () use ($detail, $qty, $fifo) {
+        DB::transaction(function () use ($detail, $baseQty, $fifo) {
             $product = Product::query()->whereKey($detail->product_id)->lockForUpdate()->first();
             if (! $product) {
                 return;
             }
 
-            $product->increment('stock_quantity', $qty);
-            $unitCost = (float) ($detail->cost_price ?? $product->purchase_price ?? 0);
-            $fifo->restoreAfterSale($product, $qty, $unitCost);
+            $product->increment('stock_quantity', $baseQty);
+            $unitCostPerTransaction = (float) ($detail->cost_price ?? $product->purchase_price ?? 0);
+            $fifo->restoreAfterSale($product, $baseQty, $this->transactionToBaseUnitCost($detail, $unitCostPerTransaction));
         });
     }
 
@@ -155,6 +165,51 @@ class PosTransactionDetailObserver
         $netUnit = max(0.0, $unit - $discPerItem);
 
         return round(($netUnit - $unitCost) * $qty, 2);
+    }
+
+    /**
+     * Perbaiki HPP/profit jika cost_price masih tersimpan per base unit (pcs)
+     * padahal harga jual per unit transaksi (dus).
+     */
+    protected function normalizeMultiUnitCostAndProfit(PosTransactionDetail $detail): void
+    {
+        $factor = max(1, (int) ($detail->conversion_factor ?? 1));
+        if ($factor <= 1) {
+            return;
+        }
+
+        $cost = (float) ($detail->cost_price ?? 0);
+        if ($cost <= 0) {
+            return;
+        }
+
+        $unit = (float) ($detail->unit_price ?? 0);
+        $disc = (float) ($detail->discount_per_item ?? 0);
+        $netUnit = max(0.0, $unit - $disc);
+        $qty = (int) ($detail->quantity ?? 0);
+        $lineTotal = $netUnit * $qty;
+
+        $scaledCost = $cost * $factor;
+        if ($scaledCost <= $lineTotal && $cost < $netUnit) {
+            $detail->forceFill([
+                'cost_price' => $scaledCost,
+                'profit' => $this->recalculateProfit($detail, $scaledCost),
+            ])->saveQuietly();
+        }
+    }
+
+    protected function baseToTransactionUnitCost(PosTransactionDetail $detail, float $baseUnitCost): float
+    {
+        $factor = max(1, (int) ($detail->conversion_factor ?? 1));
+
+        return $baseUnitCost * $factor;
+    }
+
+    protected function transactionToBaseUnitCost(PosTransactionDetail $detail, float $transactionUnitCost): float
+    {
+        $factor = max(1, (int) ($detail->conversion_factor ?? 1));
+
+        return $transactionUnitCost / $factor;
     }
 
     /**

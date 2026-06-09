@@ -172,13 +172,15 @@ class OrderObserver
                 }
 
                 $qty = (int) ($detail->quantity ?? 0);
-                if ($qty <= 0) {
+                $factor = max(1, (int) ($detail->conversion_factor ?? 1));
+                $baseQty = $qty * $factor;
+                if ($baseQty <= 0) {
                     continue;
                 }
 
-                $product->increment('stock_quantity', $qty);
-                $unitCost = (float) ($detail->cost_price ?? $product->purchase_price ?? 0);
-                $fifo->restoreAfterSale($product, $qty, $unitCost);
+                $product->increment('stock_quantity', $baseQty);
+                $costPerTransactionUnit = (float) ($detail->cost_price ?? $product->purchase_price ?? 0);
+                $fifo->restoreAfterSale($product, $baseQty, $costPerTransactionUnit / $factor);
             }
         });
     }

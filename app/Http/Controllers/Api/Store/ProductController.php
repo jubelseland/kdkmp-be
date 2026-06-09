@@ -35,7 +35,7 @@ class ProductController extends Controller
 
             $query = Product::where('cooperative_id', $member->cooperative_id)
                 ->where('is_active', true)
-                ->with(['store', 'categories']);
+                ->with(['store', 'categories', 'units.tiers']);
 
             // Filter by store
             if ($storeId) {
@@ -133,7 +133,7 @@ class ProductController extends Controller
                     $query->where('id', $identifier)
                         ->orWhere('slug', $identifier);
                 })
-                ->with(['store', 'categories'])
+                ->with(['store', 'categories', 'units.tiers'])
                 ->first();
 
             if (! $product) {

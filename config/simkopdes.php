@@ -57,6 +57,7 @@ return [
         'sync_cooperative_by_nikop' => '/api/technology-provider-member/sync-cooperative/by-nik/{nikop}',
         'sync_national_product' => '/api/technology-provider-member/sync-national-product',
         'sync_initial_activation_cooperative_member' => '/api/technology-provider-member/sync-initial-activation-cooperative-member',
+        'sync_cooperative_saving' => '/api/technology-provider-member/sync-technology-provider-cooperative-saving',
     ],
 
     'initial_activation_members' => [

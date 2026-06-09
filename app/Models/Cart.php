@@ -3,8 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Cart extends Model
 {
@@ -13,11 +13,13 @@ class Cart extends Model
     protected $fillable = [
         'member_id',
         'product_id',
+        'product_unit_id',
         'quantity',
     ];
 
     protected $casts = [
         'quantity' => 'integer',
+        'product_unit_id' => 'integer',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',
@@ -37,6 +39,14 @@ class Cart extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /**
+     * Satuan produk yang dipilih di cart.
+     */
+    public function productUnit(): BelongsTo
+    {
+        return $this->belongsTo(ProductUnit::class);
     }
 
     /**
@@ -77,7 +87,7 @@ class Cart extends Model
      */
     public function getTotalPriceFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->getTotalPriceAttribute(), 0, ',', '.');
+        return 'Rp '.number_format($this->getTotalPriceAttribute(), 0, ',', '.');
     }
 
     /**
@@ -93,6 +103,6 @@ class Cart extends Model
      */
     public function getUnitPriceFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->getUnitPriceAttribute(), 0, ',', '.');
+        return 'Rp '.number_format($this->getUnitPriceAttribute(), 0, ',', '.');
     }
 }

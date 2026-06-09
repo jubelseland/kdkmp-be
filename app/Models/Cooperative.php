@@ -38,10 +38,12 @@ class Cooperative extends Model implements HasAvatar
         'art_file',
         'status',
         'type',
+        'simkopdes_partnership_verified_at',
     ];
 
     protected $casts = [
         'established_date' => 'date',
+        'simkopdes_partnership_verified_at' => 'datetime',
         'type' => CooperativeType::class,
         'latitude' => 'decimal:8',
         'longitude' => 'decimal:8',

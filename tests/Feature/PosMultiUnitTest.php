@@ -1,0 +1,306 @@
+<?php
+
+use App\Enums\CooperativeType;
+use App\Livewire\Pos;
+use App\Models\Cooperative;
+use App\Models\PaymentMethod;
+use App\Models\PosTransactionDetail;
+use App\Models\Product;
+use App\Models\ProductStockLayer;
+use App\Models\ProductUnit;
+use App\Models\ProductUnitTier;
+use App\Models\Store;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
+
+beforeEach(function () {
+    DB::statement('SET FOREIGN_KEY_CHECKS=0');
+    session()->flush(); // clear session pollution between tests
+
+    $this->cooperative = Cooperative::create([
+        'name' => 'Koperasi Multi Satuan',
+        'slug' => 'koperasi-multi-satuan',
+        'village_id' => 1,
+        'status' => 'active',
+        'type' => CooperativeType::Umum,
+    ]);
+
+    $this->store = Store::create([
+        'cooperative_id' => $this->cooperative->id,
+        'name' => 'Toko Utama',
+        'slug' => 'toko-utama',
+        'store_type' => 'grocery',
+        'is_official' => true,
+        'is_active' => true,
+    ]);
+
+    $this->user = User::factory()->create([
+        'cooperative_id' => $this->cooperative->id,
+    ]);
+
+    $this->product = Product::create([
+        'cooperative_id' => $this->cooperative->id,
+        'store_id' => $this->store->id,
+        'name' => 'Air Mineral 600ml',
+        'slug' => 'air-mineral-600ml',
+        'sku' => 'AM600',
+        'unit' => 'pcs',
+        'purchase_price' => 2000,
+        'selling_price' => 4000,
+        'stock_quantity' => 48,
+        'is_active' => true,
+    ]);
+
+    // Buat lapisan FIFO untuk 48 pcs
+    ProductStockLayer::create([
+        'product_id' => $this->product->id,
+        'cooperative_id' => $this->cooperative->id,
+        'quantity_remaining' => 48,
+        'unit_cost' => 2000,
+        'opened_at' => now(),
+    ]);
+
+    // Unit pcs
+    $this->unitPcs = ProductUnit::create([
+        'product_id' => $this->product->id,
+        'cooperative_id' => $this->cooperative->id,
+        'label' => 'Pcs',
+        'unit' => 'pcs',
+        'conversion_factor' => 1,
+        'selling_price' => 4000,
+        'is_default' => true,
+        'is_active' => true,
+        'sort_order' => 0,
+    ]);
+
+    // Unit dus = 24 pcs
+    $this->unitDus = ProductUnit::create([
+        'product_id' => $this->product->id,
+        'cooperative_id' => $this->cooperative->id,
+        'label' => 'Dus (24 Pcs)',
+        'unit' => 'dus',
+        'conversion_factor' => 24,
+        'selling_price' => 84000,
+        'is_default' => false,
+        'is_active' => true,
+        'sort_order' => 1,
+    ]);
+
+    $this->paymentMethod = PaymentMethod::create([
+        'cooperative_id' => $this->cooperative->id,
+        'name' => 'Tunai',
+        'code' => 'CASH',
+        'type' => 'cash',
+        'is_active' => true,
+    ]);
+});
+
+it('menampilkan tombol satuan di grid produk POS jika produk punya multi satuan', function () {
+    $this->actingAs($this->user);
+
+    Livewire::test(Pos::class)
+        ->assertSee('Pcs')
+        ->assertSee('Dus (24 Pcs)');
+});
+
+it('menambah item ke keranjang dengan satuan pcs (conversion_factor=1)', function () {
+    $this->actingAs($this->user);
+
+    $component = Livewire::test(Pos::class)
+        ->call('addToOrder', $this->product->id, $this->unitPcs->id);
+
+    $orderItems = $component->get('order_items');
+    expect($orderItems)->toHaveCount(1);
+    expect($orderItems[0]['product_unit_id'])->toBe($this->unitPcs->id);
+    expect($orderItems[0]['conversion_factor'])->toBe(1);
+    expect($orderItems[0]['price'])->toBe(4000.0);
+});
+
+it('menambah item ke keranjang dengan satuan dus (conversion_factor=24)', function () {
+    $this->actingAs($this->user);
+
+    $component = Livewire::test(Pos::class)
+        ->call('addToOrder', $this->product->id, $this->unitDus->id);
+
+    $orderItems = $component->get('order_items');
+    expect($orderItems)->toHaveCount(1);
+    expect($orderItems[0]['product_unit_id'])->toBe($this->unitDus->id);
+    expect($orderItems[0]['unit_label'])->toBe('Dus (24 Pcs)');
+    expect($orderItems[0]['conversion_factor'])->toBe(24);
+    expect($orderItems[0]['price'])->toBe(84000.0);
+});
+
+it('produk pcs dan dus muncul sebagai 2 item terpisah di keranjang', function () {
+    $this->actingAs($this->user);
+
+    $component = Livewire::test(Pos::class)
+        ->call('addToOrder', $this->product->id, $this->unitPcs->id)
+        ->call('addToOrder', $this->product->id, $this->unitDus->id);
+
+    expect($component->get('order_items'))->toHaveCount(2);
+});
+
+it('checkout POS mengurangi stok base unit dengan benar untuk satuan dus', function () {
+    $this->actingAs($this->user);
+
+    $component = Livewire::test(Pos::class)
+        ->call('addToOrder', $this->product->id, $this->unitDus->id);
+
+    // Pastikan item masuk ke cart
+    $orderItems = $component->get('order_items');
+    expect($orderItems)->not->toBeEmpty('order_items harus berisi 1 item setelah addToOrder');
+    expect($orderItems[0]['conversion_factor'])->toBe(24);
+
+    $component
+        ->set('payment_method_id', $this->paymentMethod->id)
+        ->set('cash_received', '84000');
+
+    $component->call('checkout');
+
+    // Pastikan tidak ada notifikasi error
+    $component->assertNotNotified('Checkout gagal');
+
+    // 1 dus = 24 pcs base unit → stok harus berkurang 24
+    $this->product->refresh();
+    expect($this->product->stock_quantity)->toBe(24);
+
+    // FIFO layer harus tersisa 48 - 24 = 24
+    $layerTotal = ProductStockLayer::where('product_id', $this->product->id)->sum('quantity_remaining');
+    expect((int) $layerTotal)->toBe(24);
+});
+
+it('checkout POS: HPP dan profit per unit transaksi (dus) benar', function () {
+    $this->actingAs($this->user);
+
+    Livewire::test(Pos::class)
+        ->call('addToOrder', $this->product->id, $this->unitDus->id)
+        ->set('payment_method_id', $this->paymentMethod->id)
+        ->set('cash_received', '84000')
+        ->call('checkout');
+
+    $detail = PosTransactionDetail::query()
+        ->where('product_unit_id', $this->unitDus->id)
+        ->latest('id')
+        ->first();
+
+    expect($detail)->not->toBeNull()
+        ->and((int) $detail->conversion_factor)->toBe(24)
+        ->and((float) $detail->cost_price)->toBe(48_000.0)
+        ->and((float) $detail->profit)->toBe(36_000.0);
+});
+
+it('checkout POS: PosTransactionDetail menyimpan snapshot unit dengan benar', function () {
+    $this->actingAs($this->user);
+
+    $component = Livewire::test(Pos::class)
+        ->call('addToOrder', $this->product->id, $this->unitDus->id)
+        ->set('payment_method_id', $this->paymentMethod->id)
+        ->set('cash_received', '84000');
+
+    $component->call('checkout');
+
+    $this->assertDatabaseHas('pos_transaction_details', [
+        'product_unit_id' => $this->unitDus->id,
+        'unit_label' => 'Dus (24 Pcs)',
+        'conversion_factor' => 24,
+        'quantity' => 1,
+        'unit_price' => 84000,
+    ]);
+});
+
+it('tier harga grosir berlaku di POS saat qty memenuhi min_quantity', function () {
+    // Tambah tier: beli 2 dus harga 80000
+    ProductUnitTier::create([
+        'product_unit_id' => $this->unitDus->id,
+        'min_quantity' => 2,
+        'price' => 80000,
+        'member_price' => null,
+    ]);
+
+    $this->actingAs($this->user);
+
+    // Tambah 1 dus dulu
+    $component = Livewire::test(Pos::class)
+        ->call('addToOrder', $this->product->id, $this->unitDus->id);
+
+    // qty=1, tier belum berlaku → harga 84000
+    expect($component->get('order_items')[0]['price'])->toBe(84000.0);
+
+    // Tambah lagi (total qty=2), tier berlaku → harga 80000
+    $component->call('increaseQuantity', $this->product->id);
+
+    $orderItems = $component->get('order_items');
+    expect($orderItems[0]['price'])->toBe(80000.0);
+});
+
+it('syncLineDiscount menerapkan diskon per item dengan format ribuan', function () {
+    $this->actingAs($this->user);
+
+    Livewire::test(Pos::class)
+        ->call('addToOrder', $this->product->id, $this->unitPcs->id)
+        ->call('syncLineDiscount', 0, '1.000')
+        ->assertSet('order_items.0.discount_per_item', 1000.0);
+});
+
+it('syncTransactionDiscount menerapkan diskon nominal dengan format ribuan', function () {
+    $this->actingAs($this->user);
+
+    Livewire::test(Pos::class)
+        ->call('addToOrder', $this->product->id, $this->unitPcs->id)
+        ->call('syncTransactionDiscount', '', '1.000')
+        ->assertSet('applied_discount_amount', 1000.0)
+        ->assertSet('grand_total', 3000.0);
+});
+
+it('syncCashReceived menghitung kembalian dari nominal berformat ribuan', function () {
+    $this->actingAs($this->user);
+
+    Livewire::test(Pos::class)
+        ->set('is_cash', true)
+        ->set('grand_total', 15000)
+        ->call('syncCashReceived', '20.000')
+        ->assertSet('cash_received', '20.000')
+        ->assertSet('change', 5000.0);
+});
+
+it('tier harga grosir kembali ke harga normal saat qty turun di bawah min_quantity', function () {
+    ProductUnitTier::create([
+        'product_unit_id' => $this->unitDus->id,
+        'min_quantity' => 2,
+        'price' => 80000,
+        'member_price' => null,
+    ]);
+
+    $this->actingAs($this->user);
+
+    $component = Livewire::test(Pos::class)
+        ->call('addToOrder', $this->product->id, $this->unitDus->id)
+        ->call('increaseQuantity', $this->product->id);
+
+    expect($component->get('order_items')[0]['price'])->toBe(80000.0);
+
+    $component->call('decreaseQuantity', $this->product->id);
+
+    expect($component->get('order_items')[0]['quantity'])->toBe(1)
+        ->and($component->get('order_items')[0]['price'])->toBe(84000.0);
+});
+
+it('ketik atau scan barcode memakai satuan default tanpa membuka modal picker', function () {
+    $this->product->update(['barcode' => '8991234567890']);
+    $this->actingAs($this->user);
+
+    $component = Livewire::test(Pos::class)
+        ->set('barcode', '8991234567890');
+
+    expect($component->get('pendingUnitProductId'))->toBeNull();
+
+    $orderItems = $component->get('order_items');
+    expect($orderItems)->toHaveCount(1)
+        ->and($orderItems[0]['product_unit_id'])->toBe($this->unitPcs->id);
+
+    $component->call('handleScanResult', '8991234567890');
+    expect($component->get('pendingUnitProductId'))->toBeNull();
+    expect($component->get('order_items'))->toHaveCount(1)
+        ->and($component->get('order_items')[0]['quantity'])->toBe(2);
+});

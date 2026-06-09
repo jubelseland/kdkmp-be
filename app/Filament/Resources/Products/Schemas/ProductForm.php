@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Products\Schemas;
 
 use App\Models\Store;
 use App\Rules\SecureImageUpload;
+use App\Support\CurrencyInputHelper;
 use App\Support\SimkopdesNationalProductForm;
 use App\Support\UploadHelper;
 use Filament\Facades\Filament;
@@ -22,6 +23,7 @@ use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\Rules\Unique;
 
 class ProductForm
@@ -79,6 +81,21 @@ class ProductForm
                                                     ->afterStateUpdated(function ($state, callable $set) {
                                                         $set('store_id', null);
                                                     }),
+
+                                                Toggle::make('use_multi_units')
+                                                    ->label('Gunakan Multi Satuan?')
+                                                    ->default(false)
+                                                    ->dehydrated(false)
+                                                    ->live()
+                                                    ->afterStateHydrated(function (Toggle $component, $record): void {
+                                                        if (! $record) {
+                                                            return;
+                                                        }
+
+                                                        $component->state($record->units()->count() > 1);
+                                                    })
+                                                    ->helperText('Jika OFF, cukup isi satuan dasar + harga dasar. Sistem akan otomatis membuat 1 satuan default.')
+                                                    ->columnSpanFull(),
 
                                                 Select::make('simkopdes_product_code')
                                                     ->label('Produk Nasional')
@@ -167,34 +184,28 @@ class ProductForm
 
                                                 DatePicker::make('expiry_date')
                                                     ->label('Tanggal Kadaluarsa')
-                                                    ->native(false)
-                                                    ->displayFormat('d/m/Y')
                                                     ->helperText('Tanggal kadaluarsa produk (opsional)'),
 
                                                 RichEditor::make('description')
                                                     ->label('Deskripsi Produk')
                                                     ->placeholder('Deskripsikan produk secara detail...'),
+
+                                                Select::make('categories')
+                                                    ->label('Kategori')
+                                                    ->relationship('categories', 'name', modifyQueryUsing: function ($query, $get) {
+                                                        $type = $get('type');
+                                                        if ($type) {
+                                                            return $query->where('type', $type);
+                                                        }
+
+                                                        return $query;
+                                                    })
+                                                    ->multiple()
+                                                    ->searchable()
+                                                    ->preload()
+                                                    ->placeholder('Pilih kategori produk')
+                                                    ->helperText('Produk bisa memiliki lebih dari satu kategori'),
                                             ]),
-                                    ]),
-
-                                Section::make('Kategori Produk')
-                                    ->description('Pilih kategori untuk produk')
-                                    ->schema([
-                                        Select::make('categories')
-                                            ->hiddenLabel()
-                                            ->relationship('categories', 'name', modifyQueryUsing: function ($query, $get) {
-                                                $type = $get('type');
-                                                if ($type) {
-                                                    return $query->where('type', $type);
-                                                }
-
-                                                return $query;
-                                            })
-                                            ->multiple()
-                                            ->searchable()
-                                            ->preload()
-                                            ->placeholder('Pilih kategori produk')
-                                            ->helperText('Produk bisa memiliki lebih dari satu kategori'),
                                     ]),
                             ]),
 
@@ -208,10 +219,9 @@ class ProductForm
                                             ->schema([
                                                 TextInput::make('purchase_price')
                                                     ->label('Harga Beli')
-                                                    ->numeric()
                                                     ->prefix('Rp')
-                                                    ->inputMode('decimal')
-                                                    ->step(0.01)
+                                                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
+                                                    ->numeric()
                                                     ->minValue(0)
                                                     ->disabled(function ($get, $record) {
                                                         // Toko official: purchase_price disabled (hanya via inventory)
@@ -238,22 +248,33 @@ class ProductForm
 
                                                 TextInput::make('selling_price')
                                                     ->label('Harga Jual')
-                                                    ->numeric()
                                                     ->prefix('Rp')
-                                                    ->inputMode('decimal')
+                                                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
+                                                    ->numeric()
                                                     ->required()
-                                                    ->step(0.01)
                                                     ->minValue(0)
                                                     ->helperText('Harga jual ke customer (non-anggota / default).'),
 
                                                 TextInput::make('member_selling_price')
                                                     ->label('Harga jual anggota')
-                                                    ->numeric()
                                                     ->prefix('Rp')
-                                                    ->inputMode('decimal')
-                                                    ->step(0.01)
+                                                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
+                                                    ->numeric()
                                                     ->minValue(0)
-                                                    ->lte('selling_price')
+                                                    ->rules([
+                                                        fn (Get $get): \Closure => function (string $attribute, $value, \Closure $fail) use ($get): void {
+                                                            if ($value === null || $value === '') {
+                                                                return;
+                                                            }
+
+                                                            $memberPrice = CurrencyInputHelper::parseRupiah($value);
+                                                            $sellingPrice = CurrencyInputHelper::parseRupiah($get('selling_price'));
+
+                                                            if ($memberPrice > $sellingPrice) {
+                                                                $fail('Harga jual anggota tidak boleh lebih besar dari harga jual umum.');
+                                                            }
+                                                        },
+                                                    ])
                                                     ->helperText('Opsional. Jika diisi, harga ini dipakai di POS saat pembeli dipilih sebagai anggota. Kosongkan jika anggota sama dengan harga umum.'),
 
                                                 TextInput::make('weight')
@@ -317,6 +338,7 @@ class ProductForm
 
                         Tab::make('Satuan & Harga')
                             ->icon('heroicon-o-scale')
+                            ->visible(fn (Get $get): bool => (bool) $get('use_multi_units'))
                             ->schema([
                                 Section::make('Multi Satuan Penjualan')
                                     ->description('Atur beberapa satuan penjualan (pcs, pack, dus, dll) beserta harganya. Jika diisi, harga di tab "Harga & Stok" menjadi fallback untuk produk lama.')
@@ -324,6 +346,29 @@ class ProductForm
                                         Repeater::make('units')
                                             ->relationship()
                                             ->hiddenLabel()
+                                            ->rule(function (Get $get): \Closure {
+                                                return function (string $attribute, mixed $value, \Closure $fail) use ($get): void {
+                                                    if (! ((bool) $get('use_multi_units'))) {
+                                                        return;
+                                                    }
+
+                                                    $rows = Arr::wrap($value);
+                                                    if (count($rows) < 1) {
+                                                        $fail('Tambahkan minimal 1 satuan sebelum menyimpan produk.');
+                                                    }
+                                                };
+                                            })
+                                            ->helperText(function (Get $get, $state): string {
+                                                if (! ((bool) $get('use_multi_units'))) {
+                                                    return 'Mode multi satuan OFF. Untuk produk biasa, tab ini tidak perlu diisi.';
+                                                }
+
+                                                $rows = Arr::wrap($state);
+
+                                                return count($rows) < 1
+                                                    ? '⚠ Tambahkan minimal 1 satuan sebelum menyimpan produk.'
+                                                    : 'Atur satuan tambahan dan harga per satuan sesuai kebutuhan.';
+                                            })
                                             ->schema([
                                                 Grid::make(2)
                                                     ->schema([
@@ -350,16 +395,18 @@ class ProductForm
 
                                                         TextInput::make('selling_price')
                                                             ->label('Harga Jual')
-                                                            ->numeric()
                                                             ->prefix('Rp')
+                                                            ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
+                                                            ->numeric()
                                                             ->required()
                                                             ->minValue(0)
                                                             ->helperText('Harga tetap untuk satuan ini.'),
 
                                                         TextInput::make('member_selling_price')
                                                             ->label('Harga Anggota')
-                                                            ->numeric()
                                                             ->prefix('Rp')
+                                                            ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
+                                                            ->numeric()
                                                             ->nullable()
                                                             ->minValue(0)
                                                             ->helperText('Kosongkan jika sama dengan harga umum.'),
@@ -405,22 +452,23 @@ class ProductForm
 
                                                                         TextInput::make('price')
                                                                             ->label('Harga')
-                                                                            ->numeric()
                                                                             ->prefix('Rp')
+                                                                            ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
+                                                                            ->numeric()
                                                                             ->required()
                                                                             ->minValue(0),
 
                                                                         TextInput::make('member_price')
                                                                             ->label('Harga Anggota')
-                                                                            ->numeric()
                                                                             ->prefix('Rp')
+                                                                            ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
+                                                                            ->numeric()
                                                                             ->nullable()
                                                                             ->minValue(0),
                                                                     ]),
                                                             ])
                                                             ->addActionLabel('+ Tambah Tier Harga')
-                                                            ->defaultItems(0)
-                                                            ->orderColumn('min_quantity'),
+                                                            ->defaultItems(0),
                                                     ]),
                                             ])
                                             ->addActionLabel('+ Tambah Satuan')

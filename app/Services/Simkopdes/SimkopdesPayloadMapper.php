@@ -3,7 +3,6 @@
 namespace App\Services\Simkopdes;
 
 use App\Models\Cooperative;
-use App\Models\SavingTransaction;
 
 final class SimkopdesPayloadMapper
 {
@@ -32,35 +31,6 @@ final class SimkopdesPayloadMapper
                 'rt' => null,
                 'rw' => null,
                 'kode_pos' => null,
-            ],
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    public function savingTransaction(SavingTransaction $transaction): array
-    {
-        $transaction->loadMissing('cooperative', 'savingAccount.member');
-
-        return [
-            'koperasi' => [
-                'nik' => $transaction->cooperative?->nik,
-                'nama_koperasi' => $transaction->cooperative?->name,
-            ],
-            'transaksi_simpanan' => [
-                'id' => $transaction->id,
-                'jenis' => $transaction->transaction_type,
-                'jumlah' => (float) $transaction->amount,
-                'tanggal' => $transaction->transaction_date?->format('Y-m-d'),
-                'status_konfirmasi' => $transaction->confirmation_status,
-                'nomor_referensi' => $transaction->reference_number,
-                'keterangan' => $transaction->description,
-            ],
-            'anggota' => [
-                'id' => $transaction->savingAccount?->member?->id,
-                'nama' => $transaction->savingAccount?->member?->full_name ?? null,
-                'nik' => $transaction->savingAccount?->member?->nik ?? null,
             ],
         ];
     }

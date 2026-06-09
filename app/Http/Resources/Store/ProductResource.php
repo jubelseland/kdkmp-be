@@ -74,6 +74,34 @@ class ProductResource extends ApiJsonResource
                 });
             }),
 
+            // Multi satuan aktif untuk storefront / mobile.
+            'units' => $this->when($this->relationLoaded('units'), function () {
+                return $this->units
+                    ->where('is_active', true)
+                    ->values()
+                    ->map(function ($unit) {
+                        return [
+                            'id' => $unit->id,
+                            'label' => $unit->label,
+                            'unit' => $unit->unit,
+                            'conversion_factor' => (int) $unit->conversion_factor,
+                            'selling_price' => (float) $unit->selling_price,
+                            'member_selling_price' => $unit->member_selling_price !== null
+                                ? (float) $unit->member_selling_price
+                                : null,
+                            'is_default' => (bool) $unit->is_default,
+                            'tiers' => $unit->relationLoaded('tiers')
+                                ? $unit->tiers->map(fn ($tier) => [
+                                    'id' => $tier->id,
+                                    'min_quantity' => (int) $tier->min_quantity,
+                                    'price' => (float) $tier->price,
+                                    'member_price' => $tier->member_price !== null ? (float) $tier->member_price : null,
+                                ])->values()
+                                : [],
+                        ];
+                    });
+            }),
+
             'created_at' => $this->created_at->format('Y-m-d H:i:s'),
             'updated_at' => $this->updated_at->format('Y-m-d H:i:s'),
         ];

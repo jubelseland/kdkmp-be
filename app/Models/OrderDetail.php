@@ -13,6 +13,9 @@ class OrderDetail extends Model
     protected $fillable = [
         'order_id',
         'product_id',
+        'product_unit_id',
+        'unit_label',
+        'conversion_factor',
         'store_id',
         'product_name',
         'product_sku',
@@ -24,6 +27,8 @@ class OrderDetail extends Model
     ];
 
     protected $casts = [
+        'product_unit_id' => 'integer',
+        'conversion_factor' => 'integer',
         'unit_price' => 'decimal:2',
         'quantity' => 'integer',
         'subtotal' => 'decimal:2',
@@ -70,6 +75,14 @@ class OrderDetail extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /**
+     * Get the unit snapshot reference (if available).
+     */
+    public function productUnit(): BelongsTo
+    {
+        return $this->belongsTo(ProductUnit::class);
     }
 
     /**

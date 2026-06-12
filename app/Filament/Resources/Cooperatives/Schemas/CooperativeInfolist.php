@@ -3,11 +3,14 @@
 namespace App\Filament\Resources\Cooperatives\Schemas;
 
 use App\Enums\CooperativeType;
+use App\Support\MediaUrl;
+use Carbon\CarbonInterface;
 use Filament\Infolists\Components\ImageEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Carbon;
 
 class CooperativeInfolist
 {
@@ -19,8 +22,7 @@ class CooperativeInfolist
                     ->description('Data utama koperasi')
                     ->icon('heroicon-o-building-office-2')
                     ->schema([
-                        ImageEntry::make('logo')
-                            ->disk('public')
+                        ImageEntry::make('logo_url')
                             ->defaultImageUrl(fn ($record) => match ($record->type ?? null) {
                                 CooperativeType::Umum => url('/assets/logos/logo-koperasi.png'),
                                 default => url('/assets/logos/logo-kdkmp.png'),
@@ -36,6 +38,23 @@ class CooperativeInfolist
                             ->copyMessage('NIK disalin!')
                             ->icon('heroicon-o-identification')
                             ->placeholder('Belum diisi'),
+                        TextEntry::make('simkopdes_partnership_verified_at')
+                            ->label('Partnership SIMKOPDES')
+                            ->badge()
+                            ->formatStateUsing(function (mixed $state): string {
+                                if (! $state) {
+                                    return 'Belum terverifikasi';
+                                }
+
+                                $verifiedAt = $state instanceof CarbonInterface
+                                    ? $state
+                                    : Carbon::parse((string) $state);
+
+                                return 'Terverifikasi — '.$verifiedAt->format('d M Y H:i');
+                            })
+                            ->color(fn (mixed $state): string => $state ? 'success' : 'gray')
+                            ->icon(fn (mixed $state): string => $state ? 'heroicon-o-check-badge' : 'heroicon-o-clock')
+                            ->visible(fn (): bool => (bool) config('simkopdes.enabled')),
                         TextEntry::make('legal_number')
                             ->label('Nomor Badan Hukum')
                             ->copyable()
@@ -48,6 +67,18 @@ class CooperativeInfolist
                             ->markdown()
                             ->placeholder('Belum diisi')
                             ->prose(),
+                        Grid::make(3)
+                            ->schema([
+                                TextEntry::make('rt')
+                                    ->label('RT')
+                                    ->placeholder('-'),
+                                TextEntry::make('rw')
+                                    ->label('RW')
+                                    ->placeholder('-'),
+                                TextEntry::make('postal_code')
+                                    ->label('Kode Pos')
+                                    ->placeholder('-'),
+                            ]),
                     ])
                     ->columnSpanFull()
                     ->collapsible(),
@@ -61,19 +92,23 @@ class CooperativeInfolist
                                 TextEntry::make('village.district.regency.province.name')
                                     ->label('Provinsi')
                                     ->badge()
-                                    ->color('success'),
+                                    ->color('success')
+                                    ->placeholder('Tidak dipetakan'),
                                 TextEntry::make('village.district.regency.name')
                                     ->label('Kabupaten/Kota')
                                     ->badge()
-                                    ->color('info'),
+                                    ->color('info')
+                                    ->placeholder('Tidak dipetakan'),
                                 TextEntry::make('village.district.name')
                                     ->label('Kecamatan')
                                     ->badge()
-                                    ->color('warning'),
+                                    ->color('warning')
+                                    ->placeholder('Tidak dipetakan'),
                                 TextEntry::make('village.name')
                                     ->label('Desa/Kelurahan')
                                     ->badge()
-                                    ->color('primary'),
+                                    ->color('primary')
+                                    ->placeholder('Tidak dipetakan'),
                             ]),
                     ])
                     ->collapsible(),
@@ -134,7 +169,7 @@ class CooperativeInfolist
                                     ->badge()
                                     ->color(fn ($state) => $state ? 'success' : 'gray')
                                     ->icon(fn ($state) => $state ? 'heroicon-o-document-check' : 'heroicon-o-document-minus')
-                                    ->url(fn ($record) => $record->ad_file ? asset('storage/'.$record->ad_file) : null)
+                                    ->url(fn ($record) => MediaUrl::fromKey($record->ad_file))
                                     ->openUrlInNewTab()
                                     ->helperText(fn ($record) => $record->ad_file ? 'Klik untuk membuka file AD' : null),
                                 TextEntry::make('art_file')
@@ -143,7 +178,7 @@ class CooperativeInfolist
                                     ->badge()
                                     ->color(fn ($state) => $state ? 'success' : 'gray')
                                     ->icon(fn ($state) => $state ? 'heroicon-o-document-check' : 'heroicon-o-document-minus')
-                                    ->url(fn ($record) => $record->art_file ? asset('storage/'.$record->art_file) : null)
+                                    ->url(fn ($record) => MediaUrl::fromKey($record->art_file))
                                     ->openUrlInNewTab()
                                     ->helperText(fn ($record) => $record->art_file ? 'Klik untuk membuka file ART' : null),
                             ]),

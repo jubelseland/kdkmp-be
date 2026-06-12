@@ -6,24 +6,27 @@ use App\Models\Cooperative;
 use App\Services\FinancialReportService;
 use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\WithColumnWidths;
+use Maatwebsite\Excel\Concerns\WithCustomStartCell;
+use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
-use Maatwebsite\Excel\Concerns\WithColumnWidths;
-use Maatwebsite\Excel\Concerns\WithCustomStartCell;
-use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Events\AfterSheet;
-use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
-use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class BalanceSheetExport implements FromCollection, WithHeadings, WithMapping, WithStyles, WithTitle, WithColumnWidths, WithCustomStartCell, WithEvents
+class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustomStartCell, WithEvents, WithHeadings, WithMapping, WithStyles, WithTitle
 {
     protected int $cooperativeId;
+
     protected string $reportDate;
+
     protected array $balanceSheetData;
+
     protected ?Cooperative $cooperative = null;
 
     public function __construct(int $cooperativeId, string $reportDate)
@@ -32,7 +35,7 @@ class BalanceSheetExport implements FromCollection, WithHeadings, WithMapping, W
         $this->reportDate = $reportDate;
         $this->cooperative = Cooperative::find($cooperativeId);
 
-        $service = new FinancialReportService();
+        $service = new FinancialReportService;
         $this->balanceSheetData = $service->getBalanceSheet($cooperativeId, $reportDate);
     }
 
@@ -59,7 +62,7 @@ class BalanceSheetExport implements FromCollection, WithHeadings, WithMapping, W
         foreach ($this->balanceSheetData['assets']['current_assets'] as $item) {
             $rows[] = [
                 'type' => 'item',
-                'description' => $item['account_code'] . ' - ' . $item['account_name'],
+                'description' => $item['account_code'].' - '.$item['account_name'],
                 'amount' => (float) $item['amount'],
             ];
         }
@@ -81,15 +84,15 @@ class BalanceSheetExport implements FromCollection, WithHeadings, WithMapping, W
         foreach ($this->balanceSheetData['assets']['fixed_assets'] as $item) {
             $rows[] = [
                 'type' => 'item',
-                'description' => $item['account_code'] . ' - ' . $item['account_name'],
+                'description' => $item['account_code'].' - '.$item['account_name'],
                 'amount' => (float) ($item['net_amount'] ?? $item['amount']),
             ];
             // Add depreciation line if exists
             if (isset($item['depreciation_amount']) && $item['depreciation_amount'] > 0) {
-                $depAccountCode = isset($item['depreciation_account']) ? ' (' . $item['depreciation_account']['account_code'] . ')' : '';
+                $depAccountCode = isset($item['depreciation_account']) ? ' ('.$item['depreciation_account']['account_code'].')' : '';
                 $rows[] = [
                     'type' => 'depreciation',
-                    'description' => '  Dikurangi: Akumulasi Penyusutan' . $depAccountCode,
+                    'description' => '  Dikurangi: Akumulasi Penyusutan'.$depAccountCode,
                     'amount' => (float) -$item['depreciation_amount'],
                 ];
             }
@@ -98,6 +101,28 @@ class BalanceSheetExport implements FromCollection, WithHeadings, WithMapping, W
             'type' => 'subtotal',
             'description' => 'Total Aset Tetap',
             'amount' => (float) $this->balanceSheetData['assets']['total_fixed_assets'],
+        ];
+        $rows[] = [
+            'type' => 'empty',
+            'description' => '',
+            'amount' => null,
+        ];
+        $rows[] = [
+            'type' => 'subsection',
+            'description' => 'Aset Tak Berwujud',
+            'amount' => null,
+        ];
+        foreach ($this->balanceSheetData['assets']['intangible_assets'] ?? [] as $item) {
+            $rows[] = [
+                'type' => 'item',
+                'description' => $item['account_code'].' - '.$item['account_name'],
+                'amount' => (float) ($item['net_amount'] ?? $item['amount']),
+            ];
+        }
+        $rows[] = [
+            'type' => 'subtotal',
+            'description' => 'Total Aset Tak Berwujud',
+            'amount' => (float) ($this->balanceSheetData['assets']['total_intangible_assets'] ?? 0),
         ];
         $rows[] = [
             'type' => 'total',
@@ -124,7 +149,7 @@ class BalanceSheetExport implements FromCollection, WithHeadings, WithMapping, W
         foreach ($this->balanceSheetData['liabilities']['current_liabilities'] as $item) {
             $rows[] = [
                 'type' => 'item',
-                'description' => $item['account_code'] . ' - ' . $item['account_name'],
+                'description' => $item['account_code'].' - '.$item['account_name'],
                 'amount' => (float) $item['amount'],
             ];
         }
@@ -146,7 +171,7 @@ class BalanceSheetExport implements FromCollection, WithHeadings, WithMapping, W
         foreach ($this->balanceSheetData['liabilities']['long_term_liabilities'] as $item) {
             $rows[] = [
                 'type' => 'item',
-                'description' => $item['account_code'] . ' - ' . $item['account_name'],
+                'description' => $item['account_code'].' - '.$item['account_name'],
                 'amount' => (float) $item['amount'],
             ];
         }
@@ -175,7 +200,7 @@ class BalanceSheetExport implements FromCollection, WithHeadings, WithMapping, W
         foreach ($this->balanceSheetData['equity']['equity_accounts'] as $item) {
             $rows[] = [
                 'type' => 'item',
-                'description' => $item['account_code'] . ' - ' . $item['account_name'],
+                'description' => $item['account_code'].' - '.$item['account_name'],
                 'amount' => (float) $item['amount'],
             ];
         }
@@ -230,7 +255,7 @@ class BalanceSheetExport implements FromCollection, WithHeadings, WithMapping, W
 
         // Format date
         $dateFormatted = Carbon::parse($this->reportDate)->format('d/m/Y');
-        $dateText = 'Per Tanggal: ' . $dateFormatted;
+        $dateText = 'Per Tanggal: '.$dateFormatted;
 
         // Add header rows
         // Row 1: Title "LAPORAN POSISI KEUANGAN"

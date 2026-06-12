@@ -671,9 +671,25 @@ Mendapatkan daftar kelurahan/desa berdasarkan kecamatan.
 
 ### Koperasi
 
-**GET** `/api/auth/cooperatives?village_id=1`
+**GET** `/api/auth/cooperatives`
 
-Mendapatkan daftar koperasi berdasarkan kelurahan/desa.
+Mendapatkan daftar koperasi aktif dengan pagination dan pencarian.
+
+| Parameter    | Wajib | Keterangan |
+| ------------ | ----- | ---------- |
+| `type`       | Tidak | `kdkmp` (default) atau `umum` |
+| `village_id` | Ya\*  | Wajib untuk `type=kdkmp`; opsional untuk `umum` |
+| `search`     | Tidak | Cari berdasarkan nama atau nomor badan hukum |
+| `page`       | Tidak | Halaman (default: 1) |
+| `per_page`   | Tidak | Jumlah per halaman (default: 15, maks: 100) |
+
+Contoh koperasi umum:
+
+```
+GET /api/auth/cooperatives?type=umum&search=sejahtera&page=1&per_page=20
+```
+
+Respons menyertakan `data` (array koperasi) dan `pagination` (`current_page`, `last_page`, `per_page`, `total`, `from`, `to`).
 
 ### Lokasi Koperasi
 

@@ -2,10 +2,11 @@
 
 namespace App\Http\Resources\Courier;
 
+use App\Http\Resources\ApiJsonResource;
+use App\Support\MediaUrl;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\JsonResource;
 
-class CourierProfileResource extends JsonResource
+class CourierProfileResource extends ApiJsonResource
 {
     /**
      * Transform the resource into an array.
@@ -21,7 +22,7 @@ class CourierProfileResource extends JsonResource
             'phone' => $this->phone,
             'vehicle_type' => $this->vehicle_type,
             'vehicle_number' => $this->vehicle_number,
-            'photo' => $this->photo ? asset('storage/' . $this->photo) : null,
+            'photo' => MediaUrl::fromKey($this->photo),
             'is_available' => $this->is_available,
             'total_deliveries' => $this->total_deliveries,
             'wallet' => $this->when($this->relationLoaded('wallet'), function () {

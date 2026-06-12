@@ -8,6 +8,7 @@ use App\Models\Partner;
 use App\Models\ProgramType;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
+use Filament\Facades\Filament;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,10 +24,10 @@ class ListPartners extends ListRecords
             Action::make('export')
                 ->label('Export Excel')
                 ->icon('heroicon-o-document-arrow-up')
-                ->color('primary')
+                ->color('success')
                 ->action(function () {
-                    $cooperativeId = \Filament\Facades\Filament::getTenant()?->id;
-                    $filename = 'daftar-mitra-' . now()->format('Y-m-d-His') . '.xlsx';
+                    $cooperativeId = Filament::getTenant()?->id;
+                    $filename = 'daftar-mitra-'.now()->format('Y-m-d-His').'.xlsx';
 
                     return Excel::download(
                         new PartnerExport($cooperativeId),
@@ -44,8 +45,8 @@ class ListPartners extends ListRecords
     {
         $tabs = [
             'all' => Tab::make('Semua')
-                ->badge(fn() => Partner::count())
-                ->icon('heroicon-o-list-bullet')
+                ->badge(fn () => Partner::count())
+                ->icon('heroicon-o-list-bullet'),
         ];
 
         // Ambil semua program type yang aktif
@@ -53,8 +54,8 @@ class ListPartners extends ListRecords
 
         foreach ($programTypes as $programType) {
             $tabs[$programType->code] = Tab::make($programType->name)
-                ->modifyQueryUsing(fn(Builder $query) => $query->where('program_type_id', $programType->id))
-                ->badge(fn() => Partner::where('program_type_id', $programType->id)->count());
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('program_type_id', $programType->id))
+                ->badge(fn () => Partner::where('program_type_id', $programType->id)->count());
         }
 
         return $tabs;

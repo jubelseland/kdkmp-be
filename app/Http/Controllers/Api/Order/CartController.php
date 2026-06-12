@@ -5,36 +5,31 @@ namespace App\Http\Controllers\Api\Order;
 use App\Http\Controllers\Controller;
 use App\Models\Cart;
 use App\Models\Product;
+use App\Models\ProductUnit;
+use App\Support\MediaUrl;
+use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class CartController extends Controller
 {
+    use ApiResponse;
+
     /**
      * Get cart items
      */
     public function index(Request $request): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $member = $user->member;
-
-            if (! $member) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data anggota tidak ditemukan',
-                ], 404);
-            }
+            $member = $request->attributes->get('member');
 
             // Filter by product type (optional) - untuk memisahkan cart sembako dan apotek
             $productType = $request->get('type'); // grocery, pharmacy, general
 
             // Use relationship for better query optimization
             $cartItems = $member->cartItems()
-                ->with(['product.store', 'product.categories']);
+                ->with(['product.store', 'product.categories', 'productUnit']);
 
             // Filter by product type jika ada
             if ($productType) {
@@ -61,7 +56,7 @@ class CartController extends Controller
 
                 foreach ($items as $item) {
                     $product = $item->product;
-                    $effectivePrice = $product->effectiveSellingPriceForMember($member->id);
+                    $effectivePrice = $this->resolveCartEffectivePrice($item, $member->id);
                     $itemTotal = $item->quantity * $effectivePrice;
                     $storeTotal += $itemTotal;
                     $totalAmount += $itemTotal;
@@ -69,7 +64,10 @@ class CartController extends Controller
 
                     // Check if product is still available
                     $isAvailable = $product->is_active && $product->stock_quantity > 0;
-                    $maxQuantity = $isAvailable ? $product->stock_quantity : $item->quantity;
+                    $conversionFactor = max(1, (int) ($item->productUnit?->conversion_factor ?? 1));
+                    $maxQuantity = $isAvailable
+                        ? (int) floor($product->stock_quantity / $conversionFactor)
+                        : $item->quantity;
 
                     $storeItems[] = [
                         'id' => $item->id,
@@ -83,16 +81,22 @@ class CartController extends Controller
                             'stock_quantity' => $product->stock_quantity,
                             'type' => $product->type, // grocery, pharmacy, general
                             'images' => $product->images ? array_map(function ($image) {
-                                return asset('storage/'.$image);
+                                return MediaUrl::fromKey($image);
                             }, $product->images) : [],
                             'is_active' => $product->is_active,
                         ],
                         'quantity' => $item->quantity,
+                        'product_unit' => $item->productUnit ? [
+                            'id' => $item->productUnit->id,
+                            'label' => $item->productUnit->label,
+                            'unit' => $item->productUnit->unit,
+                            'conversion_factor' => (int) $item->productUnit->conversion_factor,
+                        ] : null,
                         'unit_price' => $effectivePrice,
                         'total_price' => (float) $itemTotal,
                         'is_available' => $isAvailable,
                         'max_quantity' => $maxQuantity,
-                        'created_at' => $item->created_at->format('Y-m-d H:i:s'),
+                        'created_at' => $item->created_at?->toISOString(),
                     ];
                 }
 
@@ -102,31 +106,23 @@ class CartController extends Controller
                         'name' => $store->name,
                         'slug' => $store->slug,
                         'store_type' => $store->store_type,
-                        'logo' => $store->logo ? asset('storage/'.$store->logo) : null,
+                        'logo' => MediaUrl::fromKey($store->logo),
                     ],
                     'items' => $storeItems,
                     'store_total' => (float) $storeTotal,
                 ];
             }
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Keranjang berhasil diambil',
-                'data' => [
-                    'cart' => $formattedItems,
-                    'summary' => [
-                        'total_items' => $totalItems,
-                        'total_amount' => (float) $totalAmount,
-                        'total_stores' => count($formattedItems),
-                    ],
+            return $this->successResponse([
+                'cart' => $formattedItems,
+                'summary' => [
+                    'total_items' => $totalItems,
+                    'total_amount' => (float) $totalAmount,
+                    'total_stores' => count($formattedItems),
                 ],
-            ], 200);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal mengambil keranjang',
-                'error' => $e->getMessage(),
-            ], 500);
+            ], 'Keranjang berhasil diambil');
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengambil keranjang', $e);
         }
     }
 
@@ -136,19 +132,12 @@ class CartController extends Controller
     public function store(Request $request): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $member = $user->member;
-
-            if (! $member) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data anggota tidak ditemukan',
-                ], 404);
-            }
+            $member = $request->attributes->get('member');
 
             $request->validate([
                 'product_id' => 'required|exists:products,id',
                 'quantity' => 'required|integer|min:1',
+                'product_unit_id' => 'nullable|integer|exists:product_units,id',
             ]);
 
             $product = Product::where('cooperative_id', $member->cooperative_id)
@@ -156,10 +145,16 @@ class CartController extends Controller
                 ->find($request->product_id);
 
             if (! $product) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Produk tidak ditemukan atau tidak aktif',
-                ], 404);
+                return $this->notFoundResponse('Produk tidak ditemukan atau tidak aktif');
+            }
+
+            $productUnit = $this->resolveRequestedProductUnit(
+                product: $product,
+                productUnitId: $request->integer('product_unit_id')
+            );
+
+            if (! $productUnit) {
+                return $this->errorResponse('Satuan produk tidak valid atau tidak aktif', 422);
             }
 
             DB::beginTransaction();
@@ -168,6 +163,7 @@ class CartController extends Controller
             $existingCart = Cart::withTrashed()
                 ->where('member_id', $member->id)
                 ->where('product_id', $request->product_id)
+                ->where('product_unit_id', $productUnit->id)
                 ->first();
 
             $currentQuantity = 0;
@@ -176,15 +172,13 @@ class CartController extends Controller
             }
 
             $totalQuantity = $currentQuantity + $request->quantity;
+            $requestedBaseQuantity = $totalQuantity * (int) $productUnit->conversion_factor;
 
-            // Check stock availability (considering existing cart quantity)
-            if ($totalQuantity > $product->stock_quantity) {
+            // Validasi stok dalam base unit, bukan dalam satuan cart.
+            if ($requestedBaseQuantity > $product->stock_quantity) {
                 DB::rollBack();
 
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Jumlah melebihi stok yang tersedia. Stok tersedia: '.$product->stock_quantity,
-                ], 422);
+                return $this->errorResponse('Jumlah melebihi stok yang tersedia. Stok tersedia: '.$product->stock_quantity, 422);
             }
 
             if ($existingCart) {
@@ -199,47 +193,40 @@ class CartController extends Controller
                 $cartItem = Cart::create([
                     'member_id' => $member->id,
                     'product_id' => $request->product_id,
+                    'product_unit_id' => $productUnit->id,
                     'quantity' => $request->quantity,
                 ]);
             }
 
             DB::commit();
 
-            $cartItem->load(['product.store', 'product.categories']);
+            $cartItem->load(['product.store', 'product.categories', 'productUnit']);
 
-            $effectivePrice = $cartItem->product->effectiveSellingPriceForMember($member->id);
+            $effectivePrice = $this->resolveCartEffectivePrice($cartItem, $member->id);
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Produk berhasil ditambahkan ke keranjang',
-                'data' => [
-                    'cart_item' => [
-                        'id' => $cartItem->id,
-                        'product' => [
-                            'id' => $cartItem->product->id,
-                            'name' => $cartItem->product->name,
-                            ...$this->memberStorefrontProductPrices($cartItem->product, $effectivePrice),
-                        ],
-                        'quantity' => $cartItem->quantity,
-                        'unit_price' => $effectivePrice,
-                        'total_price' => (float) ($cartItem->quantity * $effectivePrice),
+            return $this->createdResponse([
+                'cart_item' => [
+                    'id' => $cartItem->id,
+                    'product' => [
+                        'id' => $cartItem->product->id,
+                        'name' => $cartItem->product->name,
+                        ...$this->memberStorefrontProductPrices($cartItem->product, $effectivePrice),
                     ],
+                    'quantity' => $cartItem->quantity,
+                    'product_unit' => [
+                        'id' => $productUnit->id,
+                        'label' => $productUnit->label,
+                        'unit' => $productUnit->unit,
+                        'conversion_factor' => (int) $productUnit->conversion_factor,
+                    ],
+                    'unit_price' => $effectivePrice,
+                    'total_price' => (float) ($cartItem->quantity * $effectivePrice),
                 ],
-            ], 201);
-        } catch (ValidationException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validasi gagal',
-                'errors' => $e->errors(),
-            ], 422);
-        } catch (\Exception $e) {
+            ], 'Produk berhasil ditambahkan ke keranjang');
+        } catch (\Throwable $e) {
             DB::rollBack();
 
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal menambahkan produk ke keranjang',
-                'error' => $e->getMessage(),
-            ], 500);
+            return $this->serverErrorResponse('Gagal menambahkan produk ke keranjang', $e);
         }
     }
 
@@ -249,123 +236,113 @@ class CartController extends Controller
     public function update(Request $request, int $id): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $member = $user->member;
-
-            if (! $member) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data anggota tidak ditemukan',
-                ], 404);
-            }
+            $member = $request->attributes->get('member');
 
             $request->validate([
                 'quantity' => 'required|integer|min:1',
             ]);
 
             $cartItem = Cart::where('member_id', $member->id)
-                ->with('product')
+                ->with(['product', 'productUnit'])
                 ->find($id);
 
             if (! $cartItem) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Item keranjang tidak ditemukan',
-                ], 404);
+                return $this->notFoundResponse('Item keranjang tidak ditemukan');
             }
 
             $product = $cartItem->product;
 
             // Check if product is still active
             if (! $product->is_active) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Produk tidak aktif lagi',
-                ], 422);
+                return $this->errorResponse('Produk tidak aktif lagi', 422);
             }
 
             // Check stock availability
-            if ($product->stock_quantity < $request->quantity) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Stok produk tidak mencukupi. Stok tersedia: '.$product->stock_quantity,
-                ], 422);
+            $conversionFactor = max(1, (int) ($cartItem->productUnit?->conversion_factor ?? 1));
+            $requestedBaseQuantity = $request->quantity * $conversionFactor;
+
+            if ($product->stock_quantity < $requestedBaseQuantity) {
+                return $this->errorResponse('Stok produk tidak mencukupi. Stok tersedia: '.$product->stock_quantity, 422);
             }
 
             $cartItem->update(['quantity' => $request->quantity]);
 
-            $effectivePrice = $product->effectiveSellingPriceForMember($member->id);
+            $effectivePrice = $this->resolveCartEffectivePrice($cartItem->fresh(['product', 'productUnit']), $member->id);
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Jumlah item berhasil diupdate',
-                'data' => [
-                    'cart_item' => [
-                        'id' => $cartItem->id,
-                        'product' => [
-                            'id' => $product->id,
-                            'name' => $product->name,
-                            ...$this->memberStorefrontProductPrices($product, $effectivePrice),
-                        ],
-                        'quantity' => $cartItem->quantity,
-                        'unit_price' => $effectivePrice,
-                        'total_price' => (float) ($cartItem->quantity * $effectivePrice),
+            return $this->successResponse([
+                'cart_item' => [
+                    'id' => $cartItem->id,
+                    'product' => [
+                        'id' => $product->id,
+                        'name' => $product->name,
+                        ...$this->memberStorefrontProductPrices($product, $effectivePrice),
                     ],
+                    'quantity' => $cartItem->quantity,
+                    'product_unit' => $cartItem->productUnit ? [
+                        'id' => $cartItem->productUnit->id,
+                        'label' => $cartItem->productUnit->label,
+                        'unit' => $cartItem->productUnit->unit,
+                        'conversion_factor' => (int) $cartItem->productUnit->conversion_factor,
+                    ] : null,
+                    'unit_price' => $effectivePrice,
+                    'total_price' => (float) ($cartItem->quantity * $effectivePrice),
                 ],
-            ], 200);
-        } catch (ValidationException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validasi gagal',
-                'errors' => $e->errors(),
-            ], 422);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal update item keranjang',
-                'error' => $e->getMessage(),
-            ], 500);
+            ], 'Jumlah item berhasil diupdate');
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal update item keranjang', $e);
         }
     }
 
     /**
      * Remove item from cart
      */
-    public function destroy(int $id): JsonResponse
+    public function destroy(Request $request, int $id): JsonResponse
     {
         try {
-            $user = Auth::user();
-            $member = $user->member;
-
-            if (! $member) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data anggota tidak ditemukan',
-                ], 404);
-            }
+            $member = $request->attributes->get('member');
 
             $cartItem = Cart::where('member_id', $member->id)->find($id);
 
             if (! $cartItem) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Item keranjang tidak ditemukan',
-                ], 404);
+                return $this->notFoundResponse('Item keranjang tidak ditemukan');
             }
 
             $cartItem->delete();
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Item berhasil dihapus dari keranjang',
-            ], 200);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal menghapus item dari keranjang',
-                'error' => $e->getMessage(),
-            ], 500);
+            return $this->successResponse(null, 'Item berhasil dihapus dari keranjang');
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal menghapus item dari keranjang', $e);
         }
+    }
+
+    private function resolveRequestedProductUnit(Product $product, ?int $productUnitId): ?ProductUnit
+    {
+        if ($productUnitId) {
+            return ProductUnit::query()
+                ->whereKey($productUnitId)
+                ->where('product_id', $product->id)
+                ->where('cooperative_id', $product->cooperative_id)
+                ->where('is_active', true)
+                ->first();
+        }
+
+        return ProductUnit::query()
+            ->where('product_id', $product->id)
+            ->where('cooperative_id', $product->cooperative_id)
+            ->where('is_active', true)
+            ->where('is_default', true)
+            ->orderBy('sort_order')
+            ->first();
+    }
+
+    private function resolveCartEffectivePrice(Cart $cartItem, int $memberId): float
+    {
+        $productUnit = $cartItem->productUnit;
+        if ($productUnit) {
+            return $productUnit->effectivePrice((int) $cartItem->quantity, $memberId);
+        }
+
+        return $cartItem->product->effectiveSellingPriceForMember($memberId);
     }
 
     /**

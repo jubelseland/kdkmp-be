@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Partners\Schemas;
 
 use App\Models\ProgramType;
+use App\Support\UploadHelper;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
@@ -74,9 +75,10 @@ class PartnerForm
                             ->columnSpanFull(),
                         FileUpload::make('logo')
                             ->label('Logo')
-                            ->disk('public')
+                            ->disk('s3-proxy')
                             ->directory('partners/logos')
                             ->visibility('public')
+                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                             ->image()
                             ->imageEditor()
                             ->imageEditorAspectRatios([

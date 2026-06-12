@@ -10,63 +10,74 @@ use Livewire\Component;
 
 class GeneralLedgerDetailModal extends Component
 {
-  public string $accountCode;
-  public ?string $startDate = null;
-  public ?string $endDate = null;
+    public string $accountCode;
 
-  protected FinancialReportService $financialReportService;
+    public ?string $startDate = null;
 
-  public function boot(FinancialReportService $financialReportService)
-  {
-    $this->financialReportService = $financialReportService;
-  }
+    public ?string $endDate = null;
 
-  public function mount(string $accountCode, ?string $startDate = null, ?string $endDate = null)
-  {
-    $this->accountCode = $accountCode;
-    $this->startDate = $startDate;
-    $this->endDate = $endDate;
-  }
+    protected FinancialReportService $financialReportService;
 
-  public function getLedgerDataProperty()
-  {
-    $cooperativeId = Filament::getTenant()?->id;
-
-    if (!$cooperativeId) {
-      return null;
+    public function boot(FinancialReportService $financialReportService)
+    {
+        $this->financialReportService = $financialReportService;
     }
 
-    // Use provided dates or default to current month
-    $startDate = $this->startDate ?? Carbon::now()->startOfMonth()->format('Y-m-d');
-    $endDate = $this->endDate ?? Carbon::now()->format('Y-m-d');
-
-    return $this->financialReportService->getGeneralLedger(
-      $cooperativeId,
-      $this->accountCode,
-      $startDate,
-      $endDate
-    );
-  }
-
-  public function getAccountProperty()
-  {
-    return ChartOfAccount::where('code', $this->accountCode)->first();
-  }
-
-  public function render()
-  {
-    $ledgerData = $this->ledgerData;
-    $account = $this->account;
-
-    if (!$ledgerData || !$account) {
-      return view('livewire.general-ledger-detail-modal', [
-        'error' => 'Data tidak ditemukan',
-      ]);
+    public function mount(string $accountCode, ?string $startDate = null, ?string $endDate = null)
+    {
+        $this->accountCode = $accountCode;
+        $this->startDate = $startDate;
+        $this->endDate = $endDate;
     }
 
-    return view('livewire.general-ledger-detail-modal', [
-      'ledgerData' => $ledgerData,
-      'account' => $account,
-    ]);
-  }
+    public function getLedgerDataProperty()
+    {
+        $cooperativeId = Filament::getTenant()?->id;
+
+        if (! $cooperativeId) {
+            return null;
+        }
+
+        // Use provided dates or default to current month
+        $startDate = $this->startDate ?? Carbon::now()->startOfMonth()->format('Y-m-d');
+        $endDate = $this->endDate ?? Carbon::now()->format('Y-m-d');
+
+        return $this->financialReportService->getGeneralLedger(
+            $cooperativeId,
+            $this->accountCode,
+            $startDate,
+            $endDate
+        );
+    }
+
+    public function getAccountProperty()
+    {
+        $cooperativeId = Filament::getTenant()?->id;
+
+        if (! $cooperativeId) {
+            return null;
+        }
+
+        return ChartOfAccount::query()
+            ->forCooperative($cooperativeId)
+            ->where('code', $this->accountCode)
+            ->first();
+    }
+
+    public function render()
+    {
+        $ledgerData = $this->ledgerData;
+        $account = $this->account;
+
+        if (! $ledgerData || ! $account) {
+            return view('livewire.general-ledger-detail-modal', [
+                'error' => 'Data tidak ditemukan',
+            ]);
+        }
+
+        return view('livewire.general-ledger-detail-modal', [
+            'ledgerData' => $ledgerData,
+            'account' => $account,
+        ]);
+    }
 }

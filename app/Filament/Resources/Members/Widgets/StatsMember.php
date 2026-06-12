@@ -2,27 +2,41 @@
 
 namespace App\Filament\Resources\Members\Widgets;
 
+use App\Models\Member;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
-use App\Models\Member;
+use Illuminate\Database\Eloquent\Builder;
 
 class StatsMember extends StatsOverviewWidget
 {
-  protected static bool $isLazy = false;
+    protected static bool $isLazy = false;
 
-  protected function getStats(): array
-  {
-    $totalMembers = Member::query()->count();
-    $totalMale = Member::query()->where('gender', 'male')->count();
-    $totalFemale = Member::query()->where('gender', 'female')->count();
+    protected function getStats(): array
+    {
+        $activeMembers = $this->activeMembersQuery();
 
-    return [
-      Stat::make('Total Anggota', (string) $totalMembers)
-        ->icon('heroicon-m-user-group'),
-      Stat::make('Laki-laki', (string) $totalMale)
-        ->icon('heroicon-m-user'),
-      Stat::make('Perempuan', (string) $totalFemale)
-        ->icon('heroicon-m-user'),
-    ];
-  }
+        $totalMembers = (clone $activeMembers)->count();
+        $totalMale = (clone $activeMembers)->where('gender', 'male')->count();
+        $totalFemale = (clone $activeMembers)->where('gender', 'female')->count();
+
+        return [
+            Stat::make('Total Anggota Aktif', (string) $totalMembers)
+                ->description('Status aktif')
+                ->icon('heroicon-m-user-group'),
+            Stat::make('Laki-laki', (string) $totalMale)
+                ->description('Anggota aktif')
+                ->icon('heroicon-m-user'),
+            Stat::make('Perempuan', (string) $totalFemale)
+                ->description('Anggota aktif')
+                ->icon('heroicon-m-user'),
+        ];
+    }
+
+    /**
+     * @return Builder<Member>
+     */
+    private function activeMembersQuery(): Builder
+    {
+        return Member::query()->where('membership_status', 'active');
+    }
 }

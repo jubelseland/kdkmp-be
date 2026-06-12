@@ -4,6 +4,7 @@ namespace App\Filament\Resources\ProgramPackages\Schemas;
 
 use App\Models\Partner;
 use App\Models\ProgramType;
+use App\Support\UploadHelper;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\RichEditor;
@@ -30,14 +31,15 @@ class ProgramPackageForm
                             ->searchable()
                             ->required()
                             ->reactive()
-                            ->afterStateUpdated(fn($set) => $set('partner_id', null)),
+                            ->afterStateUpdated(fn ($set) => $set('partner_id', null)),
                         Select::make('partner_id')
                             ->label('Mitra Tabungan')
                             ->options(function ($get) {
                                 $programTypeId = $get('program_type_id');
-                                if (!$programTypeId) {
+                                if (! $programTypeId) {
                                     return [];
                                 }
+
                                 return Partner::where('program_type_id', $programTypeId)
                                     ->where('is_active', true)
                                     ->pluck('name', 'id');
@@ -53,9 +55,9 @@ class ProgramPackageForm
                             ->maxLength(255),
                         TextInput::make('price')
                             ->label('Harga Dasar')
-                            ->numeric()
                             ->prefix('Rp')
-                            ->inputMode('decimal')
+                            ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
+                            ->numeric()
                             ->minValue(0)
                             ->placeholder('0')
                             ->required()
@@ -66,9 +68,10 @@ class ProgramPackageForm
                             ->columnSpanFull(),
                         FileUpload::make('images')
                             ->label('Gambar Paket')
-                            ->disk('public')
+                            ->disk('s3-proxy')
                             ->directory('program-packages/images')
                             ->visibility('public')
+                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                             ->image()
                             ->imageEditor()
                             ->imageEditorAspectRatios([
@@ -102,9 +105,9 @@ class ProgramPackageForm
                                     ->helperText('Nama varian, contoh: Quad (4 orang, 1 kamar)'),
                                 TextInput::make('price')
                                     ->label('Harga')
-                                    ->numeric()
                                     ->prefix('Rp')
-                                    ->inputMode('decimal')
+                                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
+                                    ->numeric()
                                     ->minValue(0)
                                     ->placeholder('0')
                                     ->required()
@@ -113,7 +116,7 @@ class ProgramPackageForm
                             ->columns(2)
                             ->addActionLabel('Tambah Varian')
                             ->reorderable()
-                            ->itemLabel(fn(array $state): ?string => $state['name'] ?? null)
+                            ->itemLabel(fn (array $state): ?string => $state['name'] ?? null)
                             ->collapsible()
                             ->defaultItems(0),
                     ]),

@@ -5,6 +5,7 @@ namespace App\Rules;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 
 class SecurePdfUpload implements ValidationRule
 {
@@ -16,7 +17,7 @@ class SecurePdfUpload implements ValidationRule
     /**
      * PDF magic bytes signature
      */
-    private const PDF_MAGIC_BYTES = "%PDF-";
+    private const PDF_MAGIC_BYTES = '%PDF-';
 
     /**
      * Dangerous patterns to detect in PDF content
@@ -38,14 +39,27 @@ class SecurePdfUpload implements ValidationRule
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         // Check if value is an UploadedFile
-        if (!$value instanceof UploadedFile) {
+        if (! $value instanceof UploadedFile) {
             $fail('File upload tidak valid.');
+
             return;
         }
 
-        // 1. Check file size
-        if ($value->getSize() > self::MAX_FILE_SIZE) {
+        // 1. Check file size (Livewire temp can be missing across replicas or after cleanup)
+        try {
+            $size = $value->getSize();
+        } catch (\Throwable $e) {
+            Log::warning('SecurePdfUpload: cannot read temporary upload', [
+                'message' => $e->getMessage(),
+            ]);
+            $fail('File sementara tidak ditemukan di server. Silakan unggah ulang.');
+
+            return;
+        }
+
+        if ($size > self::MAX_FILE_SIZE) {
             $fail('Ukuran file PDF maksimal 10MB.');
+
             return;
         }
 
@@ -56,18 +70,21 @@ class SecurePdfUpload implements ValidationRule
         // 3. Block files without name (e.g., .htaccess, .env)
         if (empty($originalName) || str_starts_with($originalName, '.')) {
             $fail('Nama file tidak valid.');
+
             return;
         }
 
         // 4. Check for double extensions (e.g., file.php.pdf, file.html.pdf)
         if ($this->hasDoubleExtension($originalName)) {
             $fail('File dengan ekstensi ganda tidak diperbolehkan.');
+
             return;
         }
 
         // 5. Validate extension
         if ($extension !== 'pdf') {
             $fail('Hanya file PDF yang diperbolehkan.');
+
             return;
         }
 
@@ -75,18 +92,21 @@ class SecurePdfUpload implements ValidationRule
         $mimeType = $value->getMimeType();
         if ($mimeType !== 'application/pdf') {
             $fail('Tipe file harus berupa PDF.');
+
             return;
         }
 
         // 7. Validate PDF magic bytes (file signature)
-        if (!$this->validatePdfMagicBytes($value)) {
+        if (! $this->validatePdfMagicBytes($value)) {
             $fail('File tidak valid atau rusak. Signature file tidak sesuai dengan PDF.');
+
             return;
         }
 
         // 8. Scan PDF content for dangerous patterns
         if ($this->containsDangerousContent($value)) {
             $fail('File PDF mengandung konten berbahaya (JavaScript, Auto-Action, dll) dan tidak dapat diunggah.');
+
             return;
         }
     }
@@ -134,7 +154,7 @@ class SecurePdfUpload implements ValidationRule
             'wsf',
         ];
 
-        return !empty($secondExtension) && in_array(strtolower($secondExtension), $dangerousExtensions, true);
+        return ! empty($secondExtension) && in_array(strtolower($secondExtension), $dangerousExtensions, true);
     }
 
     /**
@@ -142,8 +162,8 @@ class SecurePdfUpload implements ValidationRule
      */
     private function validatePdfMagicBytes(UploadedFile $file): bool
     {
-        $handle = fopen($file->getRealPath(), 'rb');
-        if (!$handle) {
+        $handle = method_exists($file, 'readStream') ? $file->readStream() : @fopen($file->getRealPath(), 'rb');
+        if (! $handle) {
             return false;
         }
 
@@ -164,7 +184,7 @@ class SecurePdfUpload implements ValidationRule
      */
     private function containsDangerousContent(UploadedFile $file): bool
     {
-        $content = file_get_contents($file->getRealPath());
+        $content = method_exists($file, 'get') ? $file->get() : @file_get_contents($file->getRealPath());
 
         if ($content === false) {
             return true; // If we can't read the file, consider it dangerous

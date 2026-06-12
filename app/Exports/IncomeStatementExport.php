@@ -6,26 +6,29 @@ use App\Models\Cooperative;
 use App\Services\FinancialReportService;
 use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\WithColumnWidths;
+use Maatwebsite\Excel\Concerns\WithCustomStartCell;
+use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
-use Maatwebsite\Excel\Concerns\WithColumnWidths;
-use Maatwebsite\Excel\Concerns\WithCustomStartCell;
-use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Events\AfterSheet;
-use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
-use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
-use PhpOffice\PhpSpreadsheet\Style\Color;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class IncomeStatementExport implements FromCollection, WithHeadings, WithMapping, WithStyles, WithTitle, WithColumnWidths, WithCustomStartCell, WithEvents
+class IncomeStatementExport implements FromCollection, WithColumnWidths, WithCustomStartCell, WithEvents, WithHeadings, WithMapping, WithStyles, WithTitle
 {
     protected int $cooperativeId;
+
     protected string $startDate;
+
     protected string $endDate;
+
     protected array $incomeStatementData;
+
     protected ?Cooperative $cooperative = null;
 
     public function __construct(int $cooperativeId, string $startDate, string $endDate)
@@ -35,7 +38,7 @@ class IncomeStatementExport implements FromCollection, WithHeadings, WithMapping
         $this->endDate = $endDate;
         $this->cooperative = Cooperative::find($cooperativeId);
 
-        $service = new FinancialReportService();
+        $service = new FinancialReportService;
         $this->incomeStatementData = $service->getIncomeStatement($cooperativeId, $startDate, $endDate);
     }
 
@@ -56,12 +59,20 @@ class IncomeStatementExport implements FromCollection, WithHeadings, WithMapping
             'amount' => null,
         ];
 
-        foreach ($this->incomeStatementData['revenues'] as $unitName => $revenues) {
+        $units = collect(array_keys($this->incomeStatementData['revenues'] ?? []))
+            ->merge(array_keys($this->incomeStatementData['cogs'] ?? []))
+            ->unique()
+            ->values();
+
+        foreach ($units as $unitName) {
+            $revenues = $this->incomeStatementData['revenues'][$unitName] ?? [];
+            $unitCogsRows = $this->incomeStatementData['cogs'][$unitName] ?? [];
+
             // Unit header
             $rows[] = [
                 'type' => 'unit',
                 'code' => '',
-                'name' => '* ' . $unitName,
+                'name' => '* '.$unitName,
                 'amount' => null,
             ];
 
@@ -76,9 +87,9 @@ class IncomeStatementExport implements FromCollection, WithHeadings, WithMapping
             }
 
             // HPP items per unit (jika ada)
-            $unitCOGS = collect($this->incomeStatementData['cogs'][$unitName] ?? [])->sum('amount');
+            $unitCOGS = collect($unitCogsRows)->sum('amount');
             if ($unitCOGS > 0) {
-                foreach ($this->incomeStatementData['cogs'][$unitName] ?? [] as $cogs) {
+                foreach ($unitCogsRows as $cogs) {
                     $rows[] = [
                         'type' => 'item',
                         'code' => $cogs['code'],
@@ -97,7 +108,7 @@ class IncomeStatementExport implements FromCollection, WithHeadings, WithMapping
                 $rows[] = [
                     'type' => 'subtotal',
                     'code' => '',
-                    'name' => '  Laba Kotor ' . $unitName,
+                    'name' => '  Laba Kotor '.$unitName,
                     'amount' => $unitGrossProfit,
                 ];
             } else {
@@ -105,7 +116,7 @@ class IncomeStatementExport implements FromCollection, WithHeadings, WithMapping
                 $rows[] = [
                     'type' => 'subtotal',
                     'code' => '',
-                    'name' => '  Laba Hasil ' . $unitName,
+                    'name' => '  Laba Hasil '.$unitName,
                     'amount' => $unitRevenue,
                 ];
             }
@@ -143,7 +154,7 @@ class IncomeStatementExport implements FromCollection, WithHeadings, WithMapping
 
         // Total Beban (exclude 5401 untuk konsisten dengan tampilan web)
         $displayTotalExpenses = collect($this->incomeStatementData['expenses'] ?? [])
-            ->reject(fn($expense) => ($expense['code'] ?? null) === '5401')
+            ->reject(fn ($expense) => ($expense['code'] ?? null) === '5401')
             ->sum('amount');
 
         $rows[] = [
@@ -234,7 +245,7 @@ class IncomeStatementExport implements FromCollection, WithHeadings, WithMapping
         $rows[] = [
             'type' => 'summary',
             'code' => '',
-            'name' => 'PAJAK BADAN (0,5% dari Omset)',
+            'name' => $this->incomeStatementData['tax_label'] ?? 'Pajak penghasilan badan',
             'amount' => $this->incomeStatementData['tax'],
         ];
 
@@ -298,7 +309,7 @@ class IncomeStatementExport implements FromCollection, WithHeadings, WithMapping
         // Format period
         $startDateFormatted = Carbon::parse($this->startDate)->format('d/m/Y');
         $endDateFormatted = Carbon::parse($this->endDate)->format('d/m/Y');
-        $periodText = 'Periode: ' . $startDateFormatted . ' - ' . $endDateFormatted;
+        $periodText = 'Periode: '.$startDateFormatted.' - '.$endDateFormatted;
 
         // Add header rows
         // Row 1: Title "LAPORAN PERHITUNGAN HASIL USAHA"

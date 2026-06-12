@@ -52,7 +52,8 @@ Implementasi security headers untuk project KDMP menggunakan konfigurasi yang sa
 
 ### 6. Permissions-Policy
 **Value:** Restricts browser features
-- Disables: microphone, camera, USB, sensors
+- Disables: microphone, USB, sensors (kecuali kamera: lihat bawah)
+- Kamera: `camera=(self)` di middleware — hanya origin yang sama (untuk scan barcode POS)
 - Allows: geolocation (self), payment (self)
 
 ### Bonus Headers

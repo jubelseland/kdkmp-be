@@ -2,22 +2,27 @@
 
 namespace App\Filament\Resources\Loans\Schemas;
 
-use App\Helpers\NumberGeneratorMultiTenant;
 use App\Models\LoanType;
 use App\Models\Member;
 use App\Models\MemberBankAccount;
-use Filament\Facades\Filament;
+use App\Support\CurrencyInputHelper;
+use App\Support\UploadHelper;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Wizard;
 use Filament\Schemas\Components\Wizard\Step;
 use Filament\Schemas\Schema;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\HtmlString;
 
 class LoanForm
 {
@@ -82,10 +87,11 @@ class LoanForm
                         ->schema([
                             TextInput::make('amount')
                                 ->label('Jumlah Pinjaman')
-                                ->numeric()
+                                ->placeholder('Contoh: 1.000.000')
                                 ->prefix('Rp')
+                                ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                                 ->required()
-                                ->placeholder('1,000,000')
+                                ->numeric()
                                 ->live(onBlur: true)
                                 ->afterStateUpdated(function (callable $set, $get) {
                                     self::calculateLoanAmounts($set, $get);
@@ -158,7 +164,9 @@ class LoanForm
                                 ->maxSize(5120) // 5MB
                                 ->acceptedFileTypes(['application/pdf', 'image/*'])
                                 ->directory('collateral-files')
-                                ->disk('public'),
+                                ->disk('s3-proxy')
+                                ->visibility('public')
+                                ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute()),
                         ]),
 
                     // Step 3: Rekening & Pencairan
@@ -191,7 +199,10 @@ class LoanForm
                                 ->label('Tanggal Pengajuan')
                                 ->default(now())
                                 ->required(),
-                        ]),
+                        ])
+                        ->afterValidation(function (callable $set, callable $get): void {
+                            self::calculateLoanAmounts($set, $get);
+                        }),
 
                     // Step 4: Ringkasan & Konfirmasi
                     Step::make('summary')
@@ -200,194 +211,224 @@ class LoanForm
                         ->completedIcon('heroicon-o-check-circle')
                         ->description('Konfirmasi data pinjaman')
                         ->schema([
-                            // Informasi yang akan dihitung otomatis
-                            TextInput::make('interest_rate')
-                                ->label('Bunga per Bulan')
-                                ->suffix('%')
-                                ->disabled()
-                                ->dehydrated()
-                                ->formatStateUsing(fn ($state) => $state ? number_format($state, 1) : ''),
+                            Hidden::make('interest_rate')->dehydrated(),
+                            Hidden::make('admin_fee')->dehydrated(),
+                            Hidden::make('provision_fee')->dehydrated(),
+                            Hidden::make('other_fee')->dehydrated(),
+                            Hidden::make('total_loan_amount')->dehydrated(),
 
-                            TextInput::make('admin_fee')
-                                ->label('Biaya Administrasi')
-                                ->prefix('Rp')
-                                ->disabled()
-                                ->dehydrated()
-                                ->formatStateUsing(fn ($state) => $state ? number_format($state, 0, ',', '.') : '')
-                                ->dehydrateStateUsing(fn ($state) => (float) str_replace(['.', ','], '', $state)),
+                            Section::make('Data Pinjaman')
+                                ->icon(Heroicon::OutlinedUser)
+                                ->schema([
+                                    Grid::make(2)->schema([
+                                        Placeholder::make('summary_member')
+                                            ->label('Anggota')
+                                            ->content(fn (Get $get): string => self::summaryMemberLabel($get)),
+                                        Placeholder::make('summary_loan_type')
+                                            ->label('Jenis Pinjaman')
+                                            ->content(fn (Get $get): string => self::summaryLoanTypeLabel($get)),
+                                        Placeholder::make('summary_principal')
+                                            ->label('Jumlah Pinjaman (Pokok)')
+                                            ->content(fn (Get $get): string => self::summaryPlaceholderRupiah($get, 'principal')),
+                                        Placeholder::make('summary_term')
+                                            ->label('Tenor')
+                                            ->content(fn (Get $get): string => self::summaryTermLabel($get)),
+                                        Placeholder::make('summary_interest')
+                                            ->label('Bunga per Bulan')
+                                            ->content(fn (Get $get): string => self::summaryPlaceholderPercent($get, 'interest_rate')),
+                                        Placeholder::make('summary_bank')
+                                            ->label('Rekening Pencairan')
+                                            ->content(fn (Get $get): string => self::summaryBankLabel($get))
+                                            ->columnSpanFull(),
+                                    ]),
+                                ]),
 
-                            TextInput::make('provision_fee')
-                                ->label('Biaya Provisi')
-                                ->prefix('Rp')
-                                ->disabled()
-                                ->dehydrated()
-                                ->formatStateUsing(fn ($state) => $state ? number_format($state, 0, ',', '.') : '')
-                                ->dehydrateStateUsing(fn ($state) => (float) str_replace(['.', ','], '', $state)),
+                            Section::make('Rincian Biaya')
+                                ->icon(Heroicon::OutlinedReceiptPercent)
+                                ->schema([
+                                    Grid::make(3)->schema([
+                                        Placeholder::make('summary_admin_fee')
+                                            ->label('Biaya Administrasi')
+                                            ->content(fn (Get $get): string => self::summaryPlaceholderRupiah($get, 'admin_fee')),
+                                        Placeholder::make('summary_provision_fee')
+                                            ->label('Biaya Provisi')
+                                            ->content(fn (Get $get): string => self::summaryPlaceholderRupiah($get, 'provision_fee')),
+                                        Placeholder::make('summary_other_fee')
+                                            ->label('Biaya Lain-Lain')
+                                            ->content(fn (Get $get): string => self::summaryPlaceholderRupiah($get, 'other_fee')),
+                                    ]),
+                                ]),
 
-                            TextInput::make('other_fee')
-                                ->label('Biaya Lain-Lain')
-                                ->prefix('Rp')
-                                ->disabled()
-                                ->dehydrated()
-                                ->formatStateUsing(fn ($state) => $state ? number_format($state, 0, ',', '.') : '')
-                                ->dehydrateStateUsing(fn ($state) => (float) str_replace(['.', ','], '', $state)),
+                            Section::make('Ringkasan Pembayaran')
+                                ->icon(Heroicon::OutlinedCalculator)
+                                ->schema([
+                                    Grid::make(2)->schema([
+                                        Placeholder::make('summary_total_loan')
+                                            ->label('Total Pinjaman (Pokok + Bunga)')
+                                            ->content(fn (Get $get): string => self::summaryPlaceholderRupiah($get, 'total_loan_amount')),
+                                        Placeholder::make('summary_monthly_installment')
+                                            ->label('Angsuran per Bulan')
+                                            ->content(fn (Get $get): string => self::summaryPlaceholderRupiah($get, 'monthly_installment')),
+                                    ]),
+                                ]),
 
-                            TextInput::make('monthly_installment')
-                                ->label('Angsuran per Bulan')
-                                ->prefix('Rp')
-                                ->disabled()
-                                ->dehydrated(false)
-                                ->formatStateUsing(fn ($state) => $state ? number_format($state, 0, ',', '.') : '')
-                                ->afterStateHydrated(function ($component, $record) {
-                                    if (! $record) {
-                                        return;
-                                    }
+                            Section::make('Pencairan ke Anggota')
+                                ->icon(Heroicon::OutlinedBanknotes)
+                                ->description('Jumlah bersih yang akan diterima anggota setelah biaya dipotong dari pokok pinjaman.')
+                                ->schema([
+                                    Placeholder::make('summary_amount_received')
+                                        ->label('Jumlah Diterima')
+                                        ->content(function (Get $get): HtmlString|string {
+                                            $figures = self::summaryFigures($get);
 
-                                    // Always recalculate based on loan details since column doesn't exist
-                                    try {
-                                        $principal = $record->amount;
-                                        $rate = $record->interest_rate;
-                                        $months = $record->term_months;
+                                            if ($figures === null) {
+                                                return '—';
+                                            }
 
-                                        if ($principal && $rate && $months) {
-                                            $totalInterest = $principal * ($rate / 100) * $months;
-                                            $total = $principal + $totalInterest;
-                                            $monthly = $total / $months;
-                                            $component->state(round($monthly));
-                                        }
-                                    } catch (\Exception $e) {
-                                        // Ignore calc error
-                                    }
-                                }),
+                                            $formatted = CurrencyInputHelper::formatRupiah($figures['amount_received']);
 
-                            TextInput::make('total_loan_amount')
-                                ->label('Total Pinjaman')
-                                ->prefix('Rp')
-                                ->disabled()
-                                ->dehydrated()
-                                ->formatStateUsing(fn ($state) => $state ? number_format($state, 0, ',', '.') : '')
-                                ->dehydrateStateUsing(fn ($state) => (float) str_replace(['.', ','], '', $state)) // Bersihkan format
-                                ->afterStateHydrated(function ($component, $record) {
-                                    if ($record && $record->amount && $record->interest_rate && $record->term_months) {
-                                        $principal = $record->amount;
-                                        $interest = $principal * ($record->interest_rate / 100) * $record->term_months;
-                                        $component->state($principal + $interest);
-                                    }
-                                }),
-
-                            TextInput::make('amount_received')
-                                ->label('Jumlah Diterima')
-                                ->prefix('Rp')
-                                ->disabled()
-                                ->dehydrated(false)
-                                ->formatStateUsing(fn ($state) => $state ? number_format($state, 0, ',', '.') : '')
-                                ->afterStateHydrated(function ($component, $record) {
-                                    if ($record && $record->amount) {
-                                        // Recalculate: Amount - Admin Fee
-                                        $received = $record->amount
-                                            - ($record->admin_fee ?? 0)
-                                            - ($record->provision_fee ?? 0)
-                                            - ($record->other_fee ?? 0);
-                                        $component->state($received);
-                                    }
-                                }),
+                                            return new HtmlString(
+                                                '<p class="text-2xl font-bold text-primary-600 dark:text-primary-400">Rp '.$formatted.'</p>'
+                                            );
+                                        }),
+                                ]),
                         ]),
                 ]),
             ])->columns(1);
     }
 
-    private static function generateReferenceNumber(): string
+    private static function calculateLoanAmounts(callable $set, callable $get): void
     {
-        $cooperativeId = Filament::getTenant()?->id
-            ?? Auth::user()?->cooperative_id;
+        $figures = self::summaryFigures($get);
 
-        return NumberGeneratorMultiTenant::generateLoanNumber($cooperativeId);
+        if ($figures === null) {
+            return;
+        }
+
+        $set('interest_rate', $figures['interest_rate']);
+        $set('admin_fee', $figures['admin_fee']);
+        $set('provision_fee', $figures['provision_fee']);
+        $set('other_fee', $figures['other_fee']);
+        $set('total_loan_amount', $figures['total_loan_amount']);
+        $set('monthly_installment', $figures['monthly_installment']);
+        $set('amount_received', $figures['amount_received']);
     }
 
-    private static function calculateLoanAmounts(callable $set, callable $get): void
+    /**
+     * @return array{
+     *     principal: float,
+     *     interest_rate: float,
+     *     admin_fee: float,
+     *     provision_fee: float,
+     *     other_fee: float,
+     *     total_loan_amount: int,
+     *     monthly_installment: int,
+     *     amount_received: int,
+     * }|null
+     */
+    private static function summaryFigures(callable $get): ?array
     {
         $amount = $get('amount');
         $interestRate = $get('interest_rate');
-        $adminFee = $get('admin_fee');
-        $loanTypeId = $get('loan_type_id');
         $termMonths = $get('term_months');
 
-        // Debug: Log values untuk troubleshooting
-        Log::info('Loan Calculation Debug', [
-            'amount' => $amount,
-            'interestRate' => $interestRate,
-            'adminFee' => $adminFee,
-            'termMonths' => $termMonths,
-        ]);
-
-        if ($amount && $interestRate && $termMonths) {
-            // Pastikan nilai sudah bersih dari karakter mask (hanya hapus koma)
-            $principal = (float) str_replace(',', '', $amount);
-            $rate = (float) $interestRate;
-            $fee = (float) $adminFee;
-            $months = (int) $termMonths;
-
-            // Fetch loan type to compute additional fees (nominal or percentage)
-            $loanType = $loanTypeId ? LoanType::find($loanTypeId) : null;
-            $provisionFee = 0.0;
-            $otherFee = 0.0;
-
-            if ($loanType) {
-                $provisionValue = (float) ($loanType->provision_fee_value ?? 0);
-                $provisionType = (string) ($loanType->provision_fee_type ?? 'nominal');
-                $provisionFee = $provisionType === 'percentage'
-                    ? ($principal * $provisionValue) / 100
-                    : $provisionValue;
-
-                $otherValue = (float) ($loanType->other_fee_value ?? 0);
-                $otherType = (string) ($loanType->other_fee_type ?? 'nominal');
-                $otherFee = $otherType === 'percentage'
-                    ? ($principal * $otherValue) / 100
-                    : $otherValue;
-            }
-
-            // Debug: Log cleaned values
-            Log::info('Cleaned Values', [
-                'amount_raw' => $amount,
-                'principal_cleaned' => $principal,
-                'rate' => $rate,
-                'admin_fee' => $fee,
-                'provision_fee' => $provisionFee,
-                'other_fee' => $otherFee,
-                'months' => $months,
-            ]);
-
-            // Hitung total bunga
-            $totalInterest = $principal * ($rate / 100) * $months;
-
-            // Total pinjaman = pokok + bunga (admin fee tidak masuk ke total)
-            $totalLoanAmount = $principal + $totalInterest;
-
-            // Angsuran per bulan = total pinjaman / tenor
-            $monthlyInstallment = $totalLoanAmount / $months;
-
-            // Jumlah diterima = pokok - (admin + provisi + biaya lain-lain)
-            $totalFee = $fee + $provisionFee + $otherFee;
-            $amountReceived = $principal - $totalFee;
-
-            // Debug: Log calculated values
-            Log::info('Calculated Values', [
-                'amount' => $amount,
-                'totalInterest' => $totalInterest,
-                'totalLoanAmount' => $totalLoanAmount,
-                'monthlyInstallment' => $monthlyInstallment,
-                'admin_fee' => $fee,
-                'provision_fee' => $provisionFee,
-                'other_fee' => $otherFee,
-                'amountReceived' => $amountReceived,
-            ]);
-
-            // Set values dengan format yang benar
-            $set('total_loan_amount', (int) round($totalLoanAmount));
-            $set('monthly_installment', (int) round($monthlyInstallment));
-            $set('amount_received', (int) round($amountReceived));
-            $set('provision_fee', (float) round($provisionFee, 2));
-            $set('other_fee', (float) round($otherFee, 2));
+        if (! $amount || ! $interestRate || ! $termMonths) {
+            return null;
         }
+
+        $principal = CurrencyInputHelper::parseRupiah($amount);
+        $rate = (float) $interestRate;
+        $adminFee = (float) ($get('admin_fee') ?? 0);
+        $months = (int) $termMonths;
+        $loanTypeId = $get('loan_type_id');
+        $loanType = $loanTypeId ? LoanType::find($loanTypeId) : null;
+        $provisionFee = 0.0;
+        $otherFee = 0.0;
+
+        if ($loanType) {
+            $provisionValue = (float) ($loanType->provision_fee_value ?? 0);
+            $provisionFee = ($loanType->provision_fee_type ?? 'nominal') === 'percentage'
+                ? ($principal * $provisionValue) / 100
+                : $provisionValue;
+
+            $otherValue = (float) ($loanType->other_fee_value ?? 0);
+            $otherFee = ($loanType->other_fee_type ?? 'nominal') === 'percentage'
+                ? ($principal * $otherValue) / 100
+                : $otherValue;
+        }
+
+        $totalInterest = $principal * ($rate / 100) * $months;
+        $totalLoanAmount = $principal + $totalInterest;
+        $monthlyInstallment = $totalLoanAmount / $months;
+        $amountReceived = $principal - ($adminFee + $provisionFee + $otherFee);
+
+        return [
+            'principal' => $principal,
+            'interest_rate' => $rate,
+            'admin_fee' => $adminFee,
+            'provision_fee' => (float) round($provisionFee, 2),
+            'other_fee' => (float) round($otherFee, 2),
+            'total_loan_amount' => (int) round($totalLoanAmount),
+            'monthly_installment' => (int) round($monthlyInstallment),
+            'amount_received' => (int) round($amountReceived),
+        ];
+    }
+
+    private static function summaryMemberLabel(Get $get): string
+    {
+        $member = Member::query()->find($get('member_id'));
+
+        if (! $member) {
+            return '—';
+        }
+
+        return "{$member->full_name} — {$member->member_number}";
+    }
+
+    private static function summaryLoanTypeLabel(Get $get): string
+    {
+        $loanType = LoanType::query()->find($get('loan_type_id'));
+
+        return $loanType?->name ?? '—';
+    }
+
+    private static function summaryTermLabel(Get $get): string
+    {
+        $months = $get('term_months');
+
+        return $months ? "{$months} bulan" : '—';
+    }
+
+    private static function summaryBankLabel(Get $get): string
+    {
+        $account = MemberBankAccount::query()->find($get('member_bank_account_id'));
+
+        if (! $account) {
+            return '—';
+        }
+
+        return "{$account->bank_name} — {$account->account_number} ({$account->account_holder_name})";
+    }
+
+    private static function summaryPlaceholderRupiah(Get $get, string $figureKey): string
+    {
+        $figures = self::summaryFigures($get);
+
+        if ($figures === null || ! array_key_exists($figureKey, $figures)) {
+            return '—';
+        }
+
+        return 'Rp '.CurrencyInputHelper::formatRupiah($figures[$figureKey]);
+    }
+
+    private static function summaryPlaceholderPercent(Get $get, string $figureKey): string
+    {
+        $figures = self::summaryFigures($get);
+
+        if ($figures === null || ! array_key_exists($figureKey, $figures)) {
+            return '—';
+        }
+
+        return CurrencyInputHelper::formatPercent($figures[$figureKey]).'%';
     }
 }

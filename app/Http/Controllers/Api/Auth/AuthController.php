@@ -3,37 +3,46 @@
 namespace App\Http\Controllers\Api\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\CompleteMemberDataRequest;
+use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
-use App\Http\Requests\Auth\CompleteMemberDataRequest;
-use App\Http\Requests\Auth\UpdateProfileRequest;
+use App\Http\Requests\Auth\ResetPasswordRequest;
 use App\Http\Requests\Auth\UpdateEmailRequest;
 use App\Http\Requests\Auth\UpdatePasswordRequest;
-use App\Http\Resources\Auth\UserResource;
+use App\Http\Requests\Auth\UpdateProfileRequest;
+use App\Http\Requests\Auth\VerifyOtpRequest;
 use App\Http\Resources\Auth\MemberResource;
-use App\Services\CacheService;
-use App\Models\User;
+use App\Http\Resources\Auth\UserResource;
+use App\Mail\PasswordResetMail;
 use App\Models\Cooperative;
-use App\Models\Province;
-use App\Models\Regency;
 use App\Models\District;
-use App\Models\Village;
-use Illuminate\Http\Request;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Validation\Rules\Password;
 use App\Models\Member;
 use App\Models\MemberDocument;
-use Illuminate\Support\Facades\DB;
+use App\Models\Province;
+use App\Models\Regency;
+use App\Models\User;
+use App\Services\CacheService;
+use App\Services\NotificationService;
+use App\Traits\ApiResponse;
+use Carbon\Carbon;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rules\Password;
 
 class AuthController extends Controller
 {
     protected $cacheService;
+
+    use ApiResponse;
 
     public function __construct(CacheService $cacheService)
     {
@@ -47,11 +56,8 @@ class AuthController extends Controller
     {
         $credentials = $request->only('email', 'password');
 
-        if (!Auth::attempt($credentials)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Email atau password salah'
-            ], 401);
+        if (! Auth::attempt($credentials)) {
+            return $this->unauthorizedResponse('Email atau password salah');
         }
 
         $user = Auth::user();
@@ -59,15 +65,11 @@ class AuthController extends Controller
 
         $token = $user->createToken('auth_token')->plainTextToken;
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Login berhasil',
-            'data' => [
-                'user' => new UserResource($user),
-                'access_token' => $token,
-                'token_type' => 'Bearer'
-            ]
-        ]);
+        return $this->successResponse([
+            'user' => new UserResource($user),
+            'access_token' => $token,
+            'token_type' => 'Bearer',
+        ], 'Login berhasil');
     }
 
     /**
@@ -81,16 +83,10 @@ class AuthController extends Controller
             // Revoke the current access token
             $user->currentAccessToken()->delete();
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Logout berhasil'
-            ]);
+            return $this->successResponse(null, 'Logout berhasil');
         }
 
-        return response()->json([
-            'success' => false,
-            'message' => 'User tidak ditemukan'
-        ], 404);
+        return $this->notFoundResponse('User tidak ditemukan');
     }
 
     /**
@@ -100,19 +96,13 @@ class AuthController extends Controller
     {
         $user = $request->user();
 
-        if (!$user) {
-            return response()->json([
-                'success' => false,
-                'message' => 'User tidak terautentikasi'
-            ], 401);
+        if (! $user) {
+            return $this->unauthorizedResponse('User tidak terautentikasi');
         }
 
         $user->load(['cooperative', 'member', 'roles']);
 
-        return response()->json([
-            'success' => true,
-            'data' => new UserResource($user)
-        ]);
+        return $this->successResponse(new UserResource($user), 'Profil berhasil diambil');
     }
 
     /**
@@ -124,28 +114,19 @@ class AuthController extends Controller
         try {
             $user = $request->user();
 
-            if (!$user) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'User tidak terautentikasi'
-                ], 401);
+            if (! $user) {
+                return $this->unauthorizedResponse('User tidak terautentikasi');
             }
 
             $member = $user->member;
 
-            if (!$member) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data anggota tidak ditemukan. Silakan lakukan verifikasi anggota terlebih dahulu.'
-                ], 404);
+            if (! $member) {
+                return $this->notFoundResponse('Data anggota tidak ditemukan. Silakan lakukan verifikasi anggota terlebih dahulu.');
             }
 
             // Check if member is active (only active members can update their profile)
             if ($member->membership_status !== 'active') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Anda tidak dapat mengupdate profil. Status keanggotaan Anda: ' . $member->membership_status
-                ], 403);
+                return $this->forbiddenResponse('Anda tidak dapat mengupdate profil. Status keanggotaan Anda: '.$member->membership_status);
             }
 
             DB::beginTransaction();
@@ -166,7 +147,7 @@ class AuthController extends Controller
                     $contentType = $request->header('Content-Type', '');
                     $boundary = null;
                     if (preg_match('/boundary=(.+)$/i', $contentType, $matches)) {
-                        $boundary = '--' . trim($matches[1]);
+                        $boundary = '--'.trim($matches[1]);
                     }
 
                     if ($boundary && $content) {
@@ -185,14 +166,14 @@ class AuthController extends Controller
                                 $fieldValue = trim($matches[2]);
 
                                 // Skip file uploads (they have filename attribute)
-                                if (!preg_match('/filename="/', $part)) {
+                                if (! preg_match('/filename="/', $part)) {
                                     $allInput[$fieldName] = $fieldValue;
                                 }
                             }
                         }
 
                         // Merge parsed data into request for validation
-                        if (!empty($allInput)) {
+                        if (! empty($allInput)) {
                             $request->merge($allInput);
                         }
                     }
@@ -253,17 +234,17 @@ class AuthController extends Controller
                 if ($request->hasFile('profile_photo')) {
                     // Delete old photo if exists
                     if ($member->profile_photo) {
-                        Storage::disk('public')->delete($member->profile_photo);
+                        Storage::disk('s3')->delete($member->profile_photo);
                     }
 
                     // Upload new photo
                     $profilePhoto = $request->file('profile_photo');
-                    $profilePath = $profilePhoto->store('members/profile_photos', 'public');
+                    $profilePath = $profilePhoto->store('members/profile_photos', 's3');
                     $updateData['profile_photo'] = $profilePath;
                 }
 
                 // Update member data
-                if (!empty($updateData)) {
+                if (! empty($updateData)) {
                     $member->update($updateData);
                 }
 
@@ -273,21 +254,13 @@ class AuthController extends Controller
                 $member->refresh();
                 $user->load(['cooperative', 'member', 'roles']);
 
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Profil berhasil diperbarui',
-                    'data' => new UserResource($user)
-                ], 200);
+                return $this->resourceResponse(new UserResource($user), 'Profil berhasil diperbarui');
             } catch (\Exception $e) {
                 DB::rollBack();
                 throw $e;
             }
         } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal memperbarui profil',
-                'error' => $e->getMessage()
-            ], 500);
+            return $this->serverErrorResponse('Gagal memperbarui profil', $e);
         }
     }
 
@@ -300,19 +273,13 @@ class AuthController extends Controller
         try {
             $user = $request->user();
 
-            if (!$user) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'User tidak terautentikasi'
-                ], 401);
+            if (! $user) {
+                return $this->unauthorizedResponse('User tidak terautentikasi');
             }
 
             // Check if email is the same
             if ($user->email === $request->email) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Email baru harus berbeda dengan email saat ini'
-                ], 422);
+                return $this->errorResponse('Email baru harus berbeda dengan email saat ini', 422);
             }
 
             DB::beginTransaction();
@@ -329,21 +296,13 @@ class AuthController extends Controller
                 // Reload relationships
                 $user->load(['cooperative', 'member', 'roles']);
 
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Email berhasil diperbarui. Silakan verifikasi email baru Anda.',
-                    'data' => new UserResource($user)
-                ], 200);
+                return $this->resourceResponse(new UserResource($user), 'Email berhasil diperbarui. Silakan verifikasi email baru Anda.');
             } catch (\Exception $e) {
                 DB::rollBack();
                 throw $e;
             }
         } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal memperbarui email',
-                'error' => $e->getMessage()
-            ], 500);
+            return $this->serverErrorResponse('Gagal memperbarui email', $e);
         }
     }
 
@@ -356,27 +315,18 @@ class AuthController extends Controller
         try {
             $user = $request->user();
 
-            if (!$user) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'User tidak terautentikasi'
-                ], 401);
+            if (! $user) {
+                return $this->unauthorizedResponse('User tidak terautentikasi');
             }
 
             // Verify current password
-            if (!Hash::check($request->current_password, $user->password)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Password lama tidak sesuai'
-                ], 422);
+            if (! Hash::check($request->current_password, $user->password)) {
+                return $this->errorResponse('Password lama tidak sesuai', 422);
             }
 
             // Check if new password is the same as current password
             if (Hash::check($request->password, $user->password)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Password baru harus berbeda dengan password saat ini'
-                ], 422);
+                return $this->errorResponse('Password baru harus berbeda dengan password saat ini', 422);
             }
 
             DB::beginTransaction();
@@ -388,20 +338,13 @@ class AuthController extends Controller
 
                 DB::commit();
 
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Password berhasil diperbarui'
-                ], 200);
+                return $this->successResponse(null, 'Password berhasil diperbarui');
             } catch (\Exception $e) {
                 DB::rollBack();
                 throw $e;
             }
         } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal memperbarui password',
-                'error' => $e->getMessage()
-            ], 500);
+            return $this->serverErrorResponse('Gagal memperbarui password', $e);
         }
     }
 
@@ -412,11 +355,8 @@ class AuthController extends Controller
     {
         // Verify that the cooperative exists and is active
         $cooperative = Cooperative::find($request->cooperative_id);
-        if (!$cooperative) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Koperasi tidak ditemukan'
-            ], 404);
+        if (! $cooperative) {
+            return $this->notFoundResponse('Koperasi tidak ditemukan');
         }
 
         $user = User::create([
@@ -428,11 +368,7 @@ class AuthController extends Controller
 
         $user->load(['cooperative', 'roles']);
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Pendaftaran berhasil',
-            'data' => new UserResource($user)
-        ], 201);
+        return $this->createdResponse(new UserResource($user), 'Pendaftaran berhasil');
     }
 
     /**
@@ -442,10 +378,7 @@ class AuthController extends Controller
     {
         $provinces = $this->cacheService->getProvinces();
 
-        return response()->json([
-            'success' => true,
-            'data' => $provinces
-        ]);
+        return $this->successResponse($provinces);
     }
 
     /**
@@ -454,23 +387,16 @@ class AuthController extends Controller
     public function getRegencies(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'province_id' => ['required', 'integer', 'exists:provinces,id']
+            'province_id' => ['required', 'integer', 'exists:provinces,id'],
         ]);
 
         if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validasi gagal',
-                'errors' => $validator->errors()
-            ], 422);
+            return $this->validationErrorResponse($validator->errors()->toArray(), 'Validasi gagal');
         }
 
         $regencies = $this->cacheService->getRegenciesByProvince($request->province_id);
 
-        return response()->json([
-            'success' => true,
-            'data' => $regencies
-        ]);
+        return $this->successResponse($regencies);
     }
 
     /**
@@ -479,23 +405,16 @@ class AuthController extends Controller
     public function getDistricts(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'regency_id' => ['required', 'integer', 'exists:regencies,id']
+            'regency_id' => ['required', 'integer', 'exists:regencies,id'],
         ]);
 
         if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validasi gagal',
-                'errors' => $validator->errors()
-            ], 422);
+            return $this->validationErrorResponse($validator->errors()->toArray(), 'Validasi gagal');
         }
 
         $districts = $this->cacheService->getDistrictsByRegency($request->regency_id);
 
-        return response()->json([
-            'success' => true,
-            'data' => $districts
-        ]);
+        return $this->successResponse($districts);
     }
 
     /**
@@ -504,23 +423,16 @@ class AuthController extends Controller
     public function getVillages(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'district_id' => ['required', 'integer', 'exists:districts,id']
+            'district_id' => ['required', 'integer', 'exists:districts,id'],
         ]);
 
         if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validasi gagal',
-                'errors' => $validator->errors()
-            ], 422);
+            return $this->validationErrorResponse($validator->errors()->toArray(), 'Validasi gagal');
         }
 
         $villages = $this->cacheService->getVillagesByDistrict($request->district_id);
 
-        return response()->json([
-            'success' => true,
-            'data' => $villages
-        ]);
+        return $this->successResponse($villages);
     }
 
     /**
@@ -535,18 +447,19 @@ class AuthController extends Controller
         $validator = Validator::make($request->all(), [
             'type' => ['nullable', 'in:kdkmp,umum'],
             'village_id' => ['nullable', 'integer', 'exists:villages,id'],
+            'search' => ['nullable', 'string', 'max:100'],
+            'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
         if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validasi gagal',
-                'errors' => $validator->errors()
-            ], 422);
+            return $this->validationErrorResponse($validator->errors()->toArray(), 'Validasi gagal');
         }
 
         $type = $request->input('type');
         $villageId = $request->input('village_id');
+        $search = $request->input('search');
+        $perPage = (int) $request->input('per_page', 15);
 
         // Jika tipe tidak disediakan, defaultkan ke kdkmp (untuk kompatibilitas flow lama)
         // tetapi tetap wajib village_id agar tidak mengembalikan seluruh koperasi tanpa konteks.
@@ -555,13 +468,9 @@ class AuthController extends Controller
         }
 
         if ($type === 'kdkmp' && blank($villageId)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validasi gagal',
-                'errors' => [
-                    'village_id' => ['village_id wajib diisi untuk tipe kdkmp.'],
-                ],
-            ], 422);
+            return $this->validationErrorResponse([
+                'village_id' => ['village_id wajib diisi untuk tipe kdkmp.'],
+            ], 'Validasi gagal');
         }
 
         $cooperativesQuery = Cooperative::select('id', 'name', 'legal_number', 'address', 'phone', 'email', 'village_id', 'type')
@@ -573,12 +482,23 @@ class AuthController extends Controller
             $cooperativesQuery->where('village_id', $villageId);
         }
 
-        $cooperatives = $cooperativesQuery->get();
+        if (filled($search)) {
+            $cooperativesQuery->where(function ($query) use ($search): void {
+                $query->where('name', 'like', '%'.$search.'%')
+                    ->orWhere('legal_number', 'like', '%'.$search.'%');
+            });
+        }
 
-        return response()->json([
-            'success' => true,
-            'data' => $cooperatives
-        ]);
+        $cooperatives = $cooperativesQuery->paginate($perPage);
+
+        return $this->successResponse(
+            $cooperatives->items(),
+            'Daftar koperasi berhasil diambil',
+            200,
+            [
+                'pagination' => $this->paginationFrom($cooperatives),
+            ]
+        );
     }
 
     /**
@@ -587,76 +507,60 @@ class AuthController extends Controller
     public function getCooperativeLocation(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'cooperative_id' => ['required', 'integer', 'exists:cooperatives,id']
+            'cooperative_id' => ['required', 'integer', 'exists:cooperatives,id'],
         ]);
 
         if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validasi gagal',
-                'errors' => $validator->errors()
-            ], 422);
+            return $this->validationErrorResponse($validator->errors()->toArray(), 'Validasi gagal');
         }
 
         $cooperative = Cooperative::with([
-            'village.district.regency.province'
+            'village.district.regency.province',
         ])->find($request->cooperative_id);
 
-        if (!$cooperative) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Koperasi tidak ditemukan'
-            ], 404);
+        if (! $cooperative) {
+            return $this->notFoundResponse('Koperasi tidak ditemukan');
         }
 
-        return response()->json([
-            'success' => true,
-            'data' => [
-                'cooperative' => [
-                    'id' => $cooperative->id,
-                    'name' => $cooperative->name,
-                    'legal_number' => $cooperative->legal_number,
-                    'address' => $cooperative->address,
-                    'phone' => $cooperative->phone,
-                    'email' => $cooperative->email,
+        return $this->successResponse([
+            'cooperative' => [
+                'id' => $cooperative->id,
+                'name' => $cooperative->name,
+                'legal_number' => $cooperative->legal_number,
+                'address' => $cooperative->address,
+                'phone' => $cooperative->phone,
+                'email' => $cooperative->email,
+            ],
+            'location' => $cooperative->village ? [
+                'province' => [
+                    'id' => $cooperative->village->district->regency->province->id,
+                    'name' => $cooperative->village->district->regency->province->name,
                 ],
-                'location' => [
-                    'province' => [
-                        'id' => $cooperative->village->district->regency->province->id,
-                        'name' => $cooperative->village->district->regency->province->name,
-                    ],
-                    'regency' => [
-                        'id' => $cooperative->village->district->regency->id,
-                        'name' => $cooperative->village->district->regency->name,
-                    ],
-                    'district' => [
-                        'id' => $cooperative->village->district->id,
-                        'name' => $cooperative->village->district->name,
-                    ],
-                    'village' => [
-                        'id' => $cooperative->village->id,
-                        'name' => $cooperative->village->name,
-                    ],
-                ]
-            ]
+                'regency' => [
+                    'id' => $cooperative->village->district->regency->id,
+                    'name' => $cooperative->village->district->regency->name,
+                ],
+                'district' => [
+                    'id' => $cooperative->village->district->id,
+                    'name' => $cooperative->village->district->name,
+                ],
+                'village' => [
+                    'id' => $cooperative->village->id,
+                    'name' => $cooperative->village->name,
+                ],
+            ] : null,
         ]);
     }
 
     /**
      * Verifikasi anggota - isi data anggota dan upload dokumen
-     *
-     * @param CompleteMemberDataRequest $request
-     * @return JsonResponse
      */
     public function verifyMember(CompleteMemberDataRequest $request): JsonResponse
     {
         $user = $request->user();
 
-        if (!$user) {
-            return response()->json([
-                'success' => false,
-                'message' => 'User tidak terautentikasi'
-            ], 401);
+        if (! $user) {
+            return $this->unauthorizedResponse('User tidak terautentikasi');
         }
 
         // Cek apakah user sudah memiliki data anggota
@@ -670,10 +574,7 @@ class AuthController extends Controller
                     ? 'Verifikasi anggota Anda sedang dalam proses review oleh admin.'
                     : 'Anda sudah menjadi anggota aktif.';
 
-                return response()->json([
-                    'success' => false,
-                    'message' => $statusMessage
-                ], 400);
+                return $this->errorResponse($statusMessage, 400);
             }
         }
 
@@ -732,7 +633,7 @@ class AuthController extends Controller
                 }
             }, 5); // Angka 5 adalah jumlah percobaan retry
 
-            if (!$member) {
+            if (! $member) {
                 throw new \Exception('Gagal membuat/mengupdate anggota setelah beberapa kali percobaan.');
             }
 
@@ -747,14 +648,14 @@ class AuthController extends Controller
             // Upload foto profil (opsional)
             if ($request->hasFile('profile_photo')) {
                 $profilePhoto = $request->file('profile_photo');
-                $profilePath = $profilePhoto->store('members/profile_photos', 'public');
+                $profilePath = $profilePhoto->store('members/profile_photos', 's3');
                 $member->update(['profile_photo' => $profilePath]);
             }
 
             // Upload KTP (wajib)
             if ($request->hasFile('ktp_photo')) {
                 $ktpPhoto = $request->file('ktp_photo');
-                $ktpPath = $ktpPhoto->store('members/documents', 'public');
+                $ktpPath = $ktpPhoto->store('members/documents', 's3');
 
                 MemberDocument::create([
                     'member_id' => $member->id,
@@ -766,7 +667,7 @@ class AuthController extends Controller
             // Upload selfie (wajib)
             if ($request->hasFile('selfie_photo')) {
                 $selfiePhoto = $request->file('selfie_photo');
-                $selfiePath = $selfiePhoto->store('members/documents', 'public');
+                $selfiePath = $selfiePhoto->store('members/documents', 's3');
                 MemberDocument::create([
                     'member_id' => $member->id,
                     'document_type' => 'selfie_photo',
@@ -774,42 +675,29 @@ class AuthController extends Controller
                 ]);
             }
 
-            // Load relasi untuk response
-            $member->load(['cooperative', 'user']);
+            // Load relasi untuk response (termasuk path KTP & selfie dari member_documents)
+            $member->load(['cooperative', 'user', 'documents']);
 
             // Send notification to admins for re-verification
             if ($isReVerification) {
-                \App\Services\NotificationService::notifyAdminsMemberReVerification($member);
+                NotificationService::notifyAdminsMemberReVerification($member);
             }
 
             $message = $isReVerification
                 ? 'Verifikasi ulang anggota berhasil. Data sedang menunggu persetujuan admin.'
                 : 'Verifikasi anggota berhasil. Data sedang menunggu persetujuan admin.';
 
-            return response()->json([
-                'success' => true,
-                'message' => $message,
-                'data' => new MemberResource($member)
-            ]);
+            return $this->resourceResponse(new MemberResource($member), $message);
         } catch (QueryException $e) {
             // Tangani jika masih gagal setelah 5x retry
             if ($e->errorInfo[1] == 1062) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Terjadi konflik saat generate nomor anggota. Silakan coba lagi.'
-                ], 409); // 409 Conflict
+                return $this->errorResponse('Terjadi konflik saat generate nomor anggota. Silakan coba lagi.', 409);
             }
+
             // Error database lainnya
-            return response()->json([
-                'success' => false,
-                'message' => 'Terjadi kesalahan database: ' . $e->getMessage()
-            ], 500);
-        } catch (\Exception $e) {
-            // Error umum
-            return response()->json([
-                'success' => false,
-                'message' => 'Terjadi kesalahan saat menyimpan data: ' . $e->getMessage()
-            ], 500);
+            return $this->serverErrorResponse('Terjadi kesalahan database', $e);
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Terjadi kesalahan saat menyimpan data', $e);
         }
     }
 
@@ -820,49 +708,40 @@ class AuthController extends Controller
     {
         $user = $request->user();
 
-        if (!$user) {
-            return response()->json([
-                'success' => false,
-                'message' => 'User tidak terautentikasi'
-            ], 401);
+        if (! $user) {
+            return $this->unauthorizedResponse('User tidak terautentikasi');
         }
 
         $member = Member::with(['documents', 'cooperative'])->where('user_id', $user->id)->first();
 
-        if (!$member) {
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'membership_status' => 'not_verified',
-                    'message' => 'Belum melakukan verifikasi anggota'
-                ]
+        if (! $member) {
+            return $this->successResponse([
+                'membership_status' => 'not_verified',
+                'message' => 'Belum melakukan verifikasi anggota',
             ]);
         }
 
-        return response()->json([
-            'success' => true,
-            'data' => [
+        return $this->successResponse([
+            'membership_status' => $member->membership_status,
+            'member' => [
+                'id' => $member->id,
+                'member_number' => $member->member_number,
+                'full_name' => $member->full_name,
                 'membership_status' => $member->membership_status,
-                'member' => [
-                    'id' => $member->id,
-                    'member_number' => $member->member_number,
-                    'full_name' => $member->full_name,
-                    'membership_status' => $member->membership_status,
-                    'join_date' => $member->join_date,
-                    'cooperative' => [
-                        'id' => $member->cooperative->id,
-                        'name' => $member->cooperative->name,
-                    ],
-                    'documents' => $member->documents->map(function ($doc) {
-                        return [
-                            'id' => $doc->id,
-                            'document_type' => $doc->document_type,
-                            'file_path' => $doc->file_path,
-                            'created_at' => $doc->created_at,
-                        ];
-                    }),
-                ]
-            ]
+                'join_date' => $member->join_date,
+                'cooperative' => [
+                    'id' => $member->cooperative->id,
+                    'name' => $member->cooperative->name,
+                ],
+                'documents' => $member->documents->map(function ($doc) {
+                    return [
+                        'id' => $doc->id,
+                        'document_type' => $doc->document_type,
+                        'file_path' => $doc->file_path,
+                        'created_at' => $doc->created_at?->toISOString(),
+                    ];
+                }),
+            ],
         ]);
     }
 
@@ -870,17 +749,14 @@ class AuthController extends Controller
      * Send password reset link to email
      * POST /api/auth/forgot-password
      */
-    public function forgotPassword(\App\Http\Requests\Auth\ForgotPasswordRequest $request): JsonResponse
+    public function forgotPassword(ForgotPasswordRequest $request): JsonResponse
     {
         try {
             $user = User::where('email', $request->email)->first();
 
-            if (!$user) {
+            if (! $user) {
                 // Return generic message for security (don't reveal if email exists)
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Jika email terdaftar, link reset password akan dikirim ke email Anda'
-                ], 200);
+                return $this->successResponse(null, 'Jika email terdaftar, link reset password akan dikirim ke email Anda');
             }
 
             // Generate 6-digit OTP
@@ -892,39 +768,28 @@ class AuthController extends Controller
                 [
                     'email' => $request->email,
                     'token' => Hash::make($token),
-                    'created_at' => now()
+                    'created_at' => now(),
                 ]
             );
 
             // Send email with OTP
             try {
-                \Illuminate\Support\Facades\Mail::to($user->email)->send(
-                    new \App\Mail\PasswordResetMail($user, $token)
+                Mail::to($user->email)->send(
+                    new PasswordResetMail($user, $token)
                 );
             } catch (\Exception $e) {
-                Log::error('Failed to send password reset email: ' . $e->getMessage());
+                Log::error('Failed to send password reset email: '.$e->getMessage());
 
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Gagal mengirim email. Silakan coba lagi nanti.'
-                ], 500);
+                return $this->serverErrorResponse('Gagal mengirim email. Silakan coba lagi nanti.', $e);
             }
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Kode OTP telah dikirim ke email Anda. Kode berlaku selama 60 menit.',
-                'data' => [
-                    'email' => $request->email
-                ]
-            ], 200);
+            return $this->successResponse([
+                'email' => $request->email,
+            ], 'Kode OTP telah dikirim ke email Anda. Kode berlaku selama 60 menit.');
         } catch (\Exception $e) {
-            Log::error('Forgot password error: ' . $e->getMessage());
+            Log::error('Forgot password error: '.$e->getMessage());
 
-            return response()->json([
-                'success' => false,
-                'message' => 'Terjadi kesalahan. Silakan coba lagi.',
-                'error' => $e->getMessage()
-            ], 500);
+            return $this->serverErrorResponse('Terjadi kesalahan. Silakan coba lagi.', $e);
         }
     }
 
@@ -932,7 +797,7 @@ class AuthController extends Controller
      * Verify OTP token only (for frontend validation step)
      * POST /api/auth/verify-otp
      */
-    public function verifyOtp(\App\Http\Requests\Auth\VerifyOtpRequest $request): JsonResponse
+    public function verifyOtp(VerifyOtpRequest $request): JsonResponse
     {
         try {
             // Get password reset record
@@ -940,47 +805,31 @@ class AuthController extends Controller
                 ->where('email', $request->email)
                 ->first();
 
-            if (!$resetRecord) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Token tidak valid'
-                ], 422);
+            if (! $resetRecord) {
+                return $this->errorResponse('Token tidak valid', 422);
             }
 
             // Check if token is expired (60 minutes)
-            $createdAt = \Carbon\Carbon::parse($resetRecord->created_at);
+            $createdAt = Carbon::parse($resetRecord->created_at);
             if ($createdAt->addMinutes(60)->isPast()) {
                 // Delete expired token
                 DB::table('password_reset_tokens')
                     ->where('email', $request->email)
                     ->delete();
 
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Token sudah kadaluarsa. Silakan request token baru.'
-                ], 422);
+                return $this->errorResponse('Token sudah kadaluarsa. Silakan request token baru.', 422);
             }
 
             // Verify OTP token
-            if (!Hash::check($request->token, $resetRecord->token)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Kode OTP tidak valid'
-                ], 422);
+            if (! Hash::check($request->token, $resetRecord->token)) {
+                return $this->errorResponse('Kode OTP tidak valid', 422);
             }
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Kode OTP valid'
-            ], 200);
+            return $this->successResponse(null, 'Kode OTP valid');
         } catch (\Exception $e) {
-            Log::error('Verify OTP error: ' . $e->getMessage());
+            Log::error('Verify OTP error: '.$e->getMessage());
 
-            return response()->json([
-                'success' => false,
-                'message' => 'Terjadi kesalahan sistem',
-                'error' => $e->getMessage()
-            ], 500);
+            return $this->serverErrorResponse('Terjadi kesalahan sistem', $e);
         }
     }
 
@@ -988,7 +837,7 @@ class AuthController extends Controller
      * Reset password using OTP token
      * POST /api/auth/reset-password
      */
-    public function resetPassword(\App\Http\Requests\Auth\ResetPasswordRequest $request): JsonResponse
+    public function resetPassword(ResetPasswordRequest $request): JsonResponse
     {
         try {
             // Get password reset record
@@ -996,43 +845,31 @@ class AuthController extends Controller
                 ->where('email', $request->email)
                 ->first();
 
-            if (!$resetRecord) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Token tidak valid atau sudah kadaluarsa'
-                ], 422);
+            if (! $resetRecord) {
+                return $this->errorResponse('Token tidak valid atau sudah kadaluarsa', 422);
             }
 
             // Check if token is expired (60 minutes)
-            $createdAt = \Carbon\Carbon::parse($resetRecord->created_at);
+            $createdAt = Carbon::parse($resetRecord->created_at);
             if ($createdAt->addMinutes(60)->isPast()) {
                 // Delete expired token
                 DB::table('password_reset_tokens')
                     ->where('email', $request->email)
                     ->delete();
 
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Token sudah kadaluarsa. Silakan request token baru.'
-                ], 422);
+                return $this->errorResponse('Token sudah kadaluarsa. Silakan request token baru.', 422);
             }
 
             // Verify OTP token
-            if (!Hash::check($request->token, $resetRecord->token)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Kode OTP tidak valid'
-                ], 422);
+            if (! Hash::check($request->token, $resetRecord->token)) {
+                return $this->errorResponse('Kode OTP tidak valid', 422);
             }
 
             // Update password
             $user = User::where('email', $request->email)->first();
 
-            if (!$user) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'User tidak ditemukan'
-                ], 404);
+            if (! $user) {
+                return $this->notFoundResponse('User tidak ditemukan');
             }
 
             DB::beginTransaction();
@@ -1052,22 +889,15 @@ class AuthController extends Controller
 
                 DB::commit();
 
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Password berhasil direset. Silakan login dengan password baru Anda.'
-                ], 200);
+                return $this->successResponse(null, 'Password berhasil direset. Silakan login dengan password baru Anda.');
             } catch (\Exception $e) {
                 DB::rollBack();
                 throw $e;
             }
         } catch (\Exception $e) {
-            Log::error('Reset password error: ' . $e->getMessage());
+            Log::error('Reset password error: '.$e->getMessage());
 
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal mereset password',
-                'error' => $e->getMessage()
-            ], 500);
+            return $this->serverErrorResponse('Gagal mereset password', $e);
         }
     }
 }

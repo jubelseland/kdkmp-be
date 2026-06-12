@@ -2,16 +2,16 @@
 
 namespace App\Filament\Resources\SavingWithdrawals\Schemas;
 
+use App\Models\Member;
+use App\Models\MemberBankAccount;
+use App\Models\SavingAccount;
+use App\Support\CurrencyInputHelper;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Filament\Forms\Components\Select;
-use App\Models\Member;
-use App\Models\SavingAccount;
-use App\Models\MemberBankAccount;
-use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Textarea;
-use Filament\Forms\Get;
 
 class SavingWithdrawalForm
 {
@@ -28,20 +28,21 @@ class SavingWithdrawalForm
                             ->preload()
                             ->required()
                             ->live()
-                            ->afterStateUpdated(fn(callable $set) => $set('saving_account_id', null))
-                            ->afterStateUpdated(fn(callable $set) => $set('member_bank_account_id', null)),
+                            ->afterStateUpdated(fn (callable $set) => $set('saving_account_id', null))
+                            ->afterStateUpdated(fn (callable $set) => $set('member_bank_account_id', null)),
                         Select::make('saving_account_id')
                             ->label('Rekening Simpanan')
                             ->options(function ($get) {
                                 $memberId = $get('member_id');
-                                if (!$memberId) {
+                                if (! $memberId) {
                                     return [];
                                 }
+
                                 return SavingAccount::where('member_id', $memberId)
                                     ->with('savingType')
                                     ->get()
                                     ->mapWithKeys(function ($account) {
-                                        return [$account->id => $account->savingType->name . ' - ' . $account->account_number];
+                                        return [$account->id => $account->savingType->name.' - '.$account->account_number];
                                     });
                             })
                             ->searchable()
@@ -52,14 +53,15 @@ class SavingWithdrawalForm
                             ->label('Rekening Penarikan')
                             ->options(function ($get) {
                                 $memberId = $get('member_id');
-                                if (!$memberId) {
+                                if (! $memberId) {
                                     return [];
                                 }
+
                                 return MemberBankAccount::where('member_id', $memberId)
                                     ->get()
                                     ->where('is_active', true)
                                     ->mapWithKeys(function ($account) {
-                                        return [$account->id => $account->bank_name . ' - ' . $account->account_number . ' (' . $account->account_holder_name . ')'];
+                                        return [$account->id => $account->bank_name.' - '.$account->account_number.' ('.$account->account_holder_name.')'];
                                     });
                             })
                             ->searchable()
@@ -67,44 +69,45 @@ class SavingWithdrawalForm
                             ->required(),
                         TextInput::make('amount')
                             ->label('Jumlah Penarikan')
-                            ->numeric()
+                            ->placeholder('Contoh: 100.000')
                             ->prefix('Rp')
-                            ->inputMode('decimal')
-                            ->required()
+                            ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                             ->minValue(10000)
+                            ->required()
+                            ->numeric()
                             ->live()
                             ->rules([
                                 function ($get) {
                                     return function (string $attribute, $value, \Closure $fail) use ($get) {
                                         $savingAccountId = $get('saving_account_id');
-                                        if (!$savingAccountId) {
+                                        if (! $savingAccountId) {
                                             return;
                                         }
 
                                         $savingAccount = SavingAccount::find($savingAccountId);
-                                        if (!$savingAccount) {
+                                        if (! $savingAccount) {
                                             return;
                                         }
 
-                                        $amount = (float) str_replace(',', '', $value);
+                                        $amount = CurrencyInputHelper::parseRupiah($value);
                                         if ($amount > $savingAccount->balance) {
-                                            $fail("Jumlah penarikan tidak boleh melebihi saldo yang tersedia (Rp " . number_format($savingAccount->balance, 0, ',', '.') . ").");
+                                            $fail('Jumlah penarikan tidak boleh melebihi saldo yang tersedia (Rp '.number_format($savingAccount->balance, 0, ',', '.').').');
                                         }
                                     };
                                 },
                             ])
                             ->helperText(function ($get) {
                                 $savingAccountId = $get('saving_account_id');
-                                if (!$savingAccountId) {
+                                if (! $savingAccountId) {
                                     return 'Pilih rekening simpanan terlebih dahulu untuk melihat saldo tersedia.';
                                 }
 
                                 $savingAccount = SavingAccount::find($savingAccountId);
-                                if (!$savingAccount) {
+                                if (! $savingAccount) {
                                     return 'Rekening simpanan tidak ditemukan.';
                                 }
 
-                                return 'Saldo tersedia: Rp ' . number_format($savingAccount->balance, 0, ',', '.');
+                                return 'Saldo tersedia: Rp '.number_format($savingAccount->balance, 0, ',', '.');
                             }),
                         DatePicker::make('request_date')
                             ->label('Tanggal Permintaan')

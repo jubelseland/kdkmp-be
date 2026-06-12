@@ -8,7 +8,9 @@ use App\Models\Regency;
 use App\Models\Village;
 use App\Rules\SecureImageUpload;
 use App\Rules\SecurePdfUpload;
+use App\Support\UploadHelper;
 use Cheesegrits\FilamentGoogleMaps\Fields\Map;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
@@ -98,7 +100,11 @@ class CooperativeForm
                             })
                             ->searchable()
                             ->live()
-                            ->required()
+                            ->nullable()
+                            ->required(fn (): bool => self::villageRequiredForCurrentPanel())
+                            ->helperText(fn (): string => self::villageRequiredForCurrentPanel()
+                                ? 'Wajib untuk koperasi Merah Putih (KDKMP) agar terikat wilayah desa.'
+                                : 'Opsional untuk koperasi umum; boleh dikosongkan jika belum dipetakan ke master wilayah.')
                             ->disabled(fn ($get) => blank($get('district_id'))),
                         TextInput::make('nik')
                             ->label('Nomor Induk Koperasi')
@@ -215,7 +221,9 @@ class CooperativeForm
                                 'mimetypes' => 'File harus berupa gambar yang valid (JPG, PNG, GIF, atau WEBP).',
                             ])
                             ->directory('cooperatives/logos')
-                            ->disk('public')
+                            ->disk('s3-proxy')
+                            ->visibility('public')
+                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                             ->imageEditor()
                             ->maxSize(2048)
                             ->helperText('Upload logo koperasi (maksimal 2MB)')
@@ -223,7 +231,9 @@ class CooperativeForm
                         FileUpload::make('ad_file')
                             ->label('File AD (Anggaran Dasar)')
                             ->directory('cooperatives/ad')
-                            ->disk('public')
+                            ->disk('s3-proxy')
+                            ->visibility('public')
+                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                             ->acceptedFileTypes(['application/pdf'])
                             ->rules([new SecurePdfUpload])
                             ->validationMessages([
@@ -237,7 +247,9 @@ class CooperativeForm
                         FileUpload::make('art_file')
                             ->label('File ART (Anggaran Rumah Tangga)')
                             ->directory('cooperatives/art')
-                            ->disk('public')
+                            ->disk('s3-proxy')
+                            ->visibility('public')
+                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                             ->acceptedFileTypes(['application/pdf'])
                             ->rules([new SecurePdfUpload])
                             ->validationMessages([
@@ -250,5 +262,15 @@ class CooperativeForm
                             ->columnSpanFull(),
                     ]),
             ])->columns(1);
+    }
+
+    /**
+     * Panel koperasi umum mengizinkan koperasi tanpa pemetaan desa (village_id null).
+     */
+    protected static function villageRequiredForCurrentPanel(): bool
+    {
+        $panelId = Filament::getCurrentPanel()?->getId() ?? '';
+
+        return ! in_array($panelId, ['superadmin-umum', 'koperasi'], true);
     }
 }

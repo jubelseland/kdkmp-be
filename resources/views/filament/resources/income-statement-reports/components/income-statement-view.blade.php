@@ -139,7 +139,20 @@ count($incomeStatement['expenses']) > 0;
             <td colspan="3" class="px-4 py-2 font-bold text-success-700 dark:text-success-400">PENDAPATAN</td>
           </tr>
 
-          @foreach($incomeStatement['revenues'] as $unitName => $revenues)
+          @php
+          // Tampilkan semua unit yang punya pendapatan atau HPP,
+          // agar HPP unit tanpa pendapatan (mis. "Lainnya") tetap terlihat.
+          $units = collect(array_keys($incomeStatement['revenues'] ?? []))
+          ->merge(array_keys($incomeStatement['cogs'] ?? []))
+          ->unique()
+          ->values();
+          @endphp
+
+          @foreach($units as $unitName)
+          @php
+          $revenues = $incomeStatement['revenues'][$unitName] ?? [];
+          $unitCogs = $incomeStatement['cogs'][$unitName] ?? [];
+          @endphp
           <tr class="bg-gray-50 dark:bg-gray-800">
             <td colspan="3" class="px-6 py-2 font-semibold text-gray-700 dark:text-gray-300">* {{ $unitName }}</td>
           </tr>
@@ -157,11 +170,11 @@ count($incomeStatement['expenses']) > 0;
           <!-- Laba Kotor per Unit -->
           @php
           $unitRevenue = collect($revenues)->sum('amount');
-          $unitCOGS = collect($incomeStatement['cogs'][$unitName] ?? [])->sum('amount');
+          $unitCOGS = collect($unitCogs)->sum('amount');
           $unitGrossProfit = $unitRevenue - $unitCOGS;
           @endphp
           @if($unitCOGS > 0)
-          @foreach($incomeStatement['cogs'][$unitName] ?? [] as $cogs)
+          @foreach($unitCogs as $cogs)
           <tr>
             <td class="px-8 py-2 text-sm text-gray-900 dark:text-gray-100">{{ $cogs['code'] }}</td>
             <td class="px-4 py-2 text-sm text-gray-700 dark:text-gray-300">{{ $cogs['name'] }}</td>
@@ -294,7 +307,7 @@ count($incomeStatement['expenses']) > 0;
           </tr>
 
           <tr>
-            <td colspan="2" class="px-6 py-2 text-sm font-semibold text-gray-700 dark:text-gray-300">PAJAK BADAN (0,5% dari Omset)</td>
+            <td colspan="2" class="px-6 py-2 text-sm font-semibold text-gray-700 dark:text-gray-300">{{ $incomeStatement['tax_label'] ?? 'Pajak penghasilan badan' }}</td>
             <td class="px-4 py-2 text-sm text-right font-bold text-danger-600">
               Rp {{ number_format($incomeStatement['tax'], 0, ',', '.') }}
             </td>

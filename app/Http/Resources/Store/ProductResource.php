@@ -2,10 +2,12 @@
 
 namespace App\Http\Resources\Store;
 
+use App\Http\Resources\ApiJsonResource;
+use App\Models\Member;
+use App\Support\MediaUrl;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\JsonResource;
 
-class ProductResource extends JsonResource
+class ProductResource extends ApiJsonResource
 {
     /**
      * Transform the resource into an array.
@@ -14,7 +16,7 @@ class ProductResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        /** @var \App\Models\Member|null $member */
+        /** @var Member|null $member */
         $member = $request->attributes->get('member');
         $effectiveSellingPrice = method_exists($this->resource, 'effectiveSellingPriceForMember')
             ? $this->resource->effectiveSellingPriceForMember($member?->id)
@@ -39,9 +41,7 @@ class ProductResource extends JsonResource
             'weight' => $this->weight ? (float) $this->weight : null,
             'requires_prescription' => $this->requires_prescription,
             'expiry_date' => $this->expiry_date?->format('Y-m-d'),
-            'images' => $this->images ? array_map(function ($image) {
-                return asset('storage/'.$image);
-            }, $this->images) : [],
+            'images' => $this->images ? array_map(fn ($image) => MediaUrl::fromKey($image), $this->images) : [],
             'type' => $this->type,
             'is_featured' => $this->is_featured,
             'is_active' => $this->is_active,
@@ -54,7 +54,7 @@ class ProductResource extends JsonResource
                     'slug' => $this->store->slug,
                     'store_type' => $this->store->store_type,
                     'description' => $this->when($this->store->description, $this->store->description),
-                    'logo' => $this->store->logo ? asset('storage/'.$this->store->logo) : null,
+                    'logo' => MediaUrl::fromKey($this->store->logo),
                     'address' => $this->when($this->store->address, $this->store->address),
                     'phone' => $this->when($this->store->phone, $this->store->phone),
                 ];
@@ -69,9 +69,37 @@ class ProductResource extends JsonResource
                         'slug' => $category->slug,
                         'type' => $category->type,
                         'description' => $category->description,
-                        'icon' => $category->icon ? asset('storage/'.$category->icon) : null,
+                        'icon' => MediaUrl::fromKey($category->icon),
                     ];
                 });
+            }),
+
+            // Multi satuan aktif untuk storefront / mobile.
+            'units' => $this->when($this->relationLoaded('units'), function () {
+                return $this->units
+                    ->where('is_active', true)
+                    ->values()
+                    ->map(function ($unit) {
+                        return [
+                            'id' => $unit->id,
+                            'label' => $unit->label,
+                            'unit' => $unit->unit,
+                            'conversion_factor' => (int) $unit->conversion_factor,
+                            'selling_price' => (float) $unit->selling_price,
+                            'member_selling_price' => $unit->member_selling_price !== null
+                                ? (float) $unit->member_selling_price
+                                : null,
+                            'is_default' => (bool) $unit->is_default,
+                            'tiers' => $unit->relationLoaded('tiers')
+                                ? $unit->tiers->map(fn ($tier) => [
+                                    'id' => $tier->id,
+                                    'min_quantity' => (int) $tier->min_quantity,
+                                    'price' => (float) $tier->price,
+                                    'member_price' => $tier->member_price !== null ? (float) $tier->member_price : null,
+                                ])->values()
+                                : [],
+                        ];
+                    });
             }),
 
             'created_at' => $this->created_at->format('Y-m-d H:i:s'),

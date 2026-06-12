@@ -8,6 +8,8 @@
     "require": {
         "php": "^8.2",
         "achyutn/filament-log-viewer": "~2.0",
+        "ariaieboy/filament-currency": "^3.0",
+        "barryvdh/laravel-dompdf": "^3.1",
         "bezhansalleh/filament-panel-switch": "~3.0",
         "bezhansalleh/filament-shield": "~4.0",
         "charrafimed/global-search-modal": "~5.0",
@@ -25,7 +27,10 @@
         "maatwebsite/excel": "^3.1",
         "marcelweidum/filament-expiration-notice": "~1.0",
         "mike42/escpos-php": "^4.0",
-        "pxlrbt/filament-environment-indicator": "~3.0"
+        "mradder/filament-logger": "^1.2",
+        "predis/predis": "^3.4",
+        "shuvroroy/filament-spatie-laravel-backup": "^3.4",
+        "shuvroroy/filament-spatie-laravel-health": "^3.3"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
@@ -69,7 +74,7 @@
         ],
         "dev": [
             "Composer\\Config::disableProcessTimeout",
-            "npx concurrently -c \"#93c5fd,#c4b5fd,#fdba74\" \"php artisan serve\" \"php artisan queue:listen --tries=1\" \"npm run dev\" --names='server,queue,vite'"
+            "npx concurrently -c \"#93c5fd,#c4b5fd,#fb7185,#fdba74\" \"php artisan serve\" \"php artisan queue:listen --tries=1\" \"php artisan schedule:work\" \"npm run dev\" --names='server,queue,schedule,vite'"
         ],
         "test": [
             "@php artisan config:clear --ansi",

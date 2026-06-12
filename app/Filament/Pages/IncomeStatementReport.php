@@ -2,16 +2,24 @@
 
 namespace App\Filament\Pages;
 
+use App\Exports\IncomeStatementExport;
+use App\Services\FinancialReportService;
 use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Carbon\Carbon;
+use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
+use Filament\Notifications\Notification;
 use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
 use Filament\Pages\Page;
-use Filament\Support\Icons\Heroicon;
-use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\Log;
+use Maatwebsite\Excel\Facades\Excel;
 use UnitEnum;
-use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 
 class IncomeStatementReport extends Page
 {
@@ -23,11 +31,13 @@ class IncomeStatementReport extends Page
 
     protected static ?string $slug = 'income-statement-reports';
 
+    protected static ?string $title = 'Laporan Perhitungan Hasil Usaha';
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentChartBar;
 
     protected static ?string $navigationLabel = 'Laporan PHU';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Laporan Keuangan';
+    protected static string|UnitEnum|null $navigationGroup = 'Laporan Keuangan';
 
     protected static ?int $navigationSort = 5;
 
@@ -61,21 +71,23 @@ class IncomeStatementReport extends Page
         $startDate = $this->getFilterStartDate();
         $endDate = $this->getFilterEndDate();
 
-        if (!$cooperativeId) {
+        if (! $cooperativeId) {
             return $this->getEmptyIncomeStatement($startDate, $endDate);
         }
 
         try {
-            $service = new \App\Services\FinancialReportService();
+            $service = new FinancialReportService;
+
             return $service->getIncomeStatement($cooperativeId, $startDate, $endDate);
         } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::error('Error getting income statement: ' . $e->getMessage(), [
+            Log::error('Error getting income statement: '.$e->getMessage(), [
                 'cooperative_id' => $cooperativeId,
                 'start_date' => $startDate,
                 'end_date' => $endDate,
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
+
             return $this->getEmptyIncomeStatement($startDate, $endDate);
         }
     }
@@ -97,6 +109,9 @@ class IncomeStatementReport extends Page
             'operating_income' => 0,
             'income_before_tax' => 0,
             'tax' => 0,
+            'tax_source' => 'estimated',
+            'tax_expense_booked' => 0.0,
+            'tax_label' => 'Estimasi pajak',
             'net_income' => 0,
             'other_comprehensive_income' => 0,
             'comprehensive_income' => 0,
@@ -109,7 +124,7 @@ class IncomeStatementReport extends Page
         $filters = $this->pageFilters ?? [];
         $startDate = $filters['start_date'] ?? Carbon::now()->startOfYear();
 
-        if ($startDate instanceof \Carbon\Carbon) {
+        if ($startDate instanceof Carbon) {
             return $startDate->format('Y-m-d');
         } elseif (is_string($startDate)) {
             try {
@@ -127,7 +142,7 @@ class IncomeStatementReport extends Page
         $filters = $this->pageFilters ?? [];
         $endDate = $filters['end_date'] ?? Carbon::now()->endOfYear();
 
-        if ($endDate instanceof \Carbon\Carbon) {
+        if ($endDate instanceof Carbon) {
             return $endDate->format('Y-m-d');
         } elseif (is_string($endDate)) {
             try {
@@ -150,9 +165,7 @@ class IncomeStatementReport extends Page
                         DatePicker::make('start_date')
                             ->label('Tanggal Mulai')
                             ->default(Carbon::now()->startOfYear())
-                            ->maxDate(fn($get) => $get('end_date') ?? Carbon::now())
-                            ->native(false)
-                            ->displayFormat('d/m/Y')
+                            ->maxDate(fn ($get) => $get('end_date') ?? Carbon::now())
                             ->required()
                             ->live()
                             ->afterStateUpdated(function () {
@@ -162,10 +175,8 @@ class IncomeStatementReport extends Page
                         DatePicker::make('end_date')
                             ->label('Tanggal Akhir')
                             ->default(Carbon::now()->endOfYear())
-                            ->minDate(fn($get) => $get('start_date'))
+                            ->minDate(fn ($get) => $get('start_date'))
                             ->maxDate(Carbon::now())
-                            ->native(false)
-                            ->displayFormat('d/m/Y')
                             ->required()
                             ->live()
                             ->afterStateUpdated(function () {
@@ -181,11 +192,11 @@ class IncomeStatementReport extends Page
     {
         return [
             // Filter Periode Action
-            \Filament\Actions\Action::make('filter_period')
+            Action::make('filter_period')
                 ->label('Filter Periode')
                 ->icon('heroicon-o-funnel')
                 ->form([
-                    \Filament\Forms\Components\Select::make('period')
+                    Select::make('period')
                         ->label('Pilih Periode')
                         ->placeholder('Pilih salah satu opsi')
                         ->options([
@@ -195,7 +206,7 @@ class IncomeStatementReport extends Page
                             'last_year' => 'Tahun Lalu',
                             'custom' => 'Kustom (Pilih Tanggal)',
                         ])
-                        ->default(fn() => $this->getCurrentPeriod())
+                        ->default(fn () => $this->getCurrentPeriod())
                         ->native(false)
                         ->reactive()
                         ->afterStateUpdated(function ($set, $state) {
@@ -208,26 +219,22 @@ class IncomeStatementReport extends Page
                                 $set('end_date', $this->getFilterEndDate());
                             }
                         }),
-                    \Filament\Forms\Components\DatePicker::make('start_date')
+                    DatePicker::make('start_date')
                         ->label('Tanggal Mulai')
-                        ->displayFormat('d/m/Y')
-                        ->native(false)
-                        ->default(fn() => $this->getFilterStartDate())
-                        ->maxDate(fn(\Filament\Schemas\Components\Utilities\Get $get) => $get('end_date') ?: now())
+                        ->default(fn () => $this->getFilterStartDate())
+                        ->maxDate(fn (Get $get) => $get('end_date') ?: now())
                         ->maxDate(now())
-                        ->visible(fn(\Filament\Schemas\Components\Utilities\Get $get) => $get('period') === 'custom')
+                        ->visible(fn (Get $get) => $get('period') === 'custom')
                         ->reactive()
-                        ->required(fn(\Filament\Schemas\Components\Utilities\Get $get) => $get('period') === 'custom'),
-                    \Filament\Forms\Components\DatePicker::make('end_date')
+                        ->required(fn (Get $get) => $get('period') === 'custom'),
+                    DatePicker::make('end_date')
                         ->label('Tanggal Akhir')
-                        ->displayFormat('d/m/Y')
-                        ->native(false)
-                        ->default(fn() => $this->getFilterEndDate())
-                        ->minDate(fn(\Filament\Schemas\Components\Utilities\Get $get) => $get('start_date'))
+                        ->default(fn () => $this->getFilterEndDate())
+                        ->minDate(fn (Get $get) => $get('start_date'))
                         ->maxDate(now())
-                        ->visible(fn(\Filament\Schemas\Components\Utilities\Get $get) => $get('period') === 'custom')
+                        ->visible(fn (Get $get) => $get('period') === 'custom')
                         ->reactive()
-                        ->required(fn(\Filament\Schemas\Components\Utilities\Get $get) => $get('period') === 'custom'),
+                        ->required(fn (Get $get) => $get('period') === 'custom'),
                 ])
                 ->modalHeading('Filter Periode Laporan')
                 ->modalDescription('Pilih periode untuk melihat laporan perhitungan hasil usaha')
@@ -237,12 +244,13 @@ class IncomeStatementReport extends Page
                     $endDate = $data['end_date'] ?? null;
 
                     if ($period === 'custom') {
-                        if (!$startDate || !$endDate) {
-                            \Filament\Notifications\Notification::make()
+                        if (! $startDate || ! $endDate) {
+                            Notification::make()
                                 ->title('Error')
                                 ->body('Tanggal mulai dan tanggal akhir harus diisi.')
                                 ->danger()
                                 ->send();
+
                             return;
                         }
                         $this->pageFilters['start_date'] = Carbon::parse($startDate)->format('Y-m-d');
@@ -265,17 +273,18 @@ class IncomeStatementReport extends Page
                     // Ini akan membuat Livewire component ter-re-mount dengan props baru
                     $this->dispatch('$refresh');
 
-                    \Filament\Notifications\Notification::make()
+                    Notification::make()
                         ->title('Filter Diperbarui')
                         ->body('Periode laporan telah diperbarui.')
                         ->success()
                         ->send();
                 }),
-            \Filament\Actions\Action::make('export_excel')
+            Action::make('export_excel')
                 ->label('Export Excel')
                 ->icon('heroicon-o-document-arrow-up')
+                ->color('success')
                 ->form([
-                    \Filament\Forms\Components\Select::make('period')
+                    Select::make('period')
                         ->label('Pilih Periode')
                         ->placeholder('Pilih salah satu opsi')
                         ->options([
@@ -294,24 +303,20 @@ class IncomeStatementReport extends Page
                                 $set('end_date', null);
                             }
                         }),
-                    \Filament\Forms\Components\DatePicker::make('start_date')
+                    DatePicker::make('start_date')
                         ->label('Tanggal Mulai')
-                        ->displayFormat('d/m/Y')
-                        ->native(false)
-                        ->maxDate(fn(\Filament\Schemas\Components\Utilities\Get $get) => $get('end_date') ?: now())
+                        ->maxDate(fn (Get $get) => $get('end_date') ?: now())
                         ->maxDate(now())
-                        ->visible(fn(\Filament\Schemas\Components\Utilities\Get $get) => $get('period') === 'custom')
+                        ->visible(fn (Get $get) => $get('period') === 'custom')
                         ->reactive()
-                        ->required(fn(\Filament\Schemas\Components\Utilities\Get $get) => $get('period') === 'custom'),
-                    \Filament\Forms\Components\DatePicker::make('end_date')
+                        ->required(fn (Get $get) => $get('period') === 'custom'),
+                    DatePicker::make('end_date')
                         ->label('Tanggal Akhir')
-                        ->displayFormat('d/m/Y')
-                        ->native(false)
-                        ->minDate(fn(\Filament\Schemas\Components\Utilities\Get $get) => $get('start_date'))
+                        ->minDate(fn (Get $get) => $get('start_date'))
                         ->maxDate(now())
-                        ->visible(fn(\Filament\Schemas\Components\Utilities\Get $get) => $get('period') === 'custom')
+                        ->visible(fn (Get $get) => $get('period') === 'custom')
                         ->reactive()
-                        ->required(fn(\Filament\Schemas\Components\Utilities\Get $get) => $get('period') === 'custom'),
+                        ->required(fn (Get $get) => $get('period') === 'custom'),
                 ])
                 ->modalHeading('Export Laporan PHU')
                 ->modalDescription('Pilih periode untuk export data laporan perhitungan hasil usaha')
@@ -324,7 +329,7 @@ class IncomeStatementReport extends Page
                     $endDate = $data['end_date'] ?? null;
 
                     if ($period === 'custom') {
-                        if (!$startDate || !$endDate) {
+                        if (! $startDate || ! $endDate) {
                             throw new \Exception('Tanggal mulai dan tanggal akhir harus diisi.');
                         }
                         $startDate = Carbon::parse($startDate)->format('Y-m-d');
@@ -335,10 +340,10 @@ class IncomeStatementReport extends Page
                         $endDate = $dateRange['end'];
                     }
 
-                    $fileName = 'Laporan_PHU_' . Carbon::parse($startDate)->format('Y-m-d') . '_to_' . Carbon::parse($endDate)->format('Y-m-d') . '.xlsx';
+                    $fileName = 'Laporan_PHU_'.Carbon::parse($startDate)->format('Y-m-d').'_to_'.Carbon::parse($endDate)->format('Y-m-d').'.xlsx';
 
-                    return \Maatwebsite\Excel\Facades\Excel::download(
-                        new \App\Exports\IncomeStatementExport($cooperativeId, $startDate, $endDate),
+                    return Excel::download(
+                        new IncomeStatementExport($cooperativeId, $startDate, $endDate),
                         $fileName
                     );
                 }),

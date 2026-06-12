@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Stores\Schemas;
 
 use App\Rules\SecureImageUpload;
+use App\Support\UploadHelper;
 use Cheesegrits\FilamentGoogleMaps\Fields\Map;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
@@ -204,7 +205,9 @@ class StoreForm
                                             ])
                                             ->maxSize(2048)
                                             ->directory('stores/logos')
-                                            ->disk('public')
+                                            ->disk('s3-proxy')
+                                            ->visibility('public')
+                                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                                             ->helperText('Format: JPG, PNG, WEBP. Maksimal 2MB. Rekomendasi: 1:1 untuk logo'),
                                     ])
                                     ->collapsible(),

@@ -2,13 +2,15 @@
 
 namespace App\Filament\Pages;
 
-use Filament\Pages\Page;
-use Filament\Support\Enums\Width;
-use Illuminate\Contracts\View\View;
-use Illuminate\Contracts\Support\Htmlable;
+use App\Filament\Resources\PosTransactions\PosTransactionResource;
+use App\Models\Cooperative;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Facades\Filament;
-use App\Filament\Resources\PosTransactions\PosTransactionResource;
+use Filament\Pages\Page;
+use Filament\Support\Enums\Width;
+use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Auth;
 use UnitEnum;
 
 class Pos extends Page
@@ -19,16 +21,19 @@ class Pos extends Page
 
   protected static ?string $slug = 'pos';
 
+  protected static ?string $title = 'Halaman Kasir';
+
   protected static ?string $navigationLabel = 'Display Kasir';
 
-  protected static string | UnitEnum | null $navigationGroup = 'Point of Sale';
+  protected static string|UnitEnum|null $navigationGroup = 'Point of Sale';
 
   protected ?string $route = null;
 
   public static function canAccess(): bool
   {
-    $user = auth()->user();
-    return $user && !$user->isSuperAdmin();
+    $user = Auth::user();
+
+    return $user && ! $user->isSuperAdmin();
   }
 
   public static function getNavigationIcon(): ?string
@@ -36,20 +41,20 @@ class Pos extends Page
     return 'heroicon-o-computer-desktop';
   }
 
-  public function getTitle(): string | Htmlable
+  public function getTitle(): string|Htmlable
   {
-    return __('Halaman Kasir');
+    return 'Halaman Kasir';
   }
 
   public function mount(): void
   {
-    $user = auth()->user();
+    $user = Auth::user();
 
     // Ambil koperasi dari user, atau tenant aktif jika memakai multi-tenancy Filament
     $cooperative = $user?->cooperative;
-    if (!$cooperative) {
+    if (! $cooperative) {
       $tenant = Filament::getTenant();
-      if ($tenant instanceof \App\Models\Cooperative) {
+      if ($tenant instanceof Cooperative) {
         $cooperative = $tenant;
       }
     }
@@ -65,7 +70,6 @@ class Pos extends Page
   public function getHeader(): ?View
   {
     return view('filament.layouts.layout', [
-      // Gunakan URL resource agar konsisten dengan panel & tenancy
       'route' => PosTransactionResource::getUrl('index'),
     ]);
   }

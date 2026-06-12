@@ -2,19 +2,21 @@
 
 namespace App\Filament\Resources\Orders\Schemas;
 
+use App\Models\Product;
+use App\Support\CurrencyInputHelper;
+use App\Support\UploadHelper;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Textarea;
-use Filament\Forms\Components\ToggleButtons;
 use Filament\Forms\Components\RichEditor;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Wizard;
 use Filament\Schemas\Components\Wizard\Step;
 use Filament\Schemas\Schema;
-use Filament\Support\RawJs;
 
 class OrderForm
 {
@@ -64,13 +66,14 @@ class OrderForm
                                                 if ($memberId) {
                                                     return $query->where('member_id', $memberId)->where('is_active', true);
                                                 }
+
                                                 return $query->whereRaw('1 = 0');
                                             })
                                             ->searchable()
                                             ->preload()
                                             ->helperText('Pilih alamat tujuan untuk pengantaran')
-                                            ->visible(fn($get) => $get('delivery_type') === 'delivery')
-                                            ->required(fn($get) => $get('delivery_type') === 'delivery')
+                                            ->visible(fn ($get) => $get('delivery_type') === 'delivery')
+                                            ->required(fn ($get) => $get('delivery_type') === 'delivery')
                                             ->live(),
                                     ]),
                             ]),
@@ -100,7 +103,7 @@ class OrderForm
                                                         $selected = collect($items)
                                                             ->pluck('product_id')
                                                             ->filter()
-                                                            ->map(fn($v) => (int) $v)
+                                                            ->map(fn ($v) => (int) $v)
                                                             ->unique()
                                                             ->values()
                                                             ->all();
@@ -114,7 +117,7 @@ class OrderForm
                                                     })
                                                     ->afterStateUpdated(function ($state, callable $set, callable $get) {
                                                         // Auto set store_id and unit_price from product
-                                                        $product = \App\Models\Product::query()->select('id', 'store_id', 'selling_price', 'name', 'sku')->find($state);
+                                                        $product = Product::query()->select('id', 'store_id', 'selling_price', 'name', 'sku')->find($state);
                                                         if ($product) {
                                                             $set('store_id', $product->store_id);
                                                             $set('unit_price', $product->selling_price);
@@ -135,77 +138,46 @@ class OrderForm
                                                     ->required()
                                                     ->live(onBlur: true)
                                                     ->afterStateUpdated(function ($state, callable $set, callable $get) {
-                                                        $price = (float) ($get('unit_price') ?? 0);
+                                                        $price = self::parseAmount($get('unit_price'));
                                                         $qty = (int) ($state ?? 0);
                                                         $set('subtotal', $qty * $price);
-                                                        // Recalculate overall summary
-                                                        $items = (array) ($get('../../orderDetails') ?? []);
-                                                        $subtotal = collect($items)->sum(function ($item) {
-                                                            $q = (int) ($item['quantity'] ?? 0);
-                                                            $p = (float) ($item['unit_price'] ?? 0);
-                                                            return $q * $p;
-                                                        });
-                                                        $delivery = (float) ($get('../../delivery_fee') ?? 0);
-                                                        $admin = (float) ($get('../../admin_fee') ?? 0);
-                                                        $discount = (float) ($get('../../discount') ?? 0);
-                                                        $set('../../subtotal', $subtotal);
-                                                        $set('../../total_amount', max(0, $subtotal + $delivery + $admin - $discount));
+                                                        self::recalculateOrderTotals($set, $get);
                                                     })
                                                     ->columnSpan(1),
 
                                                 TextInput::make('unit_price')
                                                     ->label('Harga Satuan')
                                                     ->prefix('Rp')
+                                                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                                                     ->numeric()
                                                     ->required()
                                                     ->readonly()
                                                     ->live()
                                                     ->afterStateUpdated(function ($state, callable $set, callable $get) {
                                                         $qty = (int) ($get('quantity') ?? 0);
-                                                        $price = (float) ($state ?? 0);
+                                                        $price = self::parseAmount($state);
                                                         $set('subtotal', $qty * $price);
-                                                        // Recalculate overall summary
-                                                        $items = (array) ($get('../../orderDetails') ?? []);
-                                                        $subtotal = collect($items)->sum(function ($item) {
-                                                            $q = (int) ($item['quantity'] ?? 0);
-                                                            $p = (float) ($item['unit_price'] ?? 0);
-                                                            return $q * $p;
-                                                        });
-                                                        $delivery = (float) ($get('../../delivery_fee') ?? 0);
-                                                        $admin = (float) ($get('../../admin_fee') ?? 0);
-                                                        $discount = (float) ($get('../../discount') ?? 0);
-                                                        $set('../../subtotal', $subtotal);
-                                                        $set('../../total_amount', max(0, $subtotal + $delivery + $admin - $discount));
+                                                        self::recalculateOrderTotals($set, $get);
                                                     })
                                                     ->columnSpan(2),
 
                                                 TextInput::make('subtotal')
                                                     ->label('Subtotal')
                                                     ->prefix('Rp')
+                                                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                                                     ->dehydrated(true)
                                                     ->readOnly()
                                                     ->afterStateHydrated(function (callable $set, callable $get) {
                                                         $qty = (int) ($get('quantity') ?? 0);
-                                                        $price = (float) ($get('unit_price') ?? 0);
+                                                        $price = self::parseAmount($get('unit_price'));
                                                         $set('subtotal', $qty * $price);
                                                     })
                                                     ->live(onBlur: true)
                                                     ->afterStateUpdated(function (callable $set, callable $get) {
                                                         $qty = (int) ($get('quantity') ?? 0);
-                                                        $price = (float) ($get('unit_price') ?? 0);
+                                                        $price = self::parseAmount($get('unit_price'));
                                                         $set('subtotal', $qty * $price);
-                                                        // Recalculate overall summary
-                                                        $items = (array) ($get('../../orderDetails') ?? []);
-                                                        $subtotal = collect($items)->sum(function ($item) {
-                                                            $q = (int) ($item['quantity'] ?? 0);
-                                                            $p = (float) ($item['unit_price'] ?? 0);
-                                                            return $q * $p;
-                                                        });
-                                                        $delivery = (float) ($get('../../delivery_fee') ?? 0);
-                                                        $admin = (float) ($get('../../admin_fee') ?? 0);
-                                                        $discount = (float) ($get('../../discount') ?? 0);
-                                                        $set('../../subtotal', $subtotal);
-                                                        $set('../../total_amount', max(0, $subtotal + $delivery + $admin - $discount));
+                                                        self::recalculateOrderTotals($set, $get);
                                                     })
                                                     ->columnSpan(2),
 
@@ -233,49 +205,41 @@ class OrderForm
                                                 TextInput::make('subtotal')
                                                     ->label('Subtotal Pesanan')
                                                     ->prefix('Rp')
+                                                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                                                     ->readOnly()
                                                     ->dehydrated(true),
 
                                                 TextInput::make('delivery_fee')
                                                     ->label('Ongkos Kirim')
                                                     ->prefix('Rp')
+                                                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                                                     ->numeric()
                                                     ->default(0)
                                                     ->live(onBlur: true)
                                                     ->afterStateUpdated(function ($state, callable $set, callable $get) {
-                                                        $subtotal = (float) ($get('subtotal') ?? 0);
-                                                        $delivery = (float) ($state ?? 0);
-                                                        $admin = (float) ($get('admin_fee') ?? 0);
-                                                        $discount = (float) ($get('discount') ?? 0);
-                                                        $set('total_amount', max(0, $subtotal + $delivery + $admin - $discount));
+                                                        self::updateTotalAmount($set, $get, delivery: self::parseAmount($state));
                                                     }),
 
                                                 TextInput::make('admin_fee')
                                                     ->label('Biaya Layanan')
                                                     ->prefix('Rp')
+                                                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                                                     ->numeric()
                                                     ->default(0)
                                                     ->live(onBlur: true)
                                                     ->afterStateUpdated(function ($state, callable $set, callable $get) {
-                                                        $subtotal = (float) ($get('subtotal') ?? 0);
-                                                        $delivery = (float) ($get('delivery_fee') ?? 0);
-                                                        $admin = (float) ($state ?? 0);
-                                                        $discount = (float) ($get('discount') ?? 0);
-                                                        $set('total_amount', max(0, $subtotal + $delivery + $admin - $discount));
+                                                        self::updateTotalAmount($set, $get, admin: self::parseAmount($state));
                                                     }),
 
                                                 TextInput::make('discount')
                                                     ->label('Diskon')
                                                     ->prefix('Rp')
+                                                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                                                     ->numeric()
                                                     ->default(0)
                                                     ->live(onBlur: true)
                                                     ->afterStateUpdated(function ($state, callable $set, callable $get) {
-                                                        $subtotal = (float) ($get('subtotal') ?? 0);
-                                                        $delivery = (float) ($get('delivery_fee') ?? 0);
-                                                        $admin = (float) ($get('admin_fee') ?? 0);
-                                                        $discount = (float) ($state ?? 0);
-                                                        $set('total_amount', max(0, $subtotal + $delivery + $admin - $discount));
+                                                        self::updateTotalAmount($set, $get, discount: self::parseAmount($state));
                                                     }),
                                             ]),
                                     ]),
@@ -285,39 +249,15 @@ class OrderForm
                                         TextInput::make('total_amount')
                                             ->label('Total Pembayaran')
                                             ->prefix('Rp')
+                                            ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                                             ->readOnly()
                                             ->dehydrated(true)
                                             ->afterStateHydrated(function (callable $set, callable $get) {
-                                                // Calculate subtotal from repeater
-                                                $items = (array) ($get('orderDetails') ?? []);
-                                                $subtotal = collect($items)->sum(function ($item) {
-                                                    $qty = (int) ($item['quantity'] ?? 0);
-                                                    $price = (float) ($item['unit_price'] ?? 0);
-                                                    return $qty * $price;
-                                                });
-
-                                                $delivery = (float) ($get('delivery_fee') ?? 0);
-                                                $admin = (float) ($get('admin_fee') ?? 0);
-                                                $discount = (float) ($get('discount') ?? 0);
-
-                                                $set('subtotal', $subtotal);
-                                                $set('total_amount', max(0, $subtotal + $delivery + $admin - $discount));
+                                                self::updateTotalAmount($set, $get);
                                             })
                                             ->live(onBlur: true)
                                             ->afterStateUpdated(function (callable $set, callable $get) {
-                                                $items = (array) ($get('orderDetails') ?? []);
-                                                $subtotal = collect($items)->sum(function ($item) {
-                                                    $qty = (int) ($item['quantity'] ?? 0);
-                                                    $price = (float) ($item['unit_price'] ?? 0);
-                                                    return $qty * $price;
-                                                });
-
-                                                $delivery = (float) ($get('delivery_fee') ?? 0);
-                                                $admin = (float) ($get('admin_fee') ?? 0);
-                                                $discount = (float) ($get('discount') ?? 0);
-
-                                                $set('subtotal', $subtotal);
-                                                $set('total_amount', max(0, $subtotal + $delivery + $admin - $discount));
+                                                self::updateTotalAmount($set, $get);
                                             }),
 
                                         RichEditor::make('order_notes')
@@ -345,7 +285,9 @@ class OrderForm
                                             ->label('Bukti Transfer')
                                             ->image()
                                             ->directory('orders/transfer_proof')
-                                            ->visibility('private')
+                                            ->disk('s3-proxy')
+                                            ->visibility('public')
+                                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                                             ->helperText('Opsional, upload bukti pembayaran jika diperlukan')
                                             ->columnSpanFull(),
                                     ]),
@@ -353,5 +295,49 @@ class OrderForm
                     ])
                     ->columnSpanFull(),
             ]);
+    }
+
+    private static function parseAmount(mixed $value): float
+    {
+        return CurrencyInputHelper::parseRupiah($value);
+    }
+
+    /**
+     * @param  array<string, float|null>  $overrides
+     */
+    private static function updateTotalAmount(callable $set, callable $get, array $overrides = []): void
+    {
+        $items = (array) ($get('orderDetails') ?? []);
+        $subtotal = collect($items)->sum(function ($item) {
+            $qty = (int) ($item['quantity'] ?? 0);
+            $price = self::parseAmount($item['unit_price'] ?? 0);
+
+            return $qty * $price;
+        });
+
+        $delivery = $overrides['delivery'] ?? self::parseAmount($get('delivery_fee'));
+        $admin = $overrides['admin'] ?? self::parseAmount($get('admin_fee'));
+        $discount = $overrides['discount'] ?? self::parseAmount($get('discount'));
+
+        $set('subtotal', $subtotal);
+        $set('total_amount', max(0, $subtotal + $delivery + $admin - $discount));
+    }
+
+    private static function recalculateOrderTotals(callable $set, callable $get): void
+    {
+        $items = (array) ($get('../../orderDetails') ?? []);
+        $subtotal = collect($items)->sum(function ($item) {
+            $qty = (int) ($item['quantity'] ?? 0);
+            $price = self::parseAmount($item['unit_price'] ?? 0);
+
+            return $qty * $price;
+        });
+
+        $delivery = self::parseAmount($get('../../delivery_fee'));
+        $admin = self::parseAmount($get('../../admin_fee'));
+        $discount = self::parseAmount($get('../../discount'));
+
+        $set('../../subtotal', $subtotal);
+        $set('../../total_amount', max(0, $subtotal + $delivery + $admin - $discount));
     }
 }

@@ -24,10 +24,10 @@ class SecureImageUpload implements ValidationRule
      * This prevents MIME type spoofing
      */
     private const MAGIC_BYTES = [
-        'jpg'  => ["\xFF\xD8\xFF"],
+        'jpg' => ["\xFF\xD8\xFF"],
         'jpeg' => ["\xFF\xD8\xFF"],
-        'png'  => ["\x89\x50\x4E\x47\x0D\x0A\x1A\x0A"],
-        'gif'  => ["\x47\x49\x46\x38\x37\x61", "\x47\x49\x46\x38\x39\x61"],
+        'png' => ["\x89\x50\x4E\x47\x0D\x0A\x1A\x0A"],
+        'gif' => ["\x47\x49\x46\x38\x37\x61", "\x47\x49\x46\x38\x39\x61"],
         'webp' => ["\x52\x49\x46\x46"],
     ];
 
@@ -52,14 +52,27 @@ class SecureImageUpload implements ValidationRule
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         // Check if value is an UploadedFile
-        if (!$value instanceof UploadedFile) {
+        if (! $value instanceof UploadedFile) {
             $fail('File upload tidak valid.');
+
             return;
         }
 
-        // 1. Check file size
-        if ($value->getSize() > self::MAX_FILE_SIZE) {
+        // 1. Check file size (Livewire temp can be missing across replicas or after cleanup)
+        try {
+            $size = $value->getSize();
+        } catch (\Throwable $e) {
+            Log::warning('SecureImageUpload: cannot read temporary upload', [
+                'message' => $e->getMessage(),
+            ]);
+            $fail('File sementara tidak ditemukan di server. Silakan unggah ulang.');
+
+            return;
+        }
+
+        if ($size > self::MAX_FILE_SIZE) {
             $fail('Ukuran file maksimal 5MB.');
+
             return;
         }
 
@@ -72,51 +85,57 @@ class SecureImageUpload implements ValidationRule
             'filename' => $originalName,
             'extension' => $extension,
             'mime_type' => $value->getMimeType(),
-            'size' => $value->getSize(),
+            'size' => $size,
         ]);
 
         // 3. Block files without name (e.g., .htaccess, .env)
         if (empty($originalName) || str_starts_with($originalName, '.')) {
             $fail('Nama file tidak valid.');
+
             return;
         }
 
         // 4. Check for double extensions (e.g., file.php.jpg, file.html.png)
         if ($this->hasDoubleExtension($originalName)) {
             $fail('File dengan ekstensi ganda tidak diperbolehkan.');
+
             return;
         }
 
         // 5. Validate extension against whitelist
-        if (!in_array($extension, self::ALLOWED_EXTENSIONS, true)) {
+        if (! in_array($extension, self::ALLOWED_EXTENSIONS, true)) {
             $fail('Hanya file gambar (JPG, PNG, GIF, WEBP) yang diperbolehkan.');
+
             return;
         }
 
         // 6. Validate MIME type
         $mimeType = $value->getMimeType();
-        if (!str_starts_with($mimeType, 'image/')) {
+        if (! str_starts_with($mimeType, 'image/')) {
             $fail('Tipe file harus berupa gambar.');
+
             return;
         }
 
         // 7. Validate magic bytes (file signature)
-        if (!$this->validateMagicBytes($value, $extension)) {
+        if (! $this->validateMagicBytes($value, $extension)) {
             Log::warning('Magic bytes validation failed', [
                 'filename' => $originalName,
                 'extension' => $extension,
             ]);
             $fail('File tidak valid atau rusak. Signature file tidak sesuai.');
+
             return;
         }
 
         // 8. Scan file content for dangerous patterns (with size limit)
         // Only scan first 1MB to avoid performance issues on large images
-        if ($this->containsDangerousContent($value)) {
+        if ($this->containsDangerousContent($value, $size)) {
             Log::warning('Dangerous content detected', [
                 'filename' => $originalName,
             ]);
             $fail('File mengandung konten berbahaya dan tidak dapat diunggah.');
+
             return;
         }
 
@@ -166,7 +185,7 @@ class SecureImageUpload implements ValidationRule
             'wsf',
         ];
 
-        return !empty($secondExtension) && in_array(strtolower($secondExtension), $dangerousExtensions, true);
+        return ! empty($secondExtension) && in_array(strtolower($secondExtension), $dangerousExtensions, true);
     }
 
     /**
@@ -174,12 +193,12 @@ class SecureImageUpload implements ValidationRule
      */
     private function validateMagicBytes(UploadedFile $file, string $extension): bool
     {
-        if (!isset(self::MAGIC_BYTES[$extension])) {
+        if (! isset(self::MAGIC_BYTES[$extension])) {
             return false;
         }
 
-        $handle = fopen($file->getRealPath(), 'rb');
-        if (!$handle) {
+        $handle = method_exists($file, 'readStream') ? $file->readStream() : @fopen($file->getRealPath(), 'rb');
+        if (! $handle) {
             return false;
         }
 
@@ -209,7 +228,7 @@ class SecureImageUpload implements ValidationRule
      * because they can contain binary data that triggers false positives.
      * Magic bytes validation is sufficient for these formats.
      */
-    private function containsDangerousContent(UploadedFile $file): bool
+    private function containsDangerousContent(UploadedFile $file, int $fileSize): bool
     {
         $extension = strtolower($file->getClientOriginalExtension());
 
@@ -221,17 +240,17 @@ class SecureImageUpload implements ValidationRule
                 'extension' => $extension,
                 'filename' => $file->getClientOriginalName(),
             ]);
+
             return false;
         }
 
         // Only scan JPG/JPEG files (which can contain text metadata)
         // Only scan first 1MB for performance
         $maxScanSize = 1024 * 1024; // 1MB
-        $fileSize = $file->getSize();
         $scanSize = min($fileSize, $maxScanSize);
 
-        $handle = fopen($file->getRealPath(), 'rb');
-        if (!$handle) {
+        $handle = method_exists($file, 'readStream') ? $file->readStream() : @fopen($file->getRealPath(), 'rb');
+        if (! $handle) {
             return true; // If we can't read the file, consider it dangerous
         }
 
@@ -249,6 +268,7 @@ class SecureImageUpload implements ValidationRule
                     'pattern' => $pattern,
                     'filename' => $file->getClientOriginalName(),
                 ]);
+
                 return true;
             }
         }

@@ -5,9 +5,12 @@ namespace App\Observers;
 use App\Models\Courier;
 use App\Models\DeliverySetting;
 use App\Models\Order;
+use App\Models\Product;
 use App\Services\AutoJournalService;
-use App\Services\CashLedgerService;
+use App\Services\CourierAutoAssignService;
 use App\Services\NotificationService;
+use App\Services\ProductFifoStockService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class OrderObserver
@@ -17,10 +20,7 @@ class OrderObserver
      */
     public function created(Order $order): void
     {
-        // Post to cash ledger if order is immediately completed
         if ($order->status === 'completed') {
-            CashLedgerService::post('order', $order);
-
             // Create auto journal entry
             $journal = AutoJournalService::createFromOrder($order);
             if ($journal) {
@@ -60,6 +60,14 @@ class OrderObserver
             // Send notification to member when order is confirmed (status becomes 'processed')
             if ($newStatus === 'processed' && $oldStatus !== 'processed') {
                 NotificationService::notifyMemberOrderConfirmed($order);
+
+                // Try auto assign driver (feature-flagged per cooperative delivery setting).
+                // If no candidate or feature disabled, order remains manual assign as usual.
+                try {
+                    app(CourierAutoAssignService::class)->autoAssign($order);
+                } catch (\Throwable $e) {
+                    Log::error("OrderObserver: Failed auto assign courier for order #{$order->id}. Error: ".$e->getMessage());
+                }
             }
 
             // Send notification to member when order is delivered
@@ -67,10 +75,7 @@ class OrderObserver
                 NotificationService::notifyMemberOrderDelivered($order);
             }
 
-            // Post to cash ledger when order is completed
             if ($newStatus === 'completed' && $oldStatus !== 'completed') {
-                CashLedgerService::post('order', $order);
-
                 // Create auto journal entry
                 $journal = AutoJournalService::createFromOrder($order);
                 if ($journal) {
@@ -111,12 +116,12 @@ class OrderObserver
                                     );
 
                                     if ($transaction) {
-                                        Log::info("OrderObserver: Courier share Rp " . number_format($courierShare, 0, ',', '.') . " ({$courierSharePercentage}% dari Rp " . number_format($order->delivery_fee, 0, ',', '.') . ") credited to courier #{$courier->id} wallet for order #{$order->id} (Transaction ID: {$transaction->id})");
+                                        Log::info('OrderObserver: Courier share Rp '.number_format($courierShare, 0, ',', '.')." ({$courierSharePercentage}% dari Rp ".number_format($order->delivery_fee, 0, ',', '.').") credited to courier #{$courier->id} wallet for order #{$order->id} (Transaction ID: {$transaction->id})");
                                     } else {
                                         Log::error("OrderObserver: Failed to create transaction record for delivery fee credit. Order #{$order->id}, Courier #{$courier->id}");
                                     }
                                 } catch (\Exception $e) {
-                                    Log::error("OrderObserver: Error crediting delivery fee to courier wallet. Order #{$order->id}, Courier #{$courier->id}. Error: " . $e->getMessage());
+                                    Log::error("OrderObserver: Error crediting delivery fee to courier wallet. Order #{$order->id}, Courier #{$courier->id}. Error: ".$e->getMessage());
                                 }
                             }
                         }
@@ -124,9 +129,8 @@ class OrderObserver
                 }
             }
 
-            // Reverse ledger and journal if order is cancelled after being completed
-            if ($newStatus === 'cancelled' && $oldStatus === 'completed') {
-                CashLedgerService::reverse('order', $order);
+            if ($newStatus === 'cancelled' && in_array($oldStatus, ['processed', 'on_delivery', 'delivered', 'completed'], true)) {
+                $this->restoreStockAndFifoForOrder($order);
 
                 // Create reversal journal entry
                 $reversalJournal = AutoJournalService::reverseFromOrder($order);
@@ -144,9 +148,8 @@ class OrderObserver
      */
     public function deleted(Order $order): void
     {
-        // Reverse ledger entry if order was completed
         if ($order->status === 'completed') {
-            CashLedgerService::reverse('order', $order);
+            $this->restoreStockAndFifoForOrder($order);
 
             // Create reversal journal entry
             $reversalJournal = AutoJournalService::reverseFromOrder($order);
@@ -154,5 +157,31 @@ class OrderObserver
                 Log::info("OrderObserver: Reversal journal created for deleted order #{$order->id}: {$reversalJournal->journal_number}");
             }
         }
+    }
+
+    private function restoreStockAndFifoForOrder(Order $order): void
+    {
+        $order->loadMissing(['orderDetails']);
+        $fifo = app(ProductFifoStockService::class);
+
+        DB::transaction(function () use ($order, $fifo) {
+            foreach ($order->orderDetails as $detail) {
+                $product = Product::query()->whereKey($detail->product_id)->lockForUpdate()->first();
+                if (! $product) {
+                    continue;
+                }
+
+                $qty = (int) ($detail->quantity ?? 0);
+                $factor = max(1, (int) ($detail->conversion_factor ?? 1));
+                $baseQty = $qty * $factor;
+                if ($baseQty <= 0) {
+                    continue;
+                }
+
+                $product->increment('stock_quantity', $baseQty);
+                $costPerTransactionUnit = (float) ($detail->cost_price ?? $product->purchase_price ?? 0);
+                $fifo->restoreAfterSale($product, $baseQty, $costPerTransactionUnit / $factor);
+            }
+        });
     }
 }

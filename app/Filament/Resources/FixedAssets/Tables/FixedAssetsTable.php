@@ -2,18 +2,20 @@
 
 namespace App\Filament\Resources\FixedAssets\Tables;
 
-use App\Filament\Resources\FixedAssets\Pages\ListFixedAssets;
+use App\Models\FixedAsset;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
+use Filament\Notifications\Notification;
+use Filament\Support\Exceptions\Halt;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Support\Collection;
 
 class FixedAssetsTable
 {
@@ -38,7 +40,7 @@ class FixedAssetsTable
                     ->label('Jenis')
                     ->sortable()
                     ->badge()
-                    ->formatStateUsing(fn($state) => match ($state) {
+                    ->formatStateUsing(fn ($state) => match ($state) {
                         'peralatan' => 'Peralatan',
                         'mesin' => 'Mesin',
                         'kendaraan' => 'Kendaraan',
@@ -47,7 +49,7 @@ class FixedAssetsTable
                         'lainnya' => 'Lainnya',
                         default => $state,
                     })
-                    ->color(fn($state) => match ($state) {
+                    ->color(fn ($state) => match ($state) {
                         'peralatan' => 'info',
                         'mesin' => 'warning',
                         'kendaraan' => 'success',
@@ -72,7 +74,7 @@ class FixedAssetsTable
                     ->sortable()
                     ->money('IDR', decimalPlaces: 0)
                     ->alignEnd()
-                    ->color(fn($record) => $record->isFullyDepreciated() ? 'danger' : 'success'),
+                    ->color(fn ($record) => $record->isFullyDepreciated() ? 'danger' : 'success'),
 
                 TextColumn::make('accumulated_depreciation')
                     ->label('Akumulasi Penyusutan')
@@ -82,7 +84,7 @@ class FixedAssetsTable
 
                 TextColumn::make('getFormattedUsefulLife')
                     ->label('Umur Ekonomis')
-                    ->getStateUsing(fn($record) => $record->getFormattedUsefulLife())
+                    ->getStateUsing(fn ($record) => $record->getFormattedUsefulLife())
                     ->sortable(query: function ($query, string $direction) {
                         return $query->orderBy('useful_life_value', $direction);
                     }),
@@ -91,14 +93,14 @@ class FixedAssetsTable
                     ->label('Status')
                     ->sortable()
                     ->badge()
-                    ->formatStateUsing(fn($state) => match ($state) {
+                    ->formatStateUsing(fn ($state) => match ($state) {
                         'active' => 'Aktif',
                         'fully_depreciated' => 'Habis Disusutkan',
                         'disposed' => 'Dilepas',
                         'sold' => 'Terjual',
                         default => $state,
                     })
-                    ->color(fn($state) => match ($state) {
+                    ->color(fn ($state) => match ($state) {
                         'active' => 'success',
                         'fully_depreciated' => 'gray',
                         'disposed' => 'warning',
@@ -140,8 +142,34 @@ class FixedAssetsTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                    ForceDeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->before(function (Collection $records): void {
+                            foreach ($records as $record) {
+                                if ($record instanceof FixedAsset && ! $record->canBeDeleted()) {
+                                    Notification::make()
+                                        ->title('Tidak dapat menghapus')
+                                        ->body($record->deleteBlockedReason() ?? 'Salah satu aset tidak dapat dihapus.')
+                                        ->danger()
+                                        ->send();
+
+                                    throw new Halt;
+                                }
+                            }
+                        }),
+                    ForceDeleteBulkAction::make()
+                        ->before(function (Collection $records): void {
+                            foreach ($records as $record) {
+                                if ($record instanceof FixedAsset && ! $record->canBeDeleted()) {
+                                    Notification::make()
+                                        ->title('Tidak dapat menghapus permanen')
+                                        ->body($record->deleteBlockedReason() ?? 'Salah satu aset tidak dapat dihapus.')
+                                        ->danger()
+                                        ->send();
+
+                                    throw new Halt;
+                                }
+                            }
+                        }),
                     RestoreBulkAction::make(),
                 ]),
             ])

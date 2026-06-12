@@ -2,19 +2,21 @@
 
 namespace App\Filament\Resources\SavingTransactions\Schemas;
 
+use App\Helpers\NumberGeneratorMultiTenant;
 use App\Models\PaymentMethod;
 use App\Models\SavingAccount;
 use App\Models\SavingType;
-use Filament\Schemas\Components\Wizard\Step;
-use Filament\Schemas\Components\Wizard;
-use Filament\Schemas\Schema;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Textarea;
+use App\Support\UploadHelper;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
-use Filament\Facades\Filament;
+use Filament\Schemas\Components\Wizard;
+use Filament\Schemas\Components\Wizard\Step;
+use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
 
 class SavingTransactionForm
@@ -35,7 +37,7 @@ class SavingTransactionForm
                                 ->maxLength(100)
                                 ->disabled()
                                 ->dehydrated()
-                                ->default(fn() => self::generateReferenceNumber()),
+                                ->default(fn () => self::generateReferenceNumber()),
 
                             ToggleButtons::make('transaction_type')
                                 ->label('Jenis Transaksi')
@@ -60,14 +62,14 @@ class SavingTransactionForm
                                 ->inline()
                                 ->required()
                                 ->live()
-                                ->afterStateUpdated(fn(callable $set) => $set('saving_account_id', null)),
+                                ->afterStateUpdated(fn (callable $set) => $set('saving_account_id', null)),
 
                             Select::make('saving_account_id')
                                 ->label('Rekening Simpanan')
                                 ->options(function (callable $get) {
                                     $transactionType = $get('transaction_type');
 
-                                    if (!$transactionType) {
+                                    if (! $transactionType) {
                                         return [];
                                     }
 
@@ -108,7 +110,7 @@ class SavingTransactionForm
                                         ->get()
                                         ->mapWithKeys(function ($account) {
                                             return [
-                                                $account->id => $account->member->full_name . ' - ' . $account->savingType->name . ' - ' . $account->account_number
+                                                $account->id => $account->member->full_name.' - '.$account->savingType->name.' - '.$account->account_number,
                                             ];
                                         });
                                 })
@@ -116,8 +118,8 @@ class SavingTransactionForm
                                 ->preload()
                                 ->required()
                                 ->live()
-                                ->disabled(fn(callable $get) => !$get('transaction_type'))
-                                ->placeholder(fn(callable $get) => !$get('transaction_type') ? 'Pilih jenis transaksi terlebih dahulu' : 'Pilih rekening simpanan'),
+                                ->disabled(fn (callable $get) => ! $get('transaction_type'))
+                                ->placeholder(fn (callable $get) => ! $get('transaction_type') ? 'Pilih jenis transaksi terlebih dahulu' : 'Pilih rekening simpanan'),
 
                             DatePicker::make('transaction_date')
                                 ->label('Tanggal Transaksi')
@@ -138,12 +140,12 @@ class SavingTransactionForm
                         ->schema([
                             TextInput::make('amount')
                                 ->label('Jumlah Transaksi')
-                                ->numeric()
+                                ->placeholder('Contoh: 10.000')
                                 ->prefix('Rp')
+                                ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
+                                ->minValue(10000)
                                 ->required()
-                                ->placeholder('10,000')
-                                ->inputMode('decimal')
-                                ->minValue(10000),
+                                ->numeric(),
                         ]),
 
                     Step::make('payment_method')
@@ -164,9 +166,11 @@ class SavingTransactionForm
                                 ->image()
                                 ->maxSize(2048)
                                 ->directory('transfer-proofs')
-                                ->disk('public')
+                                ->disk('s3-proxy')
+                                ->visibility('public')
+                                ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute()),
                         ]),
-                ])
+                ]),
             ])->columns(1);
     }
 
@@ -177,9 +181,9 @@ class SavingTransactionForm
      */
     public static function generateReferenceNumber(): string
     {
-        $cooperativeId = \Filament\Facades\Filament::getTenant()?->id
-            ?? \Illuminate\Support\Facades\Auth::user()?->cooperative_id;
+        $cooperativeId = Filament::getTenant()?->id
+            ?? Auth::user()?->cooperative_id;
 
-        return \App\Helpers\NumberGeneratorMultiTenant::generateSavingTransactionReference($cooperativeId);
+        return NumberGeneratorMultiTenant::generateSavingTransactionReference($cooperativeId);
     }
 }

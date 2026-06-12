@@ -21,6 +21,7 @@ class Product extends Model
         'store_id',
         'sku',
         'barcode',
+        'simkopdes_product_code',
         'name',
         'slug',
         'description',
@@ -103,6 +104,11 @@ class Product extends Model
         return $this->belongsTo(Store::class);
     }
 
+    public function simkopdesNationalProduct(): BelongsTo
+    {
+        return $this->belongsTo(SimkopdesNationalProduct::class, 'simkopdes_product_code', 'product_code');
+    }
+
     /**
      * Get the categories for the product.
      */
@@ -125,6 +131,22 @@ class Product extends Model
     public function inventoryItems(): HasMany
     {
         return $this->hasMany(InventoryItem::class);
+    }
+
+    /**
+     * Lapisan stok FIFO (batch masuk + sisa qty + harga pokok).
+     */
+    public function stockLayers(): HasMany
+    {
+        return $this->hasMany(ProductStockLayer::class);
+    }
+
+    /**
+     * Satuan-satuan jual produk (multi satuan / harga).
+     */
+    public function units(): HasMany
+    {
+        return $this->hasMany(ProductUnit::class)->orderBy('sort_order');
     }
 
     /**
@@ -229,7 +251,7 @@ class Product extends Model
         }
 
         return array_map(function ($path) {
-            return Storage::disk('public')->url($path);
+            return Storage::disk('s3-proxy')->url($path);
         }, $imagePaths);
     }
 }

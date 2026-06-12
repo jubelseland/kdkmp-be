@@ -5,11 +5,12 @@ namespace App\Filament\Resources\CourierWithdrawals\Schemas;
 use App\Models\Courier;
 use App\Models\CourierBankAccount;
 use App\Models\CourierWallet;
+use App\Support\CurrencyInputHelper;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Illuminate\Support\HtmlString;
@@ -40,12 +41,12 @@ class CourierWithdrawalForm
                             ->label('Informasi Saldo')
                             ->content(function ($get) {
                                 $courierId = $get('courier_id');
-                                if (!$courierId) {
+                                if (! $courierId) {
                                     return 'Pilih kurir terlebih dahulu';
                                 }
 
                                 $wallet = CourierWallet::where('courier_id', $courierId)->first();
-                                if (!$wallet) {
+                                if (! $wallet) {
                                     return 'Rp 0,00 (Wallet belum dibuat)';
                                 }
 
@@ -54,38 +55,39 @@ class CourierWithdrawalForm
                                 $pendingWithdrawals = $wallet->getPendingWithdrawalsTotal();
 
                                 $html = '<div class="space-y-1">';
-                                $html .= '<div class="text-sm"><strong>Saldo Tersedia:</strong> <span class="text-success-600 font-semibold">Rp ' . Number::format($availableBalance, locale: 'id') . '</span></div>';
-                                $html .= '<div class="text-xs text-gray-500">Saldo Saat Ini: Rp ' . Number::format($currentBalance, locale: 'id') . '</div>';
+                                $html .= '<div class="text-sm"><strong>Saldo Tersedia:</strong> <span class="text-success-600 font-semibold">Rp '.Number::format($availableBalance, locale: 'id').'</span></div>';
+                                $html .= '<div class="text-xs text-gray-500">Saldo Saat Ini: Rp '.Number::format($currentBalance, locale: 'id').'</div>';
                                 if ($pendingWithdrawals > 0) {
-                                    $html .= '<div class="text-xs text-warning-600">Penarikan Pending: Rp ' . Number::format($pendingWithdrawals, locale: 'id') . '</div>';
+                                    $html .= '<div class="text-xs text-warning-600">Penarikan Pending: Rp '.Number::format($pendingWithdrawals, locale: 'id').'</div>';
                                 }
                                 $html .= '</div>';
 
                                 return new HtmlString($html);
                             })
-                            ->visible(fn($get) => !empty($get('courier_id'))),
+                            ->visible(fn ($get) => ! empty($get('courier_id'))),
 
                         Select::make('courier_bank_id')
                             ->label('Rekening Bank')
                             ->options(function ($get) {
                                 $courierId = $get('courier_id');
-                                if (!$courierId) {
+                                if (! $courierId) {
                                     return [];
                                 }
 
                                 return CourierBankAccount::where('courier_id', $courierId)
                                     ->get()
                                     ->mapWithKeys(function ($account) {
-                                        $label = $account->bank_name . ' - ' . $account->account_number;
+                                        $label = $account->bank_name.' - '.$account->account_number;
                                         if ($account->is_primary) {
                                             $label .= ' (Utama)';
                                         }
+
                                         return [$account->id => $label];
                                     });
                             })
                             ->required()
                             ->reactive()
-                            ->visible(fn($get) => !empty($get('courier_id')))
+                            ->visible(fn ($get) => ! empty($get('courier_id')))
                             ->helperText('Pilih rekening bank tujuan penarikan')
                             ->afterStateUpdated(function ($state, callable $set, $get) {
                                 // Auto-fill bank info jika perlu (untuk backward compatibility)
@@ -100,10 +102,10 @@ class CourierWithdrawalForm
                         TextInput::make('amount')
                             ->label('Jumlah Penarikan')
                             ->required()
-                            ->numeric()
                             ->prefix('Rp')
+                            ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
+                            ->numeric()
                             ->minValue(10000)
-                            ->step(1000)
                             ->reactive()
                             ->afterStateUpdated(function ($state, callable $set, $get) {
                                 // Validasi tidak boleh melebihi saldo tersedia
@@ -112,7 +114,8 @@ class CourierWithdrawalForm
                                     $wallet = CourierWallet::where('courier_id', $courierId)->first();
                                     if ($wallet) {
                                         $availableBalance = $wallet->getAvailableBalance();
-                                        if ($state > $availableBalance) {
+                                        $amount = CurrencyInputHelper::parseRupiah($state);
+                                        if ($amount > $availableBalance) {
                                             $set('amount', $availableBalance);
                                         }
                                     }
@@ -122,22 +125,24 @@ class CourierWithdrawalForm
                                 function ($get) {
                                     return function (string $attribute, $value, \Closure $fail) use ($get) {
                                         $courierId = $get('courier_id');
-                                        if (!$courierId) {
+                                        if (! $courierId) {
                                             return;
                                         }
 
                                         $wallet = CourierWallet::where('courier_id', $courierId)->first();
-                                        if (!$wallet) {
+                                        if (! $wallet) {
                                             $fail('Wallet kurir belum dibuat');
+
                                             return;
                                         }
 
+                                        $amount = CurrencyInputHelper::parseRupiah($value);
                                         $availableBalance = $wallet->getAvailableBalance();
-                                        if ($value > $availableBalance) {
-                                            $fail("Jumlah penarikan tidak boleh melebihi saldo tersedia (Rp " . Number::format($availableBalance, locale: 'id') . ")");
+                                        if ($amount > $availableBalance) {
+                                            $fail('Jumlah penarikan tidak boleh melebihi saldo tersedia (Rp '.Number::format($availableBalance, locale: 'id').')');
                                         }
 
-                                        if ($value < 10000) {
+                                        if ($amount < 10000) {
                                             $fail('Jumlah penarikan minimum Rp 10.000');
                                         }
                                     };
@@ -145,25 +150,24 @@ class CourierWithdrawalForm
                             ])
                             ->helperText(function ($get) {
                                 $courierId = $get('courier_id');
-                                if (!$courierId) {
+                                if (! $courierId) {
                                     return 'Pilih kurir terlebih dahulu';
                                 }
 
                                 $wallet = CourierWallet::where('courier_id', $courierId)->first();
-                                if (!$wallet) {
+                                if (! $wallet) {
                                     return 'Wallet kurir belum dibuat';
                                 }
 
                                 $availableBalance = $wallet->getAvailableBalance();
-                                return 'Maksimal: Rp ' . Number::format($availableBalance, locale: 'id');
+
+                                return 'Maksimal: Rp '.Number::format($availableBalance, locale: 'id');
                             }),
 
                         DatePicker::make('request_date')
                             ->label('Tanggal Permintaan')
                             ->required()
-                            ->default(now())
-                            ->displayFormat('d/m/Y')
-                            ->native(false),
+                            ->default(now()),
 
                         Textarea::make('notes')
                             ->label('Catatan')

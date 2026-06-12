@@ -3,9 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Arr;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class OrderDetail extends Model
 {
@@ -14,19 +13,26 @@ class OrderDetail extends Model
     protected $fillable = [
         'order_id',
         'product_id',
+        'product_unit_id',
+        'unit_label',
+        'conversion_factor',
         'store_id',
         'product_name',
         'product_sku',
         'unit_price',
         'quantity',
         'subtotal',
+        'cost_price',
         'notes',
     ];
 
     protected $casts = [
+        'product_unit_id' => 'integer',
+        'conversion_factor' => 'integer',
         'unit_price' => 'decimal:2',
         'quantity' => 'integer',
         'subtotal' => 'decimal:2',
+        'cost_price' => 'decimal:2',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',
@@ -72,6 +78,14 @@ class OrderDetail extends Model
     }
 
     /**
+     * Get the unit snapshot reference (if available).
+     */
+    public function productUnit(): BelongsTo
+    {
+        return $this->belongsTo(ProductUnit::class);
+    }
+
+    /**
      * Get the store for the detail.
      */
     public function store(): BelongsTo
@@ -100,7 +114,7 @@ class OrderDetail extends Model
      */
     public function getUnitPriceFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->unit_price, 0, ',', '.');
+        return 'Rp '.number_format($this->unit_price, 0, ',', '.');
     }
 
     /**
@@ -108,7 +122,7 @@ class OrderDetail extends Model
      */
     public function getSubtotalFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->subtotal, 0, ',', '.');
+        return 'Rp '.number_format($this->subtotal, 0, ',', '.');
     }
 
     /**
@@ -124,6 +138,6 @@ class OrderDetail extends Model
      */
     public function getTotalPriceFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->getTotalPriceAttribute(), 0, ',', '.');
+        return 'Rp '.number_format($this->getTotalPriceAttribute(), 0, ',', '.');
     }
 }

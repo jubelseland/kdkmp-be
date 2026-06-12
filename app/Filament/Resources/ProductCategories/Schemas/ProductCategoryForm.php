@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ProductCategories\Schemas;
 
 use App\Models\ProductCategory;
+use App\Support\UploadHelper;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -106,7 +107,9 @@ class ProductCategoryForm
                             ])
                             ->maxSize(1024)
                             ->directory('categories/icons')
-                            ->visibility('private')
+                            ->disk('s3-proxy')
+                            ->visibility('public')
+                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                             ->helperText('Format: JPG, PNG, WEBP. Maksimal 1MB. Rekomendasi: 1:1 untuk icon')
                             ->columnSpanFull(),
                     ]),

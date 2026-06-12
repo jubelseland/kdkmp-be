@@ -6,14 +6,12 @@ use App\Filament\Resources\Orders\Actions\ApproveOrderAction;
 use App\Filament\Resources\Orders\Actions\AssignCourierAction;
 use App\Filament\Resources\Orders\Actions\ReassignCourierAction;
 use App\Filament\Resources\Orders\Actions\UpdateOrderStatusAction;
-use App\Filament\Exports\OrderExporter;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
-use Filament\Actions\ExportAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
@@ -49,17 +47,17 @@ class OrdersTable
                 TextColumn::make('delivery_type')
                     ->label('Pengiriman')
                     ->badge()
-                    ->icon(fn($state) => match ($state) {
+                    ->icon(fn ($state) => match ($state) {
                         'pickup' => 'heroicon-o-shopping-bag',
                         'delivery' => 'heroicon-o-truck',
                         default => null,
                     })
-                    ->formatStateUsing(fn($state) => match ($state) {
+                    ->formatStateUsing(fn ($state) => match ($state) {
                         'pickup' => 'Pickup',
                         'delivery' => 'Delivery',
                         default => $state,
                     })
-                    ->color(fn($state) => match ($state) {
+                    ->color(fn ($state) => match ($state) {
                         'delivery' => 'info',
                         'pickup' => 'warning',
                         default => 'gray',
@@ -67,7 +65,7 @@ class OrdersTable
 
                 TextColumn::make('total_amount')
                     ->label('Total')
-                    ->formatStateUsing(fn($state) => 'Rp ' . number_format((float) $state, 0, ',', '.'))
+                    ->formatStateUsing(fn ($state) => 'Rp '.number_format((float) $state, 0, ',', '.'))
                     ->sortable()
                     ->alignEnd()
                     ->weight('bold'),
@@ -75,7 +73,7 @@ class OrdersTable
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
-                    ->formatStateUsing(fn($state) => match ($state) {
+                    ->formatStateUsing(fn ($state) => match ($state) {
                         'pending' => 'Pending',
                         'processed' => 'Diproses',
                         'on_delivery' => 'Dikirim',
@@ -84,7 +82,7 @@ class OrdersTable
                         'cancelled' => 'Dibatalkan',
                         default => $state,
                     })
-                    ->icon(fn($state) => match ($state) {
+                    ->icon(fn ($state) => match ($state) {
                         'pending' => 'heroicon-o-clock',
                         'processed' => 'heroicon-o-cog-6-tooth',
                         'on_delivery' => 'heroicon-o-truck',
@@ -93,7 +91,7 @@ class OrdersTable
                         'cancelled' => 'heroicon-o-x-circle',
                         default => null,
                     })
-                    ->color(fn($state) => match ($state) {
+                    ->color(fn ($state) => match ($state) {
                         'pending' => 'warning',
                         'processed' => 'primary',
                         'on_delivery' => 'info',
@@ -110,8 +108,8 @@ class OrdersTable
                     ->placeholder('-')
                     ->toggleable(isToggledHiddenByDefault: false)
                     ->formatStateUsing(
-                        fn($record) => $record->courier
-                            ? $record->courier->name . ' (' . $record->courier->code . ')'
+                        fn ($record) => $record->courier
+                            ? $record->courier->name.' ('.$record->courier->code.')'
                             : '-'
                     )
                     ->icon('heroicon-o-user'),
@@ -159,9 +157,6 @@ class OrdersTable
                     ]),
 
                 TrashedFilter::make(),
-            ])
-            ->headerActions([
-                ExportAction::make()->exporter(OrderExporter::class)->label('Export Excel')->icon('heroicon-m-arrow-up-tray'),
             ])
             ->recordActions([
                 ViewAction::make(),

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\CooperativeType;
+use App\Support\MediaUrl;
 use Filament\Models\Contracts\HasAvatar;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
@@ -23,6 +24,9 @@ class Cooperative extends Model implements HasAvatar
         'name',
         'slug',
         'address',
+        'rt',
+        'rw',
+        'postal_code',
         'latitude',
         'longitude',
         'location',
@@ -34,10 +38,12 @@ class Cooperative extends Model implements HasAvatar
         'art_file',
         'status',
         'type',
+        'simkopdes_partnership_verified_at',
     ];
 
     protected $casts = [
         'established_date' => 'date',
+        'simkopdes_partnership_verified_at' => 'datetime',
         'type' => CooperativeType::class,
         'latitude' => 'decimal:8',
         'longitude' => 'decimal:8',
@@ -73,6 +79,11 @@ class Cooperative extends Model implements HasAvatar
     public function users(): HasMany
     {
         return $this->hasMany(User::class);
+    }
+
+    public function activities(): HasMany
+    {
+        return $this->hasMany(Activity::class);
     }
 
     /**
@@ -131,6 +142,16 @@ class Cooperative extends Model implements HasAvatar
         return $this->hasMany(Partner::class);
     }
 
+    public function officials(): HasMany
+    {
+        return $this->hasMany(CooperativeOfficial::class);
+    }
+
+    public function businessActivities(): HasMany
+    {
+        return $this->hasMany(CooperativeBusinessActivity::class);
+    }
+
     /**
      * Get the program packages for the cooperative.
      */
@@ -140,13 +161,21 @@ class Cooperative extends Model implements HasAvatar
     }
 
     /**
+     * URL logo lewat proxy /media (bukan endpoint MinIO langsung).
+     */
+    public function getLogoUrlAttribute(): ?string
+    {
+        return MediaUrl::fromKey($this->logo);
+    }
+
+    /**
      * Return the URL used by Filament for the tenant avatar.
      * Prioritas: logo unggahan koperasi → default per tipe (umum: Koperasi Indonesia, KDKMP: ikon lama).
      */
     public function getFilamentAvatarUrl(): ?string
     {
-        if (filled($this->logo)) {
-            return asset('storage/'.$this->logo);
+        if ($url = $this->logo_url) {
+            return $url;
         }
 
         $type = $this->type ?? CooperativeType::KDKMP;

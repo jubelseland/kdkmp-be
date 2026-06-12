@@ -28,9 +28,9 @@ class JournalEntryResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'journal_number';
 
-    protected static ?string $pluralModelLabel = 'Jurnal Umum';
+    protected static ?string $pluralModelLabel = 'Jurnal';
 
-    protected static ?string $navigationLabel = 'Jurnal Umum';
+    protected static ?string $navigationLabel = 'Jurnal';
 
     protected static string | UnitEnum | null $navigationGroup = 'Laporan Keuangan';
 
@@ -44,7 +44,7 @@ class JournalEntryResource extends Resource
     public static function getNavigationBadgeTooltip(): ?string
     {
         $count = static::getModel()::where('status', 'draft')->count();
-        return $count > 0 ? "{$count} Jurnal Umum draft menunggu diposting" : null;
+        return $count > 0 ? "{$count} Jurnal draft menunggu diposting" : null;
     }
 
     public static function getNavigationBadgeColor(): ?string

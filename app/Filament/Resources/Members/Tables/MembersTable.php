@@ -2,17 +2,16 @@
 
 namespace App\Filament\Resources\Members\Tables;
 
-use App\Filament\Imports\MemberImporter;
 use App\Filament\Resources\Members\Actions\ApproveMemberAction;
 use App\Filament\Resources\Members\Actions\BulkApproveMemberAction;
 use App\Filament\Resources\Members\Actions\BulkRejectMemberAction;
 use App\Filament\Resources\Members\Actions\RejectMemberAction;
+use App\Support\MediaUrl;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
-use Filament\Actions\ImportAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\ImageColumn;
@@ -31,7 +30,7 @@ class MembersTable
                     ->label('Foto Profil')
                     ->imageHeight(40)
                     ->circular()
-                    ->disk('public')
+                    ->getStateUsing(fn ($record) => MediaUrl::fromKey($record->profile_photo))
                     ->defaultImageUrl(fn ($record) => match ($record->gender ?? null) {
                         'male' => asset('assets/images/img-man.jpeg'),
                         'female' => asset('assets/images/img-girl.jpeg'),
@@ -146,11 +145,6 @@ class MembersTable
                     ApproveMemberAction::make(),
                     RejectMemberAction::make(),
                 ]),
-            ])
-            ->headerActions([
-                // ImportAction::make()
-                //     ->importer(MemberImporter::class)
-                //     ->icon('heroicon-m-arrow-down-tray'),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

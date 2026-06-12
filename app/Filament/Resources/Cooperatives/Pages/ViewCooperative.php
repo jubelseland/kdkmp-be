@@ -3,17 +3,153 @@
 namespace App\Filament\Resources\Cooperatives\Pages;
 
 use App\Filament\Resources\Cooperatives\CooperativeResource;
+use App\Models\User;
+use App\Services\Simkopdes\SimkopdesOutboxService;
+use App\Services\Simkopdes\SimkopdesPartnershipService;
+use Filament\Actions\Action;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 class ViewCooperative extends ViewRecord
 {
     protected static string $resource = CooperativeResource::class;
 
+    public function hasCombinedRelationManagerTabsWithContent(): bool
+    {
+        return true;
+    }
+
+    public function getContentTabLabel(): ?string
+    {
+        return 'Profil';
+    }
+
+    public function getContentTabIcon(): string|\BackedEnum|Htmlable|null
+    {
+        return Heroicon::OutlinedBuildingOffice2;
+    }
+
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('submitPartnership')
+                ->label(fn (): string => $this->record->simkopdes_partnership_verified_at
+                    ? 'Kirim ulang partnership'
+                    : 'Verifikasi partnership')
+                ->icon(Heroicon::OutlinedDocumentCheck)
+                ->color('success')
+                ->visible(fn (): bool => $this->canUseSimkopdesActions())
+                ->form([
+                    TextInput::make('partnership_code')
+                        ->label('Kode partnership')
+                        ->required()
+                        ->maxLength(100)
+                        ->helperText('Kode dari tim SIMKOPDES untuk koperasi ini.'),
+                    FileUpload::make('dokumen_kerjasama')
+                        ->label('Dokumen kerjasama (PDF)')
+                        ->disk('local')
+                        ->directory('simkopdes/partnership')
+                        ->acceptedFileTypes(['application/pdf'])
+                        ->maxSize(25600)
+                        ->required()
+                        ->helperText('Maksimal 25 MB.'),
+                ])
+                ->action(function (array $data, SimkopdesPartnershipService $partnershipService): void {
+                    $storedPath = Arr::first(Arr::wrap($data['dokumen_kerjasama'] ?? null));
+                    if (! is_string($storedPath) || $storedPath === '') {
+                        Notification::make()
+                            ->title('PDF wajib diunggah')
+                            ->warning()
+                            ->send();
+
+                        return;
+                    }
+
+                    $disk = Storage::disk('local');
+                    $pdfPath = $disk->path($storedPath);
+
+                    try {
+                        $result = $partnershipService->submit(
+                            $this->record,
+                            (string) $data['partnership_code'],
+                            $pdfPath,
+                        );
+
+                        $message = (string) ($result['json']['message'] ?? 'Berhasil');
+
+                        $this->record->refresh();
+
+                        $verifiedAt = $this->record->simkopdes_partnership_verified_at;
+                        $verifiedLabel = $verifiedAt
+                            ? Carbon::parse($verifiedAt)->format('d M Y H:i')
+                            : now()->format('d M Y H:i');
+
+                        Notification::make()
+                            ->title('Partnership terverifikasi')
+                            ->body("{$message} Tercatat pada {$verifiedLabel}.")
+                            ->success()
+                            ->send();
+                    } catch (Throwable $e) {
+                        Notification::make()
+                            ->title('Partnership gagal')
+                            ->body($e->getMessage())
+                            ->danger()
+                            ->persistent()
+                            ->send();
+
+                        return;
+                    } finally {
+                        $disk->delete($storedPath);
+                    }
+                }),
+            Action::make('syncSimkopdes')
+                ->label('Sync SIMKOPDES')
+                ->icon(Heroicon::OutlinedArrowPath)
+                ->color('primary')
+                ->requiresConfirmation()
+                ->visible(fn (): bool => $this->canUseSimkopdesActions())
+                ->action(function (SimkopdesOutboxService $outboxService): void {
+                    if (! $this->record->nik) {
+                        Notification::make()
+                            ->title('NIKOP belum diisi')
+                            ->warning()
+                            ->send();
+
+                        return;
+                    }
+
+                    $outboxService->enqueueCooperativeSync($this->record);
+
+                    Notification::make()
+                        ->title('Sync diantrekan')
+                        ->body('Data koperasi akan diperbarui dari pusat setelah job selesai.')
+                        ->success()
+                        ->send();
+                }),
             EditAction::make(),
         ];
+    }
+
+    private function canUseSimkopdesActions(): bool
+    {
+        if (! (bool) config('simkopdes.enabled')) {
+            return false;
+        }
+
+        $user = Auth::user();
+
+        return $user instanceof User
+            && $user->isSuperAdmin()
+            && filled($this->record->nik);
     }
 }

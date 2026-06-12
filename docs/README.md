@@ -48,6 +48,10 @@ Authorization: Bearer {access_token}
 -   HTTP status codes
 -   Common error messages
 
+### 🔗 [Integrasi SIMKOPDES (pusat)](./SIMKOPDES_INTEGRASI.md)
+
+-   Spesifikasi API, status implementasi KDMP, urutan roadmap, dan panduan testing
+
 ## 🛠️ Development
 
 ### Prerequisites

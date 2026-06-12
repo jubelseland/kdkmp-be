@@ -2,10 +2,10 @@
 
 namespace App\Http\Resources\Courier;
 
+use App\Http\Resources\ApiJsonResource;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\JsonResource;
 
-class CourierOrderDetailResource extends JsonResource
+class CourierOrderDetailResource extends ApiJsonResource
 {
     /**
      * Transform the resource into an array.
@@ -29,7 +29,7 @@ class CourierOrderDetailResource extends JsonResource
                 (int) $this->calculateCooperativeShare()
             ),
             'total_amount' => (int) $this->total_amount,
-            'order_date' => $this->order_date ? $this->order_date->format('Y-m-d H:i:s') : null,
+            'order_date' => $this->order_date?->toISOString(),
             'member' => $this->when($this->relationLoaded('member'), [
                 'name' => $this->member->full_name,
                 'phone' => $this->member->phone,
@@ -72,7 +72,7 @@ class CourierOrderDetailResource extends JsonResource
                 return [
                     'status' => $this->latestDeliveryTracking->status,
                     'notes' => $this->latestDeliveryTracking->notes,
-                    'updated_at' => $this->latestDeliveryTracking->updated_at->format('Y-m-d H:i:s'),
+                    'updated_at' => $this->latestDeliveryTracking->updated_at?->toISOString(),
                 ];
             }),
             'items_count' => $this->when($this->relationLoaded('orderDetails'), function () {
@@ -92,17 +92,22 @@ class CourierOrderDetailResource extends JsonResource
             'is_cod' => $this->when($this->relationLoaded('paymentMethod'), function () {
                 return $this->paymentMethod && $this->paymentMethod->type === 'cash';
             }),
-            'confirmation_date' => $this->confirmation_date ? $this->confirmation_date->format('Y-m-d H:i:s') : null,
-            'delivery_date' => $this->delivery_date ? $this->delivery_date->format('Y-m-d H:i:s') : null,
-            'completed_date' => $this->completed_date ? $this->completed_date->format('Y-m-d H:i:s') : null,
+            'confirmation_date' => $this->confirmation_date?->toISOString(),
+            'delivery_date' => $this->delivery_date?->toISOString(),
+            'completed_date' => $this->completed_date?->toISOString(),
             'order_notes' => $this->order_notes,
             'courier_notes' => $this->courier_notes,
             'items' => $this->when($this->relationLoaded('orderDetails'), function () {
                 return $this->orderDetails->map(function ($detail) {
                     return [
-                        'product_name' => $detail->product->name,
+                        'product_name' => $detail->product_name ?? $detail->product?->name,
                         'quantity' => $detail->quantity,
-                        'price' => (int) $detail->price,
+                        'product_unit' => [
+                            'id' => $detail->product_unit_id,
+                            'label' => $detail->unit_label,
+                            'conversion_factor' => (int) ($detail->conversion_factor ?? 1),
+                        ],
+                        'price' => (int) $detail->unit_price,
                         'subtotal' => (int) $detail->subtotal,
                     ];
                 });

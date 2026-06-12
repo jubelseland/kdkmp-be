@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Stores\RelationManagers;
 
 use App\Filament\Resources\Products\Tables\ProductsTable;
+use App\Support\UploadHelper;
 use Filament\Actions\AssociateAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
@@ -16,17 +17,17 @@ use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
-use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\RichEditor;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
-use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -43,7 +44,7 @@ class ProductsRelationManager extends RelationManager
 
     public static function getTitle(Model $ownerRecord, string $pageClass): string
     {
-        return "Produk Toko";
+        return 'Produk Toko';
     }
 
     public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
@@ -55,7 +56,7 @@ class ProductsRelationManager extends RelationManager
         return Tab::make('Produk Toko')
             ->icon('heroicon-m-cube')
             ->badge($totalProducts)
-            ->badgeColor(fn() => match (true) {
+            ->badgeColor(fn () => match (true) {
                 $totalProducts === 0 => 'gray',
                 $totalProducts < 10 => 'warning',
                 default => 'success'
@@ -112,6 +113,7 @@ class ProductsRelationManager extends RelationManager
                                             ->relationship('categories', 'name', modifyQueryUsing: function ($query, $livewire) {
                                                 // Filter categories based on store type
                                                 $storeType = $livewire->ownerRecord->store_type;
+
                                                 return $query->where('type', $storeType);
                                             })
                                             ->multiple()
@@ -132,21 +134,19 @@ class ProductsRelationManager extends RelationManager
                                             ->schema([
                                                 TextInput::make('purchase_price')
                                                     ->label('Harga Beli')
-                                                    ->numeric()
                                                     ->prefix('Rp')
-                                                    ->inputMode('decimal')
+                                                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
+                                                    ->numeric()
                                                     ->required()
-                                                    ->step(0.01)
                                                     ->minValue(0)
                                                     ->helperText('Harga beli dari supplier'),
 
                                                 TextInput::make('selling_price')
                                                     ->label('Harga Jual')
-                                                    ->numeric()
                                                     ->prefix('Rp')
-                                                    ->inputMode('decimal')
+                                                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
+                                                    ->numeric()
                                                     ->required()
-                                                    ->step(0.01)
                                                     ->minValue(0)
                                                     ->helperText('Harga jual ke customer'),
 
@@ -183,11 +183,9 @@ class ProductsRelationManager extends RelationManager
 
                                         DatePicker::make('expiry_date')
                                             ->label('Tanggal Kadaluarsa')
-                                            ->native(false)
-                                            ->displayFormat('d/m/Y')
                                             ->helperText('Tanggal kadaluarsa produk (opsional)'),
                                     ])
-                                    ->visible(fn($livewire) => $livewire->ownerRecord->store_type === 'pharmacy'),
+                                    ->visible(fn ($livewire) => $livewire->ownerRecord->store_type === 'pharmacy'),
 
                                 Section::make('Gambar Produk')
                                     ->description('Upload gambar produk')
@@ -206,7 +204,9 @@ class ProductsRelationManager extends RelationManager
                                             ->maxFiles(10)
                                             ->maxSize(2048)
                                             ->directory('products/images')
-                                            ->visibility('private')
+                                            ->disk('s3-proxy')
+                                            ->visibility('public')
+                                            ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                                             ->helperText('Format: JPG, PNG, WEBP. Maksimal 2MB per file. Rekomendasi: 16:9 atau 4:3')
                                             ->columnSpanFull(),
                                     ]),
@@ -239,16 +239,17 @@ class ProductsRelationManager extends RelationManager
     {
         return ProductsTable::configure($table)
             ->headerActions([
-                CreateAction::make()
-                    ->label('Tambah Produk')
-                    ->icon('heroicon-o-plus')
-                    ->modalHeading('Tambah Produk')
-                    ->mutateFormDataUsing(function (array $data, $livewire): array {
-                        // Auto-fill store_id and type from the owner record
-                        $data['store_id'] = $livewire->ownerRecord->id;
-                        $data['type'] = $livewire->ownerRecord->store_type;
-                        return $data;
-                    }),
+                // CreateAction::make()
+                //     ->label('Tambah Produk')
+                //     ->icon('heroicon-o-plus')
+                //     ->modalHeading('Tambah Produk')
+                //     ->mutateFormDataUsing(function (array $data, $livewire): array {
+                //         // Auto-fill store_id and type from the owner record
+                //         $data['store_id'] = $livewire->ownerRecord->id;
+                //         $data['type'] = $livewire->ownerRecord->store_type;
+
+                //         return $data;
+                //     }),
                 AssociateAction::make()
                     ->label('Hubungkan Produk')
                     ->icon('heroicon-o-link'),
@@ -283,7 +284,7 @@ class ProductsRelationManager extends RelationManager
                         ->label('Pulihkan'),
                 ]),
             ])
-            ->modifyQueryUsing(fn(Builder $query) => $query
+            ->modifyQueryUsing(fn (Builder $query) => $query
                 ->withoutGlobalScopes([
                     SoftDeletingScope::class,
                 ]));

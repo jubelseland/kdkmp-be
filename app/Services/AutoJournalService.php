@@ -185,7 +185,7 @@ class AutoJournalService
             return DB::transaction(function () use ($transaction, $originalJournal, $originalDetails) {
                 $reversalJournal = JournalEntry::create([
                     'cooperative_id' => $transaction->cooperative_id,
-                    'journal_date' => now()->toDateString(),
+                    'journal_date' => $originalJournal->journal_date,
                     'description' => 'Pembalikan: '.$originalJournal->description,
                     'journal_type' => 'auto', // Enum: 'general', 'auto', 'adjusting', 'closing'
                     'reference_type' => SavingTransaction::class,
@@ -456,7 +456,7 @@ class AutoJournalService
             return DB::transaction(function () use ($loan, $originalJournal, $originalDetails) {
                 $reversalJournal = JournalEntry::create([
                     'cooperative_id' => $loan->cooperative_id,
-                    'journal_date' => now()->toDateString(),
+                    'journal_date' => $originalJournal->journal_date,
                     'description' => 'Pembalikan: '.$originalJournal->description,
                     'journal_type' => 'auto', // Enum: 'general', 'auto', 'adjusting', 'closing'
                     'reference_type' => Loan::class,
@@ -650,7 +650,7 @@ class AutoJournalService
             return DB::transaction(function () use ($loanPayment, $originalJournal, $originalDetails) {
                 $reversalJournal = JournalEntry::create([
                     'cooperative_id' => $loanPayment->cooperative_id,
-                    'journal_date' => now()->toDateString(),
+                    'journal_date' => $originalJournal->journal_date,
                     'description' => 'Pembalikan: '.$originalJournal->description,
                     'journal_type' => 'auto', // Enum: 'general', 'auto', 'adjusting', 'closing'
                     'reference_type' => LoanPayment::class,
@@ -874,7 +874,7 @@ class AutoJournalService
             return DB::transaction(function () use ($posTransaction, $originalJournal, $originalDetails) {
                 $reversalJournal = JournalEntry::create([
                     'cooperative_id' => $posTransaction->cooperative_id,
-                    'journal_date' => now()->toDateString(),
+                    'journal_date' => $originalJournal->journal_date,
                     'description' => 'Pembalikan: '.$originalJournal->description,
                     'journal_type' => 'auto', // Enum: 'general', 'auto', 'adjusting', 'closing'
                     'reference_type' => PosTransaction::class,
@@ -961,13 +961,6 @@ class AutoJournalService
                 }
             }
 
-            // Skip adjustment type (usually no financial impact, or handled separately)
-            if ($inventory->type === 'adjustment') {
-                Log::info("AutoJournalService: Skipping journal creation for adjustment inventory #{$inventory->id}");
-
-                return null;
-            }
-
             // Load relationships
             $inventory->load(['store', 'inventoryItems.product']);
             Log::info("AutoJournalService: Loaded relationships for inventory #{$inventory->id}");
@@ -977,6 +970,7 @@ class AutoJournalService
             $accountCodes = self::getAccountCodesForStoreType($storeType);
 
             $persediaanAccount = ChartOfAccount::where('code', $accountCodes['persediaan'])->first();
+            $hppAccount = ChartOfAccount::where('code', $accountCodes['hpp'])->first();
 
             // Determine cash/bank/utang account based on payment method type
             $paymentMethodType = strtolower($inventory->payment_method_type ?? 'cash');
@@ -990,10 +984,92 @@ class AutoJournalService
 
             $bebanAccount = ChartOfAccount::where('code', '5401')->first(); // Beban Lainnya
 
-            if (! $persediaanAccount || ! $paymentAccount || ! $bebanAccount) {
+            if (! $persediaanAccount || ! $hppAccount || ! $paymentAccount || ! $bebanAccount) {
                 Log::error("AutoJournalService: One or more accounts not found for inventory #{$inventory->id}");
 
                 return null;
+            }
+
+            // Adjustment inventory: jurnal penyesuaian persediaan berbasis selisih qty (stok sebelum vs stok akhir).
+            if ($inventory->type === 'adjustment') {
+                [$increaseTotal, $decreaseTotal] = self::calculateInventoryAdjustmentTotals($inventory);
+                $total = $increaseTotal + $decreaseTotal;
+
+                if ($total <= 0) {
+                    Log::info("AutoJournalService: Adjustment total is 0 for inventory #{$inventory->id}, skipping journal creation");
+
+                    return null;
+                }
+
+                Log::info("AutoJournalService: Adjustment totals for inventory #{$inventory->id}. Increase: {$increaseTotal}, Decrease: {$decreaseTotal}, Total: {$total}");
+
+                return DB::transaction(function () use ($inventory, $persediaanAccount, $hppAccount, $increaseTotal, $decreaseTotal, $total) {
+                    $storeName = $inventory->store?->name ?? 'Toko';
+                    $typeLabel = $inventory->type_label;
+                    $sourceLabel = $inventory->source_label;
+                    $amount = number_format($total, 0, ',', '.');
+
+                    $journalEntry = JournalEntry::create([
+                        'cooperative_id' => $inventory->cooperative_id,
+                        'journal_date' => $inventory->purchased_at?->toDateString()
+                            ?? $inventory->created_at?->toDateString()
+                            ?? now()->toDateString(),
+                        'description' => "Transaksi Inventory - {$typeLabel} ({$sourceLabel}) - {$storeName} - Rp {$amount}",
+                        'journal_type' => 'auto',
+                        'reference_type' => Inventory::class,
+                        'reference_id' => $inventory->id,
+                        'status' => 'draft',
+                        'notes' => "Jurnal otomatis dari transaksi inventory #{$inventory->reference_number}",
+                    ]);
+
+                    $order = 0;
+
+                    // Adjustment turun: Debit HPP/Beban, Credit Persediaan
+                    if ($decreaseTotal > 0) {
+                        JournalEntryDetail::create([
+                            'journal_entry_id' => $journalEntry->id,
+                            'chart_of_account_id' => $hppAccount->id,
+                            'debit_amount' => $decreaseTotal,
+                            'credit_amount' => 0,
+                            'description' => 'Penyesuaian Persediaan (Turun) - Beban/HPP',
+                            'order' => $order++,
+                        ]);
+
+                        JournalEntryDetail::create([
+                            'journal_entry_id' => $journalEntry->id,
+                            'chart_of_account_id' => $persediaanAccount->id,
+                            'debit_amount' => 0,
+                            'credit_amount' => $decreaseTotal,
+                            'description' => 'Penyesuaian Persediaan (Turun) - Persediaan',
+                            'order' => $order++,
+                        ]);
+                    }
+
+                    // Adjustment naik: Debit Persediaan, Credit HPP/Beban (mengurangi beban)
+                    if ($increaseTotal > 0) {
+                        JournalEntryDetail::create([
+                            'journal_entry_id' => $journalEntry->id,
+                            'chart_of_account_id' => $persediaanAccount->id,
+                            'debit_amount' => $increaseTotal,
+                            'credit_amount' => 0,
+                            'description' => 'Penyesuaian Persediaan (Naik) - Persediaan',
+                            'order' => $order++,
+                        ]);
+
+                        JournalEntryDetail::create([
+                            'journal_entry_id' => $journalEntry->id,
+                            'chart_of_account_id' => $hppAccount->id,
+                            'debit_amount' => 0,
+                            'credit_amount' => $increaseTotal,
+                            'description' => 'Penyesuaian Persediaan (Naik) - Koreksi HPP/Beban',
+                            'order' => $order++,
+                        ]);
+                    }
+
+                    Log::info("Auto journal created for inventory #{$inventory->id}: {$journalEntry->journal_number}");
+
+                    return $journalEntry;
+                });
             }
 
             // Calculate total from items if total is 0
@@ -1021,7 +1097,9 @@ class AutoJournalService
 
                 $journalEntry = JournalEntry::create([
                     'cooperative_id' => $inventory->cooperative_id,
-                    'journal_date' => $inventory->created_at?->toDateString() ?? now()->toDateString(),
+                    'journal_date' => $inventory->purchased_at?->toDateString()
+                        ?? $inventory->created_at?->toDateString()
+                        ?? now()->toDateString(),
                     'description' => "Transaksi Inventory - {$typeLabel} ({$sourceLabel}) - {$storeName} - Rp {$amount}",
                     'journal_type' => 'auto',
                     'reference_type' => Inventory::class,
@@ -1089,6 +1167,40 @@ class AutoJournalService
     }
 
     /**
+     * Hitung nilai adjustment: naik dan turun berdasarkan stock(before) vs quantity(after).
+     *
+     * @return array{0: float, 1: float} [increaseTotal, decreaseTotal]
+     */
+    private static function calculateInventoryAdjustmentTotals(Inventory $inventory): array
+    {
+        $inventory->refresh();
+        $inventory->loadMissing(['inventoryItems']);
+
+        $increase = 0.0;
+        $decrease = 0.0;
+
+        foreach ($inventory->inventoryItems as $item) {
+            $before = (int) ($item->stock ?? 0);
+            $after = (int) ($item->quantity ?? 0);
+            $deltaQty = $after - $before;
+
+            $unitCost = (float) ($item->cost_price ?? 0);
+            if ($unitCost <= 0 || $deltaQty === 0) {
+                continue;
+            }
+
+            $value = abs($deltaQty) * $unitCost;
+            if ($deltaQty > 0) {
+                $increase += $value;
+            } else {
+                $decrease += $value;
+            }
+        }
+
+        return [round($increase, 2), round($decrease, 2)];
+    }
+
+    /**
      * Create reversal journal entry for inventory
      */
     public static function reverseFromInventory(Inventory $inventory, ?JournalEntry $originalJournal = null): ?JournalEntry
@@ -1127,7 +1239,7 @@ class AutoJournalService
             return DB::transaction(function () use ($inventory, $originalJournal, $originalDetails) {
                 $reversalJournal = JournalEntry::create([
                     'cooperative_id' => $inventory->cooperative_id,
-                    'journal_date' => now()->toDateString(),
+                    'journal_date' => $originalJournal->journal_date,
                     'description' => 'Pembalikan: '.$originalJournal->description,
                     'journal_type' => 'auto', // Enum: 'general', 'auto', 'adjusting', 'closing'
                     'reference_type' => Inventory::class,
@@ -1257,14 +1369,16 @@ class AutoJournalService
                 Log::warning("AutoJournalService: Hutang Kurir account (2116) not found, courier share will not be journaled. Please create account with code 2116 and name containing 'Kurir'");
             }
 
-            // Calculate total cost (HPP) from order details
-            // Get cost_price from product->purchase_price
+            // Calculate total cost (HPP) dari detail: cost_price FIFO saat checkout, fallback purchase_price.
             $totalCost = $order->orderDetails->sum(function ($detail) {
-                $costPrice = $detail->product->purchase_price ?? 0;
+                $costPrice = $detail->cost_price ?? null;
+                if ($costPrice === null || (float) $costPrice <= 0) {
+                    $costPrice = $detail->product->purchase_price ?? 0;
+                }
                 $quantity = $detail->quantity ?? 0;
-                $total = $costPrice * $quantity;
+                $total = (float) $costPrice * $quantity;
 
-                Log::info("AutoJournalService: OrderDetail #{$detail->id} - product purchase_price: ".($detail->product->purchase_price ?? 'null').", quantity: {$quantity}, total: {$total}");
+                Log::info("AutoJournalService: OrderDetail #{$detail->id} - cost_price: ".($detail->cost_price ?? 'null').', purchase_price: '.($detail->product->purchase_price ?? 'null').", quantity: {$quantity}, total: {$total}");
 
                 return $total;
             });
@@ -1425,7 +1539,7 @@ class AutoJournalService
             return DB::transaction(function () use ($order, $originalJournal, $originalDetails) {
                 $reversalJournal = JournalEntry::create([
                     'cooperative_id' => $order->cooperative_id,
-                    'journal_date' => now()->toDateString(),
+                    'journal_date' => $originalJournal->journal_date,
                     'description' => 'Pembalikan: '.$originalJournal->description,
                     'journal_type' => 'auto',
                     'reference_type' => Order::class,

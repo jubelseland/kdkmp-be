@@ -3,13 +3,12 @@
 namespace App\Filament\Resources\Cooperatives\Tables;
 
 use App\Enums\CooperativeType;
-use App\Filament\Imports\CooperativeImporter;
 use App\Models\User;
+use App\Support\MediaUrl;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
-use Filament\Actions\ImportAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\ImageColumn;
@@ -45,7 +44,7 @@ class CooperativesTable
             ->columns([
                 ImageColumn::make('logo')
                     ->label('Logo')
-                    ->disk('public')
+                    ->getStateUsing(fn ($record) => MediaUrl::fromKey($record->logo))
                     ->imageHeight(40)
                     ->defaultImageUrl(fn ($record) => match ($record->type ?? null) {
                         CooperativeType::Umum => url('/assets/logos/logo-koperasi.png'),
@@ -58,11 +57,20 @@ class CooperativesTable
                 TextColumn::make('village.name')
                     ->label('Desa/Kelurahan')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->placeholder('Tidak dipetakan'),
                 TextColumn::make('nik')
                     ->label('NIK')
                     ->searchable()
                     ->placeholder('Belum diisi'),
+                TextColumn::make('simkopdes_partnership_verified_at')
+                    ->label('Partnership')
+                    ->badge()
+                    ->formatStateUsing(fn ($state): string => $state ? 'Terverifikasi' : 'Belum')
+                    ->color(fn ($state): string => $state ? 'success' : 'gray')
+                    ->sortable()
+                    ->toggleable()
+                    ->visible(fn (): bool => (bool) config('simkopdes.enabled')),
                 TextColumn::make('legal_number')
                     ->label('Nomor Badan Hukum')
                     ->searchable()
@@ -102,23 +110,6 @@ class CooperativesTable
             ])
             ->filters([
                 TrashedFilter::make(),
-            ])
-            ->headerActions([
-                ImportAction::make()
-                    ->importer(CooperativeImporter::class)
-                    ->icon('heroicon-o-arrow-down-tray')
-                    ->visible(function () {
-                        /** @var User|null $user */
-                        $user = Auth::user();
-
-                        if (! $user) {
-                            return false;
-                        }
-
-                        // Hanya super admin yang bisa import
-                        return (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin())
-                            || (method_exists($user, 'hasRole') && $user->hasRole('super_admin'));
-                    }),
             ])
             ->recordActions([
                 ViewAction::make(),

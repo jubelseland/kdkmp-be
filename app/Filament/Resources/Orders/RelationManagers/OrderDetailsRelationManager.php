@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Orders\RelationManagers;
 
+use App\Models\OrderDetail;
 use Filament\Actions\AssociateAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
@@ -14,19 +15,15 @@ use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Textarea;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Database\Eloquent\Model;
-use Filament\Schemas\Components\Tabs\Tab;
-use App\Models\OrderDetail;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class OrderDetailsRelationManager extends RelationManager
 {
@@ -34,7 +31,7 @@ class OrderDetailsRelationManager extends RelationManager
 
     public static function getTitle(Model $ownerRecord, string $pageClass): string
     {
-        return "Detail Pesanan";
+        return 'Detail Pesanan';
     }
 
     public static function gettabComponent(Model $ownerRecord, string $pageClass): Tab
@@ -50,7 +47,7 @@ class OrderDetailsRelationManager extends RelationManager
     {
         return $schema
             ->components([
-                // 
+                //
             ]);
     }
 
@@ -71,20 +68,30 @@ class OrderDetailsRelationManager extends RelationManager
                     ->label('SKU')
                     ->searchable()
                     ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('unit_label')
+                    ->label('Satuan')
+                    ->badge()
+                    ->placeholder('-')
+                    ->sortable(),
                 TextColumn::make('unit_price')
                     ->label('Harga Satuan')
                     ->numeric()
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->sortable(),
                 TextColumn::make('quantity')
                     ->label('Qty')
                     ->numeric()
                     ->sortable(),
+                TextColumn::make('conversion_factor')
+                    ->label('Konversi')
+                    ->formatStateUsing(fn ($state) => 'x'.(int) ($state ?? 1))
+                    ->tooltip('Jumlah base unit per 1 qty order')
+                    ->sortable(),
                 TextColumn::make('subtotal')
                     ->numeric()
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->sortable(),
                 TextColumn::make('created_at')
                     ->dateTime()
@@ -121,7 +128,7 @@ class OrderDetailsRelationManager extends RelationManager
                     RestoreBulkAction::make(),
                 ]),
             ])
-            ->modifyQueryUsing(fn(Builder $query) => $query
+            ->modifyQueryUsing(fn (Builder $query) => $query
                 ->withoutGlobalScopes([
                     SoftDeletingScope::class,
                 ]));

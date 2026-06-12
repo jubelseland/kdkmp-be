@@ -2,10 +2,10 @@
 
 namespace App\Http\Resources\Loan;
 
+use App\Http\Resources\ApiJsonResource;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\JsonResource;
 
-class LoanResource extends JsonResource
+class LoanResource extends ApiJsonResource
 {
     /**
      * Transform the resource into an array.
@@ -50,8 +50,8 @@ class LoanResource extends JsonResource
                 'account_number' => $this->memberBankAccount->account_number,
                 'account_holder_name' => $this->memberBankAccount->account_holder_name,
             ]),
-            'created_at' => $this->created_at->format('Y-m-d H:i:s'),
-            'updated_at' => $this->updated_at->format('Y-m-d H:i:s'),
+            'created_at' => $this->created_at?->toISOString(),
+            'updated_at' => $this->updated_at?->toISOString(),
         ];
     }
 }

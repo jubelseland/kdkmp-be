@@ -104,6 +104,13 @@
                                 </a>
                             </li>
                         </ul>
+                        <div class="mt-8 flex flex-col items-start">
+                            <x-landing.download.play-store-badge
+                                :href="config('app.mobile_apps.member')"
+                                size="default"
+                                label="Unduh aplikasi anggota di Google Play"
+                            />
+                        </div>
                     </div>
                 </div>
             </div>

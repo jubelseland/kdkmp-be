@@ -15,7 +15,7 @@
         <x-landing.hero.section />
 
         <!-- Commercial Banner Section -->
-        <x-landing.banner.commercial />
+        <!-- <x-landing.banner.commercial /> -->
 
         <!-- Logo Partner Marquee -->
         <x-landing.partner.marquee />

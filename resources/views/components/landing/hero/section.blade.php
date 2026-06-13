@@ -35,14 +35,12 @@
       Melayani kebutuhan anggota dan masyarakat umum melalui layanan simpan pinjam, marketplace, dan fitur digital yang profesional, cepat, dan transparan.
     </p>
 
-    <div class="mt-10 flex items-center justify-center gap-x-6">
-      <a
-        href="https://s.id/KDKMP-App"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="rounded-md bg-[#A72283] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#400D31] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#400D31]">
-        Download App
-      </a>
+    <div class="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row sm:gap-x-6">
+      <x-landing.download.play-store-badge
+        :href="config('app.mobile_apps.member')"
+        size="lg"
+        label="Unduh aplikasi anggota di Google Play"
+      />
       <a href="#layanan" class="text-sm font-semibold leading-6 text-white hover:text-purple-200 transition">
         Lihat layanan <span aria-hidden="true">→</span>
       </a>

@@ -220,18 +220,34 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
 
             <button
                 type="button"
-                x-on:click="window.open('https://s.id/KDKMP-App', '_blank')"
-                class="rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-4 text-left shadow-sm transition hover:bg-white hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 {{ $kdkmpAuth ? 'hover:border-red-200 focus-visible:outline-red-600' : 'hover:border-purple-200 focus-visible:outline-[#A72283]' }}">
-                <p class="text-sm font-semibold text-zinc-700">Anggota Koperasi</p>
-                <p class="mt-1 text-xs text-zinc-500">Daftar via aplikasi mobile resmi</p>
+                x-on:click="window.open(@js(config('app.mobile_apps.member')), '_blank')"
+                class="flex items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-4 text-left shadow-sm transition hover:bg-white hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 {{ $kdkmpAuth ? 'hover:border-red-200 focus-visible:outline-red-600' : 'hover:border-purple-200 focus-visible:outline-[#A72283]' }}">
+                <div>
+                    <p class="text-sm font-semibold text-zinc-700">Anggota Koperasi</p>
+                    <p class="mt-1 text-xs text-zinc-500">Daftar via aplikasi mobile resmi</p>
+                </div>
+                <img
+                    src="{{ asset('assets/images/img-google-play.svg') }}"
+                    alt=""
+                    aria-hidden="true"
+                    class="h-9 w-auto max-w-none shrink-0 object-contain"
+                />
             </button>
 
             <button
                 type="button"
-                x-on:click="window.open('https://s.id/KDKMP-Kurir', '_blank')"
-                class="rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-4 text-left shadow-sm transition hover:bg-white hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 {{ $kdkmpAuth ? 'hover:border-red-200 focus-visible:outline-red-600' : 'hover:border-purple-200 focus-visible:outline-[#A72283]' }}">
-                <p class="text-sm font-semibold text-zinc-700">Mitra Kurir</p>
-                <p class="mt-1 text-xs text-zinc-500">Hubungi admin koperasi untuk proses aktivasi.</p>
+                x-on:click="window.open(@js(config('app.mobile_apps.courier')), '_blank')"
+                class="flex items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-4 text-left shadow-sm transition hover:bg-white hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 {{ $kdkmpAuth ? 'hover:border-red-200 focus-visible:outline-red-600' : 'hover:border-purple-200 focus-visible:outline-[#A72283]' }}">
+                <div>
+                    <p class="text-sm font-semibold text-zinc-700">Mitra Kurir</p>
+                    <p class="mt-1 text-xs text-zinc-500">Hubungi admin koperasi untuk proses aktivasi.</p>
+                </div>
+                <img
+                    src="{{ asset('assets/images/img-google-play.svg') }}"
+                    alt=""
+                    aria-hidden="true"
+                    class="h-9 w-auto max-w-none shrink-0 object-contain"
+                />
             </button>
         </div>
 

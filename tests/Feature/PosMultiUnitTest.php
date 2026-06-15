@@ -104,6 +104,29 @@ it('menampilkan tombol satuan di grid produk POS jika produk punya multi satuan'
         ->assertSee('Dus (24 Pcs)');
 });
 
+it('menambah produk legacy tanpa product_units ke keranjang via auto-backfill', function () {
+    $this->unitPcs->delete();
+    $this->unitDus->delete();
+
+    $this->actingAs($this->user);
+
+    $component = Livewire::test(Pos::class)
+        ->call('addToOrder', $this->product->id);
+
+    $orderItems = $component->get('order_items');
+    expect($orderItems)->toHaveCount(1);
+    expect($orderItems[0]['quantity'])->toBe(1);
+    expect($orderItems[0]['price'])->toBe(4000.0);
+    expect($orderItems[0]['conversion_factor'])->toBe(1);
+
+    $this->assertDatabaseHas('product_units', [
+        'product_id' => $this->product->id,
+        'is_default' => true,
+        'is_active' => true,
+        'conversion_factor' => 1,
+    ]);
+});
+
 it('menambah item ke keranjang dengan satuan pcs (conversion_factor=1)', function () {
     $this->actingAs($this->user);
 

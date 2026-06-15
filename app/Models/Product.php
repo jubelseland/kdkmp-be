@@ -150,6 +150,57 @@ class Product extends Model
     }
 
     /**
+     * Pastikan produk punya minimal satu satuan default aktif.
+     * Dipakai untuk data legacy sebelum fitur multi satuan.
+     */
+    public function ensureDefaultUnit(): ProductUnit
+    {
+        $active = $this->units()
+            ->where('is_active', true)
+            ->orderByDesc('is_default')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->first();
+
+        if ($active) {
+            if (! $active->is_default) {
+                $this->units()->whereKeyNot($active->id)->update(['is_default' => false]);
+                $active->forceFill(['is_default' => true])->save();
+            }
+
+            return $active;
+        }
+
+        $inactive = $this->units()->orderBy('sort_order')->orderBy('id')->first();
+
+        if ($inactive) {
+            $this->units()->update(['is_default' => false]);
+            $inactive->forceFill([
+                'is_active' => true,
+                'is_default' => true,
+            ])->save();
+
+            return $inactive->fresh();
+        }
+
+        $unitCode = trim((string) ($this->unit ?? '')) ?: 'pcs';
+
+        return $this->units()->create([
+            'cooperative_id' => $this->cooperative_id,
+            'label' => ucfirst($unitCode),
+            'unit' => $unitCode,
+            'conversion_factor' => 1,
+            'selling_price' => (float) ($this->selling_price ?? 0),
+            'member_selling_price' => $this->member_selling_price !== null
+                ? (float) $this->member_selling_price
+                : null,
+            'is_default' => true,
+            'is_active' => true,
+            'sort_order' => 0,
+        ]);
+    }
+
+    /**
      * Scope a query to only include active products.
      */
     public function scopeActive($query)

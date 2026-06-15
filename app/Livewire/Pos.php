@@ -1157,7 +1157,12 @@ class Pos extends Component
         $activeUnits = $units->where('is_active', true)->values();
 
         if ($activeUnits->isEmpty()) {
-            return null;
+            $default = $product->ensureDefaultUnit();
+            if ($product->relationLoaded('units')) {
+                $product->setRelation('units', $product->units()->where('is_active', true)->orderBy('sort_order')->get());
+            }
+
+            return $default->loadMissing('tiers');
         }
 
         if ($productUnitId) {

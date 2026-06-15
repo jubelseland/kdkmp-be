@@ -318,21 +318,27 @@ class CartController extends Controller
     private function resolveRequestedProductUnit(Product $product, ?int $productUnitId): ?ProductUnit
     {
         if ($productUnitId) {
-            return ProductUnit::query()
+            $unit = ProductUnit::query()
                 ->whereKey($productUnitId)
                 ->where('product_id', $product->id)
                 ->where('cooperative_id', $product->cooperative_id)
                 ->where('is_active', true)
                 ->first();
+
+            if ($unit) {
+                return $unit;
+            }
         }
 
-        return ProductUnit::query()
+        $default = ProductUnit::query()
             ->where('product_id', $product->id)
             ->where('cooperative_id', $product->cooperative_id)
             ->where('is_active', true)
             ->where('is_default', true)
             ->orderBy('sort_order')
             ->first();
+
+        return $default ?? $product->ensureDefaultUnit();
     }
 
     private function resolveCartEffectivePrice(Cart $cartItem, int $memberId): float

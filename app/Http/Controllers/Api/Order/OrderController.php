@@ -779,6 +779,6 @@ class OrderController extends Controller
             ->where('is_default', true)
             ->orderBy('sort_order')
             ->with('tiers')
-            ->first();
+            ->first() ?? $product->ensureDefaultUnit()->loadMissing('tiers');
     }
 }

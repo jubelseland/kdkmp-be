@@ -44,17 +44,7 @@ class CreateProduct extends CreateRecord
     protected function syncSingleDefaultUnit(Product $product): void
     {
         $product->units()->delete();
-
-        $product->units()->create([
-            'cooperative_id' => $product->cooperative_id,
-            'label' => ucfirst((string) $product->unit),
-            'unit' => (string) $product->unit,
-            'conversion_factor' => 1,
-            'selling_price' => (float) ($product->selling_price ?? 0),
-            'member_selling_price' => $product->member_selling_price !== null ? (float) $product->member_selling_price : null,
-            'is_default' => true,
-            'is_active' => true,
-            'sort_order' => 0,
-        ]);
+        $product->unsetRelation('units');
+        $product->ensureDefaultUnit();
     }
 }

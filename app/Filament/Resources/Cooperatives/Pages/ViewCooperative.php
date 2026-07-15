@@ -18,6 +18,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\HtmlString;
 use Throwable;
 
 class ViewCooperative extends ViewRecord
@@ -44,14 +45,17 @@ class ViewCooperative extends ViewRecord
         return [
             Action::make('submitPartnership')
                 ->label(fn (): string => $this->record->simkopdes_partnership_verified_at
-                    ? 'Kirim ulang partnership'
-                    : 'Verifikasi partnership')
+                    ? 'Kirim ulang ke SIMKOPDES'
+                    : 'Verifikasi SIMKOPDES')
                 ->icon(Heroicon::OutlinedDocumentCheck)
                 ->color('success')
                 ->visible(fn (): bool => $this->canUseSimkopdesActions())
+                ->modalHeading(fn (): string => $this->record->simkopdes_partnership_verified_at
+                    ? 'Kirim ulang ke SIMKOPDES'
+                    : 'Verifikasi ke SIMKOPDES')
                 ->form([
                     TextInput::make('partnership_code')
-                        ->label('Kode partnership')
+                        ->label('Kode Partnership')
                         ->required()
                         ->maxLength(100)
                         ->helperText('Kode dari tim SIMKOPDES untuk koperasi ini.'),
@@ -62,7 +66,13 @@ class ViewCooperative extends ViewRecord
                         ->acceptedFileTypes(['application/pdf'])
                         ->maxSize(25600)
                         ->required()
-                        ->helperText('Maksimal 25 MB.'),
+                        ->helperText(new HtmlString(
+                            'Maksimal 25 MB. Unduh '
+                            .'<a href="https://drive.google.com/drive/folders/1O0VRdLUT1o4sFPzpToIR-AxK6iA-ZFsC?usp=drive_link" '
+                            .'target="_blank" rel="noopener noreferrer" '
+                            .'class="text-primary-600 hover:text-primary-700 font-medium underline">template NDA SIMKOPDES</a>, '
+                            .'isi, lalu unggah PDF di sini.'
+                        )),
                 ])
                 ->action(function (array $data, SimkopdesPartnershipService $partnershipService): void {
                     $storedPath = Arr::first(Arr::wrap($data['dokumen_kerjasama'] ?? null));

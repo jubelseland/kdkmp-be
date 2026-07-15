@@ -45,6 +45,8 @@ use Filament\Events\ServingFilament;
 use Filament\Facades\Filament;
 use Filament\Support\Assets\AlpineComponent;
 use Filament\Support\Facades\FilamentAsset;
+use Filament\Support\Facades\FilamentView;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -158,6 +160,8 @@ class AppServiceProvider extends ServiceProvider
                 ])
                 ->sort();
         });
+
+        $this->registerSimkopdesFilamentTopbarBadge();
 
         // Override Breezy UpdatePassword component dengan komponen custom kita
         // Menggunakan event ServingFilament untuk override setelah plugin boot
@@ -343,5 +347,25 @@ class AppServiceProvider extends ServiceProvider
         $driver = config('database.connections.'.config('database.default').'.driver');
 
         return in_array($driver, ['mysql', 'mariadb', 'pgsql'], true);
+    }
+
+    protected function registerSimkopdesFilamentTopbarBadge(): void
+    {
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+            function (): string {
+                $panel = Filament::getCurrentPanel();
+
+                if (! $panel || ! in_array($panel->getId(), ['admin', 'superadmin'], true)) {
+                    return '';
+                }
+
+                if (! $panel->hasTopbar()) {
+                    return '';
+                }
+
+                return view('filament.topbar.simkopdes-integration')->render();
+            },
+        );
     }
 }

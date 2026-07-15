@@ -28,7 +28,7 @@
 <body class="h-full">
     <div class="relative flex flex-col lg:flex-row" style="height:100dvh; min-height:100vh;">
 
-        <div class="panel-expand relative flex flex-1 flex-col overflow-hidden
+        <div class="panel-expand relative flex flex-1 flex-col items-center justify-center overflow-hidden
                     bg-gradient-to-br from-red-600 via-red-700 to-rose-900
                     cursor-pointer border-b-2 border-white/20 lg:border-b-0 lg:border-r-2"
              onclick="window.location='{{ route('portal.kdkmp.login') }}'">
@@ -58,7 +58,7 @@
                 <span class="text-xs font-bold tracking-wider text-white">KDKMP</span>
             </div>
 
-            <div class="relative z-10 flex flex-1 flex-col items-center justify-center gap-3 px-6 py-4 text-center
+            <div class="relative z-10 flex flex-col items-center gap-3 px-6 py-4 text-center
                         sm:gap-4 lg:gap-5 lg:px-10">
 
                 <div class="maskot-float">
@@ -108,7 +108,7 @@
                 </div>
             </div>
 
-            <div class="relative z-20 flex shrink-0 justify-center px-6 pb-4 pt-2 sm:pb-6" onclick="event.stopPropagation()">
+            <div class="absolute inset-x-0 bottom-4 z-20 flex justify-center px-6 sm:bottom-6" onclick="event.stopPropagation()">
                 <div class="flex w-fit items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold text-white ring-1 ring-white/30 backdrop-blur">
                     Terintegrasi dengan
                     <x-landing.simkopdes.logo size="sm" variant="light" />

@@ -21,9 +21,10 @@
     </div>
   </div>
 
-  <div class="mx-auto max-w-4xl px-6 py-24 text-center sm:py-36 lg:px-8 lg:py-44">
-    <div class="mx-auto mb-6 w-fit rounded-full px-4 py-1 text-sm font-semibold text-white ring-1 ring-white/30 backdrop-blur">
-      Portal Layanan Koperasi Kab. Tangerang
+  <div class="mx-auto max-w-4xl px-6 pb-24 pt-12 text-center sm:pb-36 sm:pt-16 lg:px-8 lg:pb-44 lg:pt-24">
+    <div class="mx-auto mb-6 flex w-fit items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold text-white ring-1 ring-white/30 backdrop-blur">
+      Terintegrasi dengan
+      <x-landing.simkopdes.logo size="sm" variant="light" />
     </div>
 
     <h1 class="text-4xl font-bold tracking-tight text-white sm:text-6xl">
@@ -41,8 +42,8 @@
         size="lg"
         label="Unduh aplikasi anggota di Google Play"
       />
-      <a href="#layanan" class="text-sm font-semibold leading-6 text-white hover:text-purple-200 transition">
-        Lihat layanan <span aria-hidden="true">→</span>
+      <a href="{{ route('onboarding') }}" class="text-lg font-semibold leading-6 text-white hover:text-purple-200 transition">
+        Masuk / Daftar<span aria-hidden="true">→</span>
       </a>
     </div>
   </div>

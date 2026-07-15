@@ -8,6 +8,15 @@
       <p class="mt-6 text-lg leading-8 text-gray-600 dark:text-gray-300">
         Platform ini membantu koperasi yang berada di Kabupaten Tangerang untuk membantu mengelola simpan pinjam, usaha gerai, dan pelaporan dalam satu ekosistem digital yang mudah digunakan.
       </p>
+
+      <div class="mt-8 flex flex-col items-center gap-4 rounded-2xl border border-gray-200 bg-gray-50 px-6 py-5 dark:border-gray-700 dark:bg-gray-800/50 sm:flex-row sm:text-left">
+        <x-landing.simkopdes.logo size="md" class="flex-shrink-0" />
+        <p class="text-base leading-7 text-gray-600 dark:text-gray-300">
+          Data koperasi, simpanan, transaksi produk, dan laporan keuangan dapat disinkronkan ke
+          <span class="font-semibold text-gray-900 dark:text-white">SIMKOPDES</span>
+          sesuai standar nasional Koperasi Desa/Kelurahan Merah Putih.
+        </p>
+      </div>
     </div>
   </div>
 

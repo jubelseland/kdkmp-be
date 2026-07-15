@@ -9,6 +9,17 @@
     background-color: #e20e1a;
 }
 
+/* Badge SIMKOPDES: sembunyikan di mobile, tampil di desktop */
+.simkopdes-topbar-badge {
+    display: none;
+}
+
+@media (width >= 48rem) {
+    .simkopdes-topbar-badge {
+        display: flex;
+    }
+}
+
 /* Icon notification bell di topbar - dengan atau tanpa badge */
 .fi-topbar-database-notifications-btn .fi-icon {
     color: white;

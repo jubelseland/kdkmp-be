@@ -5,6 +5,36 @@ Semua perubahan penting pada dokumentasi API akan didokumentasikan di file ini.
 Format berdasarkan [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+-   **Payment Gateway VA BTN (multi-VA dinamis)** — Integrasi Virtual Account SNAP BTN untuk pembayaran otomatis:
+    -   Metode pembayaran `payment_mode: automatic` + `type: virtual_account`
+    -   Create VA per sesi transaksi (simpanan, tagihan wajib, cicilan, order, program)
+    -   Multi-VA: VA primary dari member + VA dynamic jika masih ada pending
+    -   Callback bank `POST /api/snap/v1/transfer-va/payment` (trxId-first + idempotency)
+    -   Polling FE `GET /api/payments/gateway/sessions/{session}`
+    -   Scheduled expire session pending (`payments:expire-gateway-sessions`)
+    -   Dokumentasi FE: [`docs/api/payment-gateway.md`](./api/payment-gateway.md)
+-   Field `payment_mode` pada response `GET /api/payment-methods`
+-   Objek instruksi bayar di response create transaksi:
+    -   `data.payment` (savings, obligations, orders, program)
+    -   `data.payment_instruction` (loan payments — karena `payment` sudah dipakai objek cicilan)
+
+### Changed
+
+-   Dokumentasi [`payment-methods.md`](./api/payment-methods.md) — type `virtual_account`, field `payment_mode`
+-   Dokumentasi [`savings.md`](./api/savings.md), [`loan-payments.md`](./api/loan-payments.md), [`marketplace.md`](./api/marketplace.md) — contoh response VA untuk FE
+
+### Planned
+
+-   **QRIS BTN** — Channel pembayaran otomatis tambahan
+-   **Reports API** — Laporan tabungan, statistik
+-   **Notifications API** — Notifikasi dan reminder
+
+---
+
 ## [2.0.0] - 2025-11-05
 
 ### Changed
@@ -76,41 +106,28 @@ use App\Http\Resources\Loan\LoanResource;
 
 ---
 
-## [Unreleased]
-
-### Planned
-
--   **Savings API (Fase 2)** - Transaksi setoran, riwayat transaksi
--   **Savings API (Fase 3)** - Simpanan wajib, penarikan tabungan
--   **Reports API** - Laporan tabungan, statistik
--   **Notifications API** - Notifikasi dan reminder
-
----
-
 ## 📋 Version History
 
-| Version | Date       | Description                                                                |
-| ------- | ---------- | -------------------------------------------------------------------------- |
-| 2.0.0   | 2025-01-27 | Major refactoring: Domain-based folder structure & code organization       |
-| 1.0.0   | 2024-10-24 | Initial release dengan Authentication dan Savings API Fase 1               |
+| Version    | Date       | Description                                                          |
+| ---------- | ---------- | -------------------------------------------------------------------- |
+| Unreleased | 2026-07-16 | Payment Gateway VA BTN multi-dinamis + dokumentasi FE                |
+| 2.0.0      | 2025-11-05 | Major refactoring: Domain-based folder structure & code organization |
+| 1.0.0      | 2024-10-24 | Initial release dengan Authentication dan Savings API Fase 1         |
 
 ---
 
 ## 🎯 Roadmap
 
-### Q4 2024
+### Q3 2026
 
--   [ ] Savings API Fase 2 (Transaksi Setoran)
--   [ ] Savings API Fase 3 (Simpanan Wajib & Penarikan)
+-   [x] Payment Gateway VA BTN (multi-VA dinamis)
+-   [ ] QRIS BTN
+-   [ ] Daftarkan callback URL publik ke BTN (production)
+
+### Ongoing
+
 -   [ ] Reports API
 -   [ ] Notifications API
-
-### Q1 2025
-
--   [ ] Loans API
--   [ ] Products API
--   [ ] Orders API
--   [ ] Payment API
 
 ---
 
@@ -124,4 +141,4 @@ Untuk pertanyaan tentang changelog atau dokumentasi:
 
 ---
 
-**Last Updated:** October 24, 2024
+**Last Updated:** 16 Juli 2026

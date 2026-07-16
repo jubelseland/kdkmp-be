@@ -213,10 +213,25 @@ Membuat pembayaran angsuran baru.
             "total_amount": 85000,
             "remaining_amount": 0,
             "status": "pending"
+        },
+        "payment_instruction": {
+            "mode": "automatic",
+            "provider": "btn",
+            "channel": "virtual_account",
+            "session_id": 15,
+            "virtual_account_no": "96663800000000002",
+            "amount": 85000,
+            "expired_at": "2026-07-16T12:30:00+07:00",
+            "status": "pending",
+            "va_strategy": "dynamic",
+            "is_primary_va": false
         }
     }
 }
 ```
+
+> Untuk metode **automatic**, instruksi VA ada di `payment_instruction` (bukan di `payment`, karena key `payment` sudah dipakai objek cicilan). FE wajib menampilkan `virtual_account_no`. Detail: [payment-gateway.md](./payment-gateway.md).
+> Untuk metode **manual**, `payment_instruction` tidak dikirim.
 
 ## Data Structure
 

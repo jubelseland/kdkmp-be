@@ -2,10 +2,11 @@
 
 namespace App\Models;
 
+use App\Enums\PaymentMode;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class PaymentMethod extends Model
 {
@@ -15,6 +16,7 @@ class PaymentMethod extends Model
         'cooperative_id',
         'name',
         'type',
+        'payment_mode',
         'account_details',
         'is_active',
         'requires_proof',
@@ -23,6 +25,7 @@ class PaymentMethod extends Model
     ];
 
     protected $casts = [
+        'payment_mode' => PaymentMode::class,
         'account_details' => 'array',
         'allowed_transaction_types' => 'array',
         'is_active' => 'boolean',
@@ -32,6 +35,16 @@ class PaymentMethod extends Model
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',
     ];
+
+    public function isAutomatic(): bool
+    {
+        return $this->payment_mode === PaymentMode::Automatic;
+    }
+
+    public function isManual(): bool
+    {
+        return $this->payment_mode === PaymentMode::Manual || $this->payment_mode === null;
+    }
 
     /**
      * Get the cooperative that owns the payment method.

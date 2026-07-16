@@ -81,7 +81,7 @@ class SavingController extends Controller
                     'balance_after' => (float) $transaction->balance_after,
                     'confirmation_status' => $transaction->confirmation_status,
                     'description' => $transaction->description,
-                    'transaction_date' => $transaction->transaction_date,
+                    'transaction_date' => $transaction->transaction_date?->format('Y-m-d'),
                     'created_at' => $transaction->created_at?->toISOString(),
                 ];
             });
@@ -310,7 +310,7 @@ class SavingController extends Controller
                     'balance_after' => (float) $transaction->balance_after,
                     'confirmation_status' => $transaction->confirmation_status,
                     'description' => $transaction->description,
-                    'transaction_date' => $transaction->transaction_date,
+                    'transaction_date' => $transaction->transaction_date?->format('Y-m-d'),
                     'saving_account' => [
                         'id' => $transaction->savingAccount->id,
                         'account_number' => $transaction->savingAccount->account_number,
@@ -382,7 +382,7 @@ class SavingController extends Controller
                 'confirmation_status' => $transaction->confirmation_status,
                 'rejection_reason' => $transaction->rejection_reason,
                 'description' => $transaction->description,
-                'transaction_date' => $transaction->transaction_date,
+                'transaction_date' => $transaction->transaction_date?->format('Y-m-d'),
                 'transfer_proof_url' => MediaUrl::fromKey($transaction->transfer_proof),
                 'saving_account' => [
                     'id' => $transaction->savingAccount->id,
@@ -603,7 +603,7 @@ class SavingController extends Controller
                         'amount' => (float) $transaction->amount,
                         'confirmation_status' => $transaction->confirmation_status,
                         'description' => $transaction->description,
-                        'transaction_date' => $transaction->transaction_date,
+                        'transaction_date' => $transaction->transaction_date?->format('Y-m-d'),
                         'payment_method' => [
                             'id' => $transaction->paymentMethod->id,
                             'name' => $transaction->paymentMethod->name,
@@ -762,7 +762,7 @@ class SavingController extends Controller
                 'amount' => (float) $transaction->amount,
                 'confirmation_status' => $transaction->confirmation_status,
                 'description' => $transaction->description,
-                'transaction_date' => $transaction->transaction_date,
+                'transaction_date' => $transaction->transaction_date?->format('Y-m-d'),
                 'created_at' => $transaction->created_at?->toISOString(),
             ];
         });

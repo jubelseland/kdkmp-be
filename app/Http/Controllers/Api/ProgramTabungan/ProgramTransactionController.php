@@ -10,11 +10,13 @@ use App\Models\PaymentMethod;
 use App\Models\ProgramAccount;
 use App\Models\ProgramObligation;
 use App\Models\ProgramTransaction;
+use App\Support\PaymentGatewayApiHelper;
 use App\Traits\ApiResponse;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 class ProgramTransactionController extends Controller
 {
@@ -218,16 +220,39 @@ class ProgramTransactionController extends Controller
 
             $transaction->load(['paymentMethod', 'programObligation']);
 
-            return $this->createdResponse([
+            $gatewaySession = PaymentGatewayApiHelper::initiateIfAutomatic(
+                $paymentMethod,
+                $transaction,
+                $member,
+                (float) $request->amount,
+                $transaction->description,
+            );
+
+            $responseData = [
                 'transaction' => new ProgramTransactionResource($transaction),
                 'account' => [
                     'id' => $account->id,
                     'account_number' => $account->account_number,
                     'current_balance' => (float) $account->balance,
                     'expected_balance' => (float) $account->balance + $request->amount,
-                    'note' => 'Balance akan diupdate setelah admin mengkonfirmasi transaksi',
+                    'note' => $gatewaySession
+                        ? 'Balance akan diupdate setelah pembayaran VA dikonfirmasi'
+                        : 'Balance akan diupdate setelah admin mengkonfirmasi transaksi',
                 ],
-            ], 'Pembayaran tagihan sedang menunggu konfirmasi admin');
+            ];
+
+            $paymentPayload = PaymentGatewayApiHelper::paymentPayload($gatewaySession);
+            if ($paymentPayload) {
+                $responseData['payment'] = $paymentPayload;
+            }
+
+            $message = $gatewaySession
+                ? 'Pembayaran tagihan berhasil dibuat. Silakan transfer ke nomor Virtual Account berikut.'
+                : 'Pembayaran tagihan sedang menunggu konfirmasi admin';
+
+            return $this->createdResponse($responseData, $message);
+        } catch (RuntimeException $e) {
+            return $this->errorResponse($e->getMessage(), 422);
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal membuat transaksi deposit', $e);
         }

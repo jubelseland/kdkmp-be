@@ -1419,10 +1419,24 @@ order_notes: Tolong diantar pagi hari
                 "store_subtotal": 45000
             }
         ],
-        "created_at": "2025-01-27 10:30:00"
+        "created_at": "2025-01-27 10:30:00",
+        "payment": {
+            "mode": "automatic",
+            "provider": "btn",
+            "channel": "virtual_account",
+            "session_id": 20,
+            "virtual_account_no": "96663000000000001",
+            "amount": 195000,
+            "expired_at": "2026-07-16T12:30:00+07:00",
+            "status": "pending",
+            "va_strategy": "primary",
+            "is_primary_va": true
+        }
     }
 }
 ```
+
+> Objek `payment` (instruksi VA) hanya muncul jika metode pembayaran `payment_mode = automatic`. FE wajib menampilkan `virtual_account_no` ke user. Lihat [payment-gateway.md](./payment-gateway.md).
 
 ---
 

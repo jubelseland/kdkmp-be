@@ -16,6 +16,8 @@ use App\Http\Controllers\Api\Member\PaymentMethodController;
 use App\Http\Controllers\Api\Member\ShuController;
 use App\Http\Controllers\Api\Order\CartController;
 use App\Http\Controllers\Api\Order\OrderController;
+use App\Http\Controllers\Api\PaymentGatewayCallbackController;
+use App\Http\Controllers\Api\PaymentGatewaySessionController;
 use App\Http\Controllers\Api\ProgramTabungan\ProgramAccountController;
 use App\Http\Controllers\Api\ProgramTabungan\ProgramObligationController;
 use App\Http\Controllers\Api\ProgramTabungan\ProgramPackageController;
@@ -45,6 +47,14 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::middleware('auth:sanctum')->get('/user', fn (Request $request) => $request->user());
+
+/*
+|--------------------------------------------------------------------------
+| Payment Gateway Callbacks (BTN SNAP — no auth)
+|--------------------------------------------------------------------------
+*/
+Route::post('/snap/v1/transfer-va/payment', [PaymentGatewayCallbackController::class, 'handleBtnVaPayment'])
+    ->name('webhooks.btn.va.payment');
 
 /*
 |--------------------------------------------------------------------------
@@ -90,6 +100,11 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
 
     // Routes available to all authenticated users
     Route::apiResource('payment-methods', PaymentMethodController::class)->only(['index', 'show']);
+
+    Route::middleware('member.exists')->group(function () {
+        Route::get('/payments/gateway/sessions/{session}', [PaymentGatewaySessionController::class, 'show'])
+            ->whereNumber('session');
+    });
 
     Route::controller(NotificationController::class)->prefix('notifications')->group(function () {
         Route::get('/', 'index');

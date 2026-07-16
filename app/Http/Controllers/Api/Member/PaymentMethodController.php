@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Member;
 
+use App\Enums\PaymentMode;
 use App\Http\Controllers\Controller;
 use App\Models\PaymentMethod;
 use App\Services\CacheService;
@@ -43,6 +44,7 @@ class PaymentMethodController extends Controller
                     'id' => $paymentMethod->id,
                     'name' => $paymentMethod->name,
                     'type' => $paymentMethod->type,
+                    'payment_mode' => $paymentMethod->payment_mode?->value ?? PaymentMode::Manual->value,
                     'description' => $paymentMethod->description ?? '',
                     'account_details' => $paymentMethod->account_details,
                     'requires_proof' => (bool) ($paymentMethod->requires_proof ?? false),
@@ -77,6 +79,7 @@ class PaymentMethodController extends Controller
                 'id' => $paymentMethod->id,
                 'name' => $paymentMethod->name,
                 'type' => $paymentMethod->type,
+                'payment_mode' => $paymentMethod->payment_mode?->value ?? PaymentMode::Manual->value,
                 'description' => $paymentMethod->description ?? '',
                 'account_details' => $paymentMethod->account_details,
                 'requires_proof' => $paymentMethod->requires_proof,

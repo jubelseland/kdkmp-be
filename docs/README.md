@@ -35,6 +35,12 @@ Authorization: Bearer {access_token}
 -   Detail rekening
 -   Total saldo
 
+### 🏧 [Payment Gateway / VA BTN](./api/payment-gateway.md)
+
+-   Instruksi Virtual Account untuk FE
+-   Polling status sesi pembayaran
+-   Multi-VA (primary & dynamic)
+
 ### 📱 [Postman Setup](./api/postman-setup.md)
 
 -   Environment variables

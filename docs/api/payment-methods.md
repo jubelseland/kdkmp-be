@@ -47,6 +47,7 @@ Content-Type: application/json
                 "id": 1,
                 "name": "Transfer Bank BCA",
                 "type": "bank_transfer",
+                "payment_mode": "manual",
                 "description": "Transfer ke rekening BCA koperasi",
                 "account_details": {
                     "bank_name": "Bank Central Asia",
@@ -59,9 +60,31 @@ Content-Type: application/json
                 "allowed_transaction_types": ["simpanan", "marketplace", "pos"]
             },
             {
+                "id": 4,
+                "name": "VA BTN",
+                "type": "virtual_account",
+                "payment_mode": "automatic",
+                "description": "Bayar otomatis via Virtual Account Bank BTN",
+                "account_details": {
+                    "provider": "btn",
+                    "channel": "virtual_account",
+                    "institution_code": "6663",
+                    "current_account_no": "1001320013643"
+                },
+                "requires_proof": false,
+                "icon": "btn-va.svg",
+                "allowed_transaction_types": [
+                    "simpanan",
+                    "pinjaman",
+                    "marketplace",
+                    "pos"
+                ]
+            },
+            {
                 "id": 2,
                 "name": "QRIS",
                 "type": "qris",
+                "payment_mode": "manual",
                 "description": "Pembayaran menggunakan QRIS",
                 "account_details": {
                     "qr_code": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA...",
@@ -80,6 +103,7 @@ Content-Type: application/json
                 "id": 3,
                 "name": "Cash",
                 "type": "cash",
+                "payment_mode": "manual",
                 "description": "Pembayaran tunai di kantor koperasi",
                 "account_details": null,
                 "requires_proof": false,
@@ -87,10 +111,12 @@ Content-Type: application/json
                 "allowed_transaction_types": null
             }
         ],
-        "total": 3
+        "total": 4
     }
 }
 ```
+
+> **FE:** Jika `payment_mode` = `"automatic"`, setelah create transaksi tampilkan nomor VA dari objek `payment` / `payment_instruction`. Lihat [payment-gateway.md](./payment-gateway.md).
 
 #### Response Error (500)
 
@@ -131,6 +157,7 @@ Content-Type: application/json
         "id": 1,
         "name": "Transfer Bank BCA",
         "type": "bank_transfer",
+        "payment_mode": "manual",
         "description": "Transfer ke rekening BCA koperasi",
         "account_details": {
             "bank_name": "Bank Central Asia",
@@ -174,10 +201,11 @@ Content-Type: application/json
 | --------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`                        | integer     | ID unik metode pembayaran                                                                                                                                                                           |
 | `name`                      | string      | Nama metode pembayaran                                                                                                                                                                              |
-| `type`                      | string      | Jenis pembayaran (`cash`, `bank_transfer`, `qris`, `ewallet`, `other`)                                                                                                                              |
+| `type`                      | string      | Jenis pembayaran (`cash`, `bank_transfer`, `qris`, `ewallet`, `virtual_account`, `other`)                                                                                                            |
+| `payment_mode`              | string      | `"manual"` (upload bukti / konfirmasi admin) atau `"automatic"` (gateway VA — FE tampilkan nomor VA)                                                                                                |
 | `description`               | string      | Deskripsi metode pembayaran                                                                                                                                                                         |
-| `account_details`           | object/null | Detail akun pembayaran (bank, e-wallet, dll)                                                                                                                                                        |
-| `requires_proof`            | boolean     | Apakah perlu upload bukti pembayaran                                                                                                                                                                |
+| `account_details`           | object/null | Detail akun pembayaran (bank, e-wallet, VA gateway, dll)                                                                                                                                            |
+| `requires_proof`            | boolean     | Apakah perlu upload bukti pembayaran (biasanya `false` untuk `automatic`)                                                                                                                           |
 | `icon`                      | string/null | Nama file icon metode pembayaran                                                                                                                                                                    |
 | `allowed_transaction_types` | array/null  | Array jenis transaksi yang diizinkan (`simpanan`, `pinjaman`, `pos`, `marketplace`, `tabungan_haji`, `tabungan_umrah`, `tabungan_kurban`). Jika `null`, dapat digunakan untuk semua jenis transaksi |
 
@@ -221,17 +249,40 @@ Struktur `account_details` bervariasi berdasarkan `type`:
 null
 ```
 
+#### Virtual Account Gateway (`virtual_account`, `payment_mode: automatic`)
+
+```json
+{
+    "provider": "btn",
+    "channel": "virtual_account",
+    "institution_code": "6663",
+    "current_account_no": "1001320013643"
+}
+```
+
+Nomor VA **tidak** ada di `account_details`. Nomor VA dibuat per transaksi dan dikembalikan di objek `payment` / `payment_instruction`. Lihat [payment-gateway.md](./payment-gateway.md).
+
 ---
 
 ## Payment Method Types
 
-| Type            | Description      | Requires Proof | Account Details |
-| --------------- | ---------------- | -------------- | --------------- |
-| `cash`          | Pembayaran tunai | false          | null            |
-| `bank_transfer` | Transfer bank    | true           | Bank details    |
-| `qris`          | QRIS             | false          | QR code         |
-| `ewallet`       | E-wallet         | true           | Wallet details  |
-| `other`         | Metode lain      | depends        | Custom details  |
+| Type               | Description              | Requires Proof | Account Details   |
+| ------------------ | ------------------------ | -------------- | ----------------- |
+| `cash`             | Pembayaran tunai         | false          | null              |
+| `bank_transfer`    | Transfer bank            | true           | Bank details      |
+| `qris`             | QRIS                     | false          | QR code           |
+| `ewallet`          | E-wallet                 | true           | Wallet details    |
+| `virtual_account`  | VA gateway (BTN, dll)    | false\*        | Provider config   |
+| `other`            | Metode lain              | depends        | Custom details    |
+
+\*Untuk `payment_mode: automatic`, bukti transfer tidak diperlukan.
+
+### Payment Mode
+
+| Mode         | Arti untuk FE                                                                 |
+| ------------ | ----------------------------------------------------------------------------- |
+| `manual`     | Alur lama: tampilkan `account_details`, minta bukti transfer jika diperlukan  |
+| `automatic`  | Setelah create transaksi, tampilkan VA dari `payment` / `payment_instruction` |
 
 ---
 
@@ -326,6 +377,7 @@ if (method.requires_proof) {
 4. **Account Details**: Struktur `account_details` bervariasi berdasarkan `type`
 5. **Proof Requirement**: Field `requires_proof` menentukan apakah perlu upload bukti
 6. **Icon Support**: Field `icon` berisi nama file icon untuk tampilan UI
+7. **Automatic VA**: Jika `payment_mode` = `automatic`, ikuti panduan [payment-gateway.md](./payment-gateway.md)
 
 ---
 
@@ -356,3 +408,7 @@ Payment methods digunakan dalam endpoint `POST /api/savings/obligations/pay`:
     "proof_of_payment": "file_upload"
 }
 ```
+
+### Payment Gateway (automatic)
+
+Untuk metode `payment_mode: automatic`, setelah create transaksi FE membaca `payment` / `payment_instruction` dan menampilkan `virtual_account_no`. Polling status: `GET /api/payments/gateway/sessions/{session_id}`. Detail lengkap: [payment-gateway.md](./payment-gateway.md).

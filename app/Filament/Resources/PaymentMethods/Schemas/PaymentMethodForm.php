@@ -2,15 +2,17 @@
 
 namespace App\Filament\Resources\PaymentMethods\Schemas;
 
+use App\Enums\PaymentMode;
+use App\Rules\SecureImageUpload;
 use App\Support\UploadHelper;
 use Filament\Forms\Components\FileUpload;
-use Filament\Schemas\Components\Group;
-use Filament\Forms\Components\KeyValue;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
-use Filament\Schemas\Schema;
+use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Schema;
 
 class PaymentMethodForm
 {
@@ -20,10 +22,20 @@ class PaymentMethodForm
             ->components([
                 Section::make()
                     ->schema([
+                        Select::make('payment_mode')
+                            ->label('Mode Pembayaran')
+                            ->options(PaymentMode::class)
+                            ->default(PaymentMode::Manual)
+                            ->required()
+                            ->live()
+                            ->helperText('Manual: konfirmasi admin. Otomatis: settlement via payment gateway (mis. VA BTN).'),
+
                         Select::make('type')
                             ->label('Jenis Metode Pembayaran')
                             ->searchable()
-                            ->options([
+                            ->options(fn (Get $get): array => self::isAutomaticMode($get('payment_mode')) ? [
+                                'virtual_account' => 'Virtual Account',
+                            ] : [
                                 'cash' => 'Cash',
                                 'bank_transfer' => 'Bank Transfer',
                                 'qris' => 'QRIS',
@@ -31,81 +43,74 @@ class PaymentMethodForm
                                 'other' => 'Lainnya',
                             ])
                             ->required()
-                            ->live()
-                            ->afterStateHydrated(function ($set, $record) {
-                                if ($record && $record->type) {
-                                    $set('type', $record->type);
-                                }
-                            }),
+                            ->live(),
+
                         TextInput::make('name')
                             ->label('Nama Metode Pembayaran')
-                            ->placeholder('Contoh: Transfer BCA / QRIS / E-Wallet')
+                            ->placeholder('Contoh: Transfer BCA / VA BTN / QRIS')
                             ->required()
                             ->maxLength(255),
 
-                        // ACCOUNT DETAILS: BANK TRANSFER
                         Group::make()
-                            ->visible(fn($get) => $get('type') === 'bank_transfer')
                             ->statePath('account_details')
                             ->schema([
+                                Select::make('provider')
+                                    ->label('Provider')
+                                    ->options([
+                                        'btn' => 'BTN',
+                                    ])
+                                    ->required(fn (Get $get): bool => self::isAutomaticVaFromNested($get))
+                                    ->visible(fn (Get $get): bool => self::isAutomaticVaFromNested($get)),
+                                Select::make('channel')
+                                    ->label('Channel')
+                                    ->options([
+                                        'virtual_account' => 'Virtual Account',
+                                    ])
+                                    ->required(fn (Get $get): bool => self::isAutomaticVaFromNested($get))
+                                    ->visible(fn (Get $get): bool => self::isAutomaticVaFromNested($get)),
+                                TextInput::make('settlement_account_number')
+                                    ->label('Nomor Rekening Settlement (currentAccountNo)')
+                                    ->placeholder('Nomor rekening giro koperasi di BTN')
+                                    ->required(fn (Get $get): bool => self::isAutomaticVaFromNested($get))
+                                    ->maxLength(50)
+                                    ->visible(fn (Get $get): bool => self::isAutomaticVaFromNested($get)),
+                                TextInput::make('settlement_account_holder')
+                                    ->label('Nama Pemilik Rekening Settlement')
+                                    ->placeholder('Nama koperasi sesuai rekening')
+                                    ->maxLength(100)
+                                    ->visible(fn (Get $get): bool => self::isAutomaticVaFromNested($get)),
+
                                 TextInput::make('bank_name')
                                     ->label('Nama Bank')
                                     ->placeholder('Contoh: BCA')
-                                    ->afterStateHydrated(function ($set, $record) {
-                                        if ($record && is_array($record->account_details ?? null)) {
-                                            $set('bank_name', $record->account_details['bank_name'] ?? null);
-                                        }
-                                    })
-                                    ->columnSpanFull(),
+                                    ->columnSpanFull()
+                                    ->visible(fn (Get $get): bool => self::isManualTypeFromNested($get, 'bank_transfer')),
                                 TextInput::make('account_number')
                                     ->label('Nomor Rekening')
                                     ->placeholder('Contoh: 1234567890')
-                                    ->afterStateHydrated(function ($set, $record) {
-                                        if ($record && is_array($record->account_details ?? null)) {
-                                            $set('account_number', $record->account_details['account_number'] ?? null);
-                                        }
-                                    })
-                                    ->columnSpanFull(),
+                                    ->columnSpanFull()
+                                    ->visible(fn (Get $get): bool => self::isManualTypeFromNested($get, 'bank_transfer')),
                                 TextInput::make('account_holder')
                                     ->label('Nama Pemilik Rekening')
                                     ->placeholder('Contoh: Jonter Simanjuntak')
-                                    ->afterStateHydrated(function ($set, $record) {
-                                        if ($record && is_array($record->account_details ?? null)) {
-                                            $set('account_holder', $record->account_details['account_holder'] ?? null);
-                                        }
-                                    })
-                                    ->columnSpanFull(),
-                            ])
-                            ->columnSpanFull(),
+                                    ->columnSpanFull()
+                                    ->visible(fn (Get $get): bool => self::isManualTypeFromNested($get, 'bank_transfer')),
 
-                        // ACCOUNT DETAILS: QRIS
-                        Group::make()
-                            ->visible(fn($get) => $get('type') === 'qris')
-                            ->statePath('account_details')
-                            ->schema([
                                 TextInput::make('merchant_id')
                                     ->label('Merchant ID')
                                     ->placeholder('Contoh: 1234567890')
-                                    ->afterStateHydrated(function ($set, $record) {
-                                        if ($record && is_array($record->account_details ?? null)) {
-                                            $set('merchant_id', $record->account_details['merchant_id'] ?? null);
-                                        }
-                                    })
-                                    ->columnSpanFull(),
+                                    ->columnSpanFull()
+                                    ->visible(fn (Get $get): bool => self::isManualTypeFromNested($get, 'qris')),
                                 TextInput::make('merchant_name')
                                     ->label('Nama Merchant')
                                     ->placeholder('Contoh: Koperasi Desa Sukamaju')
-                                    ->afterStateHydrated(function ($set, $record) {
-                                        if ($record && is_array($record->account_details ?? null)) {
-                                            $set('merchant_name', $record->account_details['merchant_name'] ?? null);
-                                        }
-                                    })
-                                    ->columnSpanFull(),
+                                    ->columnSpanFull()
+                                    ->visible(fn (Get $get): bool => self::isManualTypeFromNested($get, 'qris')),
                                 FileUpload::make('qr_image')
                                     ->label('Gambar QRIS')
                                     ->image()
                                     ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
-                                    ->rules([new \App\Rules\SecureImageUpload()])
+                                    ->rules([new SecureImageUpload])
                                     ->validationMessages([
                                         'mimetypes' => 'File harus berupa gambar yang valid (JPG, PNG, GIF, atau WEBP).',
                                     ])
@@ -113,52 +118,34 @@ class PaymentMethodForm
                                     ->disk('s3-proxy')
                                     ->visibility('public')
                                     ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
-                                    ->columnSpanFull(),
-                            ])
-                            ->columnSpanFull(),
+                                    ->columnSpanFull()
+                                    ->visible(fn (Get $get): bool => self::isManualTypeFromNested($get, 'qris')),
 
-                        // ACCOUNT DETAILS: E-WALLET
-                        Group::make()
-                            ->visible(fn($get) => $get('type') === 'ewallet')
-                            ->statePath('account_details')
-                            ->schema([
                                 TextInput::make('phone_number')
                                     ->label('Nomor E-Wallet')
                                     ->placeholder('Contoh: 081234567890')
-                                    ->afterStateHydrated(function ($set, $record) {
-                                        if ($record && is_array($record->account_details ?? null)) {
-                                            $set('phone_number', $record->account_details['phone_number'] ?? null);
-                                        }
-                                    })
-                                    ->columnSpanFull(),
+                                    ->columnSpanFull()
+                                    ->visible(fn (Get $get): bool => self::isManualTypeFromNested($get, 'ewallet')),
                                 TextInput::make('account_name')
                                     ->label('Nama Akun E-Wallet')
                                     ->placeholder('Contoh: Bendahara Koperasi')
-                                    ->afterStateHydrated(function ($set, $record) {
-                                        if ($record && is_array($record->account_details ?? null)) {
-                                            $set('account_name', $record->account_details['account_name'] ?? null);
-                                        }
-                                    })
-                                    ->columnSpanFull(),
+                                    ->columnSpanFull()
+                                    ->visible(fn (Get $get): bool => self::isManualTypeFromNested($get, 'ewallet')),
+
+                                TextInput::make('info')
+                                    ->label('Detail Tambahan')
+                                    ->placeholder('Informasi metode pembayaran lainnya')
+                                    ->columnSpanFull()
+                                    ->visible(fn (Get $get): bool => self::isManualTypeFromNested($get, 'other')),
                             ])
+                            ->visible(fn (Get $get): bool => filled($get('type')) && $get('type') !== 'cash')
                             ->columnSpanFull(),
-
-                        // OTHER TYPE: free-form key/value
-                        KeyValue::make('account_details')
-                            ->label('Detail Akun Metode Pembayaran (Lainnya)')
-                            ->addActionLabel('Tambah Detail Akun')
-                            ->keyPlaceholder('Kunci (mis. info)')
-                            ->valuePlaceholder('Nilai')
-                            ->reorderable()
-                            ->visible(fn($get) => $get('type') === 'other')
-                            ->columnSpanFull(),
-
 
                         FileUpload::make('icon')
                             ->label('Logo Metode Pembayaran')
                             ->image()
                             ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
-                            ->rules([new \App\Rules\SecureImageUpload()])
+                            ->rules([new SecureImageUpload])
                             ->validationMessages([
                                 'mimetypes' => 'File harus berupa gambar yang valid (JPG, PNG, GIF, atau WEBP).',
                             ])
@@ -171,7 +158,12 @@ class PaymentMethodForm
                         Toggle::make('requires_proof')
                             ->label('Perlu Bukti Pembayaran')
                             ->required()
-                            ->default(false),
+                            ->default(false)
+                            ->disabled(fn (Get $get): bool => self::isAutomaticMode($get('payment_mode')))
+                            ->dehydrated()
+                            ->helperText(fn (Get $get): ?string => self::isAutomaticMode($get('payment_mode'))
+                                ? 'Metode otomatis tidak memerlukan bukti transfer.'
+                                : null),
 
                         Select::make('allowed_transaction_types')
                             ->label('Jenis Transaksi yang Diizinkan')
@@ -187,8 +179,29 @@ class PaymentMethodForm
                                 'tabungan_umrah' => 'Tabungan Umrah',
                                 'tabungan_kurban' => 'Tabungan Kurban',
                             ])
-                            ->helperText('Pilih satu atau lebih jenis transaksi yang dapat menggunakan metode pembayaran ini. Kosongkan jika dapat digunakan untuk semua jenis transaksi.'),
-                    ])
+                            ->helperText('Pilih satu atau lebih jenis transaksi. Kosongkan jika dapat digunakan untuk semua jenis transaksi.'),
+                    ]),
             ])->columns(1);
+    }
+
+    private static function isAutomaticMode(mixed $mode): bool
+    {
+        if ($mode instanceof PaymentMode) {
+            return $mode === PaymentMode::Automatic;
+        }
+
+        return $mode === PaymentMode::Automatic->value;
+    }
+
+    private static function isAutomaticVaFromNested(Get $get): bool
+    {
+        return self::isAutomaticMode($get('../payment_mode'))
+            && $get('../type') === 'virtual_account';
+    }
+
+    private static function isManualTypeFromNested(Get $get, string $type): bool
+    {
+        return ! self::isAutomaticMode($get('../payment_mode'))
+            && $get('../type') === $type;
     }
 }

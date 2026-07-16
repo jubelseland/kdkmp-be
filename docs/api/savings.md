@@ -308,6 +308,7 @@ Content-Type: multipart/form-data
 -   **Saldo rekening tabungan akan diupdate setelah admin mengkonfirmasi transaksi**
 -   **Transaksi akan memiliki status `pending` sampai admin mengkonfirmasi**
 -   **Jika admin menolak transaksi, saldo tidak akan berubah**
+-   **Jika `payment_method` bertipe automatic (VA gateway):** response menyertakan `data.payment` berisi `virtual_account_no` yang **wajib ditampilkan FE**. Bukti transfer opsional. Lihat [payment-gateway.md](./payment-gateway.md).
 
 ### Response (Berhasil - 201)
 
@@ -336,10 +337,24 @@ Content-Type: multipart/form-data
             "expected_balance": "2.000.000,00",
             "expected_balance": 2000000.0,
             "note": "Balance akan diupdate setelah admin mengkonfirmasi transaksi"
+        },
+        "payment": {
+            "mode": "automatic",
+            "provider": "btn",
+            "channel": "virtual_account",
+            "session_id": 12,
+            "virtual_account_no": "96663000000000001",
+            "amount": 500000,
+            "expired_at": "2026-07-16T12:30:00+07:00",
+            "status": "pending",
+            "va_strategy": "primary",
+            "is_primary_va": true
         }
     }
 }
 ```
+
+> Objek `payment` hanya muncul jika metode pembayaran `payment_mode = automatic`. Untuk metode manual, field ini tidak dikirim.
 
 ### Response (Error - 422)
 
@@ -793,6 +808,7 @@ Content-Type: multipart/form-data
 -   Untuk **bulk payment**: `obligation_ids: [6, 7, 8]`
 -   **Status obligation akan tetap "pending" sampai admin mengkonfirmasi transaksi**
 -   **Saldo rekening tabungan akan diupdate setelah admin mengkonfirmasi transaksi**
+-   **Jika metode automatic (VA):** response menyertakan `data.payment` — FE wajib menampilkan `virtual_account_no`. Lihat [payment-gateway.md](./payment-gateway.md).
 
 ### Response (Berhasil - 201)
 

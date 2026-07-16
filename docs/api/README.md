@@ -37,8 +37,17 @@ Endpoint untuk metode pembayaran:
 
 -   Daftar metode pembayaran
 -   Detail metode pembayaran
--   Support berbagai jenis pembayaran
+-   Support berbagai jenis pembayaran (`manual` / `automatic`)
 -   Informasi akun pembayaran
+
+### 🏧 [Payment Gateway / VA BTN](./payment-gateway.md)
+
+Panduan integrasi FE untuk pembayaran otomatis Virtual Account:
+
+-   Objek `payment` / `payment_instruction` (nomor VA, amount, expired)
+-   Multi-VA (primary vs dynamic)
+-   Polling status sesi gateway
+-   Checklist tampilan nomor VA ke user
 
 ### 🏦 [Member Bank Accounts API](./member-bank-accounts.md)
 
@@ -233,6 +242,14 @@ Authorization: Bearer {access_token}
 | GET    | `/savings/obligations/{id}`  | Detail tagihan wajib     | ✅            |
 | POST   | `/savings/obligations/pay`   | Bayar tagihan wajib      | ✅            |
 
+### Payment Gateway Endpoints
+
+| Method | Endpoint                                | Description                         | Auth Required |
+| ------ | --------------------------------------- | ----------------------------------- | ------------- |
+| GET    | `/payments/gateway/sessions/{session}`  | Polling status pembayaran VA        | ✅            |
+
+> Callback bank (`POST /snap/v1/transfer-va/payment`) tidak dipanggil oleh FE. Detail: [payment-gateway.md](./payment-gateway.md).
+
 ---
 
 ## 🛠️ Development Workflow
@@ -269,5 +286,5 @@ Untuk pertanyaan atau bantuan:
 
 ---
 
-**Last Updated:** October 2024  
-**Version:** 1.0.0
+**Last Updated:** 16 Juli 2026  
+**Version:** Unreleased (Payment Gateway VA)

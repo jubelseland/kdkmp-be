@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Loan;
 use App\Models\LoanPayment;
 use App\Models\LoanSchedule;
+use App\Support\PaymentGatewayApiHelper;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -258,7 +259,16 @@ class LoanPaymentController extends Controller
                 'processed_at' => null,
             ]);
 
-            return $this->createdResponse([
+            $paymentMethod = PaymentGatewayApiHelper::resolvePaymentMethod($request, (int) $user->cooperative_id);
+            $gatewaySession = PaymentGatewayApiHelper::initiateIfAutomatic(
+                $paymentMethod,
+                $payment,
+                $member,
+                (float) $request->amount,
+                'Pembayaran cicilan '.$payment->reference_number,
+            );
+
+            $responseData = [
                 'payment' => [
                     'id' => $payment->id,
                     'reference_number' => $payment->reference_number,
@@ -275,7 +285,20 @@ class LoanPaymentController extends Controller
                     'remaining_amount' => (float) $schedule->remaining_amount,
                     'status' => $schedule->status,
                 ],
-            ], 'Pembayaran angsuran berhasil dibuat. Menunggu konfirmasi admin.');
+            ];
+
+            $paymentPayload = PaymentGatewayApiHelper::paymentPayload($gatewaySession);
+            if ($paymentPayload) {
+                $responseData['payment_instruction'] = $paymentPayload;
+            }
+
+            $message = $gatewaySession
+                ? 'Pembayaran angsuran berhasil dibuat. Silakan transfer ke nomor Virtual Account berikut.'
+                : 'Pembayaran angsuran berhasil dibuat. Menunggu konfirmasi admin.';
+
+            return $this->createdResponse($responseData, $message);
+        } catch (\RuntimeException $e) {
+            return $this->errorResponse($e->getMessage(), 422);
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal membuat pembayaran angsuran', $e);
         }

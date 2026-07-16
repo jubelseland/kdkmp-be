@@ -46,6 +46,11 @@ Schedule::command('journal:generate-opening-balance')
     ->description('Generate saldo awal tahun baru otomatis dari saldo akhir tahun sebelumnya (1 Januari)')
     ->withoutOverlapping();
 
+Schedule::command('payments:expire-gateway-sessions --limit=100')
+    ->everyFiveMinutes()
+    ->description('Expire payment gateway sessions yang sudah lewat expired_at')
+    ->withoutOverlapping();
+
 Schedule::command('simkopdes:process-outbox --limit=100')
     ->everyFiveMinutes()
     ->description('Dispatch pending SIMKOPDES outbox items')

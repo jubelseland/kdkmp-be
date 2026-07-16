@@ -7,9 +7,11 @@ use App\Models\PosTransaction;
 use App\Models\ProgramAccount;
 use App\Models\ProgramPackage;
 use App\Models\SavingAccount;
+use App\Models\SavingTransaction;
 use App\Models\SavingType;
 use App\Support\MemberNumberGenerator;
 use Carbon\CarbonInterface;
+use RuntimeException;
 
 class NumberGenerator
 {
@@ -126,6 +128,49 @@ class NumberGenerator
         }
 
         return NumberGeneratorMultiTenant::generateResignationNumber($cooperativeId);
+    }
+
+    /**
+     * Generate reference number for API saving transaction.
+     * Format: TRX{ddmmyyyy}{4 letters} — contoh: TRX17072026MGEO
+     */
+    public static function generateSavingTransactionReferenceNumber(int $cooperativeId): string
+    {
+        $prefix = 'TRX'.now()->format('dmY');
+
+        for ($i = 0; $i < 20; $i++) {
+            $random = strtoupper(substr(str_shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 4));
+            $number = $prefix.$random;
+
+            $exists = SavingTransaction::query()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('reference_number', $number)
+                ->exists();
+
+            if (! $exists) {
+                return $number;
+            }
+        }
+
+        throw new RuntimeException('Gagal membuat nomor referensi transaksi simpanan.');
+    }
+
+    /**
+     * Map saving type name to transaction_type value.
+     */
+    public static function resolveSavingTransactionType(string $savingTypeName): string
+    {
+        $name = strtoupper(trim($savingTypeName));
+
+        if (str_contains($name, 'POKOK')) {
+            return 'pokok';
+        }
+
+        if (str_contains($name, 'WAJIB')) {
+            return 'wajib';
+        }
+
+        return 'sukarela';
     }
 
     /**

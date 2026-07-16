@@ -11,9 +11,11 @@ use App\Models\SavingAccount;
 use App\Models\SavingTransaction;
 use App\Repositories\Contracts\SavingRepositoryInterface;
 use App\Support\MediaUrl;
+use App\Support\PaymentGatewayApiHelper;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use RuntimeException;
 
 class SavingController extends Controller
 {
@@ -212,21 +214,42 @@ class SavingController extends Controller
                 'transaction_date' => now()->toDateString(),
             ]);
 
-            // Don't update saving account balance until admin confirms transaction
-            // Balance will be updated when transaction is confirmed
+            $paymentMethod = PaymentGatewayApiHelper::resolvePaymentMethod($request, (int) $user->cooperative_id);
+            $gatewaySession = PaymentGatewayApiHelper::initiateIfAutomatic(
+                $paymentMethod,
+                $transaction,
+                $member,
+                (float) $request->amount,
+                $transaction->description,
+            );
 
             $transaction->load(['savingAccount', 'paymentMethod']);
 
-            return $this->createdResponse([
+            $responseData = [
                 'transaction' => new SavingTransactionResource($transaction),
                 'saving_account' => [
                     'id' => $savingAccount->id,
                     'account_number' => $savingAccount->account_number,
-                    'current_balance' => (float) $savingAccount->balance, // Current balance (not updated yet)
-                    'expected_balance' => (float) $savingAccount->balance + $request->amount, // Expected balance after confirmation
-                    'note' => 'Balance akan diupdate setelah admin mengkonfirmasi transaksi',
+                    'current_balance' => (float) $savingAccount->balance,
+                    'expected_balance' => (float) $savingAccount->balance + $request->amount,
+                    'note' => $gatewaySession
+                        ? 'Balance akan diupdate setelah pembayaran VA dikonfirmasi'
+                        : 'Balance akan diupdate setelah admin mengkonfirmasi transaksi',
                 ],
-            ], 'Setoran berhasil dilakukan. Menunggu konfirmasi admin.');
+            ];
+
+            $paymentPayload = PaymentGatewayApiHelper::paymentPayload($gatewaySession);
+            if ($paymentPayload) {
+                $responseData['payment'] = $paymentPayload;
+            }
+
+            $message = $gatewaySession
+                ? 'Setoran berhasil dibuat. Silakan transfer ke nomor Virtual Account berikut.'
+                : 'Setoran berhasil dilakukan. Menunggu konfirmasi admin.';
+
+            return $this->createdResponse($responseData, $message);
+        } catch (RuntimeException $e) {
+            return $this->errorResponse($e->getMessage(), 422);
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal melakukan setoran', $e);
         }
@@ -611,6 +634,8 @@ class SavingController extends Controller
 
             // Handle payment (works for both single and bulk)
             return $this->handlePayment($request, $member, $user);
+        } catch (RuntimeException $e) {
+            return $this->errorResponse($e->getMessage(), 422);
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal melakukan pembayaran tagihan wajib', $e);
         }
@@ -764,7 +789,39 @@ class SavingController extends Controller
 
         $totalPaidAmount = collect($transactions)->sum('amount');
 
-        return $this->createdResponse([
+        $paymentMethod = PaymentGatewayApiHelper::resolvePaymentMethod($request, (int) $user->cooperative_id);
+        $gatewaySession = null;
+
+        if ($paymentMethod->isAutomatic()) {
+            if (count($transactions) === 0) {
+                return $this->errorResponse('Tidak ada transaksi yang dapat dibayar.', 422);
+            }
+
+            $primaryTransaction = $transactions[0];
+            $siblingIds = collect($transactions)
+                ->pluck('id')
+                ->reject(fn ($id) => $id === $primaryTransaction->id)
+                ->values()
+                ->all();
+
+            $gatewaySession = PaymentGatewayApiHelper::initiateIfAutomatic(
+                $paymentMethod,
+                $primaryTransaction,
+                $member,
+                (float) $totalPaidAmount,
+                $request->description ?? 'Pembayaran tagihan wajib',
+            );
+
+            if ($gatewaySession && $siblingIds !== []) {
+                $gatewaySession->update([
+                    'request_payload' => array_merge($gatewaySession->request_payload ?? [], [
+                        'sibling_payable_ids' => $siblingIds,
+                    ]),
+                ]);
+            }
+        }
+
+        $responseData = [
             'transactions' => $formattedTransactions,
             'obligations' => $formattedObligations,
             'saving_accounts' => $formattedSavingAccounts,
@@ -773,7 +830,18 @@ class SavingController extends Controller
                 'total_amount' => (float) $totalPaidAmount,
                 'total_transactions' => count($transactions),
             ],
-        ], 'Pembayaran multiple tagihan wajib berhasil dilakukan. Menunggu konfirmasi admin.');
+        ];
+
+        $paymentPayload = PaymentGatewayApiHelper::paymentPayload($gatewaySession);
+        if ($paymentPayload) {
+            $responseData['payment'] = $paymentPayload;
+        }
+
+        $message = $gatewaySession
+            ? 'Pembayaran tagihan berhasil dibuat. Silakan transfer ke nomor Virtual Account berikut.'
+            : 'Pembayaran multiple tagihan wajib berhasil dilakukan. Menunggu konfirmasi admin.';
+
+        return $this->createdResponse($responseData, $message);
     }
 
     /**

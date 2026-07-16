@@ -16,11 +16,13 @@ use App\Repositories\Contracts\OrderRepositoryInterface;
 use App\Services\DeliveryFeeCalculator;
 use App\Services\ProductFifoStockService;
 use App\Support\MediaUrl;
+use App\Support\PaymentGatewayApiHelper;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 
 class OrderController extends Controller
 {
@@ -335,7 +337,26 @@ class OrderController extends Controller
                 'created_at' => $order->created_at?->toISOString(),
             ];
 
-            return $this->createdResponse($responseData, 'Pesanan berhasil dibuat');
+            $gatewaySession = PaymentGatewayApiHelper::initiateIfAutomatic(
+                $order->paymentMethod,
+                $order,
+                $member,
+                (float) $order->total_amount,
+                'Pembayaran order '.$order->order_number,
+            );
+
+            $paymentPayload = PaymentGatewayApiHelper::paymentPayload($gatewaySession);
+            if ($paymentPayload) {
+                $responseData['payment'] = $paymentPayload;
+            }
+
+            $message = $gatewaySession
+                ? 'Pesanan berhasil dibuat. Silakan transfer ke nomor Virtual Account berikut.'
+                : 'Pesanan berhasil dibuat';
+
+            return $this->createdResponse($responseData, $message);
+        } catch (RuntimeException $e) {
+            return $this->errorResponse($e->getMessage(), 422);
         } catch (\Throwable $e) {
             DB::rollBack();
 

@@ -32,6 +32,8 @@ build-dev:
   script:
     - echo "Build image start"
     - cp "$APP_ENV_DEV" .env
+    - cp "$BTN_PUBLIC_KEY" storage/keys/btn_public_key.pem
+    - cp "$BTN_PRIVATE_KEY" storage/keys/btn_private_key.pem
     - echo "$DOCKER_REGISTRY_PASSWORD" | docker login "$DOCKER_REGISTRY_ADDR" --username "$DOCKER_REGISTRY_USERNAME" --password-stdin
     - DOCKER_BUILDKIT=1 docker build . --tag $CACHE_IMAGE:dev-${CI_COMMIT_SHORT_SHA}  --cache-from $CACHE_IMAGE:dev-${CI_COMMIT_SHORT_SHA} --build-arg BUILDKIT_INLINE_CACHE=1
     - docker push "$CACHE_IMAGE":dev-${CI_COMMIT_SHORT_SHA}
@@ -45,6 +47,8 @@ build-prod:
   script:
     - echo "Build image start"
     - cp "$APP_ENV_PROD" .env
+    - cp "$BTN_PUBLIC_KEY" storage/keys/btn_public_key.pem
+    - cp "$BTN_PRIVATE_KEY" storage/keys/btn_private_key.pem
     - DOCKER_BUILDKIT=1 docker build . --tag $CACHE_IMAGE:prod-${CI_COMMIT_SHORT_SHA}  --cache-from $CACHE_IMAGE:prod-${CI_COMMIT_SHORT_SHA} --build-arg BUILDKIT_INLINE_CACHE=1
     - docker push "$CACHE_IMAGE":prod-${CI_COMMIT_SHORT_SHA}
   only:

@@ -2,124 +2,35 @@
 
 namespace App\Http\Controllers\Api\ProgramTabungan;
 
-use App\Helpers\NumberGenerator;
+use App\Exceptions\ProgramOperationException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ProgramTabungan\StoreProgramAccountRequest;
 use App\Http\Resources\ProgramTabungan\ProgramAccountDetailResource;
 use App\Http\Resources\ProgramTabungan\ProgramAccountResource;
 use App\Models\ProgramAccount;
-use App\Models\ProgramObligation;
-use App\Models\ProgramPackage;
-use App\Models\ProgramPackageVariant;
+use App\Services\ProgramAccountCreationService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 
 class ProgramAccountController extends Controller
 {
     use ApiResponse;
+
+    public function __construct(
+        private readonly ProgramAccountCreationService $creationService,
+    ) {}
 
     /**
      * Create new program account (open tabungan).
      */
     public function store(StoreProgramAccountRequest $request): JsonResponse
     {
-        $member = $request->attributes->get('member');
-        $user = $request->user();
-
-        if (! $member || ! $user) {
-            return $this->errorResponse('Data anggota tidak ditemukan', 400);
-        }
-
-        $data = $request->validated();
-
-        $package = ProgramPackage::with('programType')
-            ->where('cooperative_id', $user->cooperative_id)
-            ->where('is_active', true)
-            ->find($data['program_package_id']);
-
-        if (! $package) {
-            return $this->notFoundResponse('Paket tabungan tidak ditemukan atau tidak aktif');
-        }
-
-        if (! $package->programType) {
-            return $this->errorResponse('Paket tabungan tidak memiliki jenis program yang valid', 400);
-        }
-
-        $variant = null;
-        if (! empty($data['program_package_variant_id'])) {
-            $variant = ProgramPackageVariant::where('program_package_id', $package->id)
-                ->find($data['program_package_variant_id']);
-
-            if (! $variant) {
-                return $this->notFoundResponse('Varian paket tidak valid');
-            }
-        }
-
-        $targetAmount = $variant ? (float) $variant->price : (float) $package->price;
-        $tenorMonths = (int) $data['tenor_months'];
-        $startDate = Carbon::parse($data['start_date'])->startOfDay();
-        $endDate = $startDate->copy()->addMonths($tenorMonths);
-
-        $monthlyDeposit = ceil($targetAmount / $tenorMonths);
-        $remainingAmount = $targetAmount - ($monthlyDeposit * $tenorMonths);
-
         try {
-            $account = DB::transaction(function () use (
-                $user,
-                $member,
-                $package,
-                $variant,
-                $targetAmount,
-                $tenorMonths,
-                $startDate,
-                $endDate,
-                $monthlyDeposit,
-                $remainingAmount
-            ) {
-                $account = ProgramAccount::create([
-                    'cooperative_id' => $user->cooperative_id,
-                    'member_id' => $member->id,
-                    'program_package_id' => $package->id,
-                    'program_package_variant_id' => $variant?->id,
-                    'account_number' => NumberGenerator::generateProgramAccountNumber($package->id),
-                    'target_amount' => $targetAmount,
-                    'tenor_months' => $tenorMonths,
-                    'monthly_deposit' => $monthlyDeposit,
-                    'start_date' => $startDate->format('Y-m-d'),
-                    'end_date' => $endDate->format('Y-m-d'),
-                    'status' => 'saving',
-                    'balance' => 0,
-                ]);
+            $member = $request->attributes->get('member');
+            $user = $request->user();
 
-                for ($i = 0; $i < $tenorMonths; $i++) {
-                    $periodDate = $startDate->copy()->addMonths($i);
-                    $dueDate = $periodDate->copy()->startOfMonth()->addMonth();
-                    $obligatedAmount = $monthlyDeposit;
-
-                    if ($i === $tenorMonths - 1) {
-                        $obligatedAmount += $remainingAmount;
-                    }
-
-                    ProgramObligation::create([
-                        'cooperative_id' => $account->cooperative_id,
-                        'program_account_id' => $account->id,
-                        'installment_number' => $i + 1,
-                        'period_year' => $periodDate->year,
-                        'period_month' => $periodDate->month,
-                        'obligated_amount' => $obligatedAmount,
-                        'paid_amount' => 0,
-                        'remaining_amount' => $obligatedAmount,
-                        'due_date' => $dueDate,
-                        'status' => 'pending',
-                    ]);
-                }
-
-                return $account;
-            });
+            $account = $this->creationService->create($member, $user, $request->validated());
 
             $account->load([
                 'programPackage.programType',
@@ -129,13 +40,13 @@ class ProgramAccountController extends Controller
                 'programTransactions',
             ]);
 
-            return $this->createdResponse(new ProgramAccountDetailResource($account), 'Pendaftaran program tabungan berhasil');
-        } catch (\Exception $e) {
-            Log::error('Error creating program account', [
-                'trace' => $e->getTraceAsString(),
-                'request_data' => $request->all(),
-            ]);
-
+            return $this->createdResponse(
+                new ProgramAccountDetailResource($account),
+                'Pendaftaran program tabungan berhasil',
+            );
+        } catch (ProgramOperationException $e) {
+            return $this->errorResponse($e->getMessage(), $e->statusCode, null, $e->errorCode);
+        } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal membuat rekening program tabungan', $e);
         }
     }
@@ -150,11 +61,11 @@ class ProgramAccountController extends Controller
             $user = $request->user();
 
             if (! $member || ! $user) {
-                return $this->errorResponse('Data anggota tidak ditemukan', 400);
+                return $this->errorResponse('Data anggota tidak ditemukan', 400, null, 'program.member_not_found');
             }
 
             if (! $user->cooperative_id) {
-                return $this->errorResponse('User tidak memiliki cooperative_id', 400);
+                return $this->errorResponse('User tidak memiliki cooperative_id', 400, null, 'program.cooperative_not_found');
             }
 
             $perPage = $request->get('per_page', 15);
@@ -181,15 +92,12 @@ class ProgramAccountController extends Controller
 
             $accounts = $query->paginate($perPage);
 
-            return $this->successResponse(
+            return $this->paginatedSuccessResponse(
                 [
                     'accounts' => ProgramAccountResource::collection($accounts),
                 ],
+                $accounts,
                 'Daftar rekening program tabungan berhasil diambil',
-                200,
-                [
-                    'pagination' => $this->paginationFrom($accounts),
-                ]
             );
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal mengambil daftar rekening program tabungan', $e);
@@ -206,7 +114,7 @@ class ProgramAccountController extends Controller
             $user = $request->user();
 
             if (! $member || ! $user) {
-                return $this->errorResponse('Data anggota tidak ditemukan', 400);
+                return $this->errorResponse('Data anggota tidak ditemukan', 400, null, 'program.member_not_found');
             }
 
             $account = ProgramAccount::with([
@@ -227,7 +135,7 @@ class ProgramAccountController extends Controller
                 ->find($id);
 
             if (! $account) {
-                return $this->notFoundResponse('Rekening program tabungan tidak ditemukan');
+                return $this->notFoundResponse('Rekening program tabungan tidak ditemukan', 'program.account_not_found');
             }
 
             return $this->resourceResponse(new ProgramAccountDetailResource($account), 'Detail rekening program tabungan berhasil diambil');
@@ -246,7 +154,7 @@ class ProgramAccountController extends Controller
             $user = $request->user();
 
             if (! $member || ! $user) {
-                return $this->errorResponse('Data anggota tidak ditemukan', 400);
+                return $this->errorResponse('Data anggota tidak ditemukan', 400, null, 'program.member_not_found');
             }
 
             $account = ProgramAccount::with([
@@ -266,7 +174,7 @@ class ProgramAccountController extends Controller
                 ->find($id);
 
             if (! $account) {
-                return $this->notFoundResponse('Rekening program tabungan tidak ditemukan');
+                return $this->notFoundResponse('Rekening program tabungan tidak ditemukan', 'program.account_not_found');
             }
 
             $obligations = $account->programObligations;
@@ -344,7 +252,7 @@ class ProgramAccountController extends Controller
             $user = $request->user();
 
             if (! $member || ! $user) {
-                return $this->errorResponse('Data anggota tidak ditemukan', 400);
+                return $this->errorResponse('Data anggota tidak ditemukan', 400, null, 'program.member_not_found');
             }
 
             $account = ProgramAccount::with('programPackage:id,name,program_type_id', 'programPackage.programType:id,code,name')
@@ -353,7 +261,7 @@ class ProgramAccountController extends Controller
                 ->find($id);
 
             if (! $account) {
-                return $this->notFoundResponse('Rekening program tabungan tidak ditemukan');
+                return $this->notFoundResponse('Rekening program tabungan tidak ditemukan', 'program.account_not_found');
             }
 
             $nextObligation = $account->programObligations()

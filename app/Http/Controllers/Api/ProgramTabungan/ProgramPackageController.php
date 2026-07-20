@@ -6,8 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\ProgramTabungan\CalculateTenorRequest;
 use App\Http\Resources\ProgramTabungan\ProgramPackageResource;
 use App\Models\ProgramPackage;
+use App\Support\ProgramTenorCalculator;
 use App\Traits\ApiResponse;
-use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -26,7 +26,7 @@ class ProgramPackageController extends Controller
             $cooperativeId = $user?->cooperative_id;
 
             if (! $cooperativeId) {
-                return $this->errorResponse('Cooperative tidak ditemukan', 400);
+                return $this->errorResponse('Cooperative tidak ditemukan', 400, null, 'program.cooperative_not_found');
             }
 
             $perPage = $request->get('per_page', 15);
@@ -53,15 +53,12 @@ class ProgramPackageController extends Controller
 
             $packages = $query->paginate($perPage);
 
-            return $this->successResponse(
+            return $this->paginatedSuccessResponse(
                 [
                     'packages' => ProgramPackageResource::collection($packages),
                 ],
+                $packages,
                 'Daftar paket program tabungan berhasil diambil',
-                200,
-                [
-                    'pagination' => $this->paginationFrom($packages),
-                ]
             );
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal mengambil daftar paket program tabungan', $e);
@@ -79,7 +76,7 @@ class ProgramPackageController extends Controller
             $cooperativeId = $user?->cooperative_id;
 
             if (! $cooperativeId) {
-                return $this->errorResponse('Cooperative tidak ditemukan', 400);
+                return $this->errorResponse('Cooperative tidak ditemukan', 400, null, 'program.cooperative_not_found');
             }
 
             $package = ProgramPackage::where('cooperative_id', $cooperativeId)
@@ -88,7 +85,7 @@ class ProgramPackageController extends Controller
                 ->find($id);
 
             if (! $package) {
-                return $this->notFoundResponse('Paket program tabungan tidak ditemukan');
+                return $this->notFoundResponse('Paket program tabungan tidak ditemukan', 'program.package_not_found');
             }
 
             return $this->resourceResponse(new ProgramPackageResource($package), 'Detail paket program tabungan berhasil diambil');
@@ -108,7 +105,7 @@ class ProgramPackageController extends Controller
             $cooperativeId = $user?->cooperative_id;
 
             if (! $cooperativeId) {
-                return $this->errorResponse('Cooperative tidak ditemukan', 400);
+                return $this->errorResponse('Cooperative tidak ditemukan', 400, null, 'program.cooperative_not_found');
             }
 
             $package = ProgramPackage::where('cooperative_id', $cooperativeId)
@@ -117,47 +114,26 @@ class ProgramPackageController extends Controller
                 ->find($id);
 
             if (! $package) {
-                return $this->notFoundResponse('Paket program tabungan tidak ditemukan');
+                return $this->notFoundResponse('Paket program tabungan tidak ditemukan', 'program.package_not_found');
             }
 
             // Get target amount
-            $targetAmount = $package->price;
+            $targetAmount = (float) $package->price;
             if ($request->program_package_variant_id) {
                 $variant = $package->variants->find($request->program_package_variant_id);
                 if (! $variant) {
-                    return $this->notFoundResponse('Varian paket tidak ditemukan');
+                    return $this->notFoundResponse('Varian paket tidak ditemukan', 'program.variant_not_found');
                 }
-                $targetAmount = $variant->price;
+                $targetAmount = (float) $variant->price;
             }
 
-            // Validate tenor
-            $tenorMonths = $request->tenor_months;
-            if ($tenorMonths < 6 || $tenorMonths > 60) {
-                return $this->errorResponse('Tenor harus antara 6 sampai 60 bulan', 400);
-            }
+            $preview = ProgramTenorCalculator::preview(
+                $targetAmount,
+                (int) $request->tenor_months,
+                $request->start_date,
+            );
 
-            // Calculate monthly deposit
-            $monthlyDeposit = ceil($targetAmount / $tenorMonths);
-
-            // Calculate dates
-            $startDate = Carbon::parse($request->start_date);
-            $endDate = $startDate->copy()->addMonths($tenorMonths - 1)->endOfMonth();
-
-            // Adjust last installment to ensure total matches target
-            $totalWithoutLast = $monthlyDeposit * ($tenorMonths - 1);
-            $lastInstallment = $targetAmount - $totalWithoutLast;
-
-            return $this->successResponse([
-                'target_amount' => (float) $targetAmount,
-                'tenor_months' => $tenorMonths,
-                'monthly_deposit' => (float) $monthlyDeposit,
-                'last_installment' => (float) $lastInstallment,
-                'start_date' => $startDate->format('Y-m-d'),
-                'end_date' => $endDate->format('Y-m-d'),
-                'total_obligations' => $tenorMonths,
-                'first_due_date' => $startDate->format('Y-m-d'),
-                'last_due_date' => $endDate->format('Y-m-d'),
-            ], 'Kalkulasi tenor berhasil');
+            return $this->successResponse($preview, 'Kalkulasi tenor berhasil');
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal menghitung tenor', $e);
         }

@@ -25,7 +25,7 @@ class ProgramTypeController extends Controller
 
             // If no user, return empty or handle public access
             if (! $cooperativeId) {
-                return $this->errorResponse('Cooperative tidak ditemukan', 400);
+                return $this->errorResponse('Cooperative tidak ditemukan', 400, null, 'program.cooperative_not_found');
             }
 
             $perPage = $request->get('per_page', 15);
@@ -35,15 +35,12 @@ class ProgramTypeController extends Controller
 
             $programTypes = $query->paginate($perPage);
 
-            return $this->successResponse(
+            return $this->paginatedSuccessResponse(
                 [
                     'program_types' => ProgramTypeResource::collection($programTypes),
                 ],
+                $programTypes,
                 'Daftar jenis program tabungan berhasil diambil',
-                200,
-                [
-                    'pagination' => $this->paginationFrom($programTypes),
-                ]
             );
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal mengambil daftar jenis program tabungan', $e);
@@ -61,7 +58,7 @@ class ProgramTypeController extends Controller
                 ->find($id);
 
             if (! $programType) {
-                return $this->notFoundResponse('Jenis program tabungan tidak ditemukan');
+                return $this->notFoundResponse('Jenis program tabungan tidak ditemukan', 'program.type_not_found');
             }
 
             return $this->resourceResponse(new ProgramTypeResource($programType), 'Detail jenis program tabungan berhasil diambil');

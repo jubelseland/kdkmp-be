@@ -44,7 +44,10 @@ class SavingObligationPaymentService
                 ->get();
 
             if ($obligations->count() !== count($obligationIds)) {
-                throw SavingOperationException::notFound('Beberapa tagihan wajib tidak ditemukan atau tidak dapat diakses');
+                throw SavingOperationException::notFound(
+                    'Beberapa tagihan wajib tidak ditemukan atau tidak dapat diakses',
+                    'saving.obligation_not_found',
+                );
             }
 
             $paidObligations = $obligations->where('status', 'paid');
@@ -56,7 +59,10 @@ class SavingObligationPaymentService
                     )
                 )->implode(', ');
 
-                throw SavingOperationException::unprocessable("Tagihan wajib berikut sudah lunas: {$paidPeriods}");
+                throw SavingOperationException::unprocessable(
+                    "Tagihan wajib berikut sudah lunas: {$paidPeriods}",
+                    'saving.obligation_already_paid',
+                );
             }
 
             foreach ($obligations as $obligation) {
@@ -114,7 +120,10 @@ class SavingObligationPaymentService
 
             if ($paymentMethod->isAutomatic()) {
                 if ($result['transactions'] === []) {
-                    throw SavingOperationException::unprocessable('Tidak ada transaksi yang dapat dibayar.');
+                    throw SavingOperationException::unprocessable(
+                        'Tidak ada transaksi yang dapat dibayar.',
+                        'saving.no_payable_transactions',
+                    );
                 }
 
                 $primaryTransaction = $result['transactions'][0];
@@ -173,7 +182,8 @@ class SavingObligationPaymentService
             $period = SavingPeriodFormatter::format((int) $obligation->period_year, (int) $obligation->period_month);
 
             throw SavingOperationException::unprocessable(
-                "Tagihan wajib {$period} sudah memiliki transaksi pembayaran yang mencukupi. Silakan tunggu konfirmasi admin atau hubungi admin jika ada kesalahan."
+                "Tagihan wajib {$period} sudah memiliki transaksi pembayaran yang mencukupi. Silakan tunggu konfirmasi admin atau hubungi admin jika ada kesalahan.",
+                'saving.obligation_already_covered',
             );
         }
     }
@@ -194,7 +204,10 @@ class SavingObligationPaymentService
                 ->first();
 
             if (! $savingAccount) {
-                throw SavingOperationException::notFound('Rekening tabungan tidak ditemukan untuk salah satu jenis tabungan');
+                throw SavingOperationException::notFound(
+                    'Rekening tabungan tidak ditemukan untuk salah satu jenis tabungan',
+                    'saving.account_not_found',
+                );
             }
 
             $savingAccountsByType[$savingTypeId] = $savingAccount;

@@ -71,15 +71,12 @@ class SavingWithdrawalController extends Controller
                 ];
             });
 
-            return $this->successResponse(
+            return $this->paginatedSuccessResponse(
                 [
                     'withdrawals' => $formattedWithdrawals,
                 ],
+                $withdrawals,
                 'Daftar permintaan penarikan berhasil diambil',
-                200,
-                [
-                    'pagination' => $this->paginationFrom($withdrawals),
-                ]
             );
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal mengambil daftar permintaan penarikan', $e);
@@ -104,7 +101,7 @@ class SavingWithdrawalController extends Controller
                 ->find($id);
 
             if (! $withdrawal) {
-                return $this->notFoundResponse('Permintaan penarikan tidak ditemukan');
+                return $this->notFoundResponse('Permintaan penarikan tidak ditemukan', 'saving.withdrawal_not_found');
             }
 
             $data = [
@@ -176,7 +173,10 @@ class SavingWithdrawalController extends Controller
                 ->find($request->saving_account_id);
 
             if (! $savingAccount) {
-                return $this->notFoundResponse('Rekening simpanan tidak ditemukan atau bukan milik Anda');
+                return $this->notFoundResponse(
+                    'Rekening simpanan tidak ditemukan atau bukan milik Anda',
+                    'saving.account_not_found',
+                );
             }
 
             // Verify member bank account belongs to member
@@ -185,18 +185,31 @@ class SavingWithdrawalController extends Controller
                 ->find($request->member_bank_account_id);
 
             if (! $memberBankAccount) {
-                return $this->notFoundResponse('Rekening bank tidak ditemukan atau tidak aktif');
+                return $this->notFoundResponse(
+                    'Rekening bank tidak ditemukan atau tidak aktif',
+                    'saving.bank_account_not_found',
+                );
             }
 
             // Check if withdrawal amount is valid
             if ($request->amount > $savingAccount->balance) {
-                return $this->errorResponse('Jumlah penarikan melebihi saldo yang tersedia', 422);
+                return $this->errorResponse(
+                    'Jumlah penarikan melebihi saldo yang tersedia',
+                    422,
+                    null,
+                    'saving.insufficient_balance',
+                );
             }
 
             // Check minimum withdrawal amount (if any)
             $minimumWithdrawal = $savingAccount->savingType->minimum_withdrawal ?? 0;
             if ($minimumWithdrawal > 0 && $request->amount < $minimumWithdrawal) {
-                return $this->errorResponse('Jumlah penarikan minimal Rp '.number_format($minimumWithdrawal, 0, ',', '.'), 422);
+                return $this->errorResponse(
+                    'Jumlah penarikan minimal Rp '.number_format($minimumWithdrawal, 0, ',', '.'),
+                    422,
+                    null,
+                    'saving.minimum_withdrawal_not_met',
+                );
             }
 
             DB::beginTransaction();
@@ -243,11 +256,16 @@ class SavingWithdrawalController extends Controller
                 ->find($id);
 
             if (! $withdrawal) {
-                return $this->notFoundResponse('Permintaan penarikan tidak ditemukan');
+                return $this->notFoundResponse('Permintaan penarikan tidak ditemukan', 'saving.withdrawal_not_found');
             }
 
             if ($withdrawal->status !== 'requested') {
-                return $this->errorResponse('Permintaan penarikan tidak dapat dibatalkan karena sudah diproses', 422);
+                return $this->errorResponse(
+                    'Permintaan penarikan tidak dapat dibatalkan karena sudah diproses',
+                    422,
+                    null,
+                    'saving.withdrawal_not_cancellable',
+                );
             }
 
             $withdrawal->update([

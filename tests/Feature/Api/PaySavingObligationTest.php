@@ -199,7 +199,8 @@ it('menolak tagihan yang sudah lunas', function () {
         ]);
 
     $response->assertStatus(422)
-        ->assertJsonPath('success', false);
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('code', 'saving.obligation_already_paid');
 
     expect(SavingTransaction::query()->count())->toBe(0);
 });
@@ -226,7 +227,8 @@ it('menolak tagihan yang sudah tercukupi transaksi pending', function () {
             'payment_method_id' => $this->paymentMethod->id,
         ]);
 
-    $response->assertStatus(422);
+    $response->assertStatus(422)
+        ->assertJsonPath('code', 'saving.obligation_already_covered');
     expect(SavingTransaction::query()->count())->toBe(1);
 });
 
@@ -258,16 +260,28 @@ it('tidak menyimpan transaksi parsial jika rekening jenis tabungan tidak ada', f
             'payment_method_id' => $this->paymentMethod->id,
         ]);
 
-    $response->assertNotFound();
+    $response->assertNotFound()
+        ->assertJsonPath('code', 'saving.account_not_found');
     expect(SavingTransaction::query()->count())->toBe(0);
 });
 
-it('mengembalikan 404 untuk tagihan yang tidak dapat diakses', function () {
+it('mengembalikan validation_failed untuk tagihan yang tidak dapat diakses', function () {
     $response = $this->actingAs($this->user)
         ->postJson('/api/savings/obligations/pay', [
             'obligation_ids' => [999999],
             'payment_method_id' => $this->paymentMethod->id,
         ]);
 
-    $response->assertStatus(422);
+    $response->assertStatus(422)
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonStructure(['errors' => ['obligation_ids.0']]);
+});
+
+it('mengembalikan validation_failed jika payload pembayaran kosong', function () {
+    $response = $this->actingAs($this->user)
+        ->postJson('/api/savings/obligations/pay', []);
+
+    $response->assertStatus(422)
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonStructure(['errors' => ['obligation_ids', 'payment_method_id']]);
 });

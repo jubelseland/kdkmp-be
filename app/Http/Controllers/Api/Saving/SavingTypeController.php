@@ -30,7 +30,7 @@ class SavingTypeController extends Controller
             $cooperativeId = $user->cooperative_id;
 
             if (! $cooperativeId) {
-                return $this->notFoundResponse('Data koperasi tidak ditemukan');
+                return $this->notFoundResponse('Data koperasi tidak ditemukan', 'saving.cooperative_not_found');
             }
 
             $perPage = $request->get('per_page', 15);
@@ -54,15 +54,12 @@ class SavingTypeController extends Controller
                 ->orderBy('name', 'asc')
                 ->paginate($perPage);
 
-            return $this->successResponse(
+            return $this->paginatedSuccessResponse(
                 [
                     'saving_types' => SavingTypeResource::collection($savingTypes),
                 ],
+                $savingTypes,
                 'Daftar jenis simpanan berhasil diambil',
-                200,
-                [
-                    'pagination' => $this->paginationFrom($savingTypes),
-                ]
             );
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal mengambil daftar jenis simpanan', $e);

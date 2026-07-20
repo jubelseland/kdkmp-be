@@ -42,14 +42,20 @@ class SavingDepositService
             ->first();
 
         if (! $savingAccount) {
-            throw SavingOperationException::notFound('Rekening tabungan tidak ditemukan atau tidak dapat diakses');
+            throw SavingOperationException::notFound(
+                'Rekening tabungan tidak ditemukan atau tidak dapat diakses',
+                'saving.account_not_found',
+            );
         }
 
         $minimumAmount = (float) $savingAccount->savingType->minimum_amount;
         $amount = (float) $request->input('amount');
 
         if ($minimumAmount > 0 && $amount < $minimumAmount) {
-            throw SavingOperationException::unprocessable('Jumlah setoran minimal Rp'.$minimumAmount);
+            throw SavingOperationException::unprocessable(
+                'Jumlah setoran minimal Rp'.$minimumAmount,
+                'saving.minimum_amount_not_met',
+            );
         }
 
         $transferProofPath = $this->storeTransferProof($request->file('transfer_proof'), $member->id);

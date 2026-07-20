@@ -73,7 +73,7 @@ class SavingController extends Controller
             $savingAccount = $this->savingRepository->findAccountByIdAndMember($accountId, $member->id, $user->cooperative_id);
 
             if (! $savingAccount) {
-                return $this->notFoundResponse('Rekening tabungan tidak ditemukan');
+                return $this->notFoundResponse('Rekening tabungan tidak ditemukan', 'saving.account_not_found');
             }
 
             return $this->successResponse(
@@ -157,7 +157,7 @@ class SavingController extends Controller
         } catch (SavingOperationException $e) {
             return $this->mapSavingOperationException($e);
         } catch (RuntimeException $e) {
-            return $this->errorResponse($e->getMessage(), 422);
+            return $this->errorResponse($e->getMessage(), 422, null, 'saving.operation_failed');
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal melakukan setoran', $e);
         }
@@ -232,15 +232,12 @@ class SavingController extends Controller
             $perPage = $request->get('per_page', 15);
             $transactions = $query->orderBy('created_at', 'desc')->paginate($perPage);
 
-            return $this->successResponse(
+            return $this->paginatedSuccessResponse(
                 [
                     'transactions' => SavingTransactionListResource::collection($transactions),
                 ],
+                $transactions,
                 'Riwayat transaksi berhasil diambil',
-                200,
-                [
-                    'pagination' => $this->paginationFrom($transactions),
-                ]
             );
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal mengambil riwayat transaksi', $e);
@@ -267,11 +264,11 @@ class SavingController extends Controller
                 ->first();
 
             if (! $transaction) {
-                return $this->notFoundResponse('Transaksi tidak ditemukan');
+                return $this->notFoundResponse('Transaksi tidak ditemukan', 'saving.transaction_not_found');
             }
 
             if ($transaction->savingAccount->member_id !== $member->id) {
-                return $this->forbiddenResponse('Transaksi tidak dapat diakses');
+                return $this->forbiddenResponse('Transaksi tidak dapat diakses', 'saving.transaction_forbidden');
             }
 
             return $this->successResponse(
@@ -319,7 +316,7 @@ class SavingController extends Controller
                 ->orderBy('period_month', 'desc')
                 ->paginate($perPage);
 
-            return $this->successResponse(
+            return $this->paginatedSuccessResponse(
                 [
                     'obligations' => SavingObligationListResource::collection($obligations),
                     'summary' => [
@@ -329,11 +326,8 @@ class SavingController extends Controller
                         'total_remaining_amount' => (float) $obligations->sum('remaining_amount'),
                     ],
                 ],
+                $obligations,
                 'Daftar tagihan wajib berhasil diambil',
-                200,
-                [
-                    'pagination' => $this->paginationFrom($obligations),
-                ]
             );
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal mengambil daftar tagihan wajib', $e);
@@ -361,7 +355,7 @@ class SavingController extends Controller
                 ->first();
 
             if (! $obligation) {
-                return $this->notFoundResponse('Tagihan wajib tidak ditemukan');
+                return $this->notFoundResponse('Tagihan wajib tidak ditemukan', 'saving.obligation_not_found');
             }
 
             $transactions = SavingTransaction::with(['paymentMethod'])
@@ -414,7 +408,7 @@ class SavingController extends Controller
         } catch (SavingOperationException $e) {
             return $this->mapSavingOperationException($e);
         } catch (RuntimeException $e) {
-            return $this->errorResponse($e->getMessage(), 422);
+            return $this->errorResponse($e->getMessage(), 422, null, 'saving.operation_failed');
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal melakukan pembayaran tagihan wajib', $e);
         }
@@ -422,10 +416,6 @@ class SavingController extends Controller
 
     private function mapSavingOperationException(SavingOperationException $e): JsonResponse
     {
-        if ($e->statusCode === 404) {
-            return $this->notFoundResponse($e->getMessage());
-        }
-
-        return $this->errorResponse($e->getMessage(), $e->statusCode);
+        return $this->errorResponse($e->getMessage(), $e->statusCode, null, $e->errorCode);
     }
 }

@@ -359,6 +359,20 @@ it('mengunci kontrak daftar tagihan wajib', function () {
         ->assertJsonMissingPath('data.obligations.0.saving_type.is_mandatory');
 });
 
+it('mengembalikan paid_off_date sebagai string tanggal Y-m-d', function () {
+    $this->obligation->update([
+        'status' => 'paid',
+        'paid_amount' => 20000,
+        'remaining_amount' => 0,
+        'paid_off_date' => '2026-07-16',
+    ]);
+
+    $response = $this->actingAs($this->user)->getJson('/api/savings/obligations');
+
+    $response->assertSuccessful()
+        ->assertJsonPath('data.obligations.0.paid_off_date', '2026-07-16');
+});
+
 it('mengunci kontrak detail tagihan wajib', function () {
     SavingTransaction::create([
         'cooperative_id' => $this->cooperative->id,

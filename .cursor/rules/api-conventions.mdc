@@ -34,7 +34,8 @@ Terapkan pola API yang seragam pada semua modul baru maupun saat merefaktor modu
 - Pagination koleksi memakai `meta.pagination` dan `links` (`first`, `last`, `prev`, `next`) via `paginatedSuccessResponse()`.
 - Jangan menaruh `pagination` di root untuk endpoint/modul yang sudah dimigrasi.
 - Pertahankan nama field, tipe data, format tanggal, pesan, dan status HTTP yang sudah dipakai client kecuali perubahan breaking disetujui.
-- Tanggal tanpa waktu harus berformat `Y-m-d`; timestamp harus konsisten dengan kontrak endpoint.
+- Tanggal tanpa waktu (`paid_off_date`, `transaction_date`, `request_date`, dll.) harus berformat `Y-m-d` (string), bukan ISO datetime.
+- Timestamp (`created_at`, `updated_at`) harus konsisten ISO UTC (`...Z`) sesuai kontrak endpoint.
 - Client harus memakai `code`, bukan teks `message`, sebagai discriminator error.
 
 ## Versioning, rate limiting, dan idempotency

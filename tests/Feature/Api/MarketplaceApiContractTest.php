@@ -210,10 +210,14 @@ it('mengunci kontrak daftar kategori dengan children_count tanpa N+1', function 
         ->filter(fn (string $query) => str_contains(strtolower($query), 'product_categories'))
         ->count();
 
-    $response->assertSuccessful()
-        ->assertJsonPath('data.categories.0.children_count', 1);
+    $response->assertSuccessful();
 
-    expect($queries)->toBeLessThanOrEqual(3);
+    $categories = collect($response->json('data.categories'));
+    $parent = $categories->firstWhere('id', $this->category->id);
+
+    expect($parent)->not->toBeNull()
+        ->and($parent['children_count'])->toBe(1)
+        ->and($queries)->toBeLessThanOrEqual(3);
 });
 
 it('mengunci code error marketplace tidak ditemukan', function () {
@@ -240,4 +244,51 @@ it('mengembalikan store.not_found saat toko tidak ada pada endpoint produk toko'
         ->getJson('/api/stores/999999/products')
         ->assertNotFound()
         ->assertJsonPath('code', 'store.not_found');
+});
+
+it('menolak filter marketplace yang tidak valid dengan code validation_failed', function () {
+    $this->actingAs($this->user)
+        ->getJson('/api/products?sort_by=invalid&per_page=0')
+        ->assertUnprocessable()
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonValidationErrors(['sort_by', 'per_page']);
+
+    $this->actingAs($this->user)
+        ->getJson('/api/stores?type=invalid-type')
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonValidationErrors(['type.0']);
+});
+
+it('memfilter produk berdasarkan store_id melalui repository', function () {
+    $otherStore = Store::create([
+        'cooperative_id' => $this->cooperative->id,
+        'name' => 'Toko Lain',
+        'slug' => 'toko-lain',
+        'store_type' => 'general',
+        'is_official' => false,
+        'is_active' => true,
+    ]);
+
+    Product::create([
+        'cooperative_id' => $this->cooperative->id,
+        'store_id' => $otherStore->id,
+        'name' => 'Produk Toko Lain',
+        'slug' => 'produk-toko-lain',
+        'sku' => 'PTL1',
+        'unit' => 'pcs',
+        'type' => 'general',
+        'purchase_price' => 10000,
+        'selling_price' => 12000,
+        'stock_quantity' => 5,
+        'is_active' => true,
+    ]);
+
+    $response = $this->actingAs($this->user)
+        ->getJson('/api/products?store_id='.$this->store->id);
+
+    $response->assertSuccessful()
+        ->assertJsonPath('data.products.0.id', $this->product->id)
+        ->assertJsonPath('meta.pagination.total', 1);
 });

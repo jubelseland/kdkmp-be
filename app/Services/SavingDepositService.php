@@ -92,7 +92,7 @@ class SavingDepositService
             throw $e;
         }
 
-        $transaction->load(['savingAccount', 'paymentMethod']);
+        $transaction->load(['savingAccount.savingType', 'paymentMethod']);
 
         return [
             'transaction' => $transaction,

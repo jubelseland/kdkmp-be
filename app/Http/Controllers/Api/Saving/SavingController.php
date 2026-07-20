@@ -99,6 +99,7 @@ class SavingController extends Controller
             $balanceByType = $this->savingRepository->getBalanceByType($member->id, $user->cooperative_id);
             $statistics = $this->savingRepository->getMemberStatistics($member->id, $user->cooperative_id);
             $savingAccounts = $this->savingRepository->getAccountsByMember($member->id, $user->cooperative_id);
+            $user->loadMissing('cooperative');
 
             return $this->successResponse([
                 'total_balance' => $totalBalance,
@@ -113,7 +114,7 @@ class SavingController extends Controller
                 ],
                 'cooperative' => [
                     'id' => $user->cooperative_id,
-                    'name' => $user->cooperative->name ?? 'N/A',
+                    'name' => $user->cooperative?->name ?? 'N/A',
                 ],
             ], 'Total saldo berhasil diambil');
         } catch (\Throwable $e) {

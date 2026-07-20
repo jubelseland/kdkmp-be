@@ -65,8 +65,15 @@ class SavingObligationPaymentService
                 );
             }
 
+            $coveredAmounts = SavingTransaction::query()
+                ->whereIn('saving_obligation_id', $obligations->pluck('id'))
+                ->whereIn('confirmation_status', ['confirmed', 'pending'])
+                ->groupBy('saving_obligation_id')
+                ->selectRaw('saving_obligation_id, SUM(amount) as total')
+                ->pluck('total', 'saving_obligation_id');
+
             foreach ($obligations as $obligation) {
-                $this->assertObligationNotAlreadyCovered($obligation);
+                $this->assertObligationNotAlreadyCovered($obligation, $coveredAmounts);
             }
 
             $obligationsBySavingType = $obligations->groupBy('saving_type_id');
@@ -166,19 +173,14 @@ class SavingObligationPaymentService
         ];
     }
 
-    private function assertObligationNotAlreadyCovered(SavingObligation $obligation): void
+    /**
+     * @param  Collection<int|string, float|string|null>  $coveredAmounts
+     */
+    private function assertObligationNotAlreadyCovered(SavingObligation $obligation, Collection $coveredAmounts): void
     {
-        $confirmedPaidAmount = SavingTransaction::query()
-            ->where('saving_obligation_id', $obligation->id)
-            ->where('confirmation_status', 'confirmed')
-            ->sum('amount');
+        $coveredAmount = (float) ($coveredAmounts[$obligation->id] ?? 0);
 
-        $pendingAmount = SavingTransaction::query()
-            ->where('saving_obligation_id', $obligation->id)
-            ->where('confirmation_status', 'pending')
-            ->sum('amount');
-
-        if (($confirmedPaidAmount + $pendingAmount) >= $obligation->obligated_amount) {
+        if ($coveredAmount >= (float) $obligation->obligated_amount) {
             $period = SavingPeriodFormatter::format((int) $obligation->period_year, (int) $obligation->period_month);
 
             throw SavingOperationException::unprocessable(
@@ -194,14 +196,19 @@ class SavingObligationPaymentService
      */
     private function resolveSavingAccounts(Collection $obligationsBySavingType, Member $member, User $user): array
     {
+        $savingTypeIds = $obligationsBySavingType->keys()->all();
+
+        $accounts = SavingAccount::query()
+            ->where('member_id', $member->id)
+            ->where('cooperative_id', $user->cooperative_id)
+            ->whereIn('saving_type_id', $savingTypeIds)
+            ->get()
+            ->keyBy('saving_type_id');
+
         $savingAccountsByType = [];
 
-        foreach ($obligationsBySavingType as $savingTypeId => $typeObligations) {
-            $savingAccount = SavingAccount::query()
-                ->where('member_id', $member->id)
-                ->where('saving_type_id', $savingTypeId)
-                ->where('cooperative_id', $user->cooperative_id)
-                ->first();
+        foreach ($savingTypeIds as $savingTypeId) {
+            $savingAccount = $accounts->get($savingTypeId);
 
             if (! $savingAccount) {
                 throw SavingOperationException::notFound(

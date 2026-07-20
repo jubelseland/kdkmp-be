@@ -59,4 +59,4 @@ Terapkan pola API yang seragam pada semua modul baru maupun saat merefaktor modu
 
 Kerjakan per modul (jangan big-bang). Checklist tiap modul: pagination baru → error `code` → Resource + eager load → Form Request → service untuk tulis → contract test.
 
-Prioritas: Savings (selesai) → Program Tabungan → Order/Cart → Loan → Member (alamat/bank/resign/SHU/notif) → Store/Product → Auth list paginated → Report → Courier → Article/publik.
+Prioritas: Savings (selesai, termasuk withdrawal) → Program Tabungan → Order/Cart → Loan → Member (alamat/bank/resign/SHU/notif) → Store/Product → Auth list paginated → Report → Courier → Article/publik.

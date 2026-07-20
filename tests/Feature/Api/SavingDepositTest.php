@@ -107,6 +107,9 @@ it('membuat setoran manual pending dengan struktur response deposit', function (
         ->assertJsonPath('data.saving_account.expected_balance', 16000)
         ->assertJsonMissingPath('data.payment');
 
+    expect($response->json('data.transaction.created_at'))->toEndWith('Z');
+    expect($response->json('data.transaction.updated_at'))->toEndWith('Z');
+
     $this->assertDatabaseHas('saving_transactions', [
         'saving_account_id' => $this->savingAccount->id,
         'amount' => 15000,

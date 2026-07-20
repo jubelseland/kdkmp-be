@@ -447,6 +447,8 @@ it('mengunci kontrak daftar jenis simpanan dengan meta.pagination', function () 
                         'minimum_amount',
                         'is_mandatory',
                         'is_withdrawable',
+                        'created_at',
+                        'updated_at',
                     ],
                 ],
             ],
@@ -466,6 +468,28 @@ it('mengunci kontrak daftar jenis simpanan dengan meta.pagination', function () 
             ],
         ])
         ->assertJsonMissingPath('pagination');
+
+    expect($response->json('data.saving_types.0.created_at'))->toEndWith('Z');
+});
+
+it('menolak filter list saving yang tidak valid dengan validation_failed', function () {
+    $this->actingAs($this->user)
+        ->getJson('/api/savings/transactions?flow=invalid&per_page=0')
+        ->assertUnprocessable()
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonValidationErrors(['flow', 'per_page']);
+
+    $this->actingAs($this->user)
+        ->getJson('/api/savings/types?is_mandatory=bukan-boolean')
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'validation_failed');
+
+    $this->actingAs($this->user)
+        ->getJson('/api/savings/withdrawals?status=unknown')
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonValidationErrors(['status']);
 });
 
 it('mengunci kontrak daftar penarikan dengan meta.pagination', function () {

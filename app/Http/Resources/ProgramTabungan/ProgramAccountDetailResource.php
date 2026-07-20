@@ -53,38 +53,36 @@ class ProgramAccountDetailResource extends ApiJsonResource
                 'total_obligations' => $this->total_obligations_count,
                 'next_installment_number' => $currentObligation?->installment_number,
             ],
-            'program_package' => $this->when($this->relationLoaded('programPackage') && $this->programPackage !== null, function () {
-                $programType = $this->programPackage->programType ?? null;
-                $partner = $this->programPackage->partner ?? null;
+            'program_package' => $this->when(
+                $this->relationLoaded('programPackage') && $this->programPackage !== null,
+                function () {
+                    $package = $this->programPackage;
 
-                return [
-                    'id' => $this->programPackage->id,
-                    'name' => $this->programPackage->name,
-                    'description' => $this->programPackage->description,
-                    'program_type' => $this->when(
-                        $this->programPackage->relationLoaded('programType') && $programType !== null,
-                        function () use ($programType) {
-                            return [
-                                'id' => $programType->id,
-                                'code' => $programType->code,
-                                'name' => $programType->name,
-                                'icon' => $programType->icon,
-                            ];
-                        }
-                    ),
-                    'partner' => $this->when(
-                        $this->programPackage->relationLoaded('partner') && $partner !== null,
-                        function () use ($partner) {
-                            return [
-                                'id' => $partner->id,
-                                'name' => $partner->name,
-                                'phone' => $partner->phone,
-                                'email' => $partner->email,
-                            ];
-                        }
-                    ),
-                ];
-            }),
+                    return [
+                        'id' => $package->id,
+                        'name' => $package->name,
+                        'description' => $package->description,
+                        'program_type' => $this->when(
+                            $package->relationLoaded('programType') && $package->programType !== null,
+                            fn () => [
+                                'id' => $package->programType->id,
+                                'code' => $package->programType->code,
+                                'name' => $package->programType->name,
+                                'icon' => $package->programType->icon,
+                            ]
+                        ),
+                        'partner' => $this->when(
+                            $package->relationLoaded('partner') && $package->partner !== null,
+                            fn () => [
+                                'id' => $package->partner->id,
+                                'name' => $package->partner->name,
+                                'phone' => $package->partner->phone,
+                                'email' => $package->partner->email,
+                            ]
+                        ),
+                    ];
+                }
+            ),
             'variant' => $this->when(
                 $this->relationLoaded('programPackageVariant') && $this->programPackageVariant !== null,
                 function () {
@@ -107,7 +105,7 @@ class ProgramAccountDetailResource extends ApiJsonResource
                 ];
             }),
             'recent_transactions' => $recentTransactions,
-            'created_at' => $this->created_at?->format('Y-m-d H:i:s'),
+            'created_at' => $this->created_at?->toISOString(),
         ];
     }
 }

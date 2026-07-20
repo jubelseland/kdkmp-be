@@ -5,8 +5,11 @@ namespace App\Http\Resources\ProgramTabungan;
 use App\Http\Resources\ApiJsonResource;
 use Illuminate\Http\Request;
 
-class ProgramObligationResource extends ApiJsonResource
+class ProgramObligationDetailResource extends ApiJsonResource
 {
+    /**
+     * @return array<string, mixed>
+     */
     public function toArray(Request $request): array
     {
         return [
@@ -18,7 +21,7 @@ class ProgramObligationResource extends ApiJsonResource
             'obligated_amount' => (float) $this->obligated_amount,
             'paid_amount' => (float) $this->paid_amount,
             'remaining_amount' => (float) $this->remaining_amount,
-            'due_date' => $this->due_date->format('Y-m-d'),
+            'due_date' => $this->due_date?->format('Y-m-d'),
             'status' => $this->status,
             'is_overdue' => $this->isOverdue(),
             'paid_off_date' => $this->paid_off_date?->format('Y-m-d'),
@@ -28,13 +31,13 @@ class ProgramObligationResource extends ApiJsonResource
                         'id' => $transaction->id,
                         'reference_number' => $transaction->reference_number,
                         'amount' => (float) $transaction->amount,
-                        'transaction_date' => $transaction->transaction_date->format('Y-m-d'),
+                        'transaction_date' => $transaction->transaction_date?->format('Y-m-d'),
                         'confirmation_status' => $transaction->confirmation_status,
                     ];
                 });
             }),
-            'created_at' => $this->created_at->format('Y-m-d H:i:s'),
-            'updated_at' => $this->updated_at->format('Y-m-d H:i:s'),
+            'created_at' => $this->created_at?->toISOString(),
+            'updated_at' => $this->updated_at?->toISOString(),
         ];
     }
 }

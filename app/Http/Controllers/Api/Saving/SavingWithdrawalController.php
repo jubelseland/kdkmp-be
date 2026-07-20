@@ -1,13 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api\Saving;
 
 use App\Exceptions\SavingOperationException;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Saving\IndexSavingWithdrawalRequest;
 use App\Http\Requests\Saving\WithdrawalRequest;
 use App\Http\Resources\Saving\SavingWithdrawalCreatedResource;
 use App\Http\Resources\Saving\SavingWithdrawalDetailResource;
 use App\Http\Resources\Saving\SavingWithdrawalListResource;
+use App\Repositories\Contracts\SavingRepositoryInterface;
 use App\Services\SavingWithdrawalService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -19,28 +23,20 @@ class SavingWithdrawalController extends Controller
 
     public function __construct(
         protected SavingWithdrawalService $withdrawalService,
+        protected SavingRepositoryInterface $savingRepository,
     ) {}
 
-    /**
-     * Get list of saving withdrawal requests
-     */
-    public function index(Request $request): JsonResponse
+    public function index(IndexSavingWithdrawalRequest $request): JsonResponse
     {
         try {
             $member = $request->attributes->get('member');
+            $filters = $request->filters();
 
-            $query = $member->savingWithdrawals()
-                ->with([
-                    'savingAccount.savingType',
-                    'memberBankAccount',
-                ])
-                ->orderBy('created_at', 'desc');
-
-            if ($request->filled('status')) {
-                $query->where('status', $request->status);
-            }
-
-            $withdrawals = $query->paginate($request->get('per_page', 15));
+            $withdrawals = $this->savingRepository->getPaginatedWithdrawals(
+                (int) $member->id,
+                $filters,
+                $filters['per_page'],
+            );
 
             return $this->paginatedSuccessResponse(
                 [
@@ -54,22 +50,15 @@ class SavingWithdrawalController extends Controller
         }
     }
 
-    /**
-     * Get saving withdrawal detail by ID
-     */
     public function show(Request $request, int $id): JsonResponse
     {
         try {
             $member = $request->attributes->get('member');
 
-            $withdrawal = $member->savingWithdrawals()
-                ->with([
-                    'savingAccount.savingType',
-                    'memberBankAccount',
-                    'approvedBy',
-                    'disbursedBy',
-                ])
-                ->find($id);
+            $withdrawal = $this->savingRepository->findWithdrawalByIdAndMember(
+                $id,
+                (int) $member->id,
+            );
 
             if (! $withdrawal) {
                 return $this->notFoundResponse('Permintaan penarikan tidak ditemukan', 'saving.withdrawal_not_found');
@@ -84,9 +73,6 @@ class SavingWithdrawalController extends Controller
         }
     }
 
-    /**
-     * Create new saving withdrawal request
-     */
     public function store(WithdrawalRequest $request): JsonResponse
     {
         try {
@@ -104,9 +90,6 @@ class SavingWithdrawalController extends Controller
         }
     }
 
-    /**
-     * Cancel saving withdrawal request
-     */
     public function cancel(Request $request, int $id): JsonResponse
     {
         try {

@@ -1,85 +1,89 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Repositories\Contracts;
 
 use App\Models\SavingAccount;
+use App\Models\SavingObligation;
 use App\Models\SavingTransaction;
+use App\Models\SavingWithdrawal;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 
 interface SavingRepositoryInterface
 {
-  /**
-   * Get all saving accounts for a member
-   *
-   * @param int $memberId
-   * @param int $cooperativeId
-   * @return Collection
-   */
-  public function getAccountsByMember(int $memberId, int $cooperativeId): Collection;
+    public function getAccountsByMember(int $memberId, int $cooperativeId): Collection;
 
-  /**
-   * Get saving account by ID for a specific member
-   *
-   * @param int $accountId
-   * @param int $memberId
-   * @param int $cooperativeId
-   * @return SavingAccount|null
-   */
-  public function findAccountByIdAndMember(int $accountId, int $memberId, int $cooperativeId): ?SavingAccount;
+    public function findAccountByIdAndMember(int $accountId, int $memberId, int $cooperativeId): ?SavingAccount;
 
-  /**
-   * Get total balance for a member
-   *
-   * @param int $memberId
-   * @param int $cooperativeId
-   * @return float
-   */
-  public function getTotalBalance(int $memberId, int $cooperativeId): float;
+    public function getTotalBalance(int $memberId, int $cooperativeId): float;
 
-  /**
-   * Create a deposit transaction
-   *
-   * @param array $data
-   * @return SavingTransaction
-   */
-  public function createDeposit(array $data): SavingTransaction;
+    public function createDeposit(array $data): SavingTransaction;
 
-  /**
-   * Get paginated transactions for a member
-   *
-   * @param int $memberId
-   * @param array $filters
-   * @param int $perPage
-   * @return LengthAwarePaginator
-   */
-  public function getPaginatedTransactions(int $memberId, array $filters = [], int $perPage = 10): LengthAwarePaginator;
+    /**
+     * @param  array{
+     *     saving_account_id?: int|null,
+     *     transaction_type?: string|null,
+     *     flow?: string|null,
+     *     confirmation_status?: string|null,
+     *     date_from?: string|null,
+     *     date_to?: string|null,
+     *     search?: string|null
+     * }  $filters
+     */
+    public function getPaginatedTransactions(
+        int $memberId,
+        int $cooperativeId,
+        array $filters = [],
+        int $perPage = 15,
+    ): LengthAwarePaginator;
 
-  /**
-   * Get transaction by ID for a specific member
-   *
-   * @param int $transactionId
-   * @param int $memberId
-   * @return SavingTransaction|null
-   */
-  public function findTransactionByIdAndMember(int $transactionId, int $memberId): ?SavingTransaction;
+    public function findTransactionByIdAndMember(
+        int $transactionId,
+        int $memberId,
+        int $cooperativeId,
+    ): ?SavingTransaction;
 
-  /**
-   * Get balance by saving type for a member
-   *
-   * @param int $memberId
-   * @param int $cooperativeId
-   * @return array
-   */
-  public function getBalanceByType(int $memberId, int $cooperativeId): array;
+    /**
+     * @param  array{
+     *     status?: string|null,
+     *     period_year?: int|null,
+     *     period_month?: int|null,
+     *     saving_type_id?: int|null
+     * }  $filters
+     */
+    public function getPaginatedObligations(
+        int $memberId,
+        int $cooperativeId,
+        array $filters = [],
+        int $perPage = 15,
+    ): LengthAwarePaginator;
 
-  /**
-   * Get saving account statistics for a member
-   *
-   * @param int $memberId
-   * @param int $cooperativeId
-   * @return array
-   */
-  public function getMemberStatistics(int $memberId, int $cooperativeId): array;
+    public function findObligationByIdAndMember(
+        int $obligationId,
+        int $memberId,
+        int $cooperativeId,
+    ): ?SavingObligation;
+
+    /**
+     * @return Collection<int, SavingTransaction>
+     */
+    public function getObligationTransactions(int $obligationId): Collection;
+
+    /**
+     * @param  array{is_mandatory?: bool|null, is_withdrawable?: bool|null}  $filters
+     */
+    public function getPaginatedTypes(int $cooperativeId, array $filters = [], int $perPage = 15): LengthAwarePaginator;
+
+    /**
+     * @param  array{status?: string|null}  $filters
+     */
+    public function getPaginatedWithdrawals(int $memberId, array $filters = [], int $perPage = 15): LengthAwarePaginator;
+
+    public function findWithdrawalByIdAndMember(int $withdrawalId, int $memberId): ?SavingWithdrawal;
+
+    public function getBalanceByType(int $memberId, int $cooperativeId): array;
+
+    public function getMemberStatistics(int $memberId, int $cooperativeId): array;
 }
-

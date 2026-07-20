@@ -1,147 +1,271 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Repositories;
 
 use App\Models\SavingAccount;
+use App\Models\SavingObligation;
 use App\Models\SavingTransaction;
+use App\Models\SavingType;
+use App\Models\SavingWithdrawal;
 use App\Repositories\Contracts\SavingRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\DB;
 
 class SavingRepository implements SavingRepositoryInterface
 {
-  /**
-   * Get all saving accounts for a member
-   */
-  public function getAccountsByMember(int $memberId, int $cooperativeId): Collection
-  {
-    return SavingAccount::with(['savingType', 'cooperative'])
-      ->where('member_id', $memberId)
-      ->where('cooperative_id', $cooperativeId)
-      ->get();
-  }
-
-  /**
-   * Get saving account by ID for a specific member
-   */
-  public function findAccountByIdAndMember(int $accountId, int $memberId, int $cooperativeId): ?SavingAccount
-  {
-    return SavingAccount::with(['savingType', 'cooperative', 'savingTransactions' => function ($query) {
-      $query->orderBy('created_at', 'desc')->limit(10);
-    }])
-      ->where('id', $accountId)
-      ->where('member_id', $memberId)
-      ->where('cooperative_id', $cooperativeId)
-      ->first();
-  }
-
-  /**
-   * Get total balance for a member
-   */
-  public function getTotalBalance(int $memberId, int $cooperativeId): float
-  {
-    return (float) SavingAccount::where('member_id', $memberId)
-      ->where('cooperative_id', $cooperativeId)
-      ->sum('balance');
-  }
-
-  /**
-   * Create a deposit transaction
-   */
-  public function createDeposit(array $data): SavingTransaction
-  {
-    return SavingTransaction::create($data);
-  }
-
-  /**
-   * Get paginated transactions for a member
-   */
-  public function getPaginatedTransactions(int $memberId, array $filters = [], int $perPage = 10): LengthAwarePaginator
-  {
-    $query = SavingTransaction::with(['savingAccount.savingType', 'paymentMethod'])
-      ->whereHas('savingAccount', function ($q) use ($memberId) {
-        $q->where('member_id', $memberId);
-      });
-
-    // Apply filters
-    if (isset($filters['saving_account_id'])) {
-      $query->where('saving_account_id', $filters['saving_account_id']);
+    public function getAccountsByMember(int $memberId, int $cooperativeId): Collection
+    {
+        return SavingAccount::with(['savingType', 'cooperative'])
+            ->where('member_id', $memberId)
+            ->where('cooperative_id', $cooperativeId)
+            ->get();
     }
 
-    if (isset($filters['transaction_type'])) {
-      $query->where('transaction_type', $filters['transaction_type']);
+    public function findAccountByIdAndMember(int $accountId, int $memberId, int $cooperativeId): ?SavingAccount
+    {
+        return SavingAccount::with(['savingType', 'cooperative', 'savingTransactions' => function ($query) {
+            $query->orderBy('created_at', 'desc')->limit(10);
+        }])
+            ->where('id', $accountId)
+            ->where('member_id', $memberId)
+            ->where('cooperative_id', $cooperativeId)
+            ->first();
     }
 
-    if (isset($filters['confirmation_status'])) {
-      $query->where('confirmation_status', $filters['confirmation_status']);
+    public function getTotalBalance(int $memberId, int $cooperativeId): float
+    {
+        return (float) SavingAccount::where('member_id', $memberId)
+            ->where('cooperative_id', $cooperativeId)
+            ->sum('balance');
     }
 
-    if (isset($filters['from_date'])) {
-      $query->where('transaction_date', '>=', $filters['from_date']);
+    public function createDeposit(array $data): SavingTransaction
+    {
+        return SavingTransaction::create($data);
     }
 
-    if (isset($filters['to_date'])) {
-      $query->where('transaction_date', '<=', $filters['to_date']);
+    public function getPaginatedTransactions(
+        int $memberId,
+        int $cooperativeId,
+        array $filters = [],
+        int $perPage = 15,
+    ): LengthAwarePaginator {
+        $savingAccountIds = SavingAccount::query()
+            ->where('member_id', $memberId)
+            ->where('cooperative_id', $cooperativeId)
+            ->pluck('id');
+
+        $query = SavingTransaction::with(['savingAccount.savingType', 'paymentMethod'])
+            ->whereIn('saving_account_id', $savingAccountIds)
+            ->where('cooperative_id', $cooperativeId);
+
+        if (! empty($filters['saving_account_id'])) {
+            $query->where('saving_account_id', $filters['saving_account_id']);
+        }
+
+        if (! empty($filters['transaction_type'])) {
+            $query->where('transaction_type', $filters['transaction_type']);
+        }
+
+        if (! empty($filters['flow'])) {
+            $flow = strtolower((string) $filters['flow']);
+            if ($flow === 'withdrawal') {
+                $query->where('transaction_type', 'penarikan');
+            } elseif ($flow === 'deposit') {
+                $query->where('transaction_type', '!=', 'penarikan');
+            }
+        }
+
+        if (! empty($filters['confirmation_status'])) {
+            $query->where('confirmation_status', $filters['confirmation_status']);
+        }
+
+        if (! empty($filters['date_from'])) {
+            $query->where('transaction_date', '>=', $filters['date_from']);
+        }
+
+        if (! empty($filters['date_to'])) {
+            $query->where('transaction_date', '<=', $filters['date_to']);
+        }
+
+        if (! empty($filters['search'])) {
+            $search = trim((string) $filters['search']);
+            $query->where(function ($builder) use ($search) {
+                $builder->where('reference_number', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%")
+                    ->orWhere('transaction_type', 'like', "%{$search}%")
+                    ->orWhereHas('savingAccount', function ($accountQuery) use ($search) {
+                        $accountQuery->where('account_number', 'like', "%{$search}%")
+                            ->orWhereHas('savingType', function ($typeQuery) use ($search) {
+                                $typeQuery->where('name', 'like', "%{$search}%")
+                                    ->orWhere('code', 'like', "%{$search}%");
+                            });
+                    })
+                    ->orWhereHas('paymentMethod', function ($paymentQuery) use ($search) {
+                        $paymentQuery->where('name', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        return $query->orderBy('created_at', 'desc')->paginate($perPage);
     }
 
-    return $query->orderBy('transaction_date', 'desc')
-      ->paginate($perPage);
-  }
+    public function findTransactionByIdAndMember(
+        int $transactionId,
+        int $memberId,
+        int $cooperativeId,
+    ): ?SavingTransaction {
+        return SavingTransaction::with([
+            'savingAccount.savingType',
+            'paymentMethod',
+            'savingAccount.member',
+        ])
+            ->where('id', $transactionId)
+            ->where('cooperative_id', $cooperativeId)
+            ->whereHas('savingAccount', function ($q) use ($memberId) {
+                $q->where('member_id', $memberId);
+            })
+            ->first();
+    }
 
-  /**
-   * Get transaction by ID for a specific member
-   */
-  public function findTransactionByIdAndMember(int $transactionId, int $memberId): ?SavingTransaction
-  {
-    return SavingTransaction::with(['savingAccount.savingType', 'paymentMethod'])
-      ->whereHas('savingAccount', function ($q) use ($memberId) {
-        $q->where('member_id', $memberId);
-      })
-      ->where('id', $transactionId)
-      ->first();
-  }
+    public function getPaginatedObligations(
+        int $memberId,
+        int $cooperativeId,
+        array $filters = [],
+        int $perPage = 15,
+    ): LengthAwarePaginator {
+        $query = SavingObligation::query()
+            ->with(['savingType'])
+            ->where('member_id', $memberId)
+            ->where('cooperative_id', $cooperativeId)
+            ->where('is_release', true);
 
-  /**
-   * Get balance by saving type for a member
-   */
-  public function getBalanceByType(int $memberId, int $cooperativeId): array
-  {
-    $balances = SavingAccount::with('savingType')
-      ->where('member_id', $memberId)
-      ->where('cooperative_id', $cooperativeId)
-      ->get()
-      ->groupBy('saving_type_id')
-      ->map(function ($accounts) {
-        $firstAccount = $accounts->first();
+        if (! empty($filters['status'])) {
+            $query->where('status', $filters['status']);
+        }
+
+        if (! empty($filters['period_year'])) {
+            $query->where('period_year', $filters['period_year']);
+        }
+
+        if (! empty($filters['period_month'])) {
+            $query->where('period_month', $filters['period_month']);
+        }
+
+        if (! empty($filters['saving_type_id'])) {
+            $query->where('saving_type_id', $filters['saving_type_id']);
+        }
+
+        return $query->orderBy('period_year', 'desc')
+            ->orderBy('period_month', 'desc')
+            ->paginate($perPage);
+    }
+
+    public function findObligationByIdAndMember(
+        int $obligationId,
+        int $memberId,
+        int $cooperativeId,
+    ): ?SavingObligation {
+        return SavingObligation::query()
+            ->with(['savingType', 'member'])
+            ->where('id', $obligationId)
+            ->where('member_id', $memberId)
+            ->where('cooperative_id', $cooperativeId)
+            ->where('is_release', true)
+            ->first();
+    }
+
+    public function getObligationTransactions(int $obligationId): Collection
+    {
+        return SavingTransaction::with(['paymentMethod'])
+            ->where('saving_obligation_id', $obligationId)
+            ->orderBy('created_at', 'desc')
+            ->get();
+    }
+
+    public function getPaginatedTypes(int $cooperativeId, array $filters = [], int $perPage = 15): LengthAwarePaginator
+    {
+        $query = SavingType::query()
+            ->where('cooperative_id', $cooperativeId)
+            ->where('is_active', true);
+
+        if (array_key_exists('is_mandatory', $filters) && $filters['is_mandatory'] !== null) {
+            $query->where('is_mandatory', $filters['is_mandatory']);
+        }
+
+        if (array_key_exists('is_withdrawable', $filters) && $filters['is_withdrawable'] !== null) {
+            $query->where('is_withdrawable', $filters['is_withdrawable']);
+        }
+
+        return $query->orderBy('is_mandatory', 'desc')
+            ->orderBy('name', 'asc')
+            ->paginate($perPage);
+    }
+
+    public function getPaginatedWithdrawals(int $memberId, array $filters = [], int $perPage = 15): LengthAwarePaginator
+    {
+        $query = SavingWithdrawal::query()
+            ->with([
+                'savingAccount.savingType',
+                'memberBankAccount',
+            ])
+            ->where('member_id', $memberId)
+            ->orderBy('created_at', 'desc');
+
+        if (! empty($filters['status'])) {
+            $query->where('status', $filters['status']);
+        }
+
+        return $query->paginate($perPage);
+    }
+
+    public function findWithdrawalByIdAndMember(int $withdrawalId, int $memberId): ?SavingWithdrawal
+    {
+        return SavingWithdrawal::query()
+            ->with([
+                'savingAccount.savingType',
+                'memberBankAccount',
+                'approvedBy',
+                'disbursedBy',
+            ])
+            ->where('member_id', $memberId)
+            ->find($withdrawalId);
+    }
+
+    public function getBalanceByType(int $memberId, int $cooperativeId): array
+    {
+        return SavingAccount::with('savingType')
+            ->where('member_id', $memberId)
+            ->where('cooperative_id', $cooperativeId)
+            ->get()
+            ->groupBy('saving_type_id')
+            ->map(function ($accounts) {
+                $firstAccount = $accounts->first();
+
+                return [
+                    'saving_type_id' => $firstAccount->saving_type_id,
+                    'saving_type_name' => $firstAccount->savingType->name,
+                    'total_balance' => (float) $accounts->sum('balance'),
+                    'account_count' => $accounts->count(),
+                ];
+            })
+            ->values()
+            ->toArray();
+    }
+
+    public function getMemberStatistics(int $memberId, int $cooperativeId): array
+    {
+        $accounts = SavingAccount::where('member_id', $memberId)
+            ->where('cooperative_id', $cooperativeId)
+            ->get();
+
         return [
-          'saving_type_id' => $firstAccount->saving_type_id,
-          'saving_type_name' => $firstAccount->savingType->name,
-          'total_balance' => (float) $accounts->sum('balance'),
-          'account_count' => $accounts->count(),
+            'total_accounts' => $accounts->count(),
+            'total_balance' => (float) $accounts->sum('balance'),
+            'total_deposits' => (float) $accounts->sum('total_deposits'),
+            'total_withdrawals' => (float) $accounts->sum('total_withdrawals'),
         ];
-      })
-      ->values()
-      ->toArray();
-
-    return $balances;
-  }
-
-  /**
-   * Get saving account statistics for a member
-   */
-  public function getMemberStatistics(int $memberId, int $cooperativeId): array
-  {
-    $accounts = SavingAccount::where('member_id', $memberId)
-      ->where('cooperative_id', $cooperativeId)
-      ->get();
-
-    return [
-      'total_accounts' => $accounts->count(),
-      'total_balance' => (float) $accounts->sum('balance'),
-      'total_deposits' => (float) $accounts->sum('total_deposits'),
-      'total_withdrawals' => (float) $accounts->sum('total_withdrawals'),
-    ];
-  }
+    }
 }
-

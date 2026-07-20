@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\Saving;
 use App\Exceptions\SavingOperationException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Saving\DepositRequest;
+use App\Http\Requests\Saving\IndexSavingObligationRequest;
+use App\Http\Requests\Saving\IndexSavingTransactionRequest;
 use App\Http\Requests\Saving\PayObligationRequest;
 use App\Http\Resources\Saving\SavingAccountDetailResource;
 use App\Http\Resources\Saving\SavingAccountResource;
@@ -17,7 +19,6 @@ use App\Http\Resources\Saving\SavingPaymentTransactionResource;
 use App\Http\Resources\Saving\SavingTransactionDetailResource;
 use App\Http\Resources\Saving\SavingTransactionListResource;
 use App\Http\Resources\Saving\SavingTransactionResource;
-use App\Models\SavingTransaction;
 use App\Repositories\Contracts\SavingRepositoryInterface;
 use App\Services\SavingDepositService;
 use App\Services\SavingObligationPaymentService;
@@ -168,70 +169,19 @@ class SavingController extends Controller
      * Get transaction history
      * GET /api/savings/transactions
      */
-    public function getTransactions(Request $request): JsonResponse
+    public function getTransactions(IndexSavingTransactionRequest $request): JsonResponse
     {
         try {
             $user = $request->user();
             $member = $request->attributes->get('member');
+            $filters = $request->filters();
 
-            $savingAccountIds = $member->savingAccounts()
-                ->where('cooperative_id', $user->cooperative_id)
-                ->pluck('id');
-
-            $query = SavingTransaction::with(['savingAccount.savingType', 'paymentMethod'])
-                ->whereIn('saving_account_id', $savingAccountIds)
-                ->where('cooperative_id', $user->cooperative_id);
-
-            if ($request->has('saving_account_id')) {
-                $query->where('saving_account_id', $request->saving_account_id);
-            }
-
-            if ($request->filled('transaction_type')) {
-                $query->where('transaction_type', $request->transaction_type);
-            }
-
-            if ($request->filled('flow')) {
-                $flow = strtolower((string) $request->flow);
-                if ($flow === 'withdrawal') {
-                    $query->where('transaction_type', 'penarikan');
-                } elseif ($flow === 'deposit') {
-                    $query->where('transaction_type', '!=', 'penarikan');
-                }
-            }
-
-            if ($request->filled('confirmation_status')) {
-                $query->where('confirmation_status', $request->confirmation_status);
-            }
-
-            if ($request->filled('date_from')) {
-                $query->where('transaction_date', '>=', $request->date_from);
-            }
-
-            if ($request->filled('date_to')) {
-                $query->where('transaction_date', '<=', $request->date_to);
-            }
-
-            if ($request->filled('search')) {
-                $search = trim((string) $request->search);
-                $query->where(function ($builder) use ($search) {
-                    $builder->where('reference_number', 'like', "%{$search}%")
-                        ->orWhere('description', 'like', "%{$search}%")
-                        ->orWhere('transaction_type', 'like', "%{$search}%")
-                        ->orWhereHas('savingAccount', function ($accountQuery) use ($search) {
-                            $accountQuery->where('account_number', 'like', "%{$search}%")
-                                ->orWhereHas('savingType', function ($typeQuery) use ($search) {
-                                    $typeQuery->where('name', 'like', "%{$search}%")
-                                        ->orWhere('code', 'like', "%{$search}%");
-                                });
-                        })
-                        ->orWhereHas('paymentMethod', function ($paymentQuery) use ($search) {
-                            $paymentQuery->where('name', 'like', "%{$search}%");
-                        });
-                });
-            }
-
-            $perPage = $request->get('per_page', 15);
-            $transactions = $query->orderBy('created_at', 'desc')->paginate($perPage);
+            $transactions = $this->savingRepository->getPaginatedTransactions(
+                (int) $member->id,
+                (int) $user->cooperative_id,
+                $filters,
+                $filters['per_page'],
+            );
 
             return $this->paginatedSuccessResponse(
                 [
@@ -255,21 +205,14 @@ class SavingController extends Controller
             $user = $request->user();
             $member = $request->attributes->get('member');
 
-            $transaction = SavingTransaction::with([
-                'savingAccount.savingType',
-                'paymentMethod',
-                'savingAccount.member',
-            ])
-                ->where('id', $transactionId)
-                ->where('cooperative_id', $user->cooperative_id)
-                ->first();
+            $transaction = $this->savingRepository->findTransactionByIdAndMember(
+                (int) $transactionId,
+                (int) $member->id,
+                (int) $user->cooperative_id,
+            );
 
             if (! $transaction) {
                 return $this->notFoundResponse('Transaksi tidak ditemukan', 'saving.transaction_not_found');
-            }
-
-            if ($transaction->savingAccount->member_id !== $member->id) {
-                return $this->forbiddenResponse('Transaksi tidak dapat diakses', 'saving.transaction_forbidden');
             }
 
             return $this->successResponse(
@@ -285,37 +228,19 @@ class SavingController extends Controller
      * Get saving obligations (tagihan wajib)
      * GET /api/savings/obligations
      */
-    public function getSavingObligations(Request $request): JsonResponse
+    public function getSavingObligations(IndexSavingObligationRequest $request): JsonResponse
     {
         try {
             $user = $request->user();
             $member = $request->attributes->get('member');
+            $filters = $request->filters();
 
-            $query = $member->savingObligations()
-                ->with(['savingType'])
-                ->where('cooperative_id', $user->cooperative_id)
-                ->where('is_release', true);
-
-            if ($request->has('status')) {
-                $query->where('status', $request->status);
-            }
-
-            if ($request->has('period_year')) {
-                $query->where('period_year', $request->period_year);
-            }
-
-            if ($request->has('period_month')) {
-                $query->where('period_month', $request->period_month);
-            }
-
-            if ($request->has('saving_type_id')) {
-                $query->where('saving_type_id', $request->saving_type_id);
-            }
-
-            $perPage = $request->get('per_page', 15);
-            $obligations = $query->orderBy('period_year', 'desc')
-                ->orderBy('period_month', 'desc')
-                ->paginate($perPage);
+            $obligations = $this->savingRepository->getPaginatedObligations(
+                (int) $member->id,
+                (int) $user->cooperative_id,
+                $filters,
+                $filters['per_page'],
+            );
 
             return $this->paginatedSuccessResponse(
                 [
@@ -345,24 +270,17 @@ class SavingController extends Controller
             $user = $request->user();
             $member = $request->attributes->get('member');
 
-            $obligation = $member->savingObligations()
-                ->with([
-                    'savingType',
-                    'member',
-                ])
-                ->where('id', $obligationId)
-                ->where('cooperative_id', $user->cooperative_id)
-                ->where('is_release', true)
-                ->first();
+            $obligation = $this->savingRepository->findObligationByIdAndMember(
+                (int) $obligationId,
+                (int) $member->id,
+                (int) $user->cooperative_id,
+            );
 
             if (! $obligation) {
                 return $this->notFoundResponse('Tagihan wajib tidak ditemukan', 'saving.obligation_not_found');
             }
 
-            $transactions = SavingTransaction::with(['paymentMethod'])
-                ->where('saving_obligation_id', $obligation->id)
-                ->orderBy('created_at', 'desc')
-                ->get();
+            $transactions = $this->savingRepository->getObligationTransactions((int) $obligation->id);
 
             return $this->successResponse(
                 new SavingObligationDetailResource($obligation, $transactions),

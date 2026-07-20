@@ -21,13 +21,18 @@ class EnsureMemberExists
         $user = $request->user();
 
         if (! $user) {
-            return ApiResponder::failure('User tidak terautentikasi', 401);
+            return ApiResponder::failure('User tidak terautentikasi', 401, null, 'unauthenticated');
         }
 
         $member = $user->member;
 
         if (! $member) {
-            return ApiResponder::failure('Data anggota tidak ditemukan. Silakan lengkapi data anggota terlebih dahulu.', 404);
+            return ApiResponder::failure(
+                'Data anggota tidak ditemukan. Silakan lengkapi data anggota terlebih dahulu.',
+                404,
+                null,
+                'member_not_found',
+            );
         }
 
         $request->attributes->set('member', $member);

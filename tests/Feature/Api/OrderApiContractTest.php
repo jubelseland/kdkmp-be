@@ -203,3 +203,18 @@ it('mengunci validation_failed saat tambah cart tanpa payload', function () {
         ->assertJsonPath('code', 'validation_failed')
         ->assertJsonStructure(['errors' => ['product_id', 'quantity']]);
 });
+
+it('menolak filter list order/cart yang tidak valid dengan validation_failed', function () {
+    $this->actingAs($this->user)
+        ->getJson('/api/orders?status=invalid&per_page=0')
+        ->assertUnprocessable()
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonValidationErrors(['status', 'per_page']);
+
+    $this->actingAs($this->user)
+        ->getJson('/api/cart?type=invalid-type')
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonValidationErrors(['type.0']);
+});

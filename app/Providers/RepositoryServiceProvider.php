@@ -6,11 +6,13 @@ use App\Repositories\Contracts\CourierRepositoryInterface;
 use App\Repositories\Contracts\LoanRepositoryInterface;
 use App\Repositories\Contracts\MarketplaceRepositoryInterface;
 use App\Repositories\Contracts\OrderRepositoryInterface;
+use App\Repositories\Contracts\ProgramRepositoryInterface;
 use App\Repositories\Contracts\SavingRepositoryInterface;
 use App\Repositories\CourierRepository;
 use App\Repositories\LoanRepository;
 use App\Repositories\MarketplaceRepository;
 use App\Repositories\OrderRepository;
+use App\Repositories\ProgramRepository;
 use App\Repositories\SavingRepository;
 use Illuminate\Support\ServiceProvider;
 
@@ -27,6 +29,7 @@ class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(OrderRepositoryInterface::class, OrderRepository::class);
         $this->app->bind(CourierRepositoryInterface::class, CourierRepository::class);
         $this->app->bind(MarketplaceRepositoryInterface::class, MarketplaceRepository::class);
+        $this->app->bind(ProgramRepositoryInterface::class, ProgramRepository::class);
     }
 
     /**

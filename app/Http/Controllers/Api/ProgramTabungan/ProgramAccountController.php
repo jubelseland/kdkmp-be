@@ -1,13 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api\ProgramTabungan;
 
 use App\Exceptions\ProgramOperationException;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ProgramTabungan\IndexProgramAccountRequest;
 use App\Http\Requests\ProgramTabungan\StoreProgramAccountRequest;
 use App\Http\Resources\ProgramTabungan\ProgramAccountDetailResource;
 use App\Http\Resources\ProgramTabungan\ProgramAccountResource;
-use App\Models\ProgramAccount;
+use App\Repositories\Contracts\ProgramRepositoryInterface;
 use App\Services\ProgramAccountCreationService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -19,11 +22,9 @@ class ProgramAccountController extends Controller
 
     public function __construct(
         private readonly ProgramAccountCreationService $creationService,
+        private readonly ProgramRepositoryInterface $programRepository,
     ) {}
 
-    /**
-     * Create new program account (open tabungan).
-     */
     public function store(StoreProgramAccountRequest $request): JsonResponse
     {
         try {
@@ -51,10 +52,7 @@ class ProgramAccountController extends Controller
         }
     }
 
-    /**
-     * Get list of program accounts for authenticated member.
-     */
-    public function index(Request $request): JsonResponse
+    public function index(IndexProgramAccountRequest $request): JsonResponse
     {
         try {
             $member = $request->attributes->get('member');
@@ -68,29 +66,13 @@ class ProgramAccountController extends Controller
                 return $this->errorResponse('User tidak memiliki cooperative_id', 400, null, 'program.cooperative_not_found');
             }
 
-            $perPage = $request->get('per_page', 15);
-            $status = $request->get('status');
-            $programPackageId = $request->get('program_package_id');
-
-            $query = ProgramAccount::with([
-                'programPackage:id,program_type_id,name,partner_id',
-                'programPackage.programType:id,code,name,icon',
-                'programPackageVariant:id,program_package_id,name,price',
-            ])
-                ->where('cooperative_id', $user->cooperative_id)
-                ->where('member_id', $member->id)
-                ->whereHas('programPackage') // Pastikan programPackage ada
-                ->orderByDesc('created_at');
-
-            if ($status) {
-                $query->where('status', $status);
-            }
-
-            if ($programPackageId) {
-                $query->where('program_package_id', $programPackageId);
-            }
-
-            $accounts = $query->paginate($perPage);
+            $filters = $request->filters();
+            $accounts = $this->programRepository->paginateAccounts(
+                (int) $member->id,
+                (int) $user->cooperative_id,
+                $filters,
+                $filters['per_page'],
+            );
 
             return $this->paginatedSuccessResponse(
                 [
@@ -104,9 +86,6 @@ class ProgramAccountController extends Controller
         }
     }
 
-    /**
-     * Get program account detail.
-     */
     public function show(Request $request, int $id): JsonResponse
     {
         try {
@@ -117,22 +96,12 @@ class ProgramAccountController extends Controller
                 return $this->errorResponse('Data anggota tidak ditemukan', 400, null, 'program.member_not_found');
             }
 
-            $account = ProgramAccount::with([
-                'programPackage.programType',
-                'programPackage.partner',
-                'programPackageVariant',
-                'programObligations' => fn ($query) => $query
-                    ->orderBy('period_year')
-                    ->orderBy('period_month'),
-                'programTransactions' => fn ($query) => $query
-                    ->whereNull('deleted_at')
-                    ->orderByDesc('transaction_date')
-                    ->orderByDesc('id')
-                    ->limit(5),
-            ])
-                ->where('cooperative_id', $user->cooperative_id)
-                ->where('member_id', $member->id)
-                ->find($id);
+            $account = $this->programRepository->findAccountForMember(
+                $id,
+                (int) $member->id,
+                (int) $user->cooperative_id,
+                'show',
+            );
 
             if (! $account) {
                 return $this->notFoundResponse('Rekening program tabungan tidak ditemukan', 'program.account_not_found');
@@ -144,9 +113,6 @@ class ProgramAccountController extends Controller
         }
     }
 
-    /**
-     * Get dashboard data for a program account.
-     */
     public function dashboard(Request $request, int $id): JsonResponse
     {
         try {
@@ -157,21 +123,12 @@ class ProgramAccountController extends Controller
                 return $this->errorResponse('Data anggota tidak ditemukan', 400, null, 'program.member_not_found');
             }
 
-            $account = ProgramAccount::with([
-                'programPackage.programType',
-                'programPackageVariant',
-                'programObligations' => fn ($query) => $query
-                    ->orderBy('period_year')
-                    ->orderBy('period_month'),
-                'programTransactions' => fn ($query) => $query
-                    ->whereNull('deleted_at')
-                    ->orderByDesc('transaction_date')
-                    ->orderByDesc('id')
-                    ->limit(7),
-            ])
-                ->where('cooperative_id', $user->cooperative_id)
-                ->where('member_id', $member->id)
-                ->find($id);
+            $account = $this->programRepository->findAccountForMember(
+                $id,
+                (int) $member->id,
+                (int) $user->cooperative_id,
+                'dashboard',
+            );
 
             if (! $account) {
                 return $this->notFoundResponse('Rekening program tabungan tidak ditemukan', 'program.account_not_found');
@@ -242,9 +199,6 @@ class ProgramAccountController extends Controller
         }
     }
 
-    /**
-     * Get quick summary for a program account.
-     */
     public function summary(Request $request, int $id): JsonResponse
     {
         try {
@@ -255,20 +209,18 @@ class ProgramAccountController extends Controller
                 return $this->errorResponse('Data anggota tidak ditemukan', 400, null, 'program.member_not_found');
             }
 
-            $account = ProgramAccount::with('programPackage:id,name,program_type_id', 'programPackage.programType:id,code,name')
-                ->where('cooperative_id', $user->cooperative_id)
-                ->where('member_id', $member->id)
-                ->find($id);
+            $account = $this->programRepository->findAccountForMember(
+                $id,
+                (int) $member->id,
+                (int) $user->cooperative_id,
+                'summary',
+            );
 
             if (! $account) {
                 return $this->notFoundResponse('Rekening program tabungan tidak ditemukan', 'program.account_not_found');
             }
 
-            $nextObligation = $account->programObligations()
-                ->whereIn('status', ['pending', 'overdue'])
-                ->orderBy('period_year')
-                ->orderBy('period_month')
-                ->first();
+            $nextObligation = $this->programRepository->findNextOpenObligation((int) $account->id);
 
             return $this->successResponse([
                 'account_number' => $account->account_number,

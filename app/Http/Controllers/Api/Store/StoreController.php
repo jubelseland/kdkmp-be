@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\Store;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Store\IndexStoreProductRequest;
+use App\Http\Requests\Store\IndexStoreRequest;
 use App\Http\Resources\Store\ProductListResource;
 use App\Http\Resources\Store\StoreResource;
-use App\Models\Product;
-use App\Models\Store;
+use App\Repositories\Contracts\MarketplaceRepositoryInterface;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,29 +18,21 @@ class StoreController extends Controller
 {
     use ApiResponse;
 
-    /**
-     * Get list of stores (using Resource)
-     */
-    public function index(Request $request): JsonResponse
+    public function __construct(
+        private readonly MarketplaceRepositoryInterface $marketplaceRepository,
+    ) {}
+
+    public function index(IndexStoreRequest $request): JsonResponse
     {
         try {
             $member = $request->attributes->get('member');
+            $filters = $request->filters();
 
-            $perPage = $request->get('per_page', 15);
-            $storeType = $request->get('type');
-            $isActive = $request->get('is_active', true);
-
-            $query = Store::where('cooperative_id', $member->cooperative_id)
-                ->where('is_active', $isActive)
-                ->orderBy('display_order')
-                ->orderBy('name');
-
-            if ($storeType) {
-                $types = is_array($storeType) ? $storeType : [$storeType];
-                $query->whereIn('store_type', $types);
-            }
-
-            $stores = $query->paginate($perPage);
+            $stores = $this->marketplaceRepository->paginateStores(
+                (int) $member->cooperative_id,
+                $filters,
+                $filters['per_page'],
+            );
 
             return $this->paginatedSuccessResponse(
                 [
@@ -53,17 +46,15 @@ class StoreController extends Controller
         }
     }
 
-    /**
-     * Get store detail by ID (using Resource)
-     */
     public function show(Request $request, int $id): JsonResponse
     {
         try {
             $member = $request->attributes->get('member');
 
-            $store = Store::where('cooperative_id', $member->cooperative_id)
-                ->where('is_active', true)
-                ->find($id);
+            $store = $this->marketplaceRepository->findActiveStore(
+                (int) $member->cooperative_id,
+                $id,
+            );
 
             if (! $store) {
                 return $this->notFoundResponse('Toko tidak ditemukan', 'store.not_found');
@@ -75,41 +66,27 @@ class StoreController extends Controller
         }
     }
 
-    /**
-     * Get products by store (using Resource)
-     */
-    public function products(Request $request, int $id): JsonResponse
+    public function products(IndexStoreProductRequest $request, int $id): JsonResponse
     {
         try {
             $member = $request->attributes->get('member');
 
-            $store = Store::where('cooperative_id', $member->cooperative_id)
-                ->where('is_active', true)
-                ->find($id);
+            $store = $this->marketplaceRepository->findActiveStore(
+                (int) $member->cooperative_id,
+                $id,
+            );
 
             if (! $store) {
                 return $this->notFoundResponse('Toko tidak ditemukan', 'store.not_found');
             }
 
-            $perPage = $request->get('per_page', 15);
-            $isFeatured = $request->get('is_featured');
-            $inStock = $request->get('in_stock', true);
+            $filters = $request->filters();
 
-            $query = Product::where('store_id', $id)
-                ->where('is_active', true)
-                ->with(['categories', 'units.tiers']);
-
-            if ($isFeatured !== null) {
-                $query->where('is_featured', $isFeatured);
-            }
-
-            if ($inStock) {
-                $query->where('stock_quantity', '>', 0);
-            }
-
-            $products = $query->orderBy('is_featured', 'desc')
-                ->orderBy('name')
-                ->paginate($perPage);
+            $products = $this->marketplaceRepository->paginateStoreProducts(
+                $id,
+                $filters,
+                $filters['per_page'],
+            );
 
             return $this->paginatedSuccessResponse(
                 [

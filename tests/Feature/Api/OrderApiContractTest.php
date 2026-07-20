@@ -1,0 +1,205 @@
+<?php
+
+use App\Enums\CooperativeType;
+use App\Models\Cooperative;
+use App\Models\Member;
+use App\Models\Order;
+use App\Models\OrderDetail;
+use App\Models\PaymentMethod;
+use App\Models\Product;
+use App\Models\Store;
+use App\Models\User;
+
+beforeEach(function () {
+    $this->cooperative = Cooperative::create([
+        'village_id' => null,
+        'slug' => 'koperasi-order-'.uniqid(),
+        'name' => 'Koperasi Order',
+        'type' => CooperativeType::Umum,
+        'status' => 'active',
+    ]);
+
+    $this->user = User::factory()->create([
+        'cooperative_id' => $this->cooperative->id,
+    ]);
+
+    $this->member = Member::create([
+        'cooperative_id' => $this->cooperative->id,
+        'user_id' => $this->user->id,
+        'full_name' => 'Anggota Order',
+        'member_number' => 'M-ORDER-001',
+        'membership_status' => 'active',
+        'phone' => '081234567890',
+    ]);
+
+    $this->store = Store::create([
+        'cooperative_id' => $this->cooperative->id,
+        'name' => 'Toko Order',
+        'slug' => 'toko-order',
+        'store_type' => 'grocery',
+        'is_official' => true,
+        'is_active' => true,
+    ]);
+
+    $this->product = Product::create([
+        'cooperative_id' => $this->cooperative->id,
+        'store_id' => $this->store->id,
+        'name' => 'Beras 5kg',
+        'slug' => 'beras-5kg',
+        'sku' => 'BR5',
+        'unit' => 'pcs',
+        'type' => 'grocery',
+        'purchase_price' => 50000,
+        'selling_price' => 65000,
+        'stock_quantity' => 20,
+        'is_active' => true,
+    ]);
+
+    $this->paymentMethod = PaymentMethod::create([
+        'cooperative_id' => $this->cooperative->id,
+        'name' => 'Transfer Manual',
+        'type' => 'bank_transfer',
+        'is_active' => true,
+        'requires_proof' => false,
+    ]);
+
+    $this->order = Order::create([
+        'cooperative_id' => $this->cooperative->id,
+        'member_id' => $this->member->id,
+        'order_number' => 'ORD-CONTRACT-001',
+        'subtotal' => 65000,
+        'discount' => 0,
+        'delivery_fee' => 0,
+        'admin_fee' => 0,
+        'total_amount' => 65000,
+        'delivery_type' => 'pickup',
+        'status' => 'pending',
+        'payment_method_id' => $this->paymentMethod->id,
+        'order_date' => '2026-07-20',
+    ]);
+
+    OrderDetail::create([
+        'order_id' => $this->order->id,
+        'product_id' => $this->product->id,
+        'store_id' => $this->store->id,
+        'product_name' => $this->product->name,
+        'product_sku' => $this->product->sku,
+        'unit_label' => 'pcs',
+        'conversion_factor' => 1,
+        'unit_price' => 65000,
+        'quantity' => 1,
+        'subtotal' => 65000,
+        'cost_price' => 50000,
+    ]);
+});
+
+it('mengunci kontrak daftar pesanan dengan meta.pagination', function () {
+    $response = $this->actingAs($this->user)->getJson('/api/orders');
+
+    $response->assertSuccessful()
+        ->assertJsonPath('success', true)
+        ->assertJsonStructure([
+            'data' => [
+                'orders' => [
+                    [
+                        'id',
+                        'order_number',
+                        'status',
+                        'delivery_type',
+                        'total_amount',
+                        'product_types',
+                        'order_date',
+                        'created_at',
+                    ],
+                ],
+            ],
+            'meta' => [
+                'pagination' => [
+                    'current_page',
+                    'last_page',
+                    'per_page',
+                    'total',
+                    'from',
+                    'to',
+                ],
+            ],
+            'links' => [
+                'first',
+                'last',
+                'prev',
+                'next',
+            ],
+        ])
+        ->assertJsonPath('data.orders.0.order_date', '2026-07-20')
+        ->assertJsonMissingPath('pagination')
+        ->assertJsonMissingPath('data.pagination');
+
+    expect($response->json('data.orders.0.created_at'))->toEndWith('Z');
+});
+
+it('mengunci kontrak detail pesanan', function () {
+    $response = $this->actingAs($this->user)->getJson('/api/orders/'.$this->order->id);
+
+    $response->assertSuccessful()
+        ->assertJsonPath('data.order_number', 'ORD-CONTRACT-001')
+        ->assertJsonPath('data.order_date', '2026-07-20')
+        ->assertJsonStructure([
+            'data' => [
+                'id',
+                'order_number',
+                'status',
+                'subtotal',
+                'total_amount',
+                'stores' => [
+                    [
+                        'store' => ['id', 'name', 'store_type'],
+                        'items' => [
+                            [
+                                'product' => ['id', 'name', 'sku', 'type', 'images'],
+                                'quantity',
+                                'unit_price',
+                                'subtotal',
+                            ],
+                        ],
+                        'store_subtotal',
+                    ],
+                ],
+                'payment_method' => ['id', 'name', 'type'],
+                'created_at',
+                'updated_at',
+            ],
+        ]);
+});
+
+it('mengunci code error pesanan tidak ditemukan', function () {
+    $response = $this->actingAs($this->user)->getJson('/api/orders/999999');
+
+    $response->assertNotFound()
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('code', 'order.not_found');
+});
+
+it('mengunci kontrak keranjang dan error code cart item', function () {
+    $cartResponse = $this->actingAs($this->user)->getJson('/api/cart');
+
+    $cartResponse->assertSuccessful()
+        ->assertJsonStructure([
+            'data' => [
+                'cart',
+                'summary' => ['total_items', 'total_amount', 'total_stores'],
+            ],
+        ]);
+
+    $missingItemResponse = $this->actingAs($this->user)->deleteJson('/api/cart/999999');
+
+    $missingItemResponse->assertNotFound()
+        ->assertJsonPath('code', 'order.cart_item_not_found');
+});
+
+it('mengunci validation_failed saat tambah cart tanpa payload', function () {
+    $response = $this->actingAs($this->user)->postJson('/api/cart', []);
+
+    $response->assertStatus(422)
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonStructure(['errors' => ['product_id', 'quantity']]);
+});

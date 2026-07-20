@@ -135,7 +135,8 @@ it('menolak product_unit_id yang tidak aktif', function () {
             'product_unit_id' => $this->unitKarton->id,
         ]);
 
-    $response->assertStatus(422);
+    $response->assertStatus(422)
+        ->assertJsonPath('code', 'order.invalid_product_unit');
 });
 
 it('menolak penambahan cart jika stok base unit tidak cukup', function () {

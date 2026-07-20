@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api\Store;
 
 use App\Http\Controllers\Controller;
-use App\Http\Resources\Store\ProductResource;
+use App\Http\Resources\Store\ProductDetailResource;
+use App\Http\Resources\Store\ProductListResource;
 use App\Models\Product;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -19,17 +22,16 @@ class ProductController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            // Member is injected by EnsureMemberExists middleware
             $member = $request->attributes->get('member');
 
             $perPage = $request->get('per_page', 15);
             $storeId = $request->get('store_id');
             $categoryId = $request->get('category_id');
-            $productType = $request->get('type'); // grocery, pharmacy, general
+            $productType = $request->get('type');
             $isFeatured = $request->get('is_featured');
             $inStock = $request->get('in_stock', true);
             $search = $request->get('search');
-            $sortBy = $request->get('sort_by', 'name'); // name, price_asc, price_desc, newest
+            $sortBy = $request->get('sort_by', 'name');
             $minPrice = $request->get('min_price');
             $maxPrice = $request->get('max_price');
 
@@ -37,35 +39,29 @@ class ProductController extends Controller
                 ->where('is_active', true)
                 ->with(['store', 'categories', 'units.tiers']);
 
-            // Filter by store
             if ($storeId) {
                 $query->where('store_id', $storeId);
             }
 
-            // Filter by category
             if ($categoryId) {
                 $query->whereHas('categories', function ($q) use ($categoryId) {
                     $q->where('product_categories.id', $categoryId);
                 });
             }
 
-            // Filter by product type
             if ($productType) {
                 $types = is_array($productType) ? $productType : [$productType];
                 $query->whereIn('type', $types);
             }
 
-            // Filter by featured
             if ($isFeatured !== null) {
                 $query->where('is_featured', $isFeatured);
             }
 
-            // Filter by stock
             if ($inStock) {
                 $query->where('stock_quantity', '>', 0);
             }
 
-            // Search by name or SKU
             if ($search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('name', 'like', "%{$search}%")
@@ -74,7 +70,6 @@ class ProductController extends Controller
                 });
             }
 
-            // Price range filter
             if ($minPrice !== null) {
                 $query->where('selling_price', '>=', $minPrice);
             }
@@ -82,7 +77,6 @@ class ProductController extends Controller
                 $query->where('selling_price', '<=', $maxPrice);
             }
 
-            // Sorting
             switch ($sortBy) {
                 case 'price_asc':
                     $query->orderBy('selling_price', 'asc');
@@ -102,15 +96,12 @@ class ProductController extends Controller
 
             $products = $query->paginate($perPage);
 
-            return $this->successResponse(
+            return $this->paginatedSuccessResponse(
                 [
-                    'products' => ProductResource::collection($products),
+                    'products' => ProductListResource::collection($products),
                 ],
+                $products,
                 'Daftar produk berhasil diambil',
-                200,
-                [
-                    'pagination' => $this->paginationFrom($products),
-                ]
             );
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal mengambil daftar produk', $e);
@@ -123,10 +114,8 @@ class ProductController extends Controller
     public function show(Request $request, string $identifier): JsonResponse
     {
         try {
-            // Member is injected by EnsureMemberExists middleware
             $member = $request->attributes->get('member');
 
-            // Try to find by ID first, then by slug
             $product = Product::where('cooperative_id', $member->cooperative_id)
                 ->where('is_active', true)
                 ->where(function ($query) use ($identifier) {
@@ -137,10 +126,10 @@ class ProductController extends Controller
                 ->first();
 
             if (! $product) {
-                return $this->notFoundResponse('Produk tidak ditemukan');
+                return $this->notFoundResponse('Produk tidak ditemukan', 'product.not_found');
             }
 
-            return $this->resourceResponse(new ProductResource($product), 'Detail produk berhasil diambil');
+            return $this->resourceResponse(new ProductDetailResource($product), 'Detail produk berhasil diambil');
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal mengambil detail produk', $e);
         }

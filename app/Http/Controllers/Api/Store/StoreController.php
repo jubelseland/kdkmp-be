@@ -1,9 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api\Store;
 
 use App\Http\Controllers\Controller;
-use App\Http\Resources\Store\ProductResource;
+use App\Http\Resources\Store\ProductListResource;
 use App\Http\Resources\Store\StoreResource;
 use App\Models\Product;
 use App\Models\Store;
@@ -21,11 +23,10 @@ class StoreController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            // Member is injected by EnsureMemberExists middleware
             $member = $request->attributes->get('member');
 
             $perPage = $request->get('per_page', 15);
-            $storeType = $request->get('type'); // grocery, pharmacy, general
+            $storeType = $request->get('type');
             $isActive = $request->get('is_active', true);
 
             $query = Store::where('cooperative_id', $member->cooperative_id)
@@ -33,7 +34,6 @@ class StoreController extends Controller
                 ->orderBy('display_order')
                 ->orderBy('name');
 
-            // Filter by store type
             if ($storeType) {
                 $types = is_array($storeType) ? $storeType : [$storeType];
                 $query->whereIn('store_type', $types);
@@ -41,15 +41,12 @@ class StoreController extends Controller
 
             $stores = $query->paginate($perPage);
 
-            return $this->successResponse(
+            return $this->paginatedSuccessResponse(
                 [
                     'stores' => StoreResource::collection($stores),
                 ],
+                $stores,
                 'Daftar toko berhasil diambil',
-                200,
-                [
-                    'pagination' => $this->paginationFrom($stores),
-                ]
             );
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal mengambil daftar toko', $e);
@@ -62,7 +59,6 @@ class StoreController extends Controller
     public function show(Request $request, int $id): JsonResponse
     {
         try {
-            // Member is injected by EnsureMemberExists middleware
             $member = $request->attributes->get('member');
 
             $store = Store::where('cooperative_id', $member->cooperative_id)
@@ -70,7 +66,7 @@ class StoreController extends Controller
                 ->find($id);
 
             if (! $store) {
-                return $this->notFoundResponse('Toko tidak ditemukan');
+                return $this->notFoundResponse('Toko tidak ditemukan', 'store.not_found');
             }
 
             return $this->resourceResponse(new StoreResource($store), 'Detail toko berhasil diambil');
@@ -85,16 +81,14 @@ class StoreController extends Controller
     public function products(Request $request, int $id): JsonResponse
     {
         try {
-            // Member is injected by EnsureMemberExists middleware
             $member = $request->attributes->get('member');
 
-            // Check if store exists and belongs to cooperative
             $store = Store::where('cooperative_id', $member->cooperative_id)
                 ->where('is_active', true)
                 ->find($id);
 
             if (! $store) {
-                return $this->notFoundResponse('Toko tidak ditemukan');
+                return $this->notFoundResponse('Toko tidak ditemukan', 'store.not_found');
             }
 
             $perPage = $request->get('per_page', 15);
@@ -103,14 +97,12 @@ class StoreController extends Controller
 
             $query = Product::where('store_id', $id)
                 ->where('is_active', true)
-                ->with(['categories']);
+                ->with(['categories', 'units.tiers']);
 
-            // Filter by featured
             if ($isFeatured !== null) {
                 $query->where('is_featured', $isFeatured);
             }
 
-            // Filter by stock
             if ($inStock) {
                 $query->where('stock_quantity', '>', 0);
             }
@@ -119,20 +111,17 @@ class StoreController extends Controller
                 ->orderBy('name')
                 ->paginate($perPage);
 
-            return $this->successResponse(
+            return $this->paginatedSuccessResponse(
                 [
                     'store' => [
                         'id' => $store->id,
                         'name' => $store->name,
                         'store_type' => $store->store_type,
                     ],
-                    'products' => ProductResource::collection($products),
+                    'products' => ProductListResource::collection($products),
                 ],
+                $products,
                 'Daftar produk toko berhasil diambil',
-                200,
-                [
-                    'pagination' => $this->paginationFrom($products),
-                ]
             );
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal mengambil daftar produk toko', $e);

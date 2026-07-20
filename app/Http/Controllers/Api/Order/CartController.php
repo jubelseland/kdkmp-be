@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Order;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Order\IndexCartRequest;
 use App\Http\Requests\Order\StoreCartItemRequest;
 use App\Http\Requests\Order\UpdateCartItemRequest;
 use App\Models\Cart;
@@ -21,21 +22,17 @@ class CartController extends Controller
     /**
      * Get cart items
      */
-    public function index(Request $request): JsonResponse
+    public function index(IndexCartRequest $request): JsonResponse
     {
         try {
             $member = $request->attributes->get('member');
+            $filters = $request->filters();
 
-            // Filter by product type (optional) - untuk memisahkan cart sembako dan apotek
-            $productType = $request->get('type'); // grocery, pharmacy, general
-
-            // Use relationship for better query optimization
             $cartItems = $member->cartItems()
                 ->with(['product.store', 'product.categories', 'productUnit']);
 
-            // Filter by product type jika ada
-            if ($productType) {
-                $types = is_array($productType) ? $productType : [$productType];
+            if (! empty($filters['type'])) {
+                $types = $filters['type'];
                 $cartItems->whereHas('product', function ($q) use ($types) {
                     $q->whereIn('type', $types);
                 });

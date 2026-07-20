@@ -18,7 +18,7 @@ class OrderRepository implements OrderRepositoryInterface
         $query = Order::with([
             'orderDetails.product',
             'paymentMethod',
-            'deliveryAddress',
+            'deliveryAddress.village',
             'courier',
             'latestDeliveryTracking',
         ])
@@ -58,8 +58,9 @@ class OrderRepository implements OrderRepositoryInterface
     public function findByIdAndMember(int $orderId, int $memberId): ?Order
     {
         return Order::with([
-            'orderDetails.product.store',
+            'orderDetails.product',
             'orderDetails.productUnit',
+            'orderDetails.store',
             'paymentMethod',
             'deliveryAddress.village',
             'courier',

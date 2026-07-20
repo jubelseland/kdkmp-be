@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers\Api\Order;
 
+use App\Exceptions\OrderOperationException;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Order\CalculateShippingRequest;
 use App\Http\Requests\Order\CancelOrderRequest;
 use App\Http\Requests\Order\CheckoutRequest;
+use App\Http\Resources\Order\OrderListResource;
+use App\Http\Resources\Order\OrderShowResource;
 use App\Models\Cart;
 use App\Models\MemberAddress;
 use App\Models\Order;
@@ -15,7 +19,6 @@ use App\Models\ProductUnit;
 use App\Repositories\Contracts\OrderRepositoryInterface;
 use App\Services\DeliveryFeeCalculator;
 use App\Services\ProductFifoStockService;
-use App\Support\MediaUrl;
 use App\Support\PaymentGatewayApiHelper;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -64,14 +67,14 @@ class OrderController extends Controller
                   ? "Keranjang {$request->type} kosong. Tidak dapat melakukan checkout"
                   : 'Keranjang kosong. Tidak dapat melakukan checkout';
 
-                return $this->errorResponse($typeMessage, 422);
+                return $this->errorResponse($typeMessage, 422, null, 'order.cart_empty');
             }
 
             // Validate delivery address if delivery
             $deliveryAddress = null;
             if ($request->delivery_type === 'delivery') {
                 if (! $request->delivery_address_id) {
-                    return $this->errorResponse('Alamat pengiriman wajib diisi untuk pengiriman', 422);
+                    return $this->errorResponse('Alamat pengiriman wajib diisi untuk pengiriman', 422, null, 'order.delivery_address_required');
                 }
 
                 // Use relationship for better query optimization
@@ -81,7 +84,7 @@ class OrderController extends Controller
                     ->first();
 
                 if (! $deliveryAddress) {
-                    return $this->notFoundResponse('Alamat pengiriman tidak ditemukan atau tidak aktif');
+                    return $this->notFoundResponse('Alamat pengiriman tidak ditemukan atau tidak aktif', 'order.delivery_address_not_found');
                 }
             }
 
@@ -91,7 +94,7 @@ class OrderController extends Controller
                 ->find($request->payment_method_id);
 
             if (! $paymentMethod) {
-                return $this->notFoundResponse('Metode pembayaran tidak ditemukan atau tidak aktif');
+                return $this->notFoundResponse('Metode pembayaran tidak ditemukan atau tidak aktif', 'order.payment_method_not_found');
             }
 
             // Check if prescription is required for pharmacy products
@@ -100,7 +103,7 @@ class OrderController extends Controller
             });
 
             if ($hasPharmacyProducts && ! $request->hasFile('prescription_file')) {
-                return $this->errorResponse('Resep dokter diperlukan untuk produk farmasi yang memerlukan resep', 422);
+                return $this->errorResponse('Resep dokter diperlukan untuk produk farmasi yang memerlukan resep', 422, null, 'order.prescription_required');
             }
 
             DB::beginTransaction();
@@ -139,7 +142,7 @@ class OrderController extends Controller
             if (! empty($errors)) {
                 DB::rollBack();
 
-                return $this->errorResponse('Validasi gagal', 422, ['items' => $errors]);
+                return $this->errorResponse('Validasi gagal', 422, ['items' => $errors], 'order.checkout_validation_failed');
             }
 
             // Calculate fees
@@ -271,92 +274,36 @@ class OrderController extends Controller
                 'orderDetails.store',
             ]);
 
-            // Group by store
-            $groupedByStore = $order->orderDetails->groupBy('store_id')->map(function ($details, $storeId) {
-                $store = $details->first()->store;
-                $storeSubtotal = $details->sum('subtotal');
+            try {
+                $gatewaySession = PaymentGatewayApiHelper::initiateIfAutomatic(
+                    $order->paymentMethod,
+                    $order,
+                    $member,
+                    (float) $order->total_amount,
+                    'Pembayaran order '.$order->order_number,
+                );
+            } catch (\Throwable $e) {
+                $this->compensateFailedCheckout($order);
 
-                return [
-                    'store' => [
-                        'id' => $store->id,
-                        'name' => $store->name,
-                        'store_type' => $store->store_type,
-                    ],
-                    'items' => $details->map(function ($detail) {
-                        return [
-                            'id' => $detail->id,
-                            'product' => [
-                                'id' => $detail->product->id,
-                                'name' => $detail->product_name,
-                                'sku' => $detail->product_sku,
-                                'type' => $detail->product->type ?? null, // grocery, pharmacy, general
-                            ],
-                            'quantity' => $detail->quantity,
-                            'product_unit' => [
-                                'id' => $detail->product_unit_id,
-                                'label' => $detail->unit_label,
-                                'conversion_factor' => (int) ($detail->conversion_factor ?? 1),
-                            ],
-                            'unit_price' => (float) $detail->unit_price,
-                            'subtotal' => (float) $detail->subtotal,
-                        ];
-                    }),
-                    'store_subtotal' => (float) $storeSubtotal,
-                ];
-            })->values();
+                throw $e;
+            }
 
-            $responseData = [
-                'id' => $order->id,
-                'order_number' => $order->order_number,
-                'status' => $order->status,
-                'delivery_type' => $order->delivery_type,
-                'subtotal' => (float) $order->subtotal,
-                'discount' => (float) $order->discount,
-                'delivery_fee' => (float) $order->delivery_fee,
-                'admin_fee' => (float) $order->admin_fee,
-                'total_amount' => (float) $order->total_amount,
-                'delivery_address' => $order->deliveryAddress ? [
-                    'id' => $order->deliveryAddress->id,
-                    'label' => $order->deliveryAddress->label,
-                    'recipient_name' => $order->deliveryAddress->recipient_name,
-                    'recipient_phone' => $order->deliveryAddress->recipient_phone,
-                    'address' => $order->deliveryAddress->address,
-                    'village' => $order->deliveryAddress->village ? $order->deliveryAddress->village->name : null,
-                    'postal_code' => $order->deliveryAddress->postal_code,
-                ] : null,
-                'payment_method' => [
-                    'id' => $order->paymentMethod->id,
-                    'name' => $order->paymentMethod->name,
-                    'type' => $order->paymentMethod->type,
-                ],
-                'prescription_file' => $order->prescription_file ? MediaUrl::fromKey($order->prescription_file) : null,
-                'transfer_proof' => $order->transfer_proof ? MediaUrl::fromKey($order->transfer_proof) : null,
-                'order_notes' => $order->order_notes,
-                'order_date' => $order->order_date->format('Y-m-d'),
-                'stores' => $groupedByStore,
-                'created_at' => $order->created_at?->toISOString(),
-            ];
+            $responseData = (new OrderShowResource($order, detailed: false))->resolve();
 
-            $gatewaySession = PaymentGatewayApiHelper::initiateIfAutomatic(
-                $order->paymentMethod,
-                $order,
-                $member,
-                (float) $order->total_amount,
-                'Pembayaran order '.$order->order_number,
-            );
-
-            $paymentPayload = PaymentGatewayApiHelper::paymentPayload($gatewaySession);
+            $paymentPayload = PaymentGatewayApiHelper::paymentPayload($gatewaySession ?? null);
             if ($paymentPayload) {
                 $responseData['payment'] = $paymentPayload;
             }
 
-            $message = $gatewaySession
+            $message = ($gatewaySession ?? null)
                 ? 'Pesanan berhasil dibuat. Silakan transfer ke nomor Virtual Account berikut.'
                 : 'Pesanan berhasil dibuat';
 
             return $this->createdResponse($responseData, $message);
+        } catch (OrderOperationException $e) {
+            return $this->mapOrderOperationException($e);
         } catch (RuntimeException $e) {
-            return $this->errorResponse($e->getMessage(), 422);
+            return $this->errorResponse($e->getMessage(), 422, null, 'order.operation_failed');
         } catch (\Throwable $e) {
             DB::rollBack();
 
@@ -395,62 +342,12 @@ class OrderController extends Controller
             // Use repository
             $orders = $this->orderRepository->getPaginatedByMember($member->id, $filters, $perPage);
 
-            $formattedOrders = collect($orders->items())->map(function ($order) {
-                // Get unique product types in this order
-                $productTypes = $order->orderDetails
-                    ->map(function ($detail) {
-                        return $detail->product->type ?? null;
-                    })
-                    ->filter()
-                    ->unique()
-                    ->values()
-                    ->toArray();
-
-                return [
-                    'id' => $order->id,
-                    'order_number' => $order->order_number,
-                    'status' => $order->status,
-                    'delivery_type' => $order->delivery_type,
-                    'total_amount' => (float) $order->total_amount,
-                    'product_types' => $productTypes, // Array of product types: ['grocery'], ['pharmacy'], or ['grocery', 'pharmacy']
-                    'tracking_number' => $order->tracking_number, // Nomor resi
-                    'courier' => $order->courier ? [
-                        'id' => $order->courier->id,
-                        'name' => $order->courier->name,
-                        'phone' => $order->courier->phone,
-                    ] : null,
-                    'latest_tracking' => $order->latestDeliveryTracking ? [
-                        'status' => $order->latestDeliveryTracking->status,
-                        'notes' => $order->latestDeliveryTracking->notes,
-                        'latitude' => $order->latestDeliveryTracking->latitude,
-                        'longitude' => $order->latestDeliveryTracking->longitude,
-                        'photo' => $order->latestDeliveryTracking->photo ? MediaUrl::fromKey($order->latestDeliveryTracking->photo) : null,
-                        'updated_at' => $order->latestDeliveryTracking->updated_at?->toISOString(),
-                    ] : null,
-                    'delivery_address' => $order->deliveryAddress ? [
-                        'id' => $order->deliveryAddress->id,
-                        'label' => $order->deliveryAddress->label,
-                        'address' => $order->deliveryAddress->address,
-                        'village' => $order->deliveryAddress->village ? $order->deliveryAddress->village->name : null,
-                    ] : null,
-                    'payment_method' => $order->paymentMethod ? [
-                        'id' => $order->paymentMethod->id,
-                        'name' => $order->paymentMethod->name,
-                    ] : null,
-                    'order_date' => $order->order_date->format('Y-m-d'),
-                    'created_at' => $order->created_at?->toISOString(),
-                ];
-            });
-
-            return $this->successResponse(
+            return $this->paginatedSuccessResponse(
                 [
-                    'orders' => $formattedOrders,
+                    'orders' => OrderListResource::collection($orders),
                 ],
+                $orders,
                 'Daftar pesanan berhasil diambil',
-                200,
-                [
-                    'pagination' => $this->paginationFrom($orders),
-                ]
             );
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal mengambil daftar pesanan', $e);
@@ -469,114 +366,10 @@ class OrderController extends Controller
             $order = $this->orderRepository->findByIdAndMember($id, $member->id);
 
             if (! $order) {
-                return $this->notFoundResponse('Pesanan tidak ditemukan');
+                return $this->notFoundResponse('Pesanan tidak ditemukan', 'order.not_found');
             }
 
-            // Group by store
-            $groupedByStore = $order->orderDetails->groupBy('store_id')->map(function ($details, $storeId) {
-                $store = $details->first()->store;
-                $storeSubtotal = $details->sum('subtotal');
-
-                return [
-                    'store' => [
-                        'id' => $store->id,
-                        'name' => $store->name,
-                        'store_type' => $store->store_type,
-                        'logo' => $store->logo ? MediaUrl::fromKey($store->logo) : null,
-                    ],
-                    'items' => $details->map(function ($detail) {
-                        return [
-                            'id' => $detail->id,
-                            'product' => [
-                                'id' => $detail->product->id,
-                                'name' => $detail->product_name,
-                                'sku' => $detail->product_sku,
-                                'type' => $detail->product->type ?? null, // grocery, pharmacy, general
-                                'images' => $detail->product->images ? array_map(fn ($image) => MediaUrl::fromKey($image), $detail->product->images) : [],
-                            ],
-                            'quantity' => $detail->quantity,
-                            'product_unit' => [
-                                'id' => $detail->product_unit_id,
-                                'label' => $detail->unit_label,
-                                'conversion_factor' => (int) ($detail->conversion_factor ?? 1),
-                            ],
-                            'unit_price' => (float) $detail->unit_price,
-                            'subtotal' => (float) $detail->subtotal,
-                        ];
-                    }),
-                    'store_subtotal' => (float) $storeSubtotal,
-                ];
-            })->values();
-
-            // Format delivery tracking history
-            $trackingHistory = $order->deliveryTrackings->map(function ($tracking) {
-                return [
-                    'id' => $tracking->id,
-                    'status' => $tracking->status,
-                    'notes' => $tracking->notes,
-                    'latitude' => $tracking->latitude,
-                    'longitude' => $tracking->longitude,
-                    'photo' => $tracking->photo ? MediaUrl::fromKey($tracking->photo) : null,
-                    'created_at' => $tracking->created_at?->toISOString(),
-                    'updated_at' => $tracking->updated_at?->toISOString(),
-                ];
-            })->sortBy('created_at')->values();
-
-            $responseData = [
-                'id' => $order->id,
-                'order_number' => $order->order_number,
-                'status' => $order->status,
-                'delivery_type' => $order->delivery_type,
-                'subtotal' => (float) $order->subtotal,
-                'discount' => (float) $order->discount,
-                'delivery_fee' => (float) $order->delivery_fee,
-                'admin_fee' => (float) $order->admin_fee,
-                'total_amount' => (float) $order->total_amount,
-                'tracking_number' => $order->tracking_number, // Nomor resi
-                'courier' => $order->courier ? [
-                    'id' => $order->courier->id,
-                    'name' => $order->courier->name,
-                    'phone' => $order->courier->phone,
-                ] : null,
-                'courier_assigned_at' => $order->courier_assigned_at?->toISOString(),
-                'courier_notes' => $order->courier_notes,
-                'latest_tracking' => $order->latestDeliveryTracking ? [
-                    'status' => $order->latestDeliveryTracking->status,
-                    'notes' => $order->latestDeliveryTracking->notes,
-                    'latitude' => $order->latestDeliveryTracking->latitude,
-                    'longitude' => $order->latestDeliveryTracking->longitude,
-                    'photo' => $order->latestDeliveryTracking->photo ? MediaUrl::fromKey($order->latestDeliveryTracking->photo) : null,
-                    'updated_at' => $order->latestDeliveryTracking->updated_at?->toISOString(),
-                ] : null,
-                'tracking_history' => $trackingHistory, // History lengkap tracking
-                'delivery_address' => $order->deliveryAddress ? [
-                    'id' => $order->deliveryAddress->id,
-                    'label' => $order->deliveryAddress->label,
-                    'recipient_name' => $order->deliveryAddress->recipient_name,
-                    'recipient_phone' => $order->deliveryAddress->recipient_phone,
-                    'address' => $order->deliveryAddress->address,
-                    'village' => $order->deliveryAddress->village ? $order->deliveryAddress->village->name : null,
-                    'postal_code' => $order->deliveryAddress->postal_code,
-                ] : null,
-                'payment_method' => $order->paymentMethod ? [
-                    'id' => $order->paymentMethod->id,
-                    'name' => $order->paymentMethod->name,
-                    'type' => $order->paymentMethod->type,
-                ] : null,
-                'prescription_file' => $order->prescription_file ? MediaUrl::fromKey($order->prescription_file) : null,
-                'transfer_proof' => $order->transfer_proof ? MediaUrl::fromKey($order->transfer_proof) : null,
-                'order_notes' => $order->order_notes,
-                'cancellation_reason' => $order->cancellation_reason,
-                'order_date' => $order->order_date->format('Y-m-d'),
-                'confirmation_date' => $order->confirmation_date ? $order->confirmation_date->format('Y-m-d') : null,
-                'delivery_date' => $order->delivery_date ? $order->delivery_date->format('Y-m-d') : null,
-                'completed_date' => $order->completed_date ? $order->completed_date->format('Y-m-d') : null,
-                'stores' => $groupedByStore,
-                'created_at' => $order->created_at?->toISOString(),
-                'updated_at' => $order->updated_at?->toISOString(),
-            ];
-
-            return $this->successResponse($responseData, 'Detail pesanan berhasil diambil');
+            return $this->resourceResponse(new OrderShowResource($order), 'Detail pesanan berhasil diambil');
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal mengambil detail pesanan', $e);
         }
@@ -595,12 +388,11 @@ class OrderController extends Controller
                 ->find($id);
 
             if (! $order) {
-                return $this->notFoundResponse('Pesanan tidak ditemukan');
+                return $this->notFoundResponse('Pesanan tidak ditemukan', 'order.not_found');
             }
 
-            // Only allow cancellation for pending or confirmed orders
             if (! in_array($order->status, ['pending', 'confirmed'])) {
-                return $this->errorResponse('Pesanan tidak dapat dibatalkan karena sudah diproses', 422);
+                return $this->errorResponse('Pesanan tidak dapat dibatalkan karena sudah diproses', 422, null, 'order.cannot_cancel');
             }
 
             DB::beginTransaction();
@@ -651,12 +443,11 @@ class OrderController extends Controller
                 ->find($id);
 
             if (! $order) {
-                return $this->notFoundResponse('Pesanan tidak ditemukan');
+                return $this->notFoundResponse('Pesanan tidak ditemukan', 'order.not_found');
             }
 
-            // Allow confirmation for both 'on_delivery' and 'delivered' statuses
             if (! in_array($order->status, ['on_delivery', 'delivered'])) {
-                return $this->errorResponse('Pesanan hanya dapat dikonfirmasi saat status on_delivery atau delivered', 422);
+                return $this->errorResponse('Pesanan hanya dapat dikonfirmasi saat status on_delivery atau delivered', 422, null, 'order.cannot_confirm_delivery');
             }
 
             // Use repository to confirm delivery
@@ -676,20 +467,9 @@ class OrderController extends Controller
     /**
      * Calculate shipping fee (preview ongkir sebelum checkout)
      */
-    public function calculateShipping(Request $request): JsonResponse
+    public function calculateShipping(CalculateShippingRequest $request): JsonResponse
     {
         try {
-            // Validasi input - support 2 mode: delivery_address_id OR direct coordinates
-            $request->validate([
-                'store_id' => 'required|integer|exists:stores,id',
-                'delivery_address_id' => 'required_without_all:destination_latitude,destination_longitude|integer|exists:member_addresses,id',
-                'destination_latitude' => 'required_without:delivery_address_id|numeric|between:-90,90',
-                'destination_longitude' => 'required_without:delivery_address_id|numeric|between:-180,180',
-                'total_weight' => 'nullable|numeric|min:0',
-                'cart_item_ids' => 'nullable|array',
-                'cart_item_ids.*' => 'integer|exists:carts,id',
-            ]);
-
             $member = $request->attributes->get('member');
 
             // Determine destination coordinates
@@ -704,12 +484,11 @@ class OrderController extends Controller
                     ->first();
 
                 if (! $deliveryAddress) {
-                    return $this->notFoundResponse('Alamat pengiriman tidak ditemukan');
+                    return $this->notFoundResponse('Alamat pengiriman tidak ditemukan', 'order.delivery_address_not_found');
                 }
 
-                // Validasi koordinat alamat
                 if (empty($deliveryAddress->latitude) || empty($deliveryAddress->longitude)) {
-                    return $this->errorResponse('Koordinat alamat pengiriman belum diatur. Silakan update alamat dengan koordinat GPS.', 422);
+                    return $this->errorResponse('Koordinat alamat pengiriman belum diatur. Silakan update alamat dengan koordinat GPS.', 422, null, 'order.address_coordinates_missing');
                 }
 
                 $destinationLat = (float) $deliveryAddress->latitude;
@@ -801,5 +580,39 @@ class OrderController extends Controller
             ->orderBy('sort_order')
             ->with('tiers')
             ->first() ?? $product->ensureDefaultUnit()->loadMissing('tiers');
+    }
+
+    private function mapOrderOperationException(OrderOperationException $e): JsonResponse
+    {
+        return $this->errorResponse($e->getMessage(), $e->statusCode, $e->errors, $e->errorCode);
+    }
+
+    private function compensateFailedCheckout(Order $order): void
+    {
+        DB::transaction(function () use ($order): void {
+            $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->first();
+
+            if (! $lockedOrder || $lockedOrder->status === 'cancelled') {
+                return;
+            }
+
+            $fifo = app(ProductFifoStockService::class);
+
+            foreach ($lockedOrder->orderDetails as $detail) {
+                $product = Product::query()->whereKey($detail->product_id)->lockForUpdate()->first();
+
+                if (! $product) {
+                    continue;
+                }
+
+                $restoreBaseQty = (int) $detail->quantity * max(1, (int) ($detail->conversion_factor ?? 1));
+                $product->increment('stock_quantity', $restoreBaseQty);
+                $costPerTransactionUnit = (float) ($detail->cost_price ?? $product->purchase_price ?? 0);
+                $factor = max(1, (int) ($detail->conversion_factor ?? 1));
+                $fifo->restoreAfterSale($product, $restoreBaseQty, $costPerTransactionUnit / $factor);
+            }
+
+            $this->orderRepository->cancel($lockedOrder, 'Pembayaran gateway gagal');
+        });
     }
 }

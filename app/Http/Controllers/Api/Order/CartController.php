@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\Order;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Order\StoreCartItemRequest;
+use App\Http\Requests\Order\UpdateCartItemRequest;
 use App\Models\Cart;
 use App\Models\Product;
 use App\Models\ProductUnit;
@@ -129,32 +131,26 @@ class CartController extends Controller
     /**
      * Add item to cart
      */
-    public function store(Request $request): JsonResponse
+    public function store(StoreCartItemRequest $request): JsonResponse
     {
         try {
             $member = $request->attributes->get('member');
 
-            $request->validate([
-                'product_id' => 'required|exists:products,id',
-                'quantity' => 'required|integer|min:1',
-                'product_unit_id' => 'nullable|integer|exists:product_units,id',
-            ]);
-
             $product = Product::where('cooperative_id', $member->cooperative_id)
                 ->where('is_active', true)
-                ->find($request->product_id);
+                ->find($request->integer('product_id'));
 
             if (! $product) {
-                return $this->notFoundResponse('Produk tidak ditemukan atau tidak aktif');
+                return $this->notFoundResponse('Produk tidak ditemukan atau tidak aktif', 'order.product_not_found');
             }
 
             $productUnit = $this->resolveRequestedProductUnit(
                 product: $product,
-                productUnitId: $request->integer('product_unit_id')
+                productUnitId: $request->integer('product_unit_id') ?: null
             );
 
             if (! $productUnit) {
-                return $this->errorResponse('Satuan produk tidak valid atau tidak aktif', 422);
+                return $this->errorResponse('Satuan produk tidak valid atau tidak aktif', 422, null, 'order.invalid_product_unit');
             }
 
             DB::beginTransaction();
@@ -178,7 +174,7 @@ class CartController extends Controller
             if ($requestedBaseQuantity > $product->stock_quantity) {
                 DB::rollBack();
 
-                return $this->errorResponse('Jumlah melebihi stok yang tersedia. Stok tersedia: '.$product->stock_quantity, 422);
+                return $this->errorResponse('Jumlah melebihi stok yang tersedia. Stok tersedia: '.$product->stock_quantity, 422, null, 'order.insufficient_stock');
             }
 
             if ($existingCart) {
@@ -233,28 +229,23 @@ class CartController extends Controller
     /**
      * Update cart item quantity
      */
-    public function update(Request $request, int $id): JsonResponse
+    public function update(UpdateCartItemRequest $request, int $id): JsonResponse
     {
         try {
             $member = $request->attributes->get('member');
-
-            $request->validate([
-                'quantity' => 'required|integer|min:1',
-            ]);
 
             $cartItem = Cart::where('member_id', $member->id)
                 ->with(['product', 'productUnit'])
                 ->find($id);
 
             if (! $cartItem) {
-                return $this->notFoundResponse('Item keranjang tidak ditemukan');
+                return $this->notFoundResponse('Item keranjang tidak ditemukan', 'order.cart_item_not_found');
             }
 
             $product = $cartItem->product;
 
-            // Check if product is still active
             if (! $product->is_active) {
-                return $this->errorResponse('Produk tidak aktif lagi', 422);
+                return $this->errorResponse('Produk tidak aktif lagi', 422, null, 'order.product_inactive');
             }
 
             // Check stock availability
@@ -262,7 +253,7 @@ class CartController extends Controller
             $requestedBaseQuantity = $request->quantity * $conversionFactor;
 
             if ($product->stock_quantity < $requestedBaseQuantity) {
-                return $this->errorResponse('Stok produk tidak mencukupi. Stok tersedia: '.$product->stock_quantity, 422);
+                return $this->errorResponse('Stok produk tidak mencukupi. Stok tersedia: '.$product->stock_quantity, 422, null, 'order.insufficient_stock');
             }
 
             $cartItem->update(['quantity' => $request->quantity]);
@@ -304,7 +295,7 @@ class CartController extends Controller
             $cartItem = Cart::where('member_id', $member->id)->find($id);
 
             if (! $cartItem) {
-                return $this->notFoundResponse('Item keranjang tidak ditemukan');
+                return $this->notFoundResponse('Item keranjang tidak ditemukan', 'order.cart_item_not_found');
             }
 
             $cartItem->delete();
@@ -318,16 +309,12 @@ class CartController extends Controller
     private function resolveRequestedProductUnit(Product $product, ?int $productUnitId): ?ProductUnit
     {
         if ($productUnitId) {
-            $unit = ProductUnit::query()
+            return ProductUnit::query()
                 ->whereKey($productUnitId)
                 ->where('product_id', $product->id)
                 ->where('cooperative_id', $product->cooperative_id)
                 ->where('is_active', true)
                 ->first();
-
-            if ($unit) {
-                return $unit;
-            }
         }
 
         $default = ProductUnit::query()

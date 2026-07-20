@@ -19,9 +19,9 @@ class SavingObligationTransactionResource extends ApiJsonResource
             'confirmation_status' => $this->confirmation_status,
             'description' => $this->description,
             'transaction_date' => $this->transaction_date?->format('Y-m-d'),
-            'payment_method' => $this->when($this->relationLoaded('paymentMethod') && $this->paymentMethod, [
-                'id' => $this->paymentMethod?->id,
-                'name' => $this->paymentMethod?->name,
+            'payment_method' => $this->whenLoaded('paymentMethod', fn () => [
+                'id' => $this->paymentMethod->id,
+                'name' => $this->paymentMethod->name,
             ]),
             'created_at' => $this->created_at?->toISOString(),
         ];

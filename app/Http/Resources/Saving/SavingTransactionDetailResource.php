@@ -25,29 +25,28 @@ class SavingTransactionDetailResource extends ApiJsonResource
             'description' => $this->description,
             'transaction_date' => $this->transaction_date?->format('Y-m-d'),
             'transfer_proof_url' => MediaUrl::fromKey($this->transfer_proof),
-            'saving_account' => $this->when($this->relationLoaded('savingAccount') && $this->savingAccount, [
-                'id' => $this->savingAccount?->id,
-                'account_number' => $this->savingAccount?->account_number,
+            'saving_account' => $this->whenLoaded('savingAccount', fn () => [
+                'id' => $this->savingAccount->id,
+                'account_number' => $this->savingAccount->account_number,
                 'saving_type' => $this->when(
-                    $this->savingAccount?->relationLoaded('savingType') && $this->savingAccount?->savingType,
-                    [
-                        'id' => $this->savingAccount?->savingType?->id,
-                        'name' => $this->savingAccount?->savingType?->name,
-                        'code' => $this->savingAccount?->savingType?->code,
-                        'description' => $this->savingAccount?->savingType?->description,
+                    $this->savingAccount->relationLoaded('savingType'),
+                    fn () => [
+                        'id' => $this->savingAccount->savingType?->id,
+                        'name' => $this->savingAccount->savingType?->name,
+                        'code' => $this->savingAccount->savingType?->code,
+                        'description' => $this->savingAccount->savingType?->description,
                     ]
                 ),
             ]),
-            'payment_method' => $this->when($this->relationLoaded('paymentMethod') && $this->paymentMethod, [
-                'id' => $this->paymentMethod?->id,
-                'name' => $this->paymentMethod?->name,
-                'description' => $this->paymentMethod?->description ?? null,
+            'payment_method' => $this->whenLoaded('paymentMethod', fn () => [
+                'id' => $this->paymentMethod->id,
+                'name' => $this->paymentMethod->name,
+                'description' => $this->paymentMethod->description ?? null,
             ]),
             'member' => $this->when(
                 $this->relationLoaded('savingAccount')
-                    && $this->savingAccount?->relationLoaded('member')
-                    && $this->savingAccount?->member,
-                [
+                    && $this->savingAccount?->relationLoaded('member'),
+                fn () => [
                     'id' => $this->savingAccount?->member?->id,
                     'member_number' => $this->savingAccount?->member?->member_number,
                     'full_name' => $this->savingAccount?->member?->full_name,

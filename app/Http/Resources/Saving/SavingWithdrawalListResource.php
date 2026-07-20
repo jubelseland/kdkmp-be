@@ -23,31 +23,25 @@ class SavingWithdrawalListResource extends ApiJsonResource
             'disbursement_date' => $this->disbursement_date?->format('Y-m-d'),
             'approval_notes' => $this->approval_notes,
             'disbursement_method' => $this->disbursement_method,
-            'saving_account' => $this->when(
-                $this->relationLoaded('savingAccount') && $this->savingAccount,
-                [
-                    'id' => $this->savingAccount?->id,
-                    'account_number' => $this->savingAccount?->account_number,
-                    'saving_type' => $this->when(
-                        $this->savingAccount?->relationLoaded('savingType') && $this->savingAccount?->savingType,
-                        [
-                            'id' => $this->savingAccount?->savingType?->id,
-                            'name' => $this->savingAccount?->savingType?->name,
-                            'code' => $this->savingAccount?->savingType?->code,
-                        ]
-                    ),
-                    'balance' => (float) $this->savingAccount?->balance,
-                ]
-            ),
-            'member_bank_account' => $this->when(
-                $this->relationLoaded('memberBankAccount') && $this->memberBankAccount,
-                [
-                    'id' => $this->memberBankAccount?->id,
-                    'bank_name' => $this->memberBankAccount?->bank_name,
-                    'account_number' => $this->memberBankAccount?->account_number,
-                    'account_holder_name' => $this->memberBankAccount?->account_holder_name,
-                ]
-            ),
+            'saving_account' => $this->whenLoaded('savingAccount', fn () => [
+                'id' => $this->savingAccount->id,
+                'account_number' => $this->savingAccount->account_number,
+                'saving_type' => $this->when(
+                    $this->savingAccount->relationLoaded('savingType'),
+                    fn () => [
+                        'id' => $this->savingAccount->savingType?->id,
+                        'name' => $this->savingAccount->savingType?->name,
+                        'code' => $this->savingAccount->savingType?->code,
+                    ]
+                ),
+                'balance' => (float) $this->savingAccount->balance,
+            ]),
+            'member_bank_account' => $this->whenLoaded('memberBankAccount', fn () => [
+                'id' => $this->memberBankAccount->id,
+                'bank_name' => $this->memberBankAccount->bank_name,
+                'account_number' => $this->memberBankAccount->account_number,
+                'account_holder_name' => $this->memberBankAccount->account_holder_name,
+            ]),
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),
         ];

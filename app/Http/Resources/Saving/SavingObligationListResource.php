@@ -23,11 +23,11 @@ class SavingObligationListResource extends ApiJsonResource
             'remaining_amount' => (float) $this->remaining_amount,
             'status' => $this->status,
             'paid_off_date' => $this->paid_off_date,
-            'saving_type' => $this->when($this->relationLoaded('savingType') && $this->savingType, [
-                'id' => $this->savingType?->id,
-                'name' => $this->savingType?->name,
-                'code' => $this->savingType?->code,
-                'description' => $this->savingType?->description,
+            'saving_type' => $this->whenLoaded('savingType', fn () => [
+                'id' => $this->savingType->id,
+                'name' => $this->savingType->name,
+                'code' => $this->savingType->code,
+                'description' => $this->savingType->description,
             ]),
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),

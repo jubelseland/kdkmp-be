@@ -20,6 +20,7 @@ Terapkan pola API yang seragam pada semua modul baru maupun saat merefaktor modu
 
 - Setiap list/detail yang menyentuh relasi wajib eager load eksplisit di query (`with()`, `loadMissing()`), idealnya di repository/service — bukan di Resource.
 - Resource hanya boleh mengakses relasi lewat `whenLoaded()` / `when()`; jangan akses `$this->relation` langsung.
+- Nilai `when()` / `whenLoaded()` yang menyentuh relasi **wajib** berupa Closure (`fn () => [...]`). Array literal dievaluasi sebelum kondisi dicek dan tetap memicu lazy load.
 - Eager load harus mencerminkan field yang benar-benar diekspos Resource; jangan over-fetch tanpa alasan.
 - `Model::preventLazyLoading()` aktif di environment `local` dan `testing`; jangan dimatikan untuk menyembunyikan N+1.
 - Untuk endpoint list penting, contract/feature test sebaiknya memastikan tidak ada lazy loading (exception atau assert query count).

@@ -428,3 +428,24 @@ it('mengunci code error paket dan rekening tidak ditemukan', function () {
     $transactionResponse->assertNotFound()
         ->assertJsonPath('code', 'program.transaction_not_found');
 });
+
+it('menolak filter list program yang tidak valid dengan validation_failed', function () {
+    $this->actingAs($this->user)
+        ->getJson('/api/program-accounts?status=invalid&per_page=0')
+        ->assertUnprocessable()
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonValidationErrors(['status', 'per_page']);
+
+    $this->actingAs($this->user)
+        ->getJson('/api/program-accounts/'.$this->account->id.'/transactions?flow=x&confirmation_status=wrong')
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonValidationErrors(['confirmation_status']);
+
+    $this->actingAs($this->user)
+        ->getJson('/api/program-packages?per_page=0')
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonValidationErrors(['per_page']);
+});

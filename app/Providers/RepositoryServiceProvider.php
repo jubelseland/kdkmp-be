@@ -6,6 +6,7 @@ use App\Repositories\Contracts\CourierRepositoryInterface;
 use App\Repositories\Contracts\LoanRepositoryInterface;
 use App\Repositories\Contracts\MarketplaceRepositoryInterface;
 use App\Repositories\Contracts\MemberAddressRepositoryInterface;
+use App\Repositories\Contracts\MemberBankAccountRepositoryInterface;
 use App\Repositories\Contracts\OrderRepositoryInterface;
 use App\Repositories\Contracts\ProgramRepositoryInterface;
 use App\Repositories\Contracts\SavingRepositoryInterface;
@@ -13,6 +14,7 @@ use App\Repositories\CourierRepository;
 use App\Repositories\LoanRepository;
 use App\Repositories\MarketplaceRepository;
 use App\Repositories\MemberAddressRepository;
+use App\Repositories\MemberBankAccountRepository;
 use App\Repositories\OrderRepository;
 use App\Repositories\ProgramRepository;
 use App\Repositories\SavingRepository;
@@ -33,6 +35,7 @@ class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(MarketplaceRepositoryInterface::class, MarketplaceRepository::class);
         $this->app->bind(ProgramRepositoryInterface::class, ProgramRepository::class);
         $this->app->bind(MemberAddressRepositoryInterface::class, MemberAddressRepository::class);
+        $this->app->bind(MemberBankAccountRepositoryInterface::class, MemberBankAccountRepository::class);
     }
 
     /**

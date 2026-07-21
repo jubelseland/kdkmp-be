@@ -165,7 +165,16 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         });
 
         // Member Bank Accounts
-        Route::apiResource('member-bank-accounts', MemberBankAccountController::class);
+        Route::prefix('member-bank-accounts')->controller(MemberBankAccountController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::get('/{id}', 'show');
+            Route::middleware('throttle:transactions')->group(function () {
+                Route::post('/', 'store');
+                Route::put('/{id}', 'update');
+                Route::patch('/{id}', 'update');
+                Route::delete('/{id}', 'destroy');
+            });
+        });
 
         // Member Resignations
         Route::prefix('resignations')->controller(MemberResignationController::class)->group(function () {

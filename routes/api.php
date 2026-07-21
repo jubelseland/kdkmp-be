@@ -155,10 +155,12 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
             Route::controller(MemberAddressController::class)->group(function () {
                 Route::get('/', 'index');
                 Route::get('/{id}', 'show');
-                Route::post('/', 'store');
-                Route::put('/{id}', 'update');
-                Route::delete('/{id}', 'destroy');
-                Route::post('/{id}/set-primary', 'setPrimary');
+                Route::middleware('throttle:transactions')->group(function () {
+                    Route::post('/', 'store');
+                    Route::put('/{id}', 'update');
+                    Route::delete('/{id}', 'destroy');
+                    Route::post('/{id}/set-primary', 'setPrimary');
+                });
             });
         });
 

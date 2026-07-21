@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Repositories\Contracts\CooperativeRepositoryInterface;
 use App\Repositories\Contracts\CourierRepositoryInterface;
 use App\Repositories\Contracts\LoanRepositoryInterface;
 use App\Repositories\Contracts\MarketplaceRepositoryInterface;
@@ -13,6 +14,7 @@ use App\Repositories\Contracts\OrderRepositoryInterface;
 use App\Repositories\Contracts\ProgramRepositoryInterface;
 use App\Repositories\Contracts\SavingRepositoryInterface;
 use App\Repositories\Contracts\ShuRepositoryInterface;
+use App\Repositories\CooperativeRepository;
 use App\Repositories\CourierRepository;
 use App\Repositories\LoanRepository;
 use App\Repositories\MarketplaceRepository;
@@ -45,6 +47,7 @@ class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(MemberResignationRepositoryInterface::class, MemberResignationRepository::class);
         $this->app->bind(ShuRepositoryInterface::class, ShuRepository::class);
         $this->app->bind(NotificationRepositoryInterface::class, NotificationRepository::class);
+        $this->app->bind(CooperativeRepositoryInterface::class, CooperativeRepository::class);
     }
 
     /**

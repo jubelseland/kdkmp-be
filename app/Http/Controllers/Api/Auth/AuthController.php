@@ -5,13 +5,19 @@ namespace App\Http\Controllers\Api\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\CompleteMemberDataRequest;
 use App\Http\Requests\Auth\ForgotPasswordRequest;
+use App\Http\Requests\Auth\IndexCooperativeRequest;
+use App\Http\Requests\Auth\IndexDistrictRequest;
+use App\Http\Requests\Auth\IndexRegencyRequest;
+use App\Http\Requests\Auth\IndexVillageRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
+use App\Http\Requests\Auth\ShowCooperativeLocationRequest;
 use App\Http\Requests\Auth\UpdateEmailRequest;
 use App\Http\Requests\Auth\UpdatePasswordRequest;
 use App\Http\Requests\Auth\UpdateProfileRequest;
 use App\Http\Requests\Auth\VerifyOtpRequest;
+use App\Http\Resources\Auth\CooperativeListResource;
 use App\Http\Resources\Auth\MemberResource;
 use App\Http\Resources\Auth\UserResource;
 use App\Mail\PasswordResetMail;
@@ -22,6 +28,7 @@ use App\Models\MemberDocument;
 use App\Models\Province;
 use App\Models\Regency;
 use App\Models\User;
+use App\Repositories\Contracts\CooperativeRepositoryInterface;
 use App\Services\CacheService;
 use App\Services\NotificationService;
 use App\Traits\ApiResponse;
@@ -35,19 +42,16 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 
 class AuthController extends Controller
 {
-    protected $cacheService;
-
     use ApiResponse;
 
-    public function __construct(CacheService $cacheService)
-    {
-        $this->cacheService = $cacheService;
-    }
+    public function __construct(
+        protected CacheService $cacheService,
+        private readonly CooperativeRepositoryInterface $cooperativeRepository,
+    ) {}
 
     /**
      * Login user
@@ -384,17 +388,9 @@ class AuthController extends Controller
     /**
      * Get regencies by province (with caching)
      */
-    public function getRegencies(Request $request): JsonResponse
+    public function getRegencies(IndexRegencyRequest $request): JsonResponse
     {
-        $validator = Validator::make($request->all(), [
-            'province_id' => ['required', 'integer', 'exists:provinces,id'],
-        ]);
-
-        if ($validator->fails()) {
-            return $this->validationErrorResponse($validator->errors()->toArray(), 'Validasi gagal');
-        }
-
-        $regencies = $this->cacheService->getRegenciesByProvince($request->province_id);
+        $regencies = $this->cacheService->getRegenciesByProvince((int) $request->validated('province_id'));
 
         return $this->successResponse($regencies);
     }
@@ -402,17 +398,9 @@ class AuthController extends Controller
     /**
      * Get districts by regency (with caching)
      */
-    public function getDistricts(Request $request): JsonResponse
+    public function getDistricts(IndexDistrictRequest $request): JsonResponse
     {
-        $validator = Validator::make($request->all(), [
-            'regency_id' => ['required', 'integer', 'exists:regencies,id'],
-        ]);
-
-        if ($validator->fails()) {
-            return $this->validationErrorResponse($validator->errors()->toArray(), 'Validasi gagal');
-        }
-
-        $districts = $this->cacheService->getDistrictsByRegency($request->regency_id);
+        $districts = $this->cacheService->getDistrictsByRegency((int) $request->validated('regency_id'));
 
         return $this->successResponse($districts);
     }
@@ -420,17 +408,9 @@ class AuthController extends Controller
     /**
      * Get villages by district (with caching)
      */
-    public function getVillages(Request $request): JsonResponse
+    public function getVillages(IndexVillageRequest $request): JsonResponse
     {
-        $validator = Validator::make($request->all(), [
-            'district_id' => ['required', 'integer', 'exists:districts,id'],
-        ]);
-
-        if ($validator->fails()) {
-            return $this->validationErrorResponse($validator->errors()->toArray(), 'Validasi gagal');
-        }
-
-        $villages = $this->cacheService->getVillagesByDistrict($request->district_id);
+        $villages = $this->cacheService->getVillagesByDistrict((int) $request->validated('district_id'));
 
         return $this->successResponse($villages);
     }
@@ -442,84 +422,38 @@ class AuthController extends Controller
      * - KDKMP (multi-step location): provide village_id (optionally type=kdkmp)
      * - Koperasi umum (direct pick): provide type=umum (village_id optional)
      */
-    public function getCooperatives(Request $request): JsonResponse
+    public function getCooperatives(IndexCooperativeRequest $request): JsonResponse
     {
-        $validator = Validator::make($request->all(), [
-            'type' => ['nullable', 'in:kdkmp,umum'],
-            'village_id' => ['nullable', 'integer', 'exists:villages,id'],
-            'search' => ['nullable', 'string', 'max:100'],
-            'page' => ['nullable', 'integer', 'min:1'],
-            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
-        ]);
+        try {
+            $filters = $request->filters();
+            $cooperatives = $this->cooperativeRepository->paginateActiveForRegistration(
+                $filters,
+                $filters['per_page'],
+            );
 
-        if ($validator->fails()) {
-            return $this->validationErrorResponse($validator->errors()->toArray(), 'Validasi gagal');
+            return $this->paginatedSuccessResponse(
+                [
+                    'cooperatives' => CooperativeListResource::collection($cooperatives),
+                ],
+                $cooperatives,
+                'Daftar koperasi berhasil diambil',
+            );
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengambil daftar koperasi', $e);
         }
-
-        $type = $request->input('type');
-        $villageId = $request->input('village_id');
-        $search = $request->input('search');
-        $perPage = (int) $request->input('per_page', 15);
-
-        // Jika tipe tidak disediakan, defaultkan ke kdkmp (untuk kompatibilitas flow lama)
-        // tetapi tetap wajib village_id agar tidak mengembalikan seluruh koperasi tanpa konteks.
-        if (blank($type)) {
-            $type = 'kdkmp';
-        }
-
-        if ($type === 'kdkmp' && blank($villageId)) {
-            return $this->validationErrorResponse([
-                'village_id' => ['village_id wajib diisi untuk tipe kdkmp.'],
-            ], 'Validasi gagal');
-        }
-
-        $cooperativesQuery = Cooperative::select('id', 'name', 'legal_number', 'address', 'phone', 'email', 'village_id', 'type')
-            ->where('status', 'active')
-            ->where('type', $type)
-            ->orderBy('name');
-
-        if (filled($villageId)) {
-            $cooperativesQuery->where('village_id', $villageId);
-        }
-
-        if (filled($search)) {
-            $cooperativesQuery->where(function ($query) use ($search): void {
-                $query->where('name', 'like', '%'.$search.'%')
-                    ->orWhere('legal_number', 'like', '%'.$search.'%');
-            });
-        }
-
-        $cooperatives = $cooperativesQuery->paginate($perPage);
-
-        return $this->successResponse(
-            $cooperatives->items(),
-            'Daftar koperasi berhasil diambil',
-            200,
-            [
-                'pagination' => $this->paginationFrom($cooperatives),
-            ]
-        );
     }
 
     /**
      * Get location hierarchy for a specific cooperative
      */
-    public function getCooperativeLocation(Request $request): JsonResponse
+    public function getCooperativeLocation(ShowCooperativeLocationRequest $request): JsonResponse
     {
-        $validator = Validator::make($request->all(), [
-            'cooperative_id' => ['required', 'integer', 'exists:cooperatives,id'],
-        ]);
-
-        if ($validator->fails()) {
-            return $this->validationErrorResponse($validator->errors()->toArray(), 'Validasi gagal');
-        }
-
-        $cooperative = Cooperative::with([
-            'village.district.regency.province',
-        ])->find($request->cooperative_id);
+        $cooperative = $this->cooperativeRepository->findWithLocation(
+            (int) $request->validated('cooperative_id'),
+        );
 
         if (! $cooperative) {
-            return $this->notFoundResponse('Koperasi tidak ditemukan');
+            return $this->notFoundResponse('Koperasi tidak ditemukan', 'cooperative.not_found');
         }
 
         return $this->successResponse([

@@ -19,7 +19,7 @@ function createVillageForCooperativeTest(): Village
     return Village::create(['code' => '36010101', 'name' => 'Desa Test', 'district_id' => $district->id]);
 }
 
-it('mem-paginate daftar koperasi umum', function (): void {
+it('mem-paginate daftar koperasi umum dengan meta.pagination', function (): void {
     foreach (range(1, 20) as $index) {
         Cooperative::create([
             'village_id' => null,
@@ -33,11 +33,40 @@ it('mem-paginate daftar koperasi umum', function (): void {
 
     $response->assertSuccessful()
         ->assertJsonPath('success', true)
-        ->assertJsonCount(10, 'data')
-        ->assertJsonPath('pagination.current_page', 2)
-        ->assertJsonPath('pagination.per_page', 10)
-        ->assertJsonPath('pagination.total', 20)
-        ->assertJsonPath('pagination.last_page', 2);
+        ->assertJsonCount(10, 'data.cooperatives')
+        ->assertJsonPath('meta.pagination.current_page', 2)
+        ->assertJsonPath('meta.pagination.per_page', 10)
+        ->assertJsonPath('meta.pagination.total', 20)
+        ->assertJsonPath('meta.pagination.last_page', 2)
+        ->assertJsonStructure([
+            'data' => [
+                'cooperatives' => [
+                    [
+                        'id',
+                        'name',
+                        'legal_number',
+                        'address',
+                        'phone',
+                        'email',
+                        'village_id',
+                        'type',
+                    ],
+                ],
+            ],
+            'meta' => [
+                'pagination' => [
+                    'current_page',
+                    'last_page',
+                    'per_page',
+                    'total',
+                    'from',
+                    'to',
+                ],
+            ],
+            'links' => ['first', 'last', 'prev', 'next'],
+        ])
+        ->assertJsonMissingPath('pagination')
+        ->assertJsonMissingPath('data.pagination');
 });
 
 it('mencari koperasi umum berdasarkan nama', function (): void {
@@ -60,9 +89,9 @@ it('mencari koperasi umum berdasarkan nama', function (): void {
     $response = $this->getJson('/api/auth/cooperatives?type=umum&search=Sejahtera');
 
     $response->assertSuccessful()
-        ->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0.name', 'Koperasi Sejahtera Bersama')
-        ->assertJsonPath('pagination.total', 1);
+        ->assertJsonCount(1, 'data.cooperatives')
+        ->assertJsonPath('data.cooperatives.0.name', 'Koperasi Sejahtera Bersama')
+        ->assertJsonPath('meta.pagination.total', 1);
 });
 
 it('mencari koperasi umum berdasarkan nomor badan hukum', function (): void {
@@ -85,8 +114,8 @@ it('mencari koperasi umum berdasarkan nomor badan hukum', function (): void {
     $response = $this->getJson('/api/auth/cooperatives?type=umum&search=UNIK-999');
 
     $response->assertSuccessful()
-        ->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0.legal_number', 'AHU-UNIK-999');
+        ->assertJsonCount(1, 'data.cooperatives')
+        ->assertJsonPath('data.cooperatives.0.legal_number', 'AHU-UNIK-999');
 });
 
 it('memfilter koperasi kdkmp berdasarkan desa', function (): void {
@@ -109,15 +138,28 @@ it('memfilter koperasi kdkmp berdasarkan desa', function (): void {
     $response = $this->getJson('/api/auth/cooperatives?type=kdkmp&village_id='.$village->id);
 
     $response->assertSuccessful()
-        ->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0.name', 'KDKMP Desa Test');
+        ->assertJsonCount(1, 'data.cooperatives')
+        ->assertJsonPath('data.cooperatives.0.name', 'KDKMP Desa Test');
 });
 
 it('menolak kdkmp tanpa village_id', function (): void {
     $response = $this->getJson('/api/auth/cooperatives?type=kdkmp');
 
     $response->assertUnprocessable()
+        ->assertJsonPath('code', 'validation_failed')
         ->assertJsonValidationErrors(['village_id']);
+});
+
+it('menolak filter tidak valid', function (): void {
+    $this->getJson('/api/auth/cooperatives?type=lainnya')
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonStructure(['errors' => ['type']]);
+
+    $this->getJson('/api/auth/cooperatives?type=umum&per_page=101')
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonStructure(['errors' => ['per_page']]);
 });
 
 it('tidak menampilkan koperasi nonaktif', function (): void {
@@ -131,6 +173,45 @@ it('tidak menampilkan koperasi nonaktif', function (): void {
     $response = $this->getJson('/api/auth/cooperatives?type=umum&search=Nonaktif');
 
     $response->assertSuccessful()
-        ->assertJsonCount(0, 'data')
-        ->assertJsonPath('pagination.total', 0);
+        ->assertJsonCount(0, 'data.cooperatives')
+        ->assertJsonPath('meta.pagination.total', 0);
+});
+
+it('mengembalikan lokasi koperasi dan code not found', function (): void {
+    $village = createVillageForCooperativeTest();
+
+    $cooperative = Cooperative::create([
+        'village_id' => $village->id,
+        'name' => 'KDKMP Lokasi',
+        'type' => CooperativeType::KDKMP->value,
+        'status' => 'active',
+    ]);
+
+    $this->getJson('/api/auth/cooperative-location?cooperative_id='.$cooperative->id)
+        ->assertSuccessful()
+        ->assertJsonPath('data.cooperative.name', 'KDKMP Lokasi')
+        ->assertJsonPath('data.location.village.name', 'Desa Test')
+        ->assertJsonPath('data.location.province.name', 'Banten');
+
+    $this->getJson('/api/auth/cooperative-location?cooperative_id=999999')
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonStructure(['errors' => ['cooperative_id']]);
+});
+
+it('memvalidasi parameter lokasi wilayah', function (): void {
+    $this->getJson('/api/auth/regencies')
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonStructure(['errors' => ['province_id']]);
+
+    $this->getJson('/api/auth/districts')
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonStructure(['errors' => ['regency_id']]);
+
+    $this->getJson('/api/auth/villages')
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonStructure(['errors' => ['district_id']]);
 });

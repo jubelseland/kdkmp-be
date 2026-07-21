@@ -1,184 +1,222 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
-use App\Models\MemberResignation;
+use App\Exceptions\MemberResignationOperationException;
 use App\Models\Member;
+use App\Models\MemberResignation;
+use App\Models\PaymentMethod;
 use App\Models\SavingAccount;
 use App\Models\SavingTransaction;
 use App\Models\SavingType;
-use App\Models\PaymentMethod;
+use App\Repositories\Contracts\MemberResignationRepositoryInterface;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use App\Services\NotificationService;
 
 class MemberResignationService
 {
-  /**
-   * Approve member resignation and create withdrawal transactions
-   * 
-   * @param MemberResignation $resignation
-   * @param int $approvedBy
-   * @param string|null $notes
-   * @return void
-   */
-  public function approve(MemberResignation $resignation, int $approvedBy, ?string $notes = null): void
-  {
-    DB::transaction(function () use ($resignation, $approvedBy, $notes) {
-      // Update resignation status
-      $resignation->update([
-        'status' => 'approved',
-        'approval_date' => now(),
-        'approved_by' => $approvedBy,
-        'approval_notes' => $notes,
-        'resign_date' => now(),
-      ]);
+    public function __construct(
+        private readonly MemberResignationRepositoryInterface $resignationRepository,
+    ) {}
 
-      // Update member status
-      $member = $resignation->member;
-      $member->update([
-        'membership_status' => 'resigned',
-        'resign_date' => now(),
-      ]);
+    public function store(Member $member, array $data): MemberResignation
+    {
+        $maxRetries = 3;
+        $retryCount = 0;
 
-      // Get saving accounts for pokok and wajib
-      $savingTypes = SavingType::where('cooperative_id', $member->cooperative_id)
-        ->where('is_active', true)
-        ->where(function ($query) {
-          $query->where('code', 'like', '%POKOK%')
-            ->orWhere('code', 'like', '%WAJIB%')
-            ->orWhere('name', 'like', '%pokok%')
-            ->orWhere('name', 'like', '%wajib%');
-        })
-        ->get();
+        while ($retryCount < $maxRetries) {
+            try {
+                $resignation = DB::transaction(function () use ($member, $data) {
+                    $lockedMember = $this->resignationRepository->lockMember((int) $member->id);
 
-      // Get cash payment method (default for resignation withdrawal)
-      $cashPaymentMethod = PaymentMethod::where('cooperative_id', $member->cooperative_id)
-        ->where('type', 'cash')
-        ->where('is_active', true)
-        ->first();
+                    if ($lockedMember->membership_status === 'resigned') {
+                        throw MemberResignationOperationException::badRequest(
+                            'Anda sudah mengundurkan diri',
+                            'resignation.already_resigned',
+                        );
+                    }
 
-      if (!$cashPaymentMethod) {
-        Log::warning("No cash payment method found for cooperative {$member->cooperative_id}");
-        // Try to get any active payment method
-        $cashPaymentMethod = PaymentMethod::where('cooperative_id', $member->cooperative_id)
-          ->where('is_active', true)
-          ->first();
-      }
+                    if ($this->resignationRepository->hasPending((int) $lockedMember->id)) {
+                        throw MemberResignationOperationException::badRequest(
+                            'Anda masih memiliki pengajuan pengunduran diri yang sedang diproses',
+                            'resignation.pending_exists',
+                        );
+                    }
 
-      if (!$cashPaymentMethod) {
-        throw new \Exception('Tidak ada metode pembayaran yang tersedia untuk transaksi penarikan');
-      }
+                    return $this->resignationRepository->createForMember($lockedMember, $data);
+                });
 
-      // Create withdrawal transactions for pokok and wajib
-      foreach ($savingTypes as $savingType) {
-        $savingAccount = SavingAccount::where('member_id', $member->id)
-          ->where('saving_type_id', $savingType->id)
-          ->where('cooperative_id', $member->cooperative_id)
-          ->first();
+                NotificationService::notifyAdminsMemberResignationRequested($member, $resignation);
 
-        if (!$savingAccount || $savingAccount->balance <= 0) {
-          Log::info("Skipping withdrawal for saving type {$savingType->name} - no account or zero balance");
-          continue;
+                return $resignation;
+            } catch (QueryException $e) {
+                if ($e->getCode() == 23000 && str_contains($e->getMessage(), 'Duplicate entry')) {
+                    $retryCount++;
+                    if ($retryCount >= $maxRetries) {
+                        throw MemberResignationOperationException::unprocessable(
+                            'Gagal membuat pengajuan pengunduran diri setelah beberapa percobaan. Silakan coba lagi.',
+                            'resignation.number_conflict',
+                        );
+                    }
+
+                    usleep(100000 * $retryCount);
+
+                    continue;
+                }
+
+                throw $e;
+            }
         }
 
-        // Generate reference number
-        $referenceNumber = $this->generateTransactionReferenceNumber();
-
-        // Get transaction type from saving type
-        $transactionType = $this->getTransactionTypeFromSavingType($savingType->name);
-
-        // Create withdrawal transaction
-        $transaction = SavingTransaction::create([
-          'cooperative_id' => $member->cooperative_id,
-          'saving_account_id' => $savingAccount->id,
-          'reference_number' => $referenceNumber,
-          'transaction_type' => 'penarikan',
-          'amount' => $savingAccount->balance,
-          'balance_before' => $savingAccount->balance,
-          'balance_after' => 0, // Will be updated when confirmed
-          'payment_method_id' => $cashPaymentMethod->id,
-          'transfer_proof' => null,
-          'confirmation_status' => 'confirmed', // Auto-confirmed for resignation
-          'description' => "Penarikan saldo {$savingType->name} - Pengunduran diri anggota",
-          'transaction_date' => now()->toDateString(),
-          'processed_by' => $approvedBy,
-        ]);
-
-        // Update saving account balance
-        $savingAccount->update([
-          'balance' => 0,
-          'total_withdrawals' => $savingAccount->total_withdrawals + $transaction->amount,
-        ]);
-
-        Log::info("Created withdrawal transaction for resignation: {$referenceNumber} - Amount: {$transaction->amount}");
-      }
-
-      // Send notification to member about resignation approval
-      NotificationService::notifyMemberResignationApproved($member, $resignation);
-    });
-  }
-
-  /**
-   * Reject member resignation
-   * 
-   * @param MemberResignation $resignation
-   * @param int $rejectedBy
-   * @param string|null $notes
-   * @return void
-   */
-  public function reject(MemberResignation $resignation, int $rejectedBy, ?string $notes = null): void
-  {
-    $resignation->update([
-      'status' => 'rejected',
-      'approval_date' => now(),
-      'approved_by' => $rejectedBy,
-      'approval_notes' => $notes,
-    ]);
-
-    // Send notification to member about resignation rejection
-    $member = $resignation->member;
-    NotificationService::notifyMemberResignationRejected($member, $resignation);
-  }
-
-  /**
-   * Generate unique transaction reference number
-   */
-  private function generateTransactionReferenceNumber(): string
-  {
-    $prefix = 'TRX';
-    $date = now();
-    $day = $date->format('d');
-    $month = $date->format('m');
-    $year = $date->format('Y');
-    $random = strtoupper(substr(str_shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 4));
-
-    $referenceNumber = $prefix . $day . $month . $year . $random;
-
-    // Ensure uniqueness
-    while (SavingTransaction::where('reference_number', $referenceNumber)->exists()) {
-      $random = strtoupper(substr(str_shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 4));
-      $referenceNumber = $prefix . $day . $month . $year . $random;
+        throw MemberResignationOperationException::unprocessable(
+            'Gagal membuat pengajuan pengunduran diri',
+            'resignation.create_failed',
+        );
     }
 
-    return $referenceNumber;
-  }
+    public function cancel(Member $member, int $resignationId): void
+    {
+        DB::transaction(function () use ($member, $resignationId) {
+            $this->resignationRepository->lockMember((int) $member->id);
+            $resignation = $this->resignationRepository->findPendingByMember(
+                (int) $member->id,
+                $resignationId,
+                lockForUpdate: true,
+            );
 
-  /**
-   * Get transaction type from saving type name
-   */
-  private function getTransactionTypeFromSavingType(string $savingTypeName): string
-  {
-    $name = strtoupper(trim($savingTypeName));
+            if (! $resignation) {
+                throw MemberResignationOperationException::notFound(
+                    'Pengajuan pengunduran diri tidak ditemukan atau tidak dapat dibatalkan',
+                );
+            }
 
-    if (strpos($name, 'POKOK') !== false) {
-      return 'pokok';
-    } elseif (strpos($name, 'WAJIB') !== false) {
-      return 'wajib';
-    } elseif (strpos($name, 'SUKARELA') !== false) {
-      return 'sukarela';
-    } else {
-      return 'sukarela';
+            $this->resignationRepository->delete($resignation);
+        });
     }
-  }
+
+    /**
+     * Approve member resignation and create withdrawal transactions.
+     */
+    public function approve(MemberResignation $resignation, int $approvedBy, ?string $notes = null): void
+    {
+        DB::transaction(function () use ($resignation, $approvedBy, $notes) {
+            $resignation->update([
+                'status' => 'approved',
+                'approval_date' => now(),
+                'approved_by' => $approvedBy,
+                'approval_notes' => $notes,
+                'resign_date' => now(),
+            ]);
+
+            $member = $resignation->member;
+            $member->update([
+                'membership_status' => 'resigned',
+                'resign_date' => now(),
+            ]);
+
+            $savingTypes = SavingType::where('cooperative_id', $member->cooperative_id)
+                ->where('is_active', true)
+                ->where(function ($query) {
+                    $query->where('code', 'like', '%POKOK%')
+                        ->orWhere('code', 'like', '%WAJIB%')
+                        ->orWhere('name', 'like', '%pokok%')
+                        ->orWhere('name', 'like', '%wajib%');
+                })
+                ->get();
+
+            $cashPaymentMethod = PaymentMethod::where('cooperative_id', $member->cooperative_id)
+                ->where('type', 'cash')
+                ->where('is_active', true)
+                ->first();
+
+            if (! $cashPaymentMethod) {
+                Log::warning("No cash payment method found for cooperative {$member->cooperative_id}");
+                $cashPaymentMethod = PaymentMethod::where('cooperative_id', $member->cooperative_id)
+                    ->where('is_active', true)
+                    ->first();
+            }
+
+            if (! $cashPaymentMethod) {
+                throw new \Exception('Tidak ada metode pembayaran yang tersedia untuk transaksi penarikan');
+            }
+
+            foreach ($savingTypes as $savingType) {
+                $savingAccount = SavingAccount::where('member_id', $member->id)
+                    ->where('saving_type_id', $savingType->id)
+                    ->where('cooperative_id', $member->cooperative_id)
+                    ->first();
+
+                if (! $savingAccount || $savingAccount->balance <= 0) {
+                    Log::info("Skipping withdrawal for saving type {$savingType->name} - no account or zero balance");
+
+                    continue;
+                }
+
+                $referenceNumber = $this->generateTransactionReferenceNumber();
+
+                $transaction = SavingTransaction::create([
+                    'cooperative_id' => $member->cooperative_id,
+                    'saving_account_id' => $savingAccount->id,
+                    'reference_number' => $referenceNumber,
+                    'transaction_type' => 'penarikan',
+                    'amount' => $savingAccount->balance,
+                    'balance_before' => $savingAccount->balance,
+                    'balance_after' => 0,
+                    'payment_method_id' => $cashPaymentMethod->id,
+                    'transfer_proof' => null,
+                    'confirmation_status' => 'confirmed',
+                    'description' => "Penarikan saldo {$savingType->name} - Pengunduran diri anggota",
+                    'transaction_date' => now()->toDateString(),
+                    'processed_by' => $approvedBy,
+                ]);
+
+                $savingAccount->update([
+                    'balance' => 0,
+                    'total_withdrawals' => $savingAccount->total_withdrawals + $transaction->amount,
+                ]);
+
+                Log::info("Created withdrawal transaction for resignation: {$referenceNumber} - Amount: {$transaction->amount}");
+            }
+
+            NotificationService::notifyMemberResignationApproved($member, $resignation);
+        });
+    }
+
+    /**
+     * Reject member resignation.
+     */
+    public function reject(MemberResignation $resignation, int $rejectedBy, ?string $notes = null): void
+    {
+        $resignation->update([
+            'status' => 'rejected',
+            'approval_date' => now(),
+            'approved_by' => $rejectedBy,
+            'approval_notes' => $notes,
+        ]);
+
+        $member = $resignation->member;
+        NotificationService::notifyMemberResignationRejected($member, $resignation);
+    }
+
+    private function generateTransactionReferenceNumber(): string
+    {
+        $prefix = 'TRX';
+        $date = now();
+        $day = $date->format('d');
+        $month = $date->format('m');
+        $year = $date->format('Y');
+        $random = strtoupper(substr(str_shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 4));
+
+        $referenceNumber = $prefix.$day.$month.$year.$random;
+
+        while (SavingTransaction::where('reference_number', $referenceNumber)->exists()) {
+            $random = strtoupper(substr(str_shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 4));
+            $referenceNumber = $prefix.$day.$month.$year.$random;
+        }
+
+        return $referenceNumber;
+    }
 }

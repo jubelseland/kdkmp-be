@@ -109,8 +109,10 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::controller(NotificationController::class)->prefix('notifications')->group(function () {
         Route::get('/', 'index');
         Route::get('/unread-count', 'unreadCount');
-        Route::put('/{id}/read', 'markAsRead');
-        Route::put('/mark-all-read', 'markAllAsRead');
+        Route::middleware('throttle:transactions')->group(function () {
+            Route::put('/mark-all-read', 'markAllAsRead');
+            Route::put('/{id}/read', 'markAsRead');
+        });
     });
 
     // Geocoding - Available to all authenticated users (no member.exists middleware)

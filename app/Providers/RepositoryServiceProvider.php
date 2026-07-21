@@ -8,6 +8,7 @@ use App\Repositories\Contracts\MarketplaceRepositoryInterface;
 use App\Repositories\Contracts\MemberAddressRepositoryInterface;
 use App\Repositories\Contracts\MemberBankAccountRepositoryInterface;
 use App\Repositories\Contracts\MemberResignationRepositoryInterface;
+use App\Repositories\Contracts\NotificationRepositoryInterface;
 use App\Repositories\Contracts\OrderRepositoryInterface;
 use App\Repositories\Contracts\ProgramRepositoryInterface;
 use App\Repositories\Contracts\SavingRepositoryInterface;
@@ -18,6 +19,7 @@ use App\Repositories\MarketplaceRepository;
 use App\Repositories\MemberAddressRepository;
 use App\Repositories\MemberBankAccountRepository;
 use App\Repositories\MemberResignationRepository;
+use App\Repositories\NotificationRepository;
 use App\Repositories\OrderRepository;
 use App\Repositories\ProgramRepository;
 use App\Repositories\SavingRepository;
@@ -42,6 +44,7 @@ class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(MemberBankAccountRepositoryInterface::class, MemberBankAccountRepository::class);
         $this->app->bind(MemberResignationRepositoryInterface::class, MemberResignationRepository::class);
         $this->app->bind(ShuRepositoryInterface::class, ShuRepository::class);
+        $this->app->bind(NotificationRepositoryInterface::class, NotificationRepository::class);
     }
 
     /**

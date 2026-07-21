@@ -57,7 +57,7 @@ class CourierOrderDetailResource extends ApiJsonResource
 
                 return [
                     'recipient_name' => $this->deliveryAddress->recipient_name,
-                    'phone' => $this->deliveryAddress->phone,
+                    'phone' => $this->deliveryAddress->recipient_phone,
                     'full_address' => $this->deliveryAddress->full_address,
                     'latitude' => $this->deliveryAddress->latitude,
                     'longitude' => $this->deliveryAddress->longitude,

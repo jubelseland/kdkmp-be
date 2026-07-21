@@ -3,9 +3,9 @@
 namespace App\Repositories;
 
 use App\Models\Courier;
-use App\Models\Order;
-use App\Models\CourierWithdrawal;
 use App\Models\CourierBankAccount;
+use App\Models\CourierWithdrawal;
+use App\Models\Order;
 use App\Repositories\Contracts\CourierRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -28,7 +28,7 @@ class CourierRepository implements CourierRepositoryInterface
         $query = Order::where('courier_id', $courierId)
             ->with([
                 'member',
-                'deliveryAddress',
+                'deliveryAddress.village',
                 'orderDetails.product',
                 'orderDetails.store',
                 'latestDeliveryTracking',
@@ -70,7 +70,7 @@ class CourierRepository implements CourierRepositoryInterface
         return Order::where('courier_id', $courierId)
             ->with([
                 'member',
-                'deliveryAddress',
+                'deliveryAddress.village',
                 'orderDetails.product',
                 'orderDetails.store',
                 'latestDeliveryTracking',
@@ -131,7 +131,7 @@ class CourierRepository implements CourierRepositoryInterface
     public function getCourierStatistics(int $courierId): array
     {
         $courier = Courier::find($courierId);
-        if (!$courier) {
+        if (! $courier) {
             return [];
         }
 

@@ -42,7 +42,7 @@ class OrderResource extends ApiJsonResource
                 'id' => $this->deliveryAddress->id,
                 'label' => $this->deliveryAddress->label,
                 'recipient_name' => $this->deliveryAddress->recipient_name,
-                'phone' => $this->deliveryAddress->phone,
+                'phone' => $this->deliveryAddress->recipient_phone,
                 'address' => $this->deliveryAddress->address,
                 'village' => $this->deliveryAddress->relationLoaded('village') && $this->deliveryAddress->village
                     ? [

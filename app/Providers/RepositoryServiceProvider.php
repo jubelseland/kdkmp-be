@@ -12,6 +12,7 @@ use App\Repositories\Contracts\MemberResignationRepositoryInterface;
 use App\Repositories\Contracts\NotificationRepositoryInterface;
 use App\Repositories\Contracts\OrderRepositoryInterface;
 use App\Repositories\Contracts\ProgramRepositoryInterface;
+use App\Repositories\Contracts\ReportRepositoryInterface;
 use App\Repositories\Contracts\SavingRepositoryInterface;
 use App\Repositories\Contracts\ShuRepositoryInterface;
 use App\Repositories\CooperativeRepository;
@@ -24,6 +25,7 @@ use App\Repositories\MemberResignationRepository;
 use App\Repositories\NotificationRepository;
 use App\Repositories\OrderRepository;
 use App\Repositories\ProgramRepository;
+use App\Repositories\ReportRepository;
 use App\Repositories\SavingRepository;
 use App\Repositories\ShuRepository;
 use Illuminate\Support\ServiceProvider;
@@ -48,6 +50,7 @@ class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(ShuRepositoryInterface::class, ShuRepository::class);
         $this->app->bind(NotificationRepositoryInterface::class, NotificationRepository::class);
         $this->app->bind(CooperativeRepositoryInterface::class, CooperativeRepository::class);
+        $this->app->bind(ReportRepositoryInterface::class, ReportRepository::class);
     }
 
     /**

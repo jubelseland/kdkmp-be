@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Repositories\ArticleRepository;
+use App\Repositories\Contracts\ArticleRepositoryInterface;
 use App\Repositories\Contracts\CooperativeRepositoryInterface;
 use App\Repositories\Contracts\CourierRepositoryInterface;
 use App\Repositories\Contracts\LoanRepositoryInterface;
@@ -38,6 +40,7 @@ class RepositoryServiceProvider extends ServiceProvider
     public function register(): void
     {
         // Bind repository interfaces to their implementations
+        $this->app->bind(ArticleRepositoryInterface::class, ArticleRepository::class);
         $this->app->bind(LoanRepositoryInterface::class, LoanRepository::class);
         $this->app->bind(SavingRepositoryInterface::class, SavingRepository::class);
         $this->app->bind(OrderRepositoryInterface::class, OrderRepository::class);

@@ -6,8 +6,7 @@ namespace App\Http\Controllers\Api\Member;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Member\PaymentMethodResource;
-use App\Models\PaymentMethod;
-use App\Services\CacheService;
+use App\Repositories\Contracts\PaymentMethodRepositoryInterface;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,20 +16,17 @@ class PaymentMethodController extends Controller
     use ApiResponse;
 
     public function __construct(
-        private readonly CacheService $cacheService,
+        private readonly PaymentMethodRepositoryInterface $paymentMethodRepository,
     ) {}
 
     public function index(Request $request): JsonResponse
     {
         try {
-            $user = $request->user();
-            $cooperativeId = $user?->cooperative_id;
+            $cooperativeId = $request->user()?->cooperative_id
+                ? (int) $request->user()->cooperative_id
+                : null;
 
-            if (! $cooperativeId) {
-                $paymentMethods = PaymentMethod::query()->where('is_active', true)->get();
-            } else {
-                $paymentMethods = $this->cacheService->getPaymentMethodsByCooperative($cooperativeId);
-            }
+            $paymentMethods = $this->paymentMethodRepository->listActive($cooperativeId);
 
             return $this->successResponse([
                 'payment_methods' => PaymentMethodResource::collection($paymentMethods),
@@ -44,9 +40,7 @@ class PaymentMethodController extends Controller
     public function show(int $id): JsonResponse
     {
         try {
-            $paymentMethod = PaymentMethod::query()
-                ->where('is_active', true)
-                ->find($id);
+            $paymentMethod = $this->paymentMethodRepository->findActiveById($id);
 
             if (! $paymentMethod) {
                 return $this->notFoundResponse(

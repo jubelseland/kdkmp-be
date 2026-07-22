@@ -3,7 +3,9 @@
 namespace App\Providers;
 
 use App\Repositories\ArticleRepository;
+use App\Repositories\CartRepository;
 use App\Repositories\Contracts\ArticleRepositoryInterface;
+use App\Repositories\Contracts\CartRepositoryInterface;
 use App\Repositories\Contracts\CooperativeRepositoryInterface;
 use App\Repositories\Contracts\CourierRepositoryInterface;
 use App\Repositories\Contracts\LoanRepositoryInterface;
@@ -13,6 +15,7 @@ use App\Repositories\Contracts\MemberBankAccountRepositoryInterface;
 use App\Repositories\Contracts\MemberResignationRepositoryInterface;
 use App\Repositories\Contracts\NotificationRepositoryInterface;
 use App\Repositories\Contracts\OrderRepositoryInterface;
+use App\Repositories\Contracts\PaymentMethodRepositoryInterface;
 use App\Repositories\Contracts\ProgramRepositoryInterface;
 use App\Repositories\Contracts\ReportRepositoryInterface;
 use App\Repositories\Contracts\SavingRepositoryInterface;
@@ -26,6 +29,7 @@ use App\Repositories\MemberBankAccountRepository;
 use App\Repositories\MemberResignationRepository;
 use App\Repositories\NotificationRepository;
 use App\Repositories\OrderRepository;
+use App\Repositories\PaymentMethodRepository;
 use App\Repositories\ProgramRepository;
 use App\Repositories\ReportRepository;
 use App\Repositories\SavingRepository;
@@ -41,6 +45,7 @@ class RepositoryServiceProvider extends ServiceProvider
     {
         // Bind repository interfaces to their implementations
         $this->app->bind(ArticleRepositoryInterface::class, ArticleRepository::class);
+        $this->app->bind(CartRepositoryInterface::class, CartRepository::class);
         $this->app->bind(LoanRepositoryInterface::class, LoanRepository::class);
         $this->app->bind(SavingRepositoryInterface::class, SavingRepository::class);
         $this->app->bind(OrderRepositoryInterface::class, OrderRepository::class);
@@ -54,6 +59,7 @@ class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(NotificationRepositoryInterface::class, NotificationRepository::class);
         $this->app->bind(CooperativeRepositoryInterface::class, CooperativeRepository::class);
         $this->app->bind(ReportRepositoryInterface::class, ReportRepository::class);
+        $this->app->bind(PaymentMethodRepositoryInterface::class, PaymentMethodRepository::class);
     }
 
     /**

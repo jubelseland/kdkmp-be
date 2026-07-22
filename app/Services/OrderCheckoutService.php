@@ -27,6 +27,7 @@ class OrderCheckoutService
     public function __construct(
         private readonly OrderRepositoryInterface $orderRepository,
         private readonly ProductFifoStockService $fifoStockService,
+        private readonly OrderInventoryService $inventoryService,
     ) {}
 
     /**
@@ -174,20 +175,7 @@ class OrderCheckoutService
                 return;
             }
 
-            foreach ($lockedOrder->orderDetails as $detail) {
-                $product = Product::query()->whereKey($detail->product_id)->lockForUpdate()->first();
-
-                if (! $product) {
-                    continue;
-                }
-
-                $restoreBaseQty = (int) $detail->quantity * max(1, (int) ($detail->conversion_factor ?? 1));
-                $product->increment('stock_quantity', $restoreBaseQty);
-                $costPerTransactionUnit = (float) ($detail->cost_price ?? $product->purchase_price ?? 0);
-                $factor = max(1, (int) ($detail->conversion_factor ?? 1));
-                $this->fifoStockService->restoreAfterSale($product, $restoreBaseQty, $costPerTransactionUnit / $factor);
-            }
-
+            $this->inventoryService->restoreForOrder($lockedOrder);
             $this->orderRepository->cancel($lockedOrder, 'Pembayaran gateway gagal');
         });
     }

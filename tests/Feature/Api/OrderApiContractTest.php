@@ -190,6 +190,57 @@ it('mengunci kontrak keranjang dan error code cart item', function () {
             ],
         ]);
 
+    $addResponse = $this->actingAs($this->user)->postJson('/api/cart', [
+        'product_id' => $this->product->id,
+        'quantity' => 2,
+    ]);
+
+    $addResponse->assertCreated()
+        ->assertJsonPath('data.cart_item.product.id', $this->product->id)
+        ->assertJsonPath('data.cart_item.quantity', 2)
+        ->assertJsonStructure([
+            'data' => [
+                'cart_item' => [
+                    'id',
+                    'product' => ['id', 'name', 'selling_price', 'effective_price'],
+                    'quantity',
+                    'product_unit',
+                    'unit_price',
+                    'total_price',
+                ],
+            ],
+        ]);
+
+    $cartItemId = $addResponse->json('data.cart_item.id');
+
+    $this->actingAs($this->user)
+        ->putJson('/api/cart/'.$cartItemId, ['quantity' => 3])
+        ->assertSuccessful()
+        ->assertJsonPath('data.cart_item.quantity', 3);
+
+    $listWithItem = $this->actingAs($this->user)->getJson('/api/cart');
+    $listWithItem->assertSuccessful()
+        ->assertJsonPath('data.summary.total_items', 3)
+        ->assertJsonPath('data.cart.0.store.id', $this->store->id)
+        ->assertJsonStructure([
+            'data' => [
+                'cart' => [[
+                    'store' => ['id', 'name', 'slug', 'store_type', 'logo'],
+                    'items' => [[
+                        'id',
+                        'product' => ['id', 'sku', 'name', 'type', 'images'],
+                        'quantity',
+                        'unit_price',
+                        'total_price',
+                        'is_available',
+                        'max_quantity',
+                        'created_at',
+                    ]],
+                    'store_total',
+                ]],
+            ],
+        ]);
+
     $missingItemResponse = $this->actingAs($this->user)->deleteJson('/api/cart/999999');
 
     $missingItemResponse->assertNotFound()
@@ -202,6 +253,107 @@ it('mengunci validation_failed saat tambah cart tanpa payload', function () {
     $response->assertStatus(422)
         ->assertJsonPath('code', 'validation_failed')
         ->assertJsonStructure(['errors' => ['product_id', 'quantity']]);
+});
+
+it('membatalkan pesanan pending, mengembalikan stok, dan mengunci envelope cancel', function () {
+    $response = $this->actingAs($this->user)
+        ->putJson('/api/orders/'.$this->order->id.'/cancel', [
+            'cancellation_reason' => 'Berubah pikiran',
+        ]);
+
+    $response->assertSuccessful()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('data.id', $this->order->id)
+        ->assertJsonPath('data.order_number', 'ORD-CONTRACT-001')
+        ->assertJsonPath('data.status', 'cancelled')
+        ->assertJsonPath('data.cancellation_reason', 'Berubah pikiran')
+        ->assertJsonMissingPath('data.completed_date');
+
+    $freshOrder = $this->order->fresh();
+
+    expect($freshOrder->status)->toBe('cancelled');
+    expect($freshOrder->stock_restored_at)->not->toBeNull();
+    expect((int) $this->product->fresh()->stock_quantity)->toBe(21);
+});
+
+it('memakai alasan default saat cancel tanpa cancellation_reason', function () {
+    $this->actingAs($this->user)
+        ->putJson('/api/orders/'.$this->order->id.'/cancel')
+        ->assertSuccessful()
+        ->assertJsonPath('data.status', 'cancelled')
+        ->assertJsonPath('data.cancellation_reason', 'Dibatalkan oleh anggota');
+});
+
+it('mengunci code error order.cannot_cancel saat pesanan sudah diproses', function () {
+    $this->order->updateQuietly(['status' => 'processed']);
+
+    $this->actingAs($this->user)
+        ->putJson('/api/orders/'.$this->order->id.'/cancel')
+        ->assertUnprocessable()
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('code', 'order.cannot_cancel');
+
+    expect((int) $this->product->fresh()->stock_quantity)->toBe(20);
+});
+
+it('mengunci code error order.not_found saat cancel pesanan orang lain / tidak ada', function () {
+    $this->actingAs($this->user)
+        ->putJson('/api/orders/999999/cancel')
+        ->assertNotFound()
+        ->assertJsonPath('code', 'order.not_found');
+});
+
+it('mengonfirmasi pesanan delivered menjadi completed dengan completed_date Y-m-d', function () {
+    $this->order->updateQuietly(['status' => 'delivered']);
+
+    $response = $this->actingAs($this->user)
+        ->putJson('/api/orders/'.$this->order->id.'/confirm-delivery');
+
+    $response->assertSuccessful()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('data.id', $this->order->id)
+        ->assertJsonPath('data.order_number', 'ORD-CONTRACT-001')
+        ->assertJsonPath('data.status', 'completed')
+        ->assertJsonPath('data.completed_date', now()->format('Y-m-d'))
+        ->assertJsonMissingPath('data.cancellation_reason');
+
+    expect($this->order->fresh()->status)->toBe('completed');
+});
+
+it('confirm-delivery idempotent saat pesanan sudah completed', function () {
+    $this->order->updateQuietly([
+        'status' => 'completed',
+        'completed_date' => '2026-07-19',
+    ]);
+
+    $this->actingAs($this->user)
+        ->putJson('/api/orders/'.$this->order->id.'/confirm-delivery')
+        ->assertSuccessful()
+        ->assertJsonPath('data.status', 'completed')
+        ->assertJsonPath('data.completed_date', '2026-07-19');
+
+    expect($this->order->fresh()->completed_date->format('Y-m-d'))->toBe('2026-07-19');
+});
+
+it('mengunci validation_failed calculate-shipping tanpa field wajib', function () {
+    $this->actingAs($this->user)
+        ->postJson('/api/orders/calculate-shipping', [])
+        ->assertUnprocessable()
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonValidationErrors(['store_id']);
+});
+
+it('mengunci code error confirm-delivery tidak valid', function () {
+    $this->actingAs($this->user)
+        ->putJson('/api/orders/'.$this->order->id.'/confirm-delivery')
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'order.cannot_confirm_delivery');
+
+    $this->actingAs($this->user)
+        ->putJson('/api/orders/999999/confirm-delivery')
+        ->assertNotFound()
+        ->assertJsonPath('code', 'order.not_found');
 });
 
 it('menolak filter list order/cart yang tidak valid dengan validation_failed', function () {

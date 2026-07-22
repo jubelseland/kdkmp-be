@@ -73,6 +73,19 @@ class OrderRepository implements OrderRepositoryInterface
     }
 
     /**
+     * Get order by ID for a specific member with a pessimistic lock.
+     * Must be called inside a database transaction.
+     */
+    public function findByIdAndMemberForUpdate(int $orderId, int $memberId): ?Order
+    {
+        return Order::query()
+            ->where('id', $orderId)
+            ->where('member_id', $memberId)
+            ->lockForUpdate()
+            ->first();
+    }
+
+    /**
      * Create a new order from cart
      */
     public function createFromCart(array $data): Order

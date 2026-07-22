@@ -40,7 +40,11 @@ class OrderController extends Controller
     {
         try {
             $member = $request->attributes->get('member');
-            $result = $this->checkoutService->checkout($request, $member);
+            $result = $this->checkoutService->checkout($member, [
+                ...$request->validated(),
+                'prescription_file' => $request->file('prescription_file'),
+                'transfer_proof' => $request->file('transfer_proof'),
+            ]);
 
             $responseData = (new OrderShowResource($result['order'], detailed: false))->resolve();
 

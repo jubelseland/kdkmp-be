@@ -103,7 +103,10 @@ class ProgramTransactionController extends Controller
             $member = $request->attributes->get('member');
             $user = $request->user();
 
-            $result = $this->depositService->createPendingDeposit($request, $member, $user, $accountId);
+            $result = $this->depositService->createPendingDeposit($member, $user, $accountId, [
+                ...$request->validated(),
+                'transfer_proof' => $request->file('transfer_proof'),
+            ]);
 
             $note = $result['gateway_session']
                 ? 'Balance akan diupdate setelah pembayaran VA dikonfirmasi'

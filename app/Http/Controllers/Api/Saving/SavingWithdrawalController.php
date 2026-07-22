@@ -77,7 +77,7 @@ class SavingWithdrawalController extends Controller
     {
         try {
             $member = $request->attributes->get('member');
-            $withdrawal = $this->withdrawalService->create($request, $member);
+            $withdrawal = $this->withdrawalService->create($member, $request->validated());
 
             return $this->createdResponse(
                 new SavingWithdrawalCreatedResource($withdrawal),

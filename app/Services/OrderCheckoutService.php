@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Exceptions\OrderOperationException;
-use App\Http\Requests\Order\CheckoutRequest;
 use App\Models\Cart;
 use App\Models\Member;
 use App\Models\MemberAddress;
@@ -15,51 +14,75 @@ use App\Models\PaymentGatewaySession;
 use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\ProductUnit;
+use App\Repositories\Contracts\CartRepositoryInterface;
+use App\Repositories\Contracts\MemberAddressRepositoryInterface;
 use App\Repositories\Contracts\OrderRepositoryInterface;
 use App\Support\PaymentGatewayApiHelper;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 use Throwable;
 
 class OrderCheckoutService
 {
     public function __construct(
         private readonly OrderRepositoryInterface $orderRepository,
+        private readonly CartRepositoryInterface $cartRepository,
+        private readonly MemberAddressRepositoryInterface $memberAddressRepository,
         private readonly ProductFifoStockService $fifoStockService,
         private readonly OrderInventoryService $inventoryService,
     ) {}
 
     /**
+     * @param  array{
+     *     type?: string|null,
+     *     delivery_type: string,
+     *     delivery_address_id?: int|null,
+     *     payment_method_id: int,
+     *     order_notes?: string|null,
+     *     delivery_fee?: float|int|string|null,
+     *     admin_fee?: float|int|string|null,
+     *     discount?: float|int|string|null,
+     *     prescription_file?: UploadedFile|null,
+     *     transfer_proof?: UploadedFile|null
+     * }  $data
      * @return array{order: Order, gateway_session: ?PaymentGatewaySession}
      */
-    public function checkout(CheckoutRequest $request, Member $member): array
+    public function checkout(Member $member, array $data): array
     {
-        $cartItems = $this->loadCartItems($member, $request->input('type'));
+        $productType = $data['type'] ?? null;
+        $cartItems = $this->cartRepository->getByMember(
+            (int) $member->id,
+            $productType,
+            ['product.store', 'productUnit.tiers'],
+        );
 
         if ($cartItems->isEmpty()) {
-            $typeMessage = $request->filled('type')
-                ? "Keranjang {$request->type} kosong. Tidak dapat melakukan checkout"
+            $typeMessage = filled($productType)
+                ? "Keranjang {$productType} kosong. Tidak dapat melakukan checkout"
                 : 'Keranjang kosong. Tidak dapat melakukan checkout';
 
             throw OrderOperationException::unprocessable($typeMessage, 'order.cart_empty');
         }
 
-        $deliveryAddress = $this->resolveDeliveryAddress($request, $member);
-        $paymentMethod = $this->resolvePaymentMethod($request, $member);
+        $deliveryAddress = $this->resolveDeliveryAddress($member, $data);
+        $paymentMethod = $this->resolvePaymentMethod($member, (int) $data['payment_method_id']);
 
         $hasPharmacyProducts = $cartItems->some(function ($item) {
             return $item->product->type === 'pharmacy' && $item->product->requires_prescription;
         });
 
-        if ($hasPharmacyProducts && ! $request->hasFile('prescription_file')) {
+        $prescriptionFile = $data['prescription_file'] ?? null;
+        if ($hasPharmacyProducts && ! ($prescriptionFile instanceof UploadedFile)) {
             throw OrderOperationException::unprocessable(
                 'Resep dokter diperlukan untuk produk farmasi yang memerlukan resep',
                 'order.prescription_required',
             );
         }
 
-        $order = DB::transaction(function () use ($request, $member, $cartItems, $paymentMethod) {
+        $order = DB::transaction(function () use ($data, $member, $cartItems, $paymentMethod, $prescriptionFile) {
             [$subtotal, $errors] = $this->validateCartStockAndSubtotal($cartItems, (int) $member->id);
 
             if ($errors !== []) {
@@ -70,17 +93,18 @@ class OrderCheckoutService
                 );
             }
 
-            $deliveryFee = $this->resolveDeliveryFee($request, $cartItems);
-            $adminFee = $request->admin_fee ?? 0;
-            $discount = $request->discount ?? 0;
+            $deliveryFee = $this->resolveDeliveryFee($data, $cartItems);
+            $adminFee = $data['admin_fee'] ?? 0;
+            $discount = $data['discount'] ?? 0;
             $totalAmount = max(0, $subtotal + $deliveryFee + $adminFee - $discount);
 
-            $prescriptionFilePath = $request->hasFile('prescription_file')
-                ? $request->file('prescription_file')->store('prescriptions', 's3')
+            $prescriptionFilePath = $prescriptionFile instanceof UploadedFile
+                ? $prescriptionFile->store('prescriptions', 's3')
                 : null;
 
-            $transferProofPath = $request->hasFile('transfer_proof')
-                ? $request->file('transfer_proof')->store('orders/transfer_proof', 's3')
+            $transferProof = $data['transfer_proof'] ?? null;
+            $transferProofPath = $transferProof instanceof UploadedFile
+                ? $transferProof->store('orders/transfer_proof', 's3')
                 : null;
 
             $order = $this->orderRepository->createFromCart([
@@ -91,13 +115,13 @@ class OrderCheckoutService
                 'delivery_fee' => $deliveryFee,
                 'admin_fee' => $adminFee,
                 'total_amount' => $totalAmount,
-                'delivery_type' => $request->delivery_type,
-                'delivery_address_id' => $request->delivery_address_id ?? null,
+                'delivery_type' => $data['delivery_type'],
+                'delivery_address_id' => $data['delivery_address_id'] ?? null,
                 'prescription_file' => $prescriptionFilePath,
                 'transfer_proof' => $transferProofPath,
                 'status' => 'pending',
                 'payment_method_id' => $paymentMethod->id,
-                'order_notes' => $request->order_notes,
+                'order_notes' => $data['order_notes'] ?? null,
             ]);
 
             foreach ($cartItems as $cartItem) {
@@ -114,7 +138,7 @@ class OrderCheckoutService
                 $baseUnitCost = (float) $fifoAlloc['weighted_unit_cost'];
                 $transactionUnitCost = $baseUnitCost * $conversionFactor;
 
-                OrderDetail::create([
+                OrderDetail::query()->create([
                     'order_id' => $order->id,
                     'product_id' => $product->id,
                     'product_unit_id' => $productUnit?->id,
@@ -132,7 +156,7 @@ class OrderCheckoutService
                 $product->decrement('stock_quantity', $baseQty);
             }
 
-            Cart::whereIn('id', $cartItems->pluck('id')->all())->delete();
+            $this->cartRepository->softDeleteByIds($cartItems->pluck('id')->map(fn ($id): int => (int) $id)->all());
 
             return $order;
         });
@@ -181,41 +205,28 @@ class OrderCheckoutService
     }
 
     /**
-     * @return Collection<int, Cart>
+     * @param  array{delivery_type: string, delivery_address_id?: int|null}  $data
      */
-    private function loadCartItems(Member $member, mixed $productType): Collection
+    private function resolveDeliveryAddress(Member $member, array $data): ?MemberAddress
     {
-        $cartItems = $member->cartItems()
-            ->with(['product.store', 'productUnit.tiers']);
-
-        if ($productType) {
-            $cartItems->whereHas('product', function ($q) use ($productType) {
-                $q->where('type', $productType);
-            });
-        }
-
-        return $cartItems->get();
-    }
-
-    private function resolveDeliveryAddress(CheckoutRequest $request, Member $member): ?MemberAddress
-    {
-        if ($request->delivery_type !== 'delivery') {
+        if (($data['delivery_type'] ?? null) !== 'delivery') {
             return null;
         }
 
-        if (! $request->delivery_address_id) {
+        $addressId = $data['delivery_address_id'] ?? null;
+        if (! $addressId) {
             throw OrderOperationException::unprocessable(
                 'Alamat pengiriman wajib diisi untuk pengiriman',
                 'order.delivery_address_required',
             );
         }
 
-        $deliveryAddress = $member->addresses()
-            ->where('id', $request->delivery_address_id)
-            ->where('is_active', true)
-            ->first();
+        $deliveryAddress = $this->memberAddressRepository->findByMember(
+            (int) $member->id,
+            (int) $addressId,
+        );
 
-        if (! $deliveryAddress) {
+        if (! $deliveryAddress || ! $deliveryAddress->is_active) {
             throw OrderOperationException::notFound(
                 'Alamat pengiriman tidak ditemukan atau tidak aktif',
                 'order.delivery_address_not_found',
@@ -225,14 +236,14 @@ class OrderCheckoutService
         return $deliveryAddress;
     }
 
-    private function resolvePaymentMethod(CheckoutRequest $request, Member $member): PaymentMethod
+    private function resolvePaymentMethod(Member $member, int $paymentMethodId): PaymentMethod
     {
-        $paymentMethod = PaymentMethod::query()
-            ->where('cooperative_id', $member->cooperative_id)
-            ->where('is_active', true)
-            ->find($request->payment_method_id);
-
-        if (! $paymentMethod) {
+        try {
+            $paymentMethod = PaymentGatewayApiHelper::resolvePaymentMethod(
+                $paymentMethodId,
+                (int) $member->cooperative_id,
+            );
+        } catch (RuntimeException) {
             throw OrderOperationException::notFound(
                 'Metode pembayaran tidak ditemukan atau tidak aktif',
                 'order.payment_method_not_found',
@@ -279,19 +290,27 @@ class OrderCheckoutService
     }
 
     /**
+     * @param  array{
+     *     delivery_type: string,
+     *     delivery_address_id?: int|null,
+     *     delivery_fee?: float|int|string|null
+     * }  $data
      * @param  Collection<int, Cart>  $cartItems
      */
-    private function resolveDeliveryFee(CheckoutRequest $request, Collection $cartItems): float|int
+    private function resolveDeliveryFee(array $data, Collection $cartItems): float|int
     {
-        $deliveryFee = $request->delivery_fee ?? 0;
+        $deliveryFee = $data['delivery_fee'] ?? 0;
 
-        if (! empty($deliveryFee) || $request->delivery_type !== 'delivery' || ! $request->delivery_address_id) {
+        if (! empty($deliveryFee) || ($data['delivery_type'] ?? null) !== 'delivery' || empty($data['delivery_address_id'])) {
             return $deliveryFee;
         }
 
         try {
             $storeId = $cartItems->first()->product->store_id;
-            $deliveryAddress = MemberAddress::find($request->delivery_address_id);
+            $deliveryAddress = $this->memberAddressRepository->findByMember(
+                (int) $cartItems->first()->member_id,
+                (int) $data['delivery_address_id'],
+            );
 
             if ($deliveryAddress && $deliveryAddress->latitude && $deliveryAddress->longitude) {
                 $totalWeight = $cartItems->sum(function ($item) {

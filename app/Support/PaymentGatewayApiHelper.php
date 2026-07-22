@@ -7,15 +7,14 @@ use App\Models\PaymentGatewaySession;
 use App\Models\PaymentMethod;
 use App\Services\PaymentGateway\PaymentGatewayService;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Http\Request;
 use RuntimeException;
 
 final class PaymentGatewayApiHelper
 {
-    public static function resolvePaymentMethod(Request $request, int $cooperativeId): PaymentMethod
+    public static function resolvePaymentMethod(int $paymentMethodId, int $cooperativeId): PaymentMethod
     {
         $paymentMethod = PaymentMethod::query()
-            ->whereKey($request->integer('payment_method_id'))
+            ->whereKey($paymentMethodId)
             ->where('cooperative_id', $cooperativeId)
             ->where('is_active', true)
             ->first();

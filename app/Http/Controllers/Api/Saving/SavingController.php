@@ -133,7 +133,10 @@ class SavingController extends Controller
             $member = $request->attributes->get('member');
             $user = $request->user();
 
-            $result = $this->depositService->createPendingDeposit($request, $member, $user);
+            $result = $this->depositService->createPendingDeposit($member, $user, [
+                ...$request->validated(),
+                'transfer_proof' => $request->file('transfer_proof'),
+            ]);
 
             $responseData = [
                 'transaction' => new SavingTransactionResource($result['transaction']),
@@ -301,7 +304,10 @@ class SavingController extends Controller
             $user = $request->user();
             $member = $request->attributes->get('member');
 
-            $result = $this->obligationPaymentService->pay($request, $member, $user);
+            $result = $this->obligationPaymentService->pay($member, $user, [
+                ...$request->validated(),
+                'transfer_proof' => $request->file('transfer_proof'),
+            ]);
 
             $responseData = [
                 'transactions' => SavingPaymentTransactionResource::collection(collect($result['transactions'])),

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use App\Exceptions\ProgramOperationException;
@@ -7,11 +9,10 @@ use App\Helpers\NumberGenerator;
 use App\Models\Member;
 use App\Models\PaymentGatewaySession;
 use App\Models\ProgramAccount;
-use App\Models\ProgramObligation;
 use App\Models\ProgramTransaction;
 use App\Models\User;
+use App\Repositories\Contracts\ProgramRepositoryInterface;
 use App\Support\PaymentGatewayApiHelper;
-use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -19,7 +20,18 @@ use Throwable;
 
 class ProgramDepositService
 {
+    public function __construct(
+        private readonly ProgramRepositoryInterface $programRepository,
+    ) {}
+
     /**
+     * @param  array{
+     *     amount: float|int|string,
+     *     payment_method_id: int,
+     *     program_obligation_id: int,
+     *     description?: string|null,
+     *     transfer_proof?: UploadedFile|null
+     * }  $data
      * @return array{
      *     transaction: ProgramTransaction,
      *     account: ProgramAccount,
@@ -28,16 +40,17 @@ class ProgramDepositService
      * }
      */
     public function createPendingDeposit(
-        Request $request,
         Member $member,
         User $user,
         int $accountId,
+        array $data,
     ): array {
-        $account = ProgramAccount::query()
-            ->whereKey($accountId)
-            ->where('member_id', $member->id)
-            ->where('cooperative_id', $user->cooperative_id)
-            ->first();
+        $account = $this->programRepository->findAccountForMember(
+            $accountId,
+            (int) $member->id,
+            (int) $user->cooperative_id,
+            'basic',
+        );
 
         if (! $account) {
             throw ProgramOperationException::notFound(
@@ -47,7 +60,10 @@ class ProgramDepositService
         }
 
         try {
-            $paymentMethod = PaymentGatewayApiHelper::resolvePaymentMethod($request, (int) $user->cooperative_id);
+            $paymentMethod = PaymentGatewayApiHelper::resolvePaymentMethod(
+                (int) $data['payment_method_id'],
+                (int) $user->cooperative_id,
+            );
         } catch (RuntimeException $e) {
             throw ProgramOperationException::notFound(
                 $e->getMessage(),
@@ -55,27 +71,30 @@ class ProgramDepositService
             );
         }
 
-        $amount = (float) $request->input('amount');
-        $transferProofPath = $this->storeTransferProof($request->file('transfer_proof'), $member->id);
+        $amount = (float) $data['amount'];
+        $transferProof = $data['transfer_proof'] ?? null;
+        $transferProofPath = $this->storeTransferProof(
+            $transferProof instanceof UploadedFile ? $transferProof : null,
+            (int) $member->id,
+        );
+        $obligationId = (int) $data['program_obligation_id'];
+        $description = $data['description'] ?? null;
 
         $transaction = DB::transaction(function () use (
-            $request,
             $user,
             $account,
             $paymentMethod,
             $amount,
             $transferProofPath,
+            $obligationId,
+            $description,
         ): ProgramTransaction {
-            $lockedAccount = ProgramAccount::query()
-                ->whereKey($account->id)
-                ->lockForUpdate()
-                ->firstOrFail();
+            $lockedAccount = $this->programRepository->lockAccountById((int) $account->id);
 
-            $obligation = ProgramObligation::query()
-                ->whereKey($request->integer('program_obligation_id'))
-                ->where('program_account_id', $lockedAccount->id)
-                ->lockForUpdate()
-                ->first();
+            $obligation = $this->programRepository->findAccountObligationForUpdate(
+                (int) $lockedAccount->id,
+                $obligationId,
+            );
 
             if (! $obligation) {
                 throw ProgramOperationException::notFound(
@@ -91,11 +110,7 @@ class ProgramDepositService
                 );
             }
 
-            $coveredAmount = (float) ProgramTransaction::query()
-                ->where('program_obligation_id', $obligation->id)
-                ->whereIn('confirmation_status', ['pending', 'confirmed'])
-                ->sum('amount');
-
+            $coveredAmount = $this->programRepository->sumCoveredObligationAmount((int) $obligation->id);
             $maxPayable = max(0, (float) $obligation->obligated_amount - $coveredAmount);
 
             if ($maxPayable <= 0) {
@@ -112,7 +127,7 @@ class ProgramDepositService
                 );
             }
 
-            return ProgramTransaction::create([
+            return $this->programRepository->createTransaction([
                 'cooperative_id' => $user->cooperative_id,
                 'program_account_id' => $lockedAccount->id,
                 'program_obligation_id' => $obligation->id,
@@ -124,7 +139,7 @@ class ProgramDepositService
                 'payment_method_id' => $paymentMethod->id,
                 'transfer_proof' => $transferProofPath,
                 'confirmation_status' => 'pending',
-                'description' => $request->input('description') ?? "Pembayaran tagihan {$obligation->period_label}",
+                'description' => $description ?? "Pembayaran tagihan {$obligation->period_label}",
                 'transaction_date' => now()->toDateString(),
             ]);
         });

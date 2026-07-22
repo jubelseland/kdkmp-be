@@ -234,6 +234,11 @@ class SavingRepository implements SavingRepositoryInterface
             ->find($withdrawalId);
     }
 
+    public function createWithdrawal(array $data): SavingWithdrawal
+    {
+        return SavingWithdrawal::query()->create($data);
+    }
+
     public function getBalanceByType(int $memberId, int $cooperativeId): array
     {
         return SavingAccount::with('savingType')

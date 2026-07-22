@@ -97,6 +97,17 @@ interface ProgramRepositoryInterface
 
     public function findAccountObligation(int $accountId, int $obligationId): ?ProgramObligation;
 
+    public function findAccountObligationForUpdate(int $accountId, int $obligationId): ?ProgramObligation;
+
+    public function lockAccountById(int $accountId): ProgramAccount;
+
+    public function sumCoveredObligationAmount(int $obligationId): float;
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function createTransaction(array $data): ProgramTransaction;
+
     public function findCurrentObligation(int $accountId, int $year, int $month): ?ProgramObligation;
 
     public function findNextOpenObligation(int $accountId): ?ProgramObligation;

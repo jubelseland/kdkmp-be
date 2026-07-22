@@ -95,7 +95,7 @@ class LoanPaymentController extends Controller
     {
         try {
             $member = $request->attributes->get('member');
-            $result = $this->loanPaymentService->store($request, $member, $loanId, [
+            $result = $this->loanPaymentService->store($member, $request->user(), $loanId, [
                 ...$request->validated(),
                 'transfer_proof' => $request->file('transfer_proof'),
             ]);

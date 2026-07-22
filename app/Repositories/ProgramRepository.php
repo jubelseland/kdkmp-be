@@ -272,6 +272,36 @@ class ProgramRepository implements ProgramRepositoryInterface
             ->find($obligationId);
     }
 
+    public function findAccountObligationForUpdate(int $accountId, int $obligationId): ?ProgramObligation
+    {
+        return ProgramObligation::query()
+            ->whereKey($obligationId)
+            ->where('program_account_id', $accountId)
+            ->lockForUpdate()
+            ->first();
+    }
+
+    public function lockAccountById(int $accountId): ProgramAccount
+    {
+        return ProgramAccount::query()
+            ->whereKey($accountId)
+            ->lockForUpdate()
+            ->firstOrFail();
+    }
+
+    public function sumCoveredObligationAmount(int $obligationId): float
+    {
+        return (float) ProgramTransaction::query()
+            ->where('program_obligation_id', $obligationId)
+            ->whereIn('confirmation_status', ['pending', 'confirmed'])
+            ->sum('amount');
+    }
+
+    public function createTransaction(array $data): ProgramTransaction
+    {
+        return ProgramTransaction::query()->create($data);
+    }
+
     public function findCurrentObligation(int $accountId, int $year, int $month): ?ProgramObligation
     {
         return ProgramObligation::query()

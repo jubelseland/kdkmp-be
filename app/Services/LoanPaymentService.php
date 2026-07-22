@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Exceptions\LoanOperationException;
+use App\Helpers\NumberGenerator;
 use App\Models\LoanPayment;
 use App\Models\LoanSchedule;
 use App\Models\Member;
 use App\Models\PaymentGatewaySession;
+use App\Models\User;
 use App\Repositories\Contracts\LoanRepositoryInterface;
 use App\Support\PaymentGatewayApiHelper;
-use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
@@ -35,9 +36,8 @@ class LoanPaymentService
      *     gateway_session: ?PaymentGatewaySession
      * }
      */
-    public function store(Request $request, Member $member, int $loanId, array $data): array
+    public function store(Member $member, User $user, int $loanId, array $data): array
     {
-        $user = $request->user();
         $loan = $this->loanRepository->findOwnedLoan(
             $loanId,
             (int) $member->id,
@@ -87,7 +87,7 @@ class LoanPaymentService
 
             $payment = LoanPayment::create([
                 'cooperative_id' => $user->cooperative_id,
-                'reference_number' => $this->generatePaymentNumber(),
+                'reference_number' => NumberGenerator::generateLoanPaymentReference((int) $user->cooperative_id),
                 'loan_id' => $loan->id,
                 'loan_schedule_id' => $schedule->id,
                 'payment_method_id' => $data['payment_method_id'],
@@ -109,7 +109,10 @@ class LoanPaymentService
             ];
         });
 
-        $paymentMethod = PaymentGatewayApiHelper::resolvePaymentMethod($request, (int) $user->cooperative_id);
+        $paymentMethod = PaymentGatewayApiHelper::resolvePaymentMethod(
+            (int) $data['payment_method_id'],
+            (int) $user->cooperative_id,
+        );
         $gatewaySession = PaymentGatewayApiHelper::initiateIfAutomatic(
             $paymentMethod,
             $result['payment'],
@@ -123,13 +126,5 @@ class LoanPaymentService
             'schedule' => $result['schedule'],
             'gateway_session' => $gatewaySession,
         ];
-    }
-
-    private function generatePaymentNumber(): string
-    {
-        $dateString = now()->format('Ymd');
-        $randomSuffix = strtoupper(substr(str_shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 4));
-
-        return "PAY{$dateString}{$randomSuffix}";
     }
 }

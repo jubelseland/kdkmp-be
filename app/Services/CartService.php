@@ -10,11 +10,18 @@ use App\Models\Member;
 use App\Models\Product;
 use App\Models\ProductUnit;
 use App\Models\Store;
+use App\Repositories\Contracts\CartRepositoryInterface;
+use App\Repositories\Contracts\MarketplaceRepositoryInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class CartService
 {
+    public function __construct(
+        private readonly MarketplaceRepositoryInterface $marketplaceRepository,
+        private readonly CartRepositoryInterface $cartRepository,
+    ) {}
+
     /**
      * @param  array{type?: list<string>|null}  $filters
      * @return array{
@@ -24,7 +31,11 @@ class CartService
      */
     public function getGroupedCart(Member $member, array $filters = []): array
     {
-        $cartItems = $this->loadCartItems($member, $filters['type'] ?? null);
+        $cartItems = $this->cartRepository->getByMember(
+            (int) $member->id,
+            $filters['type'] ?? null,
+            ['product.store', 'product.categories', 'productUnit'],
+        );
 
         $groups = [];
         $totalAmount = 0.0;
@@ -73,10 +84,10 @@ class CartService
      */
     public function addItem(Member $member, int $productId, int $quantity, ?int $productUnitId = null): array
     {
-        $product = Product::query()
-            ->where('cooperative_id', $member->cooperative_id)
-            ->where('is_active', true)
-            ->find($productId);
+        $product = $this->marketplaceRepository->findActiveProduct(
+            (int) $member->cooperative_id,
+            (string) $productId,
+        );
 
         if (! $product) {
             throw OrderOperationException::notFound(
@@ -95,11 +106,11 @@ class CartService
         }
 
         $cartItem = DB::transaction(function () use ($member, $product, $productUnit, $quantity): Cart {
-            $existingCart = Cart::withTrashed()
-                ->where('member_id', $member->id)
-                ->where('product_id', $product->id)
-                ->where('product_unit_id', $productUnit->id)
-                ->first();
+            $existingCart = $this->cartRepository->findWithTrashedByMemberProductUnit(
+                (int) $member->id,
+                (int) $product->id,
+                (int) $productUnit->id,
+            );
 
             $currentQuantity = ($existingCart && ! $existingCart->trashed())
                 ? (int) $existingCart->quantity
@@ -125,7 +136,7 @@ class CartService
                 return $existingCart->fresh(['product.store', 'product.categories', 'productUnit']) ?? $existingCart;
             }
 
-            $created = Cart::query()->create([
+            $created = $this->cartRepository->create([
                 'member_id' => $member->id,
                 'product_id' => $product->id,
                 'product_unit_id' => $productUnit->id,
@@ -146,10 +157,11 @@ class CartService
      */
     public function updateItem(Member $member, int $cartItemId, int $quantity): array
     {
-        $cartItem = Cart::query()
-            ->where('member_id', $member->id)
-            ->with(['product', 'productUnit'])
-            ->find($cartItemId);
+        $cartItem = $this->cartRepository->findByMember(
+            (int) $member->id,
+            $cartItemId,
+            ['product', 'productUnit'],
+        );
 
         if (! $cartItem) {
             throw OrderOperationException::notFound(
@@ -188,9 +200,7 @@ class CartService
 
     public function removeItem(Member $member, int $cartItemId): void
     {
-        $cartItem = Cart::query()
-            ->where('member_id', $member->id)
-            ->find($cartItemId);
+        $cartItem = $this->cartRepository->findByMember((int) $member->id, $cartItemId);
 
         if (! $cartItem) {
             throw OrderOperationException::notFound(
@@ -200,24 +210,6 @@ class CartService
         }
 
         $cartItem->delete();
-    }
-
-    /**
-     * @param  list<string>|null  $types
-     * @return Collection<int, Cart>
-     */
-    private function loadCartItems(Member $member, ?array $types = null): Collection
-    {
-        $query = $member->cartItems()
-            ->with(['product.store', 'product.categories', 'productUnit']);
-
-        if (! empty($types)) {
-            $query->whereHas('product', function ($q) use ($types): void {
-                $q->whereIn('type', $types);
-            });
-        }
-
-        return $query->get();
     }
 
     private function resolveRequestedProductUnit(Product $product, ?int $productUnitId): ?ProductUnit

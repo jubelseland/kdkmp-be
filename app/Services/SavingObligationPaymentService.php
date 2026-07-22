@@ -1,26 +1,35 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use App\Exceptions\SavingOperationException;
 use App\Helpers\NumberGenerator;
 use App\Models\Member;
 use App\Models\PaymentGatewaySession;
+use App\Models\PaymentMethod;
 use App\Models\SavingAccount;
 use App\Models\SavingObligation;
 use App\Models\SavingTransaction;
 use App\Models\User;
 use App\Support\PaymentGatewayApiHelper;
 use App\Support\SavingPeriodFormatter;
-use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
 class SavingObligationPaymentService
 {
     /**
+     * @param  array{
+     *     obligation_ids: list<int>,
+     *     payment_method_id: int,
+     *     description?: string|null,
+     *     transfer_proof?: UploadedFile|null
+     * }  $data
      * @return array{
      *     transactions: list<SavingTransaction>,
      *     obligations: list<SavingObligation>,
@@ -29,12 +38,25 @@ class SavingObligationPaymentService
      *     total_amount: float
      * }
      */
-    public function pay(Request $request, Member $member, User $user): array
+    public function pay(Member $member, User $user, array $data): array
     {
-        $obligationIds = $request->input('obligation_ids', []);
-        $transferProofPath = $this->storeTransferProof($request->file('transfer_proof'), $member->id);
+        $obligationIds = array_map('intval', $data['obligation_ids'] ?? []);
+        $transferProof = $data['transfer_proof'] ?? null;
+        $transferProofPath = $this->storeTransferProof(
+            $transferProof instanceof UploadedFile ? $transferProof : null,
+            (int) $member->id,
+        );
+        $paymentMethodId = (int) $data['payment_method_id'];
+        $description = $data['description'] ?? 'Pembayaran tagihan wajib';
 
-        $result = DB::transaction(function () use ($obligationIds, $request, $member, $user, $transferProofPath): array {
+        $result = DB::transaction(function () use (
+            $obligationIds,
+            $member,
+            $user,
+            $transferProofPath,
+            $paymentMethodId,
+            $description,
+        ): array {
             $obligations = $member->savingObligations()
                 ->with(['savingType'])
                 ->whereIn('id', $obligationIds)
@@ -90,7 +112,7 @@ class SavingObligationPaymentService
                 foreach ($typeObligations as $obligation) {
                     $paymentAmount = $obligation->remaining_amount;
 
-                    $transactions[] = SavingTransaction::create([
+                    $transactions[] = SavingTransaction::query()->create([
                         'cooperative_id' => $user->cooperative_id,
                         'saving_account_id' => $savingAccount->id,
                         'saving_obligation_id' => $obligation->id,
@@ -99,10 +121,10 @@ class SavingObligationPaymentService
                         'amount' => $paymentAmount,
                         'balance_before' => $balanceBefore,
                         'balance_after' => $balanceBefore,
-                        'payment_method_id' => $request->integer('payment_method_id'),
+                        'payment_method_id' => $paymentMethodId,
                         'transfer_proof' => $transferProofPath,
                         'confirmation_status' => 'pending',
-                        'description' => $request->input('description') ?? 'Pembayaran tagihan wajib',
+                        'description' => $description,
                         'transaction_date' => now()->toDateString(),
                     ]);
 
@@ -123,7 +145,10 @@ class SavingObligationPaymentService
         $gatewaySession = null;
 
         try {
-            $paymentMethod = PaymentGatewayApiHelper::resolvePaymentMethod($request, (int) $user->cooperative_id);
+            $paymentMethod = PaymentGatewayApiHelper::resolvePaymentMethod(
+                $paymentMethodId,
+                (int) $user->cooperative_id,
+            );
 
             if ($paymentMethod->isAutomatic()) {
                 if ($result['transactions'] === []) {
@@ -145,7 +170,7 @@ class SavingObligationPaymentService
                     $primaryTransaction,
                     $member,
                     $totalAmount,
-                    $request->input('description') ?? 'Pembayaran tagihan wajib',
+                    $description,
                 );
 
                 if ($gatewaySession && $siblingIds !== []) {
@@ -171,6 +196,127 @@ class SavingObligationPaymentService
             'gateway_session' => $gatewaySession,
             'total_amount' => $totalAmount,
         ];
+    }
+
+    /**
+     * Tandai kewajiban lunas dari admin Filament (langsung confirmed + update saldo).
+     *
+     * @param  Collection<int, SavingObligation>|iterable<SavingObligation>  $obligations
+     * @return array{paid_count: int}
+     */
+    public function markPaidByAdmin(iterable $obligations, ?int $processedById = null): array
+    {
+        $processedById ??= Auth::id();
+        $records = Collection::make($obligations)->values();
+
+        if ($records->isEmpty()) {
+            return ['paid_count' => 0];
+        }
+
+        $paidRecords = $records->filter(fn (SavingObligation $record): bool => $record->status === 'paid');
+        if ($paidRecords->isNotEmpty()) {
+            throw SavingOperationException::unprocessable(
+                'Tidak bisa menandai kewajiban sebagai lunas karena ada '.$paidRecords->count()
+                    .' kewajiban yang sudah lunas. Silakan pilih hanya kewajiban yang belum lunas!',
+                'saving.obligation_already_paid',
+            );
+        }
+
+        $unreleasedRecords = $records->filter(fn (SavingObligation $record): bool => ! $record->is_release);
+        if ($unreleasedRecords->isNotEmpty()) {
+            throw SavingOperationException::unprocessable(
+                'Tidak bisa menandai kewajiban sebagai lunas karena ada '.$unreleasedRecords->count()
+                    .' kewajiban yang belum dirilis. Silakan rilis terlebih dahulu!',
+                'saving.obligation_not_released',
+            );
+        }
+
+        $cooperativeIds = $records->pluck('cooperative_id')->unique()->filter();
+        $missingPaymentMethod = $cooperativeIds->first(
+            fn (int $cooperativeId): bool => ! PaymentMethod::query()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('is_active', true)
+                ->exists(),
+        );
+
+        if ($missingPaymentMethod !== null) {
+            throw SavingOperationException::unprocessable(
+                'Belum ada metode pembayaran aktif. Atur metode pembayaran terlebih dahulu.',
+                'saving.payment_method_missing',
+            );
+        }
+
+        return DB::transaction(function () use ($records, $processedById): array {
+            $paidCount = 0;
+
+            foreach ($records as $record) {
+                $record = SavingObligation::query()
+                    ->with(['savingType', 'member'])
+                    ->lockForUpdate()
+                    ->findOrFail($record->id);
+
+                if ($record->status === 'paid') {
+                    continue;
+                }
+
+                $record->update([
+                    'status' => 'paid',
+                    'paid_off_date' => now(),
+                    'remaining_amount' => 0,
+                ]);
+
+                $savingAccount = SavingAccount::query()
+                    ->where('member_id', $record->member_id)
+                    ->where('saving_type_id', $record->saving_type_id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($savingAccount) {
+                    $paymentMethod = PaymentMethod::query()
+                        ->where('cooperative_id', $record->cooperative_id)
+                        ->where('is_active', true)
+                        ->orderBy('created_at')
+                        ->firstOrFail();
+
+                    $amount = (float) $record->obligated_amount;
+                    $balanceBefore = (float) $savingAccount->balance;
+                    $balanceAfter = $balanceBefore + $amount;
+                    $savingTypeName = $record->savingType->name ?? '';
+
+                    SavingTransaction::query()->create([
+                        'reference_number' => NumberGenerator::generateSavingTransactionReferenceNumber(
+                            (int) $record->cooperative_id,
+                        ),
+                        'transaction_type' => NumberGenerator::resolveSavingTransactionType($savingTypeName),
+                        'transaction_date' => now(),
+                        'amount' => $amount,
+                        'saving_account_id' => $savingAccount->id,
+                        'saving_obligation_id' => $record->id,
+                        'payment_method_id' => $paymentMethod->id,
+                        'cooperative_id' => $record->cooperative_id,
+                        'confirmation_status' => 'confirmed',
+                        'balance_before' => $balanceBefore,
+                        'balance_after' => $balanceAfter,
+                        'processed_by' => $processedById,
+                        'description' => 'Pembayaran kewajiban simpanan '.$savingTypeName
+                            .' periode '.$record->period_month.'/'.$record->period_year,
+                    ]);
+
+                    $savingAccount->update([
+                        'balance' => $balanceAfter,
+                        'total_deposits' => $savingAccount->total_deposits + $amount,
+                    ]);
+
+                    $record->update([
+                        'paid_amount' => $record->obligated_amount,
+                    ]);
+                }
+
+                $paidCount++;
+            }
+
+            return ['paid_count' => $paidCount];
+        });
     }
 
     /**

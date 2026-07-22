@@ -83,6 +83,11 @@ interface SavingRepositoryInterface
 
     public function findWithdrawalByIdAndMember(int $withdrawalId, int $memberId): ?SavingWithdrawal;
 
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function createWithdrawal(array $data): SavingWithdrawal;
+
     public function getBalanceByType(int $memberId, int $cooperativeId): array;
 
     public function getMemberStatistics(int $memberId, int $cooperativeId): array;

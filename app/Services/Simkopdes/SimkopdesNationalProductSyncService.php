@@ -2,6 +2,7 @@
 
 namespace App\Services\Simkopdes;
 
+use App\Contracts\SimkopdesHttpClientInterface;
 use App\Models\SimkopdesNationalProduct;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -11,7 +12,7 @@ use Throwable;
 final class SimkopdesNationalProductSyncService
 {
     public function __construct(
-        private readonly SimkopdesHttpClient $httpClient,
+        private readonly SimkopdesHttpClientInterface $httpClient,
         private readonly SimkopdesResponseDecoder $decoder,
     ) {}
 

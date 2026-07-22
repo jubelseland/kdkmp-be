@@ -5,6 +5,7 @@ namespace App\Filament\Resources\SavingAccounts\RelationManagers;
 use App\Filament\Resources\SavingTransactions\Schemas\SavingTransactionForm;
 use App\Models\SavingAccount;
 use App\Models\User;
+use App\Services\SavingTransactionSettlementService;
 use App\Support\UploadHelper;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -279,47 +280,21 @@ class SavingTransactionsRelationManager extends RelationManager
                         ->modalHeading('Approve Transaksi')
                         ->modalDescription('Apakah Anda yakin ingin menyetujui transaksi ini?')
                         ->action(function ($record) {
-                            $savingAccount = $record->savingAccount;
-                            $balanceBefore = $record->balance_before;
-                            $amount = $record->amount;
+                            try {
+                                app(SavingTransactionSettlementService::class)->settle($record, Auth::id());
 
-                            // Hitung balance_after berdasarkan jenis transaksi
-                            $balanceAfter = $balanceBefore;
-                            if ($record->transaction_type === 'pokok' || $record->transaction_type === 'wajib' || $record->transaction_type === 'sukarela') {
-                                $balanceAfter = $balanceBefore + $amount;
-                            } elseif ($record->transaction_type === 'penarikan') {
-                                // Validasi saldo cukup untuk penarikan
-                                if ($balanceBefore < $amount) {
-                                    Notification::make()
-                                        ->title('Gagal Approve')
-                                        ->body('Saldo tidak mencukupi untuk penarikan')
-                                        ->danger()
-                                        ->send();
-
-                                    return;
-                                }
-                                $balanceAfter = $balanceBefore - $amount;
+                                Notification::make()
+                                    ->title('Transaksi Disetujui')
+                                    ->body('Saldo rekening telah diperbarui')
+                                    ->success()
+                                    ->send();
+                            } catch (\Throwable $e) {
+                                Notification::make()
+                                    ->title('Gagal Approve')
+                                    ->body($e->getMessage())
+                                    ->danger()
+                                    ->send();
                             }
-
-                            // Update transaksi
-                            $record->update([
-                                'confirmation_status' => 'confirmed',
-                                'balance_after' => $balanceAfter,
-                                'processed_by' => Auth::id(),
-                            ]);
-
-                            // Update saldo rekening
-                            $savingAccount->update([
-                                'balance' => $balanceAfter,
-                                'total_deposits' => $savingAccount->total_deposits + (in_array($record->transaction_type, ['pokok', 'wajib', 'sukarela']) ? $amount : 0),
-                                'total_withdrawals' => $savingAccount->total_withdrawals + ($record->transaction_type === 'penarikan' ? $amount : 0),
-                            ]);
-
-                            Notification::make()
-                                ->title('Transaksi Disetujui')
-                                ->body('Saldo rekening telah diperbarui')
-                                ->success()
-                                ->send();
                         }),
 
                     Action::make('reject')
@@ -338,34 +313,25 @@ class SavingTransactionsRelationManager extends RelationManager
                         ->modalHeading('Tolak Transaksi')
                         ->modalIcon('heroicon-o-x-circle')
                         ->action(function ($record, array $data) {
-                            // Jika transaksi sebelumnya sudah confirmed, perlu rollback saldo
-                            if ($record->confirmation_status === 'confirmed' && $record->balance_after !== null) {
-                                $savingAccount = $record->savingAccount;
-                                $balanceAfter = $record->balance_after;
-                                $amount = $record->amount;
+                            try {
+                                app(SavingTransactionSettlementService::class)->rejectPending(
+                                    $record,
+                                    $data['rejection_reason'],
+                                    Auth::id(),
+                                );
 
-                                // Rollback saldo ke balance_before
-                                $balanceBefore = $record->balance_before;
-
-                                // Update saldo rekening ke balance_before
-                                $savingAccount->update([
-                                    'balance' => $balanceBefore,
-                                    'total_deposits' => $savingAccount->total_deposits - (in_array($record->transaction_type, ['pokok', 'wajib', 'sukarela']) ? $amount : 0),
-                                    'total_withdrawals' => $savingAccount->total_withdrawals - ($record->transaction_type === 'penarikan' ? $amount : 0),
-                                ]);
+                                Notification::make()
+                                    ->title('Transaksi Ditolak')
+                                    ->body('Alasan: '.$data['rejection_reason'])
+                                    ->danger()
+                                    ->send();
+                            } catch (\Throwable $e) {
+                                Notification::make()
+                                    ->title('Aksi tidak diizinkan')
+                                    ->body($e->getMessage())
+                                    ->danger()
+                                    ->send();
                             }
-
-                            $record->update([
-                                'confirmation_status' => 'rejected',
-                                'processed_by' => Auth::id(),
-                                'rejection_reason' => $data['rejection_reason'],
-                            ]);
-
-                            Notification::make()
-                                ->title('Transaksi Ditolak')
-                                ->body('Alasan: '.$data['rejection_reason'])
-                                ->danger()
-                                ->send();
                         }),
                 ]),
             ])

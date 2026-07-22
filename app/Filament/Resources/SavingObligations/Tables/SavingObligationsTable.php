@@ -2,11 +2,11 @@
 
 namespace App\Filament\Resources\SavingObligations\Tables;
 
+use App\Exceptions\SavingOperationException;
 use App\Filament\Resources\SavingObligations\Actions\ReleaseObligationsBulkAction;
 use App\Filament\Resources\SavingObligations\Actions\UnreleaseObligationsBulkAction;
 use App\Models\Member;
-use App\Models\PaymentMethod;
-use App\Models\SavingTransaction;
+use App\Services\SavingObligationPaymentService;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -210,117 +210,24 @@ class SavingObligationsTable
                         ->modalHeading('Tandai Kewajiban sebagai Lunas')
                         ->modalDescription('Apakah Anda yakin ingin menandai kewajiban yang dipilih sebagai lunas? Status akan diubah menjadi "lunas" dan tanggal lunas akan diset')
                         ->action(function ($records) {
-                            // Validasi: cek apakah ada kewajiban yang sudah lunas
-                            $paidRecords = $records->filter(fn ($record) => $record->status === 'paid');
+                            try {
+                                $result = app(SavingObligationPaymentService::class)->markPaidByAdmin(
+                                    $records,
+                                    Auth::id(),
+                                );
 
-                            if ($paidRecords->count() > 0) {
+                                Notification::make()
+                                    ->title('Status Diperbarui')
+                                    ->body($result['paid_count'].' kewajiban berhasil ditandai sebagai lunas')
+                                    ->success()
+                                    ->send();
+                            } catch (SavingOperationException $e) {
                                 Notification::make()
                                     ->title('Gagal Update Status')
-                                    ->body('Tidak bisa menandai kewajiban sebagai lunas karena ada '.$paidRecords->count().' kewajiban yang sudah lunas. Silakan pilih hanya kewajiban yang belum lunas!')
+                                    ->body($e->getMessage())
                                     ->danger()
                                     ->send();
-
-                                return;
                             }
-
-                            // Validasi: hanya kewajiban yang sudah di-release yang bisa di-set lunas
-                            $unreleasedRecords = $records->filter(fn ($record) => ! $record->is_release);
-
-                            if ($unreleasedRecords->count() > 0) {
-                                Notification::make()
-                                    ->title('Gagal Update Status')
-                                    ->body('Tidak bisa menandai kewajiban sebagai lunas karena ada '.$unreleasedRecords->count().' kewajiban yang belum dirilis. Silakan rilis terlebih dahulu!')
-                                    ->danger()
-                                    ->send();
-
-                                return;
-                            }
-
-                            $cooperativeIds = $records->pluck('cooperative_id')->unique()->filter();
-                            $missingPaymentMethod = $cooperativeIds->first(
-                                fn (int $cooperativeId): bool => ! PaymentMethod::query()
-                                    ->where('cooperative_id', $cooperativeId)
-                                    ->where('is_active', true)
-                                    ->exists(),
-                            );
-
-                            if ($missingPaymentMethod !== null) {
-                                Notification::make()
-                                    ->title('Gagal Update Status')
-                                    ->body('Belum ada metode pembayaran aktif. Atur metode pembayaran terlebih dahulu.')
-                                    ->danger()
-                                    ->send();
-
-                                return;
-                            }
-
-                            $records->each(function ($record) {
-                                // Load savingType relationship if not loaded
-                                if (! $record->relationLoaded('savingType')) {
-                                    $record->load('savingType');
-                                }
-
-                                // Update kewajiban
-                                $record->update([
-                                    'status' => 'paid',
-                                    'paid_off_date' => now(),
-                                    'remaining_amount' => 0,
-                                ]);
-
-                                // Auto-create transaksi pembayaran kewajiban
-                                $savingAccount = $record->member->savingAccounts()
-                                    ->where('saving_type_id', $record->saving_type_id)
-                                    ->first();
-
-                                if ($savingAccount) {
-                                    $paymentMethod = PaymentMethod::query()
-                                        ->where('cooperative_id', $record->cooperative_id)
-                                        ->where('is_active', true)
-                                        ->orderBy('created_at')
-                                        ->first();
-
-                                    // Generate reference number
-                                    $referenceNumber = 'TRX'.date('dmY').strtoupper(substr(md5(uniqid()), 0, 4));
-
-                                    // Determine transaction type based on saving type
-                                    $savingTypeName = $record->savingType->name ?? '';
-                                    $transactionType = self::getTransactionTypeFromSavingType($savingTypeName);
-
-                                    // Create transaction
-                                    SavingTransaction::create([
-                                        'reference_number' => $referenceNumber,
-                                        'transaction_type' => $transactionType, // Ditentukan dari saving type (pokok/wajib/sukarela)
-                                        'transaction_date' => now(),
-                                        'amount' => $record->obligated_amount,
-                                        'saving_account_id' => $savingAccount->id,
-                                        'saving_obligation_id' => $record->id, // Link ke kewajiban
-                                        'payment_method_id' => $paymentMethod->id, // Payment method dari cooperative
-                                        'cooperative_id' => $record->cooperative_id,
-                                        'confirmation_status' => 'confirmed', // Langsung confirmed karena admin yang set
-                                        'balance_before' => $savingAccount->balance,
-                                        'balance_after' => $savingAccount->balance + $record->obligated_amount,
-                                        'processed_by' => Auth::id(),
-                                        'description' => 'Pembayaran kewajiban simpanan '.$record->savingType->name.' periode '.$record->period_month.'/'.$record->period_year,
-                                    ]);
-
-                                    // Update saving account balance
-                                    $savingAccount->update([
-                                        'balance' => $savingAccount->balance + $record->obligated_amount,
-                                        'total_deposits' => $savingAccount->total_deposits + $record->obligated_amount,
-                                    ]);
-
-                                    // Update paid_amount di kewajiban
-                                    $record->update([
-                                        'paid_amount' => $record->obligated_amount,
-                                    ]);
-                                }
-                            });
-
-                            Notification::make()
-                                ->title('Status Diperbarui')
-                                ->body($records->count().' kewajiban berhasil ditandai sebagai lunas')
-                                ->success()
-                                ->send();
                         })
                         ->deselectRecordsAfterCompletion(),
 
@@ -330,24 +237,5 @@ class SavingObligationsTable
                 ]),
             ])
             ->defaultSort('created_at', 'desc');
-    }
-
-    /**
-     * Get transaction type from saving type name
-     */
-    private static function getTransactionTypeFromSavingType(string $savingTypeName): string
-    {
-        $name = strtoupper(trim($savingTypeName));
-
-        if (strpos($name, 'POKOK') !== false) {
-            return 'pokok';
-        } elseif (strpos($name, 'WAJIB') !== false) {
-            return 'wajib';
-        } elseif (strpos($name, 'SUKARELA') !== false) {
-            return 'sukarela';
-        } else {
-            // Default to sukarela for safety
-            return 'sukarela';
-        }
     }
 }

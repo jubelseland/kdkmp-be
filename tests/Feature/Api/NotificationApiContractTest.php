@@ -15,9 +15,10 @@ beforeEach(function () {
             'type' => 'member_approval',
             'title' => 'Pendaftaran Disetujui',
             'message' => 'Selamat! Pendaftaran Anda sebagai member telah disetujui.',
-            'created_at' => now()->toISOString(),
+            'created_at' => now()->addMinute()->toISOString(),
         ],
         'read_at' => null,
+        'created_at' => now()->addMinute(),
     ]);
 
     $this->readNotification = $this->user->notifications()->create([
@@ -30,6 +31,7 @@ beforeEach(function () {
             'created_at' => now()->toISOString(),
         ],
         'read_at' => now(),
+        'created_at' => now(),
     ]);
 });
 

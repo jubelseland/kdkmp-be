@@ -2,6 +2,8 @@
 
 use App\Http\Middleware\AuthenticateSimkopdesInbound;
 use App\Http\Middleware\EnsureMemberExists;
+use App\Http\Middleware\LegacyApiDeprecationHeaders;
+use App\Http\Middleware\ProcessIdempotencyKey;
 use App\Http\Middleware\SecurityHeaders;
 use App\Support\ApiResponder;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -10,6 +12,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
@@ -22,6 +25,15 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        then: function (): void {
+            Route::middleware('api')
+                ->prefix('api/v1')
+                ->as('api.v1.')
+                ->group(function (): void {
+                    require_once base_path('routes/api_v1.php');
+                    registerApplicationApiRoutes('required');
+                });
+        },
     )
     ->withMiddleware(function (Middleware $middleware) {
         // Add security headers to all responses
@@ -30,6 +42,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'member.exists' => EnsureMemberExists::class,
             'simkopdes.inbound' => AuthenticateSimkopdesInbound::class,
+            'idempotency' => ProcessIdempotencyKey::class,
+            'legacy.api' => LegacyApiDeprecationHeaders::class,
         ]);
 
         // Trust all private-network and loopback addresses so that reverse-proxy

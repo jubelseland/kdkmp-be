@@ -238,6 +238,8 @@ Termasuk `subtotal`, `stores[]` (grup item per toko), `payment_method`, timestam
 
 `POST /api/v1/orders/calculate-shipping`
 
+Ongkir dihitung dari **jarak GPS** (toko → alamat/koordinat tujuan), ditambah **biaya berat** jika melebihi threshold koperasi, dengan **biaya minimal** untuk jarak dekat. Detail tarif diatur per koperasi di admin.
+
 ```json
 {
   "store_id": 1,
@@ -387,6 +389,13 @@ Jika sudah `completed`: **200 idempotent** (tanggal tidak diubah ulang).
 3. Jika delivery: `calculate-shipping` → pakai `total_fee` sebagai `delivery_fee` di checkout.
 4. `POST /orders/checkout` + `Idempotency-Key`; poll VA bila ada `data.payment`.
 5. Pantau `orders`; batalkan jika masih boleh; konfirmasi saat `delivered`.
+
+## Multi-unit produk
+
+- List/detail produk mengekspos `units[]` (label, harga, `conversion_factor`, default).
+- `POST /cart` menerima `product_unit_id` opsional; stok divalidasi dalam satuan dasar.
+- Item keranjang & order detail menyertakan snapshot `product_unit` / label unit.
+- Produk single-unit lama tetap jalan tanpa `product_unit_id`.
 
 ## Catatan client
 

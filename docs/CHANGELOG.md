@@ -9,6 +9,13 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ### Added
 
+-   **Refresh code structure** — [`guides/code-structure.md`](./guides/code-structure.md) diselaraskan ke codebase (domain baru, services, middleware, `routes/api_v1.php`); stack PHP 8.2+ / Laravel 12 di [`CONTRIBUTING.md`](./CONTRIBUTING.md).
+-   **Struktur docs luar API** — folder `guides/`, `integrations/simkopdes/`, `uat/`, `security/`; hub di [`docs/README.md`](./README.md). Hapus `API_CHANGELOG_MULTI_SATUAN.md` & `DELIVERY_FEE_CALCULATION.md` (ringkas di marketplace).
+
+### Removed
+
+-   **`docs/api/postman-setup.md`** — panduan Postman dihapus; tautan di hub/`CONTRIBUTING` dibersihkan. Uji API mengandalkan Pest (+ client manual opsional).
+-   **Satu sumber error handling** — hanya [`docs/api/_conventions/error-handling.md`](./api/_conventions/error-handling.md); file flat `docs/api/error-handling.md` dihapus.
 -   **API Geocoding & Payment modul** — [`docs/api/geocoding/README.md`](./api/geocoding/README.md); [`docs/api/payment/README.md`](./api/payment/README.md) + [`gateway.md`](./api/payment/gateway.md). File lama `GEOCODING_API.md`, `payment-methods.md`, `payment-gateway.md`, `SHIPPING_CALCULATION_API.md` dihapus (shipping ada di marketplace).
 -   **API Article modul** — Dokumentasi tunggal di [`docs/api/article/README.md`](./api/article/README.md) (list & detail publik).
 -   **API Courier modul** — Dokumentasi tunggal di [`docs/api/courier/README.md`](./api/courier/README.md) (profil, orders, wallet, bank, FCM, edukasi). File lama `API_COURIER_ENDPOINTS.md` dan `API_NOTIFIKASI_KURIR_POSTMAN.md` dihapus agar tidak double/outdated.

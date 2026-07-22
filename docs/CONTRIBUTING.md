@@ -39,8 +39,8 @@ Kami berkomitmen untuk membuat kontribusi menjadi pengalaman yang menyenangkan d
 
 ### Prerequisites
 
--   PHP 8.1+
--   Laravel 11
+-   PHP 8.2+ (lingkungan tim: 8.3 — lihat `AGENTS.md`)
+-   Laravel 12
 -   Composer
 -   Git
 -   Text Editor (VS Code, PhpStorm, dll)
@@ -87,111 +87,55 @@ Kami berkomitmen untuk membuat kontribusi menjadi pengalaman yang menyenangkan d
 
 ```
 docs/
-├── README.md                 # Main documentation index
-├── CHANGELOG.md             # Version history
-├── CONTRIBUTING.md          # This file
+├── README.md                 # Hub dokumentasi proyek
+├── CHANGELOG.md              # Version history
+├── CONTRIBUTING.md           # This file
+├── guides/
+│   ├── workflow.md           # Panduan fitur baru → merge
+│   └── code-structure.md     # Domain folder structure
+├── integrations/
+│   └── simkopdes/
+│       ├── README.md         # Spesifikasi & status
+│       ├── uji-lokal.md
+│       └── uat-persiapan.md
+├── uat/
+│   └── multi-satuan-pos.md
+├── security/
+│   ├── headers.md
+│   └── file-upload.md
 └── api/
     ├── README.md            # API documentation index
     ├── auth/
-    │   └── README.md        # Authentication API
+    │   └── README.md
     ├── savings/
-    │   └── README.md        # Savings API
+    │   └── README.md
     ├── program-tabungan/
-    │   └── README.md        # Program Tabungan API
+    │   └── README.md
     ├── marketplace/
-    │   └── README.md        # Marketplace / Order / Cart API
+    │   └── README.md
     ├── loan/
-    │   └── README.md        # Loan API
+    │   └── README.md
     ├── member/
-    │   └── README.md        # Member API (alamat, bank, resign, SHU, notifikasi)
+    │   └── README.md
     ├── report/
-    │   └── README.md        # Report API
+    │   └── README.md
     ├── courier/
-    │   └── README.md        # Courier API
+    │   └── README.md
     ├── article/
-    │   └── README.md        # Article API (publik)
+    │   └── README.md
     ├── geocoding/
-    │   └── README.md        # Geocoding API
+    │   └── README.md
     ├── payment/
-    │   ├── README.md        # Payment methods & session polling
-    │   └── gateway.md       # VA BTN panduan FE
-    ├── _conventions/        # Envelope, error code, pagination, versioning, idempotency
-    ├── postman-setup.md     # Postman setup guide
-    └── error-handling.md    # Error handling guide (lihat juga _conventions/)
+    │   ├── README.md
+    │   └── gateway.md
+    └── _conventions/        # Envelope, error code, pagination, versioning, idempotency
 ```
 
-### Code Structure (Updated November 2025)
+### Code Structure
 
-**API Controllers** - Organized by domain:
-```
-app/Http/Controllers/Api/
-├── Auth/                    # Authentication & User Management
-│   └── AuthController.php
-├── Loan/                    # Pinjaman (Loans)
-│   ├── LoanController.php
-│   ├── LoanPaymentController.php
-│   ├── LoanScheduleController.php
-│   └── LoanTypeController.php
-├── Order/                   # Belanja/Transaksi (Shopping/Transactions)
-│   ├── CartController.php
-│   └── OrderController.php
-├── Saving/                  # Simpanan (Savings)
-│   ├── SavingController.php
-│   └── SavingWithdrawalController.php
-├── Store/                   # Toko & Produk (Store & Products)
-│   ├── StoreController.php
-│   ├── ProductController.php
-│   └── ProductCategoryController.php
-└── Member/                  # Data Anggota (Member Data)
-    ├── MemberBankAccountController.php
-    ├── NotificationController.php
-    └── PaymentMethodController.php
-```
+Organisasi domain (Controllers, Resources, Requests, Services, Repositories, Middleware): lihat panduan lengkap **[guides/code-structure.md](./guides/code-structure.md)** (diperbarui Juli 2026).
 
-**API Resources** - Organized by domain:
-```
-app/Http/Resources/
-├── Auth/
-│   ├── UserResource.php
-│   └── MemberResource.php
-├── Loan/
-│   ├── LoanResource.php
-│   ├── LoanPaymentResource.php
-│   ├── LoanScheduleResource.php
-│   └── LoanTypeResource.php
-├── Order/
-│   ├── OrderResource.php
-│   └── OrderDetailResource.php
-├── Saving/
-│   ├── SavingAccountResource.php
-│   └── SavingTransactionResource.php
-├── Store/
-│   ├── StoreResource.php
-│   ├── ProductResource.php
-│   └── ProductCategoryResource.php
-└── Member/
-    └── NotificationResource.php
-```
-
-**Form Requests** - Organized by domain:
-```
-app/Http/Requests/
-├── Auth/
-│   ├── CompleteMemberDataRequest.php
-│   ├── LoginRequest.php
-│   └── RegisterRequest.php
-├── Loan/
-│   ├── PayLoanRequest.php
-│   ├── StoreLoanRequest.php
-│   └── UpdateLoanRequest.php
-├── Order/
-│   ├── CancelOrderRequest.php
-│   └── CheckoutRequest.php
-└── Saving/
-    ├── DepositRequest.php
-    ├── PayObligationRequest.php
-    └── WithdrawalRequest.php
-```
+Ringkas: file API digroup per domain (`Auth`, `Saving`, `ProgramTabungan`, `Order`, `Store`, `Loan`, `Member`, `Report`, `Courier`, `Article`, `Simkopdes`, …). Route kanonik: `routes/api_v1.php` (`/api/v1`).
 
 ### Writing Guidelines
 
@@ -388,7 +332,7 @@ class AuthTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $response = $this->postJson('/api/auth/login', [
+        $response = $this->postJson('/api/v1/auth/login', [
             'email' => $user->email,
             'password' => 'password'
         ]);
@@ -402,11 +346,9 @@ class AuthTest extends TestCase
 }
 ```
 
-### 3. Postman Testing
+### 3. Manual / API client (opsional)
 
--   Sertakan **Pre-request Scripts** untuk setup
--   Sertakan **Test Scripts** untuk validation
--   Test semua **success** dan **error** scenarios
+Pengujian formal wajib lewat **Pest** (feature/contract). Uji manual dengan Bruno/Postman/HTTP client boleh sebagai tambahan (mis. UAT SIMKOPDES), tetapi bukan pengganti test otomatis.
 
 ---
 
@@ -438,8 +380,8 @@ Brief description of changes
 
 -   [ ] Unit tests pass
 -   [ ] Feature tests pass
--   [ ] Postman tests pass
--   [ ] Manual testing completed
+-   [ ] Manual testing completed (jika relevan)
+
 
 ## Checklist
 

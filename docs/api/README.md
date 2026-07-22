@@ -61,7 +61,7 @@ Accept: application/json
 ## Integrasi eksternal
 
 - [Payment Gateway / VA BTN](./payment/gateway.md) — panduan FE multi-VA & polling
-- [SIMKOPDES](../SIMKOPDES_INTEGRASI.md)
+- [SIMKOPDES](../integrations/simkopdes/README.md)
 
 ## Changelog
 

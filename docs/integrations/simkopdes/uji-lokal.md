@@ -2,12 +2,12 @@
 
 Dokumen ini panduan **uji internal lengkap** di mesin development (Laragon / `php artisan serve`), dari persiapan environment hingga semua modul integrasi yang sudah diimplementasikan di KDMP.
 
-**Gunakan dokumen ini sebelum UAT** bersama tim SIMKOPDES. Setelah semua langkah di sini lulus, lanjut ke [SIMKOPDES_UAT_PERSIAPAN.md](./SIMKOPDES_UAT_PERSIAPAN.md).
+**Gunakan dokumen ini sebelum UAT** bersama tim SIMKOPDES. Setelah semua langkah di sini lulus, lanjut ke [UAT persiapan](./uat-persiapan.md).
 
 **Dokumen terkait:**
 
-- [SIMKOPDES_INTEGRASI.md](./SIMKOPDES_INTEGRASI.md) — spesifikasi API, status implementasi, arsitektur
-- [SIMKOPDES_UAT_PERSIAPAN.md](./SIMKOPDES_UAT_PERSIAPAN.md) — persiapan UAT formal (staging / GMeet)
+- [Integrasi SIMKOPDES](./README.md) — spesifikasi API, status implementasi, arsitektur
+- [UAT persiapan](./uat-persiapan.md) — persiapan UAT formal (staging / GMeet)
 
 ---
 
@@ -660,7 +660,7 @@ Centang setelah **seluruh langkah 0–11** lulus di lokal:
 - [ ] `.env` staging: **SIN baru** (beda dari lokal)
 - [ ] CIN + key/IV sesuai environment dev API
 - [ ] Worker + scheduler aktif di server
-- [ ] Baca [SIMKOPDES_UAT_PERSIAPAN.md](./SIMKOPDES_UAT_PERSIAPAN.md) untuk data sheet & koordinasi tim SIMKOPDES
+- [ ] Baca [UAT persiapan](./uat-persiapan.md) untuk data sheet & koordinasi tim SIMKOPDES
 
 ---
 

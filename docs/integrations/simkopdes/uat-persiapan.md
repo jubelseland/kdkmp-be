@@ -4,8 +4,8 @@ Dokumen ini panduan **persiapan User Acceptance Testing (UAT)** bersama tim tekn
 
 **Dokumen terkait:**
 
-- [SIMKOPDES_INTEGRASI.md](./SIMKOPDES_INTEGRASI.md) — spesifikasi API, status implementasi, arsitektur
-- [SIMKOPDES_UJI_LOKAL.md](./SIMKOPDES_UJI_LOKAL.md) — uji manual dari nol di mesin development
+- [Integrasi SIMKOPDES](./README.md) — spesifikasi API, status implementasi, arsitektur
+- [Uji lokal](./uji-lokal.md) — uji manual dari nol di mesin development
 
 ---
 
@@ -326,7 +326,7 @@ Untuk anggota yang **sudah ada di KDMP sebelum integrasi SIMKOPDES**.
 2. Klik tombol **Sync Data SIMKOPDES** (header) → konfirmasi **Kirim**.
 3. Superadmin tunjukkan **Antrian SIMKOPDES** → status **Berhasil** + payload `nikop` + `anggota`.
 
-Tombol hanya muncul jika NIKOP terisi dan partnership sudah terverifikasi. Detail lengkap: [SIMKOPDES_UJI_LOKAL.md §10](./SIMKOPDES_UJI_LOKAL.md#10-langkah-7--aktivasi-anggota-awal-dok-8).
+Tombol hanya muncul jika NIKOP terisi dan partnership sudah terverifikasi. Detail lengkap: [Uji lokal bagian 10](./uji-lokal.md#10-langkah-7--aktivasi-anggota-awal-dok-8).
 
 **Cadangan CLI:**
 
@@ -406,7 +406,7 @@ Poin 4 sebaiknya dijadwalkan saat tim SIMKOPDES dapat trigger kirim anggota seca
 ### 6.1 Dokumen
 
 - Plan UAT 9 poin (dokumen ini).
-- [SIMKOPDES_INTEGRASI.md](./SIMKOPDES_INTEGRASI.md) — status implementasi.
+- [Integrasi SIMKOPDES](./README.md) — status implementasi.
 - Data sheet koperasi pilot (bagian 3).
 - Sample payload terdekripsi (dari detail antrian) untuk poin yang relevan.
 

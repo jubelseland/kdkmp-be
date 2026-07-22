@@ -51,7 +51,7 @@ app/Rules/SecureMixedUpload.php
 app/Filament/Resources/PaymentMethods/Schemas/PaymentMethodForm.php
 public/storage/.htaccess
 storage/app/public/.htaccess
-docs/SECURITY_FILE_UPLOAD_FIX.md
+docs/security/file-upload.md
 ```
 
 ---

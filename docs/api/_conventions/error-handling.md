@@ -1,6 +1,6 @@
 # Error Handling
 
-Panduan seragam untuk respons gagal API aplikasi.
+Panduan seragam untuk respons gagal API aplikasi. **Satu-satunya sumber** untuk kontrak error — jangan pakai dokumen flat lama.
 
 ## Aturan utama
 
@@ -34,6 +34,20 @@ Panduan seragam untuk respons gagal API aplikasi.
   }
 }
 ```
+
+## HTTP status yang dipakai
+
+| Status | Arti singkat | Contoh |
+| --- | --- | --- |
+| `200` / `201` | Sukses (bukan error) | Baca / create |
+| `400` | Bad request bisnis | `courier.insufficient_balance`, `resignation.pending_exists` |
+| `401` | Tidak terautentikasi | Token hilang / invalid |
+| `403` | Dilarang | Tidak punya akses |
+| `404` | Tidak ditemukan | Resource / endpoint |
+| `409` | Konflik | `idempotency_key_conflict` |
+| `422` | Validasi / unprocessable | Form Request, aturan domain |
+| `429` | Rate limit | Throttle |
+| `500` | Server error | Exception tak tertangani |
 
 ## HTTP status ↔ code bawaan
 
@@ -91,8 +105,11 @@ if (!response.success) {
 }
 ```
 
+Jangan branch dari HTTP status saja untuk kasus bisnis (banyak domain memakai `404`/`422` dengan `code` berbeda).
+
 ## Yang tidak boleh dilakukan
 
 - Branching hanya dari `message` ("Email atau password salah").
 - Menganggap semua 404 sama — cek `code` (`not_found` vs `endpoint_not_found` vs `saving.account_not_found`).
 - Mengirim ulang mutasi finansial tanpa `Idempotency-Key` di `/api/v1`.
+- Memakai konstanta error lama bergaya `UNAUTHORIZED` / `VALIDATION_FAILED` — kontrak resmi adalah string `code` di JSON.

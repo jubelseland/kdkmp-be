@@ -1,0 +1,49 @@
+info:
+  name: List Order
+  type: http
+  seq: 3
+
+http:
+  method: GET
+  url: "{{base_url}}/orders?type=grocery&delivery_type=delivery"
+  params:
+    - name: type
+      value: grocery
+      type: query
+      description: Filter berdasarkan product type (`grocery`, `pharmacy`, `general`) untuk memisahkan order sembako dan apotek
+    - name: status
+      value: completed
+      type: query
+      description: string | Filter status (pending, confirmed, processed, on_delivery, delivered, completed, cancelled). Bisa multiple dengan koma
+      disabled: true
+    - name: delivery_type
+      value: delivery
+      type: query
+      description: string | Filter tipe pengiriman (`pickup` atau `delivery`)
+    - name: start_date
+      value: 2025-11-01
+      type: query
+      description: "string | Filter tanggal mulai (format: YYYY-MM-DD)"
+      disabled: true
+    - name: end_date
+      value: 2025-11-30
+      type: query
+      description: "string | Filter tanggal akhir (format: YYYY-MM-DD)"
+      disabled: true
+    - name: search
+      value: ORD-20251105-0001
+      type: query
+      description: string | Pencarian berdasarkan nomor pesanan
+      disabled: true
+    - name: per_page
+      value: "10"
+      type: query
+      description: "int | Jumlah item per halaman (default: 15)"
+      disabled: true
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

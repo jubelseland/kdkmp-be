@@ -1,0 +1,15 @@
+info:
+  name: List Jadwal Angsuran
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{base_url}}/loans/1/schedules"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

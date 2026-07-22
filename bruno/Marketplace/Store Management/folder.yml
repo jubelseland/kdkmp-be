@@ -1,0 +1,7 @@
+info:
+  name: Store Management
+  type: folder
+  seq: 3
+
+request:
+  auth: inherit

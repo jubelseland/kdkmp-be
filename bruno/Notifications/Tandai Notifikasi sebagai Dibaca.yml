@@ -1,0 +1,15 @@
+info:
+  name: Tandai Notifikasi sebagai Dibaca
+  type: http
+  seq: 4
+
+http:
+  method: PUT
+  url: "{{base_url}}/notifications/fb594d7a-f3a1-4a7b-923e-dae796f23c65/read"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -1,0 +1,7 @@
+info:
+  name: Jenis Pinjaman
+  type: folder
+  seq: 1
+
+request:
+  auth: inherit

@@ -1,0 +1,13 @@
+name: Environment Local
+color: "#2E8A54"
+variables:
+  - name: base_url
+    value: http://127.0.0.1:8000/api/v1
+  - secret: true
+    name: token
+  - name: user_id
+    value: ""
+  - name: user_name
+    value: ""
+  - name: user_email
+    value: ""

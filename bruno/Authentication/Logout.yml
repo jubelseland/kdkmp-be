@@ -1,0 +1,46 @@
+info:
+  name: Logout
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{base_url}}/auth/logout"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: "// Clear the token environment variable after successful logout\r
+
+        test(\"Status code is 200 OK\", function () {\r
+
+        \    expect(res.getStatus()).to.equal(200);\r
+
+        });\r
+
+        \r
+
+        // Check if logout was successful and clear all user data\r
+
+        if (res.getStatus() === 200) {\r
+
+        \    bru.setEnvVar(\"token\", \"\");\r
+
+        \    bru.setEnvVar(\"user_id\", \"\");\r
+
+        \    bru.setEnvVar(\"user_name\", \"\");\r
+
+        \    bru.setEnvVar(\"user_email\", \"\");\r
+
+        \    bru.setEnvVar(\"cooperative_id\", \"\");\r
+
+        \    console.log(\"All user data cleared from environment.\");\r
+
+        }"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

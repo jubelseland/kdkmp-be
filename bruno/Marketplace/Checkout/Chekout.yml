@@ -1,0 +1,62 @@
+info:
+  name: Chekout
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{base_url}}/orders/checkout"
+  body:
+    type: multipart-form
+    data:
+      - name: type
+        type: text
+        value: grocery
+        description: "string | NULLABLE | Filter cart by product type: `grocery`, `pharmacy`, `general` (untuk checkout terpisah)"
+      - name: delivery_type
+        type: text
+        value: delivery
+        description: "string | Required | Tipe pengiriman: `pickup` atau `delivery`"
+      - name: delivery_address_id
+        type: text
+        value: "1"
+        description: integer | Required\* | ID alamat pengiriman (wajib jika `delivery_type` = `delivery`)
+      - name: payment_method_id
+        type: text
+        value: "1"
+        description: integer | Required | ID metode pembayaran
+      - name: prescription_file
+        type: file
+        value: []
+        description: NULLABLE* | File resep dokter (jpg, jpeg, png, pdf, max 5MB) - wajib untuk produk farmasi yang memerlukan resep
+      - name: transfer_proof
+        type: file
+        value:
+          - /C:/Users/HP/OneDrive/Pictures/Saved Pictures/Group 21.png
+        description: file | NULLABLE | File bukti transfer (jpg, jpeg, png, pdf, max 5MB)
+      - name: order_notes
+        type: text
+        value: Tolong diantar pagi hari
+        description: string | NULLABLE |  Catatan pesanan (max 1000 karakter)
+      - name: delivery_fee
+        type: text
+        value: "2000"
+        description: "decimal | NULLABLE |  Biaya pengiriman (default: 10000 untuk delivery, 0 untuk pickup)"
+        disabled: true
+      - name: admin_fee
+        type: text
+        value: "0"
+        description: "decimal | NULLABLE | Biaya admin (default: 0) "
+        disabled: true
+      - name: discount
+        type: text
+        value: "0"
+        description: "decimal | NULLABLE | Diskon (default: 0)"
+        disabled: true
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

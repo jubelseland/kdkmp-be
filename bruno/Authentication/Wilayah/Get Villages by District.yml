@@ -1,0 +1,19 @@
+info:
+  name: Get Villages by District
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{base_url}}/auth/villages?district_id=10"
+  params:
+    - name: district_id
+      value: "10"
+      type: query
+      description: required
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

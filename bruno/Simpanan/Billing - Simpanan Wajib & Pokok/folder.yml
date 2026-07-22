@@ -1,0 +1,7 @@
+info:
+  name: Billing - Simpanan Wajib & Pokok
+  type: folder
+  seq: 2
+
+request:
+  auth: inherit

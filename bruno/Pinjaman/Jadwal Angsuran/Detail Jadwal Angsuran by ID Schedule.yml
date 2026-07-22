@@ -1,0 +1,15 @@
+info:
+  name: Detail Jadwal Angsuran by ID Schedule
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{base_url}}/loans/27/schedules/43"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

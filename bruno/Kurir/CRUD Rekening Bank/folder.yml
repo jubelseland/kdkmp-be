@@ -1,0 +1,7 @@
+info:
+  name: CRUD Rekening Bank
+  type: folder
+  seq: 5
+
+request:
+  auth: inherit

@@ -1,0 +1,22 @@
+info:
+  name: Cancel Order
+  type: http
+  seq: 5
+
+http:
+  method: PUT
+  url: "{{base_url}}/orders/5/cancel"
+  body:
+    type: json
+    data: "{\r
+
+      \    \"cancellation_reason\": \"Ingin mengubah alamat pengiriman\"\r
+
+      }"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

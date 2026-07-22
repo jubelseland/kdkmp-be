@@ -1,0 +1,38 @@
+info:
+  name: Create Withdrawal Request
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{base_url}}/savings/withdrawals"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: multipart-form
+    data:
+      - name: saving_account_id
+        type: text
+        value: "3"
+        description: integer, Required | ID rekening simpanan yang akan ditarik
+      - name: amount
+        type: text
+        value: "10000"
+        description: number, Required | Jumlah penarikan
+      - name: reason
+        type: text
+        value: Keperluan mendesak keluarga
+        description: string, NULLABLE | Alasan penarikan (maksimal 500 karakter)
+        disabled: true
+      - name: member_bank_account_id
+        type: text
+        value: "1"
+        description: integer, Required | ID rekening bank tujuan penarikan
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

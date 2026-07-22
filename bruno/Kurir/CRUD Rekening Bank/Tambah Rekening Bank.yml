@@ -1,0 +1,28 @@
+info:
+  name: Tambah Rekening Bank
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{base_url}}/courier/bank-accounts"
+  body:
+    type: json
+    data: "{\r
+
+      \    \"bank_name\": \"Bank BRI\", // Required, string, max 100 karakter\r
+
+      \    \"account_number\": \"1234567890\", // Required, string, max 50 karakter\r
+
+      \    \"account_holder_name\": \"John Courier\", // Required, string, max 255 karakter\r
+
+      \    \"is_primary\": false // Optional, boolean (default: false). Jika true, rekening lain akan di-unset sebagai primary\r
+
+      }"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

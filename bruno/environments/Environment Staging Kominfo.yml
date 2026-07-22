@@ -1,0 +1,13 @@
+name: Environment Staging Kominfo
+color: "#C77A0F"
+variables:
+  - name: base_url
+    value: https://dev.tangerangkab.my.id/kdkmp-cms/api
+  - secret: true
+    name: token
+  - name: user_id
+    value: ""
+  - name: user_name
+    value: ""
+  - name: user_email
+    value: ""

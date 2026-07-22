@@ -1,0 +1,84 @@
+info:
+  name: Get All Transaksi
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{base_url}}/reports/transactions?per_page=15&type=&status=&date_from=&date_to="
+  params:
+    - name: per_page
+      value: "15"
+      type: query
+      description: "integer, optional | Jumlah data per halaman (default: 15)"
+    - name: type
+      value: ""
+      type: query
+      description: string, optional | Filter berdasarkan tipe transaksi (savings, loans, orders, withdrawals)
+    - name: status
+      value: ""
+      type: query
+      description: string, optional | Filter berdasarkan status
+    - name: date_from
+      value: ""
+      type: query
+      description: date, optional | Filter dari tanggal (YYYY-MM-DD)
+    - name: date_to
+      value: ""
+      type: query
+      description: date, optional | Filter sampai tanggal (YYYY-MM-DD)
+    - name: page
+      value: "1"
+      type: query
+      description: integer, optional | Nomor halaman
+      disabled: true
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  Mendapatkan semua transaksi anggota yang terautentikasi.
+
+  **Query Parameters:**
+  - `per_page` (optional): Jumlah item per halaman (default: 15)
+  - `type` (optional): Filter berdasarkan tipe transaksi:
+    - `savings`: Transaksi simpanan
+    - `loans`: Pembayaran pinjaman
+    - `orders`: Pesanan marketplace
+    - `withdrawals`: Penarikan simpanan
+  - `status` (optional): Filter berdasarkan status transaksi
+  - `date_from` (optional): Filter dari tanggal (YYYY-MM-DD)
+  - `date_to` (optional): Filter sampai tanggal (YYYY-MM-DD)
+  - `page` (optional): Nomor halaman
+
+  **Response:**
+  ```json
+  {
+    "success": true,
+    "message": "Daftar transaksi berhasil diambil",
+    "data": [
+      {
+        "id": 1,
+        "type": "savings",
+        "type_label": "Simpanan",
+        "reference_number": "TRX-20250115-0001",
+        "amount": 100000,
+        "description": "Simpanan Pokok",
+        "status": "confirmed",
+        "status_label": "Dikonfirmasi",
+        "transaction_date": "2025-01-15",
+        "created_at": "2025-01-15T10:00:00.000000Z"
+      }
+    ],
+    "meta": {
+      "current_page": 1,
+      "last_page": 5,
+      "per_page": 15,
+      "total": 75
+    }
+  }
+  ```

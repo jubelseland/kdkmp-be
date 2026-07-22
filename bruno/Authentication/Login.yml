@@ -1,0 +1,76 @@
+info:
+  name: Login
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{base_url}}/auth/login"
+  body:
+    type: multipart-form
+    data:
+      - name: email
+        type: text
+        value: johndoe@kdkmp.co.id
+      - name: password
+        type: text
+        value: password
+
+runtime:
+  scripts:
+    - type: after-response
+      code: "// Test untuk menyimpan token otomatis\r
+
+        test(\"Status code is 200 OK\", function () {\r
+
+        \    expect(res.getStatus()).to.equal(200);\r
+
+        });\r
+
+        \r
+
+        // Auto-save token dan data user ke environment\r
+
+        if (res.getStatus() === 200) {\r
+
+        \    const response = res.getBody();\r
+
+        \r
+
+        \    // Token ada di response.data.access_token\r
+
+        \    if (response.data && response.data.access_token) {\r
+
+        \        bru.setEnvVar(\"token\", response.data.access_token);\r
+
+        \        console.log(\"Token saved:\", response.data.access_token);\r
+
+        \    }\r
+
+        \r
+
+        \    // User data ada di response.data.user\r
+
+        \    if (response.data && response.data.user) {\r
+
+        \        const user = response.data.user;\r
+
+        \        bru.setEnvVar(\"user_id\", user.id);\r
+
+        \        bru.setEnvVar(\"user_name\", user.name);\r
+
+        \        bru.setEnvVar(\"user_email\", user.email);\r
+
+        \        bru.setEnvVar(\"cooperative_id\", user.cooperative_id);\r
+
+        \        console.log(\"User data saved:\", user.name);\r
+
+        \    }\r
+
+        }"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -1,0 +1,49 @@
+info:
+  name: Daftar Tagihan Wajib
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{base_url}}/savings/obligations"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: status
+      value: pending
+      type: query
+      description: string, Filter status (pending/paid/overdue)
+      disabled: true
+    - name: period_year
+      value: "2025"
+      type: query
+      description: integer, Filter berdasarkan tahun
+      disabled: true
+    - name: period_month
+      value: "12"
+      type: query
+      description: integer, Filter berdasarkan bulan
+      disabled: true
+    - name: saving_type_id
+      value: "15"
+      type: query
+      description: integer, Filter berdasarkan jenis tabungan
+      disabled: true
+    - name: per_page
+      value: "10"
+      type: query
+      description: "integer, Jumlah data per halaman (defalut: 15)"
+      disabled: true
+    - name: page
+      value: "1"
+      type: query
+      description: integer, Nomor halaman
+      disabled: true
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

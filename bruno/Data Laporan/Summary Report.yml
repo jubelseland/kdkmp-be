@@ -1,0 +1,82 @@
+info:
+  name: Summary Report
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{base_url}}/reports/summary"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  Mendapatkan ringkasan laporan koperasi termasuk:
+  - Total anggota (breakdown per gender)
+  - Total simpanan (breakdown per jenis - DINAMIS, otomatis menyesuaikan dengan jenis simpanan yang ada)
+  - Informasi koperasi
+  - Informasi file AD dan ART
+
+  **Response:**
+  ```json
+  {
+    "success": true,
+    "message": "Laporan berhasil diambil",
+    "data": {
+      "members": {
+        "total": 150,
+        "male": 85,
+        "female": 65
+      },
+      "savings": {
+        "total": 50000000,
+        "by_type": [
+          {
+            "id": 1,
+            "code": "PK",
+            "name": "Simpanan Pokok",
+            "total_balance": 3000000
+          },
+          {
+            "id": 2,
+            "code": "WJ",
+            "name": "Simpanan Wajib",
+            "total_balance": 30000000
+          },
+          {
+            "id": 3,
+            "code": "SK",
+            "name": "Simpanan Sukarela",
+            "total_balance": 17000000
+          }
+        ]
+      },
+      "cooperative": {
+        "id": 1,
+        "name": "Koperasi Kosambi",
+        "legal_number": "001/KOP/2020",
+        "address": "Jl. Kosambi No. 1",
+        "phone": "021-12345678",
+        "email": "info@koperasikosambi.co.id",
+        "established_date": "2020-01-01",
+        "logo": "http://example.com/storage/cooperatives/logos/logo.png"
+      },
+      "ad": {
+        "file_exists": true,
+        "file_url": "http://example.com/storage/cooperatives/ad/file.pdf",
+        "file_name": "file.pdf"
+      },
+      "art": {
+        "file_exists": true,
+        "file_url": "http://example.com/storage/cooperatives/art/file.pdf",
+        "file_name": "file.pdf"
+      }
+    }
+  }
+  ```
+
+  **Note:** Array `by_type` akan otomatis menyesuaikan dengan jenis simpanan yang ada di koperasi tersebut. Tidak hardcoded ke code tertentu, jadi fleksibel untuk setiap koperasi.

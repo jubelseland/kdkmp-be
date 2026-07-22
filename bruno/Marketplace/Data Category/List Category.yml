@@ -1,0 +1,29 @@
+info:
+  name: List Category
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{base_url}}/categories?type=grocery&include_children=true"
+  params:
+    - name: type
+      value: grocery
+      type: query
+      description: "string/array | Filter by category type: `grocery`, `pharmacy`, `general`"
+    - name: parent_id
+      value: "1"
+      type: query
+      description: "integer/null | Filter by parent category: `null` untuk root categories, atau ID parent tertentu"
+      disabled: true
+    - name: include_children
+      value: "true"
+      type: query
+      description: "boolean | Include children categories dalam response (default: `false`)"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

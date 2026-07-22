@@ -13,6 +13,8 @@ Konvensi terkait:
 - [Error handling](./api/_conventions/error-handling.md)
 - [Overview API](./api/_conventions/overview.md)
 
+Uji manual (Bruno): [bruno/README.md](./bruno/README.md)
+
 ## Panduan pengembangan
 
 - [Contributing](./CONTRIBUTING.md) — konvensi kontribusi & struktur

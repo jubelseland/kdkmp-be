@@ -1,0 +1,18 @@
+info:
+  name: Cancel Pengajuan Pinjaman
+  type: http
+  seq: 6
+
+http:
+  method: PUT
+  url: "{{base_url}}/loans/25/cancel"
+  headers:
+    - name: Content-Type
+      value: application/json
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

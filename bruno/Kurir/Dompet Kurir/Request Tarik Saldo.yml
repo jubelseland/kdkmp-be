@@ -1,0 +1,31 @@
+info:
+  name: Request Tarik Saldo
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{base_url}}/courier/wallet/withdraw"
+  body:
+    type: multipart-form
+    data:
+      - name: amount
+        type: text
+        value: "1"
+        description: "Required, numeric, minimum: 10000"
+      - name: courier_bank_id
+        type: text
+        value: "1"
+        description: Required, harus ada di tabel `courier_bank_accounts` dan milik kurir yang login
+      - name: notes
+        type: text
+        value: opsional
+        description: Nullable, string, max 500 karakter
+        disabled: true
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

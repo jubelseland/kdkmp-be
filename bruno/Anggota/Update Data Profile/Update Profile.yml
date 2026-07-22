@@ -1,0 +1,88 @@
+info:
+  name: Update Profile
+  type: http
+  seq: 2
+
+http:
+  method: PUT
+  url: "{{base_url}}/auth/profile"
+  body:
+    type: multipart-form
+    data:
+      - name: full_name
+        type: text
+        value: Johnnn
+        description: string | Nama lengkap
+      - name: birth_place
+        type: text
+        value: Indramayu
+        description: string | Tempat lahir
+      - name: birth_date
+        type: text
+        value: 2020-12-12
+        description: date | Tanggal lahir
+      - name: gender
+        type: text
+        value: female
+        description: enum | Jenis kelamin (male/female)
+        disabled: true
+      - name: address
+        type: text
+        value: Jl. Tambak raya
+        description: string | Alamat lengkap
+        disabled: true
+      - name: phone
+        type: text
+        value: "082244448888"
+        description: string | Nomor telepon
+        disabled: true
+      - name: occupation
+        type: text
+        value: POLISI
+        description: string | Pekerjaan
+        disabled: true
+      - name: education
+        type: text
+        value: SMA/MA/SMK/Sederajat
+        description: string | Pendidikan terakhir
+        disabled: true
+      - name: monthly_income
+        type: text
+        value: "4500000"
+        description: numeric | Penghasilan bulanan
+        disabled: true
+      - name: emergency_contact_name
+        type: text
+        value: Rose
+        description: string | Nama kontak darurat
+        disabled: true
+      - name: emergency_contact_phone
+        type: text
+        value: "081234567890"
+        description: string | Telepon kontak darurat
+        disabled: true
+      - name: profile_photo
+        type: file
+        value: []
+        description: file | Foto profil (max 5MB)
+        disabled: true
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  Mengupdate data profil anggota. Hanya anggota dengan status \`active\` yang dapat mengupdate profil mereka.  
+    
+  **\### Catatan Penting  
+  **\-   _**Hanya Anggota Aktif**_: Hanya anggota dengan status \`active\` yang dapat mengupdate profil.
+
+  \-   _**Field yang Dapat Diupdate**_: \`full_name\`, \`birth_place\`, \`birth_date\`, \`gender\`, \`address\`, \`phone\`, \`occupation\`, \`education\`, \`monthly_income\`, \`emergency_contact_name\`, \`emergency_contact_phone\`, \`profile_photo\`.  
+    
+  \-   _**Field yang Tidak Dapat Diupdate**_: \`nik\` (perlu verifikasi ulang), \`member_number\` (auto-generated), \`membership_status\` (hanya admin), \`cooperative_id\` (tidak bisa pindah).
+
+    
+  \-   _**Semua Field Opsional**_: Semua field bersifat opsional, hanya field yang dikirim yang akan diupdate.

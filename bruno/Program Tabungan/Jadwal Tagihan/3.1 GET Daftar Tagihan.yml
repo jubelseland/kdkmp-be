@@ -1,0 +1,49 @@
+info:
+  name: 3.1 GET Daftar Tagihan
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{base_url}}/program-accounts/1/obligations"
+  params:
+    - name: per_page
+      value: "10"
+      type: query
+      description: "integer | Jumlah data per halaman (default: 15)"
+      disabled: true
+    - name: status
+      value: pending
+      type: query
+      description: "string | Filter status: `pending`, `paid`, `overdue`"
+      disabled: true
+    - name: period_year
+      value: "2025"
+      type: query
+      description: "integer | Filter tahun (contoh: 2025)"
+      disabled: true
+    - name: period_month
+      value: "12"
+      type: query
+      description: integer | Filter bulan (1-12)
+      disabled: true
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  GET {{base_url}}/program-accounts/{{account_id}}/obligations  
+    
+  **Catatan Penggunaan Filter:**  
+  **Filter by Status:**     
+  \-   \`?status=pending\` - Hanya tagihan belum dibayar     
+  \-   \`?status=paid\` - Hanya tagihan sudah dibayar    -    
+  \`?status=overdue\` - Hanya tagihan terlambat-    
+  **Filter by Periode:**     
+  \-   \`?period_year=2025&period_month=7\` - Tagihan bulan Juli 2025  
+  **Kombinasi Filter:**     
+  \-   \`?status=pending&period_year=2025\` - Tagihan pending tahun 2025

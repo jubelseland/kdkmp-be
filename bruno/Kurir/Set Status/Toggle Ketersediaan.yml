@@ -1,0 +1,17 @@
+info:
+  name: Toggle Ketersediaan
+  type: http
+  seq: 1
+
+http:
+  method: PUT
+  url: "{{base_url}}/courier/toggle-availability"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: Mengubah status ketersediaan kurir secara toggle (online/offline). Jika saat ini \`online\`, akan menjadi \`offline\`, dan sebaliknya.

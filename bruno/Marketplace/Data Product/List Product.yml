@@ -1,0 +1,67 @@
+info:
+  name: List Product
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{base_url}}/products?type=grocery"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: store_id
+      value: "1"
+      type: query
+      description: integer | Filter by store ID
+      disabled: true
+    - name: category_id
+      value: "1"
+      type: query
+      description: integer | Filter by category ID
+      disabled: true
+    - name: is_featured
+      value: "false"
+      type: query
+      description: boolean | Filter by featured products (`true`/`false`)
+      disabled: true
+    - name: in_stock
+      value: "true"
+      type: query
+      description: "boolean | Filter by stock availability (default: `true`)"
+      disabled: true
+    - name: search
+      value: beras
+      type: query
+      description: string | Search by product name, SKU, or description
+      disabled: true
+    - name: sort_by
+      value: newest
+      type: query
+      description: "string | Sort by: `name` (default), `price_asc`, `price_desc`, `newest`"
+      disabled: true
+    - name: min_price
+      value: "2000"
+      type: query
+      description: decimal | Filter by minimum price
+      disabled: true
+    - name: max_price
+      value: "500000"
+      type: query
+      description: decimal | Filter by maximum price
+      disabled: true
+    - name: per_page
+      value: "20"
+      type: query
+      description: "integer | Items per page (default: 15)"
+      disabled: true
+    - name: type
+      value: grocery
+      type: query
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

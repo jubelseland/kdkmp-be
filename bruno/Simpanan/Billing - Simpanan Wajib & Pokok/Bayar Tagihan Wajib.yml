@@ -1,0 +1,36 @@
+info:
+  name: Bayar Tagihan Wajib
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{base_url}}/savings/obligations/pay"
+  body:
+    type: multipart-form
+    data:
+      - name: obligation_ids[]
+        type: text
+        value: "2"
+      - name: obligation_ids[]
+        type: text
+        value: "18"
+        disabled: true
+      - name: payment_method_id
+        type: text
+        value: "3"
+      - name: transfer_proof
+        type: text
+        value: ""
+        disabled: true
+      - name: description
+        type: text
+        value: Bayar simpanan wajib bulan Oktober 2025
+        disabled: true
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

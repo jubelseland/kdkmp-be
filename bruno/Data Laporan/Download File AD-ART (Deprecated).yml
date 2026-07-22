@@ -1,0 +1,27 @@
+info:
+  name: Download File AD/ART (Deprecated)
+  type: http
+  seq: 3
+
+http:
+  method: GET
+  url: "{{base_url}}/reports/download-ad-art"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  ⚠️ **DEPRECATED** - Gunakan endpoint `/download-ad` atau `/download-art` sebagai gantinya.
+
+  Download file AD/ART (Anggaran Dasar/Anggaran Rumah Tangga) koperasi. Endpoint ini sekarang akan mendownload file AD saja untuk backward compatibility.
+
+  **Response:**
+  File PDF akan didownload dengan nama `AD_{Nama_Koperasi}.pdf`
+
+  **Error Responses:**
+  - 404: File AD tidak tersedia atau tidak ditemukan
+  - 500: Terjadi kesalahan server

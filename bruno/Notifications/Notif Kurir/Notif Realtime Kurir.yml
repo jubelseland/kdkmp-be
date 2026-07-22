@@ -1,0 +1,27 @@
+info:
+  name: Notif Realtime Kurir
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{base_url}}/courier/update-fcm-token"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: "{\r
+
+      \  \"fcm_token\": \"token_panjang_dari_firebase_plugin_disini\",\r
+
+      \  \"device_type\": \"android\" \r
+
+      }"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

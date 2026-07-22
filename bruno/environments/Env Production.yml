@@ -1,0 +1,13 @@
+name: Env Production
+color: "#CE4F3B"
+variables:
+  - name: base_url
+    value: https://simerahputihdiskum.tangerangkab.go.id/api
+  - secret: true
+    name: token
+  - name: user_id
+    value: ""
+  - name: user_name
+    value: ""
+  - name: user_email
+    value: ""

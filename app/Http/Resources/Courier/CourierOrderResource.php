@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Resources\Courier;
 
 use App\Http\Resources\ApiJsonResource;
@@ -8,8 +10,6 @@ use Illuminate\Http\Request;
 class CourierOrderResource extends ApiJsonResource
 {
     /**
-     * Transform the resource into an array.
-     *
      * @return array<string, mixed>
      */
     public function toArray(Request $request): array
@@ -22,21 +22,21 @@ class CourierOrderResource extends ApiJsonResource
             'delivery_fee' => (int) $this->delivery_fee,
             'courier_earning' => $this->when(
                 $this->delivery_type === 'delivery' && $this->delivery_fee > 0,
-                (int) $this->calculateCourierShare()
+                fn () => (int) $this->calculateCourierShare()
             ),
             'cooperative_share' => $this->when(
                 $this->delivery_type === 'delivery' && $this->delivery_fee > 0,
-                (int) $this->calculateCooperativeShare()
+                fn () => (int) $this->calculateCooperativeShare()
             ),
             'total_amount' => (int) $this->total_amount,
-            'order_date' => $this->order_date ? $this->order_date->format('Y-m-d H:i:s') : null,
-            'member' => $this->when($this->relationLoaded('member'), [
+            'order_date' => $this->order_date?->toISOString(),
+            'member' => $this->whenLoaded('member', fn () => $this->member ? [
                 'name' => $this->member->full_name,
                 'phone' => $this->member->phone,
-            ]),
-            'pickup_address' => $this->when($this->relationLoaded('orderDetails'), function () {
+            ] : null),
+            'pickup_address' => $this->whenLoaded('orderDetails', function () {
                 $firstDetail = $this->orderDetails->first();
-                if (! $firstDetail || ! $firstDetail->store) {
+                if (! $firstDetail || ! $firstDetail->relationLoaded('store') || ! $firstDetail->store) {
                     return null;
                 }
                 $store = $firstDetail->store;
@@ -50,47 +50,25 @@ class CourierOrderResource extends ApiJsonResource
                     'longitude' => $store->longitude,
                 ];
             }),
-            'delivery_address' => $this->when($this->relationLoaded('deliveryAddress'), function () {
-                if (! $this->deliveryAddress) {
-                    return null;
-                }
-
-                return [
-                    'recipient_name' => $this->deliveryAddress->recipient_name,
-                    'phone' => $this->deliveryAddress->recipient_phone,
-                    'full_address' => $this->deliveryAddress->full_address,
-                    'latitude' => $this->deliveryAddress->latitude,
-                    'longitude' => $this->deliveryAddress->longitude,
-                ];
-            }),
-            'latest_tracking' => $this->when($this->relationLoaded('latestDeliveryTracking'), function () {
-                if (! $this->latestDeliveryTracking) {
-                    return null;
-                }
-
-                return [
-                    'status' => $this->latestDeliveryTracking->status,
-                    'notes' => $this->latestDeliveryTracking->notes,
-                    'updated_at' => $this->latestDeliveryTracking->updated_at->format('Y-m-d H:i:s'),
-                ];
-            }),
-            'items_count' => $this->when($this->relationLoaded('orderDetails'), function () {
-                return $this->orderDetails->count();
-            }),
-            'payment_method' => $this->when($this->relationLoaded('paymentMethod'), function () {
-                if (! $this->paymentMethod) {
-                    return null;
-                }
-
-                return [
-                    'id' => $this->paymentMethod->id,
-                    'name' => $this->paymentMethod->name,
-                    'type' => $this->paymentMethod->type,
-                ];
-            }),
-            'is_cod' => $this->when($this->relationLoaded('paymentMethod'), function () {
-                return $this->paymentMethod && $this->paymentMethod->type === 'cash';
-            }),
+            'delivery_address' => $this->whenLoaded('deliveryAddress', fn () => $this->deliveryAddress ? [
+                'recipient_name' => $this->deliveryAddress->recipient_name,
+                'phone' => $this->deliveryAddress->recipient_phone,
+                'full_address' => $this->deliveryAddress->full_address,
+                'latitude' => $this->deliveryAddress->latitude,
+                'longitude' => $this->deliveryAddress->longitude,
+            ] : null),
+            'latest_tracking' => $this->whenLoaded('latestDeliveryTracking', fn () => $this->latestDeliveryTracking ? [
+                'status' => $this->latestDeliveryTracking->status,
+                'notes' => $this->latestDeliveryTracking->notes,
+                'updated_at' => $this->latestDeliveryTracking->updated_at?->toISOString(),
+            ] : null),
+            'items_count' => $this->whenLoaded('orderDetails', fn () => $this->orderDetails->count()),
+            'payment_method' => $this->whenLoaded('paymentMethod', fn () => $this->paymentMethod ? [
+                'id' => $this->paymentMethod->id,
+                'name' => $this->paymentMethod->name,
+                'type' => $this->paymentMethod->type,
+            ] : null),
+            'is_cod' => $this->whenLoaded('paymentMethod', fn () => $this->paymentMethod?->type === 'cash'),
         ];
     }
 }

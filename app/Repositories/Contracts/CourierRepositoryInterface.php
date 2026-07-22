@@ -1,83 +1,60 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Repositories\Contracts;
 
 use App\Models\Courier;
-use App\Models\Order;
-use App\Models\CourierWithdrawal;
 use App\Models\CourierBankAccount;
+use App\Models\CourierEducationContent;
+use App\Models\CourierWallet;
+use App\Models\Order;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 
 interface CourierRepositoryInterface
 {
-    /**
-     * Get courier by user ID
-     *
-     * @param int $userId
-     * @return Courier|null
-     */
     public function findByUserId(int $userId): ?Courier;
 
     /**
-     * Get paginated orders for a courier
-     *
-     * @param int $courierId
-     * @param array $filters
-     * @param int $perPage
-     * @return LengthAwarePaginator
+     * @param  array{status?: string|null, payment_method_type?: string|null, from_date?: string|null, to_date?: string|null}  $filters
      */
     public function getPaginatedOrdersByCourier(int $courierId, array $filters = [], int $perPage = 15): LengthAwarePaginator;
 
-    /**
-     * Get order by ID for a specific courier
-     *
-     * @param int $orderId
-     * @param int $courierId
-     * @return Order|null
-     */
     public function findOrderByIdAndCourier(int $orderId, int $courierId): ?Order;
 
     /**
-     * Get paginated withdrawals for a courier
-     *
-     * @param int $courierId
-     * @param array $filters
-     * @param int $perPage
-     * @return LengthAwarePaginator
+     * @param  array{type?: string|null, reference_type?: string|null, start_date?: string|null, end_date?: string|null}  $filters
+     */
+    public function getPaginatedWalletTransactions(CourierWallet $wallet, array $filters = [], int $perPage = 15): LengthAwarePaginator;
+
+    /**
+     * @param  array{status?: string|null}  $filters
      */
     public function getPaginatedWithdrawalsByCourier(int $courierId, array $filters = [], int $perPage = 15): LengthAwarePaginator;
 
-    /**
-     * Get all bank accounts for a courier
-     *
-     * @param int $courierId
-     * @return Collection
-     */
     public function getBankAccountsByCourier(int $courierId): Collection;
 
-    /**
-     * Find bank account by ID for a specific courier
-     *
-     * @param int $bankAccountId
-     * @param int $courierId
-     * @return CourierBankAccount|null
-     */
     public function findBankAccountByIdAndCourier(int $bankAccountId, int $courierId): ?CourierBankAccount;
 
-    /**
-     * Check if bank account is used in any withdrawal
-     *
-     * @param int $bankAccountId
-     * @return bool
-     */
     public function isBankAccountUsedInWithdrawal(int $bankAccountId): bool;
 
+    public function findDuplicateBankAccount(
+        int $courierId,
+        string $bankName,
+        string $accountNumber,
+        ?int $exceptId = null,
+    ): ?CourierBankAccount;
+
     /**
-     * Get statistics for a courier
-     *
-     * @param int $courierId
-     * @return array
+     * @param  array{search?: string|null}  $filters
+     */
+    public function getPaginatedEducationContents(int $cooperativeId, array $filters = [], int $perPage = 15): LengthAwarePaginator;
+
+    public function findPublishedEducationContent(int $contentId, int $cooperativeId): ?CourierEducationContent;
+
+    /**
+     * @return array<string, mixed>
      */
     public function getCourierStatistics(int $courierId): array;
 }

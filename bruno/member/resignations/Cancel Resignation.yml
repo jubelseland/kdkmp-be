@@ -1,0 +1,20 @@
+info:
+  name: Cancel Resignation
+  type: http
+  seq: 4
+
+http:
+  method: PUT
+  url: "{{base_url}}/resignations/{{resignation_id}}/cancel"
+  auth: inherit
+
+runtime:
+  variables:
+    - name: resignation_id
+      value: "9"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

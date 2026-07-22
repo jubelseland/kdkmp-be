@@ -1,0 +1,378 @@
+<?php
+
+use App\Http\Controllers\Api\Article\ArticleController;
+use App\Http\Controllers\Api\Auth\AuthController;
+use App\Http\Controllers\Api\Courier\CourierBankAccountController;
+use App\Http\Controllers\Api\Courier\CourierOrderController;
+use App\Http\Controllers\Api\Courier\CourierProfileController;
+use App\Http\Controllers\Api\Courier\CourierWalletController;
+use App\Http\Controllers\Api\GeocodingController;
+use App\Http\Controllers\Api\Loan\LoanController;
+use App\Http\Controllers\Api\Loan\LoanPaymentController;
+use App\Http\Controllers\Api\Loan\LoanScheduleController;
+use App\Http\Controllers\Api\Loan\LoanTypeController;
+use App\Http\Controllers\Api\Member\MemberAddressController;
+use App\Http\Controllers\Api\Member\MemberBankAccountController;
+use App\Http\Controllers\Api\Member\MemberResignationController;
+use App\Http\Controllers\Api\Member\NotificationController;
+use App\Http\Controllers\Api\Member\PaymentMethodController;
+use App\Http\Controllers\Api\Member\ShuController;
+use App\Http\Controllers\Api\Order\CartController;
+use App\Http\Controllers\Api\Order\OrderController;
+use App\Http\Controllers\Api\PaymentGatewaySessionController;
+use App\Http\Controllers\Api\ProgramTabungan\ProgramAccountController;
+use App\Http\Controllers\Api\ProgramTabungan\ProgramObligationController;
+use App\Http\Controllers\Api\ProgramTabungan\ProgramPackageController;
+use App\Http\Controllers\Api\ProgramTabungan\ProgramTransactionController;
+use App\Http\Controllers\Api\ProgramTabungan\ProgramTypeController;
+use App\Http\Controllers\Api\Report\ReportController;
+use App\Http\Controllers\Api\Saving\SavingController;
+use App\Http\Controllers\Api\Saving\SavingTypeController;
+use App\Http\Controllers\Api\Saving\SavingWithdrawalController;
+use App\Http\Controllers\Api\Store\ProductCategoryController;
+use App\Http\Controllers\Api\Store\ProductController;
+use App\Http\Controllers\Api\Store\StoreController;
+use Illuminate\Support\Facades\Route;
+
+/**
+ * Konteks pendaftaran route (hindari propagasi `use` di setiap closure grup).
+ */
+final class ApiRouteRegistrationContext
+{
+    public static string $idempotencyMode = 'optional';
+
+    public static function idempotency(string $operation): string
+    {
+        return 'idempotency:'.self::$idempotencyMode.','.$operation;
+    }
+}
+
+/**
+ * Daftar route aplikasi API (auth, member, marketplace, courier, artikel publik).
+ *
+ * @param  'optional'|'required'  $idempotencyMode  Mode idempotency untuk mutasi finansial.
+ */
+function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): void
+{
+    ApiRouteRegistrationContext::$idempotencyMode = $idempotencyMode;
+
+    Route::middleware('auth:sanctum')->get('/user', [AuthController::class, 'profile']);
+
+    /*
+    |--------------------------------------------------------------------------
+    | Authentication Routes
+    |--------------------------------------------------------------------------
+    */
+    Route::controller(AuthController::class)->prefix('auth')->group(function () {
+        // Public routes (no authentication required)
+        Route::middleware('throttle:auth')->group(function () {
+            Route::post('/login', 'login');
+            Route::post('/register', 'register');
+            Route::post('/forgot-password', 'forgotPassword');
+            Route::post('/verify-otp', 'verifyOtp');
+            Route::post('/reset-password', 'resetPassword');
+        });
+
+        // Location data for registration form
+        Route::get('/provinces', 'getProvinces');
+        Route::get('/regencies', 'getRegencies');
+        Route::get('/districts', 'getDistricts');
+        Route::get('/villages', 'getVillages');
+        Route::get('/cooperatives', 'getCooperatives');
+        Route::get('/cooperative-location', 'getCooperativeLocation');
+
+        // Protected routes (authentication required)
+        Route::middleware('auth:sanctum')->group(function () {
+            Route::post('/logout', 'logout');
+            Route::get('/profile', 'profile');
+            Route::get('/member-verification-status', 'getMemberVerificationStatus');
+
+            Route::middleware('throttle:transactions')->group(function () {
+                Route::put('/profile', 'updateProfile');
+                Route::put('/email', 'updateEmail');
+                Route::put('/password', 'updatePassword');
+                Route::post('/verify-member', 'verifyMember');
+            });
+        });
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | Authenticated Routes
+    |--------------------------------------------------------------------------
+    */
+    Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
+
+        // Routes available to all authenticated users
+        Route::apiResource('payment-methods', PaymentMethodController::class)->only(['index', 'show']);
+
+        Route::middleware('member.exists')->group(function () {
+            Route::get('/payments/gateway/sessions/{session}', [PaymentGatewaySessionController::class, 'show'])
+                ->whereNumber('session');
+        });
+
+        Route::controller(NotificationController::class)->prefix('notifications')->group(function () {
+            Route::get('/', 'index');
+            Route::get('/unread-count', 'unreadCount');
+            Route::middleware('throttle:transactions')->group(function () {
+                Route::put('/mark-all-read', 'markAllAsRead');
+                Route::put('/{id}/read', 'markAsRead');
+            });
+        });
+
+        // Geocoding - Available to all authenticated users (no member.exists middleware)
+        Route::middleware('throttle:geocoding')
+            ->controller(GeocodingController::class)
+            ->prefix('geocoding')
+            ->group(function () {
+                Route::post('/geocode', 'geocode');
+                Route::post('/reverse-geocode', 'reverseGeocode');
+                Route::post('/validate-coordinates', 'validateCoordinates');
+            });
+
+        Route::apiResource('program-types', ProgramTypeController::class)->only(['index', 'show']);
+        Route::get('/savings/types', [SavingTypeController::class, 'index']);
+
+        Route::middleware('member.exists')->group(function () {
+
+            // Savings
+            Route::prefix('savings')->group(function () {
+                Route::controller(SavingController::class)->group(function () {
+                    Route::get('/accounts', 'getSavingAccounts');
+                    Route::get('/accounts/{account_id}', 'getSavingAccountDetail');
+                    Route::get('/total-balance', 'getTotalBalance');
+                    Route::get('/transactions', 'getTransactions');
+                    Route::get('/transactions/{transaction_id}', 'getTransactionDetail');
+                    Route::get('/obligations', 'getSavingObligations');
+                    Route::get('/obligations/{obligation_id}', 'getSavingObligationDetail');
+
+                    Route::middleware('throttle:transactions')->group(function () {
+                        Route::post('/deposit', 'deposit')
+                            ->middleware(ApiRouteRegistrationContext::idempotency('savings.deposit'));
+                        Route::post('/obligations/pay', 'paySavingObligation')
+                            ->middleware(ApiRouteRegistrationContext::idempotency('savings.obligations.pay'));
+                    });
+                });
+
+                Route::controller(SavingWithdrawalController::class)->prefix('withdrawals')->group(function () {
+                    Route::get('/', 'index');
+                    Route::get('/{id}', 'show');
+                    Route::middleware('throttle:transactions')->group(function () {
+                        Route::post('/', 'store')
+                            ->middleware(ApiRouteRegistrationContext::idempotency('savings.withdrawals.store'));
+                        Route::put('/{id}/cancel', 'cancel');
+                    });
+                });
+            });
+
+            // Member Addresses
+            Route::prefix('member-addresses')->group(function () {
+                Route::controller(MemberAddressController::class)->group(function () {
+                    Route::get('/', 'index');
+                    Route::get('/{id}', 'show');
+                    Route::middleware('throttle:transactions')->group(function () {
+                        Route::post('/', 'store');
+                        Route::put('/{id}', 'update');
+                        Route::delete('/{id}', 'destroy');
+                        Route::post('/{id}/set-primary', 'setPrimary');
+                    });
+                });
+            });
+
+            // Member Bank Accounts
+            Route::prefix('member-bank-accounts')->controller(MemberBankAccountController::class)->group(function () {
+                Route::get('/', 'index');
+                Route::get('/{id}', 'show');
+                Route::middleware('throttle:transactions')->group(function () {
+                    Route::post('/', 'store');
+                    Route::put('/{id}', 'update');
+                    Route::patch('/{id}', 'update');
+                    Route::delete('/{id}', 'destroy');
+                });
+            });
+
+            // Member Resignations
+            Route::prefix('resignations')->controller(MemberResignationController::class)->group(function () {
+                Route::get('/', 'index');
+                Route::get('/{id}', 'show');
+                Route::middleware('throttle:transactions')->group(function () {
+                    Route::post('/', 'store');
+                    Route::put('/{id}/cancel', 'cancel');
+                });
+            });
+
+            // SHU (Sisa Hasil Usaha)
+            Route::prefix('member/shu')->controller(ShuController::class)->group(function () {
+                Route::get('/', 'index');
+                Route::get('/summary', 'summary');
+                Route::get('/{id}', 'show');
+            });
+
+            // Loans
+            Route::apiResource('loan-types', LoanTypeController::class)->only(['index', 'show']);
+
+            Route::prefix('loans')->group(function () {
+                Route::controller(LoanController::class)->group(function () {
+                    Route::get('/', 'index');
+                    Route::get('/estimate', 'estimate');
+                    Route::get('/{id}', 'show');
+
+                    Route::middleware('throttle:transactions')->group(function () {
+                        Route::post('/', 'store');
+                        Route::put('/{id}', 'update');
+                        Route::put('/{id}/cancel', 'cancel');
+                    });
+                });
+
+                Route::controller(LoanScheduleController::class)->prefix('{loan_id}/schedules')->group(function () {
+                    Route::get('/', 'index');
+                    Route::get('/{schedule_id}', 'show');
+                });
+
+                Route::controller(LoanPaymentController::class)->prefix('{loan_id}/payments')->group(function () {
+                    Route::get('/', 'index');
+                    Route::get('/{payment_id}', 'show');
+                    Route::middleware('throttle:transactions')->post('/', 'store')
+                        ->middleware(ApiRouteRegistrationContext::idempotency('loans.payments.store'));
+                });
+            });
+
+            // Store, Products, and Categories
+            Route::apiResource('stores', StoreController::class)->only(['index', 'show']);
+            Route::get('stores/{id}/products', [StoreController::class, 'products']);
+
+            Route::apiResource('products', ProductController::class)->only(['index', 'show']);
+            Route::apiResource('categories', ProductCategoryController::class)->only(['index', 'show']);
+
+            // Cart & Orders
+            Route::controller(CartController::class)->prefix('cart')->group(function () {
+                Route::get('/', 'index')->name('cart.index');
+                Route::middleware('throttle:transactions')->group(function () {
+                    Route::post('/', 'store')->name('cart.store');
+                    Route::put('/{cart}', 'update')->name('cart.update');
+                    Route::patch('/{cart}', 'update');
+                    Route::delete('/{cart}', 'destroy')->name('cart.destroy');
+                });
+            });
+
+            Route::controller(OrderController::class)->prefix('orders')->group(function () {
+                Route::get('/', 'index');
+                Route::get('/{id}', 'show');
+                Route::post('/calculate-shipping', 'calculateShipping');
+                Route::middleware('throttle:checkout')->post('/checkout', 'checkout')
+                    ->middleware(ApiRouteRegistrationContext::idempotency('orders.checkout'));
+                Route::middleware('throttle:transactions')->group(function () {
+                    Route::put('/{id}/cancel', 'cancel');
+                    Route::put('/{id}/confirm-delivery', 'confirmDelivery');
+                });
+            });
+
+            // Reports
+            Route::controller(ReportController::class)->prefix('reports')->group(function () {
+                Route::get('/summary', 'summary');
+                Route::get('/transactions', 'getAllTransactions');
+                Route::get('/download-ad', 'downloadAd');
+                Route::get('/download-art', 'downloadArt');
+                Route::get('/download-ad-art', 'downloadAdArt'); // Deprecated - kept for backward compatibility
+            });
+
+            // Program Tabungan - Packages Management (requires member)
+            Route::controller(ProgramPackageController::class)->prefix('program-packages')->group(function () {
+                Route::get('/', 'index');
+                Route::get('/{id}', 'show');
+                Route::post('/{id}/calculate-tenor', 'calculateTenor');
+            });
+
+            // Program Tabungan - Account Management (requires member)
+            Route::controller(ProgramAccountController::class)->prefix('program-accounts')->group(function () {
+                Route::get('/', 'index');
+                Route::middleware('throttle:transactions')->post('/', 'store');
+                Route::get('/{id}', 'show');
+                Route::get('/{id}/dashboard', 'dashboard');
+                Route::get('/{id}/summary', 'summary');
+            });
+
+            // Program Tabungan - Obligations (requires member)
+            Route::controller(ProgramObligationController::class)->prefix('program-accounts/{account_id}/obligations')->group(function () {
+                Route::get('/', 'index'); // List dengan filter (status, period_year, period_month)
+                Route::get('/current', 'current'); // Tagihan bulan ini
+                Route::get('/{id}', 'show'); // Detail tagihan
+            });
+
+            // Program Tabungan - Transactions (requires member)
+            Route::controller(ProgramTransactionController::class)->prefix('program-accounts/{account_id}/transactions')->group(function () {
+                Route::get('/', 'index'); // List dengan filter (transaction_type, confirmation_status, start_date, end_date)
+                Route::middleware('throttle:transactions')->post('/deposit', 'deposit')
+                    ->middleware(ApiRouteRegistrationContext::idempotency('program.transactions.deposit')); // Bayar tagihan
+                Route::get('/{id}', 'show'); // Detail transaksi
+            });
+        });
+
+        /*
+        |--------------------------------------------------------------------------
+        | Courier Routes
+        |--------------------------------------------------------------------------
+        */
+        Route::prefix('courier')->group(function () {
+            Route::controller(CourierProfileController::class)->group(function () {
+                Route::get('/profile', 'profile');
+                Route::get('/statistics', 'getStatistics');
+                Route::get('/education-contents', 'getEducationContents');
+                Route::get('/education-contents/{id}', 'getEducationContentDetail');
+
+                Route::middleware('throttle:transactions')->group(function () {
+                    Route::put('/toggle-availability', 'toggleAvailability');
+                    Route::post('/update-fcm-token', 'updateFcmToken');
+                });
+            });
+
+            Route::controller(CourierOrderController::class)->group(function () {
+                Route::get('/orders', 'getOrders');
+                Route::get('/orders/{id}', 'getOrderDetail');
+
+                Route::middleware('throttle:transactions')->group(function () {
+                    Route::post('/orders/{id}/update-status', 'updateDeliveryStatus');
+                    Route::post('/orders/{orderId}/assign-courier/{courierUserId}', 'assignCourier');
+                });
+            });
+
+            Route::controller(CourierWalletController::class)->group(function () {
+                Route::get('/wallet', 'getWallet');
+                Route::get('/wallet/transactions', 'getWalletTransactions');
+                Route::get('/wallet/withdrawals', 'getWithdrawals');
+
+                Route::middleware('throttle:transactions')->group(function () {
+                    Route::post('/wallet/withdraw', 'requestWithdrawal')
+                        ->middleware(ApiRouteRegistrationContext::idempotency('courier.wallet.withdraw'));
+                });
+            });
+
+            Route::controller(CourierBankAccountController::class)->group(function () {
+                Route::get('/bank-accounts', 'getBankAccounts');
+
+                Route::middleware('throttle:transactions')->group(function () {
+                    Route::post('/bank-accounts', 'addBankAccount');
+                    Route::put('/bank-accounts/{id}', 'updateBankAccount');
+                    Route::put('/bank-accounts/{id}/set-primary', 'setPrimaryBankAccount');
+                    Route::delete('/bank-accounts/{id}', 'deleteBankAccount');
+                });
+            });
+        });
+    });
+
+    /*
+    | Public Article Routes (no auth)
+    |--------------------------------------------------------------------------
+    |
+    | API untuk daftar & detail artikel/berita yang dapat diakses tanpa autentikasi.
+    | Tetap dibatasi rate limit bawaan 'throttle:api'.
+    |
+    */
+    Route::middleware('throttle:api')
+        ->controller(ArticleController::class)
+        ->prefix('articles')
+        ->group(function () {
+            Route::get('/', 'index');
+            Route::get('/{slug}', 'show');
+        });
+}

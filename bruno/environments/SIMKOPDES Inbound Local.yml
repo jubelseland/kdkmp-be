@@ -1,0 +1,9 @@
+name: SIMKOPDES Inbound Local
+color: "#6B4C9A"
+variables:
+  - name: base_url
+    value: http://127.0.0.1:8000/api
+  - name: base_url_inbound
+    value: http://127.0.0.1:8000/api
+  - secret: true
+    name: token

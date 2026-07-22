@@ -1,0 +1,23 @@
+info:
+  name: Set Primary Address
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{base_url}}/member-addresses/{{address_id}}/set-primary"
+  headers:
+    - name: Content-Type
+      value: application/json
+  auth: inherit
+
+runtime:
+  variables:
+    - name: address_id
+      value: "1"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

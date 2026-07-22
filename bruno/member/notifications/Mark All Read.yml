@@ -1,0 +1,15 @@
+info:
+  name: Mark All Read
+  type: http
+  seq: 5
+
+http:
+  method: PUT
+  url: "{{base_url}}/notifications/mark-all-read"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

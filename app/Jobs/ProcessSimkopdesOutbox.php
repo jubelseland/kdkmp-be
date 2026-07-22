@@ -2,11 +2,11 @@
 
 namespace App\Jobs;
 
+use App\Contracts\SimkopdesHttpClientInterface;
 use App\Models\Cooperative;
 use App\Models\SimkopdesOutbox;
 use App\Services\Simkopdes\SimkopdesCooperativeSyncService;
 use App\Services\Simkopdes\SimkopdesCrypto;
-use App\Services\Simkopdes\SimkopdesHttpClient;
 use App\Services\Simkopdes\SimkopdesResponseDecoder;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -35,7 +35,7 @@ class ProcessSimkopdesOutbox implements ShouldQueue
      * Execute the job.
      */
     public function handle(
-        SimkopdesHttpClient $client,
+        SimkopdesHttpClientInterface $client,
         SimkopdesResponseDecoder $decoder,
         SimkopdesCooperativeSyncService $cooperativeSync,
     ): void {

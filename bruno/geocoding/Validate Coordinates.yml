@@ -1,0 +1,28 @@
+info:
+  name: Validate Coordinates
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{base_url}}/geocoding/validate-coordinates"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "latitude": -6.2,
+        "longitude": 106.8
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  POST /api/v1/geocoding/validate-coordinates — cek validitas lat/lng (HTTP 200 + `data.is_valid`).

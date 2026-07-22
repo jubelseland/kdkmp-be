@@ -10,7 +10,7 @@ use Illuminate\Support\Carbon;
 
 final class MemberNumberGenerator
 {
-    private const int MAX_SEQUENCE = 9999;
+    private const MAX_SEQUENCE = 9999;
 
     /**
      * KDKMP (dengan desa): KMP.{KEC2}.{DESA4}.{YY}.{SEQ4}

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Resources\Loan;
 
 use App\Http\Resources\ApiJsonResource;
@@ -8,8 +10,6 @@ use Illuminate\Http\Request;
 class LoanScheduleResource extends ApiJsonResource
 {
     /**
-     * Transform the resource into an array.
-     *
      * @return array<string, mixed>
      */
     public function toArray(Request $request): array
@@ -25,10 +25,10 @@ class LoanScheduleResource extends ApiJsonResource
             'remaining_amount' => (float) $this->remaining_amount,
             'status' => $this->status,
             'paid_date' => $this->paid_date?->format('Y-m-d'),
-            'penalty_fee' => (float) $this->penalty_fee,
-            'penalty_paid' => (float) $this->penalty_paid,
-            'penalty_remaining' => (float) $this->penalty_remaining,
-            'loan' => $this->when($this->relationLoaded('loan'), [
+            'penalty_fee' => (float) ($this->penalty_fee ?? 0),
+            'penalty_paid' => (float) ($this->penalty_paid ?? 0),
+            'penalty_remaining' => (float) ($this->penalty_remaining ?? 0),
+            'loan' => $this->whenLoaded('loan', fn () => [
                 'id' => $this->loan->id,
                 'loan_number' => $this->loan->loan_number,
                 'amount' => (float) $this->loan->amount,

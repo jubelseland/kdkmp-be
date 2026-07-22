@@ -1,0 +1,32 @@
+info:
+  name: Register
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{base_url}}/auth/register"
+  body:
+    type: multipart-form
+    data:
+      - name: name
+        type: text
+        value: John Doe
+      - name: email
+        type: text
+        value: ade@gmail.com
+      - name: password
+        type: text
+        value: password
+      - name: password_confirmation
+        type: text
+        value: password
+      - name: cooperative_id
+        type: text
+        value: "1"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

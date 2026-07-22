@@ -85,6 +85,25 @@ class SavingTransactionSettlementService
         });
     }
 
+    public function rejectPending(SavingTransaction $transaction, string $reason, ?int $processedById = null): SavingTransaction
+    {
+        $processedById ??= Auth::id();
+
+        $transaction->refresh();
+
+        if ($transaction->confirmation_status !== 'pending') {
+            throw new \RuntimeException('Hanya transaksi dengan status Pending yang dapat ditolak.');
+        }
+
+        $transaction->update([
+            'confirmation_status' => 'rejected',
+            'processed_by' => $processedById,
+            'rejection_reason' => $reason,
+        ]);
+
+        return $transaction->refresh();
+    }
+
     public function cancelLastConfirmed(SavingTransaction $transaction, string $reason, ?int $processedById = null): SavingTransaction
     {
         $processedById ??= Auth::id();

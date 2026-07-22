@@ -6,6 +6,7 @@ use App\Models\LoanType;
 use App\Models\Member;
 use App\Models\MemberBankAccount;
 use App\Support\CurrencyInputHelper;
+use App\Support\LoanScheduleCalculator;
 use App\Support\UploadHelper;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
@@ -346,20 +347,19 @@ class LoanForm
         $otherFee = 0.0;
 
         if ($loanType) {
-            $provisionValue = (float) ($loanType->provision_fee_value ?? 0);
-            $provisionFee = ($loanType->provision_fee_type ?? 'nominal') === 'percentage'
-                ? ($principal * $provisionValue) / 100
-                : $provisionValue;
-
-            $otherValue = (float) ($loanType->other_fee_value ?? 0);
-            $otherFee = ($loanType->other_fee_type ?? 'nominal') === 'percentage'
-                ? ($principal * $otherValue) / 100
-                : $otherValue;
+            $provisionFee = LoanScheduleCalculator::feeAmount(
+                $principal,
+                (float) ($loanType->provision_fee_value ?? 0),
+                (string) ($loanType->provision_fee_type ?? 'nominal'),
+            );
+            $otherFee = LoanScheduleCalculator::feeAmount(
+                $principal,
+                (float) ($loanType->other_fee_value ?? 0),
+                (string) ($loanType->other_fee_type ?? 'nominal'),
+            );
         }
 
-        $totalInterest = $principal * ($rate / 100) * $months;
-        $totalLoanAmount = $principal + $totalInterest;
-        $monthlyInstallment = $totalLoanAmount / $months;
+        $totals = LoanScheduleCalculator::totals($principal, $months, $rate);
         $amountReceived = $principal - ($adminFee + $provisionFee + $otherFee);
 
         return [
@@ -368,8 +368,8 @@ class LoanForm
             'admin_fee' => $adminFee,
             'provision_fee' => (float) round($provisionFee, 2),
             'other_fee' => (float) round($otherFee, 2),
-            'total_loan_amount' => (int) round($totalLoanAmount),
-            'monthly_installment' => (int) round($monthlyInstallment),
+            'total_loan_amount' => (int) round($totals['total_payment']),
+            'monthly_installment' => (int) round($totals['monthly_payment']),
             'amount_received' => (int) round($amountReceived),
         ];
     }

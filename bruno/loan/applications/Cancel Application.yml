@@ -1,0 +1,23 @@
+info:
+  name: Cancel Application
+  type: http
+  seq: 6
+
+http:
+  method: PUT
+  url: "{{base_url}}/loans/{{loan_id}}/cancel"
+  headers:
+    - name: Content-Type
+      value: application/json
+  auth: inherit
+
+runtime:
+  variables:
+    - name: loan_id
+      value: "25"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

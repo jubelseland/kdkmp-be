@@ -107,6 +107,9 @@ it('membuat setoran manual pending dengan struktur response deposit', function (
         ->assertJsonPath('data.saving_account.expected_balance', 16000)
         ->assertJsonMissingPath('data.payment');
 
+    expect($response->json('data.transaction.created_at'))->toEndWith('Z');
+    expect($response->json('data.transaction.updated_at'))->toEndWith('Z');
+
     $this->assertDatabaseHas('saving_transactions', [
         'saving_account_id' => $this->savingAccount->id,
         'amount' => 15000,
@@ -125,9 +128,23 @@ it('menolak setoran di bawah minimum amount', function () {
         ]);
 
     $response->assertStatus(422)
-        ->assertJsonPath('success', false);
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('code', 'saving.minimum_amount_not_met');
 
     expect(SavingTransaction::query()->count())->toBe(0);
+});
+
+it('mengembalikan validation_failed jika payload tidak valid', function () {
+    $response = $this->actingAs($this->user)
+        ->postJson('/api/savings/deposit', [
+            'saving_account_id' => $this->savingAccount->id,
+            'payment_method_id' => $this->paymentMethod->id,
+        ]);
+
+    $response->assertStatus(422)
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonStructure(['errors' => ['amount']]);
 });
 
 it('mengembalikan 404 jika rekening bukan milik member', function () {
@@ -156,7 +173,8 @@ it('mengembalikan 404 jika rekening bukan milik member', function () {
             'payment_method_id' => $this->paymentMethod->id,
         ]);
 
-    $response->assertNotFound();
+    $response->assertNotFound()
+        ->assertJsonPath('code', 'saving.account_not_found');
     expect(SavingTransaction::query()->count())->toBe(0);
 });
 
@@ -184,7 +202,8 @@ it('menghapus transaksi jika inisiasi gateway gagal', function () {
         ]);
 
     $response->assertStatus(422)
-        ->assertJsonPath('message', 'Gateway gagal');
+        ->assertJsonPath('message', 'Gateway gagal')
+        ->assertJsonPath('code', 'saving.operation_failed');
 
     expect(SavingTransaction::query()->count())->toBe(0);
 });

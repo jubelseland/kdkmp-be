@@ -1,0 +1,47 @@
+info:
+  name: Show Article
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{base_url}}/articles/prabowo-launching-80000-kopdes-merah-putih-di-klaten-hari-ini"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  Mendapatkan detail artikel berdasarkan slug. Views akan otomatis bertambah saat artikel dibuka.
+
+  **Path Parameter:**
+  - `slug`: Slug artikel (contoh: judul-artikel)
+
+  **Response:**
+  ```json
+  {
+    "success": true,
+    "message": "Detail artikel berhasil diambil",
+    "data": {
+      "id": 1,
+      "title": "Judul Artikel",
+      "slug": "judul-artikel",
+      "excerpt": "Ringkasan artikel...",
+      "content": "Konten lengkap artikel...",
+      "category": "Tips Koperasi",
+      "featured_image": "http://example.com/storage/images/article.jpg",
+      "author": {
+        "id": 1,
+        "name": "Admin Koperasi"
+      },
+      "views": 151,
+      "reading_time": 5,
+      "is_featured": true,
+      "published_at": "2025-01-15T10:00:00.000000Z",
+      "published_at_human": "2 hari yang lalu",
+      "formatted_published_date": "15 Januari 2025"
+    }
+  }
+  ```

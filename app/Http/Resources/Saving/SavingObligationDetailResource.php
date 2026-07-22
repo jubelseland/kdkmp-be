@@ -32,19 +32,19 @@ class SavingObligationDetailResource extends ApiJsonResource
             'paid_amount' => (float) $this->paid_amount,
             'remaining_amount' => (float) $this->remaining_amount,
             'status' => $this->status,
-            'paid_off_date' => $this->paid_off_date,
-            'saving_type' => $this->when($this->relationLoaded('savingType') && $this->savingType, [
-                'id' => $this->savingType?->id,
-                'name' => $this->savingType?->name,
-                'code' => $this->savingType?->code,
-                'description' => $this->savingType?->description,
-                'is_mandatory' => $this->savingType?->is_mandatory,
-                'is_withdrawable' => $this->savingType?->is_withdrawable,
+            'paid_off_date' => $this->paid_off_date?->format('Y-m-d'),
+            'saving_type' => $this->whenLoaded('savingType', fn () => [
+                'id' => $this->savingType->id,
+                'name' => $this->savingType->name,
+                'code' => $this->savingType->code,
+                'description' => $this->savingType->description,
+                'is_mandatory' => $this->savingType->is_mandatory,
+                'is_withdrawable' => $this->savingType->is_withdrawable,
             ]),
-            'member' => $this->when($this->relationLoaded('member') && $this->member, [
-                'id' => $this->member?->id,
-                'member_number' => $this->member?->member_number,
-                'full_name' => $this->member?->full_name,
+            'member' => $this->whenLoaded('member', fn () => [
+                'id' => $this->member->id,
+                'member_number' => $this->member->member_number,
+                'full_name' => $this->member->full_name,
             ]),
             'transactions' => SavingObligationTransactionResource::collection(
                 $this->transactions ?? collect()

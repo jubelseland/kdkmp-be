@@ -1,0 +1,30 @@
+info:
+  name: Reverse Geocode
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{base_url}}/geocoding/reverse-geocode"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "latitude": -6.2,
+        "longitude": 106.8
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  POST /api/v1/geocoding/reverse-geocode — koordinat ke alamat.
+
+  Error `code`: `geocoding.coordinates_not_found` (404), `validation_failed` (422).

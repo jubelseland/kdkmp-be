@@ -2,6 +2,7 @@
 
 namespace App\Services\Simkopdes;
 
+use App\Contracts\SimkopdesHttpClientInterface;
 use App\Models\Cooperative;
 use RuntimeException;
 use Throwable;
@@ -9,7 +10,7 @@ use Throwable;
 final class SimkopdesPartnershipService
 {
     public function __construct(
-        private readonly SimkopdesHttpClient $httpClient,
+        private readonly SimkopdesHttpClientInterface $httpClient,
         private readonly SimkopdesHttpExceptionMapper $exceptionMapper,
     ) {}
 

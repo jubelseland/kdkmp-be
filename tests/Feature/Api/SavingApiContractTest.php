@@ -187,7 +187,7 @@ it('mengunci kontrak total saldo', function () {
         ]);
 });
 
-it('mengunci kontrak daftar transaksi dan pagination di root', function () {
+it('mengunci kontrak daftar transaksi dengan meta.pagination dan links', function () {
     $response = $this->actingAs($this->user)->getJson('/api/savings/transactions');
 
     $response->assertSuccessful()
@@ -213,18 +213,27 @@ it('mengunci kontrak daftar transaksi dan pagination di root', function () {
                     ],
                 ],
             ],
-            'pagination' => [
-                'current_page',
-                'last_page',
-                'per_page',
-                'total',
-                'from',
-                'to',
+            'meta' => [
+                'pagination' => [
+                    'current_page',
+                    'last_page',
+                    'per_page',
+                    'total',
+                    'from',
+                    'to',
+                ],
+            ],
+            'links' => [
+                'first',
+                'last',
+                'prev',
+                'next',
             ],
         ])
         ->assertJsonPath('data.transactions.0.transaction_date', '2026-07-17')
         ->assertJsonMissingPath('data.transactions.0.balance_before')
         ->assertJsonMissingPath('data.transactions.0.transfer_proof')
+        ->assertJsonMissingPath('pagination')
         ->assertJsonMissingPath('data.pagination');
 });
 
@@ -247,21 +256,21 @@ it('menyaring daftar transaksi berdasarkan search dan flow', function () {
         ->getJson('/api/savings/transactions?search=TRXCONTRACT0001');
 
     $searchResponse->assertSuccessful()
-        ->assertJsonPath('pagination.total', 1)
+        ->assertJsonPath('meta.pagination.total', 1)
         ->assertJsonPath('data.transactions.0.reference_number', 'TRXCONTRACT0001');
 
     $withdrawalResponse = $this->actingAs($this->user)
         ->getJson('/api/savings/transactions?flow=withdrawal');
 
     $withdrawalResponse->assertSuccessful()
-        ->assertJsonPath('pagination.total', 1)
+        ->assertJsonPath('meta.pagination.total', 1)
         ->assertJsonPath('data.transactions.0.transaction_type', 'penarikan');
 
     $depositResponse = $this->actingAs($this->user)
         ->getJson('/api/savings/transactions?flow=deposit');
 
     $depositResponse->assertSuccessful()
-        ->assertJsonPath('pagination.total', 1)
+        ->assertJsonPath('meta.pagination.total', 1)
         ->assertJsonPath('data.transactions.0.transaction_type', 'wajib');
 });
 
@@ -328,10 +337,40 @@ it('mengunci kontrak daftar tagihan wajib', function () {
                     'total_remaining_amount',
                 ],
             ],
-            'pagination',
+            'meta' => [
+                'pagination' => [
+                    'current_page',
+                    'last_page',
+                    'per_page',
+                    'total',
+                    'from',
+                    'to',
+                ],
+            ],
+            'links' => [
+                'first',
+                'last',
+                'prev',
+                'next',
+            ],
         ])
         ->assertJsonPath('data.obligations.0.period_display', 'Juli 2026')
+        ->assertJsonMissingPath('pagination')
         ->assertJsonMissingPath('data.obligations.0.saving_type.is_mandatory');
+});
+
+it('mengembalikan paid_off_date sebagai string tanggal Y-m-d', function () {
+    $this->obligation->update([
+        'status' => 'paid',
+        'paid_amount' => 20000,
+        'remaining_amount' => 0,
+        'paid_off_date' => '2026-07-16',
+    ]);
+
+    $response = $this->actingAs($this->user)->getJson('/api/savings/obligations');
+
+    $response->assertSuccessful()
+        ->assertJsonPath('data.obligations.0.paid_off_date', '2026-07-16');
 });
 
 it('mengunci kontrak detail tagihan wajib', function () {
@@ -392,4 +431,107 @@ it('mengunci kontrak detail tagihan wajib', function () {
         ])
         ->assertJsonPath('data.period_display', 'Juli 2026')
         ->assertJsonPath('data.transactions.0.transaction_date', '2026-07-17');
+});
+
+it('mengunci kontrak daftar jenis simpanan dengan meta.pagination', function () {
+    $response = $this->actingAs($this->user)->getJson('/api/savings/types');
+
+    $response->assertSuccessful()
+        ->assertJsonStructure([
+            'data' => [
+                'saving_types' => [
+                    [
+                        'id',
+                        'name',
+                        'code',
+                        'minimum_amount',
+                        'is_mandatory',
+                        'is_withdrawable',
+                        'created_at',
+                        'updated_at',
+                    ],
+                ],
+            ],
+            'meta' => [
+                'pagination' => [
+                    'current_page',
+                    'last_page',
+                    'per_page',
+                    'total',
+                ],
+            ],
+            'links' => [
+                'first',
+                'last',
+                'prev',
+                'next',
+            ],
+        ])
+        ->assertJsonMissingPath('pagination');
+
+    expect($response->json('data.saving_types.0.created_at'))->toEndWith('Z');
+});
+
+it('menolak filter list saving yang tidak valid dengan validation_failed', function () {
+    $this->actingAs($this->user)
+        ->getJson('/api/savings/transactions?flow=invalid&per_page=0')
+        ->assertUnprocessable()
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonValidationErrors(['flow', 'per_page']);
+
+    $this->actingAs($this->user)
+        ->getJson('/api/savings/types?is_mandatory=bukan-boolean')
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'validation_failed');
+
+    $this->actingAs($this->user)
+        ->getJson('/api/savings/withdrawals?status=unknown')
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonValidationErrors(['status']);
+});
+
+it('mengunci kontrak daftar penarikan dengan meta.pagination', function () {
+    $response = $this->actingAs($this->user)->getJson('/api/savings/withdrawals');
+
+    $response->assertSuccessful()
+        ->assertJsonStructure([
+            'data' => [
+                'withdrawals',
+            ],
+            'meta' => [
+                'pagination' => [
+                    'current_page',
+                    'last_page',
+                    'per_page',
+                    'total',
+                ],
+            ],
+            'links' => [
+                'first',
+                'last',
+                'prev',
+                'next',
+            ],
+        ])
+        ->assertJsonMissingPath('pagination');
+});
+
+it('mengembalikan code stabil untuk transaksi yang tidak ditemukan', function () {
+    $response = $this->actingAs($this->user)
+        ->getJson('/api/savings/transactions/999999');
+
+    $response->assertNotFound()
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('code', 'saving.transaction_not_found');
+});
+
+it('mengembalikan code stabil untuk tagihan yang tidak ditemukan', function () {
+    $response = $this->actingAs($this->user)
+        ->getJson('/api/savings/obligations/999999');
+
+    $response->assertNotFound()
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('code', 'saving.obligation_not_found');
 });

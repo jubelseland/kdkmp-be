@@ -1,0 +1,18 @@
+opencollection: 1.0.0
+
+info:
+  name: KDMP
+
+request:
+  auth:
+    type: bearer
+    token: "{{token}}"
+  scripts:
+    - type: before-request
+      code: req.setHeader('Accept', 'application/json');
+bundled: false
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - .git

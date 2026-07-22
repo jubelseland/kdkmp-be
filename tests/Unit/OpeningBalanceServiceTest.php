@@ -5,7 +5,6 @@ use App\Models\ChartOfAccount;
 use App\Models\Cooperative;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryDetail;
-use App\Services\FinancialReportService;
 use App\Services\OpeningBalanceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -32,7 +31,7 @@ beforeEach(function () {
         'type' => CooperativeType::Umum,
     ]);
 
-    $this->service = new OpeningBalanceService(app(FinancialReportService::class));
+    $this->service = app(OpeningBalanceService::class);
 });
 
 it('throws exception when no balance sheet accounts exist', function () {

@@ -1,5 +1,9 @@
 <?php
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\ApiContractAssertions;
+use Tests\TestCase;
+
 /*
 |--------------------------------------------------------------------------
 | Test Case
@@ -11,8 +15,8 @@
 |
 */
 
-pest()->extend(Tests\TestCase::class)
-    ->use(Illuminate\Foundation\Testing\RefreshDatabase::class)
+pest()->extend(TestCase::class)
+    ->use(RefreshDatabase::class)
     ->in('Feature');
 
 /*
@@ -41,7 +45,22 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+function assertApiSuccess($response, ?array $dataSubset = null, int $status = 200)
 {
-    // ..
+    return ApiContractAssertions::assertApiSuccess($response, $dataSubset, $status);
+}
+
+function assertApiFailure($response, int $status, ?string $code = null)
+{
+    return ApiContractAssertions::assertApiFailure($response, $status, $code);
+}
+
+function assertApiValidationFailure($response, array $fields = [])
+{
+    return ApiContractAssertions::assertApiValidationFailure($response, $fields);
+}
+
+function assertApiPagination($response)
+{
+    return ApiContractAssertions::assertApiPagination($response);
 }

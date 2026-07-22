@@ -1,0 +1,29 @@
+info:
+  name: Create Bank Account
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{base_url}}/member-bank-accounts"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "bank_name": "BCA",
+        "account_number": "12345678999",
+        "account_holder_name": "Aelzio",
+        "is_active": true,
+        "is_primary": false,
+        "description": "Opsional"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Contracts\SimkopdesHttpClientInterface;
 use App\Services\Simkopdes\SimkopdesCrypto;
-use App\Services\Simkopdes\SimkopdesHttpClient;
 use App\Services\Simkopdes\SimkopdesHttpExceptionMapper;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
@@ -31,7 +31,7 @@ class SimkopdesSubmitPartnership extends Command
     /**
      * Execute the console command.
      */
-    public function handle(SimkopdesHttpClient $client, SimkopdesHttpExceptionMapper $exceptionMapper): int
+    public function handle(SimkopdesHttpClientInterface $client, SimkopdesHttpExceptionMapper $exceptionMapper): int
     {
         try {
             if (! (bool) config('simkopdes.enabled')) {

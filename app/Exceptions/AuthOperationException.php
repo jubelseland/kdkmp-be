@@ -1,0 +1,115 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Exceptions;
+
+use RuntimeException;
+use Throwable;
+
+class AuthOperationException extends RuntimeException
+{
+    /**
+     * @param  array<string, array<int, string>>|null  $errors
+     */
+    public function __construct(
+        string $message,
+        public readonly int $statusCode = 422,
+        public readonly string $errorCode = 'auth.operation_failed',
+        public readonly ?array $errors = null,
+        ?Throwable $previous = null,
+    ) {
+        parent::__construct($message, 0, $previous);
+    }
+
+    public static function invalidCredentials(): self
+    {
+        return new self('Email atau password salah', 401, 'auth.invalid_credentials');
+    }
+
+    public static function unauthenticated(): self
+    {
+        return new self('User tidak terautentikasi', 401, 'auth.unauthenticated');
+    }
+
+    public static function userNotFound(): self
+    {
+        return new self('User tidak ditemukan', 404, 'auth.user_not_found');
+    }
+
+    public static function memberNotFound(): self
+    {
+        return new self(
+            'Data anggota tidak ditemukan. Silakan lakukan verifikasi anggota terlebih dahulu.',
+            404,
+            'auth.member_not_found',
+        );
+    }
+
+    public static function memberNotActive(string $membershipStatus): self
+    {
+        return new self(
+            'Anda tidak dapat mengupdate profil. Status keanggotaan Anda: '.$membershipStatus,
+            403,
+            'auth.member_not_active',
+        );
+    }
+
+    public static function emailUnchanged(): self
+    {
+        return new self('Email baru harus berbeda dengan email saat ini', 422, 'auth.email_unchanged');
+    }
+
+    public static function currentPasswordInvalid(): self
+    {
+        return new self('Password lama tidak sesuai', 422, 'auth.current_password_invalid');
+    }
+
+    public static function passwordUnchanged(): self
+    {
+        return new self('Password baru harus berbeda dengan password saat ini', 422, 'auth.password_unchanged');
+    }
+
+    public static function cooperativeNotFound(): self
+    {
+        return new self('Koperasi tidak ditemukan', 404, 'auth.cooperative_not_found');
+    }
+
+    public static function memberVerificationPending(): self
+    {
+        return new self(
+            'Verifikasi anggota Anda sedang dalam proses review oleh admin.',
+            400,
+            'auth.member_verification_pending',
+        );
+    }
+
+    public static function memberAlreadyActive(): self
+    {
+        return new self('Anda sudah menjadi anggota aktif.', 400, 'auth.member_already_active');
+    }
+
+    public static function resetTokenInvalid(string $message = 'Token tidak valid'): self
+    {
+        return new self($message, 422, 'auth.reset_token_invalid');
+    }
+
+    public static function resetTokenExpired(): self
+    {
+        return new self('Token sudah kadaluarsa. Silakan request token baru.', 422, 'auth.reset_token_expired');
+    }
+
+    public static function otpInvalid(): self
+    {
+        return new self('Kode OTP tidak valid', 422, 'auth.otp_invalid');
+    }
+
+    /**
+     * Kegagalan kirim email: dipetakan controller ke serverErrorResponse
+     * agar kontrak lama (500 + code server_error + debug) tetap terjaga.
+     */
+    public static function mailDeliveryFailed(Throwable $previous): self
+    {
+        return new self('Gagal mengirim email. Silakan coba lagi nanti.', 500, 'server_error', null, $previous);
+    }
+}

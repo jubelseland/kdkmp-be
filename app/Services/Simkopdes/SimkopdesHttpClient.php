@@ -2,13 +2,14 @@
 
 namespace App\Services\Simkopdes;
 
+use App\Contracts\SimkopdesHttpClientInterface;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 use Throwable;
 
-final class SimkopdesHttpClient
+final class SimkopdesHttpClient implements SimkopdesHttpClientInterface
 {
     public function __construct(
         private readonly SimkopdesTokenManager $tokenManager,

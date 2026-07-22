@@ -5,12 +5,10 @@ namespace App\Observers;
 use App\Models\Courier;
 use App\Models\DeliverySetting;
 use App\Models\Order;
-use App\Models\Product;
 use App\Services\AutoJournalService;
 use App\Services\CourierAutoAssignService;
 use App\Services\NotificationService;
-use App\Services\ProductFifoStockService;
-use Illuminate\Support\Facades\DB;
+use App\Services\OrderInventoryService;
 use Illuminate\Support\Facades\Log;
 
 class OrderObserver
@@ -130,7 +128,8 @@ class OrderObserver
             }
 
             if ($newStatus === 'cancelled' && in_array($oldStatus, ['processed', 'on_delivery', 'delivered', 'completed'], true)) {
-                $this->restoreStockAndFifoForOrder($order);
+                // Idempotent: no-op jika stok order sudah dikembalikan (mis. oleh API cancel).
+                app(OrderInventoryService::class)->restoreForOrder($order);
 
                 // Create reversal journal entry
                 $reversalJournal = AutoJournalService::reverseFromOrder($order);
@@ -149,7 +148,7 @@ class OrderObserver
     public function deleted(Order $order): void
     {
         if ($order->status === 'completed') {
-            $this->restoreStockAndFifoForOrder($order);
+            app(OrderInventoryService::class)->restoreForOrder($order);
 
             // Create reversal journal entry
             $reversalJournal = AutoJournalService::reverseFromOrder($order);
@@ -157,31 +156,5 @@ class OrderObserver
                 Log::info("OrderObserver: Reversal journal created for deleted order #{$order->id}: {$reversalJournal->journal_number}");
             }
         }
-    }
-
-    private function restoreStockAndFifoForOrder(Order $order): void
-    {
-        $order->loadMissing(['orderDetails']);
-        $fifo = app(ProductFifoStockService::class);
-
-        DB::transaction(function () use ($order, $fifo) {
-            foreach ($order->orderDetails as $detail) {
-                $product = Product::query()->whereKey($detail->product_id)->lockForUpdate()->first();
-                if (! $product) {
-                    continue;
-                }
-
-                $qty = (int) ($detail->quantity ?? 0);
-                $factor = max(1, (int) ($detail->conversion_factor ?? 1));
-                $baseQty = $qty * $factor;
-                if ($baseQty <= 0) {
-                    continue;
-                }
-
-                $product->increment('stock_quantity', $baseQty);
-                $costPerTransactionUnit = (float) ($detail->cost_price ?? $product->purchase_price ?? 0);
-                $fifo->restoreAfterSale($product, $baseQty, $costPerTransactionUnit / $factor);
-            }
-        });
     }
 }

@@ -1,0 +1,10 @@
+info:
+  name: outbound
+  type: folder
+  seq: 2
+
+request:
+  auth: inherit
+
+docs: |-
+  Outbound SIMKOPDES — KDMP memanggil API Merah Putih (URL hardcoded ke dev.api.merahputih.kop.id).

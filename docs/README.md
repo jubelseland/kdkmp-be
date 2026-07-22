@@ -1,95 +1,43 @@
-# 📚 Dokumentasi API Koperasi
+# Dokumentasi KDMP
 
-Selamat datang di dokumentasi API untuk sistem koperasi. Dokumentasi ini mencakup semua endpoint yang tersedia untuk integrasi mobile application.
+Hub dokumentasi proyek Koperasi Digital Management Platform.
 
-## 🚀 Quick Start
+## API (mobile / client)
 
-### Base URL
+Dokumentasi kontrak API kanonik (`/api/v1`): **[api/README.md](./api/README.md)**
 
-```
-http://127.0.0.1:8000/api
-```
+Ringkas modul: Auth, Savings, Program Tabungan, Marketplace, Loan, Member, Report, Courier, Article, Geocoding, Payment, plus [_conventions/](./api/_conventions/overview.md).
 
-### Authentication
+Konvensi terkait:
 
-Semua API (kecuali login dan register) memerlukan Bearer Token:
+- [Error handling](./api/_conventions/error-handling.md)
+- [Overview API](./api/_conventions/overview.md)
 
-```
-Authorization: Bearer {access_token}
-```
+Uji manual (Bruno): [bruno/README.md](./bruno/README.md)
 
-## 📋 Daftar Dokumentasi
+## Panduan pengembangan
 
-### 🔐 [Authentication API](./api/authentication.md)
+- [Contributing](./CONTRIBUTING.md) — konvensi kontribusi & struktur
+- [Workflow fitur baru](./guides/workflow.md) — branch sampai merge
+- [Code structure](./guides/code-structure.md) — organisasi domain di codebase
 
--   Login/Logout pengguna
--   Registrasi anggota baru
--   Profil pengguna
--   Verifikasi anggota
--   Data lokasi untuk registrasi
+## Integrasi eksternal
 
-### 🏦 [Savings API](./api/savings.md)
+- [SIMKOPDES](./integrations/simkopdes/README.md) — spesifikasi & status implementasi
+  - [Uji lokal](./integrations/simkopdes/uji-lokal.md)
+  - [Persiapan UAT](./integrations/simkopdes/uat-persiapan.md)
 
--   Informasi tabungan
--   Daftar rekening tabungan
--   Detail rekening
--   Total saldo
+## UAT & security
 
-### 🏧 [Payment Gateway / VA BTN](./api/payment-gateway.md)
+- [UAT multi satuan POS](./uat/multi-satuan-pos.md)
+- [Security headers](./security/headers.md)
+- [Security file upload](./security/file-upload.md)
 
--   Instruksi Virtual Account untuk FE
--   Polling status sesi pembayaran
--   Multi-VA (primary & dynamic)
+## Changelog dokumentasi
 
-### 📱 [Postman Setup](./api/postman-setup.md)
-
--   Environment variables
--   Pre-request scripts
--   Test scripts
--   Collection setup
-
-### 🎯 [Error Handling](./api/error-handling.md)
-
--   Error response format
--   HTTP status codes
--   Common error messages
-
-### 🔗 [Integrasi SIMKOPDES (pusat)](./SIMKOPDES_INTEGRASI.md)
-
--   Spesifikasi API, status implementasi KDMP, urutan roadmap, dan panduan testing
-
-## 🛠️ Development
-
-### Prerequisites
-
--   PHP 8.1+
--   Laravel 11
--   Laravel Sanctum
--   SQLite/MySQL
-
-### Installation
-
-```bash
-composer install
-php artisan migrate
-php artisan serve
-```
-
-### Testing
-
-```bash
-php artisan test
-```
-
-### Code Structure
-
-Project ini menggunakan **domain-based folder structure**. Lihat [Code Structure Documentation](./CODE_STRUCTURE.md) untuk detail lengkap tentang organisasi kode.
-
-## 📞 Support
-
-Untuk pertanyaan atau bantuan, silakan hubungi tim development.
+Perubahan penting pada docs: [CHANGELOG.md](./CHANGELOG.md)
 
 ---
 
-**Last Updated:** October 2024  
-**Version:** 1.0.0
+**API kanonik:** `/api/v1`  
+**Last updated:** 22 Juli 2026

@@ -15,7 +15,7 @@ use Throwable;
 trait ApiResponse
 {
     /**
-     * Bangun payload pagination yang konsisten.
+     * Bangun payload pagination lama (root `pagination`) untuk modul yang belum dimigrasi.
      *
      * @return array{current_page:int,last_page:int,per_page:int,total:int,from:int|null,to:int|null}
      */
@@ -59,6 +59,18 @@ trait ApiResponse
     }
 
     /**
+     * Response sukses terpaginasi dengan kontrak `meta.pagination` + `links`.
+     */
+    protected function paginatedSuccessResponse(
+        mixed $data,
+        LengthAwarePaginator $paginator,
+        string $message = 'Success',
+        int $status = 200,
+    ): JsonResponse {
+        return ApiResponder::paginated($data, $paginator, $message, $status);
+    }
+
+    /**
      * @param  mixed  $data
      */
     protected function createdResponse($data = null, string $message = 'Resource created successfully'): JsonResponse
@@ -69,37 +81,47 @@ trait ApiResponse
     /**
      * @param  array<string, array<int, string>>|null  $errors
      */
-    protected function errorResponse(string $message = 'Error occurred', int $code = 400, ?array $errors = null): JsonResponse
-    {
-        return ApiResponder::failure($message, $code, $errors);
+    protected function errorResponse(
+        string $message = 'Error occurred',
+        int $status = 400,
+        ?array $errors = null,
+        ?string $code = null,
+    ): JsonResponse {
+        return ApiResponder::failure($message, $status, $errors, $code);
     }
 
     /**
      * @param  array<string, array<int, string>>  $errors
      */
-    protected function validationErrorResponse(array $errors, string $message = 'Validation failed'): JsonResponse
-    {
-        return ApiResponder::validationFailed($errors, $message);
+    protected function validationErrorResponse(
+        array $errors,
+        string $message = 'Validation failed',
+        string $code = 'validation_failed',
+    ): JsonResponse {
+        return ApiResponder::validationFailed($errors, $message, $code);
     }
 
-    protected function notFoundResponse(string $message = 'Resource not found'): JsonResponse
+    protected function notFoundResponse(string $message = 'Resource not found', ?string $code = null): JsonResponse
     {
-        return ApiResponder::failure($message, 404);
+        return ApiResponder::failure($message, 404, null, $code);
     }
 
-    protected function unauthorizedResponse(string $message = 'Unauthorized'): JsonResponse
+    protected function unauthorizedResponse(string $message = 'Unauthorized', ?string $code = null): JsonResponse
     {
-        return ApiResponder::failure($message, 401);
+        return ApiResponder::failure($message, 401, null, $code);
     }
 
-    protected function forbiddenResponse(string $message = 'Forbidden'): JsonResponse
+    protected function forbiddenResponse(string $message = 'Forbidden', ?string $code = null): JsonResponse
     {
-        return ApiResponder::failure($message, 403);
+        return ApiResponder::failure($message, 403, null, $code);
     }
 
-    protected function unprocessableResponse(string $message = 'Unprocessable entity', ?array $errors = null): JsonResponse
-    {
-        return ApiResponder::failure($message, 422, $errors);
+    protected function unprocessableResponse(
+        string $message = 'Unprocessable entity',
+        ?array $errors = null,
+        ?string $code = null,
+    ): JsonResponse {
+        return ApiResponder::failure($message, 422, $errors, $code);
     }
 
     protected function serverErrorResponse(string $message = 'Internal server error', Throwable|string|null $debug = null): JsonResponse
@@ -109,15 +131,8 @@ trait ApiResponse
 
     protected function paginatedResponse(ResourceCollection $collection, string $message = 'Success', $paginator = null): JsonResponse
     {
-        if ($paginator) {
-            return ApiResponder::success(
-                $collection->resolve(),
-                $message,
-                200,
-                [
-                    'pagination' => $this->paginationFrom($paginator),
-                ]
-            );
+        if ($paginator instanceof LengthAwarePaginator) {
+            return ApiResponder::paginated($collection->resolve(), $paginator, $message);
         }
 
         return ApiResponder::success(
@@ -125,11 +140,21 @@ trait ApiResponse
             $message,
             200,
             [
-                'pagination' => [
-                    'current_page' => 1,
-                    'last_page' => 1,
-                    'per_page' => count($collection),
-                    'total' => count($collection),
+                'meta' => [
+                    'pagination' => [
+                        'current_page' => 1,
+                        'last_page' => 1,
+                        'per_page' => count($collection),
+                        'total' => count($collection),
+                        'from' => count($collection) > 0 ? 1 : null,
+                        'to' => count($collection) > 0 ? count($collection) : null,
+                    ],
+                ],
+                'links' => [
+                    'first' => null,
+                    'last' => null,
+                    'prev' => null,
+                    'next' => null,
                 ],
             ]
         );

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\ChartOfAccount;
 use App\Models\ShuAllocationSetting;
 use App\Models\ShuPeriod;
+use App\Support\ShuAllocationCalculator;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -218,9 +219,7 @@ class ShuCalculationService
 
         $period->allocations()->delete();
 
-        $totalShu = $period->shu_amount;
-        $allocatedTotal = 0;
-        $rows = [];
+        $candidateRows = [];
 
         foreach ($items as $item) {
             $allocationType = $item->allocationType;
@@ -241,30 +240,22 @@ class ShuCalculationService
                 continue;
             }
 
-            $percentage = (float) $item->percentage;
-            $amount = round($totalShu * ($percentage / 100), 2);
-            $allocatedTotal += $amount;
-
-            $rows[] = [
+            $candidateRows[] = [
                 'shu_allocation_type_id' => $allocationType->id,
                 'chart_of_account_id' => $allocationType->chart_of_account_id,
                 'allocation_name' => $allocationType->name,
                 'allocation_code' => $allocationType->code,
                 'allocation_type' => $allocationType->allocation_type ?? 'wajib',
-                'percentage' => $percentage,
-                'amount' => $amount,
+                'percentage' => (float) $item->percentage,
                 'is_active' => true,
                 'order' => $item->order ?? 0,
             ];
         }
 
-        if (empty($rows)) {
-            return;
-        }
+        $rows = ShuAllocationCalculator::allocateByPercentage((float) $period->shu_amount, $candidateRows);
 
-        $difference = round($totalShu - $allocatedTotal, 2);
-        if (abs($difference) > 0 && count($rows) > 0) {
-            $rows[count($rows) - 1]['amount'] += $difference;
+        if ($rows === []) {
+            return;
         }
 
         $period->allocations()->createMany($rows);

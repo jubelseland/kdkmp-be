@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Helpers\NumberGeneratorMultiTenant;
+use App\Helpers\NumberGenerator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -31,6 +31,7 @@ class Order extends Model
         'transfer_proof',
         'order_notes',
         'cancellation_reason',
+        'stock_restored_at',
         'order_date',
         'confirmation_date',
         'delivery_date',
@@ -52,6 +53,7 @@ class Order extends Model
         'confirmation_date' => 'datetime',
         'delivery_date' => 'datetime',
         'completed_date' => 'datetime',
+        'stock_restored_at' => 'datetime',
         'courier_assigned_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
@@ -99,7 +101,7 @@ class Order extends Model
      */
     public static function generateOrderNumber(int $cooperativeId): string
     {
-        return NumberGeneratorMultiTenant::generateOrderNumber($cooperativeId);
+        return NumberGenerator::generateOrderNumber($cooperativeId);
     }
 
     /**

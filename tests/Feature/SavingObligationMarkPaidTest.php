@@ -21,10 +21,12 @@ beforeEach(function (): void {
 });
 
 it('menolak tandai lunas jika belum ada metode pembayaran aktif', function (): void {
+    $suffix = uniqid();
+
     $cooperative = Cooperative::create([
         'village_id' => null,
-        'slug' => 'koperasi-mark-paid',
-        'nik' => '6300000000333',
+        'slug' => 'koperasi-mark-paid-'.$suffix,
+        'nik' => '63'.str_pad((string) random_int(10000000000, 99999999999), 11, '0', STR_PAD_LEFT),
         'name' => 'Koperasi Mark Paid',
         'type' => CooperativeType::KDKMP->value,
         'status' => 'active',
@@ -33,7 +35,7 @@ it('menolak tandai lunas jika belum ada metode pembayaran aktif', function (): v
     $wajib = SavingType::create([
         'cooperative_id' => $cooperative->id,
         'name' => 'Simpanan Wajib',
-        'code' => 'WAJIB-MP',
+        'code' => 'WAJIB-MP-'.$suffix,
         'minimum_amount' => 20000,
         'is_active' => true,
     ]);
@@ -52,7 +54,7 @@ it('menolak tandai lunas jika belum ada metode pembayaran aktif', function (): v
         'cooperative_id' => $cooperative->id,
         'member_id' => $member->id,
         'saving_type_id' => $wajib->id,
-        'account_number' => 'ACC-MP-1',
+        'account_number' => 'ACC-MP-'.$suffix,
         'balance' => 0,
         'total_deposits' => 0,
         'total_withdrawals' => 0,

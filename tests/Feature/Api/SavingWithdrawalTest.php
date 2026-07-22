@@ -1,0 +1,249 @@
+<?php
+
+use App\Enums\CooperativeType;
+use App\Models\Cooperative;
+use App\Models\Member;
+use App\Models\MemberBankAccount;
+use App\Models\SavingAccount;
+use App\Models\SavingType;
+use App\Models\SavingWithdrawal;
+use App\Models\User;
+
+beforeEach(function () {
+    $this->cooperative = Cooperative::create([
+        'village_id' => null,
+        'slug' => 'koperasi-wd-'.uniqid(),
+        'name' => 'Koperasi Withdrawal',
+        'type' => CooperativeType::Umum,
+        'status' => 'active',
+    ]);
+
+    $this->user = User::factory()->create([
+        'cooperative_id' => $this->cooperative->id,
+    ]);
+
+    $this->member = Member::create([
+        'cooperative_id' => $this->cooperative->id,
+        'user_id' => $this->user->id,
+        'full_name' => 'Anggota Withdrawal',
+        'member_number' => 'M-WD-001',
+        'membership_status' => 'active',
+        'phone' => '081234567890',
+    ]);
+
+    $this->savingType = SavingType::create([
+        'cooperative_id' => $this->cooperative->id,
+        'name' => 'Simpanan Sukarela',
+        'code' => 'SUKA-WD',
+        'minimum_amount' => 10000,
+        'is_withdrawable' => true,
+        'is_active' => true,
+    ]);
+
+    $this->savingAccount = SavingAccount::create([
+        'cooperative_id' => $this->cooperative->id,
+        'member_id' => $this->member->id,
+        'saving_type_id' => $this->savingType->id,
+        'account_number' => 'ACC-WD-1',
+        'balance' => 100000,
+        'total_deposits' => 100000,
+        'total_withdrawals' => 0,
+    ]);
+
+    $this->bankAccount = MemberBankAccount::create([
+        'cooperative_id' => $this->cooperative->id,
+        'member_id' => $this->member->id,
+        'bank_name' => 'BRI',
+        'account_number' => '1234567890',
+        'account_holder_name' => 'Anggota Withdrawal',
+        'is_active' => true,
+        'is_primary' => true,
+    ]);
+});
+
+it('mengunci kontrak daftar penarikan dengan resource dan meta.pagination', function () {
+    SavingWithdrawal::create([
+        'cooperative_id' => $this->cooperative->id,
+        'member_id' => $this->member->id,
+        'saving_account_id' => $this->savingAccount->id,
+        'member_bank_account_id' => $this->bankAccount->id,
+        'amount' => 25000,
+        'reason' => 'Keperluan pribadi',
+        'status' => 'requested',
+        'request_date' => '2026-07-17',
+    ]);
+
+    $response = $this->actingAs($this->user)->getJson('/api/savings/withdrawals');
+
+    $response->assertSuccessful()
+        ->assertJsonStructure([
+            'data' => [
+                'withdrawals' => [
+                    [
+                        'id',
+                        'bank_reference_number',
+                        'amount',
+                        'reason',
+                        'status',
+                        'request_date',
+                        'saving_account' => [
+                            'id',
+                            'account_number',
+                            'saving_type' => ['id', 'name', 'code'],
+                            'balance',
+                        ],
+                        'member_bank_account' => [
+                            'id',
+                            'bank_name',
+                            'account_number',
+                            'account_holder_name',
+                        ],
+                        'created_at',
+                        'updated_at',
+                    ],
+                ],
+            ],
+            'meta' => [
+                'pagination' => [
+                    'current_page',
+                    'last_page',
+                    'per_page',
+                    'total',
+                ],
+            ],
+            'links' => ['first', 'last', 'prev', 'next'],
+        ])
+        ->assertJsonPath('data.withdrawals.0.request_date', '2026-07-17')
+        ->assertJsonMissingPath('pagination')
+        ->assertJsonMissingPath('data.withdrawals.0.approved_by');
+});
+
+it('mengunci kontrak detail penarikan', function () {
+    $withdrawal = SavingWithdrawal::create([
+        'cooperative_id' => $this->cooperative->id,
+        'member_id' => $this->member->id,
+        'saving_account_id' => $this->savingAccount->id,
+        'member_bank_account_id' => $this->bankAccount->id,
+        'amount' => 25000,
+        'status' => 'requested',
+        'request_date' => '2026-07-17',
+    ]);
+
+    $response = $this->actingAs($this->user)
+        ->getJson('/api/savings/withdrawals/'.$withdrawal->id);
+
+    $response->assertSuccessful()
+        ->assertJsonStructure([
+            'data' => [
+                'id',
+                'bank_reference_number',
+                'amount',
+                'status',
+                'request_date',
+                'saving_account',
+                'member_bank_account',
+                'approved_by',
+                'disbursed_by',
+                'created_at',
+                'updated_at',
+            ],
+        ])
+        ->assertJsonPath('data.request_date', '2026-07-17')
+        ->assertJsonPath('data.approved_by', null);
+});
+
+it('membuat permintaan penarikan dengan struktur created', function () {
+    $response = $this->actingAs($this->user)
+        ->postJson('/api/savings/withdrawals', [
+            'saving_account_id' => $this->savingAccount->id,
+            'amount' => 25000,
+            'reason' => 'Keperluan pribadi',
+            'member_bank_account_id' => $this->bankAccount->id,
+        ]);
+
+    $response->assertCreated()
+        ->assertJsonPath('success', true)
+        ->assertJsonStructure([
+            'data' => [
+                'id',
+                'bank_reference_number',
+                'amount',
+                'status',
+                'request_date',
+            ],
+        ])
+        ->assertJsonPath('data.status', 'requested')
+        ->assertJsonPath('data.amount', 25000)
+        ->assertJsonMissingPath('data.saving_account');
+
+    $this->assertDatabaseHas('saving_withdrawals', [
+        'member_id' => $this->member->id,
+        'saving_account_id' => $this->savingAccount->id,
+        'amount' => 25000,
+        'status' => 'requested',
+    ]);
+
+    expect((float) $this->savingAccount->fresh()->balance)->toBe(100000.0);
+});
+
+it('mengembalikan validation_failed untuk payload penarikan kosong', function () {
+    $response = $this->actingAs($this->user)
+        ->postJson('/api/savings/withdrawals', []);
+
+    $response->assertStatus(422)
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonStructure(['errors' => ['saving_account_id', 'amount', 'member_bank_account_id']]);
+});
+
+it('menolak penarikan jika saldo tidak mencukupi', function () {
+    $response = $this->actingAs($this->user)
+        ->postJson('/api/savings/withdrawals', [
+            'saving_account_id' => $this->savingAccount->id,
+            'amount' => 150000,
+            'member_bank_account_id' => $this->bankAccount->id,
+        ]);
+
+    $response->assertStatus(422)
+        ->assertJsonPath('code', 'saving.insufficient_balance');
+
+    expect(SavingWithdrawal::query()->count())->toBe(0);
+});
+
+it('membatalkan permintaan penarikan yang masih requested', function () {
+    $withdrawal = SavingWithdrawal::create([
+        'cooperative_id' => $this->cooperative->id,
+        'member_id' => $this->member->id,
+        'saving_account_id' => $this->savingAccount->id,
+        'member_bank_account_id' => $this->bankAccount->id,
+        'amount' => 25000,
+        'status' => 'requested',
+        'request_date' => now()->toDateString(),
+    ]);
+
+    $response = $this->actingAs($this->user)
+        ->putJson('/api/savings/withdrawals/'.$withdrawal->id.'/cancel');
+
+    $response->assertSuccessful()
+        ->assertJsonPath('data.id', $withdrawal->id)
+        ->assertJsonPath('data.status', 'cancelled');
+
+    expect($withdrawal->fresh()->status)->toBe('cancelled');
+});
+
+it('menolak pembatalan penarikan yang sudah diproses', function () {
+    $withdrawal = SavingWithdrawal::create([
+        'cooperative_id' => $this->cooperative->id,
+        'member_id' => $this->member->id,
+        'saving_account_id' => $this->savingAccount->id,
+        'member_bank_account_id' => $this->bankAccount->id,
+        'amount' => 25000,
+        'status' => 'approved',
+        'request_date' => now()->toDateString(),
+    ]);
+
+    $response = $this->actingAs($this->user)
+        ->putJson('/api/savings/withdrawals/'.$withdrawal->id.'/cancel');
+
+    $response->assertStatus(422)
+        ->assertJsonPath('code', 'saving.withdrawal_not_cancellable');
+});

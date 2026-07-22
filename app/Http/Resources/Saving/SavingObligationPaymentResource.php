@@ -19,7 +19,7 @@ class SavingObligationPaymentResource extends ApiJsonResource
             'paid_amount' => (float) $this->paid_amount,
             'remaining_amount' => (float) $this->remaining_amount,
             'status' => $this->status,
-            'paid_off_date' => $this->paid_off_date,
+            'paid_off_date' => $this->paid_off_date?->format('Y-m-d'),
         ];
     }
 }

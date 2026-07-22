@@ -5,7 +5,10 @@ namespace App\Services;
 use App\Models\InventoryItem;
 use App\Models\Product;
 use App\Models\ProductStockLayer;
+use App\Support\FifoLayerCostCalculator;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use InvalidArgumentException;
 use RuntimeException;
 
 class ProductFifoStockService
@@ -86,48 +89,16 @@ class ProductFifoStockService
         $product = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
         $this->assertLayersMatchProductStock($product);
 
-        $remaining = $quantity;
-        $totalCost = 0.0;
-
         $layers = ProductStockLayer::query()
             ->where('product_id', $product->id)
             ->where('quantity_remaining', '>', 0)
             ->orderBy('opened_at')
             ->orderBy('id')
             ->lockForUpdate()
-            ->get();
+            ->get()
+            ->values();
 
-        foreach ($layers as $layer) {
-            if ($remaining <= 0) {
-                break;
-            }
-
-            $layerQty = (int) $layer->quantity_remaining;
-            if ($layerQty <= 0) {
-                continue;
-            }
-
-            $take = min($remaining, $layerQty);
-            $totalCost += $take * (float) $layer->unit_cost;
-            $layer->quantity_remaining = $layerQty - $take;
-            $layer->save();
-            $remaining -= $take;
-        }
-
-        if ($remaining > 0) {
-            throw new RuntimeException(
-                "Lapisan FIFO tidak cukup untuk «{$product->name}»: butuh {$quantity} unit, kurang {$remaining}."
-            );
-        }
-
-        $weighted = round($totalCost / max(1, $quantity), 4);
-
-        $this->refreshProductPurchasePriceFromLayers($product);
-
-        return [
-            'total_cost' => round($totalCost, 2),
-            'weighted_unit_cost' => $weighted,
-        ];
+        return $this->applyLayerConsumption($product, $layers, $quantity, 'FIFO');
     }
 
     /**
@@ -144,46 +115,48 @@ class ProductFifoStockService
         $product = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
         $this->assertLayersMatchProductStock($product);
 
-        $remaining = $quantity;
-        $totalCost = 0.0;
-
         $layers = ProductStockLayer::query()
             ->where('product_id', $product->id)
             ->where('quantity_remaining', '>', 0)
             ->orderByDesc('opened_at')
             ->orderByDesc('id')
             ->lockForUpdate()
-            ->get();
+            ->get()
+            ->values();
 
-        foreach ($layers as $layer) {
-            if ($remaining <= 0) {
-                break;
-            }
+        return $this->applyLayerConsumption($product, $layers, $quantity, 'LIFO');
+    }
 
-            $layerQty = (int) $layer->quantity_remaining;
-            if ($layerQty <= 0) {
-                continue;
-            }
+    /**
+     * @param  Collection<int, ProductStockLayer>  $layers
+     * @return array{total_cost: float, weighted_unit_cost: float}
+     */
+    private function applyLayerConsumption(Product $product, $layers, int $quantity, string $method): array
+    {
+        $layerData = $layers->map(fn (ProductStockLayer $layer): array => [
+            'quantity_remaining' => (int) $layer->quantity_remaining,
+            'unit_cost' => (float) $layer->unit_cost,
+        ])->all();
 
-            $take = min($remaining, $layerQty);
-            $totalCost += $take * (float) $layer->unit_cost;
-            $layer->quantity_remaining = $layerQty - $take;
-            $layer->save();
-            $remaining -= $take;
-        }
-
-        if ($remaining > 0) {
+        try {
+            $result = FifoLayerCostCalculator::consume($layerData, $quantity);
+        } catch (InvalidArgumentException) {
             throw new RuntimeException(
-                "Lapisan stok (LIFO) tidak cukup untuk «{$product->name}»: butuh {$quantity} unit, kurang {$remaining}."
+                "Lapisan stok ({$method}) tidak cukup untuk «{$product->name}»: butuh {$quantity} unit."
             );
         }
 
-        $weighted = round($totalCost / max(1, $quantity), 4);
+        foreach ($result['consumptions'] as $consumption) {
+            $layer = $layers[$consumption['index']];
+            $layer->quantity_remaining = $consumption['quantity_remaining'];
+            $layer->save();
+        }
+
         $this->refreshProductPurchasePriceFromLayers($product);
 
         return [
-            'total_cost' => round($totalCost, 2),
-            'weighted_unit_cost' => $weighted,
+            'total_cost' => $result['total_cost'],
+            'weighted_unit_cost' => $result['weighted_unit_cost'],
         ];
     }
 

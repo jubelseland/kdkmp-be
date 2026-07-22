@@ -1,0 +1,55 @@
+info:
+  name: Update Delivery Status
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{base_url}}/courier/orders/{{order_id}}/update-status"
+  body:
+    type: multipart-form
+    data:
+      - name: status
+        type: text
+        value: delivered
+        description: string | Required | Status pengiriman (picked_up, on_the_way, arrived, on_hold, delivered)
+      - name: latitude
+        type: text
+        value: "-6.2088"
+        description: "numeric | NULL | Latitude lokasi (range: -90 sampai 90)"
+        disabled: true
+      - name: longitude
+        type: text
+        value: "106.8456"
+        description: "numeric | NULL | Longitude lokasi (range: -180 sampai 180)"
+        disabled: true
+      - name: photo
+        type: file
+        value:
+          - fixtures/sample.png
+        description: "file | Conditional | Foto bukti (format: jpeg, png, jpg, max: 2MB) **WAJIB** untuk status `picked_up` dan `delivered`"
+      - name: notes
+        type: text
+        value: Terkendala hujan deras
+        description: string | Conditional
+        disabled: true
+  auth: inherit
+
+runtime:
+  variables:
+    - name: order_id
+      value: "3"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  Update status pengiriman orderan.  
+  Status yang dapat diupdate: \`picked_up\`, \`on_the_way\`, \`arrived\`, \`delivered\`.
+
+  **Penting:**  
+  Status harus mengikuti urutan yang benar dan tidak bisa di-skip:  
+  \`assigned\` → \`picked_up\` → \`on_the_way\` → \`arrived\` → \`delivered\`

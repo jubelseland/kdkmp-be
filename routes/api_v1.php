@@ -2,7 +2,10 @@
 
 use App\Http\Controllers\Api\Article\ArticleController;
 use App\Http\Controllers\Api\Auth\AuthController;
-use App\Http\Controllers\Api\Courier\CourierController;
+use App\Http\Controllers\Api\Courier\CourierBankAccountController;
+use App\Http\Controllers\Api\Courier\CourierOrderController;
+use App\Http\Controllers\Api\Courier\CourierProfileController;
+use App\Http\Controllers\Api\Courier\CourierWalletController;
 use App\Http\Controllers\Api\GeocodingController;
 use App\Http\Controllers\Api\Loan\LoanController;
 use App\Http\Controllers\Api\Loan\LoanPaymentController;
@@ -310,34 +313,50 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
         | Courier Routes
         |--------------------------------------------------------------------------
         */
-        Route::controller(CourierController::class)->prefix('courier')->group(function () {
-            Route::get('/profile', 'profile');
-            Route::get('/statistics', 'getStatistics');
+        Route::prefix('courier')->group(function () {
+            Route::controller(CourierProfileController::class)->group(function () {
+                Route::get('/profile', 'profile');
+                Route::get('/statistics', 'getStatistics');
+                Route::get('/education-contents', 'getEducationContents');
+                Route::get('/education-contents/{id}', 'getEducationContentDetail');
 
-            Route::middleware('throttle:transactions')->group(function () {
-                Route::put('/toggle-availability', 'toggleAvailability');
-                Route::post('/orders/{id}/update-status', 'updateDeliveryStatus');
-                Route::post('/wallet/withdraw', 'requestWithdrawal')
-                    ->middleware(ApiRouteRegistrationContext::idempotency('courier.wallet.withdraw'));
-                Route::post('/bank-accounts', 'addBankAccount');
-                Route::put('/bank-accounts/{id}', 'updateBankAccount');
-                Route::put('/bank-accounts/{id}/set-primary', 'setPrimaryBankAccount');
-                Route::delete('/bank-accounts/{id}', 'deleteBankAccount');
-                Route::post('/update-fcm-token', 'updateFcmToken');
-                Route::post('/orders/{orderId}/assign-courier/{courierUserId}', 'assignCourier');
+                Route::middleware('throttle:transactions')->group(function () {
+                    Route::put('/toggle-availability', 'toggleAvailability');
+                    Route::post('/update-fcm-token', 'updateFcmToken');
+                });
             });
 
-            Route::get('/orders', 'getOrders');
-            Route::get('/orders/{id}', 'getOrderDetail');
+            Route::controller(CourierOrderController::class)->group(function () {
+                Route::get('/orders', 'getOrders');
+                Route::get('/orders/{id}', 'getOrderDetail');
 
-            Route::get('/wallet', 'getWallet');
-            Route::get('/wallet/transactions', 'getWalletTransactions');
-            Route::get('/wallet/withdrawals', 'getWithdrawals');
+                Route::middleware('throttle:transactions')->group(function () {
+                    Route::post('/orders/{id}/update-status', 'updateDeliveryStatus');
+                    Route::post('/orders/{orderId}/assign-courier/{courierUserId}', 'assignCourier');
+                });
+            });
 
-            Route::get('/bank-accounts', 'getBankAccounts');
+            Route::controller(CourierWalletController::class)->group(function () {
+                Route::get('/wallet', 'getWallet');
+                Route::get('/wallet/transactions', 'getWalletTransactions');
+                Route::get('/wallet/withdrawals', 'getWithdrawals');
 
-            Route::get('/education-contents', 'getEducationContents');
-            Route::get('/education-contents/{id}', 'getEducationContentDetail');
+                Route::middleware('throttle:transactions')->group(function () {
+                    Route::post('/wallet/withdraw', 'requestWithdrawal')
+                        ->middleware(ApiRouteRegistrationContext::idempotency('courier.wallet.withdraw'));
+                });
+            });
+
+            Route::controller(CourierBankAccountController::class)->group(function () {
+                Route::get('/bank-accounts', 'getBankAccounts');
+
+                Route::middleware('throttle:transactions')->group(function () {
+                    Route::post('/bank-accounts', 'addBankAccount');
+                    Route::put('/bank-accounts/{id}', 'updateBankAccount');
+                    Route::put('/bank-accounts/{id}/set-primary', 'setPrimaryBankAccount');
+                    Route::delete('/bank-accounts/{id}', 'deleteBankAccount');
+                });
+            });
         });
     });
 

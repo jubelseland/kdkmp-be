@@ -1,42 +1,37 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
+use App\Exceptions\GeocodingOperationException;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Geocoding\GeocodeRequest;
+use App\Http\Requests\Geocoding\ReverseGeocodeRequest;
+use App\Http\Requests\Geocoding\ValidateCoordinatesRequest;
 use App\Services\GeocodingService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 class GeocodingController extends Controller
 {
     use ApiResponse;
 
-    protected $geocodingService;
+    public function __construct(
+        private readonly GeocodingService $geocodingService,
+    ) {}
 
-    public function __construct(GeocodingService $geocodingService)
-    {
-        $this->geocodingService = $geocodingService;
-    }
-
-    /**
-     * Convert alamat menjadi koordinat (Geocoding)
-     */
-    public function geocode(Request $request): JsonResponse
+    public function geocode(GeocodeRequest $request): JsonResponse
     {
         try {
-            $request->validate([
-                'address' => 'required|string|min:5',
-                'country_code' => 'nullable|string|size:2',
-            ]);
-
-            $address = $request->input('address');
-            $countryCode = $request->input('country_code', 'id');
-
-            $result = $this->geocodingService->geocode($address, $countryCode);
+            $validated = $request->validated();
+            $result = $this->geocodingService->geocode(
+                $validated['address'],
+                $validated['country_code'] ?? 'id',
+            );
 
             if (! $result) {
-                return $this->notFoundResponse('Alamat tidak ditemukan. Silakan coba dengan alamat yang lebih spesifik.');
+                throw GeocodingOperationException::addressNotFound();
             }
 
             return $this->successResponse([
@@ -46,32 +41,27 @@ class GeocodingController extends Controller
                 'address_details' => $result['address_details'],
                 'formatted_coordinates' => $this->geocodingService->formatCoordinates(
                     $result['latitude'],
-                    $result['longitude']
+                    $result['longitude'],
                 ),
             ], 'Geocoding berhasil');
+        } catch (GeocodingOperationException $e) {
+            return $this->errorResponse($e->getMessage(), $e->statusCode, $e->errors, $e->errorCode);
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal melakukan geocoding', $e);
         }
     }
 
-    /**
-     * Convert koordinat menjadi alamat (Reverse Geocoding)
-     */
-    public function reverseGeocode(Request $request): JsonResponse
+    public function reverseGeocode(ReverseGeocodeRequest $request): JsonResponse
     {
         try {
-            $request->validate([
-                'latitude' => 'required|numeric|between:-90,90',
-                'longitude' => 'required|numeric|between:-180,180',
-            ]);
-
-            $latitude = (float) $request->input('latitude');
-            $longitude = (float) $request->input('longitude');
+            $validated = $request->validated();
+            $latitude = (float) $validated['latitude'];
+            $longitude = (float) $validated['longitude'];
 
             $result = $this->geocodingService->reverseGeocode($latitude, $longitude);
 
             if (! $result) {
-                return $this->notFoundResponse('Koordinat tidak valid atau tidak ditemukan alamat.');
+                throw GeocodingOperationException::coordinatesNotFound();
             }
 
             return $this->successResponse([
@@ -83,24 +73,19 @@ class GeocodingController extends Controller
                     'formatted' => $this->geocodingService->formatCoordinates($latitude, $longitude),
                 ],
             ], 'Reverse geocoding berhasil');
+        } catch (GeocodingOperationException $e) {
+            return $this->errorResponse($e->getMessage(), $e->statusCode, $e->errors, $e->errorCode);
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal melakukan reverse geocoding', $e);
         }
     }
 
-    /**
-     * Validasi koordinat
-     */
-    public function validateCoordinates(Request $request): JsonResponse
+    public function validateCoordinates(ValidateCoordinatesRequest $request): JsonResponse
     {
         try {
-            $request->validate([
-                'latitude' => 'required|numeric',
-                'longitude' => 'required|numeric',
-            ]);
-
-            $latitude = (float) $request->input('latitude');
-            $longitude = (float) $request->input('longitude');
+            $validated = $request->validated();
+            $latitude = (float) $validated['latitude'];
+            $longitude = (float) $validated['longitude'];
 
             $isValid = $this->geocodingService->validateCoordinates($latitude, $longitude);
 

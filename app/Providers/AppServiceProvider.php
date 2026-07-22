@@ -265,6 +265,11 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(20)->by($request->user()?->id ?: $request->ip());
         });
 
+        // Geocoding (external provider) - 20 per minute
+        RateLimiter::for('geocoding', function (Request $request) {
+            return Limit::perMinute(20)->by($request->user()?->id ?: $request->ip());
+        });
+
         // SIMKOPDES inbound callbacks (§6)
         RateLimiter::for('simkopdes-inbound', function (Request $request) {
             return Limit::perMinute(120)->by($request->ip());

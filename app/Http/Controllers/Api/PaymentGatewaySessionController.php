@@ -35,7 +35,10 @@ class PaymentGatewaySessionController extends Controller
                 ->first();
 
             if (! $gatewaySession) {
-                return $this->notFoundResponse('Sesi pembayaran tidak ditemukan');
+                return $this->notFoundResponse(
+                    'Sesi pembayaran tidak ditemukan',
+                    'payment_gateway.session_not_found',
+                );
             }
 
             if ($gatewaySession->isPending()) {

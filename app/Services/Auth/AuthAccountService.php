@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Auth;
+
+use App\Exceptions\AuthOperationException;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+
+class AuthAccountService
+{
+    public function updateEmail(?User $user, string $email): User
+    {
+        if (! $user) {
+            throw AuthOperationException::unauthenticated();
+        }
+
+        if ($user->email === $email) {
+            throw AuthOperationException::emailUnchanged();
+        }
+
+        DB::transaction(function () use ($user, $email): void {
+            $user->email = $email;
+            $user->email_verified_at = null;
+            $user->save();
+        });
+
+        return $user->load(['cooperative', 'member', 'roles']);
+    }
+
+    public function updatePassword(?User $user, string $currentPassword, string $newPassword): void
+    {
+        if (! $user) {
+            throw AuthOperationException::unauthenticated();
+        }
+
+        if (! Hash::check($currentPassword, $user->password)) {
+            throw AuthOperationException::currentPasswordInvalid();
+        }
+
+        if (Hash::check($newPassword, $user->password)) {
+            throw AuthOperationException::passwordUnchanged();
+        }
+
+        DB::transaction(function () use ($user, $newPassword): void {
+            $user->password = Hash::make($newPassword);
+            $user->save();
+        });
+    }
+}

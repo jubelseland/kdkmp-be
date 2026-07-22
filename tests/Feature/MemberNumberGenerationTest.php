@@ -157,7 +157,7 @@ it('regenerasi nomor anggota per koperasi via command', function (): void {
 
     $coopPart = str_pad((string) $cooperative->id, 5, '0', STR_PAD_LEFT);
 
-    Member::withoutEvents(fn () => Member::query()->create([
+    $member = Member::withoutEvents(fn () => Member::query()->create([
         'cooperative_id' => $cooperative->id,
         'member_number' => 'LEGACY-001',
         'nik' => '3201234567890123',
@@ -172,8 +172,7 @@ it('regenerasi nomor anggota per koperasi via command', function (): void {
     $this->artisan('members:regenerate-numbers', ['--cooperative' => (string) $cooperative->id])
         ->assertSuccessful();
 
-    expect(Member::query()->where('membership_status', 'active')->first()?->member_number)
-        ->toBe("KOP.{$coopPart}.26.0001");
+    expect($member->fresh()->member_number)->toBe("KOP.{$coopPart}.26.0001");
 });
 
 it('melewati anggota pending saat regenerasi nomor', function (): void {
@@ -186,7 +185,7 @@ it('melewati anggota pending saat regenerasi nomor', function (): void {
 
     $coopPart = str_pad((string) $cooperative->id, 5, '0', STR_PAD_LEFT);
 
-    Member::withoutEvents(fn () => Member::query()->create([
+    $active = Member::withoutEvents(fn () => Member::query()->create([
         'cooperative_id' => $cooperative->id,
         'member_number' => 'ACTIVE-OLD',
         'nik' => '3201234567890123',
@@ -198,7 +197,7 @@ it('melewati anggota pending saat regenerasi nomor', function (): void {
         'join_date' => '2026-04-10',
     ]));
 
-    Member::withoutEvents(fn () => Member::query()->create([
+    $pending = Member::withoutEvents(fn () => Member::query()->create([
         'cooperative_id' => $cooperative->id,
         'member_number' => null,
         'nik' => '3209876543210001',
@@ -212,7 +211,6 @@ it('melewati anggota pending saat regenerasi nomor', function (): void {
     $this->artisan('members:regenerate-numbers', ['--cooperative' => (string) $cooperative->id])
         ->assertSuccessful();
 
-    expect(Member::query()->where('membership_status', 'active')->first()?->member_number)
-        ->toBe("KOP.{$coopPart}.26.0001")
-        ->and(Member::query()->where('membership_status', 'pending')->first()?->member_number)->toBeNull();
+    expect($active->fresh()->member_number)->toBe("KOP.{$coopPart}.26.0001")
+        ->and($pending->fresh()->member_number)->toBeNull();
 });

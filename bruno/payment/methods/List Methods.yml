@@ -1,0 +1,21 @@
+info:
+  name: List Methods
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{base_url}}/payment-methods"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  GET /api/v1/payment-methods — tidak paginated.
+
+  Field penting: `payment_mode` (`manual` | `automatic`). Untuk VA BTN pilih `automatic`, lalu polling gateway setelah transaksi.
+

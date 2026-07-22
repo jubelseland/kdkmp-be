@@ -1,7 +1,7 @@
 name: Environment Production
 variables:
   - name: base_url
-    value: https://kdmp.orumah.com/api
+    value: https://kdmp.orumah.com/api/v1
   - secret: true
     name: token
   - name: user_id

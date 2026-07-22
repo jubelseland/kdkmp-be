@@ -1,0 +1,21 @@
+info:
+  name: Partner Auth
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{base_url_inbound}}/technology-provider-member/auth"
+  body:
+    type: json
+    data: |-
+      {
+        "source_identification_number": "9176bc59-ff97-4118-89fe-364b033a9d24"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -1,7 +1,0 @@
-info:
-  name: Data Laporan
-  type: folder
-  seq: 11
-
-request:
-  auth: inherit

@@ -1,7 +1,0 @@
-info:
-  name: Rekening Bank Anggota - CRUD
-  type: folder
-  seq: 3
-
-request:
-  auth: inherit

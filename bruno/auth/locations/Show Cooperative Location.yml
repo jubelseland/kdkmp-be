@@ -1,0 +1,14 @@
+info:
+  name: Show Cooperative Location
+  type: http
+  seq: 6
+
+http:
+  method: GET
+  url: "{{base_url}}/auth/cooperative-location"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -1,0 +1,168 @@
+info:
+  name: Calculate Shipping
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{base_url}}/orders/calculate-shipping"
+  body:
+    type: json
+    data: |-
+      {
+          "store_id": 1,
+          "delivery_address_id": 1,
+          "cart_item_ids": [1, 2, 3]
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  Menghitung estimasi ongkir sebelum checkout berdasarkan jarak GPS dan berat produk.
+
+  ### Request Body:
+  ```json
+  {
+    "store_id": 1,
+    "delivery_address_id": 5,
+    "cart_item_ids": [1, 2, 3]  // Optional: jika tidak diisi, akan hitung semua cart items
+  }
+  ```
+
+  ### Alternative Request (Direct Coordinates):
+  ```json
+  {
+    "store_id": 1,
+    "destination_latitude": -6.2088,
+    "destination_longitude": 106.8456,
+    "total_weight": 5.5  // Optional: dalam kg
+  }
+  ```
+
+  ### Parameters:
+  - `store_id` (required, integer): ID toko
+  - `delivery_address_id` (required*, integer): ID alamat pengiriman member (wajib jika tidak pakai koordinat langsung)
+  - `destination_latitude` (required*, numeric): Latitude tujuan (wajib jika tidak pakai delivery_address_id)
+  - `destination_longitude` (required*, numeric): Longitude tujuan (wajib jika tidak pakai delivery_address_id)
+  - `total_weight` (optional, numeric): Total berat dalam kg (jika tidak diisi, akan dihitung dari cart_item_ids)
+  - `cart_item_ids` (optional, array): Array ID cart items yang akan dihitung beratnya
+
+  ### Response Success (200):
+  ```json
+  {
+    "success": true,
+    "message": "Perhitungan ongkir berhasil",
+    "data": {
+      "distance": 5.23,
+      "base_fee": 10460,
+      "weight_fee": 5000,
+      "total_fee": 15460,
+      "breakdown": {
+        "distance_km": 5.23,
+        "price_per_km": 2000,
+        "minimum_distance_km": 4,
+        "minimum_fee": 2000,
+        "minimum_applied": false,
+        "weight_kg": 6.5,
+        "weight_threshold_kg": 5,
+        "weight_threshold_exceeded": true,
+        "additional_fee": 5000
+      },
+      "formatted": {
+        "distance": "5,23 km",
+        "base_fee": "Rp 10.460",
+        "weight_fee": "Rp 5.000",
+        "total_fee": "Rp 15.460"
+      }
+    }
+  }
+  ```
+
+  ### Formula Perhitungan:
+
+  #### 1. Hitung Jarak (Haversine Formula)
+  ```
+  distance = haversine(store_lat, store_lon, destination_lat, destination_lon)
+  ```
+
+  #### 2. Base Fee (Berdasarkan Jarak)
+  ```
+  if (distance < minimum_distance_km):
+      base_fee = minimum_fee
+  else:
+      base_fee = distance × price_per_km
+  ```
+
+  #### 3. Weight Fee (Berdasarkan Berat)
+  ```
+  if (total_weight > weight_threshold_kg):
+      weight_fee = additional_fee
+  else:
+      weight_fee = 0
+  ```
+
+  #### 4. Total Ongkir
+  ```
+  total_fee = base_fee + weight_fee
+  ```
+
+  ### Error Responses:
+
+  **Validation Error (422):**
+  ```json
+  {
+    "success": false,
+    "message": "Validation error",
+    "errors": {
+      "store_id": ["The store id field is required."]
+    }
+  }
+  ```
+
+  **Store Not Found (404):**
+  ```json
+  {
+    "success": false,
+    "message": "Toko tidak ditemukan"
+  }
+  ```
+
+  **Delivery Settings Not Found (200 with zero fee):**
+  ```json
+  {
+    "success": true,
+    "message": "Perhitungan ongkir berhasil",
+    "data": {
+      "distance": 0,
+      "base_fee": 0,
+      "weight_fee": 0,
+      "total_fee": 0,
+      "breakdown": {
+        "reason": "Pengaturan ongkir belum diatur untuk koperasi ini"
+      }
+    }
+  }
+  ```
+
+  ### Use Cases:
+
+  1. **Preview Ongkir Sebelum Checkout**
+     - User memilih alamat pengiriman
+     - Sistem menghitung ongkir berdasarkan jarak dan berat
+     - User melihat estimasi biaya sebelum checkout
+
+  2. **Auto-Calculate saat Checkout**
+     - Saat checkout dengan `delivery_type=delivery`
+     - Sistem otomatis menghitung ongkir jika `delivery_fee` tidak diisi
+     - Menggunakan `delivery_address_id` dari request checkout
+
+  ### Notes:
+  - Endpoint ini memerlukan **authentication** (Bearer Token)
+  - Koordinat toko harus sudah diatur di database
+  - Delivery settings harus sudah dikonfigurasi untuk koperasi
+  - Jika koordinat tidak lengkap, akan return fee = 0

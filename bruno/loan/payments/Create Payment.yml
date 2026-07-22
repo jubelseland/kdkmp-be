@@ -1,0 +1,47 @@
+info:
+  name: Create Payment
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{base_url}}/loans/{{loan_id}}/payments"
+  headers:
+    - name: Idempotency-Key
+      value: "{{$uuid}}"
+  body:
+    type: multipart-form
+    data:
+      - name: schedule_id
+        type: text
+        value: "46"
+        description: integer, Required | ID jadwal angsuran yang akan dibayar
+      - name: amount
+        type: text
+        value: "516667"
+        description: "float, Required | Jumlah pembayaran (min: 1)"
+      - name: payment_method_id
+        type: text
+        value: "3"
+        description: integer, Required | ID metode pembayaran
+      - name: transfer_proof
+        type: file
+        value:
+          - fixtures/sample.png
+        description: "file,  NULLABLE | Bukti transfer (jpg, jpeg, png, pdf, max: 2MB)"
+      - name: payment_date
+        type: text
+        value: ""
+        description: "date, NULLABLE | Tanggal pembayaran (default: hari ini)"
+  auth: inherit
+
+runtime:
+  variables:
+    - name: loan_id
+      value: "27"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

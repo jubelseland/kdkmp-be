@@ -1,7 +1,0 @@
-info:
-  name: SHU
-  type: folder
-  seq: 5
-
-request:
-  auth: inherit

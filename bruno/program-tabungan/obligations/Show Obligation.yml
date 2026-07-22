@@ -1,0 +1,24 @@
+info:
+  name: Show Obligation
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{base_url}}/program-accounts/{{id}}/obligations/{{obligationId}}"
+  auth: inherit
+
+runtime:
+  variables:
+    - name: id
+      value: "1"
+    - name: obligationId
+      value: "1"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: GET {{base_url}}/program-accounts/{{account_id}}/obligations/{{obligation_id}}

@@ -1,0 +1,20 @@
+info:
+  name: Confirm Delivery
+  type: http
+  seq: 6
+
+http:
+  method: PUT
+  url: "{{base_url}}/orders/{{order_id}}/confirm-delivery"
+  auth: inherit
+
+runtime:
+  variables:
+    - name: order_id
+      value: "5"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

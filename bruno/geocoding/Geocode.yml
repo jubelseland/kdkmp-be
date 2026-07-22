@@ -1,0 +1,30 @@
+info:
+  name: Geocode
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{base_url}}/geocoding/geocode"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "address": "Jl. Merdeka No. 1 Jakarta",
+        "country_code": "id"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  POST /api/v1/geocoding/geocode — konversi alamat ke koordinat (Nominatim).
+
+  Error `code`: `geocoding.address_not_found` (404), `validation_failed` (422).

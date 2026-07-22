@@ -1,7 +1,0 @@
-info:
-  name: Dompet Kurir
-  type: folder
-  seq: 4
-
-request:
-  auth: inherit

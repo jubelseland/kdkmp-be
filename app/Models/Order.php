@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Helpers\NumberGeneratorMultiTenant;
+use App\Helpers\NumberGenerator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -101,7 +101,7 @@ class Order extends Model
      */
     public static function generateOrderNumber(int $cooperativeId): string
     {
-        return NumberGeneratorMultiTenant::generateOrderNumber($cooperativeId);
+        return NumberGenerator::generateOrderNumber($cooperativeId);
     }
 
     /**

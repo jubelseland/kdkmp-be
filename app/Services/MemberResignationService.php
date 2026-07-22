@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Exceptions\MemberResignationOperationException;
+use App\Helpers\NumberGenerator;
 use App\Models\Member;
 use App\Models\MemberResignation;
 use App\Models\PaymentMethod;
@@ -155,7 +156,9 @@ class MemberResignationService
                     continue;
                 }
 
-                $referenceNumber = $this->generateTransactionReferenceNumber();
+                $referenceNumber = NumberGenerator::generateSavingTransactionReferenceNumber(
+                    (int) $member->cooperative_id,
+                );
 
                 $transaction = SavingTransaction::create([
                     'cooperative_id' => $member->cooperative_id,
@@ -199,24 +202,5 @@ class MemberResignationService
 
         $member = $resignation->member;
         NotificationService::notifyMemberResignationRejected($member, $resignation);
-    }
-
-    private function generateTransactionReferenceNumber(): string
-    {
-        $prefix = 'TRX';
-        $date = now();
-        $day = $date->format('d');
-        $month = $date->format('m');
-        $year = $date->format('Y');
-        $random = strtoupper(substr(str_shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 4));
-
-        $referenceNumber = $prefix.$day.$month.$year.$random;
-
-        while (SavingTransaction::where('reference_number', $referenceNumber)->exists()) {
-            $random = strtoupper(substr(str_shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 4));
-            $referenceNumber = $prefix.$day.$month.$year.$random;
-        }
-
-        return $referenceNumber;
     }
 }

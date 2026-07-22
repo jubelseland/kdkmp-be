@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\SavingTransactions\Schemas;
 
-use App\Helpers\NumberGeneratorMultiTenant;
+use App\Helpers\NumberGenerator;
 use App\Models\PaymentMethod;
 use App\Models\SavingAccount;
 use App\Models\SavingType;
@@ -175,15 +175,13 @@ class SavingTransactionForm
     }
 
     /**
-     * Generate reference number untuk transaksi
-     * Format: STRX-{YYYYMMDD}-{SEQUENCE}
-     * Unique per cooperative
+     * Generate reference number untuk transaksi simpanan (single source: NumberGenerator).
      */
     public static function generateReferenceNumber(): string
     {
         $cooperativeId = Filament::getTenant()?->id
             ?? Auth::user()?->cooperative_id;
 
-        return NumberGeneratorMultiTenant::generateSavingTransactionReference($cooperativeId);
+        return NumberGenerator::generateSavingTransactionReferenceNumber((int) $cooperativeId);
     }
 }

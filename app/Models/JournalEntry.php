@@ -2,13 +2,12 @@
 
 namespace App\Models;
 
+use App\Helpers\NumberGenerator;
 use App\Services\AccountingPeriodLockService;
-use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Str;
 
 class JournalEntry extends Model
 {
@@ -56,8 +55,8 @@ class JournalEntry extends Model
             }
 
             if (empty($journalEntry->journal_number)) {
-                $journalEntry->journal_number = static::generateJournalNumber(
-                    $journalEntry->cooperative_id,
+                $journalEntry->journal_number = NumberGenerator::generateJournalNumber(
+                    (int) $journalEntry->cooperative_id,
                     $journalEntry->journal_type,
                     $journalEntry->journal_date
                 );
@@ -98,40 +97,12 @@ class JournalEntry extends Model
             throw new \RuntimeException('Gagal membuat nomor jurnal: cooperative_id tidak boleh kosong.');
         }
 
-        $periodDate = $journalDate ? Carbon::parse($journalDate) : now();
-        $typeCode = static::journalTypeCode($journalType ?? 'general');
-        $prefix = sprintf('%s/%s/%s', $typeCode, $periodDate->format('Y'), $periodDate->format('m'));
-
-        $lastNumber = static::withTrashed()
-            ->where('cooperative_id', $cooperativeId)
-            ->where('journal_type', $journalType ?? 'general')
-            ->where('journal_date', '>=', $periodDate->copy()->startOfMonth()->toDateString())
-            ->where('journal_date', '<=', $periodDate->copy()->endOfMonth()->toDateString())
-            ->where('journal_number', 'like', "{$prefix}/%")
-            ->orderBy('journal_number', 'desc')
-            ->lockForUpdate()
-            ->value('journal_number');
-
-        if ($lastNumber) {
-            $lastSequence = (int) Str::afterLast($lastNumber, '/');
-            $sequence = $lastSequence + 1;
-        } else {
-            $sequence = 1;
-        }
-
-        return sprintf('%s/%04d', $prefix, $sequence);
+        return NumberGenerator::generateJournalNumber($cooperativeId, $journalType, $journalDate);
     }
 
     protected static function journalTypeCode(string $journalType): string
     {
-        return match ($journalType) {
-            'general' => 'JU',
-            'auto' => 'OT',
-            'adjusting' => 'ADJ',
-            'closing' => 'CLS',
-            'opening_balance' => 'OB',
-            default => 'JU',
-        };
+        return NumberGenerator::journalTypeCode($journalType);
     }
 
     /**

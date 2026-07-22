@@ -92,10 +92,12 @@ docs/
 ├── CONTRIBUTING.md          # This file
 └── api/
     ├── README.md            # API documentation index
-    ├── authentication.md    # Authentication API docs
-    ├── savings.md          # Savings API docs
-    ├── postman-setup.md    # Postman setup guide
-    └── error-handling.md   # Error handling guide
+    ├── auth/
+    │   └── README.md        # Authentication API
+    ├── _conventions/        # Envelope, error code, pagination, versioning, idempotency
+    ├── savings.md           # Savings API docs (legacy flat)
+    ├── postman-setup.md     # Postman setup guide
+    └── error-handling.md    # Error handling guide (lihat juga _conventions/)
 ```
 
 ### Code Structure (Updated November 2025)

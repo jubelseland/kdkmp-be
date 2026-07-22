@@ -9,6 +9,13 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ### Added
 
+-   **API Auth modul** — Dokumentasi tunggal di [`docs/api/auth/README.md`](./api/auth/README.md) (login, OTP, verifikasi, lokasi). File lama `authentication.md` dan `API_FORGOT_PASSWORD.md` dihapus agar tidak double.
+-   **API conventions v1** — Fondasi dokumentasi kontrak seragam di [`docs/api/_conventions/`](./api/_conventions/):
+    -   Overview (`/api/v1`, envelope, auth)
+    -   Error handling berbasis `code`
+    -   Pagination `meta.pagination` + `links`
+    -   Versioning `/api/v1` vs legacy `/api`
+    -   Idempotency-Key untuk mutasi finansial
 -   **Payment Gateway VA BTN (multi-VA dinamis)** — Integrasi Virtual Account SNAP BTN untuk pembayaran otomatis:
     -   Metode pembayaran `payment_mode: automatic` + `type: virtual_account`
     -   Create VA per sesi transaksi (simpanan, tagihan wajib, cicilan, order, program)
@@ -24,14 +31,14 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ### Changed
 
+-   Base URL dokumentasi kanonik digeser ke `/api/v1` ([`docs/api/README.md`](./api/README.md), [`docs/README.md`](./README.md))
 -   Dokumentasi [`payment-methods.md`](./api/payment-methods.md) — type `virtual_account`, field `payment_mode`
 -   Dokumentasi [`savings.md`](./api/savings.md), [`loan-payments.md`](./api/loan-payments.md), [`marketplace.md`](./api/marketplace.md) — contoh response VA untuk FE
 
 ### Planned
 
+-   Dokumentasi modul bertahap (Auth → Savings → Program → Marketplace → Loan → Member → Report → Courier → Article → Geocoding → Payment)
 -   **QRIS BTN** — Channel pembayaran otomatis tambahan
--   **Reports API** — Laporan tabungan, statistik
--   **Notifications API** — Notifikasi dan reminder
 
 ---
 

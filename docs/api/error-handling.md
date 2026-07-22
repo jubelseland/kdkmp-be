@@ -1,5 +1,8 @@
 # 🎯 Error Handling
 
+> **Dipindah:** panduan kontrak terbaru ada di [`_conventions/error-handling.md`](./_conventions/error-handling.md)  
+> (wajib field `code`, `validation_failed`, idempotency codes). File ini dipertahankan sementara sebagai referensi lama.
+
 Dokumentasi lengkap untuk error handling dan response format API.
 
 ## 📋 HTTP Status Codes

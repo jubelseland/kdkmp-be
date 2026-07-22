@@ -7,8 +7,10 @@ Selamat datang di dokumentasi API untuk sistem koperasi. Dokumentasi ini mencaku
 ### Base URL
 
 ```
-http://127.0.0.1:8000/api
+http://127.0.0.1:8000/api/v1
 ```
+
+> Legacy `/api` masih tersedia tetapi deprecated. Lihat [api/_conventions/versioning.md](./api/_conventions/versioning.md).
 
 ### Authentication
 
@@ -20,12 +22,13 @@ Authorization: Bearer {access_token}
 
 ## 📋 Daftar Dokumentasi
 
-### 🔐 [Authentication API](./api/authentication.md)
+### 🔐 [Authentication API](./api/auth/README.md)
 
 -   Login/Logout pengguna
 -   Registrasi anggota baru
 -   Profil pengguna
 -   Verifikasi anggota
+-   Reset password (OTP)
 -   Data lokasi untuk registrasi
 
 ### 🏦 [Savings API](./api/savings.md)

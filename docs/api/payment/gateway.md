@@ -9,7 +9,7 @@ Pembayaran diselesaikan otomatis saat bank mengirim callback (atau saat FE melak
 ## Alur singkat (FE)
 
 ```
-1. GET /api/payment-methods
+1. GET /api/v1/payment-methods
    → pilih metode dengan payment_mode = "automatic"
 
 2. Buat transaksi (deposit / obligation / loan payment / checkout / program)
@@ -22,7 +22,7 @@ Pembayaran diselesaikan otomatis saat bank mengirim callback (atau saat FE melak
    - label bank (dari payment method name)
 
 4. Polling (opsional, recommended):
-   GET /api/payments/gateway/sessions/{session_id}
+   GET /api/v1/payments/gateway/sessions/{session_id}
    → sampai status = paid | expired | failed
 
 5. Setelah paid → refresh detail transaksi / order / cicilan
@@ -75,11 +75,11 @@ Objek ini muncul di response create transaksi bila metode pembayaran **automatic
 
 | Endpoint                                         | Key objek gateway          | Alasan                                      |
 | ------------------------------------------------ | -------------------------- | ------------------------------------------- |
-| `POST /api/savings/deposit`                      | `data.payment`             | —                                           |
-| `POST /api/savings/obligations/pay`              | `data.payment`             | —                                           |
-| `POST /api/orders/checkout`                      | `data.payment`             | —                                           |
-| `POST /api/program-accounts/{id}/transactions`   | `data.payment`             | —                                           |
-| `POST /api/loans/{loan_id}/payments`             | `data.payment_instruction` | Key `payment` sudah dipakai objek cicilan   |
+| `POST /api/v1/savings/deposit`                      | `data.payment`             | —                                           |
+| `POST /api/v1/savings/obligations/pay`              | `data.payment`             | —                                           |
+| `POST /api/v1/orders/checkout`                      | `data.payment`             | —                                           |
+| `POST /api/v1/program-accounts/{id}/transactions/deposit` | `data.payment`             | —                                           |
+| `POST /api/v1/loans/{loan_id}/payments`             | `data.payment_instruction` | Key `payment` sudah dipakai objek cicilan   |
 
 Jika metode **manual**, key gateway **tidak** dikirim — alur lama (upload bukti + menunggu admin) tetap berlaku.
 
@@ -87,7 +87,7 @@ Jika metode **manual**, key gateway **tidak** dikirim — alur lama (upload bukt
 
 ## Endpoint: Polling status sesi
 
-**GET** `/api/payments/gateway/sessions/{session}`
+**GET** `/api/v1/payments/gateway/sessions/{session}`
 
 ### Headers
 
@@ -145,7 +145,7 @@ Authorization: Bearer {access_token}
 
 ### Setoran tabungan
 
-`POST /api/savings/deposit` → `data.payment` hadir:
+`POST /api/v1/savings/deposit` → `data.payment` hadir:
 
 ```json
 {
@@ -176,7 +176,7 @@ Authorization: Bearer {access_token}
 
 ### Pembayaran cicilan pinjaman
 
-`POST /api/loans/{loan_id}/payments` → gunakan `payment_instruction`:
+`POST /api/v1/loans/{loan_id}/payments` → gunakan `payment_instruction`:
 
 ```json
 {
@@ -214,19 +214,19 @@ Authorization: Bearer {access_token}
 
 ### Checkout marketplace
 
-`POST /api/orders/checkout` → `data.payment` ditambahkan di root `data` bersama detail order.
+`POST /api/v1/orders/checkout` → `data.payment` ditambahkan di root `data` bersama detail order.
 
 ---
 
 ## Checklist integrasi FE
 
-1. Baca `payment_mode` dari `GET /api/payment-methods`.
+1. Baca `payment_mode` dari `GET /api/v1/payment-methods`.
 2. Jika `automatic` + user memilih metode itu:
    - Setelah create transaksi, cek keberadaan `payment` / `payment_instruction`.
    - Tampilkan **`virtual_account_no`**, **`amount`**, countdown **`expired_at`**.
    - Sediakan tombol salin nomor VA.
    - Jangan minta upload bukti transfer (kecuali fallback manual).
-3. Poll `GET /api/payments/gateway/sessions/{session_id}` sampai selesai.
+3. Poll `GET /api/v1/payments/gateway/sessions/{session_id}` sampai selesai.
 4. Jangan hardcode nomor VA dari cache lokal antar transaksi — selalu pakai nomor dari response terbaru.
 5. Nominal transfer harus **exact** sama dengan `amount` (tidak boleh kurang/lebih).
 
@@ -252,9 +252,9 @@ Settlement otomatis mengonfirmasi payable terkait (simpanan, cicilan, order, pro
 | Gagal create VA di bank         | Transaksi bisa tetap terbuat; cek message error   |
 | Session bukan milik user        | `404` — Sesi pembayaran tidak ditemukan           |
 
-Detail error handling umum: [error-handling.md](./error-handling.md).
+Detail error handling umum: [_conventions/error-handling.md](../_conventions/error-handling.md).
 
 ---
 
-**Last Updated:** 16 Juli 2026
-**Related:** [payment-methods.md](./payment-methods.md) · [savings.md](./savings.md) · [loan-payments.md](./loan-payments.md) · [marketplace.md](./marketplace.md)
+**Last Updated:** 22 Juli 2026  
+**Related:** [README metode & polling](./README.md) · [savings](../savings/README.md) · [program-tabungan](../program-tabungan/README.md) · [marketplace](../marketplace/README.md) · [loan](../loan/README.md)

@@ -9,6 +9,15 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ### Added
 
+-   **API Geocoding & Payment modul** — [`docs/api/geocoding/README.md`](./api/geocoding/README.md); [`docs/api/payment/README.md`](./api/payment/README.md) + [`gateway.md`](./api/payment/gateway.md). File lama `GEOCODING_API.md`, `payment-methods.md`, `payment-gateway.md`, `SHIPPING_CALCULATION_API.md` dihapus (shipping ada di marketplace).
+-   **API Article modul** — Dokumentasi tunggal di [`docs/api/article/README.md`](./api/article/README.md) (list & detail publik).
+-   **API Courier modul** — Dokumentasi tunggal di [`docs/api/courier/README.md`](./api/courier/README.md) (profil, orders, wallet, bank, FCM, edukasi). File lama `API_COURIER_ENDPOINTS.md` dan `API_NOTIFIKASI_KURIR_POSTMAN.md` dihapus agar tidak double/outdated.
+-   **API Report modul** — Dokumentasi tunggal di [`docs/api/report/README.md`](./api/report/README.md) (summary, transactions, download AD/ART).
+-   **API Member modul** — Dokumentasi tunggal di [`docs/api/member/README.md`](./api/member/README.md) (alamat, bank, resign, SHU, notifikasi). File lama `member-bank-accounts.md`, `member-resignations.md`, `shu.md`, `notifications.md` dihapus agar tidak double.
+-   **API Loan modul** — Dokumentasi tunggal di [`docs/api/loan/README.md`](./api/loan/README.md) (types, applications, schedules, payments). File lama `loan-types.md`, `loan-applications.md`, `loan-schedules.md`, `loan-payments.md` dihapus agar tidak double.
+-   **API Marketplace modul** — Dokumentasi tunggal di [`docs/api/marketplace/README.md`](./api/marketplace/README.md) (stores, products, categories, cart, orders). File lama `marketplace.md` dihapus agar tidak double.
+-   **API Program Tabungan modul** — Dokumentasi tunggal di [`docs/api/program-tabungan/README.md`](./api/program-tabungan/README.md) (types, packages, accounts, obligations, deposit).
+-   **API Savings modul** — Dokumentasi tunggal di [`docs/api/savings/README.md`](./api/savings/README.md) (types, rekening, transaksi, obligations, deposit, withdrawals). File lama `savings.md`, `saving-withdrawals.md`, dan `API_SAVING_TYPES.md` dihapus agar tidak double.
 -   **API Auth modul** — Dokumentasi tunggal di [`docs/api/auth/README.md`](./api/auth/README.md) (login, OTP, verifikasi, lokasi). File lama `authentication.md` dan `API_FORGOT_PASSWORD.md` dihapus agar tidak double.
 -   **API conventions v1** — Fondasi dokumentasi kontrak seragam di [`docs/api/_conventions/`](./api/_conventions/):
     -   Overview (`/api/v1`, envelope, auth)
@@ -23,7 +32,7 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
     -   Callback bank `POST /api/snap/v1/transfer-va/payment` (trxId-first + idempotency)
     -   Polling FE `GET /api/payments/gateway/sessions/{session}`
     -   Scheduled expire session pending (`payments:expire-gateway-sessions`)
-    -   Dokumentasi FE: [`docs/api/payment-gateway.md`](./api/payment-gateway.md)
+    -   Dokumentasi FE: [`docs/api/payment/gateway.md`](./api/payment/gateway.md)
 -   Field `payment_mode` pada response `GET /api/payment-methods`
 -   Objek instruksi bayar di response create transaksi:
     -   `data.payment` (savings, obligations, orders, program)
@@ -32,12 +41,11 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 ### Changed
 
 -   Base URL dokumentasi kanonik digeser ke `/api/v1` ([`docs/api/README.md`](./api/README.md), [`docs/README.md`](./README.md))
--   Dokumentasi [`payment-methods.md`](./api/payment-methods.md) — type `virtual_account`, field `payment_mode`
--   Dokumentasi [`savings.md`](./api/savings.md), [`loan-payments.md`](./api/loan-payments.md), [`marketplace.md`](./api/marketplace.md) — contoh response VA untuk FE
+-   Field `payment_mode` pada metode pembayaran — lihat [`payment/README.md`](./api/payment/README.md)
 
 ### Planned
 
--   Dokumentasi modul bertahap (Auth → Savings → Program → Marketplace → Loan → Member → Report → Courier → Article → Geocoding → Payment)
+-   Dokumentasi modul bertahap — **selesai** (Auth → … → Payment)
 -   **QRIS BTN** — Channel pembayaran otomatis tambahan
 
 ---
@@ -133,8 +141,9 @@ use App\Http\Resources\Loan\LoanResource;
 
 ### Ongoing
 
--   [ ] Reports API
--   [ ] Notifications API
+-   [x] Dokumentasi API modul (Auth → Payment)
+-   [x] Reports API (docs)
+-   [x] Notifications API (docs, di Member)
 
 ---
 

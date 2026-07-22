@@ -1,0 +1,285 @@
+# Member API
+
+Alamat pengiriman, rekening bank, pengajuan resign, SHU (Sisa Hasil Usaha), dan notifikasi.
+
+Fondasi: [overview](../_conventions/overview.md) · [error handling](../_conventions/error-handling.md) · [pagination](../_conventions/pagination.md)
+
+## Base path
+
+```text
+/api/v1
+```
+
+## Auth & middleware
+
+| Area | Middleware |
+| --- | --- |
+| Alamat, bank, resign, SHU | Sanctum + `member.exists` |
+| Notifikasi | Sanctum saja (**tanpa** `member.exists`) |
+| Mutasi alamat/bank/resign + mark-read notifikasi | + `throttle:transactions` |
+| Idempotency | Tidak dipakai di modul ini |
+
+## Daftar endpoint
+
+| Method | Path | Keterangan |
+| --- | --- | --- |
+| GET | `/member-addresses` | Daftar alamat (paginated) |
+| GET | `/member-addresses/{id}` | Detail |
+| POST | `/member-addresses` | Tambah |
+| PUT | `/member-addresses/{id}` | Ubah |
+| DELETE | `/member-addresses/{id}` | Hapus |
+| POST | `/member-addresses/{id}/set-primary` | Jadikan utama |
+| GET | `/member-bank-accounts` | Daftar rekening (paginated) |
+| GET | `/member-bank-accounts/{id}` | Detail |
+| POST | `/member-bank-accounts` | Tambah |
+| PUT/PATCH | `/member-bank-accounts/{id}` | Ubah |
+| DELETE | `/member-bank-accounts/{id}` | Hapus |
+| GET | `/resignations` | Daftar resign (paginated) |
+| GET | `/resignations/{id}` | Detail |
+| POST | `/resignations` | Ajukan |
+| PUT | `/resignations/{id}/cancel` | Batalkan (`pending`) |
+| GET | `/member/shu` | Distribusi SHU (paginated) |
+| GET | `/member/shu/summary` | Ringkasan |
+| GET | `/member/shu/{id}` | Detail distribusi |
+| GET | `/notifications` | Notifikasi (paginated) |
+| GET | `/notifications/unread-count` | Jumlah belum dibaca |
+| PUT | `/notifications/{id}/read` | Tandai dibaca |
+| PUT | `/notifications/mark-all-read` | Tandai semua dibaca |
+
+---
+
+## 1. Alamat (`/member-addresses`)
+
+### List
+
+| Query | Nilai |
+| --- | --- |
+| `status` | `active` \| `inactive` \| `all` |
+| `page`, `per_page` | max 100 |
+
+**200** — `data.addresses[]` + pagination.
+
+Field: `id`, `label`, `recipient_name`, `recipient_phone`, `address`, `province`/`regency`/`district`/`village` (`id`, `name`), `postal_code`, `latitude`, `longitude`, `notes`, `is_primary`, `is_active`, `full_address`, timestamps (`Z`).
+
+### Tambah / ubah
+
+```json
+{
+  "label": "Rumah",
+  "recipient_name": "Budi",
+  "recipient_phone": "081234567890",
+  "address": "Jl. Merdeka No. 1",
+  "village_id": 10,
+  "postal_code": "12345",
+  "latitude": -6.2,
+  "longitude": 106.8,
+  "notes": null,
+  "is_active": true,
+  "is_primary": false
+}
+```
+
+Store: `label`, `recipient_name`, `recipient_phone`, `address`, `village_id` wajib. Default `is_active=true`, `is_primary=false`.
+
+### Set primary / hapus
+
+`POST .../set-primary` — alamat harus aktif; primary lain di-unset.  
+`DELETE` — gagal jika dipakai order aktif.
+
+| HTTP | `code` |
+| --- | --- |
+| 404 | `member_address.not_found` |
+| 422 | `member_address.primary_must_be_active` |
+| 422 | `member_address.inactive` |
+| 422 | `member_address.in_use` |
+| 422 | `validation_failed` |
+
+---
+
+## 2. Rekening bank (`/member-bank-accounts`)
+
+### List
+
+| Query | Nilai |
+| --- | --- |
+| `status` | `active` \| `inactive` \| `all` |
+| `page`, `per_page` | |
+
+**200** — `data.bank_accounts[]` + pagination.
+
+Field: `id`, `bank_name`, `account_number`, `account_holder_name`, `is_active`, `is_primary`, `description`, timestamps (`Z`).
+
+### Tambah / ubah
+
+```json
+{
+  "bank_name": "BRI",
+  "account_number": "1234567890",
+  "account_holder_name": "Budi Santoso",
+  "is_active": true,
+  "is_primary": false,
+  "description": null
+}
+```
+
+Duplikat dicegah per member (`bank_name` + `account_number`).
+
+### Hapus
+
+Tidak bisa hapus rekening aktif terakhir, atau yang dipakai penarikan aktif.
+
+| HTTP | `code` |
+| --- | --- |
+| 404 | `member_bank_account.not_found` |
+| 422 | `member_bank_account.duplicate` |
+| 422 | `member_bank_account.primary_must_be_active` |
+| 422 | `member_bank_account.last_active` |
+| 422 | `member_bank_account.in_use` |
+| 422 | `validation_failed` |
+
+---
+
+## 3. Resign (`/resignations`)
+
+### List
+
+| Query | Nilai |
+| --- | --- |
+| `status` | `pending` \| `approved` \| `rejected` |
+| `page`, `per_page` | |
+
+**200** — `data.resignations[]` + pagination.
+
+Field: `id`, `resignation_number`, `reason`, `status`, `request_date` / `approval_date` / `resign_date` (`Y-m-d`), `approval_notes`, `approved_by` (`id`, `name` \| null), timestamps (`Z`).
+
+### Detail
+
+Termasuk `member` (`id`, `member_number`, `full_name`).
+
+### Ajukan
+
+`POST /api/v1/resignations`
+
+```json
+{ "reason": "Pindah domisili keluar wilayah" }
+```
+
+`reason` min 10, max 1000 karakter.  
+Satu pengajuan `pending` per member; ditolak jika sudah `membership_status = resigned`.
+
+**201** — minimal `id`, `resignation_number`, `reason`, `status: pending`, `request_date`, `created_at`.
+
+### Batalkan
+
+`PUT /api/v1/resignations/{id}/cancel`  
+Hanya status `pending` (soft-delete). Response sukses tanpa `data`.
+
+| HTTP | `code` |
+| --- | --- |
+| 404 | `resignation.not_found` |
+| 400 | `resignation.already_resigned` |
+| 400 | `resignation.pending_exists` |
+| 422 | `resignation.number_conflict` |
+| 422 | `resignation.create_failed` |
+| 422 | `validation_failed` |
+
+---
+
+## 4. SHU (`/member/shu`)
+
+Read-only.
+
+### List
+
+| Query | Nilai |
+| --- | --- |
+| `status` | `pending` \| `approved` \| `paid` \| `cancelled` |
+| `year` | 2000–2100 |
+| `page`, `per_page` | |
+
+**200** — `data.distributions[]` + `data.summary` + pagination.
+
+Item: `id`, `jasa_modal_amount`, `jasa_usaha_amount`, `total_amount` (int), `status`, `status_label`, `notes`, `approved_at` / `paid_at` (`Z`), `created_at`, `shu_period` (`id`, `period_year`, `period_start_date`/`period_end_date` = `Y-m-d`, `period_label`, `shu_amount`, `status`).  
+List **tanpa** `shu_period.notes` (ada di detail).
+
+`status_label`: pending→Menunggu Persetujuan, approved→Disetujui, paid→Sudah Dibayar, cancelled→Dibatalkan.
+
+### Summary
+
+`GET /api/v1/member/shu/summary` — objek summary saja (tidak paginated):  
+`total_jasa_modal`, `total_jasa_usaha`, `total_amount`, `total_distributions`, `by_status`, `by_year`.
+
+### Detail
+
+`GET /api/v1/member/shu/{id}` — termasuk `shu_period.notes`.
+
+| HTTP | `code` |
+| --- | --- |
+| 404 | `shu.not_found` |
+
+---
+
+## 5. Notifikasi (`/notifications`)
+
+Berbasis **user** (boleh tanpa data member).
+
+### List
+
+| Query | Nilai |
+| --- | --- |
+| `unread_only` | boolean |
+| `page`, `per_page` | |
+
+**200** — `data.notifications[]` + `data.unread_count` + pagination.
+
+Field: `id`, `type`, `title`, `message`, `is_read`, `read_at` (`Z` \| null), `created_at` (`Z`), `data` (payload).
+
+### Unread count
+
+`GET /api/v1/notifications/unread-count` → `{ "unread_count": 3 }`
+
+### Tandai dibaca
+
+`PUT /api/v1/notifications/{id}/read`  
+`PUT /api/v1/notifications/mark-all-read`  
+
+Sukses tanpa `data`.
+
+| HTTP | `code` |
+| --- | --- |
+| 404 | `notification.not_found` |
+
+---
+
+## Ringkasan `code`
+
+| `code` | HTTP | Area |
+| --- | --- | --- |
+| `member_address.not_found` | 404 | Alamat |
+| `member_address.primary_must_be_active` | 422 | Alamat |
+| `member_address.inactive` | 422 | Set primary |
+| `member_address.in_use` | 422 | Hapus alamat |
+| `member_bank_account.not_found` | 404 | Bank |
+| `member_bank_account.duplicate` | 422 | Bank |
+| `member_bank_account.primary_must_be_active` | 422 | Bank |
+| `member_bank_account.last_active` | 422 | Hapus bank |
+| `member_bank_account.in_use` | 422 | Hapus bank |
+| `resignation.not_found` | 404 | Resign |
+| `resignation.already_resigned` | 400 | Resign |
+| `resignation.pending_exists` | 400 | Resign |
+| `resignation.number_conflict` | 422 | Resign |
+| `resignation.create_failed` | 422 | Resign |
+| `shu.not_found` | 404 | SHU |
+| `notification.not_found` | 404 | Notifikasi |
+| `member_not_found` | 404 | Middleware `member.exists` |
+| `validation_failed` | 422 | Form Request |
+| `too_many_requests` | 429 | Throttle |
+
+---
+
+## Catatan client
+
+1. Path relatif terhadap `/api/v1`.
+2. Tanggal bisnis resign/SHU periode = `Y-m-d`; timestamp & `approved_at`/`paid_at`/`read_at` = ISO `Z`.
+3. Profil anggota (update nama/foto/dll.) ada di [Auth](../auth/README.md), bukan di sini.
+4. Branch error lewat `code`, bukan teks `message`.

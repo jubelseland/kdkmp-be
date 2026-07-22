@@ -29,34 +29,38 @@ Accept: application/json
 
 ## Roadmap dokumentasi modul
 
-Urutan penulisan mengikuti migrasi API. Status: fondasi selesai; modul menyusul.
-
 | Urutan | Modul | Target path | Status |
 | --- | --- | --- | --- |
 | 1 | Auth | [`auth/README.md`](./auth/README.md) | ✅ Selesai |
-| 2 | Savings | `savings/README.md` | Menyusul ([savings.md](./savings.md) lama) |
-| 3 | Program Tabungan | `program-tabungan/README.md` | Belum ada |
-| 4 | Marketplace / Order / Cart | `marketplace/README.md` | Menyusul ([marketplace.md](./marketplace.md) lama) |
-| 5 | Loan | `loan/README.md` | Menyusul (file `loan-*.md` lama) |
-| 6 | Member | `member/` | Menyusul (alamat, bank, resign, SHU, notifikasi) |
-| 7 | Report | `report/README.md` | Belum ada |
-| 8 | Courier | `courier/README.md` | Menyusul ([API_COURIER_ENDPOINTS.md](./API_COURIER_ENDPOINTS.md) lama) |
-| 9 | Article | `article/README.md` | Belum ada |
-| 10 | Geocoding | `geocoding/README.md` | Menyusul ([GEOCODING_API.md](./GEOCODING_API.md) lama) |
-| 11 | Payment | `payment/` | Menyusul (methods + gateway lama) |
+| 2 | Savings | [`savings/README.md`](./savings/README.md) | ✅ Selesai |
+| 3 | Program Tabungan | [`program-tabungan/README.md`](./program-tabungan/README.md) | ✅ Selesai |
+| 4 | Marketplace / Order / Cart | [`marketplace/README.md`](./marketplace/README.md) | ✅ Selesai |
+| 5 | Loan | [`loan/README.md`](./loan/README.md) | ✅ Selesai |
+| 6 | Member | [`member/README.md`](./member/README.md) | ✅ Selesai |
+| 7 | Report | [`report/README.md`](./report/README.md) | ✅ Selesai |
+| 8 | Courier | [`courier/README.md`](./courier/README.md) | ✅ Selesai |
+| 9 | Article | [`article/README.md`](./article/README.md) | ✅ Selesai |
+| 10 | Geocoding | [`geocoding/README.md`](./geocoding/README.md) | ✅ Selesai |
+| 11 | Payment | [`payment/README.md`](./payment/README.md) | ✅ Selesai |
 
 ## Modul siap pakai
 
 - [Auth](./auth/README.md) — login, register, profil, OTP, verifikasi anggota, lokasi/koperasi
+- [Savings](./savings/README.md) — jenis simpanan, rekening, transaksi, tagihan, setoran, penarikan
+- [Program Tabungan](./program-tabungan/README.md) — jenis, paket, rekening, tagihan, deposit cicilan
+- [Marketplace](./marketplace/README.md) — toko, produk, kategori, keranjang, pesanan
+- [Loan](./loan/README.md) — jenis, pengajuan, jadwal, pembayaran angsuran
+- [Member](./member/README.md) — alamat, rekening bank, resign, SHU, notifikasi
+- [Report](./report/README.md) — ringkasan koperasi, feed transaksi, unduh AD/ART
+- [Courier](./courier/README.md) — profil, pesanan, wallet, bank, FCM, edukasi
+- [Article](./article/README.md) — berita/artikel publik
+- [Geocoding](./geocoding/README.md) — alamat ↔ koordinat
+- [Payment](./payment/README.md) — metode bayar & sesi VA ([detail gateway](./payment/gateway.md))
 - [_conventions/](./_conventions/overview.md) — kontrak envelope, error `code`, pagination, versioning, idempotency
 
-## File modul lama (masih ada)
+## Integrasi eksternal
 
-File flat di folder ini (`savings.md`, `marketplace.md`, dll.) masih tersedia sebagai referensi historis, tetapi **belum** sepenuhnya diselaraskan dengan `/api/v1`, `code`, `meta.pagination`, dan idempotency. Modul diganti bertahap ke struktur folder (Auth sudah dipindah; `authentication.md` & `API_FORGOT_PASSWORD.md` dihapus).
-
-## Integrasi eksternal (di luar `/api/v1`)
-
-- [Payment Gateway / VA BTN](./payment-gateway.md)
+- [Payment Gateway / VA BTN](./payment/gateway.md) — panduan FE multi-VA & polling
 - [SIMKOPDES](../SIMKOPDES_INTEGRASI.md)
 
 ## Changelog

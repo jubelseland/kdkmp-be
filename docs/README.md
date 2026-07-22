@@ -31,18 +31,64 @@ Authorization: Bearer {access_token}
 -   Reset password (OTP)
 -   Data lokasi untuk registrasi
 
-### 🏦 [Savings API](./api/savings.md)
+### 🏦 [Savings API](./api/savings/README.md)
 
--   Informasi tabungan
--   Daftar rekening tabungan
--   Detail rekening
--   Total saldo
+-   Jenis simpanan, rekening, saldo
+-   Transaksi & tagihan wajib
+-   Setoran & pembayaran tagihan
+-   Penarikan (ajukan / batalkan)
 
-### 🏧 [Payment Gateway / VA BTN](./api/payment-gateway.md)
+### 🎯 [Program Tabungan API](./api/program-tabungan/README.md)
 
--   Instruksi Virtual Account untuk FE
--   Polling status sesi pembayaran
--   Multi-VA (primary & dynamic)
+-   Jenis & paket program
+-   Rekening, dashboard, summary
+-   Jadwal tagihan & deposit cicilan
+
+### 🛒 [Marketplace API](./api/marketplace/README.md)
+
+-   Toko, produk, kategori
+-   Keranjang & multi-unit
+-   Checkout, ongkir, batalkan, konfirmasi terima
+
+### 💳 [Loan API](./api/loan/README.md)
+
+-   Jenis pinjaman & estimasi
+-   Pengajuan, ubah, batalkan
+-   Jadwal angsuran & pembayaran
+
+### 👤 [Member API](./api/member/README.md)
+
+-   Alamat pengiriman & rekening bank
+-   Pengajuan resign
+-   SHU & notifikasi
+
+### 📊 [Report API](./api/report/README.md)
+
+-   Ringkasan koperasi & simpanan
+-   Feed transaksi anggota
+-   Unduh AD / ART
+
+### 🛵 [Courier API](./api/courier/README.md)
+
+-   Profil, ketersediaan, statistik
+-   Pesanan & update status pengiriman
+-   Wallet, penarikan, rekening bank, FCM
+
+### 📰 [Article API](./api/article/README.md)
+
+-   Daftar & detail artikel publik
+-   Filter kategori / featured / search
+
+### 📍 [Geocoding API](./api/geocoding/README.md)
+
+-   Geocode & reverse geocode
+-   Validasi koordinat
+
+### 💳 [Payment API](./api/payment/README.md)
+
+-   Metode pembayaran (`payment_mode`)
+-   Polling sesi VA
+-   Detail FE: [gateway.md](./api/payment/gateway.md)
 
 ### 📱 [Postman Setup](./api/postman-setup.md)
 

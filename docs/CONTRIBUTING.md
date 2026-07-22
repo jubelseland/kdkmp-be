@@ -94,8 +94,28 @@ docs/
     ├── README.md            # API documentation index
     ├── auth/
     │   └── README.md        # Authentication API
+    ├── savings/
+    │   └── README.md        # Savings API
+    ├── program-tabungan/
+    │   └── README.md        # Program Tabungan API
+    ├── marketplace/
+    │   └── README.md        # Marketplace / Order / Cart API
+    ├── loan/
+    │   └── README.md        # Loan API
+    ├── member/
+    │   └── README.md        # Member API (alamat, bank, resign, SHU, notifikasi)
+    ├── report/
+    │   └── README.md        # Report API
+    ├── courier/
+    │   └── README.md        # Courier API
+    ├── article/
+    │   └── README.md        # Article API (publik)
+    ├── geocoding/
+    │   └── README.md        # Geocoding API
+    ├── payment/
+    │   ├── README.md        # Payment methods & session polling
+    │   └── gateway.md       # VA BTN panduan FE
     ├── _conventions/        # Envelope, error code, pagination, versioning, idempotency
-    ├── savings.md           # Savings API docs (legacy flat)
     ├── postman-setup.md     # Postman setup guide
     └── error-handling.md    # Error handling guide (lihat juga _conventions/)
 ```

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Data\SavingObligationBulkGenerateResult;
+use App\Data\SavingObligationReleaseResult;
 use App\Exceptions\SavingOperationException;
 use App\Models\Member;
 use App\Models\SavingAccount;
@@ -127,6 +128,49 @@ class SavingObligationBulkService
                 skipped: $skipped,
                 failed: $failed,
                 errors: $errors,
+            );
+        });
+    }
+
+    public function releaseAll(int $cooperativeId, int $periodYear, int $periodMonth): SavingObligationReleaseResult
+    {
+        return DB::transaction(function () use ($cooperativeId, $periodYear, $periodMonth): SavingObligationReleaseResult {
+            $obligations = SavingObligation::query()
+                ->with(['member', 'savingType'])
+                ->where('cooperative_id', $cooperativeId)
+                ->where('period_year', $periodYear)
+                ->where('period_month', $periodMonth)
+                ->where('is_release', false)
+                ->lockForUpdate()
+                ->get();
+
+            if ($obligations->isEmpty()) {
+                throw SavingOperationException::unprocessable(
+                    "Tidak ada tagihan yang bisa di-release untuk periode {$periodMonth}/{$periodYear}. Semua tagihan mungkin sudah di-release.",
+                    'saving.no_obligations_to_release',
+                );
+            }
+
+            $released = 0;
+            $errors = [];
+
+            foreach ($obligations as $obligation) {
+                try {
+                    $obligation->update(['is_release' => true]);
+                    NotificationService::notifyMemberObligationReleased($obligation->member, $obligation);
+                    $released++;
+                } catch (Throwable $e) {
+                    $memberName = $obligation->member?->full_name ?? (string) $obligation->member_id;
+                    $typeName = $obligation->savingType?->name ?? 'jenis simpanan';
+                    $errors[] = "Error untuk {$memberName} - {$typeName}: ".$e->getMessage();
+                }
+            }
+
+            return new SavingObligationReleaseResult(
+                released: $released,
+                errors: $errors,
+                periodYear: $periodYear,
+                periodMonth: $periodMonth,
             );
         });
     }

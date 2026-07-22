@@ -3,6 +3,8 @@
 namespace App\Filament\Resources\ShuDistributions\Tables;
 
 use App\Models\ShuDistribution;
+use App\Services\ShuPayoutService;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\ForceDeleteBulkAction;
@@ -13,10 +15,8 @@ use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
-use Filament\Actions\Action;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class ShuDistributionsTable
@@ -33,7 +33,7 @@ class ShuDistributionsTable
                     ->searchable(),
                 TextColumn::make('member.full_name')
                     ->label('Nama Anggota')
-                    ->description(fn(ShuDistribution $record) => $record->member->member_number)
+                    ->description(fn (ShuDistribution $record) => $record->member->member_number)
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('jasa_modal_amount')
@@ -55,14 +55,14 @@ class ShuDistributionsTable
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
-                    ->color(fn($state) => match ($state) {
+                    ->color(fn ($state) => match ($state) {
                         'pending' => 'gray',
                         'approved' => 'info',
                         'paid' => 'success',
                         'cancelled' => 'danger',
                         default => 'gray',
                     })
-                    ->formatStateUsing(fn($state) => match ($state) {
+                    ->formatStateUsing(fn ($state) => match ($state) {
                         'pending' => 'Pending',
                         'approved' => 'Disetujui',
                         'paid' => 'Dibayar',
@@ -92,7 +92,7 @@ class ShuDistributionsTable
             ->filters([
                 SelectFilter::make('shu_period_id')
                     ->label('Periode SHU')
-                    ->relationship('shuPeriod', 'period_year', fn($query) => $query->orderBy('period_year', 'desc')),
+                    ->relationship('shuPeriod', 'period_year', fn ($query) => $query->orderBy('period_year', 'desc')),
                 SelectFilter::make('status')
                     ->label('Status')
                     ->options([
@@ -109,14 +109,10 @@ class ShuDistributionsTable
                     ->icon('heroicon-o-check-circle')
                     ->color('info')
                     ->requiresConfirmation()
-                    ->visible(fn(ShuDistribution $record) => $record->canBeApproved())
+                    ->visible(fn (ShuDistribution $record) => $record->canBeApproved())
                     ->action(function (ShuDistribution $record) {
                         try {
-                            $record->update([
-                                'status' => 'approved',
-                                'approved_at' => now(),
-                                'approved_by' => Auth::id(),
-                            ]);
+                            app(ShuPayoutService::class)->approve($record, Auth::id());
 
                             Notification::make()
                                 ->title('Pembagian SHU disetujui')
@@ -141,23 +137,14 @@ class ShuDistributionsTable
                     ->icon('heroicon-o-banknotes')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->visible(fn(ShuDistribution $record) => $record->canBePaid())
+                    ->visible(fn (ShuDistribution $record) => $record->canBePaid())
                     ->action(function (ShuDistribution $record) {
                         try {
-                            // Proses pencairan SHU ke Simpanan Sukarela
-                            $payoutService = app(\App\Services\ShuPayoutService::class);
-                            $transaction = $payoutService->payoutToVoluntarySavings($record);
-
-                            // Update status distribusi
-                            $record->update([
-                                'status' => 'paid',
-                                'paid_at' => now(),
-                                'paid_by' => Auth::id(),
-                            ]);
+                            $result = app(ShuPayoutService::class)->pay($record, Auth::id());
 
                             Notification::make()
                                 ->title('Pembagian SHU dibayar')
-                                ->body("Pembayaran untuk {$record->member->full_name} telah dicatat. Transaksi: {$transaction->reference_number}")
+                                ->body("Pembayaran untuk {$record->member->full_name} telah dicatat. Transaksi: {$result['transaction']->reference_number}")
                                 ->success()
                                 ->send();
                         } catch (\Throwable $th) {
@@ -178,12 +165,10 @@ class ShuDistributionsTable
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->visible(fn(ShuDistribution $record) => $record->canBeCancelled())
+                    ->visible(fn (ShuDistribution $record) => $record->canBeCancelled())
                     ->action(function (ShuDistribution $record) {
                         try {
-                            $record->update([
-                                'status' => 'cancelled',
-                            ]);
+                            app(ShuPayoutService::class)->cancel($record);
 
                             Notification::make()
                                 ->title('Pembagian SHU dibatalkan')

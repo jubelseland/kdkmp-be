@@ -10,6 +10,7 @@ use App\Models\Member;
 use App\Models\MemberAddress;
 use App\Models\Order;
 use App\Repositories\Contracts\OrderRepositoryInterface;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class OrderLifecycleService
@@ -76,6 +77,85 @@ class OrderLifecycleService
             }
 
             return $this->completeDeliveredOrder($lockedOrder);
+        });
+    }
+
+    /**
+     * Admin mengonfirmasi pembayaran & memproses pesanan (pending/confirmed → processed).
+     */
+    public function approveByAdmin(Order $order, ?int $processedById = null): Order
+    {
+        $processedById ??= Auth::id();
+
+        return DB::transaction(function () use ($order, $processedById): Order {
+            $order = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if (! in_array($order->status, ['pending', 'confirmed'], true)) {
+                throw OrderOperationException::unprocessable(
+                    'Pesanan hanya dapat dikonfirmasi saat status pending atau confirmed.',
+                    'order.cannot_approve',
+                );
+            }
+
+            $order->fill([
+                'status' => 'processed',
+                'processed_by' => $processedById,
+            ]);
+
+            if (empty($order->confirmation_date)) {
+                $order->confirmation_date = now()->toDateString();
+            }
+
+            $order->save();
+
+            return $order->refresh();
+        });
+    }
+
+    /**
+     * Admin mengubah status pesanan pickup (processed → completed/cancelled).
+     *
+     * @param  array{status: string, notes?: string|null}  $data
+     */
+    public function updatePickupStatus(Order $order, array $data, ?int $processedById = null): Order
+    {
+        $processedById ??= Auth::id();
+        $newStatus = (string) ($data['status'] ?? '');
+
+        if (! in_array($newStatus, ['completed', 'cancelled'], true)) {
+            throw OrderOperationException::unprocessable(
+                'Status pickup hanya boleh completed atau cancelled.',
+                'order.invalid_pickup_status',
+            );
+        }
+
+        return DB::transaction(function () use ($order, $data, $processedById, $newStatus): Order {
+            $order = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if ($order->delivery_type !== 'pickup' || $order->status !== 'processed') {
+                throw OrderOperationException::unprocessable(
+                    'Hanya pesanan pickup berstatus Diproses yang dapat diubah statusnya.',
+                    'order.cannot_update_pickup_status',
+                );
+            }
+
+            $updateData = [
+                'status' => $newStatus,
+                'processed_by' => $processedById,
+            ];
+
+            if ($newStatus === 'completed') {
+                $updateData['completed_date'] = now()->toDateString();
+            }
+
+            if ($newStatus === 'cancelled') {
+                $this->inventoryService->restoreForOrder($order);
+                $updateData['cancellation_reason'] = $data['notes'] ?? null;
+            }
+
+            $order->update($updateData);
+
+            return $order->refresh();
         });
     }
 

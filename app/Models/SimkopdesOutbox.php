@@ -38,17 +38,28 @@ class SimkopdesOutbox extends Model
 
     /**
      * Nama koperasi terkait antrian (related bisa Cooperative atau SavingTransaction).
+     *
+     * Relasi `related` (dan `cooperative` untuk SavingTransaction) harus di-eager load
+     * oleh pemanggil — jangan lazy load karena Model::preventLazyLoading aktif di non-production.
      */
     public function cooperativeLabel(): ?string
     {
-        $related = $this->related;
+        if (! $this->relationLoaded('related')) {
+            return null;
+        }
+
+        $related = $this->getRelation('related');
 
         if ($related instanceof Cooperative) {
             return $related->name;
         }
 
         if ($related instanceof SavingTransaction) {
-            return $related->cooperative?->name;
+            if (! $related->relationLoaded('cooperative')) {
+                return null;
+            }
+
+            return $related->getRelation('cooperative')?->name;
         }
 
         return null;

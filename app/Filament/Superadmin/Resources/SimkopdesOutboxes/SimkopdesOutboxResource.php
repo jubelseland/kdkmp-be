@@ -6,6 +6,7 @@ use App\Filament\Superadmin\Resources\SimkopdesOutboxes\Pages\ListSimkopdesOutbo
 use App\Filament\Superadmin\Resources\SimkopdesOutboxes\Pages\ViewSimkopdesOutbox;
 use App\Filament\Superadmin\Resources\SimkopdesOutboxes\Schemas\SimkopdesOutboxInfolist;
 use App\Filament\Superadmin\Resources\SimkopdesOutboxes\Tables\SimkopdesOutboxesTable;
+use App\Models\SavingTransaction;
 use App\Models\SimkopdesOutbox;
 use App\Models\User;
 use BackedEnum;
@@ -13,6 +14,8 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Facades\Auth;
 use UnitEnum;
 
@@ -54,6 +57,18 @@ class SimkopdesOutboxResource extends Resource
     public static function getRelations(): array
     {
         return [];
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->with([
+                'related' => function (MorphTo $morphTo): void {
+                    $morphTo->morphWith([
+                        SavingTransaction::class => ['cooperative'],
+                    ]);
+                },
+            ]);
     }
 
     public static function getPages(): array

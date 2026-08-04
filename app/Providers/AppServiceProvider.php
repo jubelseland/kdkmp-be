@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Listeners\LogImpersonationActivity;
 use App\Livewire\UpdatePassword;
 use App\Models\Activity;
 use App\Models\Cooperative;
@@ -72,6 +73,8 @@ use Spatie\Health\Checks\Checks\ScheduleCheck;
 use Spatie\Health\Checks\Checks\UsedDiskSpaceCheck;
 use Spatie\Health\Facades\Health;
 use Spatie\Permission\PermissionRegistrar;
+use STS\FilamentImpersonate\Events\EnterImpersonation;
+use STS\FilamentImpersonate\Events\LeaveImpersonation;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -120,6 +123,9 @@ class AppServiceProvider extends ServiceProvider
         JournalEntry::observe(JournalEntryObserver::class);
 
         Gate::policy(Activity::class, ActivityPolicy::class);
+
+        Event::listen(EnterImpersonation::class, [LogImpersonationActivity::class, 'handleEnter']);
+        Event::listen(LeaveImpersonation::class, [LogImpersonationActivity::class, 'handleLeave']);
 
         $this->configureHealthChecks();
 

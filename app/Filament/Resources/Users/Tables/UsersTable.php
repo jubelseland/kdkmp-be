@@ -2,8 +2,10 @@
 
 namespace App\Filament\Resources\Users\Tables;
 
+use App\Filament\Actions\ImpersonateUser;
+use App\Mail\UserApprovedMail;
+use App\Mail\UserRejectedMail;
 use App\Models\User;
-use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
@@ -13,12 +15,14 @@ use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
-use Illuminate\Database\Eloquent\Collection;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 class UsersTable
 {
@@ -44,13 +48,13 @@ class UsersTable
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
-                    ->formatStateUsing(fn(string $state) => match ($state) {
+                    ->formatStateUsing(fn (string $state) => match ($state) {
                         User::STATUS_PENDING => 'Menunggu',
                         User::STATUS_APPROVED => 'Disetujui',
                         User::STATUS_REJECTED => 'Ditolak',
                         default => ucfirst($state),
                     })
-                    ->color(fn(string $state) => match ($state) {
+                    ->color(fn (string $state) => match ($state) {
                         User::STATUS_APPROVED => 'success',
                         User::STATUS_REJECTED => 'danger',
                         default => 'warning',
@@ -83,6 +87,7 @@ class UsersTable
                 ActionGroup::make([
                     ViewAction::make(),
                     EditAction::make(),
+                    ImpersonateUser::make(),
                 ]),
             ])
             ->toolbarActions([
@@ -108,11 +113,11 @@ class UsersTable
                                     // Send email notification
                                     if ($record->email) {
                                         try {
-                                            \Illuminate\Support\Facades\Mail::to($record->email)
-                                                ->send(new \App\Mail\UserApprovedMail($record));
+                                            Mail::to($record->email)
+                                                ->send(new UserApprovedMail($record));
                                             $emailSentCount++;
                                         } catch (\Exception $e) {
-                                            \Illuminate\Support\Facades\Log::error("Failed to send user approval email: " . $e->getMessage());
+                                            Log::error('Failed to send user approval email: '.$e->getMessage());
                                         }
                                     }
                                 }
@@ -147,11 +152,11 @@ class UsersTable
                                     // Send email notification
                                     if ($record->email) {
                                         try {
-                                            \Illuminate\Support\Facades\Mail::to($record->email)
-                                                ->send(new \App\Mail\UserRejectedMail($record));
+                                            Mail::to($record->email)
+                                                ->send(new UserRejectedMail($record));
                                             $emailSentCount++;
                                         } catch (\Exception $e) {
-                                            \Illuminate\Support\Facades\Log::error("Failed to send user rejection email: " . $e->getMessage());
+                                            Log::error('Failed to send user rejection email: '.$e->getMessage());
                                         }
                                     }
                                 }

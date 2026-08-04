@@ -4,28 +4,29 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Enums\CooperativeType;
+use App\Support\MediaUrl;
+use Database\Factories\UserFactory;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Models\Contracts\HasAvatar;
+use Filament\Models\Contracts\HasTenants;
+use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasOne;
-use Filament\Models\Contracts\FilamentUser;
-use Filament\Models\Contracts\HasTenants;
-use Filament\Panel;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Collection;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
-use App\Support\MediaUrl;
-use Filament\Models\Contracts\HasAvatar;
 
-class User extends Authenticatable implements FilamentUser, HasTenants, HasAvatar
+class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenants
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasFactory, Notifiable, TwoFactorAuthenticatable, SoftDeletes, HasApiTokens, HasRoles;
+    /** @use HasFactory<UserFactory> */
+    use HasApiTokens, HasFactory, HasRoles, Notifiable, SoftDeletes, TwoFactorAuthenticatable;
 
     /**
      * The attributes that are mass assignable.
@@ -68,7 +69,9 @@ class User extends Authenticatable implements FilamentUser, HasTenants, HasAvata
     }
 
     public const STATUS_PENDING = 'pending';
+
     public const STATUS_APPROVED = 'approved';
+
     public const STATUS_REJECTED = 'rejected';
 
     /**
@@ -79,7 +82,7 @@ class User extends Authenticatable implements FilamentUser, HasTenants, HasAvata
         return Str::of($this->name)
             ->explode(' ')
             ->take(2)
-            ->map(fn($word) => Str::substr($word, 0, 1))
+            ->map(fn ($word) => Str::substr($word, 0, 1))
             ->implode('');
     }
 
@@ -142,9 +145,9 @@ class User extends Authenticatable implements FilamentUser, HasTenants, HasAvata
             // Superadmin di panel koperasi → hanya koperasi umum.
             // Superadmin di superadmin panel → tidak pakai tenant (tidak dipanggil).
             return match ($panel->getId()) {
-                'admin'     => Cooperative::kdkmp()->get(),
-                'koperasi'  => Cooperative::umum()->get(),
-                default     => Cooperative::all(),
+                'admin' => Cooperative::kdkmp()->get(),
+                'koperasi' => Cooperative::umum()->get(),
+                default => Cooperative::all(),
             };
         }
 
@@ -166,9 +169,9 @@ class User extends Authenticatable implements FilamentUser, HasTenants, HasAvata
         $panelId = filament()->getCurrentPanel()?->getId();
 
         return match ($panelId) {
-            'admin'    => $tenant->type === CooperativeType::KDKMP,
+            'admin' => $tenant->type === CooperativeType::KDKMP,
             'koperasi' => $tenant->type === CooperativeType::Umum,
-            default    => true,
+            default => true,
         };
     }
 
@@ -178,6 +181,24 @@ class User extends Authenticatable implements FilamentUser, HasTenants, HasAvata
     public function isSuperAdmin(): bool
     {
         return $this->cooperative_id === null;
+    }
+
+    /**
+     * Whether this user may start Filament impersonation.
+     */
+    public function canImpersonate(): bool
+    {
+        return $this->isSuperAdmin();
+    }
+
+    /**
+     * Whether this user may be impersonated by a superadmin.
+     */
+    public function canBeImpersonated(): bool
+    {
+        return $this->status === self::STATUS_APPROVED
+            && $this->cooperative_id !== null
+            && ! $this->isSuperAdmin();
     }
 
     /**
@@ -202,18 +223,18 @@ class User extends Authenticatable implements FilamentUser, HasTenants, HasAvata
             config('permission.column_names.model_morph_key'),
             config('permission.column_names.role_pivot_key')
         )
-        ->withoutGlobalScopes()
-        ->when(
-            $teamId,
-            // Ketika ada team context (dalam panel koperasi): cari pivot team_id = cooperative ATAU 0
-            fn ($q) => $q->whereRaw(
-                '`model_has_roles`.`team_id` IN (?, ?)',
-                [$teamId, 0]
-            ),
-            // Tanpa team context (superadmin/unauthenticated): tampilkan semua pivot
-            fn ($q) => $q
-        )
-        ->distinct();
+            ->withoutGlobalScopes()
+            ->when(
+                $teamId,
+                // Ketika ada team context (dalam panel koperasi): cari pivot team_id = cooperative ATAU 0
+                fn ($q) => $q->whereRaw(
+                    '`model_has_roles`.`team_id` IN (?, ?)',
+                    [$teamId, 0]
+                ),
+                // Tanpa team context (superadmin/unauthenticated): tampilkan semua pivot
+                fn ($q) => $q
+            )
+            ->distinct();
     }
 
     public function getFilamentAvatarUrl(): ?string

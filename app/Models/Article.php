@@ -64,12 +64,12 @@ class Article extends Model
         $slug = $baseSlug;
         $counter = 2;
 
-        while (static::query()
+        while (static::withTrashed()
             ->where('slug', $slug)
-            ->when($ignoreId, fn($query) => $query->where('id', '!=', $ignoreId))
+            ->when($ignoreId, fn ($query) => $query->where('id', '!=', $ignoreId))
             ->exists()
         ) {
-            $slug = $baseSlug . '-' . $counter;
+            $slug = $baseSlug.'-'.$counter;
             $counter++;
         }
 
@@ -135,6 +135,7 @@ class Article extends Model
     {
         $wordCount = str_word_count(strip_tags($this->content));
         $minutes = ceil($wordCount / 200); // Average reading speed: 200 words per minute
+
         return $minutes;
     }
 
@@ -153,7 +154,7 @@ class Article extends Model
      */
     public function getFormattedPublishedDateAttribute()
     {
-        if (!$this->published_at) {
+        if (! $this->published_at) {
             return null;
         }
 
@@ -165,7 +166,7 @@ class Article extends Model
      */
     public function getPublishedAtHumanAttribute()
     {
-        if (!$this->published_at) {
+        if (! $this->published_at) {
             return null;
         }
 

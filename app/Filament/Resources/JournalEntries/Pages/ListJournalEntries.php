@@ -171,7 +171,7 @@ class ListJournalEntries extends ListRecords
             CreateAction::make()
                 ->label('Tambah Jurnal')
                 ->icon('heroicon-o-plus-circle')
-                ->modalHeading('Tambah Jurnal'),
+                ->url(fn (): string => JournalEntryResource::getUrl('create')),
             ActionGroup::make([
                 GenerateClosingEntriesAction::make(),
                 CreateOpeningBalanceAction::make(),

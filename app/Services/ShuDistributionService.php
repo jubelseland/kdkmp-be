@@ -78,8 +78,11 @@ class ShuDistributionService
             $jasaUsahaAmount
 
         ) {
-            // Hapus distribusi lama jika ada (untuk recalculate)
-            ShuDistribution::where('shu_period_id', $period->id)->delete();
+            // Hapus permanen distribusi lama agar unique (shu_period_id, member_id)
+            // tidak bentrok saat recreate (soft-delete + firstOrNew = UCV).
+            ShuDistribution::withTrashed()
+                ->where('shu_period_id', $period->id)
+                ->forceDelete();
 
             // 1. Bagikan Jasa Modal berdasarkan simpanan
             $jasaModalResult = $this->distributeJasaModal(
@@ -161,12 +164,7 @@ class ShuDistributionService
         foreach ($memberSavings as $memberId => $savings) {
             $amount = ShuAllocationCalculator::proportionalAmount($totalAmount, (float) $savings, (float) $totalSavings);
 
-            // Update atau create distribution
-            $distribution = ShuDistribution::firstOrNew([
-                'shu_period_id' => $period->id,
-                'member_id' => $memberId,
-            ]);
-
+            $distribution = $this->findOrMakeDistribution($period, (int) $memberId);
             $distribution->cooperative_id = $period->cooperative_id;
             $distribution->jasa_modal_amount = $amount;
             $distribution->total_amount = ($distribution->total_amount ?? 0) + $amount;
@@ -264,12 +262,7 @@ class ShuDistributionService
                 (float) $totalTransactions,
             );
 
-            // Update atau create distribution
-            $distribution = ShuDistribution::firstOrNew([
-                'shu_period_id' => $period->id,
-                'member_id' => $memberId,
-            ]);
-
+            $distribution = $this->findOrMakeDistribution($period, (int) $memberId);
             $distribution->cooperative_id = $period->cooperative_id;
             $distribution->jasa_usaha_amount = $amount;
             $distribution->total_amount = ($distribution->total_amount ?? 0) + $amount;
@@ -287,6 +280,32 @@ class ShuDistributionService
     }
 
     /**
+     * Ambil distribusi aktif/soft-deleted, atau buat baru.
+     * Soft-deleted di-restore agar unique (shu_period_id, member_id) tidak bentrok.
+     */
+    protected function findOrMakeDistribution(ShuPeriod $period, int $memberId): ShuDistribution
+    {
+        $distribution = ShuDistribution::withTrashed()->firstOrNew([
+            'shu_period_id' => $period->id,
+            'member_id' => $memberId,
+        ]);
+
+        if ($distribution->exists && $distribution->trashed()) {
+            $distribution->restore();
+            $distribution->jasa_modal_amount = 0;
+            $distribution->jasa_usaha_amount = 0;
+            $distribution->total_amount = 0;
+            $distribution->status = 'pending';
+            $distribution->approved_at = null;
+            $distribution->approved_by = null;
+            $distribution->paid_at = null;
+            $distribution->paid_by = null;
+        }
+
+        return $distribution;
+    }
+
+    /**
      * Recalculate distribusi SHU untuk periode yang sudah ada
      *
      * @throws \Exception
@@ -297,7 +316,9 @@ class ShuDistributionService
             throw new \Exception("Periode SHU belum dibagikan. Status: {$period->status}");
         }
 
-        // Hapus distribusi lama dan buat ulang
+        // Kembalikan ke calculated agar gate distributeShu lolos, lalu bagikan ulang.
+        $period->update(['status' => 'calculated']);
+
         return $this->distributeShu($period, $distributedBy);
     }
 }

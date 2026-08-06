@@ -9,9 +9,11 @@ use App\Filament\Resources\Members\MemberResource;
 use App\Filament\Resources\Members\Widgets\StatsMember;
 use App\Imports\MemberImport;
 use App\Models\Member;
+use App\Services\MemberAdminCreateService;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Placeholder;
@@ -245,7 +247,29 @@ class ListMembers extends ListRecords
             CreateAction::make()
                 ->label('Tambah Anggota')
                 ->icon(Heroicon::OutlinedPlus)
-                ->modalHeading('Tambah Anggota'),
+                ->modalHeading('Tambah Anggota')
+                ->using(function (array $data): Member {
+                    $cooperativeId = Filament::getTenant()?->id
+                        ?? Auth::user()?->cooperative_id;
+
+                    $result = app(MemberAdminCreateService::class)->createOrRestore($data, (int) $cooperativeId);
+
+                    if ($result->restored) {
+                        Notification::make()
+                            ->title('Anggota dipulihkan')
+                            ->body("NIK \"{$result->member->nik}\" pernah dipakai sebelumnya. Data lama telah dipulihkan.")
+                            ->success()
+                            ->send();
+                    } else {
+                        Notification::make()
+                            ->title('Anggota ditambahkan')
+                            ->success()
+                            ->send();
+                    }
+
+                    return $result->member;
+                })
+                ->successNotification(null),
         ];
     }
 

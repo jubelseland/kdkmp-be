@@ -3,7 +3,9 @@
 namespace App\Filament\Resources\MemberResignations\Pages;
 
 use App\Filament\Resources\MemberResignations\MemberResignationResource;
+use Filament\Facades\Filament;
 use Filament\Resources\Pages\CreateRecord;
+use Illuminate\Support\Facades\Auth;
 
 class CreateMemberResignation extends CreateRecord
 {
@@ -16,12 +18,14 @@ class CreateMemberResignation extends CreateRecord
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        // Set default status
+        $data['cooperative_id'] = $data['cooperative_id']
+            ?? Filament::getTenant()?->id
+            ?? Auth::user()?->cooperative_id;
+
         if (empty($data['status'])) {
             $data['status'] = 'pending';
         }
 
-        // Set request_date jika belum ada
         if (empty($data['request_date'])) {
             $data['request_date'] = now();
         }

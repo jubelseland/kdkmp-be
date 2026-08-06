@@ -225,7 +225,7 @@ class NumberGenerator
     {
         return self::uniqueWithRandomPrefix(
             'LOAN'.date('Ymd'),
-            fn (string $number): bool => Loan::query()
+            fn (string $number): bool => Loan::withTrashed()
                 ->where('cooperative_id', $cooperativeId)
                 ->where('loan_number', $number)
                 ->exists(),
@@ -237,7 +237,7 @@ class NumberGenerator
     {
         return self::uniqueWithRandomPrefix(
             'LPAY'.date('Ymd'),
-            fn (string $number): bool => LoanPayment::query()
+            fn (string $number): bool => LoanPayment::withTrashed()
                 ->where('cooperative_id', $cooperativeId)
                 ->where('reference_number', $number)
                 ->exists(),

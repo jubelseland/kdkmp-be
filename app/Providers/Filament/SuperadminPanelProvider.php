@@ -66,8 +66,8 @@ class SuperadminPanelProvider extends PanelProvider
             ->navigationGroups([
                 NavigationGroup::make()->label('Manajemen Pengguna'),
                 NavigationGroup::make()
-                    ->label('Log & Aktivitas')
-                    ->icon('heroicon-o-clipboard-document-list'),
+                    ->label('Integrasi SIMKOPDES')
+                    ->icon('heroicon-o-cloud-arrow-up'),
                 NavigationGroup::make()->label('Master Data'),
                 NavigationGroup::make()->label('Sisa Hasil Usaha'),
                 NavigationGroup::make()->label('Manajemen Koperasi'),
@@ -75,6 +75,9 @@ class SuperadminPanelProvider extends PanelProvider
                 NavigationGroup::make()
                     ->label('Data Wilayah')
                     ->icon('heroicon-o-map'),
+                NavigationGroup::make()
+                    ->label('Log & Aktivitas')
+                    ->icon('heroicon-o-clipboard-document-list'),
             ])
             ->resources([
                 config('filament-logger.activity_resource'),

@@ -15,6 +15,8 @@ class Dashboard extends BaseDashboard
 {
     use HasFiltersForm;
 
+    protected static ?int $navigationSort = -4;
+
     public static function getNavigationIcon(): string
     {
         return 'heroicon-o-squares-2x2';
@@ -51,10 +53,10 @@ class Dashboard extends BaseDashboard
                             ->native(false),
                         DatePicker::make('startDate')
                             ->label('Tanggal Mulai')
-                            ->maxDate(fn(Get $get) => $get('endDate') ?: now()),
+                            ->maxDate(fn (Get $get) => $get('endDate') ?: now()),
                         DatePicker::make('endDate')
                             ->label('Tanggal Akhir')
-                            ->minDate(fn(Get $get) => $get('startDate') ?: now())
+                            ->minDate(fn (Get $get) => $get('startDate') ?: now())
                             ->maxDate(now()),
                     ])
                     ->columns(3)

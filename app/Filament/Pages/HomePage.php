@@ -12,6 +12,8 @@ class HomePage extends Page
 
     protected static ?string $navigationLabel = 'Halaman Beranda';
 
+    protected static ?int $navigationSort = -1;
+
     public static function getNavigationIcon(): ?string
     {
         return 'heroicon-o-home';

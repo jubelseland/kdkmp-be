@@ -32,7 +32,7 @@ final class SimkopdesMemberInboundService
         }
 
         return DB::transaction(function () use ($cooperative, $payload, $nik, $nama): Member {
-            $member = Member::query()
+            $member = Member::withTrashed()
                 ->where('cooperative_id', $cooperative->id)
                 ->where('nik', $nik)
                 ->first();
@@ -40,6 +40,10 @@ final class SimkopdesMemberInboundService
             $attributes = $this->mapAttributes($cooperative, $payload, $nama);
 
             if ($member) {
+                if ($member->trashed()) {
+                    $member->restore();
+                }
+
                 $member->update($attributes);
                 $this->ensureLocalMemberNumber($member, $cooperative);
                 $this->ensureSavingAccounts($member);

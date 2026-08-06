@@ -59,6 +59,7 @@ class MemberForm
                                             ->rules(fn ($context, $record) => [
                                                 'nullable',
                                                 'email',
+                                                // Aktif saja; soft-deleted email di-restore di CreateMember.
                                                 Rule::unique('users', 'email')
                                                     ->whereNull('deleted_at')
                                                     ->ignore($context === 'edit' && $record?->user?->id ? $record->user->id : null),
@@ -99,6 +100,7 @@ class MemberForm
                                                     ?? Auth::user()?->cooperative_id
                                                     ?? $record?->cooperative_id;
 
+                                                // Aktif saja; soft-deleted NIK di-restore di CreateMember.
                                                 $rule = Rule::unique('members', 'nik')
                                                     ->whereNull('deleted_at')
                                                     ->ignore($record?->id);

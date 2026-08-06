@@ -38,7 +38,7 @@ class NumberGenerator
         $storeCode = str_pad((string) $storeId, 2, '0', STR_PAD_LEFT);
         $prefix = "TRX-ST{$storeCode}-{$date}-";
 
-        $lastTransaction = PosTransaction::query()
+        $lastTransaction = PosTransaction::withTrashed()
             ->where('store_id', $storeId)
             ->where('transaction_number', 'LIKE', $prefix.'%')
             ->orderByDesc('transaction_number')
@@ -70,7 +70,7 @@ class NumberGenerator
         }
 
         try {
-            $last = PosTransaction::query()
+            $last = PosTransaction::withTrashed()
                 ->where('cooperative_id', $cooperativeId)
                 ->whereDate('transaction_date', $today)
                 ->orderByDesc('id')
@@ -153,7 +153,7 @@ class NumberGenerator
         $programTypeCode = strtoupper($package->programType->code);
         $currentYear = date('Y');
 
-        $lastAccount = ProgramAccount::query()
+        $lastAccount = ProgramAccount::withTrashed()
             ->where('account_number', 'like', "{$programTypeCode}-{$currentYear}-%")
             ->orderByDesc('account_number')
             ->lockForUpdate()
@@ -170,7 +170,7 @@ class NumberGenerator
     {
         return self::uniqueWithRandomPrefix(
             'PTRX'.date('Ymd'),
-            fn (string $number): bool => ProgramTransaction::query()
+            fn (string $number): bool => ProgramTransaction::withTrashed()
                 ->where('cooperative_id', $cooperativeId)
                 ->where('reference_number', $number)
                 ->exists(),
@@ -186,7 +186,7 @@ class NumberGenerator
 
         return self::uniqueWithRandomPrefix(
             'RES'.date('Ymd'),
-            fn (string $number): bool => MemberResignation::query()
+            fn (string $number): bool => MemberResignation::withTrashed()
                 ->where('cooperative_id', $cooperativeId)
                 ->where('resignation_number', $number)
                 ->exists(),
@@ -201,7 +201,7 @@ class NumberGenerator
     {
         return self::uniqueWithRandomPrefix(
             'TRX'.now()->format('dmY'),
-            fn (string $number): bool => SavingTransaction::query()
+            fn (string $number): bool => SavingTransaction::withTrashed()
                 ->where('cooperative_id', $cooperativeId)
                 ->where('reference_number', $number)
                 ->exists(),
@@ -213,7 +213,7 @@ class NumberGenerator
     {
         return self::uniqueWithRandomPrefix(
             'WD'.date('Ymd'),
-            fn (string $number): bool => SavingWithdrawal::query()
+            fn (string $number): bool => SavingWithdrawal::withTrashed()
                 ->where('cooperative_id', $cooperativeId)
                 ->where('bank_reference_number', $number)
                 ->exists(),
@@ -249,7 +249,7 @@ class NumberGenerator
     {
         return self::uniqueWithRandomPrefix(
             'ORD'.date('Ymd'),
-            fn (string $number): bool => Order::query()
+            fn (string $number): bool => Order::withTrashed()
                 ->where('cooperative_id', $cooperativeId)
                 ->where('order_number', $number)
                 ->exists(),
@@ -261,7 +261,7 @@ class NumberGenerator
     {
         return self::uniqueWithRandomPrefix(
             'CWD'.date('Ymd'),
-            fn (string $number): bool => CourierWithdrawal::query()
+            fn (string $number): bool => CourierWithdrawal::withTrashed()
                 ->where('cooperative_id', $cooperativeId)
                 ->where('withdrawal_number', $number)
                 ->exists(),
@@ -276,7 +276,7 @@ class NumberGenerator
     {
         return self::uniqueWithRandomPrefix(
             'SHU'.now()->format('dmY'),
-            fn (string $number): bool => SavingTransaction::query()
+            fn (string $number): bool => SavingTransaction::withTrashed()
                 ->where('cooperative_id', $cooperativeId)
                 ->where('reference_number', $number)
                 ->exists(),
@@ -352,7 +352,7 @@ class NumberGenerator
             default => '999',
         };
 
-        $lastAccount = SavingAccount::query()
+        $lastAccount = SavingAccount::withTrashed()
             ->where('account_number', 'like', $currentYear.$typeCode.'%')
             ->orderByDesc('account_number')
             ->first();

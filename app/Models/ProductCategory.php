@@ -3,10 +3,10 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
 class ProductCategory extends Model
@@ -42,7 +42,7 @@ class ProductCategory extends Model
         $this->attributes['name'] = $value;
 
         // Generate slug otomatis dari name (selalu regenerate untuk memastikan konsistensi)
-        if (!empty($value)) {
+        if (! empty($value)) {
             $this->attributes['slug'] = $this->generateUniqueSlug($value);
         }
     }
@@ -64,13 +64,14 @@ class ProductCategory extends Model
         $slug = $baseSlug;
         $counter = 2;
 
-        // Loop sampai menemukan slug yang unik
-        while (static::where('cooperative_id', $cooperativeId)
+        // Loop sampai menemukan slug yang unik (termasuk soft-deleted)
+        while (static::withTrashed()
+            ->where('cooperative_id', $cooperativeId)
             ->where('slug', $slug)
             ->where('id', '!=', $this->id ?? 0)
             ->exists()
         ) {
-            $slug = $baseSlug . '-' . $counter;
+            $slug = $baseSlug.'-'.$counter;
             $counter++;
         }
 

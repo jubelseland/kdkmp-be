@@ -65,6 +65,25 @@ class MemberVerificationService
                 return $existingMember;
             }
 
+            $trashedByNik = Member::onlyTrashed()
+                ->where('cooperative_id', $user->cooperative_id)
+                ->where('nik', $memberAttributes['nik'])
+                ->first();
+
+            if ($trashedByNik) {
+                $trashedByNik->restore();
+                $trashedByNik->update([
+                    ...$memberAttributes,
+                    'user_id' => $user->id,
+                    'membership_status' => 'pending',
+                    'resign_date' => null,
+                    'join_date' => now(),
+                    'member_number' => null,
+                ]);
+
+                return $trashedByNik->refresh();
+            }
+
             return Member::create([
                 ...$memberAttributes,
                 'cooperative_id' => $user->cooperative_id,

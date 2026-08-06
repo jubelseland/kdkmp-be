@@ -243,7 +243,7 @@ class Cooperative extends Model implements HasAvatar
      */
     protected function slugExists(string $slug, ?int $excludeId = null): bool
     {
-        $query = static::where('slug', $slug);
+        $query = static::withTrashed()->where('slug', $slug);
 
         // Exclude current record jika sedang update
         if ($excludeId) {

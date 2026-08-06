@@ -45,12 +45,30 @@ class Store extends Model
     ];
 
     /**
-     * Set the name attribute and auto-generate slug.
+     * Set the name attribute and auto-generate unique slug (termasuk cek soft-deleted).
      */
-    public function setNameAttribute($value)
+    public function setNameAttribute($value): void
     {
         $this->attributes['name'] = $value;
-        $this->attributes['slug'] = Str::slug($value);
+
+        $cooperativeId = $this->attributes['cooperative_id'] ?? $this->cooperative_id ?? null;
+        $baseSlug = Str::slug((string) $value) ?: 'toko';
+        $slug = $baseSlug;
+        $counter = 2;
+
+        while (
+            $cooperativeId
+            && static::withTrashed()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('slug', $slug)
+                ->when($this->id, fn ($query) => $query->where('id', '!=', $this->id))
+                ->exists()
+        ) {
+            $slug = $baseSlug.'-'.$counter;
+            $counter++;
+        }
+
+        $this->attributes['slug'] = $slug;
     }
 
     /**

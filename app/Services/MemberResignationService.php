@@ -14,6 +14,7 @@ use App\Models\SavingTransaction;
 use App\Models\SavingType;
 use App\Repositories\Contracts\MemberResignationRepositoryInterface;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -99,6 +100,48 @@ class MemberResignationService
     }
 
     /**
+     * Preview saldo simpanan pokok/wajib yang akan ditarik saat approve.
+     *
+     * @return array{items: list<array{name: string, balance: float}>, total: float}
+     */
+    public function getWithdrawalPreview(MemberResignation $resignation): array
+    {
+        $member = $resignation->member;
+        $items = [];
+        $total = 0.0;
+
+        if (! $member) {
+            return ['items' => [], 'total' => 0.0];
+        }
+
+        $savingTypes = $this->pokokWajibSavingTypes((int) $member->cooperative_id);
+
+        foreach ($savingTypes as $savingType) {
+            $savingAccount = SavingAccount::query()
+                ->where('member_id', $member->id)
+                ->where('saving_type_id', $savingType->id)
+                ->where('cooperative_id', $member->cooperative_id)
+                ->first();
+
+            $balance = (float) ($savingAccount?->balance ?? 0);
+
+            $items[] = [
+                'name' => $savingType->name,
+                'balance' => $balance,
+            ];
+
+            if ($balance > 0) {
+                $total += $balance;
+            }
+        }
+
+        return [
+            'items' => $items,
+            'total' => $total,
+        ];
+    }
+
+    /**
      * Approve member resignation and create withdrawal transactions.
      */
     public function approve(MemberResignation $resignation, int $approvedBy, ?string $notes = null): void
@@ -118,15 +161,7 @@ class MemberResignationService
                 'resign_date' => now(),
             ]);
 
-            $savingTypes = SavingType::where('cooperative_id', $member->cooperative_id)
-                ->where('is_active', true)
-                ->where(function ($query) {
-                    $query->where('code', 'like', '%POKOK%')
-                        ->orWhere('code', 'like', '%WAJIB%')
-                        ->orWhere('name', 'like', '%pokok%')
-                        ->orWhere('name', 'like', '%wajib%');
-                })
-                ->get();
+            $savingTypes = $this->pokokWajibSavingTypes((int) $member->cooperative_id);
 
             $cashPaymentMethod = PaymentMethod::where('cooperative_id', $member->cooperative_id)
                 ->where('type', 'cash')
@@ -186,6 +221,22 @@ class MemberResignationService
 
             NotificationService::notifyMemberResignationApproved($member, $resignation);
         });
+    }
+
+    /**
+     * @return Collection<int, SavingType>
+     */
+    private function pokokWajibSavingTypes(int $cooperativeId)
+    {
+        return SavingType::where('cooperative_id', $cooperativeId)
+            ->where('is_active', true)
+            ->where(function ($query) {
+                $query->where('code', 'like', '%POKOK%')
+                    ->orWhere('code', 'like', '%WAJIB%')
+                    ->orWhere('name', 'like', '%pokok%')
+                    ->orWhere('name', 'like', '%wajib%');
+            })
+            ->get();
     }
 
     /**

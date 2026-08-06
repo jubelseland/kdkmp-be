@@ -15,7 +15,8 @@ class ListMemberResignations extends ListRecords
         return [
             CreateAction::make()
                 ->label('Buat Pengajuan Pengunduran Diri')
-                ->icon('heroicon-o-plus-circle'),
+                ->icon('heroicon-o-plus-circle')
+                ->url(fn (): string => MemberResignationResource::getUrl('create')),
         ];
     }
 }

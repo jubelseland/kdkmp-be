@@ -3,11 +3,13 @@
 namespace App\Filament\Resources\Couriers\Schemas;
 
 use App\Support\UploadHelper;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 
 class CourierForm
@@ -30,7 +32,23 @@ class CourierForm
                             ->placeholder('3201234567890123')
                             ->required()
                             ->maxLength(20)
-                            ->unique(ignoreRecord: true),
+                            ->rule(function ($get, $record) {
+                                $cooperativeId = $get('cooperative_id')
+                                    ?? Filament::getTenant()?->id
+                                    ?? Auth::user()?->cooperative_id
+                                    ?? $record?->cooperative_id;
+
+                                // Aktif saja; soft-deleted NIK di-restore di CourierAdminCreateService.
+                                $rule = Rule::unique('couriers', 'nik')
+                                    ->whereNull('deleted_at')
+                                    ->ignore($record?->id);
+
+                                if ($cooperativeId) {
+                                    $rule->where('cooperative_id', $cooperativeId);
+                                }
+
+                                return $rule;
+                            }),
                         TextInput::make('phone')
                             ->label('Nomor Telepon')
                             ->placeholder('081234567890')

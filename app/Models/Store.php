@@ -44,31 +44,59 @@ class Store extends Model
         'deleted_at' => 'datetime',
     ];
 
+    protected static function booted(): void
+    {
+        static::creating(function (Store $store): void {
+            if (filled($store->name) && filled($store->cooperative_id)) {
+                $store->slug = $store->generateUniqueSlug((string) $store->name);
+            }
+        });
+
+        static::updating(function (Store $store): void {
+            if ($store->isDirty('name') && filled($store->name) && filled($store->cooperative_id)) {
+                $store->slug = $store->generateUniqueSlug((string) $store->name);
+            }
+        });
+    }
+
     /**
-     * Set the name attribute and auto-generate unique slug (termasuk cek soft-deleted).
+     * Set the name attribute. Slug di-generate ulang saat creating/updating jika cooperative_id sudah ada.
      */
     public function setNameAttribute($value): void
     {
         $this->attributes['name'] = $value;
 
         $cooperativeId = $this->attributes['cooperative_id'] ?? $this->cooperative_id ?? null;
-        $baseSlug = Str::slug((string) $value) ?: 'toko';
+
+        if (! empty($value) && ! empty($cooperativeId)) {
+            $this->attributes['slug'] = $this->generateUniqueSlug($value);
+        } elseif (! empty($value) && empty($this->attributes['slug'] ?? null)) {
+            $this->attributes['slug'] = Str::slug((string) $value) ?: 'toko';
+        }
+    }
+
+    public function generateUniqueSlug(string $name): string
+    {
+        $cooperativeId = $this->attributes['cooperative_id'] ?? $this->cooperative_id ?? null;
+        $baseSlug = Str::slug((string) $name) ?: 'toko';
         $slug = $baseSlug;
         $counter = 2;
 
-        while (
-            $cooperativeId
-            && static::withTrashed()
-                ->where('cooperative_id', $cooperativeId)
-                ->where('slug', $slug)
-                ->when($this->id, fn ($query) => $query->where('id', '!=', $this->id))
-                ->exists()
+        if (empty($cooperativeId)) {
+            return $slug;
+        }
+
+        while (static::withTrashed()
+            ->where('cooperative_id', $cooperativeId)
+            ->where('slug', $slug)
+            ->when($this->id, fn ($query) => $query->where('id', '!=', $this->id))
+            ->exists()
         ) {
             $slug = $baseSlug.'-'.$counter;
             $counter++;
         }
 
-        $this->attributes['slug'] = $slug;
+        return $slug;
     }
 
     /**

@@ -71,7 +71,7 @@ final class MemberNumberGenerator
 
     public static function nextSequence(int $cooperativeId, string $prefix): int
     {
-        $lastMember = Member::query()
+        $lastMember = Member::withTrashed()
             ->where('cooperative_id', $cooperativeId)
             ->where('member_number', 'like', $prefix.'%')
             ->whereNotNull('member_number')

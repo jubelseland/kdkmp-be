@@ -97,8 +97,7 @@ class ShuCalculationService
             $calculatedBy,
             $notes
         ) {
-            // Buat atau update periode SHU
-            $period = ShuPeriod::create([
+            $periodAttributes = [
                 'cooperative_id' => $cooperativeId,
                 'period_year' => $periodYear,
                 'period_start_date' => $startDate,
@@ -113,7 +112,21 @@ class ShuCalculationService
                 'calculated_at' => now(),
                 'calculated_by' => $calculatedBy ?? Auth::id(),
                 'notes' => $notes,
-            ]);
+            ];
+
+            $trashedPeriod = ShuPeriod::onlyTrashed()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('period_year', $periodYear)
+                ->first();
+
+            if ($trashedPeriod) {
+                $trashedPeriod->restore();
+                $trashedPeriod->update($periodAttributes);
+                $period = $trashedPeriod->refresh();
+                $period->allocations()->delete();
+            } else {
+                $period = ShuPeriod::create($periodAttributes);
+            }
 
             $this->syncPeriodAllocations($period, $allocationSetting);
 

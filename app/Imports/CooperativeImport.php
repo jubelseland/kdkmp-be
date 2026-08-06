@@ -114,7 +114,13 @@ class CooperativeImport implements SkipsOnError, SkipsOnFailure, ToCollection, W
                     continue;
                 }
 
-                $cooperative = Cooperative::firstOrNew($identifier);
+                // withTrashed agar NIK/legal_number soft-deleted tidak memicu unique violation.
+                $cooperative = Cooperative::withTrashed()->firstOrNew($identifier);
+
+                if ($cooperative->exists && $cooperative->trashed()) {
+                    $cooperative->restore();
+                }
+
                 $cooperative->fill([
                     'name' => $data['nama_koperasi'],
                     'nik' => $data['nik'] ?? null,

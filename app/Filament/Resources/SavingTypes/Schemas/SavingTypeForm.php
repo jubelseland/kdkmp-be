@@ -42,18 +42,16 @@ class SavingTypeForm
                             ->readonly()
                             ->rules([
                                 'required',
-                                // Custom unique rule for code per cooperative
+                                // Cek unik hanya pada record aktif; soft-deleted di-restore di CreateSavingType.
                                 fn ($context, $record) => function ($attribute, $value, $fail) use ($context, $record) {
                                     $cooperativeId = Filament::getTenant()?->id ?? Auth::user()?->cooperative_id;
 
-                                    // Get record ID saat edit
                                     $recordId = ($context === 'edit' && $record?->id) ? $record->id : null;
 
                                     $query = SavingType::query()
                                         ->where('cooperative_id', $cooperativeId)
                                         ->where('code', $value);
 
-                                    // Exclude current record saat edit
                                     if ($recordId) {
                                         $query->where('id', '!=', $recordId);
                                     }

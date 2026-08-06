@@ -9,6 +9,7 @@ use App\Models\Store;
 use App\Models\User;
 use App\Services\ProductCategoryService;
 use App\Services\Simkopdes\SimkopdesMemberInboundService;
+use App\Services\StoreService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -32,15 +33,50 @@ it('membuat slug store unik saat soft-deleted slug sudah dipakai', function (): 
     expect($deleted->slug)->toBe('toko-utama');
     $deleted->delete();
 
-    $store = Store::create([
+    // Simulasikan urutan Filament: name diisi dulu sebelum cooperative_id.
+    $store = new Store;
+    $store->fill([
+        'name' => 'Toko Utama',
+        'store_type' => 'grocery',
+        'is_active' => true,
+        'cooperative_id' => $cooperative->id,
+    ]);
+    $store->save();
+
+    expect($store->slug)->toBe('toko-utama-2')
+        ->and($store->id)->not->toBe($deleted->id);
+});
+
+it('merestore store soft-deleted saat create ulang slug yang sama', function (): void {
+    $cooperative = Cooperative::create([
+        'village_id' => null,
+        'slug' => 'koperasi-store-restore-'.uniqid(),
+        'nik' => '63'.str_pad((string) random_int(10000000000, 99999999999), 11, '0', STR_PAD_LEFT),
+        'name' => 'Koperasi Store Restore',
+        'type' => CooperativeType::KDKMP->value,
+        'status' => 'active',
+    ]);
+
+    $deleted = Store::create([
         'cooperative_id' => $cooperative->id,
         'name' => 'Toko Utama',
         'store_type' => 'grocery',
         'is_active' => true,
     ]);
+    $deleted->delete();
 
-    expect($store->slug)->toBe('toko-utama-2')
-        ->and($store->id)->not->toBe($deleted->id);
+    $result = app(StoreService::class)->createOrRestore([
+        'name' => 'Toko Utama',
+        'store_type' => 'grocery',
+        'description' => 'Diperbarui',
+        'is_active' => true,
+    ], $cooperative->id);
+
+    expect($result->restored)->toBeTrue()
+        ->and($result->store->id)->toBe($deleted->id)
+        ->and($result->store->slug)->toBe('toko-utama')
+        ->and($result->store->deleted_at)->toBeNull()
+        ->and($result->store->description)->toBe('Diperbarui');
 });
 
 it('membuat slug product category unik saat soft-deleted slug sudah dipakai', function (): void {

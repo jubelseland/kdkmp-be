@@ -5,8 +5,10 @@ namespace App\Filament\Resources\Members\Pages;
 use App\Filament\Resources\Members\MemberResource;
 use App\Models\Member;
 use App\Models\User;
+use Filament\Facades\Filament;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -18,6 +20,9 @@ class CreateMember extends CreateRecord
     protected function mutateFormDataBeforeCreate(array $data): array
     {
         $data['membership_status'] = 'pending';
+        $data['cooperative_id'] = $data['cooperative_id']
+            ?? Filament::getTenant()?->id
+            ?? Auth::user()?->cooperative_id;
 
         return $data;
     }
@@ -30,12 +35,16 @@ class CreateMember extends CreateRecord
     protected function handleRecordCreation(array $data): Model
     {
         return DB::transaction(function () use ($data) {
-            $cooperativeId = $data['cooperative_id'] ?? null;
+            $cooperativeId = $data['cooperative_id']
+                ?? Filament::getTenant()?->id
+                ?? Auth::user()?->cooperative_id;
             $nik = $data['nik'] ?? null;
 
             $member = null;
 
             if ($cooperativeId && $nik) {
+                $data['cooperative_id'] = $cooperativeId;
+
                 $active = Member::query()
                     ->where('cooperative_id', $cooperativeId)
                     ->where('nik', $nik)

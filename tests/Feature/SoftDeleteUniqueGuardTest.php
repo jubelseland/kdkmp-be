@@ -6,6 +6,8 @@ use App\Models\Cooperative;
 use App\Models\Member;
 use App\Models\ProductCategory;
 use App\Models\Store;
+use App\Models\User;
+use App\Services\ProductCategoryService;
 use App\Services\Simkopdes\SimkopdesMemberInboundService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -60,18 +62,53 @@ it('membuat slug product category unik saat soft-deleted slug sudah dipakai', fu
     expect($deleted->slug)->toBe('sembako');
     $deleted->delete();
 
-    $category = ProductCategory::create([
+    // Simulasikan urutan Filament: name diisi dulu sebelum cooperative_id.
+    $category = new ProductCategory;
+    $category->fill([
+        'name' => 'Sembako',
+        'type' => 'grocery',
+        'is_active' => true,
+        'cooperative_id' => $cooperative->id,
+    ]);
+    $category->save();
+
+    expect($category->slug)->toBe('sembako-2');
+});
+
+it('merestore product category soft-deleted saat create ulang slug yang sama', function (): void {
+    $cooperative = Cooperative::create([
+        'village_id' => null,
+        'slug' => 'koperasi-cat-restore-'.uniqid(),
+        'nik' => '63'.str_pad((string) random_int(10000000000, 99999999999), 11, '0', STR_PAD_LEFT),
+        'name' => 'Koperasi Category Restore',
+        'type' => CooperativeType::KDKMP->value,
+        'status' => 'active',
+    ]);
+
+    $deleted = ProductCategory::create([
         'cooperative_id' => $cooperative->id,
         'name' => 'Sembako',
         'type' => 'grocery',
         'is_active' => true,
     ]);
+    $deleted->delete();
 
-    expect($category->slug)->toBe('sembako-2');
+    $result = app(ProductCategoryService::class)->createOrRestore([
+        'name' => 'Sembako',
+        'type' => 'grocery',
+        'display_order' => 1,
+        'description' => 'Diperbarui',
+    ], $cooperative->id);
+
+    expect($result->restored)->toBeTrue()
+        ->and($result->productCategory->id)->toBe($deleted->id)
+        ->and($result->productCategory->slug)->toBe('sembako')
+        ->and($result->productCategory->deleted_at)->toBeNull()
+        ->and($result->productCategory->description)->toBe('Diperbarui');
 });
 
 it('membuat slug article unik saat soft-deleted slug sudah dipakai', function (): void {
-    $author = \App\Models\User::factory()->create();
+    $author = User::factory()->create();
 
     $deleted = Article::create([
         'author_id' => $author->id,

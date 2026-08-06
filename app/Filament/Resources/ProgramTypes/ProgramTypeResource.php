@@ -3,9 +3,9 @@
 namespace App\Filament\Resources\ProgramTypes;
 
 use App\Filament\Resources\ProgramTypes\Pages\ManageProgramTypes;
+use App\Models\ProgramType;
 use App\Support\MediaUrl;
 use App\Support\UploadHelper;
-use App\Models\ProgramType;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -15,12 +15,13 @@ use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
-use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -29,7 +30,6 @@ use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
-use Filament\Support\Enums\FontWeight;
 use UnitEnum;
 
 class ProgramTypeResource extends Resource
@@ -43,8 +43,11 @@ class ProgramTypeResource extends Resource
     protected static ?string $recordTitleAttribute = 'name';
 
     protected static ?string $navigationLabel = 'Jenis Tabungan';
+
     protected static ?string $pluralModelLabel = 'Jenis Tabungan';
-    protected static string | UnitEnum | null $navigationGroup = 'Program Tabungan';
+
+    protected static string|UnitEnum|null $navigationGroup = 'Program Tabungan';
+
     protected static ?int $navigationSort = 1;
 
     public static function form(Schema $schema): Schema
@@ -64,7 +67,9 @@ class ProgramTypeResource extends Resource
                             ->label('Kode')
                             ->placeholder('Contoh: HAJI')
                             ->required()
-                            ->maxLength(50),
+                            ->maxLength(50)
+                            // Unique aktif saja; soft-deleted di-restore lewat ProgramTypeService.
+                            ->scopedUnique(modifyQueryUsing: fn (Builder $query) => $query),
                         RichEditor::make('description')
                             ->label('Deskripsi')
                             ->maxLength(500),

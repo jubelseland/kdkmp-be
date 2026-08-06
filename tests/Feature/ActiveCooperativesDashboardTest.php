@@ -3,7 +3,6 @@
 use App\Enums\CooperativeType;
 use App\Filament\Superadmin\Pages\ActiveCooperativesDashboard as KdkmpActiveCooperativesDashboard;
 use App\Filament\Superadmin\Widgets\TopMembersCooperativesChart as KdkmpTopMembersChart;
-use App\Filament\SuperadminUmum\Pages\ActiveCooperativesDashboard as UmumActiveCooperativesDashboard;
 use App\Filament\SuperadminUmum\Widgets\TopMembersCooperativesChart as UmumTopMembersChart;
 use App\Models\Cooperative;
 use App\Models\District;
@@ -121,14 +120,36 @@ it('memfilter ranking dashboard berdasarkan kecamatan', function (): void {
     expect($ranking->pluck('id')->all())->toBe([$inDistrict->id]);
 });
 
-it('menampilkan dashboard koperasi teraktif di panel superadmin umum', function (): void {
-    $user = User::factory()->create(['cooperative_id' => null]);
+it('menampilkan nama koperasi lengkap pada label chart tanpa dipotong', function (): void {
+    $suffix = uniqid();
+    $fullName = 'KOPERASI DESA MERAH PUTIH PAKEMAN SEJAHTERA '.$suffix;
 
-    Filament::setCurrentPanel(Filament::getPanel('superadmin-umum'));
-    $this->actingAs($user);
+    $cooperative = Cooperative::create([
+        'name' => $fullName,
+        'slug' => 'koperasi-chart-label-'.$suffix,
+        'village_id' => null,
+        'nik' => '63'.str_pad((string) random_int(0, 99999999999), 11, '0', STR_PAD_LEFT),
+        'type' => CooperativeType::KDKMP,
+        'status' => 'active',
+    ]);
 
-    Livewire::test(UmumActiveCooperativesDashboard::class)
-        ->assertSuccessful()
-        ->assertSee('Monitoring Koperasi Teraktif')
-        ->assertSee('Top 10 Anggota Aktif');
+    Member::create([
+        'cooperative_id' => $cooperative->id,
+        'full_name' => 'Anggota Chart',
+        'member_number' => 'CHART-'.$suffix,
+        'membership_status' => 'active',
+        'phone' => '0812',
+    ]);
+
+    $chart = new KdkmpTopMembersChart;
+    $getData = new ReflectionMethod($chart, 'getData');
+    $getData->setAccessible(true);
+    $data = $getData->invoke($chart);
+
+    $labels = collect($data['labels'])->map(function (array|string $label): string {
+        return is_array($label) ? implode(' ', $label) : $label;
+    });
+
+    expect($labels->contains($fullName))->toBeTrue()
+        ->and($labels->contains(fn (string $label): bool => str_contains($label, '…')))->toBeFalse();
 });

@@ -53,15 +53,53 @@ abstract class TopCooperativesMetricChart extends ChartWidget
             ],
             'labels' => $rows
                 ->pluck('name')
-                ->map(fn (string $name): string => strlen($name) > 28 ? substr($name, 0, 28).'…' : $name)
+                ->map(fn (string $name): array|string => $this->formatAxisLabel($name))
                 ->all(),
         ];
+    }
+
+    /**
+     * Tampilkan nama lengkap; bungkus ke beberapa baris agar sumbu Y tetap terbaca.
+     *
+     * @return array<int, string>|string
+     */
+    protected function formatAxisLabel(string $name, int $maxCharsPerLine = 36): array|string
+    {
+        $name = trim($name);
+
+        if ($name === '' || mb_strlen($name) <= $maxCharsPerLine) {
+            return $name;
+        }
+
+        $words = preg_split('/\s+/u', $name) ?: [$name];
+        $lines = [];
+        $current = '';
+
+        foreach ($words as $word) {
+            $candidate = $current === '' ? $word : $current.' '.$word;
+
+            if ($current !== '' && mb_strlen($candidate) > $maxCharsPerLine) {
+                $lines[] = $current;
+                $current = $word;
+
+                continue;
+            }
+
+            $current = $candidate;
+        }
+
+        if ($current !== '') {
+            $lines[] = $current;
+        }
+
+        return count($lines) > 1 ? $lines : ($lines[0] ?? $name);
     }
 
     protected function getOptions(): array
     {
         return [
             'indexAxis' => 'y',
+            'maintainAspectRatio' => false,
             'plugins' => [
                 'legend' => [
                     'display' => false,
@@ -71,7 +109,20 @@ abstract class TopCooperativesMetricChart extends ChartWidget
                 'x' => [
                     'beginAtZero' => true,
                 ],
+                'y' => [
+                    'ticks' => [
+                        'autoSkip' => false,
+                        'font' => [
+                            'size' => 11,
+                        ],
+                    ],
+                ],
             ],
         ];
+    }
+
+    protected function getMaxHeight(): ?string
+    {
+        return '28rem';
     }
 }

@@ -35,7 +35,7 @@ class SimkopdesFinancialAccountResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Integrasi SIMKOPDES';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 1;
 
     public static function canAccess(): bool
     {
@@ -57,12 +57,12 @@ class SimkopdesFinancialAccountResource extends Resource
                     TextEntry::make('section')
                         ->label('Bagian Laporan')
                         ->badge()
-                        ->formatStateUsing(fn (string $state): string => $state === 'is' ? 'Laba Rugi' : 'Posisi Keuangan'),
+                        ->formatStateUsing(fn(string $state): string => $state === 'is' ? 'Laba Rugi' : 'Posisi Keuangan'),
                     TextEntry::make('normal')
                         ->label('Saldo Normal')
                         ->badge()
                         ->placeholder('-')
-                        ->formatStateUsing(fn (?string $state): string => match ($state) {
+                        ->formatStateUsing(fn(?string $state): string => match ($state) {
                             'debit' => 'Debit',
                             'credit' => 'Kredit',
                             default => '-',
@@ -86,14 +86,14 @@ class SimkopdesFinancialAccountResource extends Resource
                 TextColumn::make('section')
                     ->label('Bagian')
                     ->badge()
-                    ->color(fn (string $state): string => $state === 'is' ? 'info' : 'success')
-                    ->formatStateUsing(fn (string $state): string => $state === 'is' ? 'Laba Rugi' : 'Posisi Keuangan')
+                    ->color(fn(string $state): string => $state === 'is' ? 'info' : 'success')
+                    ->formatStateUsing(fn(string $state): string => $state === 'is' ? 'Laba Rugi' : 'Posisi Keuangan')
                     ->sortable(),
                 TextColumn::make('normal')
                     ->label('Saldo Normal')
                     ->badge()
                     ->placeholder('-')
-                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                    ->formatStateUsing(fn(?string $state): string => match ($state) {
                         'debit' => 'Debit',
                         'credit' => 'Kredit',
                         default => '-',
@@ -102,7 +102,7 @@ class SimkopdesFinancialAccountResource extends Resource
                     ->counts('mappings')
                     ->label('Jumlah Pemetaan')
                     ->badge()
-                    ->color(fn (int $state): string => $state > 0 ? 'primary' : 'gray')
+                    ->color(fn(int $state): string => $state > 0 ? 'primary' : 'gray')
                     ->alignCenter(),
             ])
             ->defaultSort('sort_order')
@@ -120,7 +120,7 @@ class SimkopdesFinancialAccountResource extends Resource
                         '0' => 'Header',
                     ]),
             ])
-            ->recordUrl(fn (SimkopdesFinancialAccount $record): ?string => $record->is_amount
+            ->recordUrl(fn(SimkopdesFinancialAccount $record): ?string => $record->is_amount
                 ? ViewSimkopdesFinancialAccount::getUrl(['record' => $record])
                 : null);
     }

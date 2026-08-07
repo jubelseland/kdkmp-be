@@ -146,10 +146,9 @@ it('menampilkan nama koperasi lengkap pada label chart tanpa dipotong', function
     $getData->setAccessible(true);
     $data = $getData->invoke($chart);
 
-    $labels = collect($data['labels'])->map(function (array|string $label): string {
-        return is_array($label) ? implode(' ', $label) : $label;
-    });
+    $labels = collect($data['labels']);
 
     expect($labels->contains($fullName))->toBeTrue()
+        ->and($labels->every(fn ($label): bool => is_string($label)))->toBeTrue()
         ->and($labels->contains(fn (string $label): bool => str_contains($label, '…')))->toBeFalse();
 });

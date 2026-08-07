@@ -20,7 +20,12 @@ abstract class TopCooperativesMetricChart extends ChartWidget
 
     protected ?string $pollingInterval = null;
 
-    protected int|string|array $columnSpan = 1;
+    /**
+     * Satu chart per baris agar nama koperasi panjang punya ruang horizontal cukup.
+     */
+    protected int|string|array $columnSpan = 'full';
+
+    protected ?string $maxHeight = '380px';
 
     protected function getType(): string
     {
@@ -49,50 +54,13 @@ abstract class TopCooperativesMetricChart extends ChartWidget
                     'label' => $this->datasetLabel(),
                     'data' => $rows->pluck('value')->all(),
                     'backgroundColor' => $this->chartColor(),
+                    'barPercentage' => 0.75,
+                    'categoryPercentage' => 0.85,
                 ],
             ],
-            'labels' => $rows
-                ->pluck('name')
-                ->map(fn (string $name): array|string => $this->formatAxisLabel($name))
-                ->all(),
+            // Satu baris per label — multi-line array membuat tick tumpang tindih di Chart.js.
+            'labels' => $rows->pluck('name')->all(),
         ];
-    }
-
-    /**
-     * Tampilkan nama lengkap; bungkus ke beberapa baris agar sumbu Y tetap terbaca.
-     *
-     * @return array<int, string>|string
-     */
-    protected function formatAxisLabel(string $name, int $maxCharsPerLine = 36): array|string
-    {
-        $name = trim($name);
-
-        if ($name === '' || mb_strlen($name) <= $maxCharsPerLine) {
-            return $name;
-        }
-
-        $words = preg_split('/\s+/u', $name) ?: [$name];
-        $lines = [];
-        $current = '';
-
-        foreach ($words as $word) {
-            $candidate = $current === '' ? $word : $current.' '.$word;
-
-            if ($current !== '' && mb_strlen($candidate) > $maxCharsPerLine) {
-                $lines[] = $current;
-                $current = $word;
-
-                continue;
-            }
-
-            $current = $candidate;
-        }
-
-        if ($current !== '') {
-            $lines[] = $current;
-        }
-
-        return count($lines) > 1 ? $lines : ($lines[0] ?? $name);
     }
 
     protected function getOptions(): array
@@ -100,6 +68,14 @@ abstract class TopCooperativesMetricChart extends ChartWidget
         return [
             'indexAxis' => 'y',
             'maintainAspectRatio' => false,
+            'layout' => [
+                'padding' => [
+                    'left' => 4,
+                    'right' => 12,
+                    'top' => 4,
+                    'bottom' => 4,
+                ],
+            ],
             'plugins' => [
                 'legend' => [
                     'display' => false,
@@ -112,17 +88,13 @@ abstract class TopCooperativesMetricChart extends ChartWidget
                 'y' => [
                     'ticks' => [
                         'autoSkip' => false,
+                        'crossAlign' => 'far',
                         'font' => [
-                            'size' => 11,
+                            'size' => 12,
                         ],
                     ],
                 ],
             ],
         ];
-    }
-
-    protected function getMaxHeight(): ?string
-    {
-        return '28rem';
     }
 }

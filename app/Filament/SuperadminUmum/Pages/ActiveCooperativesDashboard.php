@@ -43,11 +43,6 @@ class ActiveCooperativesDashboard extends BaseDashboard
         return 'Monitoring Koperasi Teraktif';
     }
 
-    public function getSubheading(): ?string
-    {
-        return 'Top 10 koperasi berdasarkan anggota, simpanan, pinjaman, POS, dan marketplace. Default: seluruh wilayah.';
-    }
-
     public function filtersForm(Schema $schema): Schema
     {
         return $schema

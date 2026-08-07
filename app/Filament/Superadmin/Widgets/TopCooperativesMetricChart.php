@@ -25,8 +25,6 @@ abstract class TopCooperativesMetricChart extends ChartWidget
      */
     protected int|string|array $columnSpan = 'full';
 
-    protected ?string $maxHeight = '380px';
-
     protected function getType(): string
     {
         return 'bar';
@@ -54,41 +52,40 @@ abstract class TopCooperativesMetricChart extends ChartWidget
                     'label' => $this->datasetLabel(),
                     'data' => $rows->pluck('value')->all(),
                     'backgroundColor' => $this->chartColor(),
-                    'barPercentage' => 0.75,
-                    'categoryPercentage' => 0.85,
+                    'barPercentage' => 0.8,
+                    'categoryPercentage' => 0.9,
                 ],
             ],
-            // Satu baris per label — multi-line array membuat tick tumpang tindih di Chart.js.
             'labels' => $rows->pluck('name')->all(),
         ];
     }
 
+    /**
+     * Ikuti pola Filament demo (Top Products by Revenue):
+     * jangan set maxHeight / maintainAspectRatio false — aspect ratio default
+     * membuat area chart cukup tinggi sehingga 10 balok tetap tebal.
+     */
     protected function getOptions(): array
     {
         return [
             'indexAxis' => 'y',
-            'maintainAspectRatio' => false,
-            'layout' => [
-                'padding' => [
-                    'left' => 4,
-                    'right' => 12,
-                    'top' => 4,
-                    'bottom' => 4,
-                ],
-            ],
             'plugins' => [
                 'legend' => [
-                    'display' => false,
+                    'display' => true,
+                    'position' => 'bottom',
                 ],
             ],
             'scales' => [
                 'x' => [
                     'beginAtZero' => true,
+                    'ticks' => [
+                        'maxRotation' => 45,
+                        'minRotation' => 45,
+                    ],
                 ],
                 'y' => [
                     'ticks' => [
                         'autoSkip' => false,
-                        'crossAlign' => 'far',
                         'font' => [
                             'size' => 12,
                         ],

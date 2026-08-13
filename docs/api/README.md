@@ -1,273 +1,73 @@
-# 📚 API Documentation Index
+# Dokumentasi API
 
-Daftar lengkap dokumentasi API untuk sistem koperasi.
+Index dokumentasi API aplikasi koperasi setelah standarisasi kontrak.
 
-## 🚀 Quick Links
+## Mulai di sini (fondasi)
 
-### 🔐 [Authentication API](./authentication.md)
+Baca berurutan sebelum modul bisnis:
 
-Endpoint untuk autentikasi dan registrasi pengguna:
+1. [Overview](./_conventions/overview.md) — base URL, auth, envelope
+2. [Error handling](./_conventions/error-handling.md) — field `code`, validasi
+3. [Pagination](./_conventions/pagination.md) — `meta.pagination` + `links`
+4. [Versioning](./_conventions/versioning.md) — `/api/v1` vs legacy `/api`
+5. [Idempotency](./_conventions/idempotency.md) — header `Idempotency-Key`
 
--   Login/Logout
--   Registrasi anggota
--   Verifikasi anggota
--   Data lokasi
+## Base URL
 
-### 🏦 [Savings API](./savings.md)
-
-Endpoint untuk fitur simpanan:
-
--   Daftar rekening tabungan
--   Detail rekening
--   Total saldo
--   Setoran tabungan
--   Riwayat transaksi
--   Detail transaksi
--   Daftar tagihan wajib
--   Detail tagihan wajib
--   Bayar tagihan wajib (single & bulk)
--   Daftar permintaan penarikan
--   Detail permintaan penarikan
--   Buat permintaan penarikan
--   Batalkan permintaan penarikan
-
-### 💳 [Payment Methods API](./payment-methods.md)
-
-Endpoint untuk metode pembayaran:
-
--   Daftar metode pembayaran
--   Detail metode pembayaran
--   Support berbagai jenis pembayaran
--   Informasi akun pembayaran
-
-### 🏦 [Member Bank Accounts API](./member-bank-accounts.md)
-
-Endpoint untuk mengelola rekening bank anggota:
-
--   Daftar rekening bank
--   Detail rekening bank
--   Tambah rekening bank
--   Update rekening bank
--   Hapus rekening bank
-
-### 💰 [Loan Types API](./loan-types.md)
-
-Endpoint untuk jenis pinjaman:
-
--   Daftar jenis pinjaman
--   Detail jenis pinjaman
--   Informasi bunga dan biaya
--   Dokumen yang diperlukan
-
-### 📋 [Loan Applications API](./loan-applications.md)
-
-Endpoint untuk pengajuan pinjaman:
-
--   Daftar pengajuan pinjaman
--   Detail pengajuan pinjaman
--   Buat pengajuan pinjaman
--   Update pengajuan pinjaman
--   Batalkan pengajuan pinjaman
-
-### 📅 [Loan Schedules API](./loan-schedules.md)
-
-Endpoint untuk jadwal angsuran pinjaman:
-
--   Daftar jadwal angsuran
--   Detail jadwal angsuran
--   Riwayat pembayaran per jadwal
-
-### 💰 [Loan Payments API](./loan-payments.md)
-
-Endpoint untuk pembayaran angsuran pinjaman:
-
--   Daftar pembayaran angsuran
--   Detail pembayaran angsuran
--   Buat pembayaran angsuran
-
-### 💰 [SHU (Sisa Hasil Usaha) API](./shu.md)
-
-Endpoint untuk melihat pendapatan SHU anggota:
-
--   Daftar distribusi SHU
--   Detail distribusi SHU
--   Ringkasan total SHU
--   Breakdown per status dan tahun
-
-### 🛒 [Marketplace API](./marketplace.md)
-
-API endpoints lengkap untuk marketplace cooperative yang menggabungkan fitur sembako (grocery) dan apotek (pharmacy):
-
-**Store Management:**
-
--   Daftar toko dengan filter
--   Detail toko
--   Produk berdasarkan toko
-
-**Product Management:**
-
--   Daftar produk dengan filter & sorting
--   Detail produk (by ID atau slug)
--   Filter by store, category, type, price range
--   Search produk
-
-**Category Management:**
-
--   Daftar kategori dengan filter type & parent/children
--   Detail kategori (by ID atau slug)
--   Support hierarchical categories (parent-child)
--   Filter by grocery, pharmacy, general
-
-**Cart Management:**
-
--   Get cart items (grouped by store)
--   Filter cart by product type (grocery, pharmacy, general)
--   Support multiple product types in one cart
--   Add item to cart
--   Update cart item quantity
--   Remove item from cart
-
-**Checkout:**
-
--   Create order from cart
--   Support delivery & pickup
--   Prescription file upload for pharmacy products
--   Automatic stock reduction
--   Cart clearing after checkout
-
-**Order Management:**
-
--   List orders with filters (status, date range, delivery type)
--   Get order detail (grouped by store)
--   Cancel order (with stock restoration)
--   Confirm delivery (mark as received)
-
-### 📱 [Postman Setup](./postman-setup.md)
-
-Panduan setup Postman untuk testing:
-
--   Environment variables
--   Collection structure
--   Test scripts
--   Mobile app integration tips
-
-### 🎯 [Error Handling](./error-handling.md)
-
-Panduan error handling:
-
--   HTTP status codes
--   Error response format
--   Common error scenarios
--   Mobile app error handling
-
----
-
-## 📋 API Overview
-
-### Base URL
-
-```
-http://127.0.0.1:8000/api
+```text
+http://127.0.0.1:8000/api/v1
 ```
 
-### Authentication
+Legacy (deprecated): `http://127.0.0.1:8000/api`
 
-Semua API (kecuali login dan register) memerlukan Bearer Token:
+## Auth ringkas
 
-```
+```http
 Authorization: Bearer {access_token}
+Accept: application/json
 ```
 
-### Response Format
+## Roadmap dokumentasi modul
 
-```json
-{
-    "success": true|false,
-    "message": "Pesan response",
-    "data": {
-        // Response data
-    },
-    "errors": {
-        // Validation errors (optional)
-    }
-}
-```
+| Urutan | Modul | Target path | Status |
+| --- | --- | --- | --- |
+| 1 | Auth | [`auth/README.md`](./auth/README.md) | ✅ Selesai |
+| 2 | Savings | [`savings/README.md`](./savings/README.md) | ✅ Selesai |
+| 3 | Program Tabungan | [`program-tabungan/README.md`](./program-tabungan/README.md) | ✅ Selesai |
+| 4 | Marketplace / Order / Cart | [`marketplace/README.md`](./marketplace/README.md) | ✅ Selesai |
+| 5 | Loan | [`loan/README.md`](./loan/README.md) | ✅ Selesai |
+| 6 | Member | [`member/README.md`](./member/README.md) | ✅ Selesai |
+| 7 | Report | [`report/README.md`](./report/README.md) | ✅ Selesai |
+| 8 | Courier | [`courier/README.md`](./courier/README.md) | ✅ Selesai |
+| 9 | Article | [`article/README.md`](./article/README.md) | ✅ Selesai |
+| 10 | Geocoding | [`geocoding/README.md`](./geocoding/README.md) | ✅ Selesai |
+| 11 | Payment | [`payment/README.md`](./payment/README.md) | ✅ Selesai |
 
----
+## Modul siap pakai
 
-## 🎯 API Endpoints Summary
+- [Auth](./auth/README.md) — login, register, profil, OTP, verifikasi anggota, lokasi/koperasi
+- [Savings](./savings/README.md) — jenis simpanan, rekening, transaksi, tagihan, setoran, penarikan
+- [Program Tabungan](./program-tabungan/README.md) — jenis, paket, rekening, tagihan, deposit cicilan
+- [Marketplace](./marketplace/README.md) — toko, produk, kategori, keranjang, pesanan
+- [Loan](./loan/README.md) — jenis, pengajuan, jadwal, pembayaran angsuran
+- [Member](./member/README.md) — alamat, rekening bank, resign, SHU, notifikasi
+- [Report](./report/README.md) — ringkasan koperasi, feed transaksi, unduh AD/ART
+- [Courier](./courier/README.md) — profil, pesanan, wallet, bank, FCM, edukasi
+- [Article](./article/README.md) — berita/artikel publik
+- [Geocoding](./geocoding/README.md) — alamat ↔ koordinat
+- [Payment](./payment/README.md) — metode bayar & sesi VA ([detail gateway](./payment/gateway.md))
+- [_conventions/](./_conventions/overview.md) — kontrak envelope, error `code`, pagination, versioning, idempotency
 
-### Authentication Endpoints
+## Integrasi eksternal
 
-| Method | Endpoint                           | Description         | Auth Required |
-| ------ | ---------------------------------- | ------------------- | ------------- |
-| POST   | `/auth/login`                      | Login pengguna      | ❌            |
-| POST   | `/auth/register`                   | Registrasi pengguna | ❌            |
-| POST   | `/auth/logout`                     | Logout pengguna     | ✅            |
-| GET    | `/auth/profile`                    | Profil pengguna     | ✅            |
-| POST   | `/auth/verify-member`              | Verifikasi anggota  | ✅            |
-| GET    | `/auth/member-verification-status` | Status verifikasi   | ✅            |
+- [Payment Gateway / VA BTN](./payment/gateway.md) — panduan FE multi-VA & polling
+- [SIMKOPDES](../integrations/simkopdes/README.md)
 
-### Location Data Endpoints
+## Changelog
 
-| Method | Endpoint                     | Description            | Auth Required |
-| ------ | ---------------------------- | ---------------------- | ------------- |
-| GET    | `/auth/provinces`            | Daftar provinsi        | ❌            |
-| GET    | `/auth/regencies`            | Daftar kabupaten/kota  | ❌            |
-| GET    | `/auth/districts`            | Daftar kecamatan       | ❌            |
-| GET    | `/auth/villages`             | Daftar kelurahan/desa  | ❌            |
-| GET    | `/auth/cooperatives`         | Daftar koperasi        | ❌            |
-| GET    | `/auth/cooperative-location` | Detail lokasi koperasi | ❌            |
-
-### Savings Endpoints
-
-| Method | Endpoint                     | Description              | Auth Required |
-| ------ | ---------------------------- | ------------------------ | ------------- |
-| GET    | `/savings/accounts`          | Daftar rekening tabungan | ✅            |
-| GET    | `/savings/accounts/{id}`     | Detail rekening tabungan | ✅            |
-| GET    | `/savings/total-balance`     | Total saldo              | ✅            |
-| POST   | `/savings/deposit`           | Setoran tabungan         | ✅            |
-| GET    | `/savings/transactions`      | Riwayat transaksi        | ✅            |
-| GET    | `/savings/transactions/{id}` | Detail transaksi         | ✅            |
-| GET    | `/savings/obligations`       | Daftar tagihan wajib     | ✅            |
-| GET    | `/savings/obligations/{id}`  | Detail tagihan wajib     | ✅            |
-| POST   | `/savings/obligations/pay`   | Bayar tagihan wajib      | ✅            |
+Perubahan dokumentasi: [../CHANGELOG.md](../CHANGELOG.md)
 
 ---
 
-## 🛠️ Development Workflow
-
-### 1. Setup Environment
-
-1. Install dependencies: `composer install`
-2. Setup database: `php artisan migrate`
-3. Start server: `php artisan serve`
-
-### 2. Testing with Postman
-
-1. Import collection dari [Postman Setup](./postman-setup.md)
-2. Setup environment variables
-3. Test authentication flow
-4. Test savings endpoints
-
-### 3. Mobile App Integration
-
-1. Implement authentication flow
-2. Handle token management
-3. Implement error handling
-4. Test with real data
-
----
-
-## 📞 Support
-
-Untuk pertanyaan atau bantuan:
-
--   Dokumentasi: Lihat file-file di folder ini
--   Issues: Buat issue di repository
--   Contact: Hubungi tim development
-
----
-
-**Last Updated:** October 2024  
-**Version:** 1.0.0
+**Last updated:** 22 Juli 2026  
+**API kanonik:** `/api/v1`

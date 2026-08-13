@@ -1,0 +1,23 @@
+info:
+  name: Patch Bank Account
+  type: http
+  seq: 6
+
+http:
+  method: PATCH
+  url: "{{base_url}}/member-bank-accounts/{{bank_account_id}}"
+  body:
+    type: json
+    data: "{\r\n    \"is_primary\": true\r\n}"
+  auth: inherit
+
+runtime:
+  variables:
+    - name: bank_account_id
+      value: "6"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

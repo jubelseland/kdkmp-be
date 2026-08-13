@@ -3,8 +3,9 @@
 namespace App\Services;
 
 use App\Models\ChartOfAccount;
-use App\Models\ShuPeriod;
 use App\Models\ShuAllocationSetting;
+use App\Models\ShuPeriod;
+use App\Support\ShuAllocationCalculator;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -15,265 +16,261 @@ use Illuminate\Support\Facades\Log;
  */
 class ShuCalculationService
 {
-  protected FinancialReportService $financialReportService;
+    protected FinancialReportService $financialReportService;
 
-  public function __construct(FinancialReportService $financialReportService)
-  {
-    $this->financialReportService = $financialReportService;
-  }
-
-  /**
-   * Hitung SHU untuk periode tertentu
-   *
-   * @param int $cooperativeId
-   * @param int $periodYear
-   * @param Carbon|string $startDate
-   * @param Carbon|string $endDate
-   * @param int|null $calculatedBy
-   * @param string|null $notes
-   * @return ShuPeriod
-   * @throws \Exception
-   */
-  public function calculateShu(
-    int $cooperativeId,
-    int $periodYear,
-    $startDate,
-    $endDate,
-    ?int $calculatedBy = null,
-    ?string $notes = null
-  ): ShuPeriod {
-    $startDate = Carbon::parse($startDate);
-    $endDate = Carbon::parse($endDate);
-
-    // Validasi periode tidak overlap dengan periode yang sudah ada
-    $existingPeriod = ShuPeriod::where('cooperative_id', $cooperativeId)
-      ->where('period_year', $periodYear)
-      ->where('status', '!=', 'closed')
-      ->first();
-
-    if ($existingPeriod) {
-      throw new \Exception("Periode SHU untuk tahun {$periodYear} sudah ada dan belum ditutup.");
+    public function __construct(FinancialReportService $financialReportService)
+    {
+        $this->financialReportService = $financialReportService;
     }
 
-    // Validasi tanggal
-    if ($startDate->year != $periodYear || $endDate->year != $periodYear) {
-      throw new \Exception("Tanggal periode harus sesuai dengan tahun periode ({$periodYear}).");
+    /**
+     * Hitung SHU untuk periode tertentu
+     *
+     * @param  Carbon|string  $startDate
+     * @param  Carbon|string  $endDate
+     *
+     * @throws \Exception
+     */
+    public function calculateShu(
+        int $cooperativeId,
+        int $periodYear,
+        $startDate,
+        $endDate,
+        ?int $calculatedBy = null,
+        ?string $notes = null
+    ): ShuPeriod {
+        $startDate = Carbon::parse($startDate);
+        $endDate = Carbon::parse($endDate);
+
+        // Validasi periode tidak overlap dengan periode yang sudah ada
+        $existingPeriod = ShuPeriod::where('cooperative_id', $cooperativeId)
+            ->where('period_year', $periodYear)
+            ->where('status', '!=', 'closed')
+            ->first();
+
+        if ($existingPeriod) {
+            throw new \Exception("Periode SHU untuk tahun {$periodYear} sudah ada dan belum ditutup.");
+        }
+
+        // Validasi tanggal
+        if ($startDate->year != $periodYear || $endDate->year != $periodYear) {
+            throw new \Exception("Tanggal periode harus sesuai dengan tahun periode ({$periodYear}).");
+        }
+
+        // Ambil data income statement dari FinancialReportService
+        $incomeStatement = $this->financialReportService->getIncomeStatement(
+            $cooperativeId,
+            $startDate,
+            $endDate
+        );
+
+        $allocationSetting = $this->getActiveAllocationSetting($cooperativeId);
+
+        // Hitung SHU dari income statement (PHU): laba sebelum pajak, pajak, laba bersih.
+        // Pajak: dari jurnal Beban Pajak (5210) bila ada; jika belum, estimasi dari config accounting.php.
+        $totalRevenue = $incomeStatement['total_revenue'] ?? 0;
+        $totalCOGS = $incomeStatement['total_cogs'] ?? 0;
+        $totalExpenses = $incomeStatement['total_expenses'] ?? 0;
+        $shuBeforeTax = $incomeStatement['income_before_tax'] ?? ($totalRevenue - $totalCOGS - $totalExpenses);
+        $fallbackTax = $totalRevenue * (float) config('accounting.fallback_tax_rate_on_revenue', 0.005);
+        $taxAmount = $incomeStatement['tax'] ?? $fallbackTax;
+        $shuAmount = $incomeStatement['net_income'] ?? ($shuBeforeTax - $taxAmount);
+
+        // Pastikan SHU tidak negatif (jika negatif, berarti rugi)
+        if ($shuAmount < 0) {
+            Log::warning("ShuCalculationService: SHU negatif (rugi) untuk periode {$periodYear}: {$shuAmount}");
+            // Tetap simpan, tapi dengan catatan
+        }
+
+        return DB::transaction(function () use (
+            $cooperativeId,
+            $periodYear,
+            $startDate,
+            $endDate,
+            $totalRevenue,
+            $totalCOGS,
+            $totalExpenses,
+            $shuBeforeTax,
+            $taxAmount,
+            $shuAmount,
+            $allocationSetting,
+            $calculatedBy,
+            $notes
+        ) {
+            $periodAttributes = [
+                'cooperative_id' => $cooperativeId,
+                'period_year' => $periodYear,
+                'period_start_date' => $startDate,
+                'period_end_date' => $endDate,
+                'total_revenue' => $totalRevenue,
+                'total_cogs' => $totalCOGS,
+                'total_expense' => $totalExpenses,
+                'shu_before_tax' => $shuBeforeTax,
+                'tax_amount' => $taxAmount,
+                'shu_amount' => $shuAmount,
+                'status' => 'calculated',
+                'calculated_at' => now(),
+                'calculated_by' => $calculatedBy ?? Auth::id(),
+                'notes' => $notes,
+            ];
+
+            $trashedPeriod = ShuPeriod::onlyTrashed()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('period_year', $periodYear)
+                ->first();
+
+            if ($trashedPeriod) {
+                $trashedPeriod->restore();
+                $trashedPeriod->update($periodAttributes);
+                $period = $trashedPeriod->refresh();
+                $period->allocations()->delete();
+            } else {
+                $period = ShuPeriod::create($periodAttributes);
+            }
+
+            $this->syncPeriodAllocations($period, $allocationSetting);
+
+            Log::info("ShuCalculationService: SHU berhasil dihitung untuk periode {$periodYear}. SHU Sebelum Pajak: {$shuBeforeTax}, Pajak: {$taxAmount}, SHU Setelah Pajak: {$shuAmount}");
+
+            return $period;
+        });
     }
 
-    // Ambil data income statement dari FinancialReportService
-    $incomeStatement = $this->financialReportService->getIncomeStatement(
-      $cooperativeId,
-      $startDate,
-      $endDate
-    );
+    /**
+     * Recalculate SHU untuk periode yang sudah ada
+     *
+     * @throws \Exception
+     */
+    public function recalculateShu(ShuPeriod $period, ?int $calculatedBy = null): ShuPeriod
+    {
+        if (! $period->canBeCalculated() && $period->status !== 'calculated') {
+            throw new \Exception("Periode SHU tidak dapat dihitung ulang. Status: {$period->status}");
+        }
 
-    $allocationSetting = $this->getActiveAllocationSetting($cooperativeId);
+        // Ambil data income statement
+        $incomeStatement = $this->financialReportService->getIncomeStatement(
+            $period->cooperative_id,
+            $period->period_start_date,
+            $period->period_end_date
+        );
 
-    // Hitung SHU dari income statement
-    // SHU = Laba Bersih Setelah Pajak (net_income)
-    // Pajak = 0,5% dari total revenue (omset)
-    $totalRevenue = $incomeStatement['total_revenue'] ?? 0;
-    $totalCOGS = $incomeStatement['total_cogs'] ?? 0;
-    $totalExpenses = $incomeStatement['total_expenses'] ?? 0;
-    $shuBeforeTax = $incomeStatement['income_before_tax'] ?? ($totalRevenue - $totalCOGS - $totalExpenses);
-    $taxAmount = $incomeStatement['tax'] ?? ($totalRevenue * 0.005); // Pajak 0,5% dari omset
-    $shuAmount = $incomeStatement['net_income'] ?? ($shuBeforeTax - $taxAmount); // SHU setelah pajak
+        $totalRevenue = $incomeStatement['total_revenue'] ?? 0;
+        $totalCOGS = $incomeStatement['total_cogs'] ?? 0;
+        $totalExpenses = $incomeStatement['total_expenses'] ?? 0;
+        $shuBeforeTax = $incomeStatement['income_before_tax'] ?? ($totalRevenue - $totalCOGS - $totalExpenses);
+        $fallbackTax = $totalRevenue * (float) config('accounting.fallback_tax_rate_on_revenue', 0.005);
+        $taxAmount = $incomeStatement['tax'] ?? $fallbackTax;
+        $shuAmount = $incomeStatement['net_income'] ?? ($shuBeforeTax - $taxAmount);
 
-    // Pastikan SHU tidak negatif (jika negatif, berarti rugi)
-    if ($shuAmount < 0) {
-      Log::warning("ShuCalculationService: SHU negatif (rugi) untuk periode {$periodYear}: {$shuAmount}");
-      // Tetap simpan, tapi dengan catatan
+        $allocationSetting = $this->getActiveAllocationSetting($period->cooperative_id);
+
+        return DB::transaction(function () use (
+            $period,
+            $totalRevenue,
+            $totalCOGS,
+            $totalExpenses,
+            $shuBeforeTax,
+            $taxAmount,
+            $shuAmount,
+            $allocationSetting,
+            $calculatedBy
+        ) {
+            $period->update([
+                'total_revenue' => $totalRevenue,
+                'total_cogs' => $totalCOGS,
+                'total_expense' => $totalExpenses,
+                'shu_before_tax' => $shuBeforeTax,
+                'tax_amount' => $taxAmount,
+                'shu_amount' => $shuAmount,
+                'status' => 'calculated',
+                'calculated_at' => now(),
+                'calculated_by' => $calculatedBy ?? Auth::id(),
+            ]);
+
+            $this->syncPeriodAllocations($period, $allocationSetting);
+
+            Log::info("ShuCalculationService: SHU berhasil dihitung ulang untuk periode {$period->period_year}. SHU Sebelum Pajak: {$shuBeforeTax}, Pajak: {$taxAmount}, SHU Setelah Pajak: {$shuAmount}");
+
+            return $period->fresh();
+        });
     }
 
-    return DB::transaction(function () use (
-      $cooperativeId,
-      $periodYear,
-      $startDate,
-      $endDate,
-      $totalRevenue,
-      $totalCOGS,
-      $totalExpenses,
-      $shuBeforeTax,
-      $taxAmount,
-      $shuAmount,
-      $allocationSetting,
-      $calculatedBy,
-      $notes
-    ) {
-      // Buat atau update periode SHU
-      $period = ShuPeriod::create([
-        'cooperative_id' => $cooperativeId,
-        'period_year' => $periodYear,
-        'period_start_date' => $startDate,
-        'period_end_date' => $endDate,
-        'total_revenue' => $totalRevenue,
-        'total_cogs' => $totalCOGS,
-        'total_expense' => $totalExpenses,
-        'shu_before_tax' => $shuBeforeTax,
-        'tax_amount' => $taxAmount,
-        'shu_amount' => $shuAmount,
-        'status' => 'calculated',
-        'calculated_at' => now(),
-        'calculated_by' => $calculatedBy ?? Auth::id(),
-        'notes' => $notes,
-      ]);
-
-      $this->syncPeriodAllocations($period, $allocationSetting);
-
-      Log::info("ShuCalculationService: SHU berhasil dihitung untuk periode {$periodYear}. SHU Sebelum Pajak: {$shuBeforeTax}, Pajak: {$taxAmount}, SHU Setelah Pajak: {$shuAmount}");
-
-      return $period;
-    });
-  }
-
-  /**
-   * Recalculate SHU untuk periode yang sudah ada
-   *
-   * @param ShuPeriod $period
-   * @param int|null $calculatedBy
-   * @return ShuPeriod
-   * @throws \Exception
-   */
-  public function recalculateShu(ShuPeriod $period, ?int $calculatedBy = null): ShuPeriod
-  {
-    if (!$period->canBeCalculated() && $period->status !== 'calculated') {
-      throw new \Exception("Periode SHU tidak dapat dihitung ulang. Status: {$period->status}");
+    /**
+     * Get active allocation setting untuk koperasi
+     */
+    public function getActiveAllocationSetting(int $cooperativeId): ?ShuAllocationSetting
+    {
+        return ShuAllocationSetting::where('cooperative_id', $cooperativeId)
+            ->where('is_active', true)
+            ->first();
     }
 
-    // Ambil data income statement
-    $incomeStatement = $this->financialReportService->getIncomeStatement(
-      $period->cooperative_id,
-      $period->period_start_date,
-      $period->period_end_date
-    );
+    /**
+     * Simpan breakdown alokasi SHU ke tabel shu_period_allocations.
+     */
+    protected function syncPeriodAllocations(ShuPeriod $period, ?ShuAllocationSetting $allocationSetting = null): void
+    {
+        if (! $allocationSetting) {
+            Log::warning("ShuCalculationService: Tidak ada pengaturan alokasi aktif untuk koperasi {$period->cooperative_id}.");
+            $period->allocations()->delete();
 
-    $totalRevenue = $incomeStatement['total_revenue'] ?? 0;
-    $totalCOGS = $incomeStatement['total_cogs'] ?? 0;
-    $totalExpenses = $incomeStatement['total_expenses'] ?? 0;
-    $shuBeforeTax = $incomeStatement['income_before_tax'] ?? ($totalRevenue - $totalCOGS - $totalExpenses);
-    $taxAmount = $incomeStatement['tax'] ?? ($totalRevenue * 0.005); // Pajak 0,5% dari omset
-    $shuAmount = $incomeStatement['net_income'] ?? ($shuBeforeTax - $taxAmount); // SHU setelah pajak
+            return;
+        }
 
-    $allocationSetting = $this->getActiveAllocationSetting($period->cooperative_id);
+        $items = $allocationSetting->items()
+            ->where('is_active', true)
+            ->with('allocationType')
+            ->orderBy('order')
+            ->get();
 
-    return DB::transaction(function () use (
-      $period,
-      $totalRevenue,
-      $totalCOGS,
-      $totalExpenses,
-      $shuBeforeTax,
-      $taxAmount,
-      $shuAmount,
-      $allocationSetting,
-      $calculatedBy
-    ) {
-      $period->update([
-        'total_revenue' => $totalRevenue,
-        'total_cogs' => $totalCOGS,
-        'total_expense' => $totalExpenses,
-        'shu_before_tax' => $shuBeforeTax,
-        'tax_amount' => $taxAmount,
-        'shu_amount' => $shuAmount,
-        'status' => 'calculated',
-        'calculated_at' => now(),
-        'calculated_by' => $calculatedBy ?? Auth::id(),
-      ]);
+        if ($items->isEmpty()) {
+            Log::warning("ShuCalculationService: Pengaturan alokasi koperasi {$period->cooperative_id} belum memiliki item aktif.");
+            $period->allocations()->delete();
 
-      $this->syncPeriodAllocations($period, $allocationSetting);
+            return;
+        }
 
-      Log::info("ShuCalculationService: SHU berhasil dihitung ulang untuk periode {$period->period_year}. SHU Sebelum Pajak: {$shuBeforeTax}, Pajak: {$taxAmount}, SHU Setelah Pajak: {$shuAmount}");
+        $period->allocations()->delete();
 
-      return $period->fresh();
-    });
-  }
+        $candidateRows = [];
 
-  /**
-   * Get active allocation setting untuk koperasi
-   *
-   * @param int $cooperativeId
-   * @return ShuAllocationSetting|null
-   */
-  public function getActiveAllocationSetting(int $cooperativeId): ?ShuAllocationSetting
-  {
-    return ShuAllocationSetting::where('cooperative_id', $cooperativeId)
-      ->where('is_active', true)
-      ->first();
-  }
+        foreach ($items as $item) {
+            $allocationType = $item->allocationType;
 
-  /**
-   * Simpan breakdown alokasi SHU ke tabel shu_period_allocations.
-   */
-  protected function syncPeriodAllocations(ShuPeriod $period, ?ShuAllocationSetting $allocationSetting = null): void
-  {
-    if (!$allocationSetting) {
-      Log::warning("ShuCalculationService: Tidak ada pengaturan alokasi aktif untuk koperasi {$period->cooperative_id}.");
-      $period->allocations()->delete();
-      return;
+            if (! $allocationType) {
+                continue;
+            }
+
+            if (
+                $allocationType->chart_of_account_id
+                && ! ChartOfAccount::query()
+                    ->forCooperative($period->cooperative_id)
+                    ->whereKey($allocationType->chart_of_account_id)
+                    ->exists()
+            ) {
+                Log::warning("ShuCalculationService: Tipe alokasi '{$allocationType->code}' memakai COA ID {$allocationType->chart_of_account_id} yang tidak tersedia untuk koperasi {$period->cooperative_id}; baris dilewati.");
+
+                continue;
+            }
+
+            $candidateRows[] = [
+                'shu_allocation_type_id' => $allocationType->id,
+                'chart_of_account_id' => $allocationType->chart_of_account_id,
+                'allocation_name' => $allocationType->name,
+                'allocation_code' => $allocationType->code,
+                'allocation_type' => $allocationType->allocation_type ?? 'wajib',
+                'percentage' => (float) $item->percentage,
+                'is_active' => true,
+                'order' => $item->order ?? 0,
+            ];
+        }
+
+        $rows = ShuAllocationCalculator::allocateByPercentage((float) $period->shu_amount, $candidateRows);
+
+        if ($rows === []) {
+            return;
+        }
+
+        $period->allocations()->createMany($rows);
     }
-
-    $items = $allocationSetting->items()
-      ->where('is_active', true)
-      ->with('allocationType')
-      ->orderBy('order')
-      ->get();
-
-    if ($items->isEmpty()) {
-      Log::warning("ShuCalculationService: Pengaturan alokasi koperasi {$period->cooperative_id} belum memiliki item aktif.");
-      $period->allocations()->delete();
-      return;
-    }
-
-    $period->allocations()->delete();
-
-    $totalShu = $period->shu_amount;
-    $allocatedTotal = 0;
-    $rows = [];
-
-    foreach ($items as $item) {
-      $allocationType = $item->allocationType;
-
-      if (!$allocationType) {
-        continue;
-      }
-
-      if (
-        $allocationType->chart_of_account_id
-        && ! ChartOfAccount::query()
-          ->forCooperative($period->cooperative_id)
-          ->whereKey($allocationType->chart_of_account_id)
-          ->exists()
-      ) {
-        Log::warning("ShuCalculationService: Tipe alokasi '{$allocationType->code}' memakai COA ID {$allocationType->chart_of_account_id} yang tidak tersedia untuk koperasi {$period->cooperative_id}; baris dilewati.");
-
-        continue;
-      }
-
-      $percentage = (float) $item->percentage;
-      $amount = round($totalShu * ($percentage / 100), 2);
-      $allocatedTotal += $amount;
-
-      $rows[] = [
-        'shu_allocation_type_id' => $allocationType->id,
-        'chart_of_account_id' => $allocationType->chart_of_account_id,
-        'allocation_name' => $allocationType->name,
-        'allocation_code' => $allocationType->code,
-        'allocation_type' => $allocationType->allocation_type ?? 'wajib',
-        'percentage' => $percentage,
-        'amount' => $amount,
-        'is_active' => true,
-        'order' => $item->order ?? 0,
-      ];
-    }
-
-    if (empty($rows)) {
-      return;
-    }
-
-    $difference = round($totalShu - $allocatedTotal, 2);
-    if (abs($difference) > 0 && count($rows) > 0) {
-      $rows[count($rows) - 1]['amount'] += $difference;
-    }
-
-    $period->allocations()->createMany($rows);
-  }
 }

@@ -32,7 +32,12 @@ class UserResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Pengguna';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Manajemen Pengguna';
+    protected static string|UnitEnum|null $navigationGroup = 'Manajemen Pengguna';
+
+    public static function getModelLabel(): string
+    {
+        return 'Pengguna';
+    }
 
     public static function getNavigationBadge(): ?string
     {

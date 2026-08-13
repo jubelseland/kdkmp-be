@@ -1,0 +1,64 @@
+---
+description: Standar arsitektur dan kontrak response untuk seluruh API aplikasi
+alwaysApply: true
+---
+
+# Konvensi API
+
+Terapkan pola API yang seragam pada semua modul baru maupun saat merefaktor modul lama.
+
+## Struktur dan tanggung jawab
+
+- Controller harus tipis: menerima request, memanggil service/repository, memilih Resource, lalu mengembalikan response.
+- Gunakan Form Request untuk validasi; jangan menulis validasi inline di controller.
+- Gunakan API Resource untuk transformasi model. Jangan mengulang array response manual di beberapa endpoint.
+- Buat Resource per konteks (`List`, `Detail`, `Payment`, dan sejenisnya) bila kontraknya berbeda; hindari satu Resource dengan banyak percabangan.
+- Pindahkan logika bisnis dan operasi multi-langkah ke service; gunakan repository untuk query data yang reusable.
+- Pusatkan formatter, generator nomor, dan helper domain. Jangan menduplikasinya di controller.
+
+## Anti-N+1 (wajib)
+
+- Setiap list/detail yang menyentuh relasi wajib eager load eksplisit di query (`with()`, `loadMissing()`), idealnya di repository/service — bukan di Resource.
+- Resource hanya boleh mengakses relasi lewat `whenLoaded()` / `when()`; jangan akses `$this->relation` langsung.
+- Nilai `when()` / `whenLoaded()` yang menyentuh relasi **wajib** berupa Closure (`fn () => [...]`). Array literal dievaluasi sebelum kondisi dicek dan tetap memicu lazy load.
+- Eager load harus mencerminkan field yang benar-benar diekspos Resource; jangan over-fetch tanpa alasan.
+- `Model::preventLazyLoading()` aktif di environment `local` dan `testing`; jangan dimatikan untuk menyembunyikan N+1.
+- Untuk endpoint list penting, contract/feature test sebaiknya memastikan tidak ada lazy loading (exception atau assert query count).
+- Hindari query di dalam loop; prefer `whereIn` / eager load / aggregate query.
+
+## Kontrak response
+
+- Gunakan `ApiResponse` / `ApiResponder` sebagai satu-satunya envelope response.
+- Response sukses: `success`, `message`, dan `data` bila ada.
+- Response gagal: `success: false`, `message`, stable `code`, serta `errors` hanya untuk kegagalan validasi.
+- Pagination koleksi memakai `meta.pagination` dan `links` (`first`, `last`, `prev`, `next`) via `paginatedSuccessResponse()`.
+- Jangan menaruh `pagination` di root untuk endpoint/modul yang sudah dimigrasi.
+- Pertahankan nama field, tipe data, format tanggal, pesan, dan status HTTP yang sudah dipakai client kecuali perubahan breaking disetujui.
+- Tanggal tanpa waktu (`paid_off_date`, `transaction_date`, `request_date`, dll.) harus berformat `Y-m-d` (string), bukan ISO datetime.
+- Timestamp (`created_at`, `updated_at`) harus konsisten ISO UTC (`...Z`) sesuai kontrak endpoint.
+- Client harus memakai `code`, bukan teks `message`, sebagai discriminator error.
+
+## Versioning, rate limiting, dan idempotency
+
+- Breaking change pada kontrak response atau payload harus melalui versioning API atau masa kompatibilitas yang disetujui.
+- Endpoint autentikasi dan mutasi sensitif wajib memakai rate limiting.
+- Operasi tulis yang dapat diulang (deposit, pembayaran, penarikan) sebaiknya mendukung idempotency key atau guard setara untuk mencegah double-submit.
+
+## Konsistensi dan keamanan data
+
+- Bungkus operasi tulis multi-langkah dengan `DB::transaction()`.
+- Gunakan `lockForUpdate()` di dalam transaksi jika terdapat risiko double-submit atau race condition.
+- Validasi seluruh prasyarat sebelum membuat record pertama agar tidak menghasilkan data parsial.
+- Integrasi eksternal harus memiliki rollback atau kompensasi yang teruji jika proses gagal.
+
+## Pengujian
+
+- Setiap perubahan API wajib memiliki Pest feature/contract test.
+- Test harus memverifikasi envelope, struktur field, field yang tidak boleh muncul, tipe/format tanggal, status HTTP, `meta.pagination`, `links`, `code` pada error, serta rollback operasi gagal.
+- Jalankan test API terkait dan Pint sebelum menyelesaikan perubahan.
+
+## Urutan migrasi modul
+
+Kerjakan per modul (jangan big-bang). Checklist tiap modul: pagination baru → error `code` → Resource + eager load → Form Request → service untuk tulis → contract test.
+
+Prioritas: Savings (selesai, termasuk withdrawal) → Program Tabungan → Order/Cart → Loan → Member (alamat/bank/resign/SHU/notif) → Store/Product → Auth list paginated → Report → Courier → Article/publik.

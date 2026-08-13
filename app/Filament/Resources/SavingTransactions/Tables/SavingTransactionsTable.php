@@ -252,28 +252,25 @@ class SavingTransactionsTable
                         ->modalHeading('Tolak Transaksi')
                         ->modalIcon('heroicon-o-x-circle')
                         ->action(function ($record, array $data) {
-                            // Safety: hanya boleh menolak transaksi yang masih pending
-                            if ($record->confirmation_status !== 'pending') {
+                            try {
+                                app(SavingTransactionSettlementService::class)->rejectPending(
+                                    $record,
+                                    $data['rejection_reason'],
+                                    Auth::id(),
+                                );
+
+                                Notification::make()
+                                    ->title('Transaksi Ditolak')
+                                    ->body('Alasan: '.$data['rejection_reason'])
+                                    ->danger()
+                                    ->send();
+                            } catch (\Throwable $e) {
                                 Notification::make()
                                     ->title('Aksi tidak diizinkan')
-                                    ->body('Hanya transaksi dengan status Pending yang dapat ditolak.')
+                                    ->body($e->getMessage())
                                     ->warning()
                                     ->send();
-
-                                return;
                             }
-
-                            $record->update([
-                                'confirmation_status' => 'rejected',
-                                'processed_by' => Auth::id(),
-                                'rejection_reason' => $data['rejection_reason'],
-                            ]);
-
-                            Notification::make()
-                                ->title('Transaksi Ditolak')
-                                ->body('Alasan: '.$data['rejection_reason'])
-                                ->danger()
-                                ->send();
                         }),
 
                     Action::make('cancel')

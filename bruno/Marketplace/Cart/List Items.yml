@@ -1,0 +1,21 @@
+info:
+  name: List Items
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{base_url}}/cart"
+  params:
+    - name: type
+      value: ""
+      type: query
+      description: grocery | pharmacy | general
+      disabled: true
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -40,4 +40,17 @@ return [
         'api_token' => env('FONTTE_API_TOKEN'),
     ],
 
+    'btn' => [
+        'institution_code' => env('BTN_INSTITUTION_CODE', '6436'),
+        'api_key' => env('BTN_API_KEY'),
+        'api_secret' => env('BTN_API_SECRET'),
+        'oauth_id' => env('BTN_OAUTH_ID'),
+        'base_url' => env('BTN_BASE_URL', 'https://devapi.btn.co.id/snap/v1'),
+        'is_production' => env('BTN_IS_PRODUCTION', false),
+        'private_key_path' => base_path(env('BTN_PRIVATE_KEY_PATH', 'storage/keys/btn_private_key.pem')),
+        'public_key_path' => base_path(env('BTN_PUBLIC_KEY_PATH', 'storage/keys/btn_public_key.pem')),
+        'va_expiry_minutes' => (int) env('BTN_VA_EXPIRY_MINUTES', 30),
+        'channel_id' => env('BTN_CHANNEL_ID', '02030'),
+    ],
+
 ];

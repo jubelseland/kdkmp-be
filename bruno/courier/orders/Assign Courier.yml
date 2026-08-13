@@ -1,0 +1,27 @@
+info:
+  name: Assign Courier
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{base_url}}/courier/orders/{{order_id}}/assign-courier/{{courier_user_id}}"
+  auth: inherit
+
+runtime:
+  variables:
+    - name: order_id
+      value: "1"
+    - name: courier_user_id
+      value: "6"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  POST /api/v1/courier/orders/{orderId}/assign-courier/{courierUserId}
+
+  Endpoint admin/testing — assign kurir ke pesanan.

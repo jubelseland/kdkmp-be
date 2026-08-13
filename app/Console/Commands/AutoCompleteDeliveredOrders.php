@@ -4,9 +4,8 @@ namespace App\Console\Commands;
 
 use App\Models\DeliveryTracking;
 use App\Models\Order;
-use App\Repositories\OrderRepository;
+use App\Services\OrderLifecycleService;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class AutoCompleteDeliveredOrders extends Command
@@ -27,12 +26,12 @@ class AutoCompleteDeliveredOrders extends Command
      */
     protected $description = 'Auto-complete orders that have been in delivered status for X days (default: 1 day / 24 hours)';
 
-    protected OrderRepository $orderRepository;
+    protected OrderLifecycleService $lifecycleService;
 
-    public function __construct(OrderRepository $orderRepository)
+    public function __construct(OrderLifecycleService $lifecycleService)
     {
         parent::__construct();
-        $this->orderRepository = $orderRepository;
+        $this->lifecycleService = $lifecycleService;
     }
 
     /**
@@ -67,7 +66,7 @@ class AutoCompleteDeliveredOrders extends Command
                 ->orderBy('created_at', 'desc')
                 ->first();
 
-            if (!$latestDeliveredTracking) {
+            if (! $latestDeliveredTracking) {
                 return false;
             }
 
@@ -80,6 +79,7 @@ class AutoCompleteDeliveredOrders extends Command
 
         if ($ordersToComplete->isEmpty()) {
             $this->info('Tidak ada order yang perlu di-auto-complete.');
+
             return Command::SUCCESS;
         }
 
@@ -96,8 +96,9 @@ class AutoCompleteDeliveredOrders extends Command
                     ->orderBy('created_at', 'desc')
                     ->first();
 
-                if (!$deliveredTracking) {
+                if (! $deliveredTracking) {
                     $this->warn("Order #{$order->id} ({$order->order_number}) tidak memiliki tracking delivered. Skip.");
+
                     continue;
                 }
 
@@ -110,43 +111,35 @@ class AutoCompleteDeliveredOrders extends Command
 
                 if ($dryRun) {
                     $this->line(
-                        "[DRY RUN] Order #{$order->id} ({$order->order_number}) akan di-complete. " .
+                        "[DRY RUN] Order #{$order->id} ({$order->order_number}) akan di-complete. ".
                             "Delivered: {$deliveredDate->format('Y-m-d')} ({$daysSinceDelivered} hari lalu)"
                     );
                     $count++;
+
                     continue;
                 }
 
-                DB::beginTransaction();
+                // Lifecycle service locks the order, validates status, and wraps the
+                // update in a transaction. OrderObserver still handles delivery fee transfer.
+                $this->lifecycleService->confirmDelivery($order);
 
-                try {
-                    // Use OrderRepository method to ensure proper flow
-                    // This will trigger OrderObserver which handles delivery fee transfer
-                    $this->orderRepository->confirmDelivery($order);
+                $count++;
+                $this->line(
+                    "✓ Order #{$order->id} ({$order->order_number}) telah di-auto-complete. ".
+                        "Delivered: {$deliveredDate->format('Y-m-d')} ({$daysSinceDelivered} hari lalu)"
+                );
 
-                    $count++;
-                    $this->line(
-                        "✓ Order #{$order->id} ({$order->order_number}) telah di-auto-complete. " .
-                            "Delivered: {$deliveredDate->format('Y-m-d')} ({$daysSinceDelivered} hari lalu)"
-                    );
-
-                    Log::info(
-                        "AutoCompleteDeliveredOrders: Order #{$order->id} ({$order->order_number}) " .
-                            "auto-completed after {$daysSinceDelivered} days in delivered status"
-                    );
-
-                    DB::commit();
-                } catch (\Exception $e) {
-                    DB::rollBack();
-                    throw $e;
-                }
+                Log::info(
+                    "AutoCompleteDeliveredOrders: Order #{$order->id} ({$order->order_number}) ".
+                        "auto-completed after {$daysSinceDelivered} days in delivered status"
+                );
             } catch (\Exception $e) {
                 $errors++;
                 $this->error(
-                    "✗ Gagal auto-complete Order #{$order->id} ({$order->order_number}): " . $e->getMessage()
+                    "✗ Gagal auto-complete Order #{$order->id} ({$order->order_number}): ".$e->getMessage()
                 );
                 Log::error(
-                    "AutoCompleteDeliveredOrders: Failed to auto-complete order #{$order->id}: " . $e->getMessage()
+                    "AutoCompleteDeliveredOrders: Failed to auto-complete order #{$order->id}: ".$e->getMessage()
                 );
             }
         }

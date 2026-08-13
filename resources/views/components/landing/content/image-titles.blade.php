@@ -3,7 +3,7 @@
     <div class="max-w-4xl">
       <p class="text-base font-semibold leading-7 text-[#A72283] dark:text-purple-300">Tentang Platform</p>
       <h2 class="mt-2 text-pretty text-4xl font-semibold tracking-tight text-gray-900 dark:text-white sm:text-5xl">
-        Misi Kami Mendorong Koperasi Umum yang Modern dan Inklusif
+        Misi Kami Mendorong Koperasi yang Modern dan Inklusif
       </h2>
       <p class="mt-6 text-balance text-xl leading-8 text-gray-700 dark:text-gray-300">
         Platform ini dirancang untuk membantu pengurus, pengawas, dan anggota menjalankan aktivitas koperasi dengan lebih cepat, transparan, serta terintegrasi.
@@ -14,7 +14,7 @@
       <div class="lg:pr-8">
         <h3 class="text-pretty text-2xl font-semibold tracking-tight text-gray-900 dark:text-white">Misi Platform</h3>
         <p class="mt-6 text-base/7 text-gray-600 dark:text-gray-300">
-          Kami percaya koperasi umum dapat menjadi pusat pertumbuhan ekonomi lokal jika didukung sistem digital yang tepat. Karena itu, platform ini menghadirkan pengelolaan simpan pinjam, transaksi marketplace, logistik, hingga pemantauan performa dalam satu sistem.
+          Kami percaya koperasi dapat menjadi pusat pertumbuhan ekonomi lokal jika didukung sistem digital yang tepat. Karena itu, platform ini menghadirkan pengelolaan simpan pinjam, transaksi marketplace, logistik, hingga pemantauan performa dalam satu sistem.
         </p>
         <p class="mt-8 text-base/7 text-gray-600 dark:text-gray-300">
           Dengan alur kerja yang terstruktur dan data yang mudah dipantau, pengurus dapat mengambil keputusan lebih cepat, sementara anggota merasakan layanan yang lebih responsif dan aman setiap hari.

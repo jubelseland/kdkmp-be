@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Products\Pages;
 
 use App\Filament\Resources\Products\ProductResource;
+use App\Models\Product;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
@@ -31,5 +32,28 @@ class EditProduct extends EditRecord
     protected function getSavedNotificationTitle(): ?string
     {
         return 'Produk berhasil diperbarui';
+    }
+
+    protected function afterSave(): void
+    {
+        if ($this->shouldUseMultiUnits()) {
+            return;
+        }
+
+        $this->syncSingleDefaultUnit($this->record);
+    }
+
+    protected function shouldUseMultiUnits(): bool
+    {
+        $raw = $this->form->getRawState();
+
+        return (bool) ($raw['use_multi_units'] ?? false);
+    }
+
+    protected function syncSingleDefaultUnit(Product $product): void
+    {
+        $product->units()->delete();
+        $product->unsetRelation('units');
+        $product->ensureDefaultUnit();
     }
 }

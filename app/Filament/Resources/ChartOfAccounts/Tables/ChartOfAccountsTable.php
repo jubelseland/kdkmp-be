@@ -2,21 +2,19 @@
 
 namespace App\Filament\Resources\ChartOfAccounts\Tables;
 
+use App\Models\ChartOfAccount;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
+use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
-use App\Models\ChartOfAccount;
-use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\Builder;
 
 class ChartOfAccountsTable
@@ -41,7 +39,8 @@ class ChartOfAccountsTable
                     ->formatStateUsing(function ($state, $record) {
                         // Indent berdasarkan level untuk hierarki visual
                         $indent = str_repeat('  ', ($record->level - 1));
-                        return $indent . $state;
+
+                        return $indent.$state;
                     }),
 
                 TextColumn::make('cooperative.name')
@@ -55,7 +54,7 @@ class ChartOfAccountsTable
                     ->label('Tipe')
                     ->sortable()
                     ->badge()
-                    ->formatStateUsing(fn($state) => match ($state) {
+                    ->formatStateUsing(fn ($state) => match ($state) {
                         'asset' => 'Aset',
                         'liability' => 'Liabilitas',
                         'equity' => 'Ekuitas',
@@ -63,7 +62,7 @@ class ChartOfAccountsTable
                         'expense' => 'Beban',
                         default => $state,
                     })
-                    ->color(fn($state) => match ($state) {
+                    ->color(fn ($state) => match ($state) {
                         'asset' => 'success',
                         'liability' => 'warning',
                         'equity' => 'info',
@@ -86,12 +85,12 @@ class ChartOfAccountsTable
                     ->label('Saldo Normal')
                     ->sortable()
                     ->badge()
-                    ->formatStateUsing(fn($state) => match ($state) {
+                    ->formatStateUsing(fn ($state) => match ($state) {
                         'debit' => 'Debit',
                         'credit' => 'Kredit',
                         default => $state,
                     })
-                    ->color(fn($state) => match ($state) {
+                    ->color(fn ($state) => match ($state) {
                         'debit' => 'success',
                         'credit' => 'warning',
                         default => 'gray',
@@ -101,14 +100,14 @@ class ChartOfAccountsTable
                     ->label('Arus Kas')
                     ->sortable()
                     ->badge()
-                    ->formatStateUsing(fn($state) => match ($state) {
+                    ->formatStateUsing(fn ($state) => match ($state) {
                         'cash_equivalent' => 'Kas / Setara Kas',
                         'operating' => 'Operasi',
                         'investing' => 'Investasi',
                         'financing' => 'Pendanaan',
                         default => $state,
                     })
-                    ->color(fn($state) => match ($state) {
+                    ->color(fn ($state) => match ($state) {
                         'cash_equivalent' => 'primary',
                         'operating' => 'success',
                         'investing' => 'warning',
@@ -116,7 +115,7 @@ class ChartOfAccountsTable
                         default => 'gray',
                     })
                     ->placeholder('-')
-                    ->tooltip(fn($state) => match ($state) {
+                    ->tooltip(fn ($state) => match ($state) {
                         'cash_equivalent' => 'Akun Kas/Bank itu sendiri (untuk validasi saldo akhir)',
                         'operating' => 'Transaksi operasional yang berpasangan dengan Kas/Bank',
                         'investing' => 'Transaksi investasi yang berpasangan dengan Kas/Bank',
@@ -132,6 +131,7 @@ class ChartOfAccountsTable
                         if ($state) {
                             return "{$record->parent->code} - {$state}";
                         }
+
                         return '-';
                     })
                     ->placeholder('-')
@@ -153,8 +153,9 @@ class ChartOfAccountsTable
                     ->tooltip('Akun terkunci jika sudah ada transaksi')
                     ->toggleable(isToggledHiddenByDefault: true),
 
-                ToggleColumn::make('is_active')
-                    ->label('Status'),
+                IconColumn::make('is_active')
+                    ->label('Status')
+                    ->boolean(),
             ])
             ->defaultSort(function (Builder $query): Builder {
                 return $query->orderBy('account_type')
@@ -185,8 +186,14 @@ class ChartOfAccountsTable
                     ->relationship(
                         'parent',
                         'name',
-                        modifyQueryUsing: fn($query) =>
-                        $query->whereNull('parent_id')->orderBy('code')
+                        modifyQueryUsing: function ($query) {
+                            $cooperativeId = Filament::getTenant()?->id;
+
+                            return $query
+                                ->when($cooperativeId, fn ($q) => $q->forCooperative($cooperativeId))
+                                ->whereNull('parent_id')
+                                ->orderBy('code');
+                        }
                     )
                     ->searchable()
                     ->preload(),
@@ -249,7 +256,7 @@ class ChartOfAccountsTable
                                     continue;
                                 }
 
-                                if (!$record->canBeDeleted()) {
+                                if (! $record->canBeDeleted()) {
                                     $reason = $record->is_locked
                                         ? 'sudah terkunci (memiliki transaksi)'
                                         : 'memiliki sub-akun';
@@ -264,7 +271,7 @@ class ChartOfAccountsTable
                             }
 
                             // Tampilkan notifikasi jika ada yang tidak bisa dihapus
-                            if (!empty($cannotDelete)) {
+                            if (! empty($cannotDelete)) {
                                 $details = collect($cannotDelete)->map(function ($item) {
                                     return "• {$item['name']} ({$item['code']}) - {$item['reason']}";
                                 })->implode("\n");
@@ -281,14 +288,14 @@ class ChartOfAccountsTable
                             }
 
                             // Hapus hanya records yang bisa dihapus
-                            if (!empty($canDelete)) {
+                            if (! empty($canDelete)) {
                                 foreach ($canDelete as $record) {
                                     $record->delete();
                                 }
 
                                 $successMessage = count($canDelete) === 1
                                     ? '1 akun berhasil dihapus'
-                                    : count($canDelete) . ' akun berhasil dihapus';
+                                    : count($canDelete).' akun berhasil dihapus';
 
                                 Notification::make()
                                     ->title('Berhasil')

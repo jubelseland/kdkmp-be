@@ -56,9 +56,6 @@ class ProductObserver
 
     /**
      * Get cooperative_id from product or its store.
-     *
-     * @param Product $product
-     * @return int|null
      */
     protected function getCooperativeId(Product $product): ?int
     {
@@ -70,6 +67,7 @@ class ProductObserver
         // If store_id exists, get cooperative_id from store
         if ($product->store_id) {
             $store = Store::find($product->store_id);
+
             return $store?->cooperative_id;
         }
 
@@ -80,10 +78,6 @@ class ProductObserver
      * Generate unique SKU untuk product.
      * Format: {TYPE}-{YYYYMMDD}-{SEQUENCE}
      * Example: GRO-20241110-0001, PHR-20241110-0002
-     *
-     * @param string $type
-     * @param int $cooperativeId
-     * @return string
      */
     protected function generateSKU(string $type, int $cooperativeId): string
     {
@@ -102,8 +96,9 @@ class ProductObserver
         $prefix = "{$typeCode}-{$date}-";
 
         // Cari SKU terakhir dengan prefix yang sama di cooperative yang sama
-        $lastProduct = Product::where('cooperative_id', $cooperativeId)
-            ->where('sku', 'LIKE', $prefix . '%')
+        $lastProduct = Product::withTrashed()
+            ->where('cooperative_id', $cooperativeId)
+            ->where('sku', 'LIKE', $prefix.'%')
             ->orderBy('sku', 'desc')
             ->first();
 
@@ -114,15 +109,12 @@ class ProductObserver
         }
 
         // Format: GRO-20241110-0001
-        return $prefix . str_pad((string)$sequence, 4, '0', STR_PAD_LEFT);
+        return $prefix.str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
     }
 
     /**
      * Generate unique barcode untuk product.
      * Format: 13 digit numeric (EAN-13 compatible)
-     *
-     * @param int $cooperativeId
-     * @return string
      */
     protected function generateBarcode(int $cooperativeId): string
     {
@@ -132,18 +124,19 @@ class ProductObserver
         do {
             // Generate 13 digit barcode
             // Format: 2{cooperative_id(2digit)}{timestamp(8digit)}{random(2digit)}
-            $cooperativePart = str_pad(substr((string)$cooperativeId, -2), 2, '0', STR_PAD_LEFT);
-            $timestampPart = substr((string)time(), -8); // Last 8 digits of timestamp
-            $randomPart = str_pad((string)mt_rand(0, 99), 2, '0', STR_PAD_LEFT);
+            $cooperativePart = str_pad(substr((string) $cooperativeId, -2), 2, '0', STR_PAD_LEFT);
+            $timestampPart = substr((string) time(), -8); // Last 8 digits of timestamp
+            $randomPart = str_pad((string) mt_rand(0, 99), 2, '0', STR_PAD_LEFT);
 
-            $barcode = '2' . $cooperativePart . $timestampPart . $randomPart;
+            $barcode = '2'.$cooperativePart.$timestampPart.$randomPart;
 
             // Check uniqueness dalam cooperative yang sama
-            $exists = Product::where('cooperative_id', $cooperativeId)
+            $exists = Product::withTrashed()
+                ->where('cooperative_id', $cooperativeId)
                 ->where('barcode', $barcode)
                 ->exists();
 
-            if (!$exists) {
+            if (! $exists) {
                 return $barcode;
             }
 
@@ -153,18 +146,16 @@ class ProductObserver
         } while ($attempt < $maxAttempts);
 
         // Fallback: jika masih duplikat setelah 10 attempts, gunakan microtime
-        $microPart = str_pad((string)mt_rand(0, 999), 3, '0', STR_PAD_LEFT);
-        return '2' . $cooperativePart . substr((string)time(), -7) . $microPart;
+        $microPart = str_pad((string) mt_rand(0, 999), 3, '0', STR_PAD_LEFT);
+
+        return '2'.$cooperativePart.substr((string) time(), -7).$microPart;
     }
 
     /**
      * Generate unique slug untuk product.
      * Jika slug sudah ada, tambahkan suffix -2, -3, dst.
      *
-     * @param string $name
-     * @param int $cooperativeId
-     * @param int|null $excludeId ID produk yang di-exclude (untuk update)
-     * @return string
+     * @param  int|null  $excludeId  ID produk yang di-exclude (untuk update)
      */
     protected function generateUniqueSlug(string $name, int $cooperativeId, ?int $excludeId = null): string
     {
@@ -174,7 +165,7 @@ class ProductObserver
 
         // Loop sampai menemukan slug yang unik
         while ($this->slugExists($slug, $cooperativeId, $excludeId)) {
-            $slug = $baseSlug . '-' . $counter;
+            $slug = $baseSlug.'-'.$counter;
             $counter++;
         }
 
@@ -184,14 +175,12 @@ class ProductObserver
     /**
      * Check apakah slug sudah ada di cooperative yang sama.
      *
-     * @param string $slug
-     * @param int $cooperativeId
-     * @param int|null $excludeId ID produk yang di-exclude (untuk update)
-     * @return bool
+     * @param  int|null  $excludeId  ID produk yang di-exclude (untuk update)
      */
     protected function slugExists(string $slug, int $cooperativeId, ?int $excludeId = null): bool
     {
-        $query = Product::where('cooperative_id', $cooperativeId)
+        $query = Product::withTrashed()
+            ->where('cooperative_id', $cooperativeId)
             ->where('slug', $slug);
 
         if ($excludeId) {

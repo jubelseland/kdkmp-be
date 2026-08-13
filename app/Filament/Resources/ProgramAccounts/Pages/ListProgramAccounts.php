@@ -8,6 +8,7 @@ use App\Filament\Resources\ProgramAccounts\Widgets\ProgramAccountStats;
 use App\Models\ProgramPackage;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Section;
@@ -23,7 +24,7 @@ class ListProgramAccounts extends ListRecords
             Action::make('export')
                 ->label('Export Excel')
                 ->icon('heroicon-o-document-arrow-up')
-                ->color('primary')
+                ->color('success')
                 ->form([
                     Section::make('Filter Export')
                         ->description('Pilih filter untuk export rekening tabungan')
@@ -56,9 +57,9 @@ class ListProgramAccounts extends ListRecords
                 ->modalHeading('Export Rekening Tabungan')
                 ->modalDescription('Pilih status dan paket untuk export data')
                 ->action(function (array $data) {
-                    $cooperativeId = \Filament\Facades\Filament::getTenant()?->id;
+                    $cooperativeId = Filament::getTenant()?->id;
 
-                    $filename = 'rekening-tabungan-' . now()->format('Y-m-d-His') . '.xlsx';
+                    $filename = 'rekening-tabungan-'.now()->format('Y-m-d-His').'.xlsx';
 
                     return Excel::download(
                         new ProgramAccountExport(

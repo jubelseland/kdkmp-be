@@ -1,0 +1,22 @@
+info:
+  name: Show Transaction
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{base_url}}/program-accounts/{{account_id}}/transactions/{{transaction_id}}"
+  auth: inherit
+
+runtime:
+  variables:
+    - name: account_id
+      value: "1"
+    - name: transaction_id
+      value: "1"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

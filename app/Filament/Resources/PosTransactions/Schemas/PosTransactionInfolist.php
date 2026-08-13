@@ -30,21 +30,21 @@ class PosTransactionInfolist
                     ->badge(),
                 TextEntry::make('subtotal')
                     ->label('Subtotal')
-                    ->money('IDR')
+                    ->money('IDR', decimalPlaces: 0)
                     ->placeholder('-'),
                 TextEntry::make('discount_amount')
                     ->label('Diskon')
-                    ->money('IDR')
+                    ->money('IDR', decimalPlaces: 0)
                     ->placeholder('-')
-                    ->visible(fn ($record) => (float) ($record->discount_amount ?? 0) > 0),
+                    ->visible(fn($record) => (float) ($record->discount_amount ?? 0) > 0),
                 TextEntry::make('discount_percentage')
                     ->label('Diskon %')
                     ->suffix('%')
                     ->placeholder('-')
-                    ->visible(fn ($record) => (float) ($record->discount_amount ?? 0) > 0),
+                    ->visible(fn($record) => (float) ($record->discount_amount ?? 0) > 0),
                 TextEntry::make('total_amount')
                     ->label('Total bayar')
-                    ->money('IDR')
+                    ->money('IDR', decimalPlaces: 0)
                     ->weight(FontWeight::Bold),
                 TextEntry::make('cashier.name')
                     ->label('Nama Kasir')

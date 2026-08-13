@@ -1,0 +1,26 @@
+info:
+  name: Sync Member
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{base_url_inbound}}/technology-provider-member/sync-cooperative-member"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "data": "p4i9Dw135upYQ4QRIqMLJpSNEbIhe9d5Hd8NpKM1iGxduXTfnypGVqAbBOzhlKuJ90drtoX9bD7vABK9F3+TZSiGBzIvi/R18I+3gdC0jXa2SfrCJNfGLbBaiIe5pUW/z/aXxxcw/r778npZk0DdT7znVeJJLJfATCBCSA3ymeEGZ7YXl1TonH002dC2VkPGcRBDrK6S5fCab0MB8L2AMDcz7usJ2eZx6ORWfkr+F7RWc8TPUaDA963CC6m8UH8Nl5mztLxPmP2TipgnanirlA=="
+      }
+  auth:
+    type: bearer
+    token: GKnTUA05x6WU1uOPWuUleuhIyUDvQdPCt1i1lkb9boI4H8Xyq58AZ8SphXEYAwXS
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -52,7 +52,7 @@ class ListJournalEntries extends ListRecords
                     ->label('Tahun')
                     ->options(
                         collect(range(now()->year - 5, now()->year + 1))
-                            ->mapWithKeys(fn(int $year): array => [$year => (string) $year])
+                            ->mapWithKeys(fn (int $year): array => [$year => (string) $year])
                             ->all()
                     )
                     ->default((int) now()->year)
@@ -62,7 +62,7 @@ class ListJournalEntries extends ListRecords
                     ->rows(2)
                     ->maxLength(500)
                     ->placeholder('Opsional')
-                    ->helperText(fn(): string => $this->getLockedPeriodsHelperText()),
+                    ->helperText(fn (): string => $this->getLockedPeriodsHelperText()),
             ])
             ->action(function (array $data): void {
                 $cooperativeId = filament()->getTenant()?->getKey();
@@ -123,12 +123,12 @@ class ListJournalEntries extends ListRecords
                     ->label('Tahun')
                     ->options(
                         collect(range(now()->year - 5, now()->year + 1))
-                            ->mapWithKeys(fn(int $year): array => [$year => (string) $year])
+                            ->mapWithKeys(fn (int $year): array => [$year => (string) $year])
                             ->all()
                     )
                     ->default((int) now()->year)
                     ->required()
-                    ->helperText(fn(): string => $this->getLockedPeriodsHelperText()),
+                    ->helperText(fn (): string => $this->getLockedPeriodsHelperText()),
             ])
             ->action(function (array $data): void {
                 $cooperativeId = filament()->getTenant()?->getKey();
@@ -171,7 +171,7 @@ class ListJournalEntries extends ListRecords
             CreateAction::make()
                 ->label('Tambah Jurnal')
                 ->icon('heroicon-o-plus-circle')
-                ->modalHeading('Tambah Jurnal'),
+                ->url(fn (): string => JournalEntryResource::getUrl('create')),
             ActionGroup::make([
                 GenerateClosingEntriesAction::make(),
                 CreateOpeningBalanceAction::make(),
@@ -212,22 +212,18 @@ class ListJournalEntries extends ListRecords
 
                     DatePicker::make('start_date')
                         ->label('Tanggal Mulai')
-                        ->displayFormat('d/m/Y')
-                        ->native(false)
-                        ->maxDate(fn(Get $get) => $get('end_date') ?: now())
-                        ->visible(fn(Get $get) => $get('period') === 'custom')
+                        ->maxDate(fn (Get $get) => $get('end_date') ?: now())
+                        ->visible(fn (Get $get) => $get('period') === 'custom')
                         ->reactive()
-                        ->required(fn(Get $get) => $get('period') === 'custom'),
+                        ->required(fn (Get $get) => $get('period') === 'custom'),
 
                     DatePicker::make('end_date')
                         ->label('Tanggal Akhir')
-                        ->displayFormat('d/m/Y')
-                        ->native(false)
-                        ->minDate(fn(Get $get) => $get('start_date'))
+                        ->minDate(fn (Get $get) => $get('start_date'))
                         ->maxDate(now())
-                        ->visible(fn(Get $get) => $get('period') === 'custom')
+                        ->visible(fn (Get $get) => $get('period') === 'custom')
                         ->reactive()
-                        ->required(fn(Get $get) => $get('period') === 'custom'),
+                        ->required(fn (Get $get) => $get('period') === 'custom'),
 
                     Select::make('journal_type')
                         ->label('Tipe Jurnal')
@@ -273,7 +269,7 @@ class ListJournalEntries extends ListRecords
                         throw new \Exception('Tanggal mulai dan tanggal akhir harus diisi.');
                     }
 
-                    $fileName = 'Jurnal_Umum_' . Carbon::parse($startDate)->format('Y-m-d') . '_to_' . Carbon::parse($endDate)->format('Y-m-d') . '.xlsx';
+                    $fileName = 'Jurnal_Umum_'.Carbon::parse($startDate)->format('Y-m-d').'_to_'.Carbon::parse($endDate)->format('Y-m-d').'.xlsx';
 
                     return Excel::download(
                         new JournalEntryExport(
@@ -336,7 +332,7 @@ class ListJournalEntries extends ListRecords
         }
 
         $periods = $locks
-            ->map(fn($lock): string => Carbon::create((int) $lock->period_year, (int) $lock->period_month, 1)->translatedFormat('F Y'))
+            ->map(fn ($lock): string => Carbon::create((int) $lock->period_year, (int) $lock->period_month, 1)->translatedFormat('F Y'))
             ->implode(', ');
 
         return "Periode terkunci aktif: {$periods}.";

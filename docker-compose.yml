@@ -10,9 +10,10 @@ services:
         mode: ingress
     stop_grace_period: 20s
     deploy:
-      # Keep at least two tasks so one can serve while the other updates.
-      # Jika tidak pakai sticky Traefik + volume bersama untuk livewire-tmp, set APP_REPLICAS=1
-      # untuk menghindari error file temp Livewire hilang antar-replica.
+      # When LIVEWIRE_TEMPORARY_FILE_UPLOAD_DISK=s3-livewire, temp files are
+      # stored in shared MinIO so multiple replicas work safely.
+      # Sticky sessions (Traefik cookie below) are still recommended for
+      # performance but are no longer a hard requirement.
       replicas: ${APP_REPLICAS:-2}
       endpoint_mode: vip
       restart_policy:
@@ -34,8 +35,8 @@ services:
         - "traefik.enable=true"
         # Define the service and port
         - "traefik.http.services.kdkmp-cms.loadbalancer.server.port=80"
-        # Affinity: unggahan sementara Livewire ada di disk lokal per task; tanpa ini
-        # load balancer bisa mengarahkan request berikutnya ke task lain → file hilang.
+        # Affinity: improves performance by routing subsequent requests to the
+        # same task. With s3-livewire disk, this is optional but recommended.
         - "traefik.http.services.kdkmp-cms.loadbalancer.sticky.cookie=true"
         - "traefik.http.services.kdkmp-cms.loadbalancer.sticky.cookie.name=kdkmp_cms_affinity"
         - "traefik.http.services.kdkmp-cms.loadbalancer.sticky.cookie.secure=true"
@@ -47,6 +48,7 @@ services:
         # Expose kdkmp on the HTTPS entrypoint
         - "traefik.http.routers.kdkmp-cms.entrypoints=websecure"
         # Note: No path manipulation middleware - Next.js handles the basePath internally
+        - io.portainer.accesscontrol.users=kdkmp
     networks:
       - traefik_proxy_network
 

@@ -1,6 +1,9 @@
 <?php
 
+use App\Http\Middleware\AuthenticateSimkopdesInbound;
 use App\Http\Middleware\EnsureMemberExists;
+use App\Http\Middleware\LegacyApiDeprecationHeaders;
+use App\Http\Middleware\ProcessIdempotencyKey;
 use App\Http\Middleware\SecurityHeaders;
 use App\Support\ApiResponder;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -9,6 +12,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
@@ -21,6 +25,15 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        then: function (): void {
+            Route::middleware('api')
+                ->prefix('api/v1')
+                ->as('api.v1.')
+                ->group(function (): void {
+                    require_once base_path('routes/api_v1.php');
+                    registerApplicationApiRoutes('required');
+                });
+        },
     )
     ->withMiddleware(function (Middleware $middleware) {
         // Add security headers to all responses
@@ -28,6 +41,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'member.exists' => EnsureMemberExists::class,
+            'simkopdes.inbound' => AuthenticateSimkopdesInbound::class,
+            'idempotency' => ProcessIdempotencyKey::class,
+            'legacy.api' => LegacyApiDeprecationHeaders::class,
         ]);
 
         // Trust all private-network and loopback addresses so that reverse-proxy
@@ -46,7 +62,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Handle API exceptions
         $exceptions->render(function (ModelNotFoundException $e, $request) {
             if ($request->is('api/*')) {
-                return ApiResponder::failure('Resource not found', 404);
+                return ApiResponder::failure('Resource not found', 404, null, 'not_found');
             }
         });
 
@@ -58,7 +74,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->render(function (AuthenticationException $e, $request) {
             if ($request->is('api/*')) {
-                return ApiResponder::failure('Unauthenticated', 401);
+                return ApiResponder::failure('Unauthenticated', 401, null, 'unauthenticated');
             }
         });
 
@@ -66,31 +82,31 @@ return Application::configure(basePath: dirname(__DIR__))
             if ($request->is('api/*')) {
                 $message = $e->getMessage();
 
-                return ApiResponder::failure($message !== '' ? $message : 'Forbidden', 403);
+                return ApiResponder::failure($message !== '' ? $message : 'Forbidden', 403, null, 'forbidden');
             }
         });
 
         $exceptions->render(function (NotFoundHttpException $e, $request) {
             if ($request->is('api/*')) {
-                return ApiResponder::failure('Endpoint not found', 404);
+                return ApiResponder::failure('Endpoint not found', 404, null, 'endpoint_not_found');
             }
         });
 
         $exceptions->render(function (MethodNotAllowedHttpException $e, $request) {
             if ($request->is('api/*')) {
-                return ApiResponder::failure('Method not allowed', 405);
+                return ApiResponder::failure('Method not allowed', 405, null, 'method_not_allowed');
             }
         });
 
         $exceptions->render(function (TooManyRequestsHttpException $e, $request) {
             if ($request->is('api/*')) {
-                return ApiResponder::failure('Too many requests. Please try again later.', 429);
+                return ApiResponder::failure('Too many requests. Please try again later.', 429, null, 'too_many_requests');
             }
         });
 
         $exceptions->render(function (Throwable $e, $request) {
             if ($request->is('api/*') && config('app.debug') === false) {
-                return ApiResponder::failure('Internal server error', 500);
+                return ApiResponder::failure('Internal server error', 500, null, 'server_error');
             }
         });
     })->create();

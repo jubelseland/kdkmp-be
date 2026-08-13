@@ -1,9 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api\Member;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Member\IndexNotificationRequest;
 use App\Http\Resources\Member\NotificationResource;
+use App\Repositories\Contracts\NotificationRepositoryInterface;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -12,59 +16,45 @@ class NotificationController extends Controller
 {
     use ApiResponse;
 
-    /**
-     * Get notifications for authenticated member (using Resource)
-     * GET /api/notifications
-     */
-    public function index(Request $request): JsonResponse
+    public function __construct(
+        private readonly NotificationRepositoryInterface $notificationRepository,
+    ) {}
+
+    public function index(IndexNotificationRequest $request): JsonResponse
     {
         try {
             $user = $request->user();
+            $filters = $request->filters();
+            $notifications = $this->notificationRepository->paginateForUser(
+                $user,
+                $filters,
+                $filters['per_page'],
+            );
 
-            $perPage = $request->get('per_page', 15);
-            $unreadOnly = $request->get('unread_only', false);
-
-            $query = $user->notifications();
-
-            if ($unreadOnly) {
-                $query->whereNull('read_at');
-            }
-
-            $notifications = $query->orderBy('created_at', 'desc')
-                ->paginate($perPage);
-
-            return $this->successResponse(
+            return $this->paginatedSuccessResponse(
                 [
                     'notifications' => NotificationResource::collection($notifications),
-                    'unread_count' => $user->unreadNotifications()->count(),
+                    'unread_count' => $this->notificationRepository->unreadCount($user),
                 ],
+                $notifications,
                 'Daftar notifikasi anggota berhasil diambil',
-                200,
-                [
-                    'pagination' => $this->paginationFrom($notifications),
-                ]
             );
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal mengambil daftar notifikasi', $e);
         }
     }
 
-    /**
-     * Mark notification as read
-     * PUT /api/notifications/{id}/read
-     */
     public function markAsRead(Request $request, string $id): JsonResponse
     {
         try {
             $user = $request->user();
-
-            $notification = $user->notifications()->find($id);
+            $notification = $this->notificationRepository->findForUser($user, $id);
 
             if (! $notification) {
-                return $this->notFoundResponse('Notifikasi tidak ditemukan');
+                return $this->notFoundResponse('Notifikasi tidak ditemukan', 'notification.not_found');
             }
 
-            $notification->markAsRead();
+            $this->notificationRepository->markAsRead($notification);
 
             return $this->successResponse(null, 'Notifikasi anggota berhasil ditandai sebagai dibaca');
         } catch (\Throwable $e) {
@@ -72,16 +62,10 @@ class NotificationController extends Controller
         }
     }
 
-    /**
-     * Mark all notifications as read
-     * PUT /api/notifications/mark-all-read
-     */
     public function markAllAsRead(Request $request): JsonResponse
     {
         try {
-            $user = $request->user();
-
-            $user->unreadNotifications()->update(['read_at' => now()]);
+            $this->notificationRepository->markAllAsRead($request->user());
 
             return $this->successResponse(null, 'Semua notifikasi anggota berhasil ditandai sebagai dibaca');
         } catch (\Throwable $e) {
@@ -89,16 +73,10 @@ class NotificationController extends Controller
         }
     }
 
-    /**
-     * Get unread count
-     * GET /api/notifications/unread-count
-     */
     public function unreadCount(Request $request): JsonResponse
     {
         try {
-            $user = $request->user();
-
-            $unreadCount = $user->unreadNotifications()->count();
+            $unreadCount = $this->notificationRepository->unreadCount($request->user());
 
             return $this->successResponse([
                 'unread_count' => $unreadCount,

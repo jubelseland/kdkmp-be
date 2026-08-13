@@ -1,0 +1,20 @@
+info:
+  name: Show Content
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{base_url}}/courier/education-contents/{{content_id}}"
+  auth: inherit
+
+runtime:
+  variables:
+    - name: content_id
+      value: "1"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

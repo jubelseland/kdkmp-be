@@ -45,3 +45,52 @@ Schedule::command('journal:generate-opening-balance')
     ->yearlyOn(1, 1, '00:05')
     ->description('Generate saldo awal tahun baru otomatis dari saldo akhir tahun sebelumnya (1 Januari)')
     ->withoutOverlapping();
+
+Schedule::command('payments:expire-gateway-sessions --limit=100')
+    ->everyFiveMinutes()
+    ->description('Expire payment gateway sessions yang sudah lewat expired_at')
+    ->withoutOverlapping();
+
+Schedule::command('simkopdes:process-outbox --limit=100')
+    ->everyFiveMinutes()
+    ->description('Dispatch pending SIMKOPDES outbox items')
+    ->withoutOverlapping();
+
+// Cut-off 03:00: kirim laporan transaksi produk SIMKOPDES (§10) untuk periode hari sebelumnya
+Schedule::command('simkopdes:sync-product-transactions')
+    ->dailyAt('03:00')
+    ->description('Enqueue laporan transaksi produk harian SIMKOPDES untuk hari sebelumnya')
+    ->withoutOverlapping();
+
+// Awal tiap kuartal (1 Jan/Apr/Jul/Okt 04:00): kirim laporan keuangan SIMKOPDES untuk kuartal sebelumnya
+Schedule::command('simkopdes:sync-financial-report')
+    ->cron('0 4 1 1,4,7,10 *')
+    ->description('Enqueue laporan keuangan kuartalan SIMKOPDES untuk kuartal sebelumnya')
+    ->withoutOverlapping();
+
+Schedule::command('health:schedule-check-heartbeat')
+    ->everyMinute()
+    ->description('Heartbeat ScheduleCheck (Spatie Health)')
+    ->withoutOverlapping();
+
+if (config('queue.default') !== 'sync') {
+    Schedule::command('health:queue-check-heartbeat')
+        ->everyMinute()
+        ->description('Heartbeat QueueCheck (Spatie Health)')
+        ->withoutOverlapping();
+}
+
+Schedule::command('health:check')
+    ->everyFiveMinutes()
+    ->description('Jalankan Spatie health checks')
+    ->withoutOverlapping();
+
+Schedule::command('backup:run --only-db')
+    ->dailyAt('03:00')
+    ->description('Cadangan database (Spatie Backup → S3/MinIO)')
+    ->withoutOverlapping();
+
+Schedule::command('backup:clean')
+    ->dailyAt('03:30')
+    ->description('Bersihkan cadangan lama (Spatie Backup)')
+    ->withoutOverlapping();

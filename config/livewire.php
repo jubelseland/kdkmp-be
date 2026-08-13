@@ -44,7 +44,7 @@ return [
     |
     */
 
-    'component_layout' => 'layouts::app',
+    'component_layout' => 'components.layouts.app',
 
     /*
     |---------------------------------------------------------------------------
@@ -129,9 +129,11 @@ return [
     */
 
     'temporary_file_upload' => [
-        // Default "local": Livewire uses presigned S3 URLs for any disk with driver "s3" (including s3-proxy),
-        // which breaks strict CSP (connect-src). Local disk uses the same-origin livewire.preview-file route.
-        // Override only if you accept MinIO URLs in the browser or run a custom Livewire build.
+        // "local"        — stored on container's local disk (single replica only).
+        // "s3-livewire"  — stored in MinIO/S3 (shared across replicas), uploads
+        //                   go through the server route (not presigned URLs) so
+        //                   there are no CSP or network-reachability issues.
+        // @see App\Providers\S3LivewireServiceProvider
         'disk' => env('LIVEWIRE_TEMPORARY_FILE_UPLOAD_DISK', 'local'),
         'rules' => null,                                      // Example: ['file', 'mimes:png,jpg'] | Default: ['required', 'file', 'max:12288'] (12MB)
         'directory' => null,                                  // Example: 'tmp'                     | Default: 'livewire-tmp'

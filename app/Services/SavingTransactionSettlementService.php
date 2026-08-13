@@ -58,10 +58,19 @@ class SavingTransactionSettlementService
                 'total_withdrawals' => $savingAccount->total_withdrawals + ($type === 'penarikan' ? $amount : 0),
             ]);
 
+            // Confirm first so updatePaidAmount() includes this transaction.
+            $transaction->update([
+                'balance_before' => $balanceBefore,
+                'balance_after' => $balanceAfter,
+                'confirmation_status' => 'confirmed',
+                'processed_by' => $processedById,
+            ]);
+
             if ($transaction->saving_obligation_id) {
                 $obligation = SavingObligation::find($transaction->saving_obligation_id);
                 if ($obligation) {
                     $obligation->updatePaidAmount();
+                    $obligation->refresh();
 
                     if ($obligation->remaining_amount <= 0) {
                         $obligation->update([
@@ -72,15 +81,27 @@ class SavingTransactionSettlementService
                 }
             }
 
-            $transaction->update([
-                'balance_before' => $balanceBefore,
-                'balance_after' => $balanceAfter,
-                'confirmation_status' => 'confirmed',
-                'processed_by' => $processedById,
-            ]);
-
             return $transaction->refresh();
         });
+    }
+
+    public function rejectPending(SavingTransaction $transaction, string $reason, ?int $processedById = null): SavingTransaction
+    {
+        $processedById ??= Auth::id();
+
+        $transaction->refresh();
+
+        if ($transaction->confirmation_status !== 'pending') {
+            throw new \RuntimeException('Hanya transaksi dengan status Pending yang dapat ditolak.');
+        }
+
+        $transaction->update([
+            'confirmation_status' => 'rejected',
+            'processed_by' => $processedById,
+            'rejection_reason' => $reason,
+        ]);
+
+        return $transaction->refresh();
     }
 
     public function cancelLastConfirmed(SavingTransaction $transaction, string $reason, ?int $processedById = null): SavingTransaction
@@ -122,19 +143,28 @@ class SavingTransactionSettlementService
                 'total_withdrawals' => $savingAccount->total_withdrawals - ($type === 'penarikan' ? $amount : 0),
             ]);
 
-            if ($transaction->saving_obligation_id) {
-                $obligation = SavingObligation::find($transaction->saving_obligation_id);
-                if ($obligation) {
-                    $obligation->updatePaidAmount();
-                }
-            }
-
+            // Cancel first so updatePaidAmount() excludes this transaction.
             $transaction->update([
                 'confirmation_status' => 'cancelled',
                 'processed_by' => $processedById,
                 'rejection_reason' => $reason,
                 'balance_after' => $balanceAfter,
             ]);
+
+            if ($transaction->saving_obligation_id) {
+                $obligation = SavingObligation::find($transaction->saving_obligation_id);
+                if ($obligation) {
+                    $obligation->updatePaidAmount();
+                    $obligation->refresh();
+
+                    if ($obligation->remaining_amount > 0 && $obligation->status === 'paid') {
+                        $obligation->update([
+                            'status' => 'pending',
+                            'paid_off_date' => null,
+                        ]);
+                    }
+                }
+            }
 
             return $transaction->refresh();
         });

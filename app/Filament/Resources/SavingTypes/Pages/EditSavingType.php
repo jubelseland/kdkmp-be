@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\SavingTypes\Pages;
 
+use App\Filament\Resources\SavingTypes\Actions\BackfillSavingAccountsAction;
 use App\Filament\Resources\SavingTypes\SavingTypeResource;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ForceDeleteAction;
@@ -20,6 +21,7 @@ class EditSavingType extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            BackfillSavingAccountsAction::make(),
             DeleteAction::make(),
             ForceDeleteAction::make(),
             RestoreAction::make(),

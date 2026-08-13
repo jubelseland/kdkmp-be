@@ -1,0 +1,28 @@
+info:
+  name: Update Token
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{base_url}}/courier/update-fcm-token"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "fcm_token": "token_panjang_dari_firebase_plugin_disini",
+        "device_type": "android"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  POST /api/v1/courier/update-fcm-token — daftar token FCM untuk push notification kurir.

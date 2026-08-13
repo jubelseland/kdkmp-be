@@ -133,7 +133,7 @@ class JournalEntryService
             $reverseJournal = new JournalEntry;
             $reverseJournal->cooperative_id = $journalEntry->cooperative_id;
             $reverseJournal->journal_number = ''; // Will be auto-generated
-            $reverseJournal->journal_date = now();
+            $reverseJournal->journal_date = $journalEntry->journal_date;
             $reverseJournal->description = 'Pembalik: '.$journalEntry->description;
             $reverseJournal->journal_type = $journalEntry->journal_type;
             $reverseJournal->status = 'draft';
@@ -198,7 +198,8 @@ class JournalEntryService
      * Creates 4 journal entries (sesuai standar akuntansi):
      * 1. Close Revenue accounts to Ikhtisar Hasil Usaha (3108)
      * 2. Close COGS accounts to Ikhtisar Hasil Usaha (3108)
-     * 3. Close Expense accounts to Ikhtisar Hasil Usaha (3108)
+     * 3. Close Expense accounts to Ikhtisar Hasil Usaha (3108) — termasuk Beban Pajak (5210)
+     *    agar SHU setelah posting penutup = laba bersih setelah pajak (sesuai buku besar).
      * 4. Close Ikhtisar Hasil Usaha (3108) to SHU (3106)
      *
      * @return array ['journals' => array, 'shu_amount' => float]

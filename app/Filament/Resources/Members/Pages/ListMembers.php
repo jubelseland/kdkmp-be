@@ -3,17 +3,21 @@
 namespace App\Filament\Resources\Members\Pages;
 
 use App\Exports\MemberExport;
-use App\Imports\MemberImport;
+use App\Exports\MemberTemplateExport;
+use App\Filament\Resources\Members\Actions\SyncSimkopdesMembersAction;
 use App\Filament\Resources\Members\MemberResource;
 use App\Filament\Resources\Members\Widgets\StatsMember;
+use App\Imports\MemberImport;
 use App\Models\Member;
+use App\Services\MemberAdminCreateService;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\ViewBuilder;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
@@ -32,11 +36,13 @@ class ListMembers extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            SyncSimkopdesMembersAction::make(),
             Action::make('import_excel')
                 ->label('Import Excel')
                 ->icon('heroicon-o-document-arrow-down')
+                ->color('success')
                 ->form([
-                    \Filament\Forms\Components\Placeholder::make('download_hint')
+                    Placeholder::make('download_hint')
                         ->label('Unduh Template')
                         ->content(new HtmlString('
                             <a href="#" 
@@ -57,7 +63,7 @@ class ListMembers extends ListRecords
                         ])
                         ->maxSize(5120) // 5MB
                         ->required()
-                        ->helperText('Format: .xls, .xlsx | Maksimal: 5MB')
+                        ->helperText('Format: .xls, .xlsx | Maksimal: 5MB. Kolom bertanda * wajib diisi. Lihat sheet Petunjuk di template.')
                         ->disk('local')
                         ->directory('temp-imports')
                         ->visibility('private'),
@@ -70,7 +76,7 @@ class ListMembers extends ListRecords
                         $filePath = Storage::disk('local')->path($data['file']);
 
                         // Create importer instance
-                        $importer = new MemberImport();
+                        $importer = new MemberImport;
 
                         // Import the file
                         Excel::import($importer, $filePath);
@@ -90,11 +96,11 @@ class ListMembers extends ListRecords
                             if (count($errors) > 0) {
                                 $errorMessage .= "\n\nDetail error:";
                                 foreach (array_slice($errors, 0, 5) as $error) {
-                                    $errorMessage .= "\n- Baris {$error['row']}: " . implode(', ', $error['errors']);
+                                    $errorMessage .= "\n- Baris {$error['row']}: ".implode(', ', $error['errors']);
                                 }
 
                                 if (count($errors) > 5) {
-                                    $errorMessage .= "\n... dan " . (count($errors) - 5) . " error lainnya.";
+                                    $errorMessage .= "\n... dan ".(count($errors) - 5).' error lainnya.';
                                 }
                             }
 
@@ -123,7 +129,7 @@ class ListMembers extends ListRecords
 
                         Notification::make()
                             ->title('Import Gagal')
-                            ->body('Terjadi kesalahan: ' . $e->getMessage())
+                            ->body('Terjadi kesalahan: '.$e->getMessage())
                             ->danger()
                             ->duration(10000)
                             ->send();
@@ -137,6 +143,7 @@ class ListMembers extends ListRecords
             Action::make('export_excel')
                 ->label('Export Excel')
                 ->icon('heroicon-o-document-arrow-up')
+                ->color('success')
                 ->form([
                     Select::make('membership_status')
                         ->label('Filter Status Keanggotaan')
@@ -175,15 +182,15 @@ class ListMembers extends ListRecords
 
                     DatePicker::make('join_date_start')
                         ->label('Tanggal Bergabung Mulai')
-                        ->maxDate(fn(Get $get) => $get('join_date_end') ?: now())
-                        ->visible(fn(Get $get) => $get('join_date_period') === 'custom')
+                        ->maxDate(fn (Get $get) => $get('join_date_end') ?: now())
+                        ->visible(fn (Get $get) => $get('join_date_period') === 'custom')
                         ->reactive(),
 
                     DatePicker::make('join_date_end')
                         ->label('Tanggal Bergabung Akhir')
-                        ->minDate(fn(Get $get) => $get('join_date_start'))
+                        ->minDate(fn (Get $get) => $get('join_date_start'))
                         ->maxDate(now())
-                        ->visible(fn(Get $get) => $get('join_date_period') === 'custom')
+                        ->visible(fn (Get $get) => $get('join_date_period') === 'custom')
                         ->reactive(),
                 ])
                 ->modalHeading('Export Data Anggota')
@@ -199,7 +206,7 @@ class ListMembers extends ListRecords
                     }
 
                     // Apply membership_status filter (prioritas dari form, bukan dari tab)
-                    if (!empty($data['membership_status'])) {
+                    if (! empty($data['membership_status'])) {
                         $query->where('membership_status', $data['membership_status']);
                     } else {
                         // Jika tidak ada filter dari form, gunakan active tab filter
@@ -229,7 +236,7 @@ class ListMembers extends ListRecords
 
                     $query->orderBy('full_name');
 
-                    $fileName = 'Data_Anggota_' . now()->format('Y-m-d_His') . '.xlsx';
+                    $fileName = 'Data_Anggota_'.now()->format('Y-m-d_His').'.xlsx';
 
                     return Excel::download(
                         new MemberExport($query),
@@ -240,7 +247,29 @@ class ListMembers extends ListRecords
             CreateAction::make()
                 ->label('Tambah Anggota')
                 ->icon(Heroicon::OutlinedPlus)
-                ->modalHeading('Tambah Anggota'),
+                ->modalHeading('Tambah Anggota')
+                ->using(function (array $data): Member {
+                    $cooperativeId = Filament::getTenant()?->id
+                        ?? Auth::user()?->cooperative_id;
+
+                    $result = app(MemberAdminCreateService::class)->createOrRestore($data, (int) $cooperativeId);
+
+                    if ($result->restored) {
+                        Notification::make()
+                            ->title('Anggota dipulihkan')
+                            ->body("NIK \"{$result->member->nik}\" pernah dipakai sebelumnya. Data lama telah dipulihkan.")
+                            ->success()
+                            ->send();
+                    } else {
+                        Notification::make()
+                            ->title('Anggota ditambahkan')
+                            ->success()
+                            ->send();
+                    }
+
+                    return $result->member;
+                })
+                ->successNotification(null),
         ];
     }
 
@@ -262,27 +291,27 @@ class ListMembers extends ListRecords
                 ->icon('heroicon-m-clock')
                 ->badge(Member::query()->where('membership_status', 'pending')->count())
                 ->badgeColor('warning')
-                ->modifyQueryUsing(fn(Builder $query) => $query->where('membership_status', 'pending')),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('membership_status', 'pending')),
             'active' => Tab::make('Anggota aktif')
                 ->icon('heroicon-m-user-group')
                 ->badge(Member::query()->where('membership_status', 'active')->count())
                 ->badgeColor('success')
-                ->modifyQueryUsing(fn(Builder $query) => $query->where('membership_status', 'active')),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('membership_status', 'active')),
             'inactive' => Tab::make('Anggota tidak aktif')
                 ->icon('heroicon-m-user-group')
                 ->badge(Member::query()->where('membership_status', 'inactive')->count())
                 ->badgeColor('gray')
-                ->modifyQueryUsing(fn(Builder $query) => $query->where('membership_status', 'inactive')),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('membership_status', 'inactive')),
             'suspended' => Tab::make('Anggota ditangguhkan')
                 ->icon('heroicon-m-user-group')
                 ->badge(Member::query()->where('membership_status', 'suspended')->count())
                 ->badgeColor('danger')
-                ->modifyQueryUsing(fn(Builder $query) => $query->where('membership_status', 'suspended')),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('membership_status', 'suspended')),
             'resigned' => Tab::make('Anggota keluar')
                 ->icon('heroicon-m-user-group')
                 ->badge(Member::query()->where('membership_status', 'resigned')->count())
                 ->badgeColor('warning')
-                ->modifyQueryUsing(fn(Builder $query) => $query->where('membership_status', 'resigned')),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('membership_status', 'resigned')),
         ];
     }
 
@@ -321,7 +350,7 @@ class ListMembers extends ListRecords
     public function downloadTemplate()
     {
         return Excel::download(
-            new \App\Exports\MemberTemplateExport(),
+            new MemberTemplateExport,
             'Template_Import_Anggota.xlsx'
         );
     }

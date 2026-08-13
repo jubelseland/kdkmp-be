@@ -2,14 +2,15 @@
 
 namespace App\Filament\Resources\Cooperatives\Pages;
 
+use App\Enums\CooperativeType;
 use App\Exports\CooperativeExport;
 use App\Exports\CooperativeTemplateExport;
 use App\Filament\Resources\Cooperatives\CooperativeResource;
 use App\Imports\CooperativeImport;
-use App\Models\Cooperative;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Placeholder;
 use Filament\Notifications\Notification;
@@ -30,6 +31,7 @@ class ListCooperatives extends ListRecords
             Action::make('import_excel')
                 ->label('Import Excel')
                 ->icon('heroicon-o-document-arrow-down')
+                ->color('success')
                 ->visible(function (): bool {
                     /** @var User|null $user */
                     $user = Auth::user();
@@ -74,7 +76,14 @@ class ListCooperatives extends ListRecords
                     try {
                         $filePath = Storage::disk('local')->path($data['file']);
 
-                        $importer = new CooperativeImport;
+                        $panelId = Filament::getCurrentPanel()?->getId();
+                        $cooperativeType = match ($panelId) {
+                            'superadmin-umum', 'koperasi' => CooperativeType::Umum->value,
+                            'superadmin', 'admin' => CooperativeType::KDKMP->value,
+                            default => CooperativeType::KDKMP->value,
+                        };
+
+                        $importer = new CooperativeImport($cooperativeType);
                         Excel::import($importer, $filePath);
 
                         Storage::disk('local')->delete($data['file']);
@@ -133,9 +142,10 @@ class ListCooperatives extends ListRecords
             Action::make('export_excel')
                 ->label('Export Excel')
                 ->icon('heroicon-o-document-arrow-up')
+                ->color('success')
                 ->action(function () {
-                    // Build query dengan filter yang sama seperti di CooperativesTable
-                    $query = Cooperative::with('village');
+                    // Query dasar mengikuti scope panel (KDKMP vs umum) seperti tabel
+                    $query = CooperativeResource::getEloquentQuery()->with('village');
 
                     /** @var User|null $user */
                     $user = Auth::user();
@@ -165,7 +175,13 @@ class ListCooperatives extends ListRecords
 
                     $query->orderBy('name');
 
-                    $fileName = 'Data_Koperasi_'.now()->format('Y-m-d_His').'.xlsx';
+                    $typeLabel = match (Filament::getCurrentPanel()?->getId()) {
+                        'superadmin', 'admin' => 'KDKMP',
+                        'superadmin-umum', 'koperasi' => 'Umum',
+                        default => 'Semua',
+                    };
+
+                    $fileName = 'Data_Koperasi_'.$typeLabel.'_'.now()->format('Y-m-d_His').'.xlsx';
 
                     return Excel::download(
                         new CooperativeExport($query),

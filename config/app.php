@@ -123,4 +123,21 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Mobile App Download URLs (Google Play)
+    |--------------------------------------------------------------------------
+    */
+
+    'mobile_apps' => [
+        'member' => env(
+            'MOBILE_APP_MEMBER_URL',
+            'https://play.google.com/store/apps/details?id=com.simerahputih&pcampaignid=web_share',
+        ),
+        'courier' => env(
+            'MOBILE_APP_COURIER_URL',
+            'https://play.google.com/store/apps/details?id=com.simerahputih.kurir.app&pcampaignid=web_share',
+        ),
+    ],
+
 ];

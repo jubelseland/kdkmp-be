@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\PaymentMethods\Tables;
 
+use App\Enums\PaymentMode;
 use App\Support\MediaUrl;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -24,6 +25,7 @@ class PaymentMethodsTable
             ->columns([
                 ImageColumn::make('icon')
                     ->label('Logo')
+                    ->placeholder('Tidak diisi')
                     ->getStateUsing(fn ($record) => MediaUrl::fromKey($record->icon)),
                 TextColumn::make('name')
                     ->label('Nama')
@@ -32,24 +34,39 @@ class PaymentMethodsTable
                 TextColumn::make('type')
                     ->label('Jenis')
                     ->badge()
-                    ->color(fn(string $state): string => match ($state) {
+                    ->color(fn (string $state): string => match ($state) {
                         'cash' => 'success',
                         'bank_transfer' => 'info',
+                        'virtual_account' => 'info',
                         'qris' => 'warning',
                         'ewallet' => 'primary',
                         'other' => 'gray',
+                        default => 'gray',
                     })
-                    ->formatStateUsing(fn(string $state): string => match ($state) {
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
                         'cash' => 'Cash',
                         'bank_transfer' => 'Bank Transfer',
+                        'virtual_account' => 'Virtual Account',
                         'qris' => 'QRIS',
                         'ewallet' => 'E-Wallet',
                         'other' => 'Lainnya',
+                        default => $state,
                     })
                     ->searchable()
                     ->sortable(),
+                TextColumn::make('payment_mode')
+                    ->label('Mode')
+                    ->badge()
+                    ->color(fn (?PaymentMode $state): string => match ($state) {
+                        PaymentMode::Automatic => 'success',
+                        PaymentMode::Manual => 'gray',
+                        default => 'gray',
+                    })
+                    ->formatStateUsing(fn (?PaymentMode $state): string => $state?->label() ?? 'Manual')
+                    ->toggleable(),
                 TextColumn::make('allowed_transaction_types')
                     ->label('Transaksi yang Diizinkan')
+                    ->placeholder('Semua')
                     ->searchable()
                     ->sortable(),
                 IconColumn::make('requires_proof')
@@ -62,8 +79,10 @@ class PaymentMethodsTable
                 TrashedFilter::make(),
             ])
             ->recordActions([
-                ViewAction::make(),
-                EditAction::make(),
+                ViewAction::make()
+                    ->mutateRecordDataUsing(fn (array $data): array => self::normalizeAccountDetails($data)),
+                EditAction::make()
+                    ->mutateRecordDataUsing(fn (array $data): array => self::normalizeAccountDetails($data)),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
@@ -72,5 +91,26 @@ class PaymentMethodsTable
                     RestoreBulkAction::make(),
                 ]),
             ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private static function normalizeAccountDetails(array $data): array
+    {
+        $details = $data['account_details'] ?? [];
+
+        if (is_string($details)) {
+            $details = json_decode($details, true) ?? [];
+        }
+
+        if (! is_array($details)) {
+            $details = [];
+        }
+
+        $data['account_details'] = $details;
+
+        return $data;
     }
 }

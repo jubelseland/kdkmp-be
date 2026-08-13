@@ -1,0 +1,23 @@
+info:
+  name: Patch Item
+  type: http
+  seq: 5
+
+http:
+  method: PATCH
+  url: "{{base_url}}/cart/{{cart_id}}"
+  body:
+    type: json
+    data: "{\r\n    \"quantity\": 3\r\n}"
+  auth: inherit
+
+runtime:
+  variables:
+    - name: cart_id
+      value: "2"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -4,9 +4,10 @@ namespace App\Filament\Resources\ProgramAccounts\Schemas;
 
 use App\Helpers\NumberGenerator;
 use App\Models\Member;
-use App\Models\ProgramAccount;
 use App\Models\ProgramPackage;
 use App\Models\ProgramPackageVariant;
+use App\Support\CurrencyInputHelper;
+use Carbon\Carbon;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -27,7 +28,7 @@ class ProgramAccountForm
 
         if ($startDate && $tenorMonths) {
             try {
-                $endDate = \Carbon\Carbon::parse($startDate)->addMonths($tenorMonths);
+                $endDate = Carbon::parse($startDate)->addMonths($tenorMonths);
                 $set('end_date', $endDate->format('Y-m-d'));
             } catch (\Exception $e) {
                 // Ignore error
@@ -53,7 +54,7 @@ class ProgramAccountForm
                                     ->get()
                                     ->mapWithKeys(function ($member) {
                                         return [
-                                            $member->id => "{$member->full_name} - {$member->member_number}"
+                                            $member->id => "{$member->full_name} - {$member->member_number}",
                                         ];
                                     })
                             )
@@ -83,9 +84,10 @@ class ProgramAccountForm
                             ->label('Varian Paket')
                             ->options(function ($get) {
                                 $packageId = $get('program_package_id');
-                                if (!$packageId) {
+                                if (! $packageId) {
                                     return [];
                                 }
+
                                 return ProgramPackageVariant::where('program_package_id', $packageId)
                                     ->pluck('name', 'id');
                             })
@@ -119,9 +121,9 @@ class ProgramAccountForm
                             ->helperText('Nomor rekening akan di-generate otomatis'),
                         TextInput::make('target_amount')
                             ->label('Target Nominal')
-                            ->numeric()
                             ->prefix('Rp')
-                            ->inputMode('decimal')
+                            ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
+                            ->numeric()
                             ->minValue(0)
                             ->required()
                             ->disabledOn('edit')
@@ -140,7 +142,7 @@ class ProgramAccountForm
                             ->required()
                             ->reactive()
                             ->afterStateUpdated(function ($set, $get, $state) {
-                                $targetAmount = (float) ($get('target_amount') ?? 0);
+                                $targetAmount = CurrencyInputHelper::parseRupiah($get('target_amount'));
                                 if ($targetAmount > 0 && $state) {
                                     // Hitung setoran per bulan dengan bulatkan ke atas (seperti loan_schedule)
                                     $monthlyDeposit = ceil($targetAmount / $state);
@@ -153,9 +155,9 @@ class ProgramAccountForm
                             ->disabledOn('edit'),
                         TextInput::make('monthly_deposit')
                             ->label('Setoran per Bulan')
-                            ->numeric()
                             ->prefix('Rp')
-                            ->inputMode('decimal')
+                            ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
+                            ->numeric()
                             ->minValue(0)
                             ->required()
                             ->disabled()
@@ -180,7 +182,7 @@ class ProgramAccountForm
                             ->reactive()
                             ->afterStateHydrated(function ($set, $get) {
                                 // Update end_date saat form pertama kali di-load
-                                if (!$get('end_date')) {
+                                if (! $get('end_date')) {
                                     self::updateEndDate($set, $get);
                                 }
                             }),
@@ -217,7 +219,7 @@ class ProgramAccountForm
                             ->columnSpanFull(),
                     ])
                     ->columns(2)
-                    ->visible(fn($get) => in_array($get('status'), ['booking_requested', 'booking_processed', 'booking_completed'])),
+                    ->visible(fn ($get) => in_array($get('status'), ['booking_requested', 'booking_processed', 'booking_completed'])),
             ])
             ->columns(1);
     }

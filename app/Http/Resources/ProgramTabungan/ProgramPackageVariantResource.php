@@ -18,8 +18,8 @@ class ProgramPackageVariantResource extends ApiJsonResource
             'id' => $this->id,
             'name' => $this->name,
             'price' => (float) $this->price,
-            'created_at' => $this->created_at->format('Y-m-d H:i:s'),
-            'updated_at' => $this->updated_at->format('Y-m-d H:i:s'),
+            'created_at' => $this->created_at?->toISOString(),
+            'updated_at' => $this->updated_at?->toISOString(),
         ];
     }
 }

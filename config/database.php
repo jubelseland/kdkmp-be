@@ -60,6 +60,13 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
+            'dump' => [
+                'useSingleTransaction' => true,
+                'dump_binary_path' => env('MYSQL_DUMP_PATH', ''),
+                'skip_ssl' => env('MYSQL_DUMP_SKIP_SSL', false),
+                // MariaDB client (Alpine/Docker) pakai skip-ssl; MySQL 8.4+ pakai ssl-mode=DISABLED
+                'ssl_flag' => env('MYSQL_DUMP_SSL_FLAG', 'skip-ssl'),
+            ],
         ],
 
         'mariadb' => [
@@ -80,6 +87,12 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
+            'dump' => [
+                'useSingleTransaction' => true,
+                'dump_binary_path' => env('MYSQL_DUMP_PATH', ''),
+                'skip_ssl' => env('MYSQL_DUMP_SKIP_SSL', false),
+                'ssl_flag' => env('MYSQL_DUMP_SSL_FLAG', 'skip-ssl'),
+            ],
         ],
 
         'pgsql' => [
@@ -143,7 +156,7 @@ return [
 
     'redis' => [
 
-        'client' => env('REDIS_CLIENT', 'phpredis'),
+        'client' => env('REDIS_CLIENT', 'predis'),
 
         'options' => [
             'cluster' => env('REDIS_CLUSTER', 'redis'),

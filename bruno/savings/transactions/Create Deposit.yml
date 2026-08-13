@@ -1,0 +1,49 @@
+info:
+  name: Create Deposit
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{base_url}}/savings/deposit"
+  headers:
+    - name: Idempotency-Key
+      value: "{{$uuid}}"
+    - name: Content-Type
+      value: multipart/form-data
+  body:
+    type: multipart-form
+    data:
+      - name: saving_account_id
+        type: text
+        value: "2"
+      - name: amount
+        type: text
+        value: "50000"
+      - name: payment_method_id
+        type: text
+        value: "3"
+      - name: transfer_proof
+        type: file
+        value:
+          - fixtures/sample.png
+        disabled: true
+      - name: description
+        type: text
+        value: testinggg
+        disabled: true
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  POST /api/v1/savings/deposit — wajib header `Idempotency-Key`.
+
+  Jika `payment_mode: automatic`, response `data.payment` berisi VA — polling via `GET /payments/gateway/sessions/{session_id}`.
+
+  Error `code`: `idempotency_key_required`, `validation_failed`, dll. — lihat docs/api/savings/README.md
+

@@ -2,6 +2,7 @@
 
 namespace App\Observers;
 
+use App\Helpers\NumberGenerator;
 use App\Models\PosTransaction;
 use App\Models\Product;
 use App\Services\AutoJournalService;
@@ -21,24 +22,9 @@ class PosTransactionObserver
         // Format: TRX{YYYYMMDD}{SEQUENCE} (e.g., TRX202601150001)
         // Unique per cooperative (database has composite unique: cooperative_id + transaction_number)
         if (empty($transaction->transaction_number)) {
-            $today = now();
-            $datePart = $today->format('Ymd');
-            $prefix = 'TRX'.$datePart;
-
-            // Get last transaction for today in this cooperative with lockForUpdate to prevent race conditions
-            $lastTransaction = PosTransaction::where('cooperative_id', $transaction->cooperative_id)
-                ->where('transaction_number', 'LIKE', $prefix.'%')
-                ->orderBy('transaction_number', 'desc')
-                ->lockForUpdate()
-                ->first();
-
-            if ($lastTransaction && preg_match('/(\d{4})$/', $lastTransaction->transaction_number, $matches)) {
-                $sequence = intval($matches[1]) + 1;
-            } else {
-                $sequence = 1;
-            }
-
-            $transaction->transaction_number = $prefix.str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
+            $transaction->transaction_number = NumberGenerator::generatePosTransactionNumber(
+                (int) $transaction->cooperative_id,
+            );
         }
 
         // Set transaction date to today if not provided
@@ -91,11 +77,16 @@ class PosTransactionObserver
                         if (! $product) {
                             continue;
                         }
-                        $product->increment('stock_quantity', $item->quantity);
+                        $factor = max(1, (int) ($item->conversion_factor ?? 1));
+                        $baseQty = (int) $item->quantity * $factor;
+                        if ($baseQty <= 0) {
+                            continue;
+                        }
+                        $product->increment('stock_quantity', $baseQty);
                         $fifo->restoreAfterSale(
                             $product,
-                            (int) $item->quantity,
-                            (float) ($item->cost_price ?? $product->purchase_price ?? 0)
+                            $baseQty,
+                            $this->detailCostToBaseUnit($item, (float) ($item->cost_price ?? $product->purchase_price ?? 0))
                         );
                     }
                 });
@@ -123,11 +114,16 @@ class PosTransactionObserver
                 if (! $product) {
                     continue;
                 }
-                $product->increment('stock_quantity', $item->quantity);
+                $factor = max(1, (int) ($item->conversion_factor ?? 1));
+                $baseQty = (int) $item->quantity * $factor;
+                if ($baseQty <= 0) {
+                    continue;
+                }
+                $product->increment('stock_quantity', $baseQty);
                 $fifo->restoreAfterSale(
                     $product,
-                    (int) $item->quantity,
-                    (float) ($item->cost_price ?? $product->purchase_price ?? 0)
+                    $baseQty,
+                    $this->detailCostToBaseUnit($item, (float) ($item->cost_price ?? $product->purchase_price ?? 0))
                 );
             }
         });
@@ -153,8 +149,13 @@ class PosTransactionObserver
                 if (! $product) {
                     continue;
                 }
-                $fifo->consumeFifoLayers($product, (int) $item->quantity);
-                $product->decrement('stock_quantity', $item->quantity);
+                $factor = max(1, (int) ($item->conversion_factor ?? 1));
+                $baseQty = (int) $item->quantity * $factor;
+                if ($baseQty <= 0) {
+                    continue;
+                }
+                $fifo->consumeFifoLayers($product, $baseQty);
+                $product->decrement('stock_quantity', $baseQty);
             }
         });
     }
@@ -172,14 +173,26 @@ class PosTransactionObserver
                     if (! $product) {
                         continue;
                     }
-                    $product->increment('stock_quantity', $item->quantity);
+                    $factor = max(1, (int) ($item->conversion_factor ?? 1));
+                    $baseQty = (int) $item->quantity * $factor;
+                    if ($baseQty <= 0) {
+                        continue;
+                    }
+                    $product->increment('stock_quantity', $baseQty);
                     $fifo->restoreAfterSale(
                         $product,
-                        (int) $item->quantity,
-                        (float) ($item->cost_price ?? $product->purchase_price ?? 0)
+                        $baseQty,
+                        $this->detailCostToBaseUnit($item, (float) ($item->cost_price ?? $product->purchase_price ?? 0))
                     );
                 }
             });
         }
+    }
+
+    private function detailCostToBaseUnit($detail, float $costPerTransactionUnit): float
+    {
+        $factor = max(1, (int) ($detail->conversion_factor ?? 1));
+
+        return $costPerTransactionUnit / $factor;
     }
 }

@@ -1,0 +1,34 @@
+info:
+  name: Create Deposit
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{base_url}}/program-accounts/{{id}}/transactions/deposit"
+  headers:
+    - name: Idempotency-Key
+      value: "{{$uuid}}"
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "program_obligation_id": 1,
+        "amount": 555556,
+        "payment_method_id": 1,
+        "description": "Bayar tagihan Juli 2026"
+      }
+  auth: inherit
+
+runtime:
+  variables:
+    - name: id
+      value: "1"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

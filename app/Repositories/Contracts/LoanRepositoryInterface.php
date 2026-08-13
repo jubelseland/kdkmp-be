@@ -1,80 +1,59 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Repositories\Contracts;
 
 use App\Models\Loan;
+use App\Models\LoanPayment;
+use App\Models\LoanSchedule;
+use App\Models\LoanType;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 
 interface LoanRepositoryInterface
 {
-  /**
-   * Get paginated loans for a member
-   *
-   * @param int $memberId
-   * @param array $filters
-   * @param int $perPage
-   * @return LengthAwarePaginator
-   */
-  public function getPaginatedByMember(int $memberId, array $filters = [], int $perPage = 10): LengthAwarePaginator;
+    public function getPaginatedByMember(int $memberId, array $filters = [], int $perPage = 15): LengthAwarePaginator;
 
-  /**
-   * Get loan by ID for a specific member
-   *
-   * @param int $loanId
-   * @param int $memberId
-   * @return Loan|null
-   */
-  public function findByIdAndMember(int $loanId, int $memberId): ?Loan;
+    public function findByIdAndMember(int $loanId, int $memberId, ?int $cooperativeId = null): ?Loan;
 
-  /**
-   * Create a new loan
-   *
-   * @param array $data
-   * @return Loan
-   */
-  public function create(array $data): Loan;
+    public function findOwnedLoan(int $loanId, int $memberId, int $cooperativeId, bool $withRelations = true): ?Loan;
 
-  /**
-   * Update a loan
-   *
-   * @param Loan $loan
-   * @param array $data
-   * @return bool
-   */
-  public function update(Loan $loan, array $data): bool;
+    public function create(array $data): Loan;
 
-  /**
-   * Cancel a loan
-   *
-   * @param Loan $loan
-   * @param string|null $reason
-   * @return bool
-   */
-  public function cancel(Loan $loan, ?string $reason = null): bool;
+    public function update(Loan $loan, array $data): bool;
 
-  /**
-   * Get active loans for a member
-   *
-   * @param int $memberId
-   * @return Collection
-   */
-  public function getActiveByMember(int $memberId): Collection;
+    public function cancel(Loan $loan, ?string $reason = null): bool;
 
-  /**
-   * Get pending loans for a member
-   *
-   * @param int $memberId
-   * @return Collection
-   */
-  public function getPendingByMember(int $memberId): Collection;
+    /**
+     * @param  array{status?: string|null}  $filters
+     */
+    public function paginateTypes(int $cooperativeId, array $filters = [], int $perPage = 15): LengthAwarePaginator;
 
-  /**
-   * Get loan statistics for a member
-   *
-   * @param int $memberId
-   * @return array
-   */
-  public function getMemberStatistics(int $memberId): array;
+    public function findType(int $cooperativeId, int $id): ?LoanType;
+
+    public function findActiveType(int $cooperativeId, int $id): ?LoanType;
+
+    public function paginateSchedules(int $loanId, int $perPage = 15): LengthAwarePaginator;
+
+    public function findSchedule(int $loanId, int $scheduleId): ?LoanSchedule;
+
+    /**
+     * @return Collection<int, LoanPayment>
+     */
+    public function getSchedulePayments(int $scheduleId): Collection;
+
+    public function paginatePayments(int $loanId, int $perPage = 15): LengthAwarePaginator;
+
+    public function findPayment(int $loanId, int $paymentId): ?LoanPayment;
+
+    public function getActiveByMember(int $memberId): Collection;
+
+    public function getPendingByMember(int $memberId): Collection;
+
+    public function findPendingByMember(int $loanId, int $memberId): ?Loan;
+
+    public function hasInFlightApplication(int $memberId): bool;
+
+    public function getMemberStatistics(int $memberId): array;
 }
-

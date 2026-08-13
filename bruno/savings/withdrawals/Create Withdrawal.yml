@@ -1,0 +1,29 @@
+info:
+  name: Create Withdrawal
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{base_url}}/savings/withdrawals"
+  headers:
+    - name: Idempotency-Key
+      value: "{{$uuid}}"
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "saving_account_id": 3,
+        "amount": 10000,
+        "reason": "Keperluan mendesak keluarga",
+        "member_bank_account_id": 1
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

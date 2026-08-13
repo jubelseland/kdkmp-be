@@ -2,27 +2,28 @@
 
 namespace App\Filament\Resources\SavingWithdrawals\Tables;
 
+use App\Models\Member;
+use App\Models\SavingType;
+use App\Services\SavingWithdrawalService;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
-use Filament\Actions\Action;
-use Filament\Actions\ActionGroup;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Notifications\Notification;
+use Filament\Support\Enums\Width;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
-use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Textarea;
-use Filament\Forms\Components\Select;
-use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Auth;
-use App\Models\Member;
-use App\Models\SavingType;
-use Filament\Support\Enums\Width;
-use Filament\Tables\Enums\FiltersLayout;
 
 class SavingWithdrawalsTable
 {
@@ -36,12 +37,12 @@ class SavingWithdrawalsTable
                     ->sortable(),
                 TextColumn::make('member.full_name')
                     ->label('Nama Anggota')
-                    ->description(fn($record) => $record->member->member_number)
+                    ->description(fn ($record) => $record->member->member_number)
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('savingAccount.account_number')
                     ->label('Rekening Simpanan')
-                    ->description(fn($record) => $record->savingAccount->savingType->name)
+                    ->description(fn ($record) => $record->savingAccount->savingType->name)
                     ->badge()
                     ->color('info')
                     ->searchable()
@@ -49,10 +50,10 @@ class SavingWithdrawalsTable
                 TextColumn::make('amount')
                     ->label('Jumlah')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
                 TextColumn::make('memberBankAccount.bank_name')
                     ->label('Bank')
-                    ->description(fn($record) => $record->memberBankAccount->account_number)
+                    ->description(fn ($record) => $record->memberBankAccount->account_number)
                     ->searchable(),
                 TextColumn::make('reason')
                     ->label('Alasan')
@@ -60,21 +61,21 @@ class SavingWithdrawalsTable
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
-                    ->color(fn(string $state): string => match ($state) {
+                    ->color(fn (string $state): string => match ($state) {
                         'requested' => 'warning',
                         'approved' => 'success',
                         'rejected' => 'danger',
                         'disbursed' => 'info',
                         default => 'gray',
                     })
-                    ->icon(fn(string $state): string => match ($state) {
+                    ->icon(fn (string $state): string => match ($state) {
                         'requested' => 'heroicon-o-clock',
                         'approved' => 'heroicon-o-check-circle',
                         'rejected' => 'heroicon-o-x-circle',
                         'disbursed' => 'heroicon-o-banknotes',
                         default => 'heroicon-o-question-mark-circle',
                     })
-                    ->formatStateUsing(fn(string $state): string => match ($state) {
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
                         'requested' => 'Permintaan',
                         'approved' => 'Disetujui',
                         'rejected' => 'Ditolak',
@@ -142,7 +143,7 @@ class SavingWithdrawalsTable
                     ->query(function ($query, array $data) {
                         return $query->when(
                             $data['value'],
-                            fn($query, $savingTypeId) => $query->whereHas('savingAccount', function ($query) use ($savingTypeId) {
+                            fn ($query, $savingTypeId) => $query->whereHas('savingAccount', function ($query) use ($savingTypeId) {
                                 $query->where('saving_type_id', $savingTypeId);
                             })
                         );
@@ -159,11 +160,11 @@ class SavingWithdrawalsTable
                         return $query
                             ->when(
                                 $data['request_date_from'],
-                                fn($query, $date) => $query->whereDate('request_date', '>=', $date)
+                                fn ($query, $date) => $query->whereDate('request_date', '>=', $date)
                             )
                             ->when(
                                 $data['request_date_to'],
-                                fn($query, $date) => $query->whereDate('request_date', '<=', $date)
+                                fn ($query, $date) => $query->whereDate('request_date', '<=', $date)
                             );
                     }),
 
@@ -177,30 +178,37 @@ class SavingWithdrawalsTable
                         ->label('Setujui')
                         ->icon('heroicon-o-check-badge')
                         ->color('success')
-                        ->visible(fn($record) => $record && $record->status === 'requested')
+                        ->visible(fn ($record) => $record && $record->status === 'requested')
                         ->requiresConfirmation()
                         ->modalHeading('Setujui Penarikan Simpanan')
                         ->modalDescription('Apakah Anda yakin ingin menyetujui penarikan simpanan ini?')
                         ->action(function ($record, array $data) {
-                            $record->update([
-                                'status' => 'approved',
-                                'approval_date' => now(),
-                                'approved_by' => Auth::id(),
-                                'approval_notes' => $data['approval_notes'] ?? null,
-                            ]);
+                            try {
+                                app(SavingWithdrawalService::class)->approve(
+                                    $record,
+                                    Auth::id(),
+                                    $data['approval_notes'] ?? null,
+                                );
 
-                            Notification::make()
-                                ->title('Penarikan Disetujui')
-                                ->body('Penarikan simpanan telah disetujui')
-                                ->success()
-                                ->send();
+                                Notification::make()
+                                    ->title('Penarikan Disetujui')
+                                    ->body('Penarikan simpanan telah disetujui')
+                                    ->success()
+                                    ->send();
+                            } catch (\Throwable $e) {
+                                Notification::make()
+                                    ->title('Gagal')
+                                    ->body($e->getMessage())
+                                    ->danger()
+                                    ->send();
+                            }
                         }),
 
                     Action::make('reject')
                         ->label('Tolak')
                         ->icon('heroicon-o-x-circle')
                         ->color('danger')
-                        ->visible(fn($record) => $record && $record->status === 'requested')
+                        ->visible(fn ($record) => $record && $record->status === 'requested')
                         ->requiresConfirmation()
                         ->modalHeading('Tolak Permintaan Penarikan Simpanan')
                         ->modalDescription('Apakah Anda yakin ingin menolak permintaan penarikan simpanan ini?')
@@ -212,25 +220,32 @@ class SavingWithdrawalsTable
                                 ->rows(3),
                         ])
                         ->action(function ($record, array $data) {
-                            $record->update([
-                                'status' => 'rejected',
-                                'approval_date' => now(),
-                                'approved_by' => Auth::id(),
-                                'approval_notes' => $data['approval_notes'],
-                            ]);
+                            try {
+                                app(SavingWithdrawalService::class)->reject(
+                                    $record,
+                                    $data['approval_notes'],
+                                    Auth::id(),
+                                );
 
-                            Notification::make()
-                                ->title('Penarikan Ditolak')
-                                ->body('Penarikan simpanan telah ditolak')
-                                ->danger()
-                                ->send();
+                                Notification::make()
+                                    ->title('Penarikan Ditolak')
+                                    ->body('Penarikan simpanan telah ditolak')
+                                    ->danger()
+                                    ->send();
+                            } catch (\Throwable $e) {
+                                Notification::make()
+                                    ->title('Gagal')
+                                    ->body($e->getMessage())
+                                    ->danger()
+                                    ->send();
+                            }
                         }),
 
                     Action::make('disburse')
                         ->label('Cairkan')
                         ->icon('heroicon-m-banknotes')
                         ->color('info')
-                        ->visible(fn($record) => $record && $record->status === 'approved')
+                        ->visible(fn ($record) => $record && $record->status === 'approved')
                         ->requiresConfirmation()
                         ->modalHeading('Cairkan Penarikan Simpanan')
                         ->modalDescription('Apakah Anda yakin ingin mencairkan penarikan simpanan ini?')
@@ -244,58 +259,21 @@ class SavingWithdrawalsTable
                                 ->required(),
                         ])
                         ->action(function ($record, array $data) {
-                            $record->update([
-                                'status' => 'disbursed',
-                                'disbursement_date' => now(),
-                                'disbursed_by' => Auth::id(),
-                                'disbursement_method' => $data['disbursement_method'],
-                                'disbursement_notes' => $data['disbursement_notes'] ?? null,
-                            ]);
+                            try {
+                                app(SavingWithdrawalService::class)->disburse($record, $data, Auth::id());
 
-                            // Update saving account balance
-                            $savingAccount = $record->savingAccount;
-                            $balanceBefore = $savingAccount->balance;
-                            $balanceAfter = $balanceBefore - $record->amount;
-
-                            $savingAccount->update([
-                                'balance' => $balanceAfter,
-                                'total_withdrawals' => $savingAccount->total_withdrawals + $record->amount,
-                            ]);
-
-                            // Auto-create SavingTransaction
-                            $referenceNumber = 'TRX' . date('dmY') . strtoupper(substr(md5(uniqid()), 0, 4));
-
-                            // Get disbursement method
-                            $disbursementMethod = $data['disbursement_method'] ?? 'cash';
-
-                            // Find any active payment method (just for reference, not used for account mapping)
-                            $paymentMethod = \App\Models\PaymentMethod::where('cooperative_id', $record->cooperative_id)
-                                ->where('is_active', true)
-                                ->orderBy('created_at')
-                                ->first();
-
-                            if ($paymentMethod) {
-                                \App\Models\SavingTransaction::create([
-                                    'reference_number' => $referenceNumber,
-                                    'transaction_type' => 'penarikan',
-                                    'transaction_date' => now(),
-                                    'amount' => $record->amount,
-                                    'saving_account_id' => $savingAccount->id,
-                                    'payment_method_id' => $paymentMethod->id,
-                                    'cooperative_id' => $record->cooperative_id,
-                                    'confirmation_status' => 'confirmed',
-                                    'balance_before' => $balanceBefore,
-                                    'balance_after' => $balanceAfter,
-                                    'processed_by' => Auth::id(),
-                                    'description' => 'Pencairan penarikan simpanan - ' . $record->bank_reference_number . ' [DISBURSEMENT_METHOD:' . $disbursementMethod . ']',
-                                ]);
+                                Notification::make()
+                                    ->title('Penarikan Dicairkan')
+                                    ->body('Penarikan simpanan telah dicairkan, saldo rekening diperbarui, dan transaksi telah dicatat')
+                                    ->success()
+                                    ->send();
+                            } catch (\Throwable $e) {
+                                Notification::make()
+                                    ->title('Gagal')
+                                    ->body($e->getMessage())
+                                    ->danger()
+                                    ->send();
                             }
-
-                            Notification::make()
-                                ->title('Penarikan Dicairkan')
-                                ->body('Penarikan simpanan telah dicairkan, saldo rekening diperbarui, dan transaksi telah dicatat')
-                                ->success()
-                                ->send();
                         }),
                 ]),
             ])

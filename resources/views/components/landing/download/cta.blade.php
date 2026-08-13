@@ -7,17 +7,25 @@
             <p class="mx-auto mt-6 max-w-xl text-lg leading-8 text-gray-300">
                 Tingkatkan pelayanan anggota koperasi dengan sistem yang lebih cepat, transparan, dan terintegrasi untuk operasional harian.
             </p>
-            <div class="mt-10 flex items-center justify-center gap-x-6">
-                <a href="https://s.id/KDKMP-App"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="rounded-md bg-[#A72283] px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#400D31] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#400D31] transition-colors">
-                    Download App
-                </a>
-                <a href="#"
-                    class="text-sm font-semibold leading-6 text-white hover:text-[#A72283] transition-colors">
-                    Panduan Penggunaan <span aria-hidden="true">→</span>
-                </a>
+            <div class="mt-10 flex justify-center">
+                <div class="flex flex-col items-start gap-6 sm:flex-row sm:gap-10">
+                    <div class="flex flex-col items-start gap-2">
+                        <span class="text-xs font-medium uppercase tracking-wide text-gray-400">Aplikasi Anggota</span>
+                        <x-landing.download.play-store-badge
+                            :href="config('app.mobile_apps.member')"
+                            size="lg"
+                            label="Unduh aplikasi anggota di Google Play"
+                        />
+                    </div>
+                    <div class="flex flex-col items-start gap-2">
+                        <span class="text-xs font-medium uppercase tracking-wide text-gray-400">Aplikasi Kurir</span>
+                        <x-landing.download.play-store-badge
+                            :href="config('app.mobile_apps.courier')"
+                            size="lg"
+                            label="Unduh aplikasi kurir di Google Play"
+                        />
+                    </div>
+                </div>
             </div>
 
             <svg viewBox="0 0 1024 1024" class="absolute left-1/2 top-1/2 -z-10 h-[64rem] w-[64rem] -translate-x-1/2 [mask-image:radial-gradient(closest-side,white,transparent)]" aria-hidden="true">

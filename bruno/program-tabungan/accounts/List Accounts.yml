@@ -1,0 +1,36 @@
+info:
+  name: List Accounts
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{base_url}}/program-accounts"
+  params:
+    - name: status
+      value: ""
+      type: query
+      description: saving | target_reached | booking_requested | booking_processed | booking_completed | cancelled
+      disabled: true
+    - name: program_package_id
+      value: ""
+      type: query
+      description: Filter paket
+      disabled: true
+    - name: page
+      value: "1"
+      type: query
+      description: Nomor halaman (default: 1)
+      disabled: true
+    - name: per_page
+      value: "15"
+      type: query
+      description: Jumlah per halaman (max 100)
+      disabled: true
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

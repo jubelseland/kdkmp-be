@@ -7,7 +7,6 @@ use App\Models\SavingTransaction;
 use App\Services\AutoJournalService;
 use App\Services\NotificationService;
 use App\Services\Simkopdes\SimkopdesOutboxService;
-use App\Services\Simkopdes\SimkopdesPayloadMapper;
 use Illuminate\Support\Facades\Log;
 
 class SavingTransactionObserver
@@ -118,13 +117,7 @@ class SavingTransactionObserver
             return;
         }
 
-        $endpoint = (string) config('simkopdes.endpoints.report_saving_transaction');
-        if ($endpoint === '') {
-            return;
-        }
-
-        $payload = app(SimkopdesPayloadMapper::class)->savingTransaction($transaction);
-        app(SimkopdesOutboxService::class)->enqueue($endpoint, $payload, $transaction);
+        app(SimkopdesOutboxService::class)->enqueueCooperativeSaving($transaction);
     }
 
     /**

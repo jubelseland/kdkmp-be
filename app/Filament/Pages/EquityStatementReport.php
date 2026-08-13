@@ -2,16 +2,27 @@
 
 namespace App\Filament\Pages;
 
+use App\Exports\EquityStatementExport;
+use App\Models\ChartOfAccount;
+use App\Models\JournalEntryDetail;
+use App\Models\ShuPeriod;
+use App\Services\FinancialReportService;
 use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Carbon\Carbon;
+use Filament\Actions\Action;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
+use Filament\Notifications\Notification;
 use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
 use Filament\Pages\Page;
-use Filament\Support\Icons\Heroicon;
-use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Section;
-use Filament\Forms\Components\DatePicker;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\Log;
+use Maatwebsite\Excel\Facades\Excel;
 use UnitEnum;
-use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 
 class EquityStatementReport extends Page
 {
@@ -23,11 +34,13 @@ class EquityStatementReport extends Page
 
     protected static ?string $slug = 'equity-statement-report';
 
+    protected static ?string $title = 'Laporan Perubahan Ekuitas';
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedPresentationChartLine;
 
     protected static ?string $navigationLabel = 'Laporan Perubahan Ekuitas';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Laporan Keuangan';
+    protected static string|UnitEnum|null $navigationGroup = 'Laporan Keuangan';
 
     protected static ?int $navigationSort = 6;
 
@@ -60,7 +73,7 @@ class EquityStatementReport extends Page
         $filters = $this->pageFilters ?? [];
         $startDate = $filters['start_date'] ?? Carbon::now()->startOfMonth();
 
-        if ($startDate instanceof \Carbon\Carbon) {
+        if ($startDate instanceof Carbon) {
             return $startDate->format('Y-m-d');
         } elseif (is_string($startDate)) {
             try {
@@ -78,7 +91,7 @@ class EquityStatementReport extends Page
         $filters = $this->pageFilters ?? [];
         $endDate = $filters['end_date'] ?? Carbon::now()->endOfMonth();
 
-        if ($endDate instanceof \Carbon\Carbon) {
+        if ($endDate instanceof Carbon) {
             return $endDate->format('Y-m-d');
         } elseif (is_string($endDate)) {
             try {
@@ -101,18 +114,14 @@ class EquityStatementReport extends Page
                         DatePicker::make('start_date')
                             ->label('Tanggal Mulai')
                             ->default(Carbon::now()->startOfMonth())
-                            ->maxDate(fn($get) => $get('end_date') ?? Carbon::now())
-                            ->native(false)
-                            ->displayFormat('d/m/Y')
+                            ->maxDate(fn ($get) => $get('end_date') ?? Carbon::now())
                             ->required()
                             ->live(),
                         DatePicker::make('end_date')
                             ->label('Tanggal Akhir')
                             ->default(Carbon::now()->endOfMonth())
-                            ->minDate(fn($get) => $get('start_date'))
+                            ->minDate(fn ($get) => $get('start_date'))
                             ->maxDate(Carbon::now())
-                            ->native(false)
-                            ->displayFormat('d/m/Y')
                             ->required()
                             ->live(),
                     ])
@@ -124,11 +133,11 @@ class EquityStatementReport extends Page
     {
         return [
             // Filter Periode Action
-            \Filament\Actions\Action::make('filter_period')
+            Action::make('filter_period')
                 ->label('Filter Periode')
                 ->icon('heroicon-o-funnel')
                 ->form([
-                    \Filament\Forms\Components\Select::make('period')
+                    Select::make('period')
                         ->label('Pilih Periode')
                         ->placeholder('Pilih salah satu opsi')
                         ->options([
@@ -138,7 +147,7 @@ class EquityStatementReport extends Page
                             'last_year' => 'Tahun Lalu',
                             'custom' => 'Kustom (Pilih Tanggal)',
                         ])
-                        ->default(fn() => $this->getCurrentPeriod())
+                        ->default(fn () => $this->getCurrentPeriod())
                         ->native(false)
                         ->reactive()
                         ->afterStateUpdated(function ($set, $state) {
@@ -151,26 +160,22 @@ class EquityStatementReport extends Page
                                 $set('end_date', $this->getFilterEndDate());
                             }
                         }),
-                    \Filament\Forms\Components\DatePicker::make('start_date')
+                    DatePicker::make('start_date')
                         ->label('Tanggal Mulai')
-                        ->displayFormat('d/m/Y')
-                        ->native(false)
-                        ->default(fn() => $this->getFilterStartDate())
-                        ->maxDate(fn(\Filament\Schemas\Components\Utilities\Get $get) => $get('end_date') ?: now())
+                        ->default(fn () => $this->getFilterStartDate())
+                        ->maxDate(fn (Get $get) => $get('end_date') ?: now())
                         ->maxDate(now())
-                        ->visible(fn(\Filament\Schemas\Components\Utilities\Get $get) => $get('period') === 'custom')
+                        ->visible(fn (Get $get) => $get('period') === 'custom')
                         ->reactive()
-                        ->required(fn(\Filament\Schemas\Components\Utilities\Get $get) => $get('period') === 'custom'),
-                    \Filament\Forms\Components\DatePicker::make('end_date')
+                        ->required(fn (Get $get) => $get('period') === 'custom'),
+                    DatePicker::make('end_date')
                         ->label('Tanggal Akhir')
-                        ->displayFormat('d/m/Y')
-                        ->native(false)
-                        ->default(fn() => $this->getFilterEndDate())
-                        ->minDate(fn(\Filament\Schemas\Components\Utilities\Get $get) => $get('start_date'))
+                        ->default(fn () => $this->getFilterEndDate())
+                        ->minDate(fn (Get $get) => $get('start_date'))
                         ->maxDate(now())
-                        ->visible(fn(\Filament\Schemas\Components\Utilities\Get $get) => $get('period') === 'custom')
+                        ->visible(fn (Get $get) => $get('period') === 'custom')
                         ->reactive()
-                        ->required(fn(\Filament\Schemas\Components\Utilities\Get $get) => $get('period') === 'custom'),
+                        ->required(fn (Get $get) => $get('period') === 'custom'),
                 ])
                 ->modalHeading('Filter Periode Laporan')
                 ->modalDescription('Pilih periode untuk melihat laporan perubahan ekuitas')
@@ -180,12 +185,13 @@ class EquityStatementReport extends Page
                     $endDate = $data['end_date'] ?? null;
 
                     if ($period === 'custom') {
-                        if (!$startDate || !$endDate) {
-                            \Filament\Notifications\Notification::make()
+                        if (! $startDate || ! $endDate) {
+                            Notification::make()
                                 ->title('Error')
                                 ->body('Tanggal mulai dan tanggal akhir harus diisi.')
                                 ->danger()
                                 ->send();
+
                             return;
                         }
                         $this->pageFilters['start_date'] = Carbon::parse($startDate)->format('Y-m-d');
@@ -198,18 +204,18 @@ class EquityStatementReport extends Page
 
                     // Page akan otomatis refresh karena pageFilters berubah
 
-                    \Filament\Notifications\Notification::make()
+                    Notification::make()
                         ->title('Filter Diperbarui')
                         ->body('Periode laporan telah diperbarui.')
                         ->success()
                         ->send();
                 }),
-            \Filament\Actions\Action::make('export_excel')
+            Action::make('export_excel')
                 ->label('Export Excel')
                 ->icon('heroicon-o-document-arrow-up')
                 ->color('success')
                 ->form([
-                    \Filament\Forms\Components\Select::make('period')
+                    Select::make('period')
                         ->label('Pilih Periode')
                         ->placeholder('Pilih salah satu opsi')
                         ->options([
@@ -228,24 +234,20 @@ class EquityStatementReport extends Page
                                 $set('end_date', null);
                             }
                         }),
-                    \Filament\Forms\Components\DatePicker::make('start_date')
+                    DatePicker::make('start_date')
                         ->label('Tanggal Mulai')
-                        ->displayFormat('d/m/Y')
-                        ->native(false)
-                        ->maxDate(fn(\Filament\Schemas\Components\Utilities\Get $get) => $get('end_date') ?: now())
+                        ->maxDate(fn (Get $get) => $get('end_date') ?: now())
                         ->maxDate(now())
-                        ->visible(fn(\Filament\Schemas\Components\Utilities\Get $get) => $get('period') === 'custom')
+                        ->visible(fn (Get $get) => $get('period') === 'custom')
                         ->reactive()
-                        ->required(fn(\Filament\Schemas\Components\Utilities\Get $get) => $get('period') === 'custom'),
-                    \Filament\Forms\Components\DatePicker::make('end_date')
+                        ->required(fn (Get $get) => $get('period') === 'custom'),
+                    DatePicker::make('end_date')
                         ->label('Tanggal Akhir')
-                        ->displayFormat('d/m/Y')
-                        ->native(false)
-                        ->minDate(fn(\Filament\Schemas\Components\Utilities\Get $get) => $get('start_date'))
+                        ->minDate(fn (Get $get) => $get('start_date'))
                         ->maxDate(now())
-                        ->visible(fn(\Filament\Schemas\Components\Utilities\Get $get) => $get('period') === 'custom')
+                        ->visible(fn (Get $get) => $get('period') === 'custom')
                         ->reactive()
-                        ->required(fn(\Filament\Schemas\Components\Utilities\Get $get) => $get('period') === 'custom'),
+                        ->required(fn (Get $get) => $get('period') === 'custom'),
                 ])
                 ->modalHeading('Export Laporan Perubahan Ekuitas')
                 ->modalDescription('Pilih periode untuk export data laporan perubahan ekuitas')
@@ -257,7 +259,7 @@ class EquityStatementReport extends Page
                     $endDate = $data['end_date'] ?? null;
 
                     if ($period === 'custom') {
-                        if (!$startDate || !$endDate) {
+                        if (! $startDate || ! $endDate) {
                             throw new \Exception('Tanggal mulai dan tanggal akhir harus diisi.');
                         }
                         $startDate = Carbon::parse($startDate)->format('Y-m-d');
@@ -268,10 +270,10 @@ class EquityStatementReport extends Page
                         $endDate = $dateRange['end'];
                     }
 
-                    $fileName = 'Laporan_Perubahan_Ekuitas_' . Carbon::parse($startDate)->format('Y-m-d') . '_to_' . Carbon::parse($endDate)->format('Y-m-d') . '.xlsx';
+                    $fileName = 'Laporan_Perubahan_Ekuitas_'.Carbon::parse($startDate)->format('Y-m-d').'_to_'.Carbon::parse($endDate)->format('Y-m-d').'.xlsx';
 
-                    return \Maatwebsite\Excel\Facades\Excel::download(
-                        new \App\Exports\EquityStatementExport($cooperativeId, $startDate, $endDate),
+                    return Excel::download(
+                        new EquityStatementExport($cooperativeId, $startDate, $endDate),
                         $fileName
                     );
                 }),
@@ -336,12 +338,12 @@ class EquityStatementReport extends Page
         $startDate = $this->getFilterStartDate();
         $endDate = $this->getFilterEndDate();
 
-        if (!$cooperativeId) {
+        if (! $cooperativeId) {
             return $this->getEmptyEquityStatement($startDate, $endDate);
         }
 
         try {
-            $service = new \App\Services\FinancialReportService();
+            $service = new FinancialReportService;
             $equityStatement = $service->getEquityStatement($cooperativeId, $startDate, $endDate);
 
             // Get Income Statement untuk OCI dan SHU
@@ -350,13 +352,14 @@ class EquityStatementReport extends Page
             // Enhance equity statement dengan breakdown detail
             return $this->enhanceEquityStatement($equityStatement, $incomeStatement, $cooperativeId, $startDate, $endDate);
         } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::error('Error getting equity statement: ' . $e->getMessage(), [
+            Log::error('Error getting equity statement: '.$e->getMessage(), [
                 'cooperative_id' => $cooperativeId,
                 'start_date' => $startDate,
                 'end_date' => $endDate,
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
+
             return $this->getEmptyEquityStatement($startDate, $endDate);
         }
     }
@@ -430,7 +433,7 @@ class EquityStatementReport extends Page
     protected function getShuDistribution(int $cooperativeId, Carbon $startDate, Carbon $endDate): float
     {
         // Get SHU periods yang dihitung dalam periode
-        $periods = \App\Models\ShuPeriod::where('cooperative_id', $cooperativeId)
+        $periods = ShuPeriod::where('cooperative_id', $cooperativeId)
             ->whereBetween('calculated_at', [$startDate, $endDate])
             ->where('status', '!=', 'draft')
             ->get();
@@ -453,13 +456,13 @@ class EquityStatementReport extends Page
     protected function getHibahReceived(int $cooperativeId, Carbon $startDate, Carbon $endDate): float
     {
         // Get transactions to Hibah account (3103) in period
-        $hibahAccount = \App\Models\ChartOfAccount::where('code', '3103')->first();
-        if (!$hibahAccount) {
+        $hibahAccount = ChartOfAccount::where('code', '3103')->first();
+        if (! $hibahAccount) {
             return 0;
         }
 
         // Get period transactions directly
-        $periodBalance = \App\Models\JournalEntryDetail::whereHas('journalEntry', function ($query) use ($cooperativeId, $startDate, $endDate) {
+        $periodBalance = JournalEntryDetail::whereHas('journalEntry', function ($query) use ($cooperativeId, $startDate, $endDate) {
             $query->where('cooperative_id', $cooperativeId)
                 ->where('status', 'posted')
                 ->whereBetween('journal_date', [$startDate, $endDate]);
@@ -474,13 +477,13 @@ class EquityStatementReport extends Page
 
     protected function getModalAddition(int $cooperativeId, Carbon $startDate, Carbon $endDate, string $accountCode): float
     {
-        $account = \App\Models\ChartOfAccount::where('code', $accountCode)->first();
-        if (!$account) {
+        $account = ChartOfAccount::where('code', $accountCode)->first();
+        if (! $account) {
             return 0;
         }
 
         // Get period transactions directly
-        $periodBalance = \App\Models\JournalEntryDetail::whereHas('journalEntry', function ($query) use ($cooperativeId, $startDate, $endDate) {
+        $periodBalance = JournalEntryDetail::whereHas('journalEntry', function ($query) use ($cooperativeId, $startDate, $endDate) {
             $query->where('cooperative_id', $cooperativeId)
                 ->where('status', 'posted')
                 ->whereBetween('journal_date', [$startDate, $endDate]);
@@ -495,13 +498,13 @@ class EquityStatementReport extends Page
 
     protected function getModalReduction(int $cooperativeId, Carbon $startDate, Carbon $endDate, string $accountCode): float
     {
-        $account = \App\Models\ChartOfAccount::where('code', $accountCode)->first();
-        if (!$account) {
+        $account = ChartOfAccount::where('code', $accountCode)->first();
+        if (! $account) {
             return 0;
         }
 
         // Get period transactions directly
-        $periodBalance = \App\Models\JournalEntryDetail::whereHas('journalEntry', function ($query) use ($cooperativeId, $startDate, $endDate) {
+        $periodBalance = JournalEntryDetail::whereHas('journalEntry', function ($query) use ($cooperativeId, $startDate, $endDate) {
             $query->where('cooperative_id', $cooperativeId)
                 ->where('status', 'posted')
                 ->whereBetween('journal_date', [$startDate, $endDate]);

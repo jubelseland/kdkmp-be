@@ -2,8 +2,11 @@
 
 namespace App\Providers\Filament;
 
+use AchyutN\FilamentLogViewer\FilamentLogViewer;
 use App\Livewire\UpdatePassword;
 use App\Models\Cooperative;
+use App\Models\User;
+use App\Support\SafePermission;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
@@ -15,17 +18,16 @@ use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
-use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Jeffgreco13\FilamentBreezy\BreezyCore;
 use Jeffgreco13\FilamentBreezy\Pages\MyProfilePage;
-use pxlrbt\FilamentEnvironmentIndicator\EnvironmentIndicatorPlugin;
 
 class KoperasiPanelProvider extends PanelProvider
 {
@@ -41,6 +43,7 @@ class KoperasiPanelProvider extends PanelProvider
             ->sidebarCollapsibleOnDesktop()
             ->viteTheme('resources/css/filament/koperasi/theme.css')
             ->darkMode(false)
+            // ->spa()
             ->spaUrlExceptions([
                 '*/pos',
             ])
@@ -82,9 +85,13 @@ class KoperasiPanelProvider extends PanelProvider
                 NavigationGroup::make()
                     ->label('Manajemen Pengguna'),
                 NavigationGroup::make()
-                    ->label('System'),
+                    ->label('Log & Aktivitas')
+                    ->icon('heroicon-o-clipboard-document-list'),
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
+            ->resources([
+                config('filament-logger.activity_resource'),
+            ])
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
@@ -107,18 +114,24 @@ class KoperasiPanelProvider extends PanelProvider
             ->databaseTransactions()
             ->plugins([
                 GlobalSearchModalPlugin::make(),
-                EnvironmentIndicatorPlugin::make()
-                    ->color(fn() => match (app()->environment()) {
-                        'production' => null,
-                        'staging' => Color::Orange,
-                        default => Color::Violet,
-                    })
-                    ->showBadge(true)
-                    ->showBorder(false)
-                    ->badgePosition(PanelsRenderHook::TOPBAR_LOGO_BEFORE),
                 FilamentShieldPlugin::make()
                     ->scopeToTenant(false)
                     ->navigationGroup('Manajemen Pengguna'),
+                FilamentLogViewer::make()
+                    ->navigationLabel('Log Aplikasi')
+                    ->navigationGroup('Log & Aktivitas')
+                    ->navigationSort(20)
+                    ->authorize(function (): bool {
+                        $user = Auth::user();
+                        if (! $user instanceof User) {
+                            return false;
+                        }
+
+                        return SafePermission::userCanAny($user, [
+                            'View:LogTable',
+                            'View:LogViewer',
+                        ]);
+                    }),
                 BreezyCore::make()
                     ->myProfile(
                         shouldRegisterUserMenu: true,

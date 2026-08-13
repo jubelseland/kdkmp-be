@@ -1,0 +1,32 @@
+info:
+  name: Calculate Tenor
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{base_url}}/program-packages/{{package_id}}/calculate-tenor"
+  body:
+    type: multipart-form
+    data:
+      - name: program_package_variant_id
+        type: text
+        value: "2"
+      - name: tenor_months
+        type: text
+        value: "24"
+      - name: start_date
+        type: text
+        value: 2026-07-20
+  auth: inherit
+
+runtime:
+  variables:
+    - name: package_id
+      value: "1"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -5,11 +5,13 @@ namespace App\Filament\Resources\TrialBalanceReports;
 use App\Filament\Resources\TrialBalanceReports\Pages\ListTrialBalanceReports;
 use App\Filament\Resources\TrialBalanceReports\Tables\TrialBalanceReportsTable;
 use App\Models\ChartOfAccount;
+use App\Models\User;
+use App\Support\SafePermission;
 use BackedEnum;
 use Filament\Resources\Resource;
-use Illuminate\Support\Facades\Auth;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Auth;
 use UnitEnum;
 
 class TrialBalanceReportResource extends Resource
@@ -24,7 +26,7 @@ class TrialBalanceReportResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Neraca Saldo';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Laporan Keuangan';
+    protected static string|UnitEnum|null $navigationGroup = 'Laporan Keuangan';
 
     protected static ?int $navigationSort = 4;
 
@@ -47,10 +49,10 @@ class TrialBalanceReportResource extends Resource
 
     public static function canViewAny(): bool
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = Auth::user();
 
-        if (!$user) {
+        if (! $user) {
             return false;
         }
 
@@ -59,9 +61,9 @@ class TrialBalanceReportResource extends Resource
             return true;
         }
 
-        // Cek custom permission untuk TrialBalanceReport (snake_case di database)
-        return $user->can('view_any:_trial_balance_report')
-            || $user->can('ViewAny:TrialBalanceReport')
-            || $user->hasPermissionTo('view_any:_trial_balance_report');
+        return SafePermission::userCanAny($user, [
+            'ViewAny:TrialBalanceReport',
+            'view_any:_trial_balance_report',
+        ]);
     }
 }

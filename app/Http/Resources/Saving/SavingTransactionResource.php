@@ -9,8 +9,6 @@ use Illuminate\Http\Request;
 class SavingTransactionResource extends ApiJsonResource
 {
     /**
-     * Transform the resource into an array.
-     *
      * @return array<string, mixed>
      */
     public function toArray(Request $request): array
@@ -27,26 +25,29 @@ class SavingTransactionResource extends ApiJsonResource
             'description' => $this->description,
             'transaction_date' => $this->transaction_date?->format('Y-m-d'),
             'transfer_proof' => MediaUrl::fromKey($this->transfer_proof),
-            'saving_account' => $this->when($this->relationLoaded('savingAccount') && $this->savingAccount, [
-                'id' => $this->savingAccount?->id,
-                'account_number' => $this->savingAccount?->account_number,
-                'saving_type' => $this->when($this->savingAccount?->relationLoaded('savingType') && $this->savingAccount?->savingType, [
-                    'id' => $this->savingAccount?->savingType?->id,
-                    'name' => $this->savingAccount?->savingType?->name,
-                    'code' => $this->savingAccount?->savingType?->code,
-                ]),
+            'saving_account' => $this->whenLoaded('savingAccount', fn () => [
+                'id' => $this->savingAccount->id,
+                'account_number' => $this->savingAccount->account_number,
+                'saving_type' => $this->when(
+                    $this->savingAccount->relationLoaded('savingType'),
+                    fn () => [
+                        'id' => $this->savingAccount->savingType?->id,
+                        'name' => $this->savingAccount->savingType?->name,
+                        'code' => $this->savingAccount->savingType?->code,
+                    ]
+                ),
             ]),
-            'payment_method' => $this->when($this->relationLoaded('paymentMethod') && $this->paymentMethod, [
-                'id' => $this->paymentMethod?->id,
-                'name' => $this->paymentMethod?->name,
-                'type' => $this->paymentMethod?->type,
+            'payment_method' => $this->whenLoaded('paymentMethod', fn () => [
+                'id' => $this->paymentMethod->id,
+                'name' => $this->paymentMethod->name,
+                'type' => $this->paymentMethod->type,
             ]),
-            'processed_by' => $this->when($this->relationLoaded('processedBy') && $this->processedBy, [
-                'id' => $this->processedBy?->id,
-                'name' => $this->processedBy?->name,
+            'processed_by' => $this->whenLoaded('processedBy', fn () => [
+                'id' => $this->processedBy->id,
+                'name' => $this->processedBy->name,
             ]),
-            'created_at' => $this->created_at->format('Y-m-d H:i:s'),
-            'updated_at' => $this->updated_at->format('Y-m-d H:i:s'),
+            'created_at' => $this->created_at?->toISOString(),
+            'updated_at' => $this->updated_at?->toISOString(),
         ];
     }
 }

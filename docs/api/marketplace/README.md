@@ -1,0 +1,405 @@
+# Marketplace API
+
+Toko, produk, kategori, keranjang, dan pesanan (checkout, ongkir, batalkan, konfirmasi terima).
+
+Fondasi: [overview](../_conventions/overview.md) · [error handling](../_conventions/error-handling.md) · [pagination](../_conventions/pagination.md) · [idempotency](../_conventions/idempotency.md)
+
+## Base path
+
+```text
+/api/v1
+```
+
+## Auth & middleware
+
+Semua endpoint di modul ini: Sanctum + `member.exists`.
+
+| Mutasi | Extra |
+| --- | --- |
+| Cart store/update/destroy | `throttle:transactions` |
+| Checkout | `throttle:checkout` + idempotency (`Idempotency-Key` wajib di `/api/v1`) |
+| Cancel / confirm-delivery | `throttle:transactions` |
+
+## Daftar endpoint
+
+| Method | Path | Keterangan |
+| --- | --- | --- |
+| GET | `/stores` | Daftar toko (paginated) |
+| GET | `/stores/{id}` | Detail toko |
+| GET | `/stores/{id}/products` | Produk per toko (paginated) |
+| GET | `/products` | Katalog produk (paginated) |
+| GET | `/products/{id\|slug}` | Detail produk |
+| GET | `/categories` | Kategori (tanpa pagination) |
+| GET | `/categories/{id\|slug}` | Detail kategori |
+| GET | `/cart` | Keranjang (grup per toko) |
+| POST | `/cart` | Tambah item |
+| PUT/PATCH | `/cart/{cart}` | Ubah qty |
+| DELETE | `/cart/{cart}` | Hapus item |
+| GET | `/orders` | Daftar pesanan (paginated) |
+| GET | `/orders/{id}` | Detail pesanan |
+| POST | `/orders/calculate-shipping` | Preview ongkir |
+| POST | `/orders/checkout` | Checkout dari keranjang |
+| PUT | `/orders/{id}/cancel` | Batalkan |
+| PUT | `/orders/{id}/confirm-delivery` | Konfirmasi diterima |
+
+Tipe produk/toko umum: `grocery` \| `pharmacy` \| `general`.
+
+---
+
+## 1. Toko
+
+### List
+
+`GET /api/v1/stores`
+
+| Query | Keterangan |
+| --- | --- |
+| `type` | string atau array: `grocery`, `pharmacy`, `general` |
+| `is_active` | boolean (default `true`) |
+| `page`, `per_page` | max 100 |
+
+**200** — `data.stores[]` + `meta.pagination` + `links`. Timestamps ISO `Z`.
+
+### Detail
+
+`GET /api/v1/stores/{id}`
+
+| HTTP | `code` |
+| --- | --- |
+| 404 | `store.not_found` |
+
+### Produk per toko
+
+`GET /api/v1/stores/{id}/products`
+
+| Query | Keterangan |
+| --- | --- |
+| `is_featured`, `in_stock` | boolean (`in_stock` default `true` jika filter dipakai) |
+| `page`, `per_page` | max 100 |
+
+Response: `data.store`, `data.products[]` + pagination. List **tanpa** `purchase_price`.
+
+| HTTP | `code` |
+| --- | --- |
+| 404 | `store.not_found` |
+
+---
+
+## 2. Produk
+
+### List
+
+`GET /api/v1/products`
+
+| Query | Keterangan |
+| --- | --- |
+| `store_id`, `category_id` | int |
+| `type` | string/array tipe produk |
+| `is_featured`, `in_stock` | boolean (`in_stock` default `true` jika diisi filter) |
+| `search` | max 255 |
+| `sort_by` | `name` \| `price_asc` \| `price_desc` \| `newest` |
+| `min_price`, `max_price` | numeric |
+| `page`, `per_page` | max 100 |
+
+**200** — `data.products[]` + pagination.  
+Field list: `id`, `sku`, `name`, `slug`, `selling_price`, `store`, `categories`, `units`, timestamps.  
+**Tanpa** `purchase_price` di list.
+
+### Detail
+
+`GET /api/v1/products/{id|slug}`
+
+Termasuk `purchase_price` dan `units[]`.
+
+| HTTP | `code` |
+| --- | --- |
+| 404 | `product.not_found` |
+
+---
+
+## 3. Kategori
+
+### List
+
+`GET /api/v1/categories` — **bukan** paginated.
+
+| Query | Keterangan |
+| --- | --- |
+| `type` | string/array |
+| `parent_id` | kosong/`null` = semua; tidak dikirim = root saja; angka = anak parent tsb |
+| `include_children` | boolean |
+
+**200** — `data.categories[]` (ada `children_count` saat di-eager).
+
+### Detail
+
+`GET /api/v1/categories/{id|slug}`
+
+| HTTP | `code` |
+| --- | --- |
+| 404 | `category.not_found` |
+
+---
+
+## 4. Keranjang
+
+### Lihat
+
+`GET /api/v1/cart?type=grocery` (`type` opsional, string/array)
+
+```json
+{
+  "data": {
+    "cart": [
+      {
+        "store": { "id": 1, "name": "...", "slug": "...", "store_type": "grocery", "logo": "..." },
+        "items": [
+          {
+            "id": 10,
+            "product": { "id": 1, "sku": "...", "name": "...", "type": "grocery", "images": [] },
+            "quantity": 2,
+            "unit_price": 65000,
+            "total_price": 130000,
+            "is_available": true,
+            "max_quantity": 20,
+            "created_at": "...Z"
+          }
+        ],
+        "store_total": 130000
+      }
+    ],
+    "summary": {
+      "total_items": 2,
+      "total_amount": 130000,
+      "total_stores": 1
+    }
+  }
+}
+```
+
+### Tambah
+
+`POST /api/v1/cart`
+
+```json
+{
+  "product_id": 1,
+  "quantity": 2,
+  "product_unit_id": null
+}
+```
+
+**201** — `data.cart_item` (`id`, `product` dengan `selling_price`/`effective_price`, `quantity`, `product_unit`, `unit_price`, `total_price`).
+
+### Ubah qty / hapus
+
+`PUT|PATCH /api/v1/cart/{cart}` → `{ "quantity": 3 }`  
+`DELETE /api/v1/cart/{cart}` → `data: null`
+
+| HTTP | `code` |
+| --- | --- |
+| 404 | `order.cart_item_not_found` |
+| 404 | `order.product_not_found` |
+| 422 | `order.invalid_product_unit` |
+| 422 | `order.insufficient_stock` |
+| 422 | `order.product_inactive` |
+| 422 | `validation_failed` |
+
+---
+
+## 5. Pesanan
+
+### List
+
+`GET /api/v1/orders`
+
+| Query | Nilai |
+| --- | --- |
+| `status` | `pending` \| `confirmed` \| `processed` \| `on_delivery` \| `delivered` \| `completed` \| `cancelled` |
+| `delivery_type` | `pickup` \| `delivery` |
+| `type` | `grocery` \| `pharmacy` \| `general` |
+| `start_date`, `end_date` | `Y-m-d` |
+| `page`, `per_page` | |
+
+**200** — `data.orders[]` + pagination.  
+Field: `id`, `order_number`, `status`, `delivery_type`, `total_amount`, `product_types`, `order_date` (`Y-m-d`), `created_at` (`Z`).
+
+### Detail
+
+`GET /api/v1/orders/{id}`
+
+Termasuk `subtotal`, `stores[]` (grup item per toko), `payment_method`, timestamps.
+
+| HTTP | `code` |
+| --- | --- |
+| 404 | `order.not_found` |
+
+### Hitung ongkir
+
+`POST /api/v1/orders/calculate-shipping`
+
+Ongkir dihitung dari **jarak GPS** (toko → alamat/koordinat tujuan), ditambah **biaya berat** jika melebihi threshold koperasi, dengan **biaya minimal** untuk jarak dekat. Detail tarif diatur per koperasi di admin.
+
+```json
+{
+  "store_id": 1,
+  "delivery_address_id": 5,
+  "total_weight": 2.5,
+  "cart_item_ids": [10, 11]
+}
+```
+
+Alternatif koordinat (tanpa alamat): `destination_latitude` + `destination_longitude` (wajib berpasangan jika tanpa `delivery_address_id`).
+
+**200**
+
+```json
+{
+  "data": {
+    "distance": 3.2,
+    "base_fee": 5000,
+    "weight_fee": 1000,
+    "total_fee": 6000,
+    "breakdown": {},
+    "formatted": {
+      "distance": "3,20 km",
+      "base_fee": "Rp 5.000",
+      "weight_fee": "Rp 1.000",
+      "total_fee": "Rp 6.000"
+    }
+  }
+}
+```
+
+| HTTP | `code` |
+| --- | --- |
+| 404 | `order.delivery_address_not_found` |
+| 422 | `order.address_coordinates_missing` |
+| 422 | `validation_failed` |
+
+### Checkout
+
+`POST /api/v1/orders/checkout`  
+Header: `Idempotency-Key` (wajib di v1)  
+Body JSON atau multipart.
+
+```json
+{
+  "type": "grocery",
+  "delivery_type": "delivery",
+  "delivery_address_id": 5,
+  "payment_method_id": 2,
+  "order_notes": "Tolong packing rapi",
+  "delivery_fee": 6000,
+  "admin_fee": 0,
+  "discount": 0
+}
+```
+
+| Field | Catatan |
+| --- | --- |
+| `type` | Opsional — filter item keranjang yang di-checkout |
+| `delivery_type` | `pickup` \| `delivery` |
+| `delivery_address_id` | Wajib jika `delivery` |
+| `prescription_file` | Opsional; jpg/png/pdf max 5MB (farmasi) |
+| `transfer_proof` | Opsional; jpg/png/pdf max 5MB |
+
+**201** — body order (mirip detail) + opsional `payment` untuk VA.  
+Pesan VA: “Pesanan berhasil dibuat. Silakan transfer ke nomor Virtual Account berikut.” — lihat [payment/gateway.md](../payment/gateway.md).
+
+| HTTP | `code` |
+| --- | --- |
+| 422 | `order.cart_empty` |
+| 422 | `order.prescription_required` |
+| 422 | `order.checkout_validation_failed` (+ `errors` detail) |
+| 422 | `order.delivery_address_required` |
+| 404 | `order.delivery_address_not_found` |
+| 404 | `order.payment_method_not_found` |
+| 422 | `order.operation_failed` |
+| 422 | `idempotency_key_required` |
+| 422 | `validation_failed` |
+
+### Batalkan
+
+`PUT /api/v1/orders/{id}/cancel`
+
+```json
+{ "cancellation_reason": "Berubah pikiran" }
+```
+
+`cancellation_reason` opsional (default: “Dibatalkan oleh anggota”).  
+Hanya status `pending` atau `confirmed`; stok dikembalikan.
+
+**200** — `data`: `id`, `order_number`, `status: cancelled`, `cancellation_reason` (tanpa `completed_date`).
+
+| HTTP | `code` |
+| --- | --- |
+| 404 | `order.not_found` |
+| 422 | `order.cannot_cancel` |
+
+### Konfirmasi terima
+
+`PUT /api/v1/orders/{id}/confirm-delivery`
+
+Dari `delivered` → `completed` dengan `completed_date` = `Y-m-d`.  
+Jika sudah `completed`: **200 idempotent** (tanggal tidak diubah ulang).
+
+| HTTP | `code` |
+| --- | --- |
+| 404 | `order.not_found` |
+| 422 | `order.cannot_confirm_delivery` |
+
+---
+
+## Ringkasan `code`
+
+| `code` | HTTP | Kapan |
+| --- | --- | --- |
+| `store.not_found` | 404 | Toko tidak ada |
+| `product.not_found` | 404 | Produk tidak ada |
+| `category.not_found` | 404 | Kategori tidak ada |
+| `order.not_found` | 404 | Pesanan tidak ada / bukan milik member |
+| `order.cart_item_not_found` | 404 | Item keranjang tidak ada |
+| `order.product_not_found` | 404 | Produk saat add cart |
+| `order.payment_method_not_found` | 404 | Metode bayar tidak valid |
+| `order.delivery_address_not_found` | 404 | Alamat tidak valid |
+| `order.cart_empty` | 422 | Keranjang kosong / filter kosong |
+| `order.insufficient_stock` | 422 | Stok tidak cukup |
+| `order.invalid_product_unit` | 422 | Unit tidak cocok |
+| `order.product_inactive` | 422 | Produk nonaktif |
+| `order.prescription_required` | 422 | Resep wajib (farmasi) |
+| `order.checkout_validation_failed` | 422 | Validasi checkout (lihat `errors`) |
+| `order.delivery_address_required` | 422 | Alamat wajib untuk delivery |
+| `order.address_coordinates_missing` | 422 | Alamat tanpa koordinat |
+| `order.cannot_cancel` | 422 | Status tidak bisa dibatalkan |
+| `order.cannot_confirm_delivery` | 422 | Bukan status `delivered` |
+| `order.operation_failed` | 422 | Gagal bisnis / gateway |
+| `member_not_found` | 404 | Belum punya member |
+| `validation_failed` | 422 | Form Request |
+| `idempotency_key_required` | 422 | Checkout v1 tanpa key |
+| `idempotency_key_conflict` | 409 | Key sama, payload beda |
+| `too_many_requests` | 429 | Throttle |
+
+---
+
+## Alur client (ringkas)
+
+1. Browse `stores` / `products` / `categories`.
+2. Isi `cart` (opsional `product_unit_id` untuk multi-unit).
+3. Jika delivery: `calculate-shipping` → pakai `total_fee` sebagai `delivery_fee` di checkout.
+4. `POST /orders/checkout` + `Idempotency-Key`; poll VA bila ada `data.payment`.
+5. Pantau `orders`; batalkan jika masih boleh; konfirmasi saat `delivered`.
+
+## Multi-unit produk
+
+- List/detail produk mengekspos `units[]` (label, harga, `conversion_factor`, default).
+- `POST /cart` menerima `product_unit_id` opsional; stok divalidasi dalam satuan dasar.
+- Item keranjang & order detail menyertakan snapshot `product_unit` / label unit.
+- Produk single-unit lama tetap jalan tanpa `product_unit_id`.
+
+## Catatan client
+
+1. Path relatif terhadap `/api/v1`.
+2. `order_date` / `completed_date` = `Y-m-d`; timestamps = ISO `Z`.
+3. Checkout di v1 **wajib** `Idempotency-Key`.
+4. Branch error lewat `code`, bukan teks `message`.

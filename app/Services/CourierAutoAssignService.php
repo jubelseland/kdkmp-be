@@ -2,11 +2,13 @@
 
 namespace App\Services;
 
+use App\Exceptions\OrderOperationException;
 use App\Helpers\NumberGenerator;
 use App\Models\Courier;
 use App\Models\DeliverySetting;
 use App\Models\DeliveryTracking;
 use App\Models\Order;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -123,6 +125,171 @@ class CourierAutoAssignService
         });
     }
 
+    /**
+     * Active couriers eligible for reassignment, keyed by id => "Name (code)".
+     *
+     * @return array<int, string>
+     */
+    public function eligibleCouriersForReassign(Order $order): array
+    {
+        if (! $order->cooperative_id) {
+            return [];
+        }
+
+        $query = Courier::query()
+            ->where('cooperative_id', $order->cooperative_id)
+            ->where('is_active', true);
+
+        $latestStatus = DeliveryTracking::getLatestStatusForOrder((int) $order->id);
+        $currentCourierId = $order->courier_id ? (int) $order->courier_id : null;
+
+        if ($latestStatus !== DeliveryTracking::STATUS_ON_HOLD) {
+            if ($currentCourierId) {
+                $query->where('id', '!=', $currentCourierId);
+            }
+
+            $onHoldCourierIds = $this->onHoldCourierIdsForOrder((int) $order->id);
+            if ($onHoldCourierIds !== []) {
+                $query->whereNotIn('id', $onHoldCourierIds);
+            }
+        }
+
+        return $query->orderBy('name')
+            ->get()
+            ->mapWithKeys(fn (Courier $courier): array => [
+                $courier->id => $courier->name.' ('.$courier->code.')',
+            ])
+            ->all();
+    }
+
+    public function assertCourierEligibleForReassign(Order $order, int $newCourierId): void
+    {
+        $latestStatus = DeliveryTracking::getLatestStatusForOrder((int) $order->id);
+
+        if ($latestStatus === DeliveryTracking::STATUS_ON_HOLD) {
+            return;
+        }
+
+        if ($order->courier_id && (int) $order->courier_id === $newCourierId) {
+            throw OrderOperationException::unprocessable(
+                'Driver baru tidak boleh sama dengan driver saat ini.',
+                'order.courier_same_as_current',
+            );
+        }
+
+        $hasOnHoldTracking = DeliveryTracking::query()
+            ->where('order_id', $order->id)
+            ->where('courier_id', $newCourierId)
+            ->where('status', DeliveryTracking::STATUS_ON_HOLD)
+            ->exists();
+
+        if ($hasOnHoldTracking) {
+            throw OrderOperationException::unprocessable(
+                'Driver ini tidak dapat di-assign kembali karena sebelumnya telah membuat status on_hold untuk pesanan ini.',
+                'order.courier_previously_on_hold',
+            );
+        }
+    }
+
+    /**
+     * @return array{order: Order, old_courier: Courier, new_courier: Courier, message: string}
+     */
+    public function reassignOrderToCourier(Order $order, int $newCourierId, ?string $reason = null): array
+    {
+        $reason = filled($reason) ? (string) $reason : 'Reassign driver';
+
+        return DB::transaction(function () use ($order, $newCourierId, $reason): array {
+            /** @var Order|null $lockedOrder */
+            $lockedOrder = Order::query()
+                ->whereKey($order->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $lockedOrder) {
+                throw OrderOperationException::notFound('Pesanan tidak ditemukan');
+            }
+
+            $oldCourierId = $lockedOrder->courier_id ? (int) $lockedOrder->courier_id : null;
+
+            if (! $oldCourierId) {
+                throw OrderOperationException::unprocessable(
+                    'Pesanan belum memiliki driver',
+                    'order.courier_missing',
+                );
+            }
+
+            $this->assertCourierEligibleForReassign($lockedOrder, $newCourierId);
+
+            $oldCourier = Courier::query()->find($oldCourierId);
+            $newCourier = Courier::query()
+                ->whereKey($newCourierId)
+                ->where('cooperative_id', $lockedOrder->cooperative_id)
+                ->where('is_active', true)
+                ->first();
+
+            if (! $oldCourier) {
+                throw OrderOperationException::notFound(
+                    'Driver saat ini tidak ditemukan',
+                    'order.current_courier_not_found',
+                );
+            }
+
+            if (! $newCourier) {
+                throw OrderOperationException::notFound(
+                    'Driver baru tidak ditemukan',
+                    'order.new_courier_not_found',
+                );
+            }
+
+            $lockedOrder->courier_id = $newCourier->id;
+            $lockedOrder->courier_assigned_at = now();
+            $lockedOrder->courier_notes = $reason;
+            $lockedOrder->save();
+
+            DeliveryTracking::query()->create([
+                'order_id' => $lockedOrder->id,
+                'courier_id' => $newCourier->id,
+                'status' => DeliveryTracking::STATUS_ASSIGNED,
+                'notes' => "Reassign dari driver {$oldCourier->name} ({$oldCourier->code}). Alasan: {$reason}",
+            ]);
+
+            $this->sendReassignNotification($lockedOrder, $newCourier);
+
+            $message = "Driver diganti dari {$oldCourier->name} ({$oldCourier->code}) menjadi {$newCourier->name} ({$newCourier->code}) untuk pesanan {$lockedOrder->order_number}";
+            if ($reason !== '') {
+                $message .= ". Alasan: {$reason}";
+            }
+
+            Log::info("CourierAutoAssignService: Order #{$lockedOrder->id} reassigned from courier #{$oldCourier->id} to #{$newCourier->id}");
+
+            return [
+                'order' => $lockedOrder->fresh(),
+                'old_courier' => $oldCourier,
+                'new_courier' => $newCourier,
+                'message' => $message,
+            ];
+        });
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function onHoldCourierIdsForOrder(int $orderId): array
+    {
+        /** @var Collection<int, int|string> $ids */
+        $ids = DeliveryTracking::query()
+            ->where('order_id', $orderId)
+            ->where('status', DeliveryTracking::STATUS_ON_HOLD)
+            ->distinct()
+            ->pluck('courier_id');
+
+        return $ids
+            ->filter()
+            ->map(fn ($id): int => (int) $id)
+            ->values()
+            ->all();
+    }
+
     private function sendNewOrderNotification(Order $order, Courier $courier): void
     {
         if (! $courier->fcm_token) {
@@ -141,6 +308,27 @@ class CourierAutoAssignService
             );
         } catch (\Throwable $e) {
             Log::error("CourierAutoAssignService: Failed to send courier notification. Error: {$e->getMessage()}");
+        }
+    }
+
+    private function sendReassignNotification(Order $order, Courier $courier): void
+    {
+        if (! $courier->fcm_token) {
+            return;
+        }
+
+        try {
+            app(FirebaseService::class)->sendNotification(
+                $courier->fcm_token,
+                'Tugas Pengiriman Baru (Reassign)!',
+                "Hai {$courier->name}, pesanan #{$order->order_number} dialihkan kepadamu. Segera proses ya!",
+                [
+                    'order_id' => (string) $order->id,
+                    'type' => 'NEW_ORDER',
+                ]
+            );
+        } catch (\Throwable $e) {
+            Log::error('CourierAutoAssignService: Failed to send reassign notification. Error: '.$e->getMessage());
         }
     }
 }

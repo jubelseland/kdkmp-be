@@ -3,8 +3,10 @@
 namespace App\Filament\Resources\SavingTypes\Pages;
 
 use App\Filament\Resources\SavingTypes\SavingTypeResource;
+use App\Services\SavingTypeService;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\CreateRecord;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
 class CreateSavingType extends CreateRecord
@@ -23,9 +25,19 @@ class CreateSavingType extends CreateRecord
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        // Set cooperative_id dari Filament tenant atau user
         $data['cooperative_id'] = Filament::getTenant()?->id ?? Auth::user()?->cooperative_id;
 
         return $data;
+    }
+
+    protected function handleRecordCreation(array $data): Model
+    {
+        $cooperativeId = (int) ($data['cooperative_id']
+            ?? Filament::getTenant()?->id
+            ?? Auth::user()?->cooperative_id);
+
+        return app(SavingTypeService::class)
+            ->createOrRestore($data, $cooperativeId)
+            ->savingType;
     }
 }

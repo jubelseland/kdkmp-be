@@ -5,8 +5,10 @@ namespace App\Filament\Resources\GeneralLedgerReports;
 use App\Filament\Resources\GeneralLedgerReports\Pages\ListGeneralLedgerReports;
 use App\Models\ChartOfAccount;
 use App\Models\User;
+use App\Support\SafePermission;
 use Carbon\Carbon;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
@@ -186,7 +188,10 @@ class GeneralLedgerReportResource extends Resource
                 SelectFilter::make('category')
                     ->label('Kategori')
                     ->options(function () {
+                        $cooperativeId = Filament::getTenant()?->id;
+
                         return ChartOfAccount::query()
+                            ->when($cooperativeId, fn ($q) => $q->forCooperative($cooperativeId))
                             ->where('is_active', true)
                             ->whereNotNull('category')
                             ->distinct()
@@ -231,9 +236,9 @@ class GeneralLedgerReportResource extends Resource
             return true;
         }
 
-        // Cek custom permission untuk GeneralLedgerReport (snake_case di database)
-        return $user->can('view_any:_general_ledger_report')
-            || $user->can('ViewAny:GeneralLedgerReport')
-            || $user->hasPermissionTo('view_any:_general_ledger_report');
+        return SafePermission::userCanAny($user, [
+            'ViewAny:GeneralLedgerReport',
+            'view_any:_general_ledger_report',
+        ]);
     }
 }

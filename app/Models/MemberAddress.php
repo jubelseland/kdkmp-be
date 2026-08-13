@@ -3,9 +3,9 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class MemberAddress extends Model
 {
@@ -14,18 +14,13 @@ class MemberAddress extends Model
     protected static function booted(): void
     {
         static::creating(function (MemberAddress $memberAddress) {
-            // Auto-fill village_id from cooperative's village if not provided
-            if (empty($memberAddress->village_id) && $memberAddress->member_id) {
-                $member = Member::with('cooperative')->find($memberAddress->member_id);
-                if ($member && $member->cooperative && $member->cooperative->village_id) {
-                    $memberAddress->village_id = $member->cooperative->village_id;
-                } else {
-                    // Fallback: use the first village if cooperative doesn't have village_id
-                    $firstVillage = Village::first();
-                    if ($firstVillage) {
-                        $memberAddress->village_id = $firstVillage->id;
-                    }
-                }
+            if (! empty($memberAddress->village_id) || ! $memberAddress->member_id) {
+                return;
+            }
+
+            $member = Member::with('cooperative')->find($memberAddress->member_id);
+            if ($member?->cooperative?->village_id) {
+                $memberAddress->village_id = $member->cooperative->village_id;
             }
         });
     }

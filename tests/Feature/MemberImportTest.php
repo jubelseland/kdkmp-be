@@ -1,0 +1,228 @@
+<?php
+
+use App\Enums\CooperativeType;
+use App\Exports\MemberTemplateDataSheet;
+use App\Exports\MemberTemplateExport;
+use App\Imports\MemberImport;
+use App\Models\Cooperative;
+use App\Models\Member;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
+use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
+
+uses(RefreshDatabase::class);
+
+function createCooperativeForMemberImport(): Cooperative
+{
+    return Cooperative::create([
+        'village_id' => null,
+        'nik' => '6300000000999',
+        'name' => 'Koperasi Import Test',
+        'type' => CooperativeType::KDKMP->value,
+        'status' => 'active',
+    ]);
+}
+
+it('template menandai kolom wajib dengan asterisk', function (): void {
+    $headings = (new MemberTemplateDataSheet)->headings();
+
+    expect($headings[0])->toBe('Nama Lengkap *')
+        ->and($headings[1])->toBe('Jenis Kelamin *')
+        ->and($headings[2])->toBe('NIK *')
+        ->and($headings[3])->toBe('No. Telepon *')
+        ->and($headings[4])->toBe('Email');
+});
+
+it('template export memuat sheet data dan petunjuk', function (): void {
+    $filename = 'test-member-template.xlsx';
+
+    Excel::store(new MemberTemplateExport, $filename, 'local');
+
+    $path = storage_path('app/private/'.$filename);
+
+    $spreadsheet = IOFactory::load($path);
+
+    expect($spreadsheet->getSheetCount())->toBe(2)
+        ->and($spreadsheet->getSheet(0)->getTitle())->toBe('Data Anggota')
+        ->and($spreadsheet->getSheet(1)->getTitle())->toBe('Petunjuk');
+
+    @unlink($path);
+});
+
+it('mengimpor baris dengan header template baru', function (): void {
+    $cooperative = createCooperativeForMemberImport();
+    $user = User::factory()->create(['cooperative_id' => $cooperative->id]);
+
+    Auth::login($user);
+
+    $rows = collect([
+        collect([
+            'nama_lengkap' => 'Andi Wijaya',
+            'jenis_kelamin' => 'L',
+            'nik' => '3201234567890099',
+            'no_telepon' => '081234567899',
+            'email' => 'andi.wijaya@example.com',
+            'password' => 'rahasia123',
+            'tempat_lahir' => 'Jakarta',
+            'tanggal_lahir' => '1990-01-01',
+            'tanggal_bergabung' => '2024-06-01',
+            'alamat' => 'Jl. Contoh No. 1',
+            'pekerjaan' => 'Karyawan',
+            'pendidikan' => 'S1',
+            'penghasilan_bulanan' => 5000000,
+            'nama_kontak_darurat' => 'Budi Wijaya',
+            'no_telepon_kontak_darurat' => '081298765499',
+        ]),
+    ]);
+
+    $importer = new MemberImport;
+    $importer->collection($rows);
+
+    expect($importer->getSuccessCount())->toBe(1)
+        ->and($importer->getFailureCount())->toBe(0);
+
+    $member = Member::query()
+        ->where('cooperative_id', $cooperative->id)
+        ->where('nik', '3201234567890099')
+        ->first();
+
+    expect($member)->not->toBeNull()
+        ->and($member->full_name)->toBe('Andi Wijaya')
+        ->and($member->membership_status)->toBe('pending')
+        ->and($member->user?->email)->toBe('andi.wijaya@example.com');
+});
+
+it('mengimpor baris dengan header legacy snake_case', function (): void {
+    $cooperative = createCooperativeForMemberImport();
+    $user = User::factory()->create(['cooperative_id' => $cooperative->id]);
+
+    Auth::login($user);
+
+    $rows = collect([
+        collect([
+            'nama_lengkap' => 'Rina Melati',
+            'jenis_kelamin' => 'P',
+            'nik' => '3201234567890088',
+            'no_telepon' => '082345678988',
+        ]),
+    ]);
+
+    $importer = new MemberImport;
+    $importer->collection($rows);
+
+    expect($importer->getErrors())->toBe([])
+        ->and($importer->getSuccessCount())->toBe(1);
+
+    expect(Member::query()->where('nik', '3201234567890088')->exists())->toBeTrue();
+});
+
+it('membuat email otomatis dengan domain kdkmp.co.id jika kolom email kosong', function (): void {
+    $cooperative = createCooperativeForMemberImport();
+    $user = User::factory()->create(['cooperative_id' => $cooperative->id]);
+
+    Auth::login($user);
+
+    $rows = collect([
+        collect([
+            'nama_lengkap' => 'Budi Santoso',
+            'jenis_kelamin' => 'L',
+            'nik' => '3201234567890055',
+            'no_telepon' => '081234567855',
+        ]),
+    ]);
+
+    $importer = new MemberImport;
+    $importer->collection($rows);
+
+    $member = Member::query()->where('nik', '3201234567890055')->first();
+
+    expect($importer->getSuccessCount())->toBe(1)
+        ->and($member?->user?->email)->toBe('budisantoso@kdkmp.co.id');
+});
+
+it('mengimpor tanggal bergabung dari serial number excel', function (): void {
+    $cooperative = createCooperativeForMemberImport();
+    $user = User::factory()->create(['cooperative_id' => $cooperative->id]);
+
+    Auth::login($user);
+
+    $joinSerial = ExcelDate::PHPToExcel(new DateTimeImmutable('2024-01-15'));
+
+    $rows = collect([
+        collect([
+            'nama_lengkap' => 'Dewi Lestari',
+            'jenis_kelamin' => 'P',
+            'nik' => '3201234567890077',
+            'no_telepon' => '081234567877',
+            'tanggal_bergabung' => $joinSerial,
+        ]),
+    ]);
+
+    $importer = new MemberImport;
+    $importer->collection($rows);
+
+    expect($importer->getSuccessCount())->toBe(1)
+        ->and($importer->getFailureCount())->toBe(0);
+
+    expect(Member::query()->where('nik', '3201234567890077')->value('join_date')?->format('Y-m-d'))
+        ->toBe('2024-01-15');
+});
+
+it('melewati baris kosong di bawah data', function (): void {
+    $cooperative = createCooperativeForMemberImport();
+    $user = User::factory()->create(['cooperative_id' => $cooperative->id]);
+
+    Auth::login($user);
+
+    $rows = collect([
+        collect([
+            'nama_lengkap' => 'Joko Widodo',
+            'jenis_kelamin' => 'L',
+            'nik' => '3201234567890066',
+            'no_telepon' => '081234567866',
+        ]),
+        collect([]),
+        collect(['nama_lengkap' => null, 'nik' => null, 'no_telepon' => null]),
+    ]);
+
+    $importer = new MemberImport;
+    $importer->collection($rows);
+
+    expect($importer->getSuccessCount())->toBe(1)
+        ->and($importer->getFailureCount())->toBe(0);
+});
+
+it('memperbarui anggota yang sudah ada saat impor ulang', function (): void {
+    $cooperative = createCooperativeForMemberImport();
+    $user = User::factory()->create(['cooperative_id' => $cooperative->id]);
+
+    Auth::login($user);
+
+    Member::create([
+        'cooperative_id' => $cooperative->id,
+        'nik' => '3201234567890003',
+        'full_name' => 'Ahmad Rizki Lama',
+        'gender' => 'male',
+        'phone' => '083456789012',
+        'membership_status' => 'pending',
+    ]);
+
+    $rows = collect([
+        collect([
+            'nama_lengkap' => 'Ahmad Rizki',
+            'jenis_kelamin' => 'L',
+            'nik' => '3201234567890003',
+            'no_telepon' => '083456789012',
+        ]),
+    ]);
+
+    $importer = new MemberImport;
+    $importer->collection($rows);
+
+    expect($importer->getSuccessCount())->toBe(1)
+        ->and($importer->getFailureCount())->toBe(0)
+        ->and(Member::query()->where('nik', '3201234567890003')->value('full_name'))->toBe('Ahmad Rizki');
+});

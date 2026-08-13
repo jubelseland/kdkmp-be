@@ -2,6 +2,7 @@
 
 namespace App\Observers;
 
+use App\Enums\PaymentMode;
 use App\Models\PaymentMethod;
 use App\Services\CacheService;
 
@@ -14,54 +15,52 @@ class PaymentMethodObserver
         $this->cacheService = $cacheService;
     }
 
-    /**
-     * Handle the PaymentMethod "created" event.
-     */
+    public function creating(PaymentMethod $paymentMethod): void
+    {
+        $this->normalizeAutomaticMethod($paymentMethod);
+    }
+
+    public function updating(PaymentMethod $paymentMethod): void
+    {
+        $this->normalizeAutomaticMethod($paymentMethod);
+    }
+
     public function created(PaymentMethod $paymentMethod): void
     {
         $this->clearCache($paymentMethod);
     }
 
-    /**
-     * Handle the PaymentMethod "updated" event.
-     */
     public function updated(PaymentMethod $paymentMethod): void
     {
         $this->clearCache($paymentMethod);
     }
 
-    /**
-     * Handle the PaymentMethod "deleted" event.
-     */
     public function deleted(PaymentMethod $paymentMethod): void
     {
         $this->clearCache($paymentMethod);
     }
 
-    /**
-     * Handle the PaymentMethod "restored" event.
-     */
     public function restored(PaymentMethod $paymentMethod): void
     {
         $this->clearCache($paymentMethod);
     }
 
-    /**
-     * Handle the PaymentMethod "force deleted" event.
-     */
     public function forceDeleted(PaymentMethod $paymentMethod): void
     {
         $this->clearCache($paymentMethod);
     }
 
-    /**
-     * Clear payment method cache for the cooperative
-     */
     protected function clearCache(PaymentMethod $paymentMethod): void
     {
         if ($paymentMethod->cooperative_id) {
             $this->cacheService->clearCooperativeCache($paymentMethod->cooperative_id);
         }
     }
-}
 
+    protected function normalizeAutomaticMethod(PaymentMethod $paymentMethod): void
+    {
+        if ($paymentMethod->payment_mode === PaymentMode::Automatic) {
+            $paymentMethod->requires_proof = false;
+        }
+    }
+}

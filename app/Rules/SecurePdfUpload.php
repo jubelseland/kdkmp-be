@@ -162,7 +162,7 @@ class SecurePdfUpload implements ValidationRule
      */
     private function validatePdfMagicBytes(UploadedFile $file): bool
     {
-        $handle = fopen($file->getRealPath(), 'rb');
+        $handle = method_exists($file, 'readStream') ? $file->readStream() : @fopen($file->getRealPath(), 'rb');
         if (! $handle) {
             return false;
         }
@@ -184,7 +184,7 @@ class SecurePdfUpload implements ValidationRule
      */
     private function containsDangerousContent(UploadedFile $file): bool
     {
-        $content = file_get_contents($file->getRealPath());
+        $content = method_exists($file, 'get') ? $file->get() : @file_get_contents($file->getRealPath());
 
         if ($content === false) {
             return true; // If we can't read the file, consider it dangerous

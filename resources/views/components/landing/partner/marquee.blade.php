@@ -10,13 +10,14 @@
 
         @php
         $defaultLogos = [
+        ['url' => asset('assets/logos/logo-simkopdes.webp'), 'alt' => 'SIMKOPDES'],
         ['url' => asset('assets/logos/logo-bsi.svg'), 'alt' => 'Bank Syariah Indonesia'],
+        ['url' => asset('assets/logos/logo-btn.webp'), 'alt' => 'Bank BTN'],
         ['url' => asset('assets/logos/logo-tangerang-gemilang.png'), 'alt' => 'Kabupaten Tangerang Gemilang'],
-        ['url' => asset('assets/logos/logo-partner-1.svg'), 'alt' => 'Partner 1'],
-        ['url' => asset('assets/logos/logo-orumah-management.png'), 'alt' => 'Orumah Management'],
-        ['url' => asset('assets/logos/logo-partner-2.svg'), 'alt' => 'Partner 2'],
+        ['url' => asset('assets/logos/logo-partner-1.svg'), 'alt' => 'Dinas Koperasi dan UMKM Kabupaten Tangerang'],
+        ['url' => asset('assets/logos/logo-partner-2.svg'), 'alt' => 'Kabupaten Tangerang'],
         ['url' => asset('assets/logos/logo-orumah-solusi-pintar.png'), 'alt' => 'Orumah Solusi Pintar'],
-        ['url' => asset('assets/logos/logo-partner-3.svg'), 'alt' => 'Partner 3'],
+        ['url' => asset('assets/logos/logo-kdkmp.png'), 'alt' => 'Koperasi Desa Kelurahan Merah Putih'],
         ];
 
         $logoList = !empty($logos) ? $logos : $defaultLogos;

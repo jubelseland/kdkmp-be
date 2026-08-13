@@ -1,0 +1,39 @@
+info:
+  name: Update Address
+  type: http
+  seq: 4
+
+http:
+  method: PUT
+  url: "{{base_url}}/member-addresses/{{address_id}}"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+          "label": "Kantor",
+          "recipient_name": "John Doe",
+          "recipient_phone": "081234567890",
+          "address": "Jl. Sudirman No. 456, RT 03/RW 04",
+          "village_id": 1,
+          "postal_code": "12346",
+          "latitude": -6.2088,
+          "longitude": 106.8456,
+          "notes": "Gedung lantai 5",
+          "is_active": true,
+          "is_primary": false
+      }
+  auth: inherit
+
+runtime:
+  variables:
+    - name: address_id
+      value: "1"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

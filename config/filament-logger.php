@@ -192,7 +192,7 @@ return [
 
     'activity_resource' => ActivityResource::class,
     'scoped_to_tenant' => true,
-    'navigation_sort' => null,
+    'navigation_sort' => 10,
 
     'resources' => [
         'enabled' => true,
@@ -214,7 +214,8 @@ return [
             // App\Filament\Resources\UserResource::class => ['last_seen_at', 'login_count'],
         ],
         'cluster' => null,
-        'navigation_group' => 'System',
+        // Satu grup dengan halaman Log aplikasi (Filament Log Viewer) — harus sama persis dengan AdminPanelProvider.
+        'navigation_group' => 'Log & Aktivitas',
     ],
 
     'access' => [

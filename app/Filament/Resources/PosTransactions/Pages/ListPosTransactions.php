@@ -7,6 +7,7 @@ use App\Filament\Resources\PosTransactions\PosTransactionResource;
 use App\Filament\Resources\PosTransactions\Widgets\PosTransactionSummary;
 use Carbon\Carbon;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Resources\Pages\ListRecords;
@@ -23,7 +24,7 @@ class ListPosTransactions extends ListRecords
             Action::make('export')
                 ->label('Export Excel')
                 ->icon('heroicon-o-document-arrow-up')
-                ->color('primary')
+                ->color('success')
                 ->form([
                     Select::make('period')
                         ->label('Pilih Periode')
@@ -50,19 +51,15 @@ class ListPosTransactions extends ListRecords
 
                     DatePicker::make('start_date')
                         ->label('Tanggal Mulai')
-                        ->displayFormat('d/m/Y')
-                        ->native(false)
-                        ->maxDate(fn(Get $get) => $get('end_date') ?: now())
-                        ->visible(fn(Get $get) => $get('period') === 'custom')
+                        ->maxDate(fn (Get $get) => $get('end_date') ?: now())
+                        ->visible(fn (Get $get) => $get('period') === 'custom')
                         ->reactive(),
 
                     DatePicker::make('end_date')
                         ->label('Tanggal Akhir')
-                        ->displayFormat('d/m/Y')
-                        ->native(false)
-                        ->minDate(fn(Get $get) => $get('start_date'))
+                        ->minDate(fn (Get $get) => $get('start_date'))
                         ->maxDate(now())
-                        ->visible(fn(Get $get) => $get('period') === 'custom')
+                        ->visible(fn (Get $get) => $get('period') === 'custom')
                         ->reactive(),
 
                     Select::make('status')
@@ -79,7 +76,7 @@ class ListPosTransactions extends ListRecords
                 ->modalHeading('Export Transaksi POS')
                 ->modalDescription('Pilih filter periode dan status untuk export data transaksi POS')
                 ->action(function (array $data) {
-                    $cooperativeId = \Filament\Facades\Filament::getTenant()?->id;
+                    $cooperativeId = Filament::getTenant()?->id;
 
                     $period = $data['period'] ?? 'all';
                     $startDate = $data['start_date'] ?? null;
@@ -94,7 +91,7 @@ class ListPosTransactions extends ListRecords
                         $endDate = $endDate ? Carbon::parse($endDate)->format('Y-m-d') : null;
                     }
 
-                    $filename = 'laporan-transaksi-pos-' . now()->format('Y-m-d-His') . '.xlsx';
+                    $filename = 'laporan-transaksi-pos-'.now()->format('Y-m-d-His').'.xlsx';
 
                     return Excel::download(
                         new PosTransactionExport(

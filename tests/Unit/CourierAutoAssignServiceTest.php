@@ -2,6 +2,9 @@
 
 use App\Models\Order;
 use App\Services\CourierAutoAssignService;
+use Tests\TestCase;
+
+uses(TestCase::class);
 
 test('auto assign skips non delivery orders', function () {
     $service = app(CourierAutoAssignService::class);

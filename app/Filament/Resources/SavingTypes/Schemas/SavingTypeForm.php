@@ -2,13 +2,14 @@
 
 namespace App\Filament\Resources\SavingTypes\Schemas;
 
+use App\Models\SavingType;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
-use Filament\Schemas\Schema;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
-use Filament\Forms\Components\Textarea;
 use Filament\Schemas\Components\Section;
-use Filament\Facades\Filament;
+use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
 
 class SavingTypeForm
@@ -41,18 +42,16 @@ class SavingTypeForm
                             ->readonly()
                             ->rules([
                                 'required',
-                                // Custom unique rule for code per cooperative
-                                fn($context, $record) => function ($attribute, $value, $fail) use ($context, $record) {
+                                // Cek unik hanya pada record aktif; soft-deleted di-restore di CreateSavingType.
+                                fn ($context, $record) => function ($attribute, $value, $fail) use ($context, $record) {
                                     $cooperativeId = Filament::getTenant()?->id ?? Auth::user()?->cooperative_id;
 
-                                    // Get record ID saat edit
                                     $recordId = ($context === 'edit' && $record?->id) ? $record->id : null;
 
-                                    $query = \App\Models\SavingType::query()
+                                    $query = SavingType::query()
                                         ->where('cooperative_id', $cooperativeId)
                                         ->where('code', $value);
 
-                                    // Exclude current record saat edit
                                     if ($recordId) {
                                         $query->where('id', '!=', $recordId);
                                     }
@@ -69,7 +68,7 @@ class SavingTypeForm
                             ->label('Jumlah Minimum')
                             ->placeholder('Contoh: 10.000')
                             ->prefix('Rp')
-                            ->inputMode('decimal')
+                            ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                             ->minValue(0)
                             ->required()
                             ->numeric(),
@@ -86,7 +85,7 @@ class SavingTypeForm
                         TextInput::make('monthly_due_date')
                             ->label('Tanggal Jatuh Tempo Bulanan')
                             ->placeholder('Contoh: 30')
-                            ->hidden(fn($get) => ! $get('is_auto_generate_monthly'))
+                            ->hidden(fn ($get) => ! $get('is_auto_generate_monthly'))
                             ->numeric(),
                         Textarea::make('description')
                             ->label('Keterangan')

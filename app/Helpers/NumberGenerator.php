@@ -1,172 +1,382 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Helpers;
 
-use App\Models\PosTransaction;
+use App\Models\CourierWithdrawal;
 use App\Models\Inventory;
-use App\Models\Member;
+use App\Models\JournalEntry;
+use App\Models\Loan;
+use App\Models\LoanPayment;
+use App\Models\MemberResignation;
 use App\Models\Order;
+use App\Models\PosTransaction;
 use App\Models\ProgramAccount;
 use App\Models\ProgramPackage;
 use App\Models\ProgramTransaction;
+use App\Models\SavingAccount;
+use App\Models\SavingTransaction;
+use App\Models\SavingType;
+use App\Models\SavingWithdrawal;
+use App\Support\MemberNumberGenerator;
+use Carbon\Carbon;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
+use RuntimeException;
 
+/**
+ * Single source of truth untuk seluruh nomor referensi / transaksi aplikasi.
+ */
 class NumberGenerator
 {
-  public static function generateTransactionNumber(int $storeId): string
-  {
-    $date = date('Ymd');
-    $storeCode = str_pad((string)$storeId, 2, '0', STR_PAD_LEFT);
-    $prefix = "TRX-ST{$storeCode}-{$date}-";
+    public static function generateTransactionNumber(int $storeId): string
+    {
+        $date = date('Ymd');
+        $storeCode = str_pad((string) $storeId, 2, '0', STR_PAD_LEFT);
+        $prefix = "TRX-ST{$storeCode}-{$date}-";
 
-    // Get last transaction for today in this store
-    $lastTransaction = PosTransaction::where('store_id', $storeId)
-      ->where('transaction_number', 'LIKE', $prefix . '%')
-      ->orderBy('transaction_number', 'desc')
-      ->lockForUpdate()
-      ->first();
+        $lastTransaction = PosTransaction::withTrashed()
+            ->where('store_id', $storeId)
+            ->where('transaction_number', 'LIKE', $prefix.'%')
+            ->orderByDesc('transaction_number')
+            ->lockForUpdate()
+            ->first();
 
-    if ($lastTransaction && preg_match('/-(\d+)$/', $lastTransaction->transaction_number, $matches)) {
-      $sequence = intval($matches[1]) + 1;
-    } else {
-      $sequence = 1;
+        if ($lastTransaction && preg_match('/-(\d+)$/', $lastTransaction->transaction_number, $matches)) {
+            $sequence = (int) $matches[1] + 1;
+        } else {
+            $sequence = 1;
+        }
+
+        return $prefix.str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
     }
 
-    return $prefix . str_pad((string)$sequence, 4, '0', STR_PAD_LEFT);
-  }
+    /**
+     * Nomor transaksi POS per koperasi.
+     * Format: TRX{Ymd}{seq4} — mis. TRX202504080003
+     */
+    public static function generatePosTransactionNumber(int $cooperativeId): string
+    {
+        $today = now()->toDateString();
+        $lockName = "pos_txn_{$cooperativeId}_{$today}";
 
-  public static function generateInventoryNumber(string $type, int $cooperativeId): string
-  {
-    $date = date('Ymd');
-    $typeCode = strtoupper($type);
-    $coopCode = str_pad((string)$cooperativeId, 3, '0', STR_PAD_LEFT);
-    $prefix = "INV-{$coopCode}-{$typeCode}-{$date}-";
+        $locked = DB::selectOne('SELECT GET_LOCK(?, 10) AS acquired', [$lockName]);
 
-    $lastInventory = Inventory::where('cooperative_id', $cooperativeId)
-      ->where('reference_number', 'LIKE', $prefix . '%')
-      ->orderBy('reference_number', 'desc')
-      ->lockForUpdate()
-      ->first();
+        if (! $locked || ! $locked->acquired) {
+            throw new RuntimeException('Gagal mengunci nomor transaksi. Coba lagi sebentar.');
+        }
 
-    if ($lastInventory && preg_match('/-(\d+)$/', $lastInventory->reference_number, $matches)) {
-      $sequence = intval($matches[1]) + 1;
-    } else {
-      $sequence = 1;
+        try {
+            $last = PosTransaction::withTrashed()
+                ->where('cooperative_id', $cooperativeId)
+                ->whereDate('transaction_date', $today)
+                ->orderByDesc('id')
+                ->value('transaction_number');
+
+            if ($last && preg_match('/(\d{4})$/', $last, $m)) {
+                $nextSeq = (int) $m[1] + 1;
+            } else {
+                $nextSeq = 1;
+            }
+
+            return 'TRX'.now()->format('Ymd').str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT);
+        } finally {
+            DB::statement('SELECT RELEASE_LOCK(?)', [$lockName]);
+        }
     }
 
-    return $prefix . str_pad((string)$sequence, 4, '0', STR_PAD_LEFT);
-  }
+    public static function generateInventoryNumber(string $type, int $cooperativeId): string
+    {
+        $date = date('Ymd');
+        $typeCode = strtoupper($type);
+        $coopCode = str_pad((string) $cooperativeId, 3, '0', STR_PAD_LEFT);
+        $prefix = "INV-{$coopCode}-{$typeCode}-{$date}-";
 
-  public static function generateMemberNumber(int $cooperativeId): string
-  {
-    // Get village code from cooperative
-    $cooperative = \App\Models\Cooperative::with('village')->find($cooperativeId);
+        $lastInventory = Inventory::query()
+            ->where('cooperative_id', $cooperativeId)
+            ->where('reference_number', 'LIKE', $prefix.'%')
+            ->orderByDesc('reference_number')
+            ->lockForUpdate()
+            ->first();
 
-    if (!$cooperative) {
-      throw new \InvalidArgumentException("Cooperative dengan ID {$cooperativeId} tidak ditemukan");
+        if ($lastInventory && preg_match('/-(\d+)$/', $lastInventory->reference_number, $matches)) {
+            $sequence = (int) $matches[1] + 1;
+        } else {
+            $sequence = 1;
+        }
+
+        return $prefix.str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
     }
 
-    if (!$cooperative->village) {
-      throw new \InvalidArgumentException("Cooperative dengan ID {$cooperativeId} tidak memiliki village");
+    public static function generateMemberNumber(int $cooperativeId, ?CarbonInterface $joinDate = null): string
+    {
+        return MemberNumberGenerator::generate($cooperativeId, $joinDate);
     }
 
-    $villageCode = $cooperative->village->code;
+    public static function generateTrackingNumber(int $cooperativeId): string
+    {
+        $prefix = 'KDM';
+        $date = now()->format('Ymd');
 
-    if (empty($villageCode)) {
-      throw new \InvalidArgumentException("Village untuk cooperative {$cooperativeId} tidak memiliki code");
+        for ($attempts = 0; $attempts < 50; $attempts++) {
+            $candidate = $prefix.$date.strtoupper(Str::random(4));
+
+            $exists = Order::query()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('tracking_number', $candidate)
+                ->withTrashed()
+                ->exists();
+
+            if (! $exists) {
+                return $candidate;
+            }
+        }
+
+        throw new RuntimeException('Unable to generate unique tracking number after 50 attempts');
     }
 
-    // Format: village_code + 4 digit sequence
-    // Get last member for this village
-    $lastMember = Member::whereHas('cooperative', function ($query) use ($villageCode) {
-      $query->whereHas('village', function ($q) use ($villageCode) {
-        $q->where('code', $villageCode);
-      });
-    })
-      ->where('member_number', 'LIKE', $villageCode . '%')
-      ->whereNotNull('member_number')
-      ->orderBy('member_number', 'desc')
-      ->lockForUpdate()
-      ->first();
+    public static function generateProgramAccountNumber(int $programPackageId): string
+    {
+        $package = ProgramPackage::query()->with('programType')->find($programPackageId);
 
-    if ($lastMember && preg_match('/^' . preg_quote($villageCode, '/') . '(\d{4})$/', $lastMember->member_number, $matches)) {
-      $sequence = intval($matches[1]) + 1;
-    } else {
-      $sequence = 1;
+        if (! $package) {
+            throw new InvalidArgumentException("Program package dengan ID {$programPackageId} tidak ditemukan");
+        }
+
+        if (! $package->programType) {
+            throw new InvalidArgumentException("Program package dengan ID {$programPackageId} tidak memiliki program type");
+        }
+
+        $programTypeCode = strtoupper($package->programType->code);
+        $currentYear = date('Y');
+
+        $lastAccount = ProgramAccount::withTrashed()
+            ->where('account_number', 'like', "{$programTypeCode}-{$currentYear}-%")
+            ->orderByDesc('account_number')
+            ->lockForUpdate()
+            ->first();
+
+        $nextNumber = $lastAccount
+            ? ((int) substr($lastAccount->account_number, -3) + 1)
+            : 1;
+
+        return "{$programTypeCode}-{$currentYear}-".str_pad((string) $nextNumber, 3, '0', STR_PAD_LEFT);
     }
 
-    // Validate maximum sequence (9999 per village)
-    if ($sequence > 9999) {
-      throw new \OverflowException("Maximum member number reached for village dengan code {$villageCode}");
+    public static function generateProgramTransactionReferenceNumber(int $cooperativeId): string
+    {
+        return self::uniqueWithRandomPrefix(
+            'PTRX'.date('Ymd'),
+            fn (string $number): bool => ProgramTransaction::withTrashed()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('reference_number', $number)
+                ->exists(),
+            'Gagal membuat nomor referensi transaksi program.',
+        );
     }
 
-    $sequencePart = str_pad((string)$sequence, 4, '0', STR_PAD_LEFT);
+    public static function generateResignationNumber(?int $cooperativeId = null): string
+    {
+        if (! $cooperativeId) {
+            throw new InvalidArgumentException('cooperative_id is required for resignation number generation');
+        }
 
-    return $villageCode . $sequencePart; // 36031020010001, 36031020010002, etc.
-  }
-
-  public static function generateTrackingNumber(int $cooperativeId): string
-  {
-    return NumberGeneratorMultiTenant::generateTrackingNumber($cooperativeId);
-  }
-
-  /**
-   * Generate account number for program tabungan
-   * Format: {PROGRAM_TYPE}-{YEAR}-{NUMBER}
-   * Contoh: UMRAH-2025-001
-   */
-  public static function generateProgramAccountNumber(int $programPackageId): string
-  {
-    $package = ProgramPackage::with('programType')->find($programPackageId);
-
-    if (!$package) {
-      throw new \InvalidArgumentException("Program package dengan ID {$programPackageId} tidak ditemukan");
+        return self::uniqueWithRandomPrefix(
+            'RES'.date('Ymd'),
+            fn (string $number): bool => MemberResignation::withTrashed()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('resignation_number', $number)
+                ->exists(),
+            'Gagal membuat nomor pengunduran diri.',
+        );
     }
 
-    if (!$package->programType) {
-      throw new \InvalidArgumentException("Program package dengan ID {$programPackageId} tidak memiliki program type");
+    /**
+     * Format: TRX{dmY}{4 letters} — contoh: TRX17072026MGEO
+     */
+    public static function generateSavingTransactionReferenceNumber(int $cooperativeId): string
+    {
+        return self::uniqueWithRandomPrefix(
+            'TRX'.now()->format('dmY'),
+            fn (string $number): bool => SavingTransaction::withTrashed()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('reference_number', $number)
+                ->exists(),
+            'Gagal membuat nomor referensi transaksi simpanan.',
+        );
     }
 
-    $programTypeCode = strtoupper($package->programType->code);
-    $currentYear = date('Y');
-
-    $lastAccount = ProgramAccount::where('account_number', 'like', "{$programTypeCode}-{$currentYear}-%")
-      ->orderBy('account_number', 'desc')
-      ->lockForUpdate()
-      ->first();
-
-    if ($lastAccount) {
-      $lastNumber = (int) substr($lastAccount->account_number, -3);
-      $nextNumber = $lastNumber + 1;
-    } else {
-      $nextNumber = 1;
+    public static function generateWithdrawalBankReference(int $cooperativeId): string
+    {
+        return self::uniqueWithRandomPrefix(
+            'WD'.date('Ymd'),
+            fn (string $number): bool => SavingWithdrawal::withTrashed()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('bank_reference_number', $number)
+                ->exists(),
+            'Gagal membuat nomor referensi penarikan.',
+        );
     }
 
-    $sequenceNumber = str_pad($nextNumber, 3, '0', STR_PAD_LEFT);
-
-    return "{$programTypeCode}-{$currentYear}-{$sequenceNumber}";
-  }
-
-  /**
-   * Generate reference number for program transaction
-   * Format: PTRX-{YYYYMMDD}-{SEQUENCE}
-   * Unique per cooperative
-   */
-  public static function generateProgramTransactionReferenceNumber(int $cooperativeId): string
-  {
-    return NumberGeneratorMultiTenant::generateProgramTransactionReference($cooperativeId);
-  }
-
-  /**
-   * Generate unique resignation number
-   * Format: RES-{YYYYMMDD}-{SEQUENCE}
-   * Unique per cooperative
-   */
-  public static function generateResignationNumber(?int $cooperativeId = null): string
-  {
-    if (!$cooperativeId) {
-      throw new \InvalidArgumentException('cooperative_id is required for resignation number generation');
+    public static function generateLoanNumber(int $cooperativeId): string
+    {
+        return self::uniqueWithRandomPrefix(
+            'LOAN'.date('Ymd'),
+            fn (string $number): bool => Loan::withTrashed()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('loan_number', $number)
+                ->exists(),
+            'Gagal membuat nomor pinjaman.',
+        );
     }
-    return NumberGeneratorMultiTenant::generateResignationNumber($cooperativeId);
-  }
+
+    public static function generateLoanPaymentReference(int $cooperativeId): string
+    {
+        return self::uniqueWithRandomPrefix(
+            'LPAY'.date('Ymd'),
+            fn (string $number): bool => LoanPayment::withTrashed()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('reference_number', $number)
+                ->exists(),
+            'Gagal membuat nomor referensi pembayaran pinjaman.',
+        );
+    }
+
+    public static function generateOrderNumber(int $cooperativeId): string
+    {
+        return self::uniqueWithRandomPrefix(
+            'ORD'.date('Ymd'),
+            fn (string $number): bool => Order::withTrashed()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('order_number', $number)
+                ->exists(),
+            'Gagal membuat nomor pesanan.',
+        );
+    }
+
+    public static function generateCourierWithdrawalNumber(int $cooperativeId): string
+    {
+        return self::uniqueWithRandomPrefix(
+            'CWD'.date('Ymd'),
+            fn (string $number): bool => CourierWithdrawal::withTrashed()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('withdrawal_number', $number)
+                ->exists(),
+            'Gagal membuat nomor penarikan kurir.',
+        );
+    }
+
+    /**
+     * Format: SHU{dmY}{4 letters} — contoh: SHU22072026ABCD
+     */
+    public static function generateShuPayoutReference(int $cooperativeId): string
+    {
+        return self::uniqueWithRandomPrefix(
+            'SHU'.now()->format('dmY'),
+            fn (string $number): bool => SavingTransaction::withTrashed()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('reference_number', $number)
+                ->exists(),
+            'Gagal membuat nomor referensi pencairan SHU.',
+        );
+    }
+
+    public static function generateJournalNumber(
+        int $cooperativeId,
+        ?string $journalType = null,
+        mixed $journalDate = null,
+    ): string {
+        $periodDate = $journalDate ? Carbon::parse($journalDate) : now();
+        $type = $journalType ?? 'general';
+        $typeCode = self::journalTypeCode($type);
+        $prefix = sprintf('%s/%s/%s', $typeCode, $periodDate->format('Y'), $periodDate->format('m'));
+
+        $lastNumber = JournalEntry::query()
+            ->withTrashed()
+            ->where('cooperative_id', $cooperativeId)
+            ->where('journal_type', $type)
+            ->where('journal_date', '>=', $periodDate->copy()->startOfMonth()->toDateString())
+            ->where('journal_date', '<=', $periodDate->copy()->endOfMonth()->toDateString())
+            ->where('journal_number', 'like', "{$prefix}/%")
+            ->orderByDesc('journal_number')
+            ->lockForUpdate()
+            ->value('journal_number');
+
+        $sequence = $lastNumber
+            ? ((int) Str::afterLast($lastNumber, '/') + 1)
+            : 1;
+
+        return sprintf('%s/%04d', $prefix, $sequence);
+    }
+
+    public static function journalTypeCode(string $journalType): string
+    {
+        return match ($journalType) {
+            'general' => 'JU',
+            'auto' => 'OT',
+            'adjusting' => 'ADJ',
+            'closing' => 'CLS',
+            'opening_balance' => 'OB',
+            default => 'JU',
+        };
+    }
+
+    public static function resolveSavingTransactionType(string $savingTypeName): string
+    {
+        $name = strtoupper(trim($savingTypeName));
+
+        if (str_contains($name, 'POKOK')) {
+            return 'pokok';
+        }
+
+        if (str_contains($name, 'WAJIB')) {
+            return 'wajib';
+        }
+
+        return 'sukarela';
+    }
+
+    public static function generateSavingAccountNumber(SavingType $savingType): string
+    {
+        $currentYear = date('Y');
+
+        $typeCode = match (strtolower($savingType->name)) {
+            'simpanan pokok' => '001',
+            'simpanan wajib' => '002',
+            'simpanan sukarela' => '003',
+            'simpanan berjangka' => '004',
+            'simpanan hari tua' => '005',
+            default => '999',
+        };
+
+        $lastAccount = SavingAccount::withTrashed()
+            ->where('account_number', 'like', $currentYear.$typeCode.'%')
+            ->orderByDesc('account_number')
+            ->first();
+
+        $nextNumber = $lastAccount
+            ? ((int) substr($lastAccount->account_number, -3) + 1)
+            : 1;
+
+        return $currentYear.$typeCode.str_pad((string) $nextNumber, 3, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * @param  callable(string): bool  $exists
+     */
+    private static function uniqueWithRandomPrefix(string $prefix, callable $exists, string $failureMessage): string
+    {
+        for ($i = 0; $i < 20; $i++) {
+            $number = $prefix.strtoupper(Str::random(4));
+
+            if (! $exists($number)) {
+                return $number;
+            }
+        }
+
+        throw new RuntimeException($failureMessage);
+    }
 }

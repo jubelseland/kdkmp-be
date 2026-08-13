@@ -24,6 +24,9 @@ class Cooperative extends Model implements HasAvatar
         'name',
         'slug',
         'address',
+        'rt',
+        'rw',
+        'postal_code',
         'latitude',
         'longitude',
         'location',
@@ -35,10 +38,12 @@ class Cooperative extends Model implements HasAvatar
         'art_file',
         'status',
         'type',
+        'simkopdes_partnership_verified_at',
     ];
 
     protected $casts = [
         'established_date' => 'date',
+        'simkopdes_partnership_verified_at' => 'datetime',
         'type' => CooperativeType::class,
         'latitude' => 'decimal:8',
         'longitude' => 'decimal:8',
@@ -137,6 +142,16 @@ class Cooperative extends Model implements HasAvatar
         return $this->hasMany(Partner::class);
     }
 
+    public function officials(): HasMany
+    {
+        return $this->hasMany(CooperativeOfficial::class);
+    }
+
+    public function businessActivities(): HasMany
+    {
+        return $this->hasMany(CooperativeBusinessActivity::class);
+    }
+
     /**
      * Get the program packages for the cooperative.
      */
@@ -228,7 +243,7 @@ class Cooperative extends Model implements HasAvatar
      */
     protected function slugExists(string $slug, ?int $excludeId = null): bool
     {
-        $query = static::where('slug', $slug);
+        $query = static::withTrashed()->where('slug', $slug);
 
         // Exclude current record jika sedang update
         if ($excludeId) {

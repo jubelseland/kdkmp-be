@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources\Users\Pages;
 
+use App\Filament\Actions\ImpersonateUser;
 use App\Filament\Resources\Users\UserResource;
+use App\Models\Cooperative;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
@@ -20,6 +22,7 @@ class EditUser extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            ImpersonateUser::make()->record($this->getRecord()),
             DeleteAction::make(),
             ForceDeleteAction::make(),
             RestoreAction::make(),
@@ -30,7 +33,7 @@ class EditUser extends EditRecord
     {
         // Pre-fill cascade values based on cooperative's village_id
         if (isset($data['cooperative_id']) && $data['cooperative_id']) {
-            $cooperative = \App\Models\Cooperative::with(['village.district.regency.province'])->find($data['cooperative_id']);
+            $cooperative = Cooperative::with(['village.district.regency.province'])->find($data['cooperative_id']);
 
             if ($cooperative && $cooperative->village) {
                 $data['province_id'] = $cooperative->village->district->regency->province_id;

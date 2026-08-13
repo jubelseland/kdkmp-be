@@ -1,0 +1,95 @@
+info:
+  name: Verify Member
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{base_url}}/auth/verify-member"
+  headers:
+    - name: Content-Type
+      value: multipart/form-data
+  body:
+    type: multipart-form
+    data:
+      - name: nik
+        type: text
+        value: "1234567890123455"
+      - name: full_name
+        type: text
+        value: John Doe
+      - name: birth_place
+        type: text
+        value: Jakarta
+      - name: birth_date
+        type: text
+        value: 1990-01-01
+      - name: gender
+        type: text
+        value: male
+      - name: address
+        type: text
+        value: Jl. Merdeka No. 1, Jakarta
+      - name: phone
+        type: text
+        value: "08123456789"
+      - name: occupation
+        type: text
+        value: TNI
+      - name: education
+        type: text
+        value: SMA/MA/SMK/Sederajat
+      - name: monthly_income
+        type: text
+        value: "5000000"
+      - name: emergency_contact_name
+        type: text
+        value: Jane
+      - name: emergency_contact_phone
+        type: text
+        value: "08123456788"
+      - name: profile_photo
+        type: file
+        value:
+          - fixtures/sample.png
+      - name: ktp_photo
+        type: file
+        value:
+          - fixtures/sample-ktp.png
+      - name: selfie_photo
+        type: file
+        value:
+          - fixtures/sample-selfie.png
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  Verifikasi Anggota POST {{base_url}}/auth/verify-member
+
+  Autentikasi Wajib header Authorization: Bearer <access_token> (Sanctum). Tanpa token akan 401.
+
+  Body Gunakan multipart/form-data karena ada upload file.
+
+  #Field wajib:
+  nik (teks, unik per koperasi; verifikasi ulang untuk anggota inactive mengabaikan NIK record sendiri pada aturan unik)
+  full_name (teks, maksimal 255 karakter)
+  gender (teks, hanya male atau female)
+  address (teks)
+  phone (teks)
+  ktp_photo (file gambar jpeg/png/jpg, maksimal 5 MB)
+  selfie_photo (file gambar jpeg/png/jpg, maksimal 5 MB)
+
+  Field opsional (boleh tidak dikirim)
+  birth_place (teks, maksimal 255 karakter)
+  birth_date (tanggal valid, contoh 1990-01-01)
+  occupation (teks, maksimal 255 karakter)
+  education (teks, maksimal 255 karakter)
+  monthly_income (angka, jika diisi harus lebih besar atau sama dengan 0)
+  emergency_contact_name (teks, maksimal 255 karakter)
+  emergency_contact_phone (teks, maksimal 255 karakter)
+  profile_photo (file gambar jpeg/png/jpg, maksimal 5 MB, opsional)

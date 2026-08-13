@@ -8,14 +8,146 @@ use App\Models\JournalEntryDetail;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 
 class OpeningBalanceService
 {
-    protected FinancialReportService $financialReportService;
+    public function __construct(
+        protected FinancialReportService $financialReportService,
+        protected AccountingPeriodLockService $periodLockService,
+    ) {}
 
-    public function __construct(FinancialReportService $financialReportService)
+    /**
+     * @param  array<int, array<string, mixed>>  $rows
+     */
+    public static function openingBalanceRowsAreBalanced(array $rows): bool
     {
-        $this->financialReportService = $financialReportService;
+        [$totalDebit, $totalCredit] = self::sumOpeningBalanceRows($rows);
+
+        return abs($totalDebit - $totalCredit) <= 0.01;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $rows
+     */
+    public static function openingBalanceRowsHaveEntries(array $rows): bool
+    {
+        return collect($rows)->contains(function (array $row): bool {
+            if (empty($row['account_id'])) {
+                return false;
+            }
+
+            $debit = (float) ($row['debit_amount'] ?? 0);
+            $credit = (float) ($row['credit_amount'] ?? 0);
+
+            return $debit > 0 || $credit > 0;
+        });
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $rows
+     * @return array{0: float, 1: float}
+     */
+    public static function sumOpeningBalanceRows(array $rows): array
+    {
+        $totalDebit = (float) collect($rows)->sum(fn (array $row): float => (float) ($row['debit_amount'] ?? 0));
+        $totalCredit = (float) collect($rows)->sum(fn (array $row): float => (float) ($row['credit_amount'] ?? 0));
+
+        return [$totalDebit, $totalCredit];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function activeAccountOptions(int $cooperativeId): array
+    {
+        return ChartOfAccount::forCooperative($cooperativeId)
+            ->where('is_active', true)
+            ->orderBy('account_type')
+            ->orderBy('code')
+            ->get()
+            ->mapWithKeys(fn (ChartOfAccount $account): array => [
+                $account->id => "{$account->code} - {$account->name} ({$account->account_type_label})",
+            ])
+            ->all();
+    }
+
+    /**
+     * Create draft opening-balance journal from manual admin input.
+     *
+     * @param  array<int, array<string, mixed>>  $rows
+     */
+    public function createManual(
+        int $cooperativeId,
+        string $openingBalanceDate,
+        string $description,
+        array $rows,
+    ): JournalEntry {
+        if (! self::openingBalanceRowsHaveEntries($rows)) {
+            throw new RuntimeException('Tambahkan minimal satu akun dengan saldo debit atau kredit.');
+        }
+
+        if (! self::openingBalanceRowsAreBalanced($rows)) {
+            [$totalDebit, $totalCredit] = self::sumOpeningBalanceRows($rows);
+
+            throw new RuntimeException(
+                'Total debit ('.number_format($totalDebit, 0, ',', '.').') harus sama dengan total kredit ('.number_format($totalCredit, 0, ',', '.').').'
+            );
+        }
+
+        $this->periodLockService->assertUnlocked(
+            $cooperativeId,
+            $openingBalanceDate,
+            'Pembuatan saldo awal'
+        );
+
+        $existingOpeningBalance = JournalEntry::query()
+            ->where('cooperative_id', $cooperativeId)
+            ->where('journal_type', 'opening_balance')
+            ->where('journal_date', $openingBalanceDate)
+            ->where('status', 'posted')
+            ->first();
+
+        if ($existingOpeningBalance) {
+            throw new RuntimeException(
+                "Sudah ada jurnal saldo awal untuk tanggal {$openingBalanceDate} ({$existingOpeningBalance->journal_number}). Silakan hapus atau reverse jurnal tersebut terlebih dahulu jika ingin membuat saldo awal baru."
+            );
+        }
+
+        return DB::transaction(function () use ($cooperativeId, $openingBalanceDate, $description, $rows): JournalEntry {
+            $journalEntry = JournalEntry::query()->create([
+                'cooperative_id' => $cooperativeId,
+                'journal_date' => $openingBalanceDate,
+                'description' => $description,
+                'journal_type' => 'opening_balance',
+                'status' => 'draft',
+                'notes' => 'Jurnal Saldo Awal - Input manual oleh admin',
+            ]);
+
+            foreach ($rows as $index => $balance) {
+                if (empty($balance['account_id'])) {
+                    continue;
+                }
+
+                $debitAmount = (float) ($balance['debit_amount'] ?? 0);
+                $creditAmount = (float) ($balance['credit_amount'] ?? 0);
+
+                if ($debitAmount == 0 && $creditAmount == 0) {
+                    continue;
+                }
+
+                JournalEntryDetail::query()->create([
+                    'journal_entry_id' => $journalEntry->id,
+                    'chart_of_account_id' => $balance['account_id'],
+                    'debit_amount' => $debitAmount,
+                    'credit_amount' => $creditAmount,
+                    'description' => $balance['description'] ?? 'Saldo Awal',
+                    'order' => $index,
+                ]);
+            }
+
+            return $journalEntry->fresh();
+        });
     }
 
     /**

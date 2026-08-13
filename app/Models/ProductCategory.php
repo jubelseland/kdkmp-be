@@ -3,10 +3,10 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
 class ProductCategory extends Model
@@ -33,44 +33,60 @@ class ProductCategory extends Model
         'deleted_at' => 'datetime',
     ];
 
+    protected static function booted(): void
+    {
+        // Regenerasi slug setelah cooperative_id tersedia (tenancy Filament sering set belakangan).
+        static::creating(function (ProductCategory $category): void {
+            if (filled($category->name) && filled($category->cooperative_id)) {
+                $category->slug = $category->generateUniqueSlug((string) $category->name);
+            }
+        });
+
+        static::updating(function (ProductCategory $category): void {
+            if ($category->isDirty('name') && filled($category->name) && filled($category->cooperative_id)) {
+                $category->slug = $category->generateUniqueSlug((string) $category->name);
+            }
+        });
+    }
+
     /**
-     * Set the name attribute and auto-generate unique slug.
-     * Slug akan selalu di-generate dari name (untuk create dan update).
+     * Set the name attribute. Slug di-generate ulang saat creating/updating jika cooperative_id sudah ada.
      */
-    public function setNameAttribute($value)
+    public function setNameAttribute($value): void
     {
         $this->attributes['name'] = $value;
 
-        // Generate slug otomatis dari name (selalu regenerate untuk memastikan konsistensi)
-        if (!empty($value)) {
+        $cooperativeId = $this->attributes['cooperative_id'] ?? $this->cooperative_id ?? null;
+
+        if (! empty($value) && ! empty($cooperativeId)) {
             $this->attributes['slug'] = $this->generateUniqueSlug($value);
+        } elseif (! empty($value) && empty($this->attributes['slug'] ?? null)) {
+            $this->attributes['slug'] = Str::slug($value) ?: 'kategori';
         }
     }
 
     /**
-     * Generate unique slug untuk category.
-     * Jika slug sudah ada, tambahkan suffix -2, -3, dst.
+     * Generate unique slug untuk category (termasuk soft-deleted).
      */
-    protected function generateUniqueSlug(string $name): string
+    public function generateUniqueSlug(string $name): string
     {
         $cooperativeId = $this->attributes['cooperative_id'] ?? $this->cooperative_id ?? null;
 
-        // Jika cooperative_id belum ada, gunakan 1 sebagai fallback
-        if (empty($cooperativeId)) {
-            $cooperativeId = 1;
-        }
-
-        $baseSlug = Str::slug($name);
+        $baseSlug = Str::slug($name) ?: 'kategori';
         $slug = $baseSlug;
         $counter = 2;
 
-        // Loop sampai menemukan slug yang unik
-        while (static::where('cooperative_id', $cooperativeId)
+        if (empty($cooperativeId)) {
+            return $slug;
+        }
+
+        while (static::withTrashed()
+            ->where('cooperative_id', $cooperativeId)
             ->where('slug', $slug)
             ->where('id', '!=', $this->id ?? 0)
             ->exists()
         ) {
-            $slug = $baseSlug . '-' . $counter;
+            $slug = $baseSlug.'-'.$counter;
             $counter++;
         }
 

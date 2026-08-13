@@ -116,7 +116,7 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
             $rows[] = [
                 'type' => 'item',
                 'description' => $item['account_code'].' - '.$item['account_name'],
-                'amount' => (float) $item['amount'],
+                'amount' => (float) ($item['net_amount'] ?? $item['amount']),
             ];
         }
         $rows[] = [

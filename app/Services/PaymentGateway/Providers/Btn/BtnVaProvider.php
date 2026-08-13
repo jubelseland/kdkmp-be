@@ -40,7 +40,7 @@ class BtnVaProvider implements PaymentGatewayProvider
         $this->oauthId = (string) config('services.btn.oauth_id');
         $this->privateKeyPath = (string) config('services.btn.private_key_path');
         $this->channelId = (string) config('services.btn.channel_id', '02030');
-        $this->vaExpiryMinutes = (int) config('services.btn.va_expiry_minutes', 30);
+        $this->vaExpiryMinutes = (int) config('services.btn.va_expiry_minutes', 0);
     }
 
     public function provider(): string
@@ -162,9 +162,7 @@ class BtnVaProvider implements PaymentGatewayProvider
             }
 
             $timestamp = now()->setTimezone('Asia/Jakarta')->format('Y-m-d\TH:i:sP');
-            $expiredDate = now()->addMinutes($this->vaExpiryMinutes)
-                ->setTimezone('Asia/Jakarta')
-                ->format('Y-m-d\TH:i:sP');
+            $expiredDate = $this->expiredDate();
 
             $requestBody = [
                 'partnerServiceId' => $vaInfo['partner_service_id'],
@@ -201,7 +199,7 @@ class BtnVaProvider implements PaymentGatewayProvider
                     'success' => true,
                     'external_order_id' => (string) ($vaData['virtualAccountNo'] ?? $vaInfo['virtual_account_no']),
                     'external_trx_id' => (string) $vaData['trxId'],
-                    'expired_at' => $vaData['expiredDate'] ?? $expiredDate,
+                    'expired_at' => $this->resolvedExpiredAt($vaData['expiredDate'] ?? null, $expiredDate),
                     'customer_no' => $vaInfo['customer_no'],
                     'partner_service_id' => $vaInfo['partner_service_id'],
                     'va_strategy' => $vaInfo['va_strategy'] ?? VirtualAccountNumberGenerator::STRATEGY_PRIMARY,
@@ -263,9 +261,7 @@ class BtnVaProvider implements PaymentGatewayProvider
             }
 
             $timestamp = now()->setTimezone('Asia/Jakarta')->format('Y-m-d\TH:i:sP');
-            $expiredDate = now()->addMinutes($this->vaExpiryMinutes)
-                ->setTimezone('Asia/Jakarta')
-                ->format('Y-m-d\TH:i:sP');
+            $expiredDate = $this->expiredDate();
 
             $requestBody = [
                 'partnerServiceId' => $vaInfo['partner_service_id'],
@@ -298,7 +294,7 @@ class BtnVaProvider implements PaymentGatewayProvider
                     'success' => true,
                     'external_order_id' => (string) ($vaData['virtualAccountNo'] ?? $vaInfo['virtual_account_no']),
                     'external_trx_id' => (string) $vaData['trxId'],
-                    'expired_at' => $vaData['expiredDate'] ?? $expiredDate,
+                    'expired_at' => $this->resolvedExpiredAt($vaData['expiredDate'] ?? null, $expiredDate),
                     'customer_no' => $vaInfo['customer_no'],
                     'partner_service_id' => $vaInfo['partner_service_id'],
                     'va_strategy' => $vaInfo['va_strategy'] ?? VirtualAccountNumberGenerator::STRATEGY_PRIMARY,
@@ -503,5 +499,27 @@ class BtnVaProvider implements PaymentGatewayProvider
 
         return str_starts_with($responseCode, '200')
             || stripos($responseMessage, 'processed successfully') !== false;
+    }
+
+    private function expiredDate(): string
+    {
+        if ($this->vaExpiryMinutes <= 0) {
+            return '';
+        }
+
+        return now()->addMinutes($this->vaExpiryMinutes)
+            ->setTimezone('Asia/Jakarta')
+            ->format('Y-m-d\TH:i:sP');
+    }
+
+    private function resolvedExpiredAt(mixed $btnExpiredDate, string $requestedExpiredDate): ?string
+    {
+        if ($requestedExpiredDate === '') {
+            return null;
+        }
+
+        $fromBtn = is_string($btnExpiredDate) ? trim($btnExpiredDate) : '';
+
+        return $fromBtn !== '' ? $fromBtn : $requestedExpiredDate;
     }
 }

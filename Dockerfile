@@ -10,55 +10,40 @@ ENV APP_ENV=production \
 
 USER root
 
-# Runtime packages + temporary PHP extension build dependencies.
 RUN apk add --no-cache \
-        nginx \
-        supervisor \
-        curl \
-        git \
-        unzip \
-        mariadb-client \
-        nodejs \
-        npm \
-        icu-libs \
-        libzip \
-        libpng \
-        libjpeg-turbo \
-        freetype \
-        libxml2 \
-    && apk add --no-cache --virtual .build-deps \
-        $PHPIZE_DEPS \
-        icu-dev \
-        libzip-dev \
-        libpng-dev \
-        libjpeg-turbo-dev \
-        freetype-dev \
-        libxml2-dev \
-        oniguruma-dev \
-        curl-dev \
-        linux-headers \
-    && docker-php-ext-configure gd \
-        --with-freetype \
-        --with-jpeg \
-    && docker-php-ext-install -j"$(nproc)" \
-        bcmath \
-        curl \
-        dom \
-        gd \
-        intl \
-        mbstring \
-        opcache \
-        pcntl \
-        pdo_mysql \
-        simplexml \
-        sockets \
-        xml \
-        xmlreader \
-        xmlwriter \
-        zip \
-    && apk del .build-deps
+    nginx \
+    supervisor \
+    curl \
+    git \
+    unzip \
+    mariadb-client \
+    nodejs \
+    npm
 
-# Composer only needed during image build.
+# Automatically handles required Alpine/APK dependencies for PHP extensions.
+COPY --from=ghcr.io/mlocati/php-extension-installer \
+    /usr/bin/install-php-extensions \
+    /usr/local/bin/
+
+RUN install-php-extensions \
+    bcmath \
+    curl \
+    dom \
+    gd \
+    intl \
+    mbstring \
+    opcache \
+    pcntl \
+    pdo_mysql \
+    simplexml \
+    sockets \
+    xml \
+    xmlreader \
+    xmlwriter \
+    zip
+
+RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 
 COPY docker/nginx.conf /etc/nginx/nginx.conf
@@ -67,7 +52,6 @@ COPY docker/supervisord.conf /etc/supervisord.conf
 
 COPY . /var/www/html
 
-# Composer credentials are supplied only through BuildKit secret.
 RUN --mount=type=secret,id=composer_auth \
     if [ -s /run/secrets/composer_auth ]; then \
         export COMPOSER_AUTH="$(cat /run/secrets/composer_auth)"; \
@@ -79,14 +63,12 @@ RUN --mount=type=secret,id=composer_auth \
         --no-progress \
         --optimize-autoloader
 
-# Deterministic frontend build from package-lock.json.
 RUN npm ci --include=optional \
     && npm run build \
     && rm -rf node_modules \
     && apk del nodejs npm \
     && rm -f /usr/local/bin/composer
 
-# Laravel runtime writable directories.
 RUN mkdir -p \
         storage/app/private \
         storage/app/public \

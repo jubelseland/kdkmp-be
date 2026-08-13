@@ -1,4 +1,4 @@
-name: Build Docker Image
+name: Build and Deploy
 
 on:
   push:
@@ -9,7 +9,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: kdkmp-cms-image-${{ github.ref }}
+  group: kdkmp-cms-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -82,7 +82,46 @@ jobs:
         shell: bash
         run: rm -f "$RUNNER_TEMP/composer-auth.json"
 
-      - name: Build Result
+  deploy-staging:
+    name: Deploy Staging
+    if: github.ref == 'refs/heads/dev'
+    needs: image
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Configure SSH
+        shell: bash
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.STAGING_SSH_KNOWN_HOSTS }}
         run: |
-          echo "IMAGE_BUILD_OK"
-          echo "ghcr.io/jubelseland/kdkmp-cms:${GITHUB_SHA}"
+          install -m 700 -d ~/.ssh
+
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Deploy to VPS
+        shell: bash
+        env:
+          SSH_HOST: ${{ secrets.STAGING_SSH_HOST }}
+          SSH_PORT: ${{ secrets.STAGING_SSH_PORT }}
+          SSH_USER: ${{ secrets.STAGING_SSH_USER }}
+        run: |
+          ssh \
+            -i ~/.ssh/id_deploy \
+            -p "$SSH_PORT" \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            "$SSH_USER@$SSH_HOST" \
+            "cd /srv/platform && /srv/platform/scripts/deploy/kdkmp-cms-staging.sh '${GITHUB_SHA}'"
+
+      - name: Deployment Result
+        run: echo "STAGING_CICD_DEPLOY_OK"

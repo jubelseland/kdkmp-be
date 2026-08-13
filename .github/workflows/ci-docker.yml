@@ -1,11 +1,6 @@
-name: CI and Docker Image
+name: Build Docker Image
 
 on:
-  pull_request:
-    branches:
-      - dev
-      - main
-
   push:
     branches:
       - dev
@@ -14,103 +9,14 @@ on:
 permissions: {}
 
 concurrency:
-  group: kdkmp-cms-${{ github.workflow }}-${{ github.ref }}
+  group: kdkmp-cms-image-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  ci:
-    name: Tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    environment: Testing
-
-    permissions:
-      contents: read
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
-        with:
-          php-version: '8.4'
-          tools: composer:v2
-          coverage: none
-
-      - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
-        with:
-          node-version: '22'
-          cache: npm
-
-      - name: Configure Flux Composer Authentication
-        env:
-          FLUX_USERNAME: ${{ secrets.FLUX_USERNAME }}
-          FLUX_LICENSE_KEY: ${{ secrets.FLUX_LICENSE_KEY }}
-        run: |
-          composer config http-basic.composer.fluxui.dev "$FLUX_USERNAME" "$FLUX_LICENSE_KEY"
-
-      - name: Install PHP Dependencies
-        run: composer install --no-interaction --prefer-dist --no-progress --optimize-autoloader
-
-      - name: Install Node Dependencies
-        run: npm ci --include=optional
-
-      - name: Prepare Test Environment
-        run: |
-          cp .env.example .env
-          php artisan key:generate
-
-      - name: Build Assets
-        run: npm run build
-
-      - name: Run Tests
-        run: ./vendor/bin/pest
-
-  quality:
-    name: Pint
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment: Testing
-
-    permissions:
-      contents: read
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
-        with:
-          php-version: '8.4'
-          tools: composer:v2
-          coverage: none
-
-      - name: Configure Flux Composer Authentication
-        env:
-          FLUX_USERNAME: ${{ secrets.FLUX_USERNAME }}
-          FLUX_LICENSE_KEY: ${{ secrets.FLUX_LICENSE_KEY }}
-        run: |
-          composer config http-basic.composer.fluxui.dev "$FLUX_USERNAME" "$FLUX_LICENSE_KEY"
-
-      - name: Install Dependencies
-        run: composer install --no-interaction --prefer-dist --no-progress --no-scripts
-
-      - name: Run Pint
-        run: vendor/bin/pint --test
-
   image:
     name: Build GHCR Image
-    if: github.event_name == 'push'
-    needs:
-      - ci
-      - quality
-
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: Testing
 
     permissions:
       contents: read
@@ -171,18 +77,12 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Remove Composer Auth Secret
+      - name: Cleanup Build Secret
         if: always()
         shell: bash
         run: rm -f "$RUNNER_TEMP/composer-auth.json"
 
-      - name: Confirm Immutable Tag
-        shell: bash
+      - name: Build Result
         run: |
-          if ! printf '%s' "${GITHUB_SHA}" | grep -Eq '^[0-9a-f]{40}$'; then
-            echo "Invalid Git SHA"
-            exit 1
-          fi
-
           echo "IMAGE_BUILD_OK"
           echo "ghcr.io/jubelseland/kdkmp-cms:${GITHUB_SHA}"

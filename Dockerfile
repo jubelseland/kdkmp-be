@@ -36,6 +36,7 @@ RUN apk add --no-cache \
         libxml2-dev \
         oniguruma-dev \
         curl-dev \
+        linux-headers \
     && docker-php-ext-configure gd \
         --with-freetype \
         --with-jpeg \

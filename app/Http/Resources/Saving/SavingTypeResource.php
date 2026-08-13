@@ -25,8 +25,8 @@ class SavingTypeResource extends ApiJsonResource
             'monthly_due_date' => $this->monthly_due_date,
             'description' => $this->description,
             'is_active' => $this->is_active,
-            'created_at' => $this->created_at->format('Y-m-d H:i:s'),
-            'updated_at' => $this->updated_at->format('Y-m-d H:i:s'),
+            'created_at' => $this->created_at?->toISOString(),
+            'updated_at' => $this->updated_at?->toISOString(),
         ];
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Imports;
 
+use App\Enums\CooperativeType;
 use App\Models\Cooperative;
 use App\Models\Village;
 use Carbon\Carbon;
@@ -14,10 +15,16 @@ use Maatwebsite\Excel\Concerns\WithBatchInserts;
 use Maatwebsite\Excel\Concerns\WithChunkReading;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Maatwebsite\Excel\Validators\Failure;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use Throwable;
 
 class CooperativeImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBatchInserts, WithChunkReading, WithHeadingRow
 {
+    public function __construct(
+        /** Jenis koperasi agar rekaman muncul di daftar panel (mirror CreateCooperative). */
+        protected string $cooperativeTypeValue = CooperativeType::KDKMP->value,
+    ) {}
+
     protected array $errors = [];
 
     protected int $successCount = 0;
@@ -38,6 +45,10 @@ class CooperativeImport implements SkipsOnError, SkipsOnFailure, ToCollection, W
                     $data['no_telepon'] = ltrim((string) $data['no_telepon'], "'");
                 }
 
+                $rawTanggalBerdiri = $data['tanggal_berdiri'] ?? null;
+                $parsedTanggalBerdiri = $this->parseImportedDateCell($rawTanggalBerdiri);
+                $data['tanggal_berdiri'] = $parsedTanggalBerdiri;
+
                 $validator = Validator::make($data, [
                     'nama_koperasi' => ['required', 'string', 'max:255'],
                     'nik' => ['nullable', 'string', 'max:255'],
@@ -46,8 +57,21 @@ class CooperativeImport implements SkipsOnError, SkipsOnFailure, ToCollection, W
                     'alamat' => ['nullable', 'string', 'max:500'],
                     'no_telepon' => ['nullable', 'string', 'max:20'],
                     'email' => ['nullable', 'email', 'max:255'],
-                    'tanggal_berdiri' => ['nullable', 'date'],
+                    'tanggal_berdiri' => ['nullable', 'date_format:Y-m-d'],
                 ]);
+
+                $validator->after(function ($validator) use ($rawTanggalBerdiri, $parsedTanggalBerdiri): void {
+                    if (! $this->importDateCellWasProvided($rawTanggalBerdiri)) {
+                        return;
+                    }
+
+                    if ($parsedTanggalBerdiri === null) {
+                        $validator->errors()->add(
+                            'tanggal_berdiri',
+                            'Tanggal berdiri tidak dapat dibaca (periksa format atau sel Excel bertipe tanggal).',
+                        );
+                    }
+                });
 
                 if ($validator->fails()) {
                     $this->errors[] = [
@@ -66,14 +90,7 @@ class CooperativeImport implements SkipsOnError, SkipsOnFailure, ToCollection, W
                     $villageId = $village?->id;
                 }
 
-                $establishedDate = null;
-                if (! empty($data['tanggal_berdiri'])) {
-                    try {
-                        $establishedDate = Carbon::parse($data['tanggal_berdiri'])->format('Y-m-d');
-                    } catch (Throwable $e) {
-                        $establishedDate = null;
-                    }
-                }
+                $establishedDate = $data['tanggal_berdiri'];
 
                 $phone = null;
                 if (! empty($data['no_telepon'])) {
@@ -86,7 +103,24 @@ class CooperativeImport implements SkipsOnError, SkipsOnFailure, ToCollection, W
 
                 $identifier = $this->resolveIdentifier($data, $villageId);
 
-                $cooperative = Cooperative::firstOrNew($identifier);
+                if ($identifier === []) {
+                    $this->errors[] = [
+                        'row' => $index + 2,
+                        'errors' => ['Identifier koperasi tidak valid; pastikan Nama Koperasi terisi atau gunakan NIK / Nomor Badan Hukum.'],
+                        'data' => $data,
+                    ];
+                    $this->failureCount++;
+
+                    continue;
+                }
+
+                // withTrashed agar NIK/legal_number soft-deleted tidak memicu unique violation.
+                $cooperative = Cooperative::withTrashed()->firstOrNew($identifier);
+
+                if ($cooperative->exists && $cooperative->trashed()) {
+                    $cooperative->restore();
+                }
+
                 $cooperative->fill([
                     'name' => $data['nama_koperasi'],
                     'nik' => $data['nik'] ?? null,
@@ -96,6 +130,7 @@ class CooperativeImport implements SkipsOnError, SkipsOnFailure, ToCollection, W
                     'phone' => $phone,
                     'email' => $data['email'] ?? null,
                     'established_date' => $establishedDate,
+                    'type' => $this->cooperativeTypeValue,
                 ]);
 
                 if (empty($cooperative->status)) {
@@ -180,6 +215,87 @@ class CooperativeImport implements SkipsOnError, SkipsOnFailure, ToCollection, W
         }
 
         return $mapped;
+    }
+
+    /**
+     * Tanggal dari Excel sering berupa serial number (float), atau DateTimeImmutable,
+     * sehingga aturan Laravel "date" pada string gagal. Menghasilkan "Y-m-d" atau null.
+     */
+    protected function parseImportedDateCell(mixed $raw): ?string
+    {
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+
+        if ($raw instanceof \DateTimeInterface) {
+            return Carbon::parse($raw)->format('Y-m-d');
+        }
+
+        if (is_numeric($raw)) {
+            $n = (float) $raw;
+
+            if ($n >= 1 && $n < 2958467) {
+                try {
+                    $dt = ExcelDate::excelToDateTimeObject($n);
+                    $year = (int) $dt->format('Y');
+
+                    if ($year >= 1800 && $year <= 2200) {
+                        return Carbon::instance($dt)->format('Y-m-d');
+                    }
+                } catch (Throwable) {
+                    // Fallback ke parsing string angka panjang salah kolom.
+                }
+            }
+        }
+
+        $str = trim((string) $raw);
+        $str = preg_replace('/^\xEF\xBB\xBF/', '', $str) ?? $str;
+
+        foreach (['!', "'", '"'] as $ch) {
+            $str = ltrim($str, $ch);
+        }
+
+        foreach (["\xC2\xA0", "\xE2\x80\x8B"] as $unicodeSpace) {
+            $str = str_replace($unicodeSpace, '', $str);
+        }
+
+        if ($str === '') {
+            return null;
+        }
+
+        foreach (['Y-m-d', 'd/m/Y', 'd-m-Y', 'm/d/Y'] as $format) {
+            try {
+                $parsed = Carbon::createFromFormat($format, $str);
+                if ($parsed instanceof Carbon && $parsed->format($format) === $str) {
+                    return $parsed->format('Y-m-d');
+                }
+            } catch (Throwable) {
+                // Coba format berikutnya.
+            }
+        }
+
+        try {
+            return Carbon::parse($str)->format('Y-m-d');
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    protected function importDateCellWasProvided(mixed $raw): bool
+    {
+        if ($raw === null || $raw === '') {
+            return false;
+        }
+
+        if ($raw instanceof \DateTimeInterface) {
+            return true;
+        }
+
+        if (is_numeric($raw)) {
+            return true;
+        }
+
+        return trim((string) $raw) !== '';
     }
 
     protected function resolveVillage(string $state): ?Village

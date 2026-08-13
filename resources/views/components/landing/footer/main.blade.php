@@ -11,6 +11,13 @@
                 <p class="max-w-md text-sm leading-6 text-gray-200">
                     Gedung Usaha-Usaha Daerah (GUD), Jl. Atik Soewardi No.1, Kadu Agung, Kec. Tigaraksa, Kabupaten Tangerang, Banten 15720
                 </p>
+
+                <div class="mt-2 flex items-center gap-3 rounded-lg border border-white/10 bg-white/5 p-3">
+                    <div>
+                        <p class="text-xs font-semibold text-white">Terintegrasi dengan</p>
+                    </div>
+                    <x-landing.simkopdes.logo size="sm" variant="light" class="flex-shrink-0" />
+                </div>
             </div>
 
             <!-- Links Grid -->
@@ -104,6 +111,13 @@
                                 </a>
                             </li>
                         </ul>
+                        <div class="mt-8 flex flex-col items-start">
+                            <x-landing.download.play-store-badge
+                                :href="config('app.mobile_apps.member')"
+                                size="default"
+                                label="Unduh aplikasi anggota di Google Play"
+                            />
+                        </div>
                     </div>
                 </div>
             </div>

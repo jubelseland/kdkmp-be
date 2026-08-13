@@ -1,0 +1,40 @@
+info:
+  name: Update Bank Account
+  type: http
+  seq: 4
+
+http:
+  method: PUT
+  url: "{{base_url}}/member-bank-accounts/{{bank_account_id}}"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: "{\r
+
+      \    \"bank_name\": \"SeaBank\",\r
+
+      \    \"account_number\": \"123456789696\",\r
+
+      \    \"account_holder_name\": \"Aelzio Silitonga update\",\r
+
+      \    \"is_active\": true,\r
+
+      \    \"is_primary\": true,\r
+
+      \    \"description\": \"Opsional update\"\r
+
+      }"
+  auth: inherit
+
+runtime:
+  variables:
+    - name: bank_account_id
+      value: "6"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

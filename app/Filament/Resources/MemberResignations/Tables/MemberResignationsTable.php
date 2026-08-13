@@ -2,26 +2,28 @@
 
 namespace App\Filament\Resources\MemberResignations\Tables;
 
+use App\Models\MemberResignation;
+use App\Services\MemberResignationService;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
-use Filament\Actions\Action;
-use Filament\Actions\ActionGroup;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Textarea;
+use Filament\Notifications\Notification;
+use Filament\Support\Enums\Width;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
-use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Textarea;
-use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Auth;
-use App\Models\Member;
-use App\Services\MemberResignationService;
-use Filament\Support\Enums\Width;
-use Filament\Tables\Enums\FiltersLayout;
+use Illuminate\Support\HtmlString;
 
 class MemberResignationsTable
 {
@@ -35,29 +37,29 @@ class MemberResignationsTable
                     ->sortable(),
                 TextColumn::make('member.full_name')
                     ->label('Nama Anggota')
-                    ->description(fn($record) => $record->member->member_number)
+                    ->description(fn ($record) => $record->member->member_number)
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('reason')
                     ->label('Alasan')
                     ->limit(50)
-                    ->tooltip(fn($record) => $record->reason),
+                    ->tooltip(fn ($record) => $record->reason),
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
-                    ->color(fn(string $state): string => match ($state) {
+                    ->color(fn (string $state): string => match ($state) {
                         'pending' => 'warning',
                         'approved' => 'success',
                         'rejected' => 'danger',
                         default => 'gray',
                     })
-                    ->icon(fn(string $state): string => match ($state) {
+                    ->icon(fn (string $state): string => match ($state) {
                         'pending' => 'heroicon-o-clock',
                         'approved' => 'heroicon-o-check-circle',
                         'rejected' => 'heroicon-o-x-circle',
                         default => 'heroicon-o-question-mark-circle',
                     })
-                    ->formatStateUsing(fn(string $state): string => match ($state) {
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
                         'pending' => 'Menunggu Persetujuan',
                         'approved' => 'Disetujui',
                         'rejected' => 'Ditolak',
@@ -115,11 +117,11 @@ class MemberResignationsTable
                         return $query
                             ->when(
                                 $data['request_date_from'],
-                                fn($query, $date) => $query->whereDate('request_date', '>=', $date)
+                                fn ($query, $date) => $query->whereDate('request_date', '>=', $date)
                             )
                             ->when(
                                 $data['request_date_to'],
-                                fn($query, $date) => $query->whereDate('request_date', '<=', $date)
+                                fn ($query, $date) => $query->whereDate('request_date', '<=', $date)
                             );
                     }),
 
@@ -129,16 +131,51 @@ class MemberResignationsTable
             ->recordActions([
                 ActionGroup::make([
                     EditAction::make()
-                        ->visible(fn($record) => $record && $record->status === 'pending'),
+                        ->visible(fn ($record) => $record && $record->status === 'pending'),
                     Action::make('approve')
                         ->label('Setujui')
                         ->icon('heroicon-o-check-badge')
                         ->color('success')
-                        ->visible(fn($record) => $record && $record->status === 'pending')
+                        ->visible(fn ($record) => $record && $record->status === 'pending')
                         ->requiresConfirmation()
                         ->modalHeading('Setujui Pengunduran Diri')
-                        ->modalDescription('Apakah Anda yakin ingin menyetujui pengunduran diri ini? Sistem akan otomatis membuat transaksi penarikan untuk simpanan Pokok dan Wajib.')
+                        ->modalDescription('Sistem akan otomatis membuat transaksi penarikan untuk simpanan Pokok dan Wajib yang memiliki saldo.')
                         ->form([
+                            Placeholder::make('withdrawal_preview')
+                                ->label('Saldo yang akan ditarik')
+                                ->content(function (MemberResignation $record): HtmlString {
+                                    $preview = app(MemberResignationService::class)->getWithdrawalPreview($record);
+
+                                    if ($preview['items'] === []) {
+                                        return new HtmlString('<p class="text-sm text-gray-500">Tidak ada simpanan pokok/wajib aktif untuk anggota ini.</p>');
+                                    }
+
+                                    $rows = '';
+                                    foreach ($preview['items'] as $item) {
+                                        $amount = 'Rp '.number_format($item['balance'], 0, ',', '.');
+                                        $rows .= '<tr>'
+                                            .'<td class="py-1 pr-4 text-sm">'.e($item['name']).'</td>'
+                                            .'<td class="py-1 text-sm text-right font-medium">'.$amount.'</td>'
+                                            .'</tr>';
+                                    }
+
+                                    $total = 'Rp '.number_format($preview['total'], 0, ',', '.');
+
+                                    return new HtmlString(
+                                        '<div class="rounded-lg border border-gray-200 dark:border-gray-700 p-3">'
+                                        .'<table class="w-full">'
+                                        .'<tbody>'.$rows.'</tbody>'
+                                        .'<tfoot>'
+                                        .'<tr class="border-t border-gray-200 dark:border-gray-700">'
+                                        .'<td class="pt-2 pr-4 text-sm font-semibold">Total penarikan</td>'
+                                        .'<td class="pt-2 text-sm text-right font-semibold text-success-600">'.$total.'</td>'
+                                        .'</tr>'
+                                        .'</tfoot>'
+                                        .'</table>'
+                                        .'<p class="mt-2 text-xs text-gray-500">Hanya saldo di atas Rp 0 yang akan ditarik otomatis.</p>'
+                                        .'</div>'
+                                    );
+                                }),
                             Textarea::make('approval_notes')
                                 ->label('Catatan Persetujuan (Opsional)')
                                 ->placeholder('Masukkan catatan persetujuan')
@@ -157,7 +194,7 @@ class MemberResignationsTable
                             } catch (\Exception $e) {
                                 Notification::make()
                                     ->title('Gagal Menyetujui')
-                                    ->body('Terjadi kesalahan: ' . $e->getMessage())
+                                    ->body('Terjadi kesalahan: '.$e->getMessage())
                                     ->danger()
                                     ->send();
                             }
@@ -166,7 +203,7 @@ class MemberResignationsTable
                         ->label('Tolak')
                         ->icon('heroicon-o-x-circle')
                         ->color('danger')
-                        ->visible(fn($record) => $record && $record->status === 'pending')
+                        ->visible(fn ($record) => $record && $record->status === 'pending')
                         ->requiresConfirmation()
                         ->modalHeading('Tolak Pengunduran Diri')
                         ->modalDescription('Apakah Anda yakin ingin menolak pengunduran diri ini?')
@@ -190,7 +227,7 @@ class MemberResignationsTable
                             } catch (\Exception $e) {
                                 Notification::make()
                                     ->title('Gagal Menolak')
-                                    ->body('Terjadi kesalahan: ' . $e->getMessage())
+                                    ->body('Terjadi kesalahan: '.$e->getMessage())
                                     ->danger()
                                     ->send();
                             }

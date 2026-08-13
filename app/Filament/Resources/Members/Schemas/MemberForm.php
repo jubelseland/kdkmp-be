@@ -2,21 +2,25 @@
 
 namespace App\Filament\Resources\Members\Schemas;
 
+use App\Rules\SecureImageUpload;
+use App\Rules\SecureMixedUpload;
 use App\Support\UploadHelper;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Filament\Forms\Components\Radio;
-use Filament\Forms\Get;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 class MemberForm
 {
@@ -31,27 +35,32 @@ class MemberForm
                             ->icon(Heroicon::UserCircle)
                             ->schema([
                                 Section::make('Informasi Akun')
-                                    ->description(fn($context) => $context === 'edit'
-                                        ? 'Data akun tidak dapat diubah setelah dibuat'
+                                    ->description(fn ($context, $record) => $context === 'edit'
+                                        ? ($record?->user_id
+                                            ? 'Admin dapat mengubah email dan kata sandi login anggota. Kosongkan kata sandi jika tidak ingin mengubahnya.'
+                                            : 'Isi data di bawah untuk membuat akun login anggota.')
                                         : 'Kosongkan jika tidak ingin membuat akun login untuk anggota')
                                     ->schema([
                                         TextInput::make('user.name')
                                             ->label('Nama Pengguna')
                                             ->placeholder('Contoh: John Doe')
                                             ->maxLength(255)
-                                            ->required(fn($get) => !empty($get('user.email')) || !empty($get('user.password')))
-                                            ->readOnly(fn($context) => $context === 'edit'),
+                                            ->required(fn ($get, $context, $record) => $context === 'edit' && $record?->user_id
+                                                || ! empty($get('user.email'))
+                                                || ! empty($get('user.password'))),
                                         TextInput::make('user.email')
                                             ->label('Email')
                                             ->placeholder('Contoh: john.doe@example.com')
                                             ->email()
                                             ->maxLength(255)
-                                            ->required(fn($get) => !empty($get('user.name')) || !empty($get('user.password')))
-                                            ->readOnly(fn($context) => $context === 'edit')
-                                            ->rules(fn($context, $record) => [
+                                            ->required(fn ($get, $context, $record) => $context === 'edit' && $record?->user_id
+                                                || ! empty($get('user.name'))
+                                                || ! empty($get('user.password')))
+                                            ->rules(fn ($context, $record) => [
                                                 'nullable',
                                                 'email',
-                                                \Illuminate\Validation\Rule::unique('users', 'email')
+                                                // Aktif saja; soft-deleted email di-restore di CreateMember.
+                                                Rule::unique('users', 'email')
                                                     ->whereNull('deleted_at')
                                                     ->ignore($context === 'edit' && $record?->user?->id ? $record->user->id : null),
                                             ]),
@@ -61,11 +70,19 @@ class MemberForm
                                             ->revealable()
                                             ->maxLength(255)
                                             ->minLength(8)
-                                            ->hiddenOn('edit')
                                             ->autocomplete('new-password')
-                                            ->required(fn($get) => !empty($get('user.name')) || !empty($get('user.email')))
-                                            ->dehydrated(fn($state) => filled($state)),
-                                    ])
+                                            ->required(fn ($get, $context, $record) => $context === 'create'
+                                                && (! empty($get('user.name')) || ! empty($get('user.email')))
+                                                || $context === 'edit'
+                                                && ! $record?->user_id
+                                                && (! empty($get('user.name')) || ! empty($get('user.email'))))
+                                            ->dehydrated(fn ($state) => filled($state))
+                                            ->helperText(fn ($context, $record) => match (true) {
+                                                $context === 'edit' && (bool) $record?->user_id => 'Kosongkan jika tidak ingin mengubah kata sandi',
+                                                $context === 'edit' => 'Wajib diisi saat membuat akun login baru untuk anggota ini',
+                                                default => null,
+                                            }),
+                                    ]),
                             ]),
 
                         // Tab 2: Informasi Pribadi
@@ -77,7 +94,23 @@ class MemberForm
                                         TextInput::make('nik')
                                             ->label('NIK')
                                             ->placeholder('Contoh: 3201234567890123')
-                                            ->unique()
+                                            ->rule(function ($get, $record) {
+                                                $cooperativeId = $get('cooperative_id')
+                                                    ?? Filament::getTenant()?->id
+                                                    ?? Auth::user()?->cooperative_id
+                                                    ?? $record?->cooperative_id;
+
+                                                // Aktif saja; soft-deleted NIK di-restore di CreateMember.
+                                                $rule = Rule::unique('members', 'nik')
+                                                    ->whereNull('deleted_at')
+                                                    ->ignore($record?->id);
+
+                                                if ($cooperativeId) {
+                                                    $rule->where('cooperative_id', $cooperativeId);
+                                                }
+
+                                                return $rule;
+                                            })
                                             ->maxLength(16)
                                             ->minLength(16)
                                             ->required(),
@@ -107,6 +140,10 @@ class MemberForm
                                         DatePicker::make('birth_date')
                                             ->label('Tanggal Lahir')
                                             ->maxDate(now()),
+                                        DatePicker::make('join_date')
+                                            ->label('Tanggal Bergabung')
+                                            ->maxDate(now())
+                                            ->required(),
                                         Textarea::make('address')
                                             ->label('Alamat')
                                             ->placeholder('Contoh: Jl. Raya Kosambi No. 789, Desa Kosambi, Kecamatan Sukadiri, Kabupaten Tangerang')
@@ -217,9 +254,10 @@ class MemberForm
                                         TextInput::make('monthly_income')
                                             ->label('Penghasilan Bulanan')
                                             ->prefix('Rp')
-                                            ->inputMode('decimal')
+                                            ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 2)
+                                            ->numeric()
                                             ->minValue(0)
-                                            ->numeric(),
+                                            ->nullable(),
                                         TextInput::make('emergency_contact_name')
                                             ->label('Nama Kontak Darurat')
                                             ->placeholder('Contoh: Budi Santoso')
@@ -233,7 +271,7 @@ class MemberForm
                                             ->label('Foto Profil')
                                             ->image()
                                             ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
-                                            ->rules([new \App\Rules\SecureImageUpload()])
+                                            ->rules([new SecureImageUpload])
                                             ->validationMessages([
                                                 'mimetypes' => 'File harus berupa gambar yang valid (JPG, PNG, GIF, atau WEBP).',
                                             ])
@@ -242,16 +280,6 @@ class MemberForm
                                             ->visibility('public')
                                             ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute()),
                                     ])->columns(2),
-
-                                Section::make('Tanggal Bergabung')
-                                    ->description('Tanggal resmi anggota bergabung dengan koperasi')
-                                    ->schema([
-                                        DatePicker::make('join_date')
-                                            ->label('Tanggal Bergabung')
-                                            ->default(now())
-                                            ->maxDate(now())
-                                            ->required(),
-                                    ]),
                             ]),
 
                         // Tab 3: Dokumen
@@ -276,11 +304,11 @@ class MemberForm
                                                         'other' => 'Lainnya',
                                                     ])
                                                     ->searchable()
-                                                    ->required(fn($get) => !empty($get('file_path'))),
+                                                    ->required(fn ($get) => ! empty($get('file_path'))),
                                                 FileUpload::make('file_path')
                                                     ->label('File Dokumen')
                                                     ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png', 'image/gif', 'image/webp'])
-                                                    ->rules([new \App\Rules\SecureMixedUpload()])
+                                                    ->rules([new SecureMixedUpload])
                                                     ->validationMessages([
                                                         'mimetypes' => 'File harus berupa PDF atau gambar yang valid (JPG, PNG, GIF, WEBP).',
                                                     ])
@@ -290,15 +318,16 @@ class MemberForm
                                                     ->disk('s3-proxy')
                                                     ->visibility('public')
                                                     ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
-                                                    ->required(fn($get) => !empty($get('document_type'))),
+                                                    ->required(fn ($get) => ! empty($get('document_type'))),
                                             ])
-                                            ->itemLabel(fn(array $state): ?string => $state['document_type'] ?? 'Dokumen')
+                                            ->itemLabel(fn (array $state): ?string => $state['document_type'] ?? 'Dokumen')
                                             ->addActionLabel('Tambah Dokumen')
                                             ->mutateRelationshipDataBeforeCreateUsing(function (array $data): ?array {
                                                 // Skip jika tidak ada data yang diisi
                                                 if (empty($data['document_type']) && empty($data['file_path'])) {
                                                     return null; // Return null untuk skip
                                                 }
+
                                                 return $data;
                                             })
                                             ->mutateRelationshipDataBeforeSaveUsing(function (array $data): ?array {
@@ -306,8 +335,9 @@ class MemberForm
                                                 if (empty($data['document_type']) && empty($data['file_path'])) {
                                                     return null; // Return null untuk skip
                                                 }
+
                                                 return $data;
-                                            })
+                                            }),
                                     ]),
                             ]),
 
@@ -326,17 +356,17 @@ class MemberForm
                                                     ->label('Nama Bank')
                                                     ->placeholder('Contoh: BCA')
                                                     ->maxLength(100)
-                                                    ->required(fn($get) => !empty($get('account_number')) || !empty($get('account_holder_name'))),
+                                                    ->required(fn ($get) => ! empty($get('account_number')) || ! empty($get('account_holder_name'))),
                                                 TextInput::make('account_number')
                                                     ->label('Nomor Rekening')
                                                     ->placeholder('Contoh: 1234567890')
                                                     ->maxLength(50)
-                                                    ->required(fn($get) => !empty($get('bank_name')) || !empty($get('account_holder_name'))),
+                                                    ->required(fn ($get) => ! empty($get('bank_name')) || ! empty($get('account_holder_name'))),
                                                 TextInput::make('account_holder_name')
                                                     ->label('Nama Pemegang Rekening')
                                                     ->placeholder('Contoh: John Doe')
                                                     ->maxLength(255)
-                                                    ->required(fn($get) => !empty($get('bank_name')) || !empty($get('account_number'))),
+                                                    ->required(fn ($get) => ! empty($get('bank_name')) || ! empty($get('account_number'))),
                                                 Toggle::make('is_active')
                                                     ->label('Aktif')
                                                     ->default(true),
@@ -350,12 +380,13 @@ class MemberForm
                                                     ->maxLength(500),
                                             ])
                                             ->addActionLabel('Tambah Rekening')
-                                            ->itemLabel(fn(array $state): ?string => $state['bank_name'] ?? 'Rekening Bank')
+                                            ->itemLabel(fn (array $state): ?string => $state['bank_name'] ?? 'Rekening Bank')
                                             ->mutateRelationshipDataBeforeCreateUsing(function (array $data): ?array {
                                                 // Skip jika tidak ada data yang diisi
                                                 if (empty($data['bank_name']) && empty($data['account_number']) && empty($data['account_holder_name'])) {
                                                     return null; // Return null untuk skip
                                                 }
+
                                                 return $data;
                                             })
                                             ->mutateRelationshipDataBeforeSaveUsing(function (array $data): ?array {
@@ -363,8 +394,9 @@ class MemberForm
                                                 if (empty($data['bank_name']) && empty($data['account_number']) && empty($data['account_holder_name'])) {
                                                     return null; // Return null untuk skip
                                                 }
+
                                                 return $data;
-                                            })
+                                            }),
                                     ]),
                             ]),
 

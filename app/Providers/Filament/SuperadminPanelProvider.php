@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use AchyutN\FilamentLogViewer\FilamentLogViewer;
 use App\Filament\Pages\HomePage;
 use App\Filament\Resources\Articles\ArticleResource;
 use App\Filament\Resources\ChartOfAccounts\ChartOfAccountResource;
@@ -11,9 +12,13 @@ use App\Filament\Resources\ProgramTypes\ProgramTypeResource;
 use App\Filament\Resources\Provinces\ProvinceResource;
 use App\Filament\Resources\Regencies\RegencyResource;
 use App\Filament\Resources\ShuAllocationTypes\ShuAllocationTypeResource;
+use App\Filament\Resources\Users\UserResource;
 use App\Filament\Resources\Villages\VillageResource;
+use App\Filament\Superadmin\Pages\Backups;
 use App\Filament\Superadmin\Pages\Dashboard;
 use App\Livewire\UpdatePassword;
+use App\Models\User;
+use App\Support\SafePermission;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
@@ -31,10 +36,13 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Jeffgreco13\FilamentBreezy\BreezyCore;
 use Jeffgreco13\FilamentBreezy\Pages\MyProfilePage;
+use ShuvroRoy\FilamentSpatieLaravelBackup\FilamentSpatieLaravelBackupPlugin;
+use ShuvroRoy\FilamentSpatieLaravelHealth\FilamentSpatieLaravelHealthPlugin;
 
 class SuperadminPanelProvider extends PanelProvider
 {
@@ -45,6 +53,7 @@ class SuperadminPanelProvider extends PanelProvider
             ->path('superadmin')
             ->loginRouteSlug('login')
             ->sidebarCollapsibleOnDesktop()
+            // ->spa()
             ->darkMode(false)
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->brandName('KDKMP APP - SUPERADMIN')
@@ -56,6 +65,9 @@ class SuperadminPanelProvider extends PanelProvider
             ])
             ->navigationGroups([
                 NavigationGroup::make()->label('Manajemen Pengguna'),
+                NavigationGroup::make()
+                    ->label('Integrasi SIMKOPDES')
+                    ->icon('heroicon-o-cloud-arrow-up'),
                 NavigationGroup::make()->label('Master Data'),
                 NavigationGroup::make()->label('Sisa Hasil Usaha'),
                 NavigationGroup::make()->label('Manajemen Koperasi'),
@@ -63,8 +75,13 @@ class SuperadminPanelProvider extends PanelProvider
                 NavigationGroup::make()
                     ->label('Data Wilayah')
                     ->icon('heroicon-o-map'),
+                NavigationGroup::make()
+                    ->label('Log & Aktivitas')
+                    ->icon('heroicon-o-clipboard-document-list'),
             ])
             ->resources([
+                config('filament-logger.activity_resource'),
+                UserResource::class,
                 CooperativeResource::class,
                 ArticleResource::class,
                 ProgramTypeResource::class,
@@ -104,6 +121,21 @@ class SuperadminPanelProvider extends PanelProvider
                 FilamentShieldPlugin::make()
                     ->scopeToTenant(false)
                     ->navigationGroup('Manajemen Pengguna'),
+                FilamentLogViewer::make()
+                    ->navigationLabel('Log Aplikasi')
+                    ->navigationGroup('Log & Aktivitas')
+                    ->navigationSort(20)
+                    ->authorize(function (): bool {
+                        $user = Auth::user();
+                        if (! $user instanceof User) {
+                            return false;
+                        }
+
+                        return SafePermission::userCanAny($user, [
+                            'View:LogTable',
+                            'View:LogViewer',
+                        ]);
+                    }),
                 BreezyCore::make()
                     ->myProfile(
                         shouldRegisterUserMenu: true,
@@ -119,14 +151,42 @@ class SuperadminPanelProvider extends PanelProvider
                         requiresCurrentPassword: true
                     )
                     ->enableBrowserSessions(),
+                FilamentSpatieLaravelHealthPlugin::make()
+                    ->navigationLabel('Kesehatan Aplikasi')
+                    ->navigationGroup('Log & Aktivitas')
+                    ->navigationSort(15)
+                    ->navigationIcon('heroicon-o-heart')
+                    ->authorize(function (): bool {
+                        $user = Auth::user();
+                        if (! $user instanceof User) {
+                            return false;
+                        }
+
+                        return $user->isSuperAdmin() || $user->hasRole('super_admin');
+                    }),
+                FilamentSpatieLaravelBackupPlugin::make()
+                    ->usingPage(Backups::class)
+                    ->navigationLabel('Cadangan Aplikasi')
+                    ->navigationGroup('Log & Aktivitas')
+                    ->navigationSort(25)
+                    ->navigationIcon('heroicon-o-circle-stack')
+                    ->noTimeout()
+                    ->authorize(function (): bool {
+                        $user = Auth::user();
+                        if (! $user instanceof User) {
+                            return false;
+                        }
+
+                        return $user->isSuperAdmin() || $user->hasRole('super_admin');
+                    }),
             ])
             ->userMenuItems([
-                'logout' => fn(Action $action) => $action
+                'logout' => fn (Action $action) => $action
                     ->label('Keluar')
                     ->url(route('logout')),
                 Action::make('settings')
                     ->label('Pengaturan')
-                    ->url(fn(): string => MyProfilePage::getUrl())
+                    ->url(fn (): string => MyProfilePage::getUrl())
                     ->icon('heroicon-o-cog-6-tooth'),
             ])
             ->databaseNotifications()

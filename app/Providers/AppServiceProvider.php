@@ -2,11 +2,15 @@
 
 namespace App\Providers;
 
+use App\Listeners\LogImpersonationActivity;
 use App\Livewire\UpdatePassword;
+use App\Models\Activity;
+use App\Models\Cooperative;
 use App\Models\Courier;
 use App\Models\DeliveryTracking;
 use App\Models\Inventory;
 use App\Models\InventoryItem;
+use App\Models\JournalEntry;
 use App\Models\Loan;
 use App\Models\LoanPayment;
 use App\Models\Order;
@@ -20,10 +24,12 @@ use App\Models\Role;
 use App\Models\SavingTransaction;
 use App\Models\SavingWithdrawal;
 use App\Models\User as AppUser;
+use App\Observers\CooperativeObserver;
 use App\Observers\CourierObserver;
 use App\Observers\DeliveryTrackingObserver;
 use App\Observers\InventoryItemObserver;
 use App\Observers\InventoryObserver;
+use App\Observers\JournalEntryObserver;
 use App\Observers\LoanObserver;
 use App\Observers\LoanPaymentObserver;
 use App\Observers\OrderObserver;
@@ -34,24 +40,41 @@ use App\Observers\ProductObserver;
 use App\Observers\ProgramTransactionObserver;
 use App\Observers\SavingTransactionObserver;
 use App\Observers\SavingWithdrawalObserver;
+use App\Policies\ActivityPolicy;
 use BezhanSalleh\PanelSwitch\PanelSwitch;
 use Filament\Events\ServingFilament;
 use Filament\Facades\Filament;
 use Filament\Support\Assets\AlpineComponent;
 use Filament\Support\Facades\FilamentAsset;
-use Flux\AssetManager;
+use Filament\Support\Facades\FilamentView;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
+use Spatie\Health\Checks\Check;
+use Spatie\Health\Checks\Checks\CacheCheck;
+use Spatie\Health\Checks\Checks\DatabaseCheck;
+use Spatie\Health\Checks\Checks\DatabaseConnectionCountCheck;
+use Spatie\Health\Checks\Checks\DatabaseTableSizeCheck;
+use Spatie\Health\Checks\Checks\DebugModeCheck;
+use Spatie\Health\Checks\Checks\EnvironmentCheck;
+use Spatie\Health\Checks\Checks\OptimizedAppCheck;
+use Spatie\Health\Checks\Checks\QueueCheck;
+use Spatie\Health\Checks\Checks\RedisCheck;
+use Spatie\Health\Checks\Checks\ScheduleCheck;
+use Spatie\Health\Checks\Checks\UsedDiskSpaceCheck;
+use Spatie\Health\Facades\Health;
 use Spatie\Permission\PermissionRegistrar;
+use STS\FilamentImpersonate\Events\EnterImpersonation;
+use STS\FilamentImpersonate\Events\LeaveImpersonation;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -68,6 +91,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Model::preventLazyLoading(! $this->app->isProduction());
+
         FilamentAsset::register([
             AlpineComponent::make(
                 'filament-google-maps-widget-kdmp',
@@ -80,6 +105,7 @@ class AppServiceProvider extends ServiceProvider
             ->setRoleClass(Role::class);
 
         // Register model observers
+        Cooperative::observe(CooperativeObserver::class);
         Courier::observe(CourierObserver::class);
         DeliveryTracking::observe(DeliveryTrackingObserver::class);
         Loan::observe(LoanObserver::class);
@@ -94,6 +120,14 @@ class AppServiceProvider extends ServiceProvider
         PosTransaction::observe(PosTransactionObserver::class);
         PosTransactionDetail::observe(PosTransactionDetailObserver::class);
         ProgramTransaction::observe(ProgramTransactionObserver::class);
+        JournalEntry::observe(JournalEntryObserver::class);
+
+        Gate::policy(Activity::class, ActivityPolicy::class);
+
+        Event::listen(EnterImpersonation::class, [LogImpersonationActivity::class, 'handleEnter']);
+        Event::listen(LeaveImpersonation::class, [LogImpersonationActivity::class, 'handleLeave']);
+
+        $this->configureHealthChecks();
 
         // Super admin bypass untuk semua permissions
         Gate::before(function ($user, $ability) {
@@ -136,6 +170,8 @@ class AppServiceProvider extends ServiceProvider
                 ->sort();
         });
 
+        $this->registerSimkopdesFilamentTopbarBadge();
+
         // Override Breezy UpdatePassword component dengan komponen custom kita
         // Menggunakan event ServingFilament untuk override setelah plugin boot
         Event::listen(ServingFilament::class, function () {
@@ -152,8 +188,6 @@ class AppServiceProvider extends ServiceProvider
         $url->forceRootUrl(config('app.url'));
 
         $this->configureLivewireAndFluxSubpath();
-
-
     }
 
     /**
@@ -172,7 +206,7 @@ class AppServiceProvider extends ServiceProvider
         if ($this->applicationSubpath() === '') {
             return;
         }
-        
+
         // Override Livewire script directives AFTER all providers boot so ours wins over Livewire's.
         // Needed when APP_URL has a subpath: forceRootUrl causes toRoute(..., false) to embed the
         // subpath, then url() prepends it again → doubled data-update-uri.
@@ -236,5 +270,116 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('uploads', function (Request $request) {
             return Limit::perMinute(20)->by($request->user()?->id ?: $request->ip());
         });
+
+        // Geocoding (external provider) - 20 per minute
+        RateLimiter::for('geocoding', function (Request $request) {
+            return Limit::perMinute(20)->by($request->user()?->id ?: $request->ip());
+        });
+
+        // SIMKOPDES inbound callbacks (§6)
+        RateLimiter::for('simkopdes-inbound', function (Request $request) {
+            return Limit::perMinute(120)->by($request->ip());
+        });
+    }
+
+    protected function configureHealthChecks(): void
+    {
+        /** @var list<Check> $checks */
+        $checks = [
+            OptimizedAppCheck::new(),
+            DebugModeCheck::new(),
+            EnvironmentCheck::new()
+                ->expectEnvironment(app()->environment()),
+            DatabaseCheck::new(),
+            ...$this->databaseHealthChecks(),
+            CacheCheck::new(),
+            ScheduleCheck::new()
+                ->label('Scheduler (Cron)')
+                ->heartbeatMaxAgeInMinutes(2),
+        ];
+
+        if ($this->applicationUsesRedis()) {
+            $checks[] = RedisCheck::new()
+                ->connectionName('default')
+                ->label('Redis');
+        }
+
+        if (config('queue.default') !== 'sync') {
+            $checks[] = QueueCheck::new()
+                ->label('Queue Worker')
+                ->failWhenHealthJobTakesLongerThanMinutes(10);
+        }
+
+        if (PHP_OS_FAMILY !== 'Windows') {
+            $checks[] = UsedDiskSpaceCheck::new()
+                ->label('Ruang Disk')
+                ->warnWhenUsedSpaceIsAbovePercentage(70)
+                ->failWhenUsedSpaceIsAbovePercentage(90);
+        }
+
+        Health::checks($checks);
+    }
+
+    protected function applicationUsesRedis(): bool
+    {
+        return config('cache.default') === 'redis'
+            || config('queue.default') === 'redis'
+            || config('session.driver') === 'redis';
+    }
+
+    /**
+     * @return list<Check>
+     */
+    protected function databaseHealthChecks(): array
+    {
+        if (! $this->databaseSupportsHealthMetrics()) {
+            return [];
+        }
+
+        return [
+            DatabaseConnectionCountCheck::new()
+                ->label('Database Connection Count')
+                ->warnWhenMoreConnectionsThan(30)
+                ->failWhenMoreConnectionsThan(50),
+            DatabaseTableSizeCheck::new()
+                ->label('Database Table Size')
+                ->table(config('activitylog.table_name', 'activity_log'), 512)
+                ->table('orders', 512)
+                ->table('order_details', 1024)
+                ->table('pos_transactions', 512)
+                ->table('pos_transaction_details', 1024)
+                ->table('journal_entries', 512)
+                ->table('journal_entry_details', 1024)
+                ->table('health_check_result_history_items', 128)
+                ->table('jobs', 256)
+                ->table('failed_jobs', 128),
+        ];
+    }
+
+    protected function databaseSupportsHealthMetrics(): bool
+    {
+        $driver = config('database.connections.'.config('database.default').'.driver');
+
+        return in_array($driver, ['mysql', 'mariadb', 'pgsql'], true);
+    }
+
+    protected function registerSimkopdesFilamentTopbarBadge(): void
+    {
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+            function (): string {
+                $panel = Filament::getCurrentPanel();
+
+                if (! $panel || ! in_array($panel->getId(), ['admin', 'superadmin'], true)) {
+                    return '';
+                }
+
+                if (! $panel->hasTopbar()) {
+                    return '';
+                }
+
+                return view('filament.topbar.simkopdes-integration')->render();
+            },
+        );
     }
 }

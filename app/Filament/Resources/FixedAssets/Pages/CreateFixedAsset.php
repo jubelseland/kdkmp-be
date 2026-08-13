@@ -3,7 +3,9 @@
 namespace App\Filament\Resources\FixedAssets\Pages;
 
 use App\Filament\Resources\FixedAssets\FixedAssetResource;
+use App\Models\FixedAsset;
 use App\Services\AutoJournalService;
+use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Support\Facades\Log;
@@ -25,10 +27,11 @@ class CreateFixedAsset extends CreateRecord
     protected function mutateFormDataBeforeCreate(array $data): array
     {
         // Set cooperative_id dari Filament tenant
-        $data['cooperative_id'] = \Filament\Facades\Filament::getTenant()?->id;
+        $data['cooperative_id'] = Filament::getTenant()?->id;
 
-        // Auto-generate asset_code
-        $data['asset_code'] = \App\Models\FixedAsset::generateAssetCode();
+        // Auto-generate asset_code (wajib ada cooperative_id agar urutan per-koperasi konsisten)
+        $cooperativeId = isset($data['cooperative_id']) ? (int) $data['cooperative_id'] : null;
+        $data['asset_code'] = FixedAsset::generateAssetCode($cooperativeId);
 
         // Set current_book_value = purchase_price
         $data['current_book_value'] = $data['purchase_price'] ?? 0;

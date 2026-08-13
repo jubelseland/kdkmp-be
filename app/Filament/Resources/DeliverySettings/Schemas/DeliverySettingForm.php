@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\DeliverySettings\Schemas;
 
+use App\Models\DeliverySetting;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
@@ -24,11 +26,11 @@ class DeliverySettingForm
                                     ->label('Harga per Kilometer')
                                     ->prefix('Rp')
                                     ->suffix('per km')
+                                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                                     ->numeric()
                                     ->default(0)
                                     ->required()
                                     ->minValue(0)
-                                    ->step(100)
                                     ->helperText('Tarif yang dikenakan per kilometer jarak pengiriman')
                                     ->columnSpan(1),
 
@@ -46,11 +48,11 @@ class DeliverySettingForm
                                 TextInput::make('minimum_fee')
                                     ->label('Biaya Minimal')
                                     ->prefix('Rp')
+                                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                                     ->numeric()
                                     ->default(0)
                                     ->required()
                                     ->minValue(0)
-                                    ->step(100)
                                     ->helperText('Biaya minimal yang dikenakan jika jarak < jarak minimal (contoh: Rp 2.000)')
                                     ->columnSpan(1),
                             ])
@@ -73,11 +75,11 @@ class DeliverySettingForm
                                 TextInput::make('additional_fee')
                                     ->label('Charge Tambahan')
                                     ->prefix('Rp')
+                                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                                     ->numeric()
                                     ->default(0)
                                     ->required()
                                     ->minValue(0)
-                                    ->step(100)
                                     ->helperText('Charge tambahan jika berat produk > threshold (contoh: Rp 5.000)')
                                     ->columnSpan(1),
                             ])
@@ -99,7 +101,27 @@ class DeliverySettingForm
                                     ->columnSpan(1),
                             ])
                             ->columns(1),
-                    ])
+
+                        Section::make('Auto Assign Driver')
+                            ->description('Atur assignment driver otomatis saat pesanan siap dikirim')
+                            ->schema([
+                                Toggle::make('auto_assign_enabled')
+                                    ->label('Aktifkan Auto Assign Driver')
+                                    ->default(true)
+                                    ->helperText('Jika aktif, sistem akan otomatis memilih driver berdasarkan mode yang dipilih.'),
+
+                                Select::make('auto_assign_mode')
+                                    ->label('Mode Auto Assign')
+                                    ->options([
+                                        DeliverySetting::AUTO_ASSIGN_MODE_ROUND_ROBIN => 'Round Robin (Pemerataan order)',
+                                    ])
+                                    ->default(DeliverySetting::AUTO_ASSIGN_MODE_ROUND_ROBIN)
+                                    ->required()
+                                    ->visible(fn ($get): bool => (bool) $get('auto_assign_enabled'))
+                                    ->helperText('Mode saat ini menggunakan pemerataan order antar driver aktif dan available.'),
+                            ])
+                            ->columns(1),
+                    ]),
             ])->columns(1);
     }
 }

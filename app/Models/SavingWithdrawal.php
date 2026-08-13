@@ -2,9 +2,10 @@
 
 namespace App\Models;
 
+use App\Helpers\NumberGenerator;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SavingWithdrawal extends Model
 {
@@ -94,8 +95,10 @@ class SavingWithdrawal extends Model
         parent::boot();
 
         static::creating(function ($withdrawal) {
-            if (!$withdrawal->bank_reference_number) {
-                $withdrawal->bank_reference_number = \App\Helpers\NumberGeneratorMultiTenant::generateWithdrawalBankReference($withdrawal->cooperative_id);
+            if (! $withdrawal->bank_reference_number) {
+                $withdrawal->bank_reference_number = NumberGenerator::generateWithdrawalBankReference(
+                    (int) $withdrawal->cooperative_id,
+                );
             }
         });
     }

@@ -24,7 +24,7 @@ test('two factor challenge can be rendered', function () {
         'confirmPassword' => true,
     ]);
 
-    $user = User::factory()->create();
+    $user = User::factory()->approved()->create();
 
     $user->forceFill([
         'two_factor_secret' => encrypt('test-secret'),
@@ -36,6 +36,8 @@ test('two factor challenge can be rendered', function () {
         ->set('email', $user->email)
         ->set('password', 'password')
         ->call('login')
-        ->assertRedirect(route('two-factor.login'))
+        ->assertRedirect(route('two-factor.login'));
+
+    $this->get(route('two-factor.login'))
         ->assertOk();
 });

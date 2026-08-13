@@ -1,0 +1,38 @@
+info:
+  name: Update Application
+  type: http
+  seq: 5
+
+http:
+  method: PUT
+  url: "{{base_url}}/loans/{{loan_id}}"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: "{\r
+
+      \    \"amount\": 2000000,\r
+
+      \    \"term_months\": 9,\r
+
+      \    \"purpose\": \"Modal usaha toko kelontong dan warung\",\r
+
+      \    \"member_bank_account_id\": 7,\r
+
+      \    \"collateral_file\": \"\"\r
+
+      }"
+  auth: inherit
+
+runtime:
+  variables:
+    - name: loan_id
+      value: "5"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

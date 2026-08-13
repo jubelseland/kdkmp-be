@@ -6,16 +6,16 @@
 <!-- Main Container with Alpine.js State Management -->
 <div class="bg-white dark:bg-gray-900 transition-colors">
 
-    <!-- Top Banner -->
-    <!-- <x-landing.banner.popup-modal /> -->
+    {{-- Top Banner --}}
+    {{-- <x-landing.banner.popup-modal /> --}}
 
     <!-- Main Content -->
     <main>
         <!-- Hero Section -->
         <x-landing.hero.section />
 
-        <!-- Commercial Banner Section -->
-        <x-landing.banner.commercial />
+        {{-- Commercial Banner Section --}}
+        {{-- <x-landing.banner.commercial /> --}}
 
         <!-- Logo Partner Marquee -->
         <x-landing.partner.marquee />

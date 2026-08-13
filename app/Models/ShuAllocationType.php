@@ -4,9 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ShuAllocationType extends Model
 {
@@ -94,14 +94,15 @@ class ShuAllocationType extends Model
     }
 
     /**
-     * Tipe alokasi yang tersedia untuk koperasi tertentu:
-     * global + milik koperasi itu sendiri.
+     * Tipe alokasi yang boleh dipakai satu koperasi:
+     * baris global (cooperative_id null, dipakai semua koperasi) ditambah baris dengan cooperative_id sama.
+     * Tipe yang cooperative_id-nya koperasi lain tidak ikut.
      */
     public function scopeForCooperative(Builder $query, int $cooperativeId): Builder
     {
         return $query->where(function (Builder $q) use ($cooperativeId) {
             $q->whereNull('cooperative_id')
-              ->orWhere('cooperative_id', $cooperativeId);
+                ->orWhere('cooperative_id', $cooperativeId);
         });
     }
 

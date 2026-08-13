@@ -2,15 +2,15 @@
 
 namespace App\Filament\Resources\Couriers\Schemas;
 
-use App\Models\User;
 use App\Support\UploadHelper;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\FileUpload;
-use Filament\Schemas\Components\Section;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Filament\Forms\Get;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 class CourierForm
 {
@@ -32,7 +32,23 @@ class CourierForm
                             ->placeholder('3201234567890123')
                             ->required()
                             ->maxLength(20)
-                            ->unique(ignoreRecord: true),
+                            ->rule(function ($get, $record) {
+                                $cooperativeId = $get('cooperative_id')
+                                    ?? Filament::getTenant()?->id
+                                    ?? Auth::user()?->cooperative_id
+                                    ?? $record?->cooperative_id;
+
+                                // Aktif saja; soft-deleted NIK di-restore di CourierAdminCreateService.
+                                $rule = Rule::unique('couriers', 'nik')
+                                    ->whereNull('deleted_at')
+                                    ->ignore($record?->id);
+
+                                if ($cooperativeId) {
+                                    $rule->where('cooperative_id', $cooperativeId);
+                                }
+
+                                return $rule;
+                            }),
                         TextInput::make('phone')
                             ->label('Nomor Telepon')
                             ->placeholder('081234567890')
@@ -66,7 +82,7 @@ class CourierForm
                     ])->collapsible(),
 
                 Section::make('Akun Login Kurir')
-                    ->description(fn($context, $record) => $context === 'edit' && $record?->user_id
+                    ->description(fn ($context, $record) => $context === 'edit' && $record?->user_id
                         ? 'Akun kurir sudah terhubung. Data akun tidak dapat diubah dari sini.'
                         : 'Kosongkan jika tidak ingin membuat akun login untuk kurir. Akun ini digunakan untuk akses aplikasi mobile kurir.')
                     ->columns(2)
@@ -76,19 +92,20 @@ class CourierForm
                             ->label('Nama Pengguna')
                             ->placeholder('Contoh: Budi Santoso')
                             ->maxLength(255)
-                            ->required(fn($get) => !empty($get('user.email')) || !empty($get('user.password')))
-                            ->readOnly(fn($context, $record) => $context === 'edit' && $record?->user_id),
+                            ->required(fn ($get) => ! empty($get('user.email')) || ! empty($get('user.password')))
+                            ->readOnly(fn ($context, $record) => $context === 'edit' && $record?->user_id),
                         TextInput::make('user.email')
                             ->label('Email')
                             ->placeholder('Contoh: budi.santoso@example.com')
                             ->email()
                             ->maxLength(255)
-                            ->required(fn($get) => !empty($get('user.name')) || !empty($get('user.password')))
-                            ->readOnly(fn($context, $record) => $context === 'edit' && $record?->user_id)
-                            ->rules(fn($context, $record) => [
+                            ->required(fn ($get) => ! empty($get('user.name')) || ! empty($get('user.password')))
+                            ->readOnly(fn ($context, $record) => $context === 'edit' && $record?->user_id)
+                            ->rules(fn ($context, $record) => [
                                 'nullable',
                                 'email',
-                                \Illuminate\Validation\Rule::unique('users', 'email')
+                                // Aktif saja; soft-deleted email di-restore di CreateCourier.
+                                Rule::unique('users', 'email')
                                     ->whereNull('deleted_at')
                                     ->ignore($context === 'edit' && $record?->user?->id ? $record->user->id : null),
                             ]),
@@ -100,8 +117,8 @@ class CourierForm
                             ->minLength(8)
                             ->hiddenOn('edit')
                             ->autocomplete('new-password')
-                            ->required(fn($get) => !empty($get('user.name')) || !empty($get('user.email')))
-                            ->dehydrated(fn($state) => filled($state))
+                            ->required(fn ($get) => ! empty($get('user.name')) || ! empty($get('user.email')))
+                            ->dehydrated(fn ($state) => filled($state))
                             ->helperText('Minimal 8 karakter.'),
                     ])->collapsible(),
 

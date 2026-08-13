@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Resources\Courier;
 
 use App\Http\Resources\ApiJsonResource;
@@ -9,8 +11,6 @@ use Illuminate\Http\Request;
 class DeliveryTrackingResource extends ApiJsonResource
 {
     /**
-     * Transform the resource into an array.
-     *
      * @return array<string, mixed>
      */
     public function toArray(Request $request): array
@@ -22,7 +22,7 @@ class DeliveryTrackingResource extends ApiJsonResource
             'latitude' => $this->latitude,
             'longitude' => $this->longitude,
             'photo' => MediaUrl::fromKey($this->photo),
-            'created_at' => $this->created_at->format('Y-m-d H:i:s'),
+            'created_at' => $this->created_at?->toISOString(),
         ];
     }
 }

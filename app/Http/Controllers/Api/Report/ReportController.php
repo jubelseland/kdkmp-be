@@ -1,462 +1,160 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api\Report;
 
 use App\Http\Controllers\Controller;
-use App\Models\LoanPayment;
-use App\Models\Member;
-use App\Models\Order;
-use App\Models\SavingAccount;
-use App\Models\SavingTransaction;
-use App\Models\SavingWithdrawal;
-use App\Support\MediaUrl;
+use App\Http\Requests\Report\IndexReportTransactionRequest;
+use App\Http\Resources\Report\ReportSummaryResource;
+use App\Http\Resources\Report\ReportTransactionResource;
+use App\Repositories\Contracts\ReportRepositoryInterface;
+use App\Services\ReportService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
     use ApiResponse;
 
-    /**
-     * Get summary report (total members, total savings, AD/ART info)
-     */
+    public function __construct(
+        private readonly ReportRepositoryInterface $reportRepository,
+        private readonly ReportService $reportService,
+    ) {}
+
     public function summary(Request $request): JsonResponse
     {
         try {
             $user = $request->user();
-            $cooperativeId = $user->cooperative_id;
 
-            if (! $cooperativeId) {
-                return $this->notFoundResponse('User tidak terhubung dengan koperasi');
+            if (! $user->cooperative_id) {
+                return $this->notFoundResponse(
+                    'User tidak terhubung dengan koperasi',
+                    'report.cooperative_not_assigned',
+                );
             }
 
             $cooperative = $user->cooperative;
-
             if (! $cooperative) {
-                return $this->notFoundResponse('Data koperasi tidak ditemukan');
+                return $this->notFoundResponse(
+                    'Data koperasi tidak ditemukan',
+                    'report.cooperative_not_found',
+                );
             }
 
-            // Get total members (active only)
-            $totalMembers = Member::where('cooperative_id', $cooperativeId)
-                ->where('membership_status', 'active')
-                ->count();
-
-            // Get total members by gender
-            $totalMaleMember = Member::where('cooperative_id', $cooperativeId)
-                ->where('membership_status', 'active')
-                ->where('gender', 'male')
-                ->count();
-
-            $totalFemaleMember = Member::where('cooperative_id', $cooperativeId)
-                ->where('membership_status', 'active')
-                ->where('gender', 'female')
-                ->count();
-
-            // Get total savings from all saving accounts
-            $totalSavings = SavingAccount::where('cooperative_id', $cooperativeId)
-                ->sum('balance');
-
-            // Format total savings to float
-            $totalSavings = (float) $totalSavings;
-
-            // Get savings by type (Dynamic - works with any saving types)
-            $savingsByType = SavingAccount::join('saving_types', 'saving_accounts.saving_type_id', '=', 'saving_types.id')
-                ->where('saving_accounts.cooperative_id', $cooperativeId)
-                ->selectRaw('saving_types.id, saving_types.code, saving_types.name, SUM(saving_accounts.balance) as total_balance')
-                ->groupBy('saving_types.id', 'saving_types.code', 'saving_types.name')
-                ->get();
-
-            // Format savings by type - Dynamic array
-            $savingsByTypeFormatted = $savingsByType->map(function ($item) {
-                return [
-                    'id' => $item->id,
-                    'code' => $item->code,
-                    'name' => $item->name,
-                    'total_balance' => (float) $item->total_balance,
-                ];
-            })->toArray();
-
-            // Get AD file info
-            $adFileUrl = null;
-            $adFileExists = false;
-
-            if ($cooperative->ad_file) {
-                $adFileExists = Storage::disk('s3')->exists($cooperative->ad_file);
-                if ($adFileExists) {
-                    $adFileUrl = MediaUrl::fromKey($cooperative->ad_file);
-                }
-            }
-
-            // Get ART file info
-            $artFileUrl = null;
-            $artFileExists = false;
-
-            if ($cooperative->art_file) {
-                $artFileExists = Storage::disk('s3')->exists($cooperative->art_file);
-                if ($artFileExists) {
-                    $artFileUrl = MediaUrl::fromKey($cooperative->art_file);
-                }
-            }
-
-            return $this->successResponse([
-                'members' => [
-                    'total' => $totalMembers,
-                    'male' => $totalMaleMember,
-                    'female' => $totalFemaleMember,
-                ],
-                'savings' => [
-                    'total' => $totalSavings,
-                    'by_type' => $savingsByTypeFormatted,
-                ],
-                'cooperative' => [
-                    'id' => $cooperative->id,
-                    'name' => $cooperative->name,
-                    'legal_number' => $cooperative->legal_number,
-                    'address' => $cooperative->address,
-                    'phone' => $cooperative->phone,
-                    'email' => $cooperative->email,
-                    'established_date' => $cooperative->established_date ? $cooperative->established_date->format('Y-m-d') : null,
-                    'logo' => MediaUrl::fromKey($cooperative->logo),
-                ],
-                'ad' => [
-                    'file_exists' => $adFileExists,
-                    'file_url' => $adFileUrl,
-                    'file_name' => $cooperative->ad_file ? basename($cooperative->ad_file) : null,
-                ],
-                'art' => [
-                    'file_exists' => $artFileExists,
-                    'file_url' => $artFileUrl,
-                    'file_name' => $cooperative->art_file ? basename($cooperative->art_file) : null,
-                ],
-            ], 'Laporan berhasil diambil');
+            return $this->resourceResponse(
+                new ReportSummaryResource($this->reportService->summary($cooperative)),
+                'Laporan berhasil diambil',
+            );
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal mengambil laporan', $e);
         }
     }
 
-    /**
-     * Get all transactions for authenticated member
-     */
-    public function getAllTransactions(Request $request): JsonResponse
+    public function getAllTransactions(IndexReportTransactionRequest $request): JsonResponse
     {
         try {
-            $user = $request->user();
             $member = $request->attributes->get('member');
+            $filters = $request->filters();
+            $transactions = $this->reportRepository->paginateMemberTransactions(
+                (int) $member->id,
+                (int) $member->cooperative_id,
+                $filters,
+                $filters['per_page'],
+            );
 
-            // Get query parameters
-            $perPage = $request->get('per_page', 15);
-            $type = $request->get('type'); // savings, loans, orders, withdrawals
-            $status = $request->get('status');
-            $dateFrom = $request->get('date_from');
-            $dateTo = $request->get('date_to');
-
-            $transactions = collect();
-
-            // Get Saving Transactions
-            if (! $type || $type === 'savings') {
-                $savingTransactions = SavingTransaction::with(['savingAccount.savingType', 'paymentMethod'])
-                    ->whereHas('savingAccount', function ($q) use ($member) {
-                        $q->where('member_id', $member->id);
-                    })
-                    ->where('cooperative_id', $user->cooperative_id)
-                    ->when($status, function ($q) use ($status) {
-                        $q->where('confirmation_status', $status);
-                    })
-                    ->when($dateFrom, function ($q) use ($dateFrom) {
-                        $q->where('transaction_date', '>=', $dateFrom);
-                    })
-                    ->when($dateTo, function ($q) use ($dateTo) {
-                        $q->where('transaction_date', '<=', $dateTo);
-                    })
-                    ->get()
-                    ->map(function ($transaction) {
-                        return [
-                            'id' => $transaction->id,
-                            'type' => 'savings',
-                            'type_label' => 'Simpanan',
-                            'reference_number' => $transaction->reference_number,
-                            'amount' => (float) $transaction->amount,
-                            'description' => $transaction->description ?? $transaction->savingAccount->savingType->name,
-                            'status' => $transaction->confirmation_status,
-                            'status_label' => $this->getStatusLabel($transaction->confirmation_status),
-                            'transaction_date' => $transaction->transaction_date->format('Y-m-d'),
-                            'created_at' => $transaction->created_at->toISOString(),
-                        ];
-                    });
-
-                $transactions = $transactions->merge($savingTransactions);
-            }
-
-            // Get Loan Payments
-            if (! $type || $type === 'loans') {
-                $loanPayments = LoanPayment::with(['loan.loanType', 'paymentMethod'])
-                    ->whereHas('loan', function ($q) use ($member) {
-                        $q->where('member_id', $member->id);
-                    })
-                    ->where('cooperative_id', $user->cooperative_id)
-                    ->when($status, function ($q) use ($status) {
-                        $q->where('status', $status);
-                    })
-                    ->when($dateFrom, function ($q) use ($dateFrom) {
-                        $q->where('payment_date', '>=', $dateFrom);
-                    })
-                    ->when($dateTo, function ($q) use ($dateTo) {
-                        $q->where('payment_date', '<=', $dateTo);
-                    })
-                    ->get()
-                    ->map(function ($payment) {
-                        return [
-                            'id' => $payment->id,
-                            'type' => 'loan_payment',
-                            'type_label' => 'Pembayaran Pinjaman',
-                            'reference_number' => $payment->reference_number,
-                            'amount' => (float) $payment->amount,
-                            'description' => 'Pembayaran Angsuran - '.$payment->loan->loanType->name,
-                            'status' => $payment->status,
-                            'status_label' => $this->getStatusLabel($payment->status),
-                            'transaction_date' => $payment->payment_date->format('Y-m-d'),
-                            'created_at' => $payment->created_at->toISOString(),
-                        ];
-                    });
-
-                $transactions = $transactions->merge($loanPayments);
-            }
-
-            // Get Orders
-            if (! $type || $type === 'orders') {
-                $orders = Order::with(['paymentMethod'])
-                    ->where('member_id', $member->id)
-                    ->where('cooperative_id', $user->cooperative_id)
-                    ->when($status, function ($q) use ($status) {
-                        $q->where('status', $status);
-                    })
-                    ->when($dateFrom, function ($q) use ($dateFrom) {
-                        $q->where('order_date', '>=', $dateFrom);
-                    })
-                    ->when($dateTo, function ($q) use ($dateTo) {
-                        $q->where('order_date', '<=', $dateTo);
-                    })
-                    ->get()
-                    ->map(function ($order) {
-                        return [
-                            'id' => $order->id,
-                            'type' => 'order',
-                            'type_label' => 'Belanja',
-                            'reference_number' => $order->order_number,
-                            'amount' => (float) $order->total_amount,
-                            'description' => 'Pesanan Marketplace',
-                            'status' => $order->status,
-                            'status_label' => $this->getOrderStatusLabel($order->status),
-                            'transaction_date' => $order->order_date->format('Y-m-d'),
-                            'created_at' => $order->created_at->toISOString(),
-                        ];
-                    });
-
-                $transactions = $transactions->merge($orders);
-            }
-
-            // Get Withdrawals
-            if (! $type || $type === 'withdrawals') {
-                $withdrawals = SavingWithdrawal::with(['savingAccount.savingType', 'memberBankAccount'])
-                    ->where('member_id', $member->id)
-                    ->where('cooperative_id', $user->cooperative_id)
-                    ->when($status, function ($q) use ($status) {
-                        $q->where('status', $status);
-                    })
-                    ->when($dateFrom, function ($q) use ($dateFrom) {
-                        $q->where('request_date', '>=', $dateFrom);
-                    })
-                    ->when($dateTo, function ($q) use ($dateTo) {
-                        $q->where('request_date', '<=', $dateTo);
-                    })
-                    ->get()
-                    ->map(function ($withdrawal) {
-                        return [
-                            'id' => $withdrawal->id,
-                            'type' => 'withdrawal',
-                            'type_label' => 'Penarikan Simpanan',
-                            'reference_number' => $withdrawal->bank_reference_number,
-                            'amount' => (float) $withdrawal->amount,
-                            'description' => 'Penarikan - '.$withdrawal->savingAccount->savingType->name,
-                            'status' => $withdrawal->status,
-                            'status_label' => $this->getWithdrawalStatusLabel($withdrawal->status),
-                            'transaction_date' => $withdrawal->request_date->format('Y-m-d'),
-                            'created_at' => $withdrawal->created_at->toISOString(),
-                        ];
-                    });
-
-                $transactions = $transactions->merge($withdrawals);
-            }
-
-            // Sort by transaction_date descending
-            $transactions = $transactions->sortByDesc('transaction_date')->values();
-
-            // Manual pagination
-            $total = $transactions->count();
-            $page = $request->get('page', 1);
-            $offset = ($page - 1) * $perPage;
-            $paginatedTransactions = $transactions->slice($offset, $perPage)->values();
-
-            return $this->successResponse(
+            return $this->paginatedSuccessResponse(
                 [
-                    'transactions' => $paginatedTransactions,
+                    'transactions' => ReportTransactionResource::collection($transactions),
                 ],
+                $transactions,
                 'Daftar transaksi berhasil diambil',
-                200,
-                [
-                    'pagination' => [
-                        'current_page' => (int) $page,
-                        'last_page' => (int) ceil($total / $perPage),
-                        'per_page' => (int) $perPage,
-                        'total' => $total,
-                        'from' => $total > 0 ? ($offset + 1) : null,
-                        'to' => $total > 0 ? min($offset + $paginatedTransactions->count(), $total) : null,
-                    ],
-                ]
             );
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal mengambil daftar transaksi', $e);
         }
     }
 
-    /**
-     * Download AD file
-     *
-     * @return JsonResponse|BinaryFileResponse
-     */
-    public function downloadAd(Request $request)
+    public function downloadAd(Request $request): JsonResponse|StreamedResponse
     {
-        try {
-            $user = $request->user();
-            $cooperativeId = $user->cooperative_id;
+        return $this->downloadCooperativeDocument(
+            $request,
+            'ad_file',
+            'AD',
+            'File AD tidak tersedia',
+            'report.ad_unavailable',
+            'File AD tidak ditemukan di server',
+            'report.ad_not_found',
+        );
+    }
 
-            if (! $cooperativeId) {
-                return $this->notFoundResponse('User tidak terhubung dengan koperasi');
-            }
-
-            $cooperative = $user->cooperative;
-
-            if (! $cooperative) {
-                return $this->notFoundResponse('Data koperasi tidak ditemukan');
-            }
-
-            if (! $cooperative->ad_file) {
-                return $this->notFoundResponse('File AD tidak tersedia');
-            }
-
-            if (! Storage::disk('s3')->exists($cooperative->ad_file)) {
-                return $this->notFoundResponse('File AD tidak ditemukan di server');
-            }
-
-            $fileName = 'AD_'.str_replace(' ', '_', $cooperative->name).'.pdf';
-
-            return Storage::disk('s3')->download($cooperative->ad_file, $fileName, [
-                'Content-Type' => 'application/pdf',
-            ]);
-        } catch (\Throwable $e) {
-            return $this->serverErrorResponse('Gagal mengunduh file AD', $e);
-        }
+    public function downloadArt(Request $request): JsonResponse|StreamedResponse
+    {
+        return $this->downloadCooperativeDocument(
+            $request,
+            'art_file',
+            'ART',
+            'File ART tidak tersedia',
+            'report.art_unavailable',
+            'File ART tidak ditemukan di server',
+            'report.art_not_found',
+        );
     }
 
     /**
-     * Download ART file
-     *
-     * @return JsonResponse|BinaryFileResponse
+     * Endpoint lama untuk kompatibilitas client.
      */
-    public function downloadArt(Request $request)
+    public function downloadAdArt(Request $request): JsonResponse|StreamedResponse
     {
-        try {
-            $user = $request->user();
-            $cooperativeId = $user->cooperative_id;
-
-            if (! $cooperativeId) {
-                return $this->notFoundResponse('User tidak terhubung dengan koperasi');
-            }
-
-            $cooperative = $user->cooperative;
-
-            if (! $cooperative) {
-                return $this->notFoundResponse('Data koperasi tidak ditemukan');
-            }
-
-            if (! $cooperative->art_file) {
-                return $this->notFoundResponse('File ART tidak tersedia');
-            }
-
-            if (! Storage::disk('s3')->exists($cooperative->art_file)) {
-                return $this->notFoundResponse('File ART tidak ditemukan di server');
-            }
-
-            $fileName = 'ART_'.str_replace(' ', '_', $cooperative->name).'.pdf';
-
-            return Storage::disk('s3')->download($cooperative->art_file, $fileName, [
-                'Content-Type' => 'application/pdf',
-            ]);
-        } catch (\Throwable $e) {
-            return $this->serverErrorResponse('Gagal mengunduh file ART', $e);
-        }
-    }
-
-    /**
-     * Download AD/ART file (deprecated - kept for backward compatibility)
-     * Use downloadAd() or downloadArt() instead
-     *
-     * @return JsonResponse|BinaryFileResponse
-     */
-    public function downloadAdArt(Request $request)
-    {
-        // For backward compatibility, try to download AD file first
         return $this->downloadAd($request);
     }
 
-    /**
-     * Helper method to get status label
-     */
-    private function getStatusLabel(string $status): string
-    {
-        $labels = [
-            'pending' => 'Menunggu Konfirmasi',
-            'confirmed' => 'Dikonfirmasi',
-            'rejected' => 'Ditolak',
-        ];
+    private function downloadCooperativeDocument(
+        Request $request,
+        string $attribute,
+        string $prefix,
+        string $unavailableMessage,
+        string $unavailableCode,
+        string $notFoundMessage,
+        string $notFoundCode,
+    ): JsonResponse|StreamedResponse {
+        try {
+            $user = $request->user();
 
-        return $labels[$status] ?? ucfirst($status);
-    }
+            if (! $user->cooperative_id) {
+                return $this->notFoundResponse(
+                    'User tidak terhubung dengan koperasi',
+                    'report.cooperative_not_assigned',
+                );
+            }
 
-    /**
-     * Helper method to get order status label
-     */
-    private function getOrderStatusLabel(string $status): string
-    {
-        $labels = [
-            'pending' => 'Menunggu Konfirmasi',
-            'confirmed' => 'Dikonfirmasi',
-            'processing' => 'Diproses',
-            'shipped' => 'Dikirim',
-            'delivered' => 'Terkirim',
-            'completed' => 'Selesai',
-            'cancelled' => 'Dibatalkan',
-        ];
+            $cooperative = $user->cooperative;
+            if (! $cooperative) {
+                return $this->notFoundResponse(
+                    'Data koperasi tidak ditemukan',
+                    'report.cooperative_not_found',
+                );
+            }
 
-        return $labels[$status] ?? ucfirst($status);
-    }
+            $key = $cooperative->{$attribute};
+            if (! $key) {
+                return $this->notFoundResponse($unavailableMessage, $unavailableCode);
+            }
 
-    /**
-     * Helper method to get withdrawal status label
-     */
-    private function getWithdrawalStatusLabel(string $status): string
-    {
-        $labels = [
-            'requested' => 'Diajukan',
-            'approved' => 'Disetujui',
-            'rejected' => 'Ditolak',
-            'disbursed' => 'Dicairkan',
-            'cancelled' => 'Dibatalkan',
-        ];
+            if (! Storage::disk('s3')->exists($key)) {
+                return $this->notFoundResponse($notFoundMessage, $notFoundCode);
+            }
 
-        return $labels[$status] ?? ucfirst($status);
+            $fileName = $prefix.'_'.str_replace(' ', '_', $cooperative->name).'.pdf';
+
+            return Storage::disk('s3')->download($key, $fileName, [
+                'Content-Type' => 'application/pdf',
+            ]);
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse("Gagal mengunduh file {$prefix}", $e);
+        }
     }
 }

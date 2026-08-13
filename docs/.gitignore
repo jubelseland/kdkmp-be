@@ -38,3 +38,7 @@ yarn-error.log*
 # Build outputs
 dist/
 build/
+
+# Local report artefacts (do not commit)
+*.xlsx
+

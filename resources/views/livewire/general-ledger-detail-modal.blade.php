@@ -8,6 +8,15 @@ $beginningBalance = $ledgerData['beginning_balance'];
 $beginningBalanceAmount = $account->normal_balance === 'debit'
 ? $beginningBalance['debit'] - $beginningBalance['credit']
 : $beginningBalance['credit'] - $beginningBalance['debit'];
+$beginningBalanceSide = $account->normal_balance === 'debit'
+? ($beginningBalanceAmount >= 0 ? 'Debit' : 'Kredit')
+: ($beginningBalanceAmount >= 0 ? 'Kredit' : 'Debit');
+$beginningBalanceBadgeColor = $beginningBalanceAmount == 0 ? 'gray' : ($beginningBalanceAmount < 0 ? 'danger' : 'success');
+$endingBalance = (float) ($ledgerData['ending_balance'] ?? 0);
+$endingBalanceSide = $account->normal_balance === 'debit'
+? ($endingBalance >= 0 ? 'Debit' : 'Kredit')
+: ($endingBalance >= 0 ? 'Kredit' : 'Debit');
+$endingBalanceBadgeColor = $endingBalance == 0 ? 'gray' : ($endingBalance < 0 ? 'danger' : 'success');
 
 $startDate = $this->startDate ?? Carbon::now()->startOfMonth()->format('Y-m-d');
 $endDate = $this->endDate ?? Carbon::now()->format('Y-m-d');
@@ -50,8 +59,8 @@ $endDate = $this->endDate ?? Carbon::now()->format('Y-m-d');
     </x-slot>
 
     <div class="flex items-center gap-2">
-      <x-filament::badge color="info" size="lg">
-        Rp {{ number_format(abs($beginningBalanceAmount), 0, ',', '.') }}
+      <x-filament::badge :color="$beginningBalanceBadgeColor" size="lg">
+        {{ $beginningBalanceSide }} Rp {{ number_format(abs($beginningBalanceAmount), 0, ',', '.') }}
       </x-filament::badge>
     </div>
   </x-filament::section>
@@ -99,14 +108,18 @@ $endDate = $this->endDate ?? Carbon::now()->format('Y-m-d');
               Saldo Awal
             </td>
             <td class="px-4 py-3 text-sm text-right whitespace-nowrap">
-              @if($account->normal_balance === 'debit')
+              @if($account->normal_balance === 'debit' && $beginningBalanceAmount > 0)
+              Rp {{ number_format(abs($beginningBalanceAmount), 0, ',', '.') }}
+              @elseif($account->normal_balance === 'credit' && $beginningBalanceAmount < 0)
               Rp {{ number_format(abs($beginningBalanceAmount), 0, ',', '.') }}
               @else
               -
               @endif
             </td>
             <td class="px-4 py-3 text-sm text-right whitespace-nowrap">
-              @if($account->normal_balance === 'credit')
+              @if($account->normal_balance === 'credit' && $beginningBalanceAmount > 0)
+              Rp {{ number_format(abs($beginningBalanceAmount), 0, ',', '.') }}
+              @elseif($account->normal_balance === 'debit' && $beginningBalanceAmount < 0)
               Rp {{ number_format(abs($beginningBalanceAmount), 0, ',', '.') }}
               @else
               -
@@ -166,8 +179,8 @@ $endDate = $this->endDate ?? Carbon::now()->format('Y-m-d');
     </x-slot>
 
     <div class="flex items-center gap-2">
-      <x-filament::badge color="success" size="lg">
-        Rp {{ number_format(abs($ledgerData['ending_balance']), 0, ',', '.') }}
+      <x-filament::badge :color="$endingBalanceBadgeColor" size="lg">
+        {{ $endingBalanceSide }} Rp {{ number_format(abs($endingBalance), 0, ',', '.') }}
       </x-filament::badge>
     </div>
   </x-filament::section>

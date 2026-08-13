@@ -1,5 +1,16 @@
 <?php
 
+use App\Filament\Resources\CashFlowReports\CashFlowReportResource;
+use App\Filament\Resources\GeneralLedgerReports\GeneralLedgerReportResource;
+use App\Filament\Resources\TrialBalanceReports\TrialBalanceReportResource;
+use App\Filament\Superadmin\Pages\Backups;
+use App\Filament\Superadmin\Resources\AdminVerifications\AdminVerificationResource;
+use BezhanSalleh\FilamentShield\Resources\Roles\RoleResource;
+use Filament\Pages\Dashboard;
+use Filament\Widgets\AccountWidget;
+use Filament\Widgets\FilamentInfoWidget;
+use ShuvroRoy\FilamentSpatieLaravelHealth\Pages\HealthCheckResults;
+
 return [
 
     /*
@@ -37,7 +48,6 @@ return [
     */
 
     'tenant_model' => 'App\Models\Cooperative',
-
 
     /*
     |--------------------------------------------------------------------------
@@ -173,7 +183,7 @@ return [
     'resources' => [
         'subject' => 'model',
         'manage' => [
-            \BezhanSalleh\FilamentShield\Resources\Roles\RoleResource::class => [
+            RoleResource::class => [
                 'viewAny',
                 'view',
                 'create',
@@ -182,9 +192,10 @@ return [
             ],
         ],
         'exclude' => [
-            \App\Filament\Resources\CashFlowReports\CashFlowReportResource::class,
-            \App\Filament\Resources\GeneralLedgerReports\GeneralLedgerReportResource::class,
-            \App\Filament\Resources\TrialBalanceReports\TrialBalanceReportResource::class,
+            CashFlowReportResource::class,
+            GeneralLedgerReportResource::class,
+            TrialBalanceReportResource::class,
+            AdminVerificationResource::class,
         ],
     ],
 
@@ -203,7 +214,10 @@ return [
         'subject' => 'class',
         'prefix' => 'view',
         'exclude' => [
-            \Filament\Pages\Dashboard::class,
+            Dashboard::class,
+            // Hanya terdaftar di panel superadmin; hindari Shield memanggil plugin di panel lain.
+            HealthCheckResults::class,
+            Backups::class,
         ],
     ],
 
@@ -222,8 +236,8 @@ return [
         'subject' => 'class',
         'prefix' => 'view',
         'exclude' => [
-            \Filament\Widgets\AccountWidget::class,
-            \Filament\Widgets\FilamentInfoWidget::class,
+            AccountWidget::class,
+            FilamentInfoWidget::class,
         ],
     ],
 
@@ -242,6 +256,10 @@ return [
         'ViewAny:CashFlowReport' => 'Lihat Laporan Arus Kas',
         'ViewAny:GeneralLedgerReport' => 'Lihat Buku Besar',
         'ViewAny:TrialBalanceReport' => 'Lihat Neraca Saldo',
+        'ViewSensitiveData:Activity' => 'Lihat data sensitif log aktivitas',
+        'create-backup' => 'Buat cadangan aplikasi',
+        'download-backup' => 'Unduh cadangan aplikasi',
+        'delete-backup' => 'Hapus cadangan aplikasi',
     ],
 
     /*
@@ -256,9 +274,9 @@ return [
     */
 
     'discovery' => [
-        'discover_all_resources' => false,
-        'discover_all_widgets' => false,
-        'discover_all_pages' => false,
+        'discover_all_resources' => true,
+        'discover_all_widgets' => true,
+        'discover_all_pages' => true,
     ],
 
     /*

@@ -18,6 +18,7 @@ class ListShuAllocationSettings extends ListRecords
             CreateAction::make()
                 ->label('Buat Pengaturan')
                 ->icon('heroicon-o-cog-6-tooth')
+                ->createAnother(false)
                 ->visible(fn() => !$this->hasExistingSetting()),
         ];
     }

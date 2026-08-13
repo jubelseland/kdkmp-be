@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Resources\Loan;
 
 use App\Http\Resources\ApiJsonResource;
@@ -8,8 +10,6 @@ use Illuminate\Http\Request;
 class LoanPaymentResource extends ApiJsonResource
 {
     /**
-     * Transform the resource into an array.
-     *
      * @return array<string, mixed>
      */
     public function toArray(Request $request): array
@@ -26,22 +26,22 @@ class LoanPaymentResource extends ApiJsonResource
             'notes' => $this->notes,
             'transfer_proof' => $this->transfer_proof,
             'processed_at' => $this->processed_at?->toISOString(),
-            'loan' => $this->when($this->relationLoaded('loan'), [
+            'loan' => $this->whenLoaded('loan', fn () => [
                 'id' => $this->loan->id,
                 'loan_number' => $this->loan->loan_number,
             ]),
-            'loan_schedule' => $this->when($this->relationLoaded('loanSchedule'), [
+            'loan_schedule' => $this->whenLoaded('loanSchedule', fn () => [
                 'id' => $this->loanSchedule->id,
                 'installment_number' => $this->loanSchedule->installment_number,
                 'due_date' => $this->loanSchedule->due_date?->format('Y-m-d'),
                 'total_amount' => (float) $this->loanSchedule->total_amount,
             ]),
-            'payment_method' => $this->when($this->relationLoaded('paymentMethod'), [
+            'payment_method' => $this->whenLoaded('paymentMethod', fn () => [
                 'id' => $this->paymentMethod->id,
                 'name' => $this->paymentMethod->name,
                 'type' => $this->paymentMethod->type,
             ]),
-            'processed_by' => $this->when($this->relationLoaded('processedBy'), [
+            'processed_by' => $this->whenLoaded('processedBy', fn () => [
                 'id' => $this->processedBy->id,
                 'name' => $this->processedBy->name,
             ]),

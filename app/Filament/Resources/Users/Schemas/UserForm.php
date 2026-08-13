@@ -2,17 +2,18 @@
 
 namespace App\Filament\Resources\Users\Schemas;
 
+use App\Models\Cooperative;
+use App\Models\District;
 use App\Models\Province;
 use App\Models\Regency;
-use App\Models\District;
 use App\Models\Village;
-use App\Models\Cooperative;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Wizard;
 use Filament\Schemas\Components\Wizard\Step;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\Rule;
 
 class UserForm
 {
@@ -44,6 +45,7 @@ class UserForm
                                     if (! $provinceId) {
                                         return [];
                                     }
+
                                     return Regency::query()
                                         ->where('province_id', $provinceId)
                                         ->orderBy('name')
@@ -53,7 +55,7 @@ class UserForm
                                 ->preload()
                                 ->live()
                                 ->dehydrated(false)
-                                ->disabled(fn($get) => blank($get('province_id')))
+                                ->disabled(fn ($get) => blank($get('province_id')))
                                 ->afterStateUpdated(function ($state, callable $set) {
                                     $set('district_id', null);
                                     $set('village_id', null);
@@ -66,6 +68,7 @@ class UserForm
                                     if (! $regencyId) {
                                         return [];
                                     }
+
                                     return District::query()
                                         ->where('regency_id', $regencyId)
                                         ->orderBy('name')
@@ -75,7 +78,7 @@ class UserForm
                                 ->preload()
                                 ->live()
                                 ->dehydrated(false)
-                                ->disabled(fn($get) => blank($get('regency_id')))
+                                ->disabled(fn ($get) => blank($get('regency_id')))
                                 ->afterStateUpdated(function ($state, callable $set) {
                                     $set('village_id', null);
                                     $set('cooperative_id', null);
@@ -87,6 +90,7 @@ class UserForm
                                     if (! $districtId) {
                                         return [];
                                     }
+
                                     return Village::query()
                                         ->where('district_id', $districtId)
                                         ->orderBy('name')
@@ -95,7 +99,7 @@ class UserForm
                                 ->searchable()
                                 ->live()
                                 ->dehydrated(false)
-                                ->disabled(fn($get) => blank($get('district_id')))
+                                ->disabled(fn ($get) => blank($get('district_id')))
                                 ->afterStateUpdated(function ($state, callable $set) {
                                     $set('cooperative_id', null);
                                 }),
@@ -106,6 +110,7 @@ class UserForm
                                     if (! $villageId) {
                                         return [];
                                     }
+
                                     return Cooperative::query()
                                         ->where('village_id', $villageId)
                                         ->orderBy('name')
@@ -114,7 +119,7 @@ class UserForm
                                 ->searchable()
                                 ->required()
                                 ->live()
-                                ->disabled(fn($get) => blank($get('village_id')))
+                                ->disabled(fn ($get) => blank($get('village_id')))
                                 ->afterStateUpdated(function ($state, callable $set) {
                                     if ($state) {
                                         $cooperative = Cooperative::with('village.district.regency.province')->find($state);
@@ -138,10 +143,13 @@ class UserForm
                             TextInput::make('email')
                                 ->label('Email')
                                 ->email()
-                                ->unique()
+                                // Aktif saja; soft-deleted email di-restore di UserAdminCreateService.
+                                ->rule(fn ($record) => Rule::unique('users', 'email')
+                                    ->whereNull('deleted_at')
+                                    ->ignore($record?->id))
                                 ->placeholder('Contoh: john.doe@example.com')
                                 ->maxLength(255)
-                                ->readonly(fn($context) => $context === 'edit')
+                                ->readonly(fn ($context) => $context === 'edit')
                                 ->required(),
                             TextInput::make('password')
                                 ->label('Kata Sandi')
@@ -151,15 +159,15 @@ class UserForm
                                 ->confirmed()
                                 ->hiddenOn('view')
                                 ->autocomplete('new-password')
-                                ->required(fn($context) => $context === 'create')
-                                ->dehydrated(fn($state) => filled($state))
-                                ->helperText(fn($context) => $context === 'edit' ? 'Kosongkan jika tidak ingin mengubah password' : null),
+                                ->required(fn ($context) => $context === 'create')
+                                ->dehydrated(fn ($state) => filled($state))
+                                ->helperText(fn ($context) => $context === 'edit' ? 'Kosongkan jika tidak ingin mengubah password' : null),
                             TextInput::make('password_confirmation')
                                 ->label('Konfirmasi Kata Sandi')
                                 ->password()
                                 ->revealable()
                                 ->maxLength(255)
-                                ->required(fn($get) => filled($get('password')))
+                                ->required(fn ($get) => filled($get('password')))
                                 ->hiddenOn('view')
                                 ->dehydrated(false),
 
@@ -171,7 +179,7 @@ class UserForm
                                     $teamId = getPermissionsTeamId();
 
                                     // Fallback jika getPermissionsTeamId() return null
-                                    if (!$teamId) {
+                                    if (! $teamId) {
                                         $tenantSlug = request()->route('tenant');
                                         if ($tenantSlug) {
                                             $cooperative = Cooperative::where('slug', $tenantSlug)->first();
@@ -182,14 +190,14 @@ class UserForm
                                     }
 
                                     $record->roles()->syncWithPivotValues($state, [
-                                        config('permission.column_names.team_foreign_key') => $teamId
+                                        config('permission.column_names.team_foreign_key') => $teamId,
                                     ]);
                                 })
                                 ->multiple()
                                 ->preload()
                                 ->searchable(),
                         ]),
-                ])
+                ]),
             ])->columns(1);
     }
 }

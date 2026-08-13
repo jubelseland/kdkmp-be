@@ -8,6 +8,8 @@ $balanceSheetData = [
 'total_current_assets' => 0,
 'fixed_assets' => [],
 'total_fixed_assets' => 0,
+'intangible_assets' => [],
+'total_intangible_assets' => 0,
 'total_assets' => 0,
 ],
 'liabilities' => [
@@ -31,6 +33,7 @@ $balanceSheetData['liabilities']['total_liabilities'] > 0 ||
 $balanceSheetData['equity']['total_equity'] > 0 ||
 count($balanceSheetData['assets']['current_assets']) > 0 ||
 count($balanceSheetData['assets']['fixed_assets']) > 0 ||
+count($balanceSheetData['assets']['intangible_assets'] ?? []) > 0 ||
 count($balanceSheetData['liabilities']['current_liabilities']) > 0 ||
 count($balanceSheetData['liabilities']['long_term_liabilities']) > 0 ||
 count($balanceSheetData['equity']['equity_accounts']) > 0;
@@ -129,8 +132,8 @@ count($balanceSheetData['equity']['equity_accounts']) > 0;
               {{ $asset['account_code'] }} - {{ $asset['account_name'] }}
             </td>
             <td class="px-4 py-2 text-sm text-right text-gray-900 dark:text-white font-medium">
-              @if($asset['amount'] > 0)
-              {{ number_format($asset['amount'], 0, ',', '.') }}
+              @if(abs($asset['amount']) > 0.01)
+              {{ $asset['amount'] < 0 ? '-' : '' }}{{ number_format(abs($asset['amount']), 0, ',', '.') }}
               @else
               -
               @endif
@@ -207,6 +210,59 @@ count($balanceSheetData['equity']['equity_accounts']) > 0;
             </td>
           </tr>
 
+          <!-- Aset Tak Berwujud -->
+          <tr>
+            <td class="px-6 py-2 text-sm font-semibold text-gray-900 dark:text-white">
+              Aset Tak Berwujud
+            </td>
+            <td class="px-4 py-2"></td>
+          </tr>
+
+          @if(count($balanceSheetData['assets']['intangible_assets'] ?? []) > 0)
+          @foreach($balanceSheetData['assets']['intangible_assets'] as $asset)
+          <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">
+            <td class="px-10 py-2 text-sm text-gray-700 dark:text-gray-300">
+              {{ $asset['account_code'] }} - {{ $asset['account_name'] }}
+            </td>
+            <td class="px-4 py-2 text-sm text-right text-gray-900 dark:text-white font-medium">
+              @if(($asset['net_amount'] ?? $asset['amount'] ?? 0) > 0)
+              {{ number_format($asset['net_amount'] ?? $asset['amount'], 0, ',', '.') }}
+              @else
+              -
+              @endif
+            </td>
+          </tr>
+          @if(isset($asset['depreciation_amount']) && $asset['depreciation_amount'] > 0)
+          <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">
+            <td class="px-14 py-1 text-xs text-gray-500 dark:text-gray-400 italic">
+              Dikurangi: Akumulasi Amortisasi
+              @if(isset($asset['depreciation_account']))
+              ({{ $asset['depreciation_account']['account_code'] }})
+              @endif
+            </td>
+            <td class="px-4 py-1 text-xs text-right text-gray-600 dark:text-gray-400">
+              ({{ number_format($asset['depreciation_amount'], 0, ',', '.') }})
+            </td>
+          </tr>
+          @endif
+          @endforeach
+          @else
+          <tr>
+            <td class="px-10 py-2 text-sm text-gray-500 dark:text-gray-400 italic text-center" colspan="2">
+              Belum ada aset tak berwujud
+            </td>
+          </tr>
+          @endif
+
+          <tr class="bg-gray-100 dark:bg-gray-800 border-t border-gray-300 dark:border-gray-600">
+            <td class="px-8 py-2 text-sm font-semibold text-gray-900 dark:text-white">
+              Total Aset Tak Berwujud
+            </td>
+            <td class="px-4 py-2 text-sm text-right font-bold text-gray-900 dark:text-white">
+              {{ number_format($balanceSheetData['assets']['total_intangible_assets'] ?? 0, 0, ',', '.') }}
+            </td>
+          </tr>
+
           <!-- Total Aset -->
           <tr class="bg-primary-100 dark:bg-primary-900/30 border-t-2 border-primary-500 dark:border-primary-600">
             <td class="px-4 py-3 text-sm font-bold text-primary-900 dark:text-primary-100 uppercase">
@@ -240,8 +296,8 @@ count($balanceSheetData['equity']['equity_accounts']) > 0;
               {{ $liability['account_code'] }} - {{ $liability['account_name'] }}
             </td>
             <td class="px-4 py-2 text-sm text-right text-gray-900 dark:text-white font-medium">
-              @if($liability['amount'] > 0)
-              {{ number_format($liability['amount'], 0, ',', '.') }}
+              @if(abs($liability['amount']) > 0.01)
+              {{ $liability['amount'] < 0 ? '-' : '' }}{{ number_format(abs($liability['amount']), 0, ',', '.') }}
               @else
               -
               @endif
@@ -280,8 +336,8 @@ count($balanceSheetData['equity']['equity_accounts']) > 0;
               {{ $liability['account_code'] }} - {{ $liability['account_name'] }}
             </td>
             <td class="px-4 py-2 text-sm text-right text-gray-900 dark:text-white font-medium">
-              @if($liability['amount'] > 0)
-              {{ number_format($liability['amount'], 0, ',', '.') }}
+              @if(abs($liability['amount']) > 0.01)
+              {{ $liability['amount'] < 0 ? '-' : '' }}{{ number_format(abs($liability['amount']), 0, ',', '.') }}
               @else
               -
               @endif
@@ -330,8 +386,8 @@ count($balanceSheetData['equity']['equity_accounts']) > 0;
               {{ $equity['account_code'] }} - {{ $equity['account_name'] }}
             </td>
             <td class="px-4 py-2 text-sm text-right text-gray-900 dark:text-white font-medium">
-              @if($equity['amount'] > 0)
-              {{ number_format($equity['amount'], 0, ',', '.') }}
+              @if(abs($equity['amount']) > 0.01)
+              {{ $equity['amount'] < 0 ? '-' : '' }}{{ number_format(abs($equity['amount']), 0, ',', '.') }}
               @else
               -
               @endif
@@ -352,7 +408,12 @@ count($balanceSheetData['equity']['equity_accounts']) > 0;
               Total Ekuitas
             </td>
             <td class="px-4 py-3 text-sm text-right font-bold text-success-900 dark:text-success-100 text-lg">
-              {{ number_format($balanceSheetData['equity']['total_equity'], 0, ',', '.') }}
+              @php $totalEquity = $balanceSheetData['equity']['total_equity'] ?? 0; @endphp
+              @if(abs($totalEquity) > 0.01)
+              {{ $totalEquity < 0 ? '-' : '' }}{{ number_format(abs($totalEquity), 0, ',', '.') }}
+              @else
+              -
+              @endif
             </td>
           </tr>
 
@@ -362,7 +423,12 @@ count($balanceSheetData['equity']['equity_accounts']) > 0;
               Total Kewajiban dan Ekuitas
             </td>
             <td class="px-4 py-4 text-sm text-right font-bold text-gray-900 dark:text-white text-xl">
-              {{ number_format($balanceSheetData['total_liabilities_and_equity'], 0, ',', '.') }}
+              @php $totalLiabilitiesAndEquity = $balanceSheetData['total_liabilities_and_equity'] ?? 0; @endphp
+              @if(abs($totalLiabilitiesAndEquity) > 0.01)
+              {{ $totalLiabilitiesAndEquity < 0 ? '-' : '' }}{{ number_format(abs($totalLiabilitiesAndEquity), 0, ',', '.') }}
+              @else
+              -
+              @endif
             </td>
           </tr>
         </tbody>

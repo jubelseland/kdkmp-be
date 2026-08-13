@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
-use Illuminate\Foundation\Auth\User as AuthUser;
 use App\Models\Cooperative;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Foundation\Auth\User as AuthUser;
 
 class CooperativePolicy
 {
@@ -19,12 +19,10 @@ class CooperativePolicy
 
     public function view(AuthUser $authUser, Cooperative $cooperative): bool
     {
-        // Cek permission dulu
-        if (!$authUser->can('View:Cooperative')) {
+        if (! $authUser->can('View:Cooperative')) {
             return false;
         }
 
-        // Superadmin (cooperative_id = null) atau user dengan role super_admin bisa melihat semua koperasi
         $isSuperAdmin = method_exists($authUser, 'isSuperAdmin') && $authUser->isSuperAdmin();
         $hasSuperAdminRole = method_exists($authUser, 'hasRole') && $authUser->hasRole('super_admin');
 
@@ -32,7 +30,6 @@ class CooperativePolicy
             return true;
         }
 
-        // Admin koperasi hanya bisa melihat koperasinya sendiri
         return $authUser->cooperative_id === $cooperative->id;
     }
 
@@ -43,12 +40,10 @@ class CooperativePolicy
 
     public function update(AuthUser $authUser, Cooperative $cooperative): bool
     {
-        // Cek permission dulu
-        if (!$authUser->can('Update:Cooperative')) {
+        if (! $authUser->can('Update:Cooperative')) {
             return false;
         }
 
-        // Superadmin (cooperative_id = null) atau user dengan role super_admin bisa update semua koperasi
         $isSuperAdmin = method_exists($authUser, 'isSuperAdmin') && $authUser->isSuperAdmin();
         $hasSuperAdminRole = method_exists($authUser, 'hasRole') && $authUser->hasRole('super_admin');
 
@@ -56,7 +51,6 @@ class CooperativePolicy
             return true;
         }
 
-        // Admin koperasi hanya bisa update koperasinya sendiri
         return $authUser->cooperative_id === $cooperative->id;
     }
 

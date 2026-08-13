@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Resources\Order;
 
 use App\Http\Resources\ApiJsonResource;
@@ -8,8 +10,6 @@ use Illuminate\Http\Request;
 class OrderResource extends ApiJsonResource
 {
     /**
-     * Transform the resource into an array.
-     *
      * @return array<string, mixed>
      */
     public function toArray(Request $request): array
@@ -32,30 +32,31 @@ class OrderResource extends ApiJsonResource
             'confirmation_date' => $this->confirmation_date?->format('Y-m-d'),
             'delivery_date' => $this->delivery_date?->format('Y-m-d'),
             'completed_date' => $this->completed_date?->format('Y-m-d'),
-            'member' => $this->when($this->relationLoaded('member'), [
+            'member' => $this->whenLoaded('member', fn () => [
                 'id' => $this->member->id,
                 'member_number' => $this->member->member_number,
                 'full_name' => $this->member->full_name,
                 'phone' => $this->member->phone,
             ]),
-            'delivery_address' => $this->when($this->relationLoaded('deliveryAddress'), [
+            'delivery_address' => $this->whenLoaded('deliveryAddress', fn () => [
                 'id' => $this->deliveryAddress->id,
                 'label' => $this->deliveryAddress->label,
                 'recipient_name' => $this->deliveryAddress->recipient_name,
-                'phone' => $this->deliveryAddress->phone,
+                'phone' => $this->deliveryAddress->recipient_phone,
                 'address' => $this->deliveryAddress->address,
-                'village' => $this->deliveryAddress->village ? [
-                    'id' => $this->deliveryAddress->village->id,
-                    'name' => $this->deliveryAddress->village->name,
-                ] : null,
+                'village' => $this->deliveryAddress->relationLoaded('village') && $this->deliveryAddress->village
+                    ? [
+                        'id' => $this->deliveryAddress->village->id,
+                        'name' => $this->deliveryAddress->village->name,
+                    ] : null,
             ]),
-            'payment_method' => $this->when($this->relationLoaded('paymentMethod'), [
+            'payment_method' => $this->whenLoaded('paymentMethod', fn () => [
                 'id' => $this->paymentMethod->id,
                 'name' => $this->paymentMethod->name,
                 'type' => $this->paymentMethod->type,
             ]),
             'order_details' => OrderDetailResource::collection($this->whenLoaded('orderDetails')),
-            'processed_by' => $this->when($this->relationLoaded('processedBy'), [
+            'processed_by' => $this->whenLoaded('processedBy', fn () => [
                 'id' => $this->processedBy->id,
                 'name' => $this->processedBy->name,
             ]),

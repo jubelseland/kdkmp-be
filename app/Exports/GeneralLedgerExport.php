@@ -7,21 +7,24 @@ use App\Models\Cooperative;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\WithColumnWidths;
+use Maatwebsite\Excel\Concerns\WithCustomStartCell;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
-use Maatwebsite\Excel\Concerns\WithColumnWidths;
-use Maatwebsite\Excel\Concerns\WithCustomStartCell;
-use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
-use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class GeneralLedgerExport implements FromCollection, WithHeadings, WithStyles, WithTitle, WithColumnWidths, WithCustomStartCell
+class GeneralLedgerExport implements FromCollection, WithColumnWidths, WithCustomStartCell, WithHeadings, WithStyles, WithTitle
 {
     protected int $cooperativeId;
+
     protected string $startDate;
+
     protected string $endDate;
+
     protected ?Cooperative $cooperative = null;
 
     public function __construct(int $cooperativeId, string $startDate, string $endDate)
@@ -43,6 +46,7 @@ class GeneralLedgerExport implements FromCollection, WithHeadings, WithStyles, W
         $beginningDate = Carbon::parse($this->startDate)->subDay()->format('Y-m-d');
 
         $accounts = ChartOfAccount::query()
+            ->forCooperative($this->cooperativeId)
             ->select([
                 'chart_of_accounts.code',
                 'chart_of_accounts.name',
@@ -124,7 +128,7 @@ class GeneralLedgerExport implements FromCollection, WithHeadings, WithStyles, W
         $cooperativeName = $this->cooperative?->name ?? 'Koperasi';
 
         // Format period
-        $periodText = 'Periode: ' . Carbon::parse($this->startDate)->format('d/m/Y') . ' - ' . Carbon::parse($this->endDate)->format('d/m/Y');
+        $periodText = 'Periode: '.Carbon::parse($this->startDate)->format('d/m/Y').' - '.Carbon::parse($this->endDate)->format('d/m/Y');
 
         // Add header rows
         // Row 1: Title "Buku Besar"

@@ -1,0 +1,362 @@
+# Auth API
+
+Autentikasi, registrasi, profil, verifikasi anggota, reset password (OTP), dan data lokasi/koperasi untuk form pendaftaran.
+
+Fondasi kontrak: [overview](../_conventions/overview.md) · [error handling](../_conventions/error-handling.md) · [pagination](../_conventions/pagination.md) · [versioning](../_conventions/versioning.md)
+
+## Base path
+
+```text
+/api/v1/auth
+```
+
+Alias legacy: `/api/auth` (deprecated).  
+Profil juga tersedia di `GET /api/v1/user` (sama dengan `GET /auth/profile`).
+
+## Middleware
+
+| Grup | Middleware |
+| --- | --- |
+| Login, register, forgot/verify/reset OTP | `throttle:auth` |
+| Update profile/email/password, verify-member | `auth:sanctum` + `throttle:transactions` |
+| Logout, profile, status verifikasi | `auth:sanctum` |
+| Lokasi & koperasi | Publik (tanpa auth) |
+
+## Daftar endpoint
+
+| Method | Path | Auth | Keterangan |
+| --- | --- | --- | --- |
+| POST | `/auth/login` | ❌ | Login + Bearer token |
+| POST | `/auth/register` | ❌ | Daftar user |
+| POST | `/auth/logout` | ✅ | Cabut token saat ini |
+| GET | `/auth/profile` | ✅ | Profil user |
+| GET | `/user` | ✅ | Alias profil |
+| PUT | `/auth/profile` | ✅ | Update data anggota (+ foto) |
+| PUT | `/auth/email` | ✅ | Ganti email |
+| PUT | `/auth/password` | ✅ | Ganti password |
+| POST | `/auth/forgot-password` | ❌ | Kirim OTP email |
+| POST | `/auth/verify-otp` | ❌ | Cek OTP |
+| POST | `/auth/reset-password` | ❌ | Set password baru dengan OTP |
+| POST | `/auth/verify-member` | ✅ | Submit / ulang verifikasi anggota |
+| GET | `/auth/member-verification-status` | ✅ | Status verifikasi |
+| GET | `/auth/provinces` | ❌ | Provinsi |
+| GET | `/auth/regencies` | ❌ | Kabupaten (`province_id`) |
+| GET | `/auth/districts` | ❌ | Kecamatan (`regency_id`) |
+| GET | `/auth/villages` | ❌ | Desa (`district_id`) |
+| GET | `/auth/cooperatives` | ❌ | Daftar koperasi (paginated) |
+| GET | `/auth/cooperative-location` | ❌ | Hierarki lokasi koperasi |
+
+---
+
+## Resource: User
+
+```json
+{
+  "id": 1,
+  "name": "John Doe",
+  "email": "john@example.com",
+  "email_verified_at": "2026-07-01T10:00:00.000000Z",
+  "cooperative": { "id": 1, "name": "Koperasi Sejahtera", "code": null },
+  "roles": [{ "id": 2, "name": "member" }],
+  "member": {},
+  "created_at": "2026-07-01T10:00:00.000000Z",
+  "updated_at": "2026-07-01T10:00:00.000000Z"
+}
+```
+
+`member` hanya muncul jika relasi di-load (profile/update). Tanggal anggota memakai `Y-m-d`; timestamp ISO UTC `Z`.
+
+---
+
+## 1. Login
+
+`POST /api/v1/auth/login`
+
+```json
+{ "email": "john@example.com", "password": "PasswordRahasia123!" }
+```
+
+**200**
+
+```json
+{
+  "success": true,
+  "message": "Login berhasil",
+  "data": {
+    "user": { "id": 1, "name": "John Doe", "email": "john@example.com", "cooperative": {}, "roles": [] },
+    "access_token": "1|...",
+    "token_type": "Bearer"
+  }
+}
+```
+
+| HTTP | `code` |
+| --- | --- |
+| 401 | `auth.invalid_credentials` |
+| 422 | `validation_failed` |
+
+---
+
+## 2. Register
+
+`POST /api/v1/auth/register`
+
+```json
+{
+  "name": "Anggota Baru",
+  "email": "baru@example.com",
+  "password": "PasswordBaru123!",
+  "password_confirmation": "PasswordBaru123!",
+  "cooperative_id": 1
+}
+```
+
+**201** — `data` = User resource. Pesan: `Pendaftaran berhasil`.
+
+---
+
+## 3. Logout
+
+`POST /api/v1/auth/logout`  
+Header: `Authorization: Bearer {token}`
+
+**200** — tanpa `data`. Pesan: `Logout berhasil`.
+
+---
+
+## 4. Profil
+
+`GET /api/v1/auth/profile` atau `GET /api/v1/user`
+
+**200** — `data` = User resource (+ `member` jika ada).
+
+---
+
+## 5. Update profil
+
+`PUT /api/v1/auth/profile`  
+`Content-Type: multipart/form-data` (disarankan jika upload foto)
+
+Field opsional: `full_name`, `birth_place`, `birth_date`, `gender` (`male`\|`female`), `address`, `phone`, `occupation`, `education`, `monthly_income`, `emergency_contact_name`, `emergency_contact_phone`, `profile_photo` (jpeg/png/jpg, max 5MB).
+
+| HTTP | `code` |
+| --- | --- |
+| 404 | `auth.member_not_found` |
+| 403 | `auth.member_not_active` |
+| 422 | `validation_failed` |
+
+---
+
+## 6. Update email
+
+`PUT /api/v1/auth/email`
+
+```json
+{ "email": "baru@example.com" }
+```
+
+| HTTP | `code` |
+| --- | --- |
+| 422 | `auth.email_unchanged` |
+| 422 | `validation_failed` (unique, format, …) |
+
+Email baru mereset `email_verified_at`.
+
+---
+
+## 7. Update password
+
+`PUT /api/v1/auth/password`
+
+```json
+{
+  "current_password": "PasswordLama123!",
+  "password": "PasswordBaru123!",
+  "password_confirmation": "PasswordBaru123!"
+}
+```
+
+| HTTP | `code` |
+| --- | --- |
+| 422 | `auth.current_password_invalid` |
+| 422 | `auth.password_unchanged` |
+| 422 | `validation_failed` |
+
+---
+
+## 8. Lupa password (OTP)
+
+Alur: `forgot-password` → cek email OTP → `verify-otp` → `reset-password`.
+
+### 8a. Request OTP
+
+`POST /api/v1/auth/forgot-password`
+
+```json
+{ "email": "john@example.com" }
+```
+
+**200**
+
+```json
+{
+  "success": true,
+  "message": "Kode OTP telah dikirim ke email Anda. Kode berlaku selama 60 menit.",
+  "data": { "email": "john@example.com" }
+}
+```
+
+Validasi memakai `exists:users,email` → email tidak terdaftar = `validation_failed`.
+
+### 8b. Verifikasi OTP
+
+`POST /api/v1/auth/verify-otp`
+
+```json
+{ "email": "john@example.com", "token": "123456" }
+```
+
+**200** — pesan `Kode OTP valid` (tanpa `data` wajib).
+
+| HTTP | `code` |
+| --- | --- |
+| 422 | `auth.reset_token_invalid` |
+| 422 | `auth.reset_token_expired` |
+| 422 | `auth.otp_invalid` |
+| 422 | `validation_failed` |
+
+### 8c. Reset password
+
+`POST /api/v1/auth/reset-password`
+
+```json
+{
+  "email": "john@example.com",
+  "token": "123456",
+  "password": "PasswordBaru123!",
+  "password_confirmation": "PasswordBaru123!"
+}
+```
+
+**200** — OTP sekali pakai (token dihapus setelah sukses).  
+Code error sama seperti verify-otp bila token bermasalah.
+
+---
+
+## 9. Verifikasi anggota
+
+`POST /api/v1/auth/verify-member`  
+`multipart/form-data`
+
+| Field | Wajib | Keterangan |
+| --- | --- | --- |
+| `nik` | ✅ | Unik per koperasi |
+| `full_name` | ✅ | |
+| `gender` | ✅ | `male` \| `female` |
+| `address` | ✅ | |
+| `phone` | ✅ | |
+| `ktp_photo` | ✅ | jpeg/png/jpg max 5MB |
+| `selfie_photo` | ✅ | jpeg/png/jpg max 5MB |
+| `profile_photo` | ❌ | |
+| `birth_place`, `birth_date`, `occupation`, `education`, `monthly_income`, `emergency_contact_*` | ❌ | |
+
+**200** — `data` = Member resource. Status menunggu approval admin.  
+Anggota `inactive` boleh submit ulang (re-verification).
+
+| HTTP | `code` |
+| --- | --- |
+| 400 | `auth.member_verification_pending` |
+| 400 | `auth.member_already_active` |
+| 404 | `auth.cooperative_not_found` |
+| 409 | `auth.member_number_conflict` |
+| 422 | `validation_failed` |
+
+### Status verifikasi
+
+`GET /api/v1/auth/member-verification-status`
+
+Belum verify:
+
+```json
+{
+  "success": true,
+  "data": {
+    "membership_status": "not_verified",
+    "message": "Belum melakukan verifikasi anggota"
+  }
+}
+```
+
+Sudah ada member: `membership_status` + ringkasan `member` (termasuk `documents`).
+
+---
+
+## 10. Lokasi & koperasi
+
+### Cascading lokasi
+
+| Endpoint | Query wajib |
+| --- | --- |
+| `GET /auth/provinces` | — |
+| `GET /auth/regencies` | `province_id` |
+| `GET /auth/districts` | `regency_id` |
+| `GET /auth/villages` | `district_id` |
+
+Respons: `{ "success": true, "data": [ ... ] }` (koleksi lokasi).
+
+### Daftar koperasi (paginated)
+
+`GET /api/v1/auth/cooperatives`
+
+| Query | Keterangan |
+| --- | --- |
+| `type` | `kdkmp` (default) atau `umum` |
+| `village_id` | Wajib jika `type=kdkmp` |
+| `search` | Opsional, max 100 |
+| `page`, `per_page` | Pagination (`per_page` max 100, default 15) |
+
+Envelope memakai `meta.pagination` + `links` — lihat [pagination](../_conventions/pagination.md).  
+`data.cooperatives` = koleksi list resource.
+
+### Lokasi satu koperasi
+
+`GET /api/v1/auth/cooperative-location?cooperative_id=1`
+
+| HTTP | `code` |
+| --- | --- |
+| 404 | `cooperative.not_found` |
+
+---
+
+## Ringkasan `code` Auth
+
+| `code` | HTTP | Kapan |
+| --- | --- | --- |
+| `auth.invalid_credentials` | 401 | Login gagal |
+| `auth.unauthenticated` | 401 | Sesi tidak valid (domain) |
+| `auth.user_not_found` | 404 | User tidak ada |
+| `auth.member_not_found` | 404 | Belum punya data anggota |
+| `auth.member_not_active` | 403 | Update profil ditolak karena status |
+| `auth.email_unchanged` | 422 | Email sama |
+| `auth.current_password_invalid` | 422 | Password lama salah |
+| `auth.password_unchanged` | 422 | Password baru sama |
+| `auth.cooperative_not_found` | 404 | Koperasi tidak ada (verify) |
+| `cooperative.not_found` | 404 | Lokasi koperasi |
+| `auth.member_verification_pending` | 400 | Sudah pending review |
+| `auth.member_already_active` | 400 | Sudah anggota aktif |
+| `auth.member_number_conflict` | 409 | Race generate nomor anggota |
+| `auth.reset_token_invalid` | 422 | Token/OTP tidak ada / tidak cocok |
+| `auth.reset_token_expired` | 422 | OTP > 60 menit |
+| `auth.otp_invalid` | 422 | OTP salah |
+| `validation_failed` | 422 | Form Request |
+| `too_many_requests` | 429 | Throttle auth/transactions |
+
+---
+
+## Catatan client
+
+1. Simpan `access_token`; kirim di semua endpoint ✅.
+2. Branch error lewat `code`, bukan teks `message`.
+3. Multipart PUT profil: server sudah mengurai field teks dari body mentah.
+4. OTP berlaku 60 menit dan **sekali pakai** setelah reset sukses.
+5. Integrasi baru pakai `/api/v1`; legacy `/api` deprecated.

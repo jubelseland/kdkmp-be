@@ -107,6 +107,13 @@
                     </a>
                 </div>
             </div>
+
+            <div class="absolute inset-x-0 bottom-4 z-20 flex justify-center px-6 sm:bottom-6" onclick="event.stopPropagation()">
+                <div class="flex w-fit items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold text-white ring-1 ring-white/30 backdrop-blur">
+                    Terintegrasi dengan
+                    <x-landing.simkopdes.logo size="sm" variant="light" />
+                </div>
+            </div>
         </div>
 
         {{-- Divider desktop: garis vertikal + badge di tengah --}}

@@ -109,9 +109,6 @@ class InventoryForm
 
                         DatePicker::make('purchased_at')
                             ->label('Tanggal Pembelian')
-                            ->native(false)
-                            ->displayFormat('d M Y')
-                            ->default(fn () => now()->toDateString())
                             ->required(fn (callable $get): bool => $get('type') === 'in')
                             ->visible(fn (callable $get): bool => $get('type') === 'in')
                             ->helperText('Pilih tanggal saat pembelian dilakukan. Tanggal ini digunakan untuk pencatatan transaksi secara otomatis.'),
@@ -185,15 +182,14 @@ class InventoryForm
                                             $stock = (int) ($get('stock') ?? 0);
                                             $target = (int) ($get('quantity') ?? 0);
 
-                                            // Wajib isi biaya kalau adjustment menambah stok (found stock/correction).
                                             return $target > $stock;
                                         }
 
                                         return false;
                                     })
                                     ->prefix('Rp')
-                                    ->step(0.01)
-                                    ->live()
+                                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
+                                    ->live(onBlur: true)
                                     ->afterStateUpdated(function ($state, callable $get, callable $set) {
                                         self::recalculateTotals($get, $set);
                                     })
@@ -214,7 +210,6 @@ class InventoryForm
                                 TextInput::make('quantity')
                                     ->label('Jumlah')
                                     ->numeric()
-                                    ->default(1)
                                     ->required()
                                     ->minValue(1)
                                     ->helperText(fn (callable $get) => $get('../../type') === 'adjustment'
@@ -241,6 +236,7 @@ class InventoryForm
                             ->disabled()
                             ->dehydrated()
                             ->prefix('Rp')
+                            ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                             ->default(0)
                             ->helperText('Total biaya semua produk')
                             ->columnSpanFull(),

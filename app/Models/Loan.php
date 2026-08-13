@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\LoanScheduleCalculator;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -218,46 +219,24 @@ class Loan extends Model
         // Hapus schedule lama jika ada (soft delete)
         $this->loanSchedules()->delete();
 
-        $principalAmount = $this->amount;
-        $interestRate = $this->interest_rate;
-        $termMonths = $this->term_months;
-        $monthlyInstallment = $this->monthly_installment;
-        $disbursementDate = $this->disbursement_date ?? now();
+        $schedules = LoanScheduleCalculator::buildSchedule(
+            (float) $this->amount,
+            (int) $this->term_months,
+            (float) $this->interest_rate,
+            $this->disbursement_date ?? now(),
+            roundAmounts: false,
+        );
 
-        // Hitung pokok per bulan (sama rata) - bulatkan ke atas
-        $principalPerMonth = ceil($principalAmount / $termMonths);
-
-        // Hitung bunga flat per bulan (sama setiap bulan)
-        $interestPerMonth = ($principalAmount * $interestRate) / 100;
-
-        // Hitung sisa pokok yang belum dibagi
-        $remainingPrincipal = $principalAmount - ($principalPerMonth * $termMonths);
-
-        for ($i = 1; $i <= $termMonths; $i++) {
-            // Hitung tanggal jatuh tempo (setiap bulan dari tanggal pencairan)
-            $dueDate = $disbursementDate->copy()->addMonths($i);
-
-            // Hitung pokok untuk angsuran ini
-            $currentPrincipal = $principalPerMonth;
-
-            // Kurangi sisa pokok dari angsuran terakhir
-            if ($i === $termMonths) {
-                $currentPrincipal += $remainingPrincipal;
-            }
-
-            // Total angsuran = pokok + bunga (flat)
-            $totalAmount = $currentPrincipal + $interestPerMonth;
-
-            // Buat schedule
+        foreach ($schedules as $schedule) {
             $this->loanSchedules()->create([
                 'cooperative_id' => $this->cooperative_id,
-                'installment_number' => $i,
-                'due_date' => $dueDate,
-                'principal_amount' => $currentPrincipal,
-                'interest_amount' => $interestPerMonth,
-                'total_amount' => $totalAmount,
+                'installment_number' => $schedule['installment_number'],
+                'due_date' => $schedule['due_date'],
+                'principal_amount' => $schedule['principal_amount'],
+                'interest_amount' => $schedule['interest_amount'],
+                'total_amount' => $schedule['total_amount'],
                 'paid_amount' => 0,
-                'remaining_amount' => $totalAmount,
+                'remaining_amount' => $schedule['total_amount'],
                 'status' => 'pending',
                 'penalty_fee' => 0,
                 'penalty_paid' => 0,

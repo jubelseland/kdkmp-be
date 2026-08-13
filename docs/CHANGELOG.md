@@ -5,6 +5,58 @@ Semua perubahan penting pada dokumentasi API akan didokumentasikan di file ini.
 Format berdasarkan [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+-   **Refresh code structure** — [`guides/code-structure.md`](./guides/code-structure.md) diselaraskan ke codebase (domain baru, services, middleware, `routes/api_v1.php`); stack PHP 8.2+ / Laravel 12 di [`CONTRIBUTING.md`](./CONTRIBUTING.md).
+-   **Struktur docs luar API** — folder `guides/`, `integrations/simkopdes/`, `uat/`, `security/`; hub di [`docs/README.md`](./README.md). Hapus `API_CHANGELOG_MULTI_SATUAN.md` & `DELIVERY_FEE_CALCULATION.md` (ringkas di marketplace).
+
+### Removed
+
+-   **`docs/api/postman-setup.md`** — panduan Postman dihapus; tautan di hub/`CONTRIBUTING` dibersihkan. Uji API mengandalkan Pest (+ client manual opsional).
+-   **Satu sumber error handling** — hanya [`docs/api/_conventions/error-handling.md`](./api/_conventions/error-handling.md); file flat `docs/api/error-handling.md` dihapus.
+-   **API Geocoding & Payment modul** — [`docs/api/geocoding/README.md`](./api/geocoding/README.md); [`docs/api/payment/README.md`](./api/payment/README.md) + [`gateway.md`](./api/payment/gateway.md). File lama `GEOCODING_API.md`, `payment-methods.md`, `payment-gateway.md`, `SHIPPING_CALCULATION_API.md` dihapus (shipping ada di marketplace).
+-   **API Article modul** — Dokumentasi tunggal di [`docs/api/article/README.md`](./api/article/README.md) (list & detail publik).
+-   **API Courier modul** — Dokumentasi tunggal di [`docs/api/courier/README.md`](./api/courier/README.md) (profil, orders, wallet, bank, FCM, edukasi). File lama `API_COURIER_ENDPOINTS.md` dan `API_NOTIFIKASI_KURIR_POSTMAN.md` dihapus agar tidak double/outdated.
+-   **API Report modul** — Dokumentasi tunggal di [`docs/api/report/README.md`](./api/report/README.md) (summary, transactions, download AD/ART).
+-   **API Member modul** — Dokumentasi tunggal di [`docs/api/member/README.md`](./api/member/README.md) (alamat, bank, resign, SHU, notifikasi). File lama `member-bank-accounts.md`, `member-resignations.md`, `shu.md`, `notifications.md` dihapus agar tidak double.
+-   **API Loan modul** — Dokumentasi tunggal di [`docs/api/loan/README.md`](./api/loan/README.md) (types, applications, schedules, payments). File lama `loan-types.md`, `loan-applications.md`, `loan-schedules.md`, `loan-payments.md` dihapus agar tidak double.
+-   **API Marketplace modul** — Dokumentasi tunggal di [`docs/api/marketplace/README.md`](./api/marketplace/README.md) (stores, products, categories, cart, orders). File lama `marketplace.md` dihapus agar tidak double.
+-   **API Program Tabungan modul** — Dokumentasi tunggal di [`docs/api/program-tabungan/README.md`](./api/program-tabungan/README.md) (types, packages, accounts, obligations, deposit).
+-   **API Savings modul** — Dokumentasi tunggal di [`docs/api/savings/README.md`](./api/savings/README.md) (types, rekening, transaksi, obligations, deposit, withdrawals). File lama `savings.md`, `saving-withdrawals.md`, dan `API_SAVING_TYPES.md` dihapus agar tidak double.
+-   **API Auth modul** — Dokumentasi tunggal di [`docs/api/auth/README.md`](./api/auth/README.md) (login, OTP, verifikasi, lokasi). File lama `authentication.md` dan `API_FORGOT_PASSWORD.md` dihapus agar tidak double.
+-   **API conventions v1** — Fondasi dokumentasi kontrak seragam di [`docs/api/_conventions/`](./api/_conventions/):
+    -   Overview (`/api/v1`, envelope, auth)
+    -   Error handling berbasis `code`
+    -   Pagination `meta.pagination` + `links`
+    -   Versioning `/api/v1` vs legacy `/api`
+    -   Idempotency-Key untuk mutasi finansial
+-   **Payment Gateway VA BTN (multi-VA dinamis)** — Integrasi Virtual Account SNAP BTN untuk pembayaran otomatis:
+    -   Metode pembayaran `payment_mode: automatic` + `type: virtual_account`
+    -   Create VA per sesi transaksi (simpanan, tagihan wajib, cicilan, order, program)
+    -   Multi-VA: VA primary dari member + VA dynamic jika masih ada pending
+    -   Callback bank `POST /api/snap/v1/transfer-va/payment` (trxId-first + idempotency)
+    -   Polling FE `GET /api/payments/gateway/sessions/{session}`
+    -   Scheduled expire session pending (`payments:expire-gateway-sessions`)
+    -   Dokumentasi FE: [`docs/api/payment/gateway.md`](./api/payment/gateway.md)
+-   Field `payment_mode` pada response `GET /api/payment-methods`
+-   Objek instruksi bayar di response create transaksi:
+    -   `data.payment` (savings, obligations, orders, program)
+    -   `data.payment_instruction` (loan payments — karena `payment` sudah dipakai objek cicilan)
+
+### Changed
+
+-   Base URL dokumentasi kanonik digeser ke `/api/v1` ([`docs/api/README.md`](./api/README.md), [`docs/README.md`](./README.md))
+-   Field `payment_mode` pada metode pembayaran — lihat [`payment/README.md`](./api/payment/README.md)
+
+### Planned
+
+-   Dokumentasi modul bertahap — **selesai** (Auth → … → Payment)
+-   **QRIS BTN** — Channel pembayaran otomatis tambahan
+
+---
+
 ## [2.0.0] - 2025-11-05
 
 ### Changed
@@ -76,41 +128,29 @@ use App\Http\Resources\Loan\LoanResource;
 
 ---
 
-## [Unreleased]
-
-### Planned
-
--   **Savings API (Fase 2)** - Transaksi setoran, riwayat transaksi
--   **Savings API (Fase 3)** - Simpanan wajib, penarikan tabungan
--   **Reports API** - Laporan tabungan, statistik
--   **Notifications API** - Notifikasi dan reminder
-
----
-
 ## 📋 Version History
 
-| Version | Date       | Description                                                                |
-| ------- | ---------- | -------------------------------------------------------------------------- |
-| 2.0.0   | 2025-01-27 | Major refactoring: Domain-based folder structure & code organization       |
-| 1.0.0   | 2024-10-24 | Initial release dengan Authentication dan Savings API Fase 1               |
+| Version    | Date       | Description                                                          |
+| ---------- | ---------- | -------------------------------------------------------------------- |
+| Unreleased | 2026-07-16 | Payment Gateway VA BTN multi-dinamis + dokumentasi FE                |
+| 2.0.0      | 2025-11-05 | Major refactoring: Domain-based folder structure & code organization |
+| 1.0.0      | 2024-10-24 | Initial release dengan Authentication dan Savings API Fase 1         |
 
 ---
 
 ## 🎯 Roadmap
 
-### Q4 2024
+### Q3 2026
 
--   [ ] Savings API Fase 2 (Transaksi Setoran)
--   [ ] Savings API Fase 3 (Simpanan Wajib & Penarikan)
--   [ ] Reports API
--   [ ] Notifications API
+-   [x] Payment Gateway VA BTN (multi-VA dinamis)
+-   [ ] QRIS BTN
+-   [ ] Daftarkan callback URL publik ke BTN (production)
 
-### Q1 2025
+### Ongoing
 
--   [ ] Loans API
--   [ ] Products API
--   [ ] Orders API
--   [ ] Payment API
+-   [x] Dokumentasi API modul (Auth → Payment)
+-   [x] Reports API (docs)
+-   [x] Notifications API (docs, di Member)
 
 ---
 
@@ -124,4 +164,4 @@ Untuk pertanyaan tentang changelog atau dokumentasi:
 
 ---
 
-**Last Updated:** October 24, 2024
+**Last Updated:** 16 Juli 2026

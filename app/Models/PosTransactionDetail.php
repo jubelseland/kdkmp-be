@@ -12,6 +12,9 @@ class PosTransactionDetail extends Model
         'product_id',
         'product_name',
         'sku',
+        'product_unit_id',
+        'unit_label',
+        'conversion_factor',
         'quantity',
         'unit_price',
         'cost_price',
@@ -21,6 +24,8 @@ class PosTransactionDetail extends Model
     ];
 
     protected $casts = [
+        'product_unit_id' => 'integer',
+        'conversion_factor' => 'integer',
         'quantity' => 'integer',
         'unit_price' => 'decimal:2',
         'cost_price' => 'decimal:2',
@@ -61,7 +66,7 @@ class PosTransactionDetail extends Model
      */
     public function getUnitPriceFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->unit_price, 0, ',', '.');
+        return 'Rp '.number_format($this->unit_price, 0, ',', '.');
     }
 
     /**
@@ -69,7 +74,7 @@ class PosTransactionDetail extends Model
      */
     public function getSubtotalFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->subtotal, 0, ',', '.');
+        return 'Rp '.number_format($this->subtotal, 0, ',', '.');
     }
 
     /**
@@ -77,7 +82,7 @@ class PosTransactionDetail extends Model
      */
     public function getProfitFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->profit, 0, ',', '.');
+        return 'Rp '.number_format($this->profit, 0, ',', '.');
     }
 
     /**

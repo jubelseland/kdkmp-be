@@ -10,12 +10,18 @@
     }
 }
 
-/* Smooth Scroll */
+/* Smooth Scroll + scrollbar selaras brand landing (#A72283, lihat komponen hero/navbar) */
 html {
     scroll-behavior: smooth;
+    scrollbar-width: thin;
+    scrollbar-color: #a72283 #f1f1f1;
 }
 
-/* Custom Scrollbar for Dark Mode */
+html.dark {
+    scrollbar-color: #a72283 #1f2937;
+}
+
+/* Custom Scrollbar (Chromium / Safari) */
 ::-webkit-scrollbar {
     width: 10px;
 }
@@ -29,17 +35,17 @@ html {
 }
 
 ::-webkit-scrollbar-thumb {
-    background: #dc2626;
+    background: #a72283;
     border-radius: 5px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: #b91c1c;
+    background: #8e1d6f;
 }
 
 /* Custom Focus Visible Styles */
 *:focus-visible {
-    outline: 2px solid #dc2626;
+    outline: 2px solid #a72283;
     outline-offset: 2px;
 }
 
@@ -50,11 +56,10 @@ html {
 
 /* Hide scrollbar for horizontal scroll (category pills) */
 .scrollbar-hide {
-    -ms-overflow-style: none;  /* IE and Edge */
-    scrollbar-width: none;  /* Firefox */
+    -ms-overflow-style: none; /* IE and Edge */
+    scrollbar-width: none; /* Firefox */
 }
 
 .scrollbar-hide::-webkit-scrollbar {
-    display: none;  /* Chrome, Safari and Opera */
+    display: none; /* Chrome, Safari and Opera */
 }
-

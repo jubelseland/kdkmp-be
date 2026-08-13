@@ -4,18 +4,19 @@ namespace App\Filament\Resources\GeneralLedgerReports;
 
 use App\Filament\Resources\GeneralLedgerReports\Pages\ListGeneralLedgerReports;
 use App\Models\ChartOfAccount;
-use App\Services\FinancialReportService;
+use App\Models\User;
+use App\Support\SafePermission;
 use Carbon\Carbon;
+use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Resources\Resource;
-use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Auth;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use Filament\Actions\Action;
+use Illuminate\Support\Facades\Auth;
 use UnitEnum;
 
 class GeneralLedgerReportResource extends Resource
@@ -30,7 +31,7 @@ class GeneralLedgerReportResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Buku Besar';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Laporan Keuangan';
+    protected static string|UnitEnum|null $navigationGroup = 'Laporan Keuangan';
 
     protected static ?int $navigationSort = 3;
 
@@ -57,8 +58,9 @@ class GeneralLedgerReportResource extends Resource
                         $beginningDebit = $record->beginning_debit ?? 0;
                         $periodDebit = $record->period_debit ?? 0;
                         if ($beginningDebit > 0 || $periodDebit > 0) {
-                            return 'Awal: ' . number_format($beginningDebit, 0, ',', '.') . ' | Periode: ' . number_format($periodDebit, 0, ',', '.');
+                            return 'Awal: '.number_format($beginningDebit, 0, ',', '.').' | Periode: '.number_format($periodDebit, 0, ',', '.');
                         }
+
                         return null;
                     }),
                 TextColumn::make('total_credit')
@@ -70,8 +72,9 @@ class GeneralLedgerReportResource extends Resource
                         $beginningCredit = $record->beginning_credit ?? 0;
                         $periodCredit = $record->period_credit ?? 0;
                         if ($beginningCredit > 0 || $periodCredit > 0) {
-                            return 'Awal: ' . number_format($beginningCredit, 0, ',', '.') . ' | Periode: ' . number_format($periodCredit, 0, ',', '.');
+                            return 'Awal: '.number_format($beginningCredit, 0, ',', '.').' | Periode: '.number_format($periodCredit, 0, ',', '.');
                         }
+
                         return null;
                     }),
                 TextColumn::make('balance')
@@ -83,18 +86,23 @@ class GeneralLedgerReportResource extends Resource
                         $debit = $record->total_debit ?? 0;
                         $credit = $record->total_credit ?? 0;
                         $balance = $record->normal_balance === 'debit' ? $debit - $credit : $credit - $debit;
-                        return abs($balance);
+
+                        return $balance;
                     })
-                    ->color(fn($state): string => $state > 0 ? 'success' : 'gray')
+                    ->color(fn ($state): string => $state < 0 ? 'danger' : ($state > 0 ? 'success' : 'gray'))
                     ->description(function ($record) {
                         $beginningDebit = $record->beginning_debit ?? 0;
                         $beginningCredit = $record->beginning_credit ?? 0;
                         $beginningBalance = $record->normal_balance === 'debit'
                             ? $beginningDebit - $beginningCredit
                             : $beginningCredit - $beginningDebit;
+
                         if (abs($beginningBalance) > 0.01) {
-                            return 'Saldo Awal: ' . number_format(abs($beginningBalance), 0, ',', '.');
+                            $side = $beginningBalance >= 0 ? 'Debit' : 'Kredit';
+
+                            return 'Saldo Awal: '.$side.' '.number_format(abs($beginningBalance), 0, ',', '.');
                         }
+
                         return null;
                     }),
             ])
@@ -103,8 +111,10 @@ class GeneralLedgerReportResource extends Resource
                     ->label('Riwayat')
                     ->icon('heroicon-o-eye')
                     ->color('info')
-                    ->modalHeading(fn($record) => "Buku Besar Detail - {$record->code} - {$record->name}")
+                    ->modalHeading(fn ($record) => "Buku Besar Detail - {$record->code} - {$record->name}")
                     ->modalWidth('6xl')
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Tutup')
                     ->modalContent(function ($record, $livewire) {
                         // Get date range from parent component's table filters
                         $startDate = Carbon::now()->startOfMonth()->format('Y-m-d');
@@ -149,7 +159,7 @@ class GeneralLedgerReportResource extends Resource
                             ->default(Carbon::now()),
                     ])
                     ->indicateUsing(function (array $data): ?string {
-                        if (!$data['start_date'] && !$data['end_date']) {
+                        if (! $data['start_date'] && ! $data['end_date']) {
                             return null;
                         }
 
@@ -170,7 +180,7 @@ class GeneralLedgerReportResource extends Resource
                         'expense' => 'Beban',
                     ])
                     ->query(function ($query, array $data) {
-                        if (!empty($data['value'])) {
+                        if (! empty($data['value'])) {
                             $query->where('chart_of_accounts.account_type', $data['value']);
                         }
                     }),
@@ -178,7 +188,10 @@ class GeneralLedgerReportResource extends Resource
                 SelectFilter::make('category')
                     ->label('Kategori')
                     ->options(function () {
+                        $cooperativeId = Filament::getTenant()?->id;
+
                         return ChartOfAccount::query()
+                            ->when($cooperativeId, fn ($q) => $q->forCooperative($cooperativeId))
                             ->where('is_active', true)
                             ->whereNotNull('category')
                             ->distinct()
@@ -187,7 +200,7 @@ class GeneralLedgerReportResource extends Resource
                     })
                     ->searchable()
                     ->query(function ($query, array $data) {
-                        if (!empty($data['value'])) {
+                        if (! empty($data['value'])) {
                             $query->where('chart_of_accounts.category', $data['value']);
                         }
                     }),
@@ -211,10 +224,10 @@ class GeneralLedgerReportResource extends Resource
 
     public static function canViewAny(): bool
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = Auth::user();
 
-        if (!$user) {
+        if (! $user) {
             return false;
         }
 
@@ -223,9 +236,9 @@ class GeneralLedgerReportResource extends Resource
             return true;
         }
 
-        // Cek custom permission untuk GeneralLedgerReport (snake_case di database)
-        return $user->can('view_any:_general_ledger_report')
-            || $user->can('ViewAny:GeneralLedgerReport')
-            || $user->hasPermissionTo('view_any:_general_ledger_report');
+        return SafePermission::userCanAny($user, [
+            'ViewAny:GeneralLedgerReport',
+            'view_any:_general_ledger_report',
+        ]);
     }
 }

@@ -2,20 +2,24 @@
 
 namespace App\Filament\Resources\Members\RelationManagers;
 
+use App\Exceptions\MemberAddressOperationException;
+use App\Models\MemberAddress;
+use App\Services\MemberAddressService;
+use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\RestoreBulkAction;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\ToggleButtons;
-use Filament\Schemas\Components\Section;
+use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\ForceDeleteBulkAction;
-use Filament\Actions\RestoreBulkAction;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
@@ -23,8 +27,9 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Validation\ValidationException;
 
 class AddressesRelationManager extends RelationManager
 {
@@ -34,7 +39,7 @@ class AddressesRelationManager extends RelationManager
 
     public static function getTitle(Model $ownerRecord, string $pageClass): string
     {
-        return "Alamat Pengiriman";
+        return 'Alamat Pengiriman';
     }
 
     public function form(Schema $schema): Schema
@@ -70,6 +75,13 @@ class AddressesRelationManager extends RelationManager
                             ->maxLength(20)
                             ->placeholder('08xxxxxxxxxx'),
 
+                        Select::make('village_id')
+                            ->label('Desa/Kelurahan')
+                            ->relationship('village', 'name')
+                            ->searchable()
+                            ->preload()
+                            ->required(),
+
                         TextInput::make('postal_code')
                             ->label('Kode Pos')
                             ->maxLength(10)
@@ -90,6 +102,10 @@ class AddressesRelationManager extends RelationManager
                             ->label('Alamat Utama')
                             ->helperText('Centang jika ini adalah alamat utama')
                             ->default(false),
+
+                        Toggle::make('is_active')
+                            ->label('Aktif')
+                            ->default(true),
                     ]),
             ])->columns(1);
     }
@@ -129,6 +145,7 @@ class AddressesRelationManager extends RelationManager
                     ->limit(50)
                     ->tooltip(function (TextColumn $column): ?string {
                         $state = $column->getState();
+
                         return strlen($state) > 50 ? $state : null;
                     }),
 
@@ -137,13 +154,33 @@ class AddressesRelationManager extends RelationManager
                     ->boolean(),
 
                 ToggleColumn::make('is_active')
-                    ->label('Status'),
+                    ->label('Status')
+                    ->updateStateUsing(function (MemberAddress $record, bool $state): bool {
+                        try {
+                            app(MemberAddressService::class)->update(
+                                $this->getOwnerRecord(),
+                                (int) $record->id,
+                                ['is_active' => $state],
+                            );
+
+                            return $state;
+                        } catch (MemberAddressOperationException $e) {
+                            Notification::make()
+                                ->title('Gagal memperbarui status alamat')
+                                ->body($e->getMessage())
+                                ->danger()
+                                ->send();
+
+                            return (bool) $record->is_active;
+                        }
+                    }),
 
                 TextColumn::make('notes')
                     ->label('Catatan')
                     ->limit(30)
                     ->tooltip(function (TextColumn $column): ?string {
                         $state = $column->getState();
+
                         return $state ? (strlen($state) > 30 ? $state : null) : null;
                     })
                     ->toggleable(isToggledHiddenByDefault: true),
@@ -175,24 +212,74 @@ class AddressesRelationManager extends RelationManager
                 CreateAction::make()
                     ->label('Tambah Alamat')
                     ->icon('heroicon-o-plus')
-                    ->modalHeading('Tambah Alamat'),
+                    ->modalHeading('Tambah Alamat')
+                    ->using(function (array $data): Model {
+                        try {
+                            return app(MemberAddressService::class)->store($this->getOwnerRecord(), $data);
+                        } catch (MemberAddressOperationException $e) {
+                            Notification::make()
+                                ->title('Gagal menambah alamat')
+                                ->body($e->getMessage())
+                                ->danger()
+                                ->send();
+
+                            throw ValidationException::withMessages([
+                                'is_primary' => $e->getMessage(),
+                            ]);
+                        }
+                    }),
             ])
             ->recordActions([
-                EditAction::make(),
-                DeleteAction::make(),
+                EditAction::make()
+                    ->using(function (array $data, MemberAddress $record): Model {
+                        try {
+                            return app(MemberAddressService::class)->update(
+                                $this->getOwnerRecord(),
+                                (int) $record->id,
+                                $data,
+                            );
+                        } catch (MemberAddressOperationException $e) {
+                            Notification::make()
+                                ->title('Gagal memperbarui alamat')
+                                ->body($e->getMessage())
+                                ->danger()
+                                ->send();
+
+                            throw ValidationException::withMessages([
+                                'is_primary' => $e->getMessage(),
+                            ]);
+                        }
+                    }),
+                DeleteAction::make()
+                    ->using(function (MemberAddress $record): void {
+                        try {
+                            app(MemberAddressService::class)->destroy(
+                                $this->getOwnerRecord(),
+                                (int) $record->id,
+                            );
+                        } catch (MemberAddressOperationException $e) {
+                            Notification::make()
+                                ->title('Gagal menghapus alamat')
+                                ->body($e->getMessage())
+                                ->danger()
+                                ->send();
+
+                            throw ValidationException::withMessages([
+                                'deleted' => $e->getMessage(),
+                            ]);
+                        }
+                    }),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
                         ->label('Hapus'),
-                    ForceDeleteBulkAction::make()
-                        ->label('Hapus Permanen'),
                     RestoreBulkAction::make()
                         ->label('Pulihkan'),
                 ]),
             ])
             ->defaultSort('is_primary', 'desc')
-            ->modifyQueryUsing(fn(Builder $query) => $query
+            ->modifyQueryUsing(fn (Builder $query) => $query
                 ->withoutGlobalScopes([
                     SoftDeletingScope::class,
                 ]));

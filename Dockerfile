@@ -5,7 +5,7 @@ USER root
 RUN ln -sf /dev/stdout /var/log/nginx/access.log && \
     ln -sf /dev/stderr /var/log/nginx/error.log
 
-RUN apk add --no-cache php83-intl php83-pdo_mysql git nodejs npm
+RUN apk add --no-cache php83-intl php83-pdo_mysql git nodejs npm mariadb-client mariadb-connector-c
 COPY docker/nginx.conf /etc/nginx/nginx.conf
 COPY docker/fpm-pool.conf /etc/php83/php-fpm.d/www.conf
 # COPY docker/php.ini /etc/php83/conf.d/custom.ini

@@ -3,12 +3,13 @@
 namespace App\Filament\Resources\JournalEntries\Pages;
 
 use App\Filament\Resources\JournalEntries\JournalEntryResource;
-use App\Services\SimpleTransactionMapper;
+use App\Services\AccountingPeriodLockService;
+use App\Services\JournalAuditTrailService;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 
 class CreateJournalEntry extends CreateRecord
 {
@@ -33,66 +34,38 @@ class CreateJournalEntry extends CreateRecord
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        // Check if this is simple mode
-        $entryMode = $data['entry_mode'] ?? 'advanced';
-
-        if ($entryMode === 'simple') {
-            return $this->handleSimpleMode($data);
-        }
-
-        // Advanced mode logic (existing)
-        return $this->handleAdvancedMode($data);
-    }
-
-    /**
-     * Handle simple transaction mode
-     */
-    protected function handleSimpleMode(array $data): array
-    {
-        Log::info("CreateJournalEntry: Processing simple mode transaction", $data);
-
-        try {
-            // Convert simple transaction to journal entry
-            $journalData = SimpleTransactionMapper::convertToJournalEntry($data);
-
-            // Merge with original data
-            $data = array_merge($data, $journalData);
-
-            // Store details for later use
-            $this->journalDetails = $journalData['details'];
-
-            // Set status draft
-            $data['status'] = 'draft';
-
-            // Remove simple mode specific fields
-            unset($data['entry_mode']);
-            unset($data['transaction_type']);
-            unset($data['simple_amount']);
-            unset($data['payment_method']);
-            unset($data['simple_category']);
-            unset($data['details']);
-
-            Log::info("CreateJournalEntry: Simple mode data converted successfully", [
-                'journal_date' => $data['journal_date'],
-                'description' => $data['description'],
-                'details_count' => count($this->journalDetails),
-            ]);
-
-            return $data;
-        } catch (\Exception $e) {
-            Log::error("CreateJournalEntry: Failed to convert simple transaction", [
-                'error' => $e->getMessage(),
-                'data' => $data,
-            ]);
-
+        $cooperativeId = filament()->getTenant()?->getKey() ?? Auth::user()?->cooperative_id;
+        if (! is_numeric($cooperativeId)) {
             Notification::make()
-                ->title('Gagal Membuat Jurnal')
-                ->body('Terjadi kesalahan: ' . $e->getMessage())
+                ->title('Tenant tidak ditemukan')
+                ->body('Koperasi aktif tidak terdeteksi. Pilih tenant koperasi terlebih dahulu.')
                 ->danger()
                 ->send();
 
             $this->halt();
         }
+
+        $data['cooperative_id'] = (int) $cooperativeId;
+
+        if ($cooperativeId && ! empty($data['journal_date'])) {
+            try {
+                app(AccountingPeriodLockService::class)->assertUnlocked(
+                    (int) $cooperativeId,
+                    $data['journal_date'],
+                    'Pembuatan jurnal'
+                );
+            } catch (\RuntimeException $exception) {
+                Notification::make()
+                    ->title('Periode Terkunci')
+                    ->body($exception->getMessage())
+                    ->danger()
+                    ->send();
+
+                $this->halt();
+            }
+        }
+
+        return $this->handleAdvancedMode($data);
     }
 
     /**
@@ -127,7 +100,7 @@ class CreateJournalEntry extends CreateRecord
 
         // Filter out empty details (where chart_of_account_id is not set)
         $details = array_filter($details, function ($detail) {
-            return !empty($detail['chart_of_account_id']);
+            return ! empty($detail['chart_of_account_id']);
         });
 
         // Re-index array after filtering
@@ -154,6 +127,7 @@ class CreateJournalEntry extends CreateRecord
             if (is_string($debit)) {
                 $debit = str_replace(['.', ','], '', $debit);
             }
+
             return (float) $debit;
         });
 
@@ -163,27 +137,27 @@ class CreateJournalEntry extends CreateRecord
             if (is_string($credit)) {
                 $credit = str_replace(['.', ','], '', $credit);
             }
+
             return (float) $credit;
         });
 
         if (abs($totalDebit - $totalCredit) > 0.01) {
             Notification::make()
                 ->title('Jurnal Tidak Seimbang')
-                ->body('Total debit (' . number_format($totalDebit, 0, ',', '.') . ') harus sama dengan total kredit (' . number_format($totalCredit, 0, ',', '.') . ').')
+                ->body('Total debit ('.number_format($totalDebit, 0, ',', '.').') harus sama dengan total kredit ('.number_format($totalCredit, 0, ',', '.').').')
                 ->danger()
                 ->send();
 
             $this->halt();
         }
 
-        // Remove details and entry_mode from data as we'll handle it manually
+        // Remove details from data as we'll handle it manually
         unset($data['details']);
-        unset($data['entry_mode']);
 
         return $data;
     }
 
-    protected function handleRecordCreation(array $data): \Illuminate\Database\Eloquent\Model
+    protected function handleRecordCreation(array $data): Model
     {
         return DB::transaction(function () use ($data) {
             // Create journal entry
@@ -212,6 +186,16 @@ class CreateJournalEntry extends CreateRecord
                     'order' => $index,
                 ]);
             }
+
+            app(JournalAuditTrailService::class)->log(
+                event: 'created',
+                journalEntry: $journalEntry,
+                before: null,
+                after: app(JournalAuditTrailService::class)->snapshot($journalEntry),
+                meta: [
+                    'source' => 'filament_create_journal',
+                ],
+            );
 
             return $journalEntry;
         });

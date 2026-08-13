@@ -2,11 +2,12 @@
 
 namespace App\Models;
 
+use App\Helpers\NumberGenerator;
+use App\Services\AccountingPeriodLockService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Str;
 
 class JournalEntry extends Model
 {
@@ -45,39 +46,63 @@ class JournalEntry extends Model
         parent::boot();
 
         static::creating(function ($journalEntry) {
-            if (empty($journalEntry->journal_number)) {
-                $journalEntry->journal_number = static::generateJournalNumber($journalEntry->cooperative_id);
+            if ($journalEntry->cooperative_id && $journalEntry->journal_date) {
+                app(AccountingPeriodLockService::class)->assertUnlocked(
+                    (int) $journalEntry->cooperative_id,
+                    $journalEntry->journal_date,
+                    'Pembuatan jurnal'
+                );
             }
+
+            if (empty($journalEntry->journal_number)) {
+                $journalEntry->journal_number = NumberGenerator::generateJournalNumber(
+                    (int) $journalEntry->cooperative_id,
+                    $journalEntry->journal_type,
+                    $journalEntry->journal_date
+                );
+            }
+        });
+
+        static::updating(function (self $journalEntry) {
+            if (! $journalEntry->cooperative_id || ! $journalEntry->journal_date) {
+                return;
+            }
+
+            app(AccountingPeriodLockService::class)->assertUnlocked(
+                (int) $journalEntry->cooperative_id,
+                $journalEntry->getOriginal('journal_date') ?? $journalEntry->journal_date,
+                'Perubahan jurnal'
+            );
+        });
+
+        static::deleting(function (self $journalEntry) {
+            if (! $journalEntry->cooperative_id || ! $journalEntry->journal_date) {
+                return;
+            }
+
+            app(AccountingPeriodLockService::class)->assertUnlocked(
+                (int) $journalEntry->cooperative_id,
+                $journalEntry->journal_date,
+                'Penghapusan jurnal'
+            );
         });
     }
 
-    /**
-     * Generate unique journal number per cooperative and calendar day.
-     *
-     * Must include soft-deleted rows when finding the last sequence: the DB unique index
-     * on (cooperative_id, journal_number) still applies to trashed records, so skipping them
-     * would reuse a number and trigger UniqueConstraintViolationException.
-     */
-    protected static function generateJournalNumber(int $cooperativeId): string
-    {
-        $prefix = 'JRN';
-        $date = now()->format('Ymd');
-
-        $lastNumber = static::withTrashed()
-            ->where('cooperative_id', $cooperativeId)
-            ->where('journal_number', 'like', "{$prefix}-{$date}-%")
-            ->orderBy('journal_number', 'desc')
-            ->lockForUpdate()
-            ->value('journal_number');
-
-        if ($lastNumber) {
-            $lastSequence = (int) Str::afterLast($lastNumber, '-');
-            $sequence = $lastSequence + 1;
-        } else {
-            $sequence = 1;
+    protected static function generateJournalNumber(
+        ?int $cooperativeId,
+        ?string $journalType = null,
+        mixed $journalDate = null
+    ): string {
+        if (! $cooperativeId) {
+            throw new \RuntimeException('Gagal membuat nomor jurnal: cooperative_id tidak boleh kosong.');
         }
 
-        return sprintf('%s-%s-%04d', $prefix, $date, $sequence);
+        return NumberGenerator::generateJournalNumber($cooperativeId, $journalType, $journalDate);
+    }
+
+    protected static function journalTypeCode(string $journalType): string
+    {
+        return NumberGenerator::journalTypeCode($journalType);
     }
 
     /**

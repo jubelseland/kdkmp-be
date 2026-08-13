@@ -2,11 +2,11 @@
 
 namespace App\Models;
 
+use App\Helpers\NumberGenerator;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class PosTransaction extends Model
 {
@@ -105,32 +105,7 @@ class PosTransaction extends Model
      */
     public static function generateTransactionNumber(int $cooperativeId): string
     {
-        $today    = now()->toDateString();
-        $lockName = "pos_txn_{$cooperativeId}_{$today}";
-
-        // Acquire advisory lock (timeout 10 detik)
-        $locked = DB::selectOne("SELECT GET_LOCK(?, 10) AS acquired", [$lockName]);
-
-        if (! $locked || ! $locked->acquired) {
-            throw new \RuntimeException('Gagal mengunci nomor transaksi. Coba lagi sebentar.');
-        }
-
-        try {
-            $last = static::where('cooperative_id', $cooperativeId)
-                ->whereDate('transaction_date', $today)
-                ->orderByDesc('id')
-                ->value('transaction_number');
-
-            if ($last && preg_match('/(\d{4})$/', $last, $m)) {
-                $nextSeq = (int) $m[1] + 1;
-            } else {
-                $nextSeq = 1;
-            }
-
-            return 'TRX' . now()->format('Ymd') . str_pad($nextSeq, 4, '0', STR_PAD_LEFT);
-        } finally {
-            DB::statement("SELECT RELEASE_LOCK(?)", [$lockName]);
-        }
+        return NumberGenerator::generatePosTransactionNumber($cooperativeId);
     }
 
     /**
@@ -202,7 +177,7 @@ class PosTransaction extends Model
      */
     public function getTotalAmountFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->total_amount, 0, ',', '.');
+        return 'Rp '.number_format($this->total_amount, 0, ',', '.');
     }
 
     /**
@@ -210,7 +185,7 @@ class PosTransaction extends Model
      */
     public function getSubtotalFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->subtotal, 0, ',', '.');
+        return 'Rp '.number_format($this->subtotal, 0, ',', '.');
     }
 
     /**
@@ -218,7 +193,7 @@ class PosTransaction extends Model
      */
     public function getChangeAmountFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->change_amount, 0, ',', '.');
+        return 'Rp '.number_format($this->change_amount, 0, ',', '.');
     }
 
     /**
@@ -250,6 +225,6 @@ class PosTransaction extends Model
      */
     public function hasMember(): bool
     {
-        return !is_null($this->member_id);
+        return ! is_null($this->member_id);
     }
 }

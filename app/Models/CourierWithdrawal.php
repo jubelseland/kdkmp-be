@@ -2,9 +2,10 @@
 
 namespace App\Models;
 
+use App\Helpers\NumberGenerator;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class CourierWithdrawal extends Model
 {
@@ -94,7 +95,9 @@ class CourierWithdrawal extends Model
             }
 
             if (empty($withdrawal->withdrawal_number)) {
-                $withdrawal->withdrawal_number = \App\Helpers\NumberGeneratorMultiTenant::generateCourierWithdrawalNumber($withdrawal->cooperative_id);
+                $withdrawal->withdrawal_number = NumberGenerator::generateCourierWithdrawalNumber(
+                    (int) $withdrawal->cooperative_id,
+                );
             }
         });
     }

@@ -5,11 +5,14 @@ namespace App\Filament\Resources\JournalEntries\Pages;
 use App\Filament\Resources\JournalEntries\Actions\PostJournalEntryAction;
 use App\Filament\Resources\JournalEntries\Actions\ReverseJournalEntryAction;
 use App\Filament\Resources\JournalEntries\JournalEntryResource;
+use App\Services\AccountingPeriodLockService;
+use App\Services\JournalAuditTrailService;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 class EditJournalEntry extends EditRecord
@@ -48,7 +51,7 @@ class EditJournalEntry extends EditRecord
             PostJournalEntryAction::make(),
             ReverseJournalEntryAction::make(),
             DeleteAction::make()
-                ->visible(fn() => $this->record->status === 'draft'),
+                ->visible(fn () => $this->record->status === 'draft'),
             ForceDeleteAction::make(),
             RestoreAction::make(),
         ];
@@ -67,18 +70,42 @@ class EditJournalEntry extends EditRecord
             $this->halt();
         }
 
+        $cooperativeId = $this->record->cooperative_id;
+        $journalDate = $this->record->journal_date;
+
+        if (! empty($cooperativeId) && ! empty($journalDate)) {
+            try {
+                app(AccountingPeriodLockService::class)->assertUnlocked(
+                    (int) $cooperativeId,
+                    $journalDate,
+                    'Perubahan jurnal'
+                );
+            } catch (\RuntimeException $exception) {
+                Notification::make()
+                    ->title('Periode Terkunci')
+                    ->body($exception->getMessage())
+                    ->danger()
+                    ->send();
+
+                $this->halt();
+            }
+        }
+
         return $data;
     }
 
-    protected function handleRecordUpdate(\Illuminate\Database\Eloquent\Model $record, array $data): \Illuminate\Database\Eloquent\Model
+    protected function handleRecordUpdate(Model $record, array $data): Model
     {
         return DB::transaction(function () use ($record, $data) {
+            $auditTrailService = app(JournalAuditTrailService::class);
+            $beforeSnapshot = $auditTrailService->snapshot($record->fresh());
+
             // Extract details for validation
             $details = $data['details'] ?? [];
 
             // Filter out empty details
             $details = array_filter($details, function ($detail) {
-                return !empty($detail['chart_of_account_id']);
+                return ! empty($detail['chart_of_account_id']);
             });
 
             // Re-index array after filtering
@@ -101,6 +128,7 @@ class EditJournalEntry extends EditRecord
                 if (is_string($debit)) {
                     $debit = str_replace(['.', ','], '', $debit);
                 }
+
                 return (float) $debit;
             });
 
@@ -109,13 +137,14 @@ class EditJournalEntry extends EditRecord
                 if (is_string($credit)) {
                     $credit = str_replace(['.', ','], '', $credit);
                 }
+
                 return (float) $credit;
             });
 
             if (abs($totalDebit - $totalCredit) > 0.01) {
                 Notification::make()
                     ->title('Jurnal Tidak Seimbang')
-                    ->body('Total debit (' . number_format($totalDebit, 0, ',', '.') . ') harus sama dengan total kredit (' . number_format($totalCredit, 0, ',', '.') . ').')
+                    ->body('Total debit ('.number_format($totalDebit, 0, ',', '.').') harus sama dengan total kredit ('.number_format($totalCredit, 0, ',', '.').').')
                     ->danger()
                     ->send();
 
@@ -152,6 +181,16 @@ class EditJournalEntry extends EditRecord
                     'order' => $index,
                 ]);
             }
+
+            $auditTrailService->log(
+                event: 'updated',
+                journalEntry: $journalEntry,
+                before: $beforeSnapshot,
+                after: $auditTrailService->snapshot($journalEntry->fresh()),
+                meta: [
+                    'source' => 'filament_edit_journal',
+                ],
+            );
 
             return $journalEntry;
         });

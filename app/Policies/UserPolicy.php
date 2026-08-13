@@ -2,15 +2,22 @@
 
 namespace App\Policies;
 
-use Illuminate\Foundation\Auth\User as AuthUser;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Foundation\Auth\User as AuthUser;
+use STS\FilamentImpersonate\Facades\Impersonation;
 
 class UserPolicy
 {
     use HandlesAuthorization;
-    
+
     public function viewAny(AuthUser $authUser): bool
     {
+        // Avoid 403 while Filament re-renders the users table before redirecting
+        // after an impersonation action starts.
+        if (Impersonation::isImpersonating()) {
+            return true;
+        }
+
         return $authUser->can('ViewAny:User');
     }
 
@@ -63,5 +70,4 @@ class UserPolicy
     {
         return $authUser->can('Reorder:User');
     }
-
 }

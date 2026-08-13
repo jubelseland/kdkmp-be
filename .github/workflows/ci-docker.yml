@@ -1,0 +1,188 @@
+name: CI and Docker Image
+
+on:
+  pull_request:
+    branches:
+      - dev
+      - main
+
+  push:
+    branches:
+      - dev
+      - main
+
+permissions: {}
+
+concurrency:
+  group: kdkmp-cms-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: Testing
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Configure Flux Composer Authentication
+        env:
+          FLUX_USERNAME: ${{ secrets.FLUX_USERNAME }}
+          FLUX_LICENSE_KEY: ${{ secrets.FLUX_LICENSE_KEY }}
+        run: |
+          composer config http-basic.composer.fluxui.dev "$FLUX_USERNAME" "$FLUX_LICENSE_KEY"
+
+      - name: Install PHP Dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress --optimize-autoloader
+
+      - name: Install Node Dependencies
+        run: npm ci --include=optional
+
+      - name: Prepare Test Environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Build Assets
+        run: npm run build
+
+      - name: Run Tests
+        run: ./vendor/bin/pest
+
+  quality:
+    name: Pint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: Testing
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Configure Flux Composer Authentication
+        env:
+          FLUX_USERNAME: ${{ secrets.FLUX_USERNAME }}
+          FLUX_LICENSE_KEY: ${{ secrets.FLUX_LICENSE_KEY }}
+        run: |
+          composer config http-basic.composer.fluxui.dev "$FLUX_USERNAME" "$FLUX_LICENSE_KEY"
+
+      - name: Install Dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress --no-scripts
+
+      - name: Run Pint
+        run: vendor/bin/pint --test
+
+  image:
+    name: Build GHCR Image
+    if: github.event_name == 'push'
+    needs:
+      - ci
+      - quality
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: Testing
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Login to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd
+
+      - name: Create Composer Auth Secret
+        shell: bash
+        env:
+          FLUX_USERNAME: ${{ secrets.FLUX_USERNAME }}
+          FLUX_LICENSE_KEY: ${{ secrets.FLUX_LICENSE_KEY }}
+        run: |
+          jq -n \
+            --arg username "$FLUX_USERNAME" \
+            --arg password "$FLUX_LICENSE_KEY" \
+            '{
+              "http-basic": {
+                "composer.fluxui.dev": {
+                  "username": $username,
+                  "password": $password
+                }
+              }
+            }' > "$RUNNER_TEMP/composer-auth.json"
+
+          chmod 600 "$RUNNER_TEMP/composer-auth.json"
+
+      - name: Build and Push Immutable Image
+        uses: docker/build-push-action@601a80b39c9405e50806ae38af30926f9d957c47
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          platforms: linux/amd64
+
+          tags: |
+            ghcr.io/jubelseland/kdkmp-cms:${{ github.sha }}
+
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+          secret-files: |
+            composer_auth=${{ runner.temp }}/composer-auth.json
+
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Remove Composer Auth Secret
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/composer-auth.json"
+
+      - name: Confirm Immutable Tag
+        shell: bash
+        run: |
+          if ! printf '%s' "${GITHUB_SHA}" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "Invalid Git SHA"
+            exit 1
+          fi
+
+          echo "IMAGE_BUILD_OK"
+          echo "ghcr.io/jubelseland/kdkmp-cms:${GITHUB_SHA}"

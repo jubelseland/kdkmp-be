@@ -17,6 +17,12 @@
 
 <body class="h-full">
 
+    @php
+        // Hindari previous URL aset statis (mis. sw.js dari service worker).
+        $previousUrl = url()->previous();
+        $backUrl = \App\Support\SafeIntendedUrl::isSafe($previousUrl) ? $previousUrl : route('home');
+    @endphp
+
     <div class="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-red-600 via-red-700 to-rose-900"
          style="min-height: 100vh">
 
@@ -60,7 +66,7 @@
             </div>
 
             <div class="order-4 flex justify-center">
-                <a href="{{ url()->previous(route('home')) }}"
+                <a href="{{ $backUrl }}"
                    class="inline-flex items-center justify-center gap-1.5 rounded-xl
                           border-2 border-white/60 bg-white/10 px-6 py-2.5 text-sm font-bold text-white
                           backdrop-blur-sm transition hover:bg-white/20

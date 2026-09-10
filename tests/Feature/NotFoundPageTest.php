@@ -22,3 +22,12 @@ test('halaman 404 generik menampilkan teks yang sama', function (): void {
         ->assertSee('Halaman tidak ditemukan')
         ->assertSee('404');
 });
+
+test('tombol kembali di halaman 404 tidak mengarah ke sw.js', function (): void {
+    Route::middleware('web')->get('/__pest-404-swjs', fn () => abort(404));
+
+    $this->withHeader('referer', url('/admin/sw.js'))
+        ->get('/__pest-404-swjs')
+        ->assertStatus(404)
+        ->assertDontSee('sw.js');
+});

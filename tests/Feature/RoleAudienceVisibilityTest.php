@@ -1,0 +1,154 @@
+<?php
+
+use App\Enums\Affiliation;
+use App\Enums\CooperativeType;
+use App\Enums\RoleAudience;
+use App\Filament\Resources\Roles\Pages\EditRole;
+use App\Models\Cooperative;
+use App\Models\Role;
+use App\Models\User;
+use App\Support\UserDirectory;
+use Filament\Facades\Filament;
+use Livewire\Livewire;
+
+function roleAudienceCooperative(string $name): Cooperative
+{
+    return Cooperative::query()->create([
+        'village_id' => null,
+        'name' => $name,
+        'type' => CooperativeType::KDKMP,
+        'status' => 'active',
+        'slug' => 'role-audience-'.uniqid(),
+    ]);
+}
+
+it('menyembunyikan role platform dari dropdown admin koperasi', function () {
+    $cooperative = roleAudienceCooperative('Koperasi Filter Platform');
+
+    $kasir = Role::findOrCreate('kasir-filter', 'web', RoleAudience::Cooperative);
+    $pembina = Role::findOrCreate('pembina', 'web', RoleAudience::Platform);
+
+    $actor = User::factory()->create([
+        'cooperative_id' => $cooperative->id,
+        'affiliation' => Affiliation::Cooperative,
+        'status' => User::STATUS_APPROVED,
+    ]);
+
+    $this->actingAs($actor);
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setTenant($cooperative);
+
+    $ids = UserDirectory::constrainRoles(Role::query(), $actor)
+        ->pluck('id');
+
+    expect($ids)->toContain($kasir->id)
+        ->and($ids)->not->toContain($pembina->id);
+});
+
+it('hanya menampilkan role khusus koperasi pada tenant terkait', function () {
+    $alpha = roleAudienceCooperative('Koperasi Alpha Visibility');
+    $beta = roleAudienceCooperative('Koperasi Beta Visibility');
+
+    $globalKasir = Role::findOrCreate('kasir-global', 'web', RoleAudience::Cooperative);
+    $alphaOnly = Role::findOrCreate('kasir-alpha-only', 'web', RoleAudience::Cooperative);
+    $alphaOnly->cooperatives()->sync([$alpha->id]);
+
+    $actor = User::factory()->create([
+        'cooperative_id' => $beta->id,
+        'affiliation' => Affiliation::Cooperative,
+        'status' => User::STATUS_APPROVED,
+    ]);
+
+    $this->actingAs($actor);
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setTenant($beta);
+
+    $ids = UserDirectory::constrainRoles(Role::query(), $actor, Affiliation::Cooperative, (int) $beta->id)
+        ->pluck('id');
+
+    expect($ids)->toContain($globalKasir->id)
+        ->and($ids)->not->toContain($alphaOnly->id);
+
+    $alphaIds = UserDirectory::constrainRoles(Role::query(), $actor, Affiliation::Cooperative, (int) $alpha->id)
+        ->pluck('id');
+
+    expect($alphaIds)->toContain($globalKasir->id)
+        ->and($alphaIds)->toContain($alphaOnly->id);
+});
+
+it('ops melihat role platform saat affiliation pimpinan', function () {
+    $ops = User::factory()->ops()->approved()->create();
+    $pimpinanRole = Role::findOrCreate('pimpinan', 'web', RoleAudience::Platform);
+    $kasir = Role::findOrCreate('kasir-ops-filter', 'web', RoleAudience::Cooperative);
+
+    $this->actingAs($ops);
+    Filament::setCurrentPanel(Filament::getPanel('ops'));
+
+    $ids = UserDirectory::constrainRoles(Role::query(), $ops, Affiliation::Pimpinan)
+        ->pluck('id');
+
+    expect($ids)->toContain($pimpinanRole->id)
+        ->and($ids)->not->toContain($kasir->id);
+});
+
+it('menolak sync role platform ke user koperasi', function () {
+    $cooperative = roleAudienceCooperative('Koperasi Sync Guard');
+    $pembina = Role::findOrCreate('pembina', 'web', RoleAudience::Platform);
+    $kasir = Role::findOrCreate('kasir-sync-guard', 'web', RoleAudience::Cooperative);
+
+    $actor = User::factory()->create([
+        'cooperative_id' => $cooperative->id,
+        'affiliation' => Affiliation::Cooperative,
+        'status' => User::STATUS_APPROVED,
+    ]);
+
+    $this->actingAs($actor);
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setTenant($cooperative);
+
+    $allowed = UserDirectory::syncableRoleIds(
+        $actor,
+        [$pembina->id, $kasir->id],
+        Affiliation::Cooperative,
+        (int) $cooperative->id,
+    );
+
+    expect($allowed)->toBe([$kasir->id]);
+});
+
+it('membersihkan pivot koperasi saat audience diganti ke platform', function () {
+    $cooperative = roleAudienceCooperative('Koperasi Detach Pivot');
+    $role = Role::findOrCreate('kasir-detach', 'web', RoleAudience::Cooperative);
+    $role->cooperatives()->sync([$cooperative->id]);
+
+    expect($role->cooperatives()->count())->toBe(1);
+
+    $role->audience = RoleAudience::Platform;
+    $role->save();
+
+    expect($role->fresh()->cooperatives()->count())->toBe(0);
+});
+
+it('menyimpan batasan koperasi dari form edit role ops', function () {
+    $cooperative = roleAudienceCooperative('Koperasi Form Sync');
+    $role = Role::findOrCreate('kasir-form-sync', 'web', RoleAudience::Cooperative);
+
+    $ops = User::factory()->ops()->approved()->create();
+    $this->actingAs($ops);
+    Filament::setCurrentPanel(Filament::getPanel('ops'));
+
+    Livewire::test(EditRole::class, [
+        'record' => $role->getKey(),
+    ])
+        ->fillForm([
+            'name' => $role->name,
+            'guard_name' => 'web',
+            'audience' => RoleAudience::Cooperative->value,
+            'cooperative_ids' => [$cooperative->id],
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($role->fresh()->cooperatives()->pluck('cooperatives.id')->all())
+        ->toBe([(int) $cooperative->id]);
+});

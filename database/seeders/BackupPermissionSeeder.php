@@ -3,8 +3,8 @@
 namespace Database\Seeders;
 
 use App\Models\Permission;
+use App\Models\Role;
 use Illuminate\Database\Seeder;
-use Spatie\Permission\Models\Role;
 
 class BackupPermissionSeeder extends Seeder
 {
@@ -23,7 +23,7 @@ class BackupPermissionSeeder extends Seeder
             ]);
         }
 
-        $role = Role::query()->where('name', 'super_admin')->where('guard_name', 'web')->first();
+        $role = Role::catalog()->where('name', 'super_admin')->where('guard_name', 'web')->first();
 
         if ($role !== null) {
             $role->givePermissionTo($permissions);

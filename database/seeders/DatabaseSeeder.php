@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
             PimpinanRoleSeeder::class,
             PembinaRoleSeeder::class,
             RoleAudienceSeeder::class,
+            PosPagePermissionSeeder::class,
             UserSeeder::class,
             SavingTypeSeeder::class,
             PaymentMethodSeeder::class,

@@ -1,16 +1,20 @@
 <?php
 
 use App\Enums\CooperativeType;
+use App\Filament\Pages\Pos as PosPage;
 use App\Livewire\Pos;
 use App\Models\Cooperative;
 use App\Models\PaymentMethod;
+use App\Models\Permission;
 use App\Models\PosTransactionDetail;
 use App\Models\Product;
 use App\Models\ProductStockLayer;
 use App\Models\ProductUnit;
 use App\Models\ProductUnitTier;
+use App\Models\Role;
 use App\Models\Store;
 use App\Models\User;
+use App\Support\PermissionTeam;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
@@ -38,6 +42,17 @@ beforeEach(function () {
     $this->user = User::factory()->create([
         'cooperative_id' => $this->cooperative->id,
     ]);
+
+    PermissionTeam::activate(PermissionTeam::GLOBAL_ID);
+    Permission::firstOrCreate([
+        'name' => PosPage::SHIELD_PERMISSION,
+        'guard_name' => 'web',
+    ]);
+    $kasirRole = Role::findOrCreate('kasir-multi-unit', 'web');
+    $kasirRole->givePermissionTo(PosPage::SHIELD_PERMISSION);
+    PermissionTeam::syncUserRoles($this->user, [$kasirRole->id]);
+    PermissionTeam::activate((int) $this->cooperative->id);
+    $this->user->unsetRelation('roles');
 
     $this->product = Product::create([
         'cooperative_id' => $this->cooperative->id,

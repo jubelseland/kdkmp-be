@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\Affiliation;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -55,6 +56,30 @@ class UserFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'status' => User::STATUS_APPROVED,
+        ]);
+    }
+
+    public function ops(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'cooperative_id' => null,
+            'affiliation' => Affiliation::Ops,
+        ]);
+    }
+
+    public function dinas(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'cooperative_id' => null,
+            'affiliation' => Affiliation::Dinas,
+        ]);
+    }
+
+    public function pimpinan(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'cooperative_id' => null,
+            'affiliation' => Affiliation::Pimpinan,
         ]);
     }
 }

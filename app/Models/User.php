@@ -3,8 +3,10 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\Affiliation;
 use App\Enums\CooperativeType;
 use App\Support\MediaUrl;
+use App\Support\PermissionTeam;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasAvatar;
@@ -14,6 +16,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -35,6 +38,7 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenant
      */
     protected $fillable = [
         'cooperative_id',
+        'affiliation',
         'avatar_url',
         'name',
         'email',
@@ -65,7 +69,21 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenant
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'approved_at' => 'datetime',
+            'affiliation' => Affiliation::class,
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (User $user): void {
+            if ($user->affiliation instanceof Affiliation) {
+                return;
+            }
+
+            $user->affiliation = $user->cooperative_id === null
+                ? Affiliation::Ops
+                : Affiliation::Cooperative;
+        });
     }
 
     public const STATUS_PENDING = 'pending';
@@ -117,19 +135,17 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenant
         }
 
         return match ($panel->getId()) {
-            // Panel Dinas Koperasi KDKMP — hanya superadmin.
-            'superadmin' => $this->isSuperAdmin() || $this->hasRole('super_admin'),
+            'ops' => $this->isOps(),
 
-            // Panel Dinas Koperasi Umum — hanya superadmin.
-            'superadmin-umum' => $this->isSuperAdmin() || $this->hasRole('super_admin'),
+            'pimpinan' => $this->canAccessPimpinanWorkspace(),
 
-            // Panel KDKMP (merah) — superadmin atau user milik koperasi KMP.
-            'admin' => $this->isSuperAdmin()
-                || $this->cooperative?->type === CooperativeType::KDKMP,
+            'superadmin', 'superadmin-umum' => $this->canAccessDinasWorkspace(),
 
-            // Panel Koperasi Umum (ungu) — superadmin atau user milik koperasi umum.
-            'koperasi' => $this->isSuperAdmin()
-                || $this->cooperative?->type === CooperativeType::Umum,
+            'admin' => $this->isOps()
+                || ($this->isCooperativeUser() && $this->cooperative?->type === CooperativeType::KDKMP),
+
+            'koperasi' => $this->isOps()
+                || ($this->isCooperativeUser() && $this->cooperative?->type === CooperativeType::Umum),
 
             default => false,
         };
@@ -175,12 +191,42 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenant
         };
     }
 
+    public function isCooperativeUser(): bool
+    {
+        return $this->affiliation === Affiliation::Cooperative;
+    }
+
+    public function isDinas(): bool
+    {
+        return $this->affiliation === Affiliation::Dinas;
+    }
+
+    public function isPimpinan(): bool
+    {
+        return $this->affiliation === Affiliation::Pimpinan;
+    }
+
+    public function isOps(): bool
+    {
+        return $this->affiliation === Affiliation::Ops;
+    }
+
     /**
-     * Check if user is super admin
+     * Platform operator (bukan dinas/pimpinan). Dulu: cooperative_id null.
      */
     public function isSuperAdmin(): bool
     {
-        return $this->cooperative_id === null;
+        return $this->isOps();
+    }
+
+    public function canAccessDinasWorkspace(): bool
+    {
+        return $this->isOps() || $this->isDinas() || $this->hasRole('super_admin');
+    }
+
+    public function canAccessPimpinanWorkspace(): bool
+    {
+        return $this->isOps() || $this->isPimpinan();
     }
 
     /**
@@ -202,19 +248,38 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenant
     }
 
     /**
-     * Override roles relationship for multi-tenancy.
+     * Role Spatie untuk cek permission: hanya assignment di konteks team aktif.
+     * Katalog role global (`roles.team_id = 0`); pivot `team_id` = 0 (platform)
+     * atau `cooperative_id` (pengelola koperasi).
      *
-     * Roles di database disimpan dengan team_id = NULL (global).
-     * Pivot model_has_roles menyimpan team_id = cooperative_id (dari registrasi)
-     * atau team_id = 0 (dari assignment manual lama).
-     *
-     * Relationship ini menggunakan withoutGlobalScopes() agar role dengan
-     * team_id = NULL tetap ditemukan meski context team sedang aktif.
-     * Filter dilakukan di level PIVOT (team_id cooperative atau 0 untuk global).
+     * @return MorphToMany<Role, $this>
      */
-    public function roles()
+    public function roles(): MorphToMany
     {
-        $teamId = getPermissionsTeamId();
+        return $this->roleAssignments()
+            ->wherePivot(
+                config('permission.column_names.team_foreign_key'),
+                PermissionTeam::current(),
+            );
+    }
+
+    /**
+     * Semua assignment role user, tanpa filter konteks panel.
+     * Dipakai direktori pengguna agar role koperasi tetap terlihat dari /ops dan /dinas.
+     *
+     * @return MorphToMany<Role, $this>
+     */
+    public function assignedRoles(): MorphToMany
+    {
+        return $this->roleAssignments();
+    }
+
+    /**
+     * @return MorphToMany<Role, $this>
+     */
+    private function roleAssignments(): MorphToMany
+    {
+        $teamsKey = config('permission.column_names.team_foreign_key');
 
         return $this->morphToMany(
             config('permission.models.role'),
@@ -224,17 +289,7 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenant
             config('permission.column_names.role_pivot_key')
         )
             ->withoutGlobalScopes()
-            ->when(
-                $teamId,
-                // Ketika ada team context (dalam panel koperasi): cari pivot team_id = cooperative ATAU 0
-                fn ($q) => $q->whereRaw(
-                    '`model_has_roles`.`team_id` IN (?, ?)',
-                    [$teamId, 0]
-                ),
-                // Tanpa team context (superadmin/unauthenticated): tampilkan semua pivot
-                fn ($q) => $q
-            )
-            ->distinct();
+            ->withPivot($teamsKey);
     }
 
     public function getFilamentAvatarUrl(): ?string

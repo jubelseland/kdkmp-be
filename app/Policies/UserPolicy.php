@@ -2,6 +2,8 @@
 
 namespace App\Policies;
 
+use App\Models\User;
+use App\Support\UserDirectory;
 use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Foundation\Auth\User as AuthUser;
 use STS\FilamentImpersonate\Facades\Impersonation;
@@ -12,62 +14,75 @@ class UserPolicy
 
     public function viewAny(AuthUser $authUser): bool
     {
-        // Avoid 403 while Filament re-renders the users table before redirecting
-        // after an impersonation action starts.
         if (Impersonation::isImpersonating()) {
             return true;
         }
 
-        return $authUser->can('ViewAny:User');
+        return $authUser instanceof User && UserDirectory::canOpen($authUser);
     }
 
-    public function view(AuthUser $authUser): bool
+    public function view(AuthUser $authUser, ?User $user = null): bool
     {
-        return $authUser->can('View:User');
+        if (! $authUser instanceof User) {
+            return false;
+        }
+
+        if ($user instanceof User) {
+            return UserDirectory::canManage($authUser, $user);
+        }
+
+        return UserDirectory::canOpen($authUser);
     }
 
-    public function create(AuthUser $authUser): bool
+    public function update(AuthUser $authUser, ?User $user = null): bool
     {
-        return $authUser->can('Create:User');
+        if (! $authUser instanceof User || ! UserDirectory::canMutate($authUser)) {
+            return false;
+        }
+
+        if ($user instanceof User) {
+            return UserDirectory::canManage($authUser, $user);
+        }
+
+        return true;
     }
 
-    public function update(AuthUser $authUser): bool
+    public function delete(AuthUser $authUser, ?User $user = null): bool
     {
-        return $authUser->can('Update:User');
+        if ($user instanceof User && $authUser instanceof User && $authUser->is($user)) {
+            return false;
+        }
+
+        return $this->update($authUser, $user);
     }
 
-    public function delete(AuthUser $authUser): bool
+    public function restore(AuthUser $authUser, User $user): bool
     {
-        return $authUser->can('Delete:User');
+        return $this->update($authUser, $user);
     }
 
-    public function restore(AuthUser $authUser): bool
+    public function forceDelete(AuthUser $authUser, User $user): bool
     {
-        return $authUser->can('Restore:User');
-    }
-
-    public function forceDelete(AuthUser $authUser): bool
-    {
-        return $authUser->can('ForceDelete:User');
+        return $this->delete($authUser, $user);
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool
     {
-        return $authUser->can('ForceDeleteAny:User');
+        return $authUser instanceof User && UserDirectory::canMutate($authUser);
     }
 
     public function restoreAny(AuthUser $authUser): bool
     {
-        return $authUser->can('RestoreAny:User');
+        return $authUser instanceof User && UserDirectory::canMutate($authUser);
     }
 
     public function replicate(AuthUser $authUser): bool
     {
-        return $authUser->can('Replicate:User');
+        return false;
     }
 
     public function reorder(AuthUser $authUser): bool
     {
-        return $authUser->can('Reorder:User');
+        return false;
     }
 }

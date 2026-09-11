@@ -2,7 +2,6 @@
 
 namespace App\Providers\Filament;
 
-use AchyutN\FilamentLogViewer\FilamentLogViewer;
 use App\Filament\Pages\HomePage;
 use App\Filament\Resources\Articles\ArticleResource;
 use App\Filament\Resources\ChartOfAccounts\ChartOfAccountResource;
@@ -12,13 +11,12 @@ use App\Filament\Resources\ProgramTypes\ProgramTypeResource;
 use App\Filament\Resources\Provinces\ProvinceResource;
 use App\Filament\Resources\Regencies\RegencyResource;
 use App\Filament\Resources\ShuAllocationTypes\ShuAllocationTypeResource;
+use App\Filament\Resources\Users\UserResource;
 use App\Filament\Resources\Villages\VillageResource;
 use App\Filament\Superadmin\Resources\AdminVerifications\AdminVerificationResource;
 use App\Filament\SuperadminUmum\Pages\Dashboard;
+use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\UpdatePassword;
-use App\Models\User;
-use App\Support\SafePermission;
-use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
 use Filament\Http\Middleware\Authenticate;
@@ -35,7 +33,6 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Jeffgreco13\FilamentBreezy\BreezyCore;
@@ -53,7 +50,7 @@ class SuperadminUmumPanelProvider extends PanelProvider
             // ->spa()
             ->darkMode(false)
             ->viteTheme('resources/css/filament/koperasi/theme.css')
-            ->brandName('Koperasi Umum - Superadmin')
+            ->brandName('Dinas Koperasi Umum')
             ->brandLogo(asset('assets/logos/logo-dashboard-eksisting.png'))
             ->brandLogoHeight('3rem')
             ->favicon(asset('assets/icons/favicon-maskot.svg'))
@@ -75,6 +72,7 @@ class SuperadminUmumPanelProvider extends PanelProvider
             ])
             ->resources([
                 config('filament-logger.activity_resource'),
+                UserResource::class,
                 CooperativeResource::class,
                 AdminVerificationResource::class,
                 ArticleResource::class,
@@ -110,26 +108,11 @@ class SuperadminUmumPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
             ])
+            ->middleware([
+                SetPermissionTeam::class,
+            ], isPersistent: true)
             ->plugins([
                 GlobalSearchModalPlugin::make(),
-                FilamentShieldPlugin::make()
-                    ->scopeToTenant(false)
-                    ->navigationGroup('Manajemen Pengguna'),
-                FilamentLogViewer::make()
-                    ->navigationLabel('Log Aplikasi')
-                    ->navigationGroup('Log & Aktivitas')
-                    ->navigationSort(20)
-                    ->authorize(function (): bool {
-                        $user = Auth::user();
-                        if (! $user instanceof User) {
-                            return false;
-                        }
-
-                        return SafePermission::userCanAny($user, [
-                            'View:LogTable',
-                            'View:LogViewer',
-                        ]);
-                    }),
                 BreezyCore::make()
                     ->myProfile(
                         shouldRegisterUserMenu: true,

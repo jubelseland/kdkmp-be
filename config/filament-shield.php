@@ -1,11 +1,11 @@
 <?php
 
+use App\Filament\Ops\Pages\Backups;
 use App\Filament\Resources\CashFlowReports\CashFlowReportResource;
 use App\Filament\Resources\GeneralLedgerReports\GeneralLedgerReportResource;
+use App\Filament\Resources\Roles\RoleResource;
 use App\Filament\Resources\TrialBalanceReports\TrialBalanceReportResource;
-use App\Filament\Superadmin\Pages\Backups;
 use App\Filament\Superadmin\Resources\AdminVerifications\AdminVerificationResource;
-use BezhanSalleh\FilamentShield\Resources\Roles\RoleResource;
 use Filament\Pages\Dashboard;
 use Filament\Widgets\AccountWidget;
 use Filament\Widgets\FilamentInfoWidget;
@@ -26,7 +26,7 @@ return [
 
     'shield_resource' => [
         'slug' => 'shield/roles',
-        'show_model_path' => true,
+        'show_model_path' => false,
         'cluster' => null,
         'tabs' => [
             'pages' => true,

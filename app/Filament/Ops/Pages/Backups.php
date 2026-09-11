@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Superadmin\Pages;
+namespace App\Filament\Ops\Pages;
 
 use Filament\Notifications\Notification;
 use ShuvroRoy\FilamentSpatieLaravelBackup\Enums\Option;

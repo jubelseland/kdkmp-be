@@ -406,6 +406,7 @@ final class ShieldPermissionUi
         return array_filter([
             self::DOMAIN_SAVINGS => self::savingsReportPermissionOptions(),
             self::DOMAIN_FINANCE => self::financeModulePermissionOptions(),
+            self::DOMAIN_COOPERATIVE => self::dinasInputPermissionOptions(),
         ]);
     }
 
@@ -432,6 +433,39 @@ final class ShieldPermissionUi
         }
 
         return $picked;
+    }
+
+    /**
+     * Input dinas di tab profil KDKMP (bukan Filament Resource, hanya relation manager).
+     * Harus tampil di form Roles agar sync tidak menghapus assignment seeder.
+     *
+     * @return array<string, string>
+     */
+    public static function dinasInputPermissionOptions(): array
+    {
+        $actions = [
+            'ViewAny' => 'Lihat semua',
+            'View' => 'Lihat',
+            'Create' => 'Buat',
+            'Update' => 'Ubah',
+            'Delete' => 'Hapus',
+        ];
+
+        $subjects = [
+            'CooperativeDocument' => 'Dokumen / arsip KDKMP',
+            'CooperativeMonitoring' => 'Monitoring / monev (BA LHP)',
+            'CooperativePerformanceAssessment' => 'Kinerja MVP / KKPKK',
+        ];
+
+        $options = [];
+
+        foreach ($subjects as $subject => $label) {
+            foreach ($actions as $action => $actionLabel) {
+                $options["{$action}:{$subject}"] = "{$actionLabel}: {$label}";
+            }
+        }
+
+        return $options;
     }
 
     /**

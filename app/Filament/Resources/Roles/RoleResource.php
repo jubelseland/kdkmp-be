@@ -223,11 +223,13 @@ class RoleResource extends ShieldRoleResource
                     Section::make(match ($domain) {
                         ShieldPermissionUi::DOMAIN_SAVINGS => 'Laporan simpanan',
                         ShieldPermissionUi::DOMAIN_FINANCE => 'Laporan keuangan',
+                        ShieldPermissionUi::DOMAIN_COOPERATIVE => 'Input dinas (tab profil KDKMP)',
                         default => 'Permission tambahan',
                     })
                         ->description(match ($domain) {
                             ShieldPermissionUi::DOMAIN_SAVINGS => 'Halaman laporan simpanan anggota.',
                             ShieldPermissionUi::DOMAIN_FINANCE => 'Posisi keuangan, ekuitas, perhitungan hasil usaha, arus kas, buku besar, dan neraca saldo.',
+                            ShieldPermissionUi::DOMAIN_COOPERATIVE => 'Dokumen, monitoring/monev, dan skor kinerja MVP. Bukan bagian dari izin Data Koperasi.',
                             default => null,
                         })
                         ->compact()

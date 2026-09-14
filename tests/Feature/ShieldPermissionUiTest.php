@@ -76,6 +76,15 @@ it('mengelompokkan resource ke domain bisnis', function () {
         ])
         ->and($modelsIn(ShieldPermissionUi::DOMAIN_SHU))->toContain('ShuPeriod', 'ShuDistribution', 'ShuAllocationType')
         ->and($modelsIn(ShieldPermissionUi::DOMAIN_COOPERATIVE))->toContain('Cooperative', 'Activity')
+        ->and(ShieldPermissionUi::resourceExtraPermissionOptions()[ShieldPermissionUi::DOMAIN_COOPERATIVE] ?? [])
+        ->toHaveKeys([
+            'ViewAny:CooperativeDocument',
+            'Create:CooperativeDocument',
+            'ViewAny:CooperativeMonitoring',
+            'Create:CooperativeMonitoring',
+            'ViewAny:CooperativePerformanceAssessment',
+            'Create:CooperativePerformanceAssessment',
+        ])
         ->and($modelsIn(ShieldPermissionUi::DOMAIN_PLATFORM))->toContain('Role', 'SimkopdesOutbox')
         ->and($modelsIn(ShieldPermissionUi::DOMAIN_PLATFORM))->not->toContain('Activity')
         ->and($modelsIn(ShieldPermissionUi::DOMAIN_REGION))->toContain('Province', 'Village');
@@ -109,6 +118,14 @@ it('laporan keuangan digabung di sumber daya bukan tab sistem ops', function () 
         ->and($pages[ShieldPermissionUi::DOMAIN_FINANCE] ?? [])->toBeEmpty()
         ->and($ops)->not->toHaveKey('ViewAny:CashFlowReport')
         ->and($ops)->toHaveKey('CreateBackup');
+});
+
+it('audiens platform tidak menyembunyikan izin input dinas di form roles', function () {
+    $hidden = ShieldPermissionUi::hiddenPermissionKeysForAudience(RoleAudience::Platform);
+
+    expect($hidden)->not->toContain('Create:CooperativeMonitoring')
+        ->and($hidden)->not->toContain('Create:CooperativePerformanceAssessment')
+        ->and($hidden)->not->toContain('Create:CooperativeDocument');
 });
 
 it('audiens platform hanya melihat domain pembinaan/wilayah/platform', function () {

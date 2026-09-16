@@ -3,11 +3,11 @@
 use App\Enums\CooperativeType;
 use App\Models\User;
 use App\Models\Cooperative;
+use App\Support\PermissionTeam;
 use App\Filament\Superadmin\Resources\AdminVerifications\AdminVerificationResource;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Auth\Events\Registered;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
@@ -15,7 +15,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules;
 use Livewire\Attributes\Layout;
 use Livewire\Volt\Component;
-use Spatie\Permission\Models\Role;
+use App\Models\Role;
 use Illuminate\Support\Str;
 
 new #[Layout('components.layouts.auth.split')] class extends Component {
@@ -45,10 +45,7 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
 
         $this->cooperativeOptions = $query->pluck('name', 'id')->toArray();
 
-        // Gunakan withoutGlobalScopes agar global roles (team_id = NULL atau 0)
-        // selalu muncul meski tidak ada team context (unauthenticated request).
-        $this->roleOptions = Role::withoutGlobalScopes()
-            ->whereNull('team_id')
+        $this->roleOptions = Role::catalog()
             ->orderBy('name')
             ->get()
             ->reject(fn(Role $role) => Str::lower($role->name) === 'super_admin')
@@ -110,19 +107,7 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
 
         event(new Registered(($user = User::create($validated))));
 
-        // Assign role menggunakan direct DB insert untuk menghindari interferensi
-        // Spatie global scope (roles di DB punya team_id = NULL).
-        // Gunakan team_id = 0 agar konsisten dengan arsitektur global roles
-        // dan agar User::roles() menemukannya di semua context tenant.
-        DB::table(config('permission.table_names.model_has_roles'))->insert([
-            'role_id'    => $roleId,
-            'model_type' => $user->getMorphClass(),
-            'model_id'   => $user->id,
-            'team_id'    => 0,
-        ]);
-
-        // Flush permission cache agar perubahan langsung berlaku
-        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+        PermissionTeam::syncUserRoles($user, [$roleId]);
 
         // Kirim notifikasi ke superadmin bahwa ada pengajuan admin koperasi baru.
         try {

@@ -13,5 +13,5 @@ test('authenticated users can visit the dashboard', function () {
     $this->actingAs($user);
 
     $response = $this->get(route('dashboard'));
-    $response->assertRedirect(Filament::getPanel('superadmin')->getUrl());
+    $response->assertRedirect(Filament::getPanel('ops')->getUrl());
 });

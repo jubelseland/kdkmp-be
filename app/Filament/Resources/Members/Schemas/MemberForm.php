@@ -2,8 +2,10 @@
 
 namespace App\Filament\Resources\Members\Schemas;
 
+use App\Models\User;
 use App\Rules\SecureImageUpload;
 use App\Rules\SecureMixedUpload;
+use App\Services\MemberUserAccountService;
 use App\Support\UploadHelper;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
@@ -17,6 +19,8 @@ use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
@@ -35,34 +39,91 @@ class MemberForm
                             ->icon(Heroicon::UserCircle)
                             ->schema([
                                 Section::make('Informasi Akun')
-                                    ->description(fn ($context, $record) => $context === 'edit'
-                                        ? ($record?->user_id
-                                            ? 'Admin dapat mengubah email dan kata sandi login anggota. Kosongkan kata sandi jika tidak ingin mengubahnya.'
-                                            : 'Isi data di bawah untuk membuat akun login anggota.')
-                                        : 'Kosongkan jika tidak ingin membuat akun login untuk anggota')
+                                    ->description(fn ($record) => filled($record?->user_id)
+                                        ? 'Akun ini dipakai untuk panel dan aplikasi. Kosongkan kata sandi jika tidak ingin mengubahnya.'
+                                        : 'Anggota biasa tidak perlu akun. Pengurus adalah anggota yang sama: tautkan akun yang sudah ada, atau buat login baru.')
                                     ->schema([
+                                        Radio::make('user.account_mode')
+                                            ->label('Akses login')
+                                            ->options([
+                                                'none' => 'Tidak perlu login',
+                                                'link' => 'Tautkan akun yang sudah ada',
+                                                'create' => 'Buat akun baru',
+                                            ])
+                                            ->descriptions([
+                                                'none' => 'Untuk anggota biasa. Tidak bisa masuk panel atau aplikasi.',
+                                                'link' => 'Pengurus yang sudah punya akun pengelola. Satu orang, satu akun.',
+                                                'create' => 'Pengurus atau anggota yang belum punya akun login.',
+                                            ])
+                                            ->default('none')
+                                            ->live()
+                                            ->dehydrated(false)
+                                            ->visible(fn ($record): bool => blank($record?->user_id))
+                                            ->afterStateUpdated(function (mixed $state, Set $set, Get $get): void {
+                                                if ($state !== 'link') {
+                                                    $set('user.link_user_id', null);
+                                                }
+
+                                                if ($state !== 'create') {
+                                                    $set('user.email', null);
+                                                    $set('user.password', null);
+                                                }
+
+                                                if ($state === 'create' && blank($get('user.name'))) {
+                                                    $set('user.name', $get('full_name'));
+                                                }
+
+                                                if ($state === 'none') {
+                                                    $set('user.name', null);
+                                                }
+                                            }),
+                                        Select::make('user.link_user_id')
+                                            ->label('Akun pengelola')
+                                            ->options(function (Get $get, $record): array {
+                                                $cooperativeId = self::resolveCooperativeId($get, $record);
+
+                                                if (! $cooperativeId) {
+                                                    return [];
+                                                }
+
+                                                return app(MemberUserAccountService::class)
+                                                    ->linkableManagerOptions($cooperativeId);
+                                            })
+                                            ->searchable()
+                                            ->preload()
+                                            ->required(fn (Get $get, $record): bool => blank($record?->user_id) && $get('user.account_mode') === 'link')
+                                            ->visible(fn (Get $get, $record): bool => blank($record?->user_id) && $get('user.account_mode') === 'link')
+                                            ->dehydrated(fn (Get $get, $record): bool => blank($record?->user_id) && $get('user.account_mode') === 'link')
+                                            ->helperText('Hanya pengelola koperasi ini yang belum tertaut ke anggota lain.'),
                                         TextInput::make('user.name')
-                                            ->label('Nama Pengguna')
+                                            ->label('Nama pada akun')
                                             ->placeholder('Contoh: John Doe')
                                             ->maxLength(255)
-                                            ->required(fn ($get, $context, $record) => $context === 'edit' && $record?->user_id
-                                                || ! empty($get('user.email'))
-                                                || ! empty($get('user.password'))),
+                                            ->visible(fn (Get $get, $record): bool => filled($record?->user_id) || $get('user.account_mode') === 'create')
+                                            ->dehydrated(fn (Get $get, $record): bool => filled($record?->user_id) || $get('user.account_mode') === 'create')
+                                            ->required(fn (Get $get, $record): bool => filled($record?->user_id) || $get('user.account_mode') === 'create'),
                                         TextInput::make('user.email')
                                             ->label('Email')
                                             ->placeholder('Contoh: john.doe@example.com')
                                             ->email()
                                             ->maxLength(255)
-                                            ->required(fn ($get, $context, $record) => $context === 'edit' && $record?->user_id
-                                                || ! empty($get('user.name'))
-                                                || ! empty($get('user.password')))
-                                            ->rules(fn ($context, $record) => [
+                                            ->visible(fn (Get $get, $record): bool => filled($record?->user_id) || $get('user.account_mode') === 'create')
+                                            ->dehydrated(fn (Get $get, $record): bool => filled($record?->user_id) || $get('user.account_mode') === 'create')
+                                            ->required(fn (Get $get, $record): bool => filled($record?->user_id) || $get('user.account_mode') === 'create')
+                                            ->rules(fn (Get $get, $record) => [
                                                 'nullable',
                                                 'email',
-                                                // Aktif saja; soft-deleted email di-restore di CreateMember.
-                                                Rule::unique('users', 'email')
-                                                    ->whereNull('deleted_at')
-                                                    ->ignore($context === 'edit' && $record?->user?->id ? $record->user->id : null),
+                                                function (string $attribute, mixed $value, \Closure $fail) use ($get, $record): void {
+                                                    if (blank($value)) {
+                                                        return;
+                                                    }
+
+                                                    if (blank($record?->user_id) && $get('user.account_mode') !== 'create') {
+                                                        return;
+                                                    }
+
+                                                    self::validateMemberUserEmail((string) $value, $get, $record, $fail);
+                                                },
                                             ]),
                                         TextInput::make('user.password')
                                             ->label('Kata Sandi')
@@ -71,17 +132,12 @@ class MemberForm
                                             ->maxLength(255)
                                             ->minLength(8)
                                             ->autocomplete('new-password')
-                                            ->required(fn ($get, $context, $record) => $context === 'create'
-                                                && (! empty($get('user.name')) || ! empty($get('user.email')))
-                                                || $context === 'edit'
-                                                && ! $record?->user_id
-                                                && (! empty($get('user.name')) || ! empty($get('user.email'))))
-                                            ->dehydrated(fn ($state) => filled($state))
-                                            ->helperText(fn ($context, $record) => match (true) {
-                                                $context === 'edit' && (bool) $record?->user_id => 'Kosongkan jika tidak ingin mengubah kata sandi',
-                                                $context === 'edit' => 'Wajib diisi saat membuat akun login baru untuk anggota ini',
-                                                default => null,
-                                            }),
+                                            ->visible(fn (Get $get, $record): bool => filled($record?->user_id) || $get('user.account_mode') === 'create')
+                                            ->required(fn (Get $get, $record): bool => blank($record?->user_id) && $get('user.account_mode') === 'create')
+                                            ->dehydrated(fn ($state, Get $get, $record): bool => filled($state) && (filled($record?->user_id) || $get('user.account_mode') === 'create'))
+                                            ->helperText(fn ($record) => filled($record?->user_id)
+                                                ? 'Kosongkan jika tidak ingin mengubah kata sandi.'
+                                                : 'Wajib diisi untuk akun login baru.'),
                                     ]),
                             ]),
 
@@ -404,5 +460,32 @@ class MemberForm
                     ->activeTab(2)
                     ->columnSpanFull(),
             ]);
+    }
+
+    protected static function resolveCooperativeId(mixed $get, mixed $record): ?int
+    {
+        $cooperativeId = $get('cooperative_id')
+            ?? Filament::getTenant()?->id
+            ?? Auth::user()?->cooperative_id
+            ?? $record?->cooperative_id;
+
+        return $cooperativeId ? (int) $cooperativeId : null;
+    }
+
+    protected static function validateMemberUserEmail(string $email, mixed $get, mixed $record, \Closure $fail): void
+    {
+        $existing = User::query()
+            ->where('email', strtolower(trim($email)))
+            ->first();
+
+        if (! $existing) {
+            return;
+        }
+
+        if ($record?->user_id && (int) $existing->id === (int) $record->user_id) {
+            return;
+        }
+
+        $fail('Email sudah digunakan. Jika ini pengelola yang sama, pilih tautkan akun.');
     }
 }

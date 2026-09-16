@@ -4,6 +4,8 @@ namespace App\Filament\Pages;
 
 use App\Filament\Resources\PosTransactions\PosTransactionResource;
 use App\Models\Cooperative;
+use App\Models\User;
+use App\Support\SafePermission;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Facades\Filament;
 use Filament\Pages\Page;
@@ -15,62 +17,74 @@ use UnitEnum;
 
 class Pos extends Page
 {
-  use HasPageShield;
+    use HasPageShield;
 
-  protected string $view = 'filament.pages.pos';
+    public const SHIELD_PERMISSION = 'View:Pos';
 
-  protected static ?string $slug = 'pos';
+    protected string $view = 'filament.pages.pos';
 
-  protected static ?string $title = 'Halaman Kasir';
+    protected static ?string $slug = 'pos';
 
-  protected static ?string $navigationLabel = 'Display Kasir';
+    protected static ?string $title = 'Halaman Kasir';
 
-  protected static string|UnitEnum|null $navigationGroup = 'Point of Sale';
+    protected static ?string $navigationLabel = 'Display Kasir';
 
-  protected ?string $route = null;
+    protected static string|UnitEnum|null $navigationGroup = 'Point of Sale';
 
-  public static function canAccess(): bool
-  {
-    $user = Auth::user();
+    protected ?string $route = null;
 
-    return $user && ! $user->isSuperAdmin();
-  }
+    /**
+     * Shield mendaftarkan permission halaman; akses eksplisit lewat View:Pos
+     * agar tidak jatuh ke parent::canAccess() saat registry page belum siap.
+     */
+    public static function canAccess(): bool
+    {
+        $user = Auth::user();
 
-  public static function getNavigationIcon(): ?string
-  {
-    return 'heroicon-o-computer-desktop';
-  }
+        if (! $user instanceof User || $user->isOps()) {
+            return false;
+        }
 
-  public function getTitle(): string|Htmlable
-  {
-    return 'Halaman Kasir';
-  }
-
-  public function mount(): void
-  {
-    $user = Auth::user();
-
-    // Ambil koperasi dari user, atau tenant aktif jika memakai multi-tenancy Filament
-    $cooperative = $user?->cooperative;
-    if (! $cooperative) {
-      $tenant = Filament::getTenant();
-      if ($tenant instanceof Cooperative) {
-        $cooperative = $tenant;
-      }
+        return SafePermission::userCanAny($user, [self::SHIELD_PERMISSION]);
     }
 
-    $this->route = $cooperative?->slug;
-  }
+    public static function getNavigationIcon(): ?string
+    {
+        return 'heroicon-o-computer-desktop';
+    }
 
-  public function getMaxContentWidth(): Width
-  {
-    return Width::Full;
-  }
+    public function getTitle(): string|Htmlable
+    {
+        return 'Halaman Kasir';
+    }
 
-  public function getHeader(): ?View
-  {
-    return view('filament.layouts.layout', [
-      'route' => PosTransactionResource::getUrl('index'),
-    ]);
-  }
+    public function mount(): void
+    {
+        abort_unless(static::canAccess(), 403);
+
+        $user = Auth::user();
+
+        // Ambil koperasi dari user, atau tenant aktif jika memakai multi-tenancy Filament
+        $cooperative = $user?->cooperative;
+        if (! $cooperative) {
+            $tenant = Filament::getTenant();
+            if ($tenant instanceof Cooperative) {
+                $cooperative = $tenant;
+            }
+        }
+
+        $this->route = $cooperative?->slug;
+    }
+
+    public function getMaxContentWidth(): Width
+    {
+        return Width::Full;
+    }
+
+    public function getHeader(): ?View
+    {
+        return view('filament.layouts.layout', [
+            'route' => PosTransactionResource::getUrl('index'),
+        ]);
+    }
 }

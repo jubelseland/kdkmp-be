@@ -8,7 +8,15 @@ use Livewire\Volt\Volt as LivewireVolt;
 test('login screen can be rendered', function () {
     $response = $this->get(route('login'));
 
-    $response->assertStatus(200);
+    $response->assertSuccessful();
+});
+
+test('login button includes a loading indicator while submitting', function () {
+    LivewireVolt::test('auth.login')
+        ->assertSee('Masuk')
+        ->assertSee('Memproses...')
+        ->assertSeeHtml('wire:target="login"')
+        ->assertSeeHtml('wire:loading.attr="disabled"');
 });
 
 test('users can authenticate using the login screen', function () {
@@ -21,7 +29,7 @@ test('users can authenticate using the login screen', function () {
 
     $response
         ->assertHasNoErrors()
-        ->assertRedirect(Filament::getPanel('superadmin')->getUrl());
+        ->assertRedirect(Filament::getPanel('ops')->getUrl());
 
     $this->assertAuthenticated();
 });

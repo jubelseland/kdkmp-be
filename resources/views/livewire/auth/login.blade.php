@@ -1,9 +1,9 @@
 <?php
 
-use App\Enums\CooperativeType;
 use App\Models\User;
+use App\Support\AuthPanelRedirect;
+use App\Support\SafeIntendedUrl;
 use Illuminate\Auth\Events\Lockout;
-use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
@@ -57,7 +57,7 @@ new #[Layout('components.layouts.auth')] class extends Component {
         RateLimiter::clear($this->throttleKey());
         Session::regenerate();
 
-        return redirect()->intended($this->resolvePanelRedirect($user));
+        return redirect()->to(SafeIntendedUrl::take(AuthPanelRedirect::urlFor($user)));
     }
 
     /**
@@ -76,28 +76,6 @@ new #[Layout('components.layouts.auth')] class extends Component {
         }
 
         return $user;
-    }
-
-    protected function resolvePanelRedirect(User $user): string
-    {
-        if ($user->isSuperAdmin() || $user->hasRole('super_admin')) {
-            return Filament::getPanel('superadmin')->getUrl();
-        }
-
-        // Logged in from KDKMP-branded auth → admin panel
-        if (request()->routeIs('portal.kdkmp.*')) {
-            return Filament::getPanel('admin')->getUrl();
-        }
-
-        // Logged in from general-cooperative-branded auth → koperasi panel
-        if (request()->routeIs('portal.general.*')) {
-            return Filament::getPanel('koperasi')->getUrl();
-        }
-
-        // Fallback: gunakan tipe koperasi
-        return $user->cooperative?->type === CooperativeType::Umum
-            ? Filament::getPanel('koperasi')->getUrl()
-            : Filament::getPanel('admin')->getUrl();
     }
 
     /**
@@ -183,10 +161,16 @@ new #[Layout('components.layouts.auth')] class extends Component {
         <div class="flex items-center justify-end">
             <button
                 type="submit"
-                class="inline-flex w-full items-center justify-center rounded-lg px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2
+                class="inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-80
                     {{ request()->routeIs('portal.kdkmp.*') ? 'bg-red-600 hover:bg-red-700 focus-visible:outline-red-600' : 'bg-[#A72283] hover:bg-[#400D31] focus-visible:outline-[#A72283]' }}"
-                data-test="login-button">
-                Masuk
+                data-test="login-button"
+                wire:loading.attr="disabled"
+                wire:target="login">
+                <span wire:loading.flex wire:target="login" class="items-center" aria-hidden="true">
+                    <flux:icon.loading class="size-4 text-white" />
+                </span>
+                <span wire:loading.remove wire:target="login">Masuk</span>
+                <span wire:loading wire:target="login">Memproses...</span>
             </button>
         </div>
     </form>

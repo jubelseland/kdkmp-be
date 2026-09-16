@@ -38,8 +38,12 @@ class SecurePdfUpload implements ValidationRule
      */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        // Check if value is an UploadedFile
-        if (! $value instanceof UploadedFile) {
+        // Fresh upload: validate contents. Stored path (string) on edit: allow.
+        if ($value instanceof UploadedFile) {
+            // continue below
+        } elseif (is_string($value) && $value !== '') {
+            return;
+        } else {
             $fail('File upload tidak valid.');
 
             return;

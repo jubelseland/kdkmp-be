@@ -9,9 +9,17 @@ use Illuminate\Http\Request;
 
 final class AuthPanelRedirect
 {
-    public static function urlFor(User $user, ?Request $request = null): string
+    /**
+     * @param  'kdkmp'|'general'|null  $authPortal  Portal brand dari mount Livewire (route name hilang saat update AJAX).
+     */
+    public static function urlFor(User $user, ?Request $request = null, ?string $authPortal = null): string
     {
         $request ??= request();
+        $authPortal ??= match (true) {
+            $request->routeIs('portal.kdkmp.*') => 'kdkmp',
+            $request->routeIs('portal.general.*') => 'general',
+            default => null,
+        };
 
         if ($user->isPimpinan()) {
             return Filament::getPanel('pimpinan')->getUrl();
@@ -25,11 +33,11 @@ final class AuthPanelRedirect
             return Filament::getPanel('superadmin')->getUrl();
         }
 
-        if ($request->routeIs('portal.kdkmp.*')) {
+        if ($authPortal === 'kdkmp') {
             return Filament::getPanel('admin')->getUrl();
         }
 
-        if ($request->routeIs('portal.general.*')) {
+        if ($authPortal === 'general') {
             return Filament::getPanel('koperasi')->getUrl();
         }
 

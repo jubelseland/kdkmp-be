@@ -10,6 +10,7 @@ use Livewire\Volt\Volt as LivewireVolt;
 
 it('mengabaikan intended url aset seperti sw.js setelah login', function () {
     $user = User::factory()->ops()->approved()->create();
+    $panelUrl = Filament::getPanel('ops')->getUrl();
 
     session(['url.intended' => url('/admin/sw.js')]);
 
@@ -20,7 +21,9 @@ it('mengabaikan intended url aset seperti sw.js setelah login', function () {
 
     $response
         ->assertHasNoErrors()
-        ->assertRedirect(Filament::getPanel('ops')->getUrl());
+        ->assertSet('processing', true)
+        ->assertNoRedirect()
+        ->assertJs('window.location.assign('.json_encode($panelUrl).')');
 
     expect(session()->has('url.intended'))->toBeFalse();
 });
@@ -49,7 +52,9 @@ it('tetap menghormati intended url halaman yang valid', function () {
 
     $response
         ->assertHasNoErrors()
-        ->assertRedirect($intended);
+        ->assertSet('processing', true)
+        ->assertNoRedirect()
+        ->assertJs('window.location.assign('.json_encode($intended).')');
 });
 
 it('menolak intended url yang berupa file statis', function (string $path) {

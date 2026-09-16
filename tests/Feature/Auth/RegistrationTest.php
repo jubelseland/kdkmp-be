@@ -2,8 +2,9 @@
 
 use App\Enums\CooperativeType;
 use App\Models\Cooperative;
+use App\Models\Role;
+use App\Models\User;
 use Livewire\Volt\Volt;
-use Spatie\Permission\Models\Role;
 
 test('registration screen can be rendered', function () {
     $response = $this->get(route('register'));
@@ -20,11 +21,7 @@ test('new users can register', function () {
         'status' => 'active',
     ]);
 
-    $role = Role::withoutGlobalScopes()->create([
-        'name' => 'admin_koperasi_'.uniqid(),
-        'guard_name' => 'web',
-        'team_id' => null,
-    ]);
+    $role = Role::findOrCreate('admin_koperasi_'.uniqid(), 'web');
 
     $response = Volt::test('auth.register')
         ->set('name', 'Test User')
@@ -45,5 +42,14 @@ test('new users can register', function () {
         'email' => 'test@example.com',
         'cooperative_id' => $cooperative->id,
         'status' => 'pending',
+    ]);
+
+    $user = User::query()->where('email', 'test@example.com')->first();
+
+    $this->assertDatabaseHas(config('permission.table_names.model_has_roles'), [
+        'role_id' => $role->id,
+        'model_id' => $user->id,
+        'model_type' => $user->getMorphClass(),
+        'team_id' => $cooperative->id,
     ]);
 });

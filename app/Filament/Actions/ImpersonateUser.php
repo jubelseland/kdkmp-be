@@ -14,7 +14,7 @@ final class ImpersonateUser
         return Impersonate::make()
             ->label('Masuk sebagai pengguna')
             ->redirectTo(fn (?User $record): string => ImpersonationRedirect::urlFor($record))
-            ->backTo(fn (): string => Filament::getCurrentPanel()?->getUrl() ?? url('/superadmin'))
+            ->backTo(fn (): string => Filament::getCurrentPanel()?->getUrl() ?? Filament::getPanel('superadmin')->getUrl())
             ->withoutSpa();
     }
 }

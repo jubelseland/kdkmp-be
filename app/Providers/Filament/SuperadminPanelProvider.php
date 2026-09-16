@@ -7,6 +7,7 @@ use App\Filament\Resources\Articles\ArticleResource;
 use App\Filament\Resources\ChartOfAccounts\ChartOfAccountResource;
 use App\Filament\Resources\CooperativeDocumentTypes\CooperativeDocumentTypeResource;
 use App\Filament\Resources\Cooperatives\CooperativeResource;
+use App\Filament\Resources\Cooperatives\Resources\Monitorings\MonitoringResource;
 use App\Filament\Resources\Districts\DistrictResource;
 use App\Filament\Resources\ProgramTypes\ProgramTypeResource;
 use App\Filament\Resources\Provinces\ProvinceResource;
@@ -78,6 +79,7 @@ class SuperadminPanelProvider extends PanelProvider
                 config('filament-logger.activity_resource'),
                 UserResource::class,
                 CooperativeResource::class,
+                MonitoringResource::class,
                 ArticleResource::class,
                 ProgramTypeResource::class,
                 ChartOfAccountResource::class,

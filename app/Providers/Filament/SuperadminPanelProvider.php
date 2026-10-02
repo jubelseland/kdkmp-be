@@ -2,24 +2,23 @@
 
 namespace App\Providers\Filament;
 
-use AchyutN\FilamentLogViewer\FilamentLogViewer;
 use App\Filament\Pages\HomePage;
 use App\Filament\Resources\Articles\ArticleResource;
 use App\Filament\Resources\ChartOfAccounts\ChartOfAccountResource;
+use App\Filament\Resources\CooperativeDocumentTypes\CooperativeDocumentTypeResource;
 use App\Filament\Resources\Cooperatives\CooperativeResource;
+use App\Filament\Resources\Cooperatives\Resources\Monitorings\MonitoringResource;
 use App\Filament\Resources\Districts\DistrictResource;
 use App\Filament\Resources\ProgramTypes\ProgramTypeResource;
 use App\Filament\Resources\Provinces\ProvinceResource;
 use App\Filament\Resources\Regencies\RegencyResource;
+use App\Filament\Resources\ReportingPeriods\ReportingPeriodResource;
 use App\Filament\Resources\ShuAllocationTypes\ShuAllocationTypeResource;
 use App\Filament\Resources\Users\UserResource;
 use App\Filament\Resources\Villages\VillageResource;
-use App\Filament\Superadmin\Pages\Backups;
 use App\Filament\Superadmin\Pages\Dashboard;
+use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\UpdatePassword;
-use App\Models\User;
-use App\Support\SafePermission;
-use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
 use Filament\Http\Middleware\Authenticate;
@@ -36,13 +35,10 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Jeffgreco13\FilamentBreezy\BreezyCore;
 use Jeffgreco13\FilamentBreezy\Pages\MyProfilePage;
-use ShuvroRoy\FilamentSpatieLaravelBackup\FilamentSpatieLaravelBackupPlugin;
-use ShuvroRoy\FilamentSpatieLaravelHealth\FilamentSpatieLaravelHealthPlugin;
 
 class SuperadminPanelProvider extends PanelProvider
 {
@@ -50,13 +46,13 @@ class SuperadminPanelProvider extends PanelProvider
     {
         return $panel
             ->id('superadmin')
-            ->path('superadmin')
+            ->path('dinas')
             ->loginRouteSlug('login')
             ->sidebarCollapsibleOnDesktop()
             // ->spa()
             ->darkMode(false)
             ->viteTheme('resources/css/filament/admin/theme.css')
-            ->brandName('KDKMP APP - SUPERADMIN')
+            ->brandName('Dinas')
             ->brandLogo(asset('assets/logos/logo-dashboard-kdkmp.png'))
             ->brandLogoHeight('3rem')
             ->favicon(asset('assets/icons/favicon-maskot.svg'))
@@ -83,6 +79,7 @@ class SuperadminPanelProvider extends PanelProvider
                 config('filament-logger.activity_resource'),
                 UserResource::class,
                 CooperativeResource::class,
+                MonitoringResource::class,
                 ArticleResource::class,
                 ProgramTypeResource::class,
                 ChartOfAccountResource::class,
@@ -91,6 +88,8 @@ class SuperadminPanelProvider extends PanelProvider
                 RegencyResource::class,
                 DistrictResource::class,
                 VillageResource::class,
+                ReportingPeriodResource::class,
+                CooperativeDocumentTypeResource::class,
             ])
             ->discoverResources(in: app_path('Filament/Superadmin/Resources'), for: 'App\Filament\Superadmin\Resources')
             ->discoverPages(in: app_path('Filament/Superadmin/Pages'), for: 'App\Filament\Superadmin\Pages')
@@ -116,26 +115,11 @@ class SuperadminPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
             ])
+            ->middleware([
+                SetPermissionTeam::class,
+            ], isPersistent: true)
             ->plugins([
                 GlobalSearchModalPlugin::make(),
-                FilamentShieldPlugin::make()
-                    ->scopeToTenant(false)
-                    ->navigationGroup('Manajemen Pengguna'),
-                FilamentLogViewer::make()
-                    ->navigationLabel('Log Aplikasi')
-                    ->navigationGroup('Log & Aktivitas')
-                    ->navigationSort(20)
-                    ->authorize(function (): bool {
-                        $user = Auth::user();
-                        if (! $user instanceof User) {
-                            return false;
-                        }
-
-                        return SafePermission::userCanAny($user, [
-                            'View:LogTable',
-                            'View:LogViewer',
-                        ]);
-                    }),
                 BreezyCore::make()
                     ->myProfile(
                         shouldRegisterUserMenu: true,
@@ -151,34 +135,6 @@ class SuperadminPanelProvider extends PanelProvider
                         requiresCurrentPassword: true
                     )
                     ->enableBrowserSessions(),
-                FilamentSpatieLaravelHealthPlugin::make()
-                    ->navigationLabel('Kesehatan Aplikasi')
-                    ->navigationGroup('Log & Aktivitas')
-                    ->navigationSort(15)
-                    ->navigationIcon('heroicon-o-heart')
-                    ->authorize(function (): bool {
-                        $user = Auth::user();
-                        if (! $user instanceof User) {
-                            return false;
-                        }
-
-                        return $user->isSuperAdmin() || $user->hasRole('super_admin');
-                    }),
-                FilamentSpatieLaravelBackupPlugin::make()
-                    ->usingPage(Backups::class)
-                    ->navigationLabel('Cadangan Aplikasi')
-                    ->navigationGroup('Log & Aktivitas')
-                    ->navigationSort(25)
-                    ->navigationIcon('heroicon-o-circle-stack')
-                    ->noTimeout()
-                    ->authorize(function (): bool {
-                        $user = Auth::user();
-                        if (! $user instanceof User) {
-                            return false;
-                        }
-
-                        return $user->isSuperAdmin() || $user->hasRole('super_admin');
-                    }),
             ])
             ->userMenuItems([
                 'logout' => fn (Action $action) => $action

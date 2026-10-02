@@ -335,3 +335,19 @@ it('men-settle lewat PaymentGatewayProcessor secara langsung', function (): void
         ->and($transaction->fresh()->confirmation_status)->toBe('confirmed')
         ->and($session->fresh()->isPaid())->toBeTrue();
 });
+
+it('mengosongkan expiredDate VA jika BTN_VA_EXPIRY_MINUTES tidak diisi', function (): void {
+    config(['services.btn.va_expiry_minutes' => 0]);
+
+    $cooperative = btnGatewayCooperative('noexp');
+    $member = btnGatewayMember($cooperative);
+    $paymentMethod = btnVaPaymentMethod($cooperative, '4444444444');
+    $transaction = btnSavingTransaction($member, $cooperative, 15000, $paymentMethod);
+
+    fakeBtnHttpSuccess();
+
+    $session = app(PaymentGatewayService::class)->initiate($paymentMethod, $transaction, $member, 15000);
+
+    expect($session->request_payload['expiredDate'] ?? null)->toBe('')
+        ->and($session->expired_at)->toBeNull();
+});

@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Members\Tables;
 use App\Filament\Resources\Members\Actions\ApproveMemberAction;
 use App\Filament\Resources\Members\Actions\BulkApproveMemberAction;
 use App\Filament\Resources\Members\Actions\BulkRejectMemberAction;
+use App\Filament\Resources\Members\Actions\GrantManagerAccessAction;
 use App\Filament\Resources\Members\Actions\RejectMemberAction;
 use App\Support\MediaUrl;
 use Filament\Actions\ActionGroup;
@@ -142,6 +143,7 @@ class MembersTable
                 ActionGroup::make([
                     ViewAction::make(),
                     EditAction::make(),
+                    GrantManagerAccessAction::make(),
                     ApproveMemberAction::make(),
                     RejectMemberAction::make(),
                 ]),

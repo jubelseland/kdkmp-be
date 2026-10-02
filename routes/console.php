@@ -68,6 +68,18 @@ Schedule::command('simkopdes:sync-financial-report')
     ->description('Enqueue laporan keuangan kuartalan SIMKOPDES untuk kuartal sebelumnya')
     ->withoutOverlapping();
 
+// Bersihkan activity log Filament Logger (Resource/Access/dll.) sesuai retensi config
+Schedule::command('filament-logger:prune')
+    ->dailyAt('02:30')
+    ->description('Hapus activity log lama sesuai retensi filament-logger')
+    ->withoutOverlapping();
+
+// Audit trail penting: retensi lebih panjang (1 tahun)
+Schedule::command('filament-logger:prune --days=365 --log-name=journal_audit --log-name=impersonation')
+    ->weeklyOn(1, '02:40')
+    ->description('Hapus journal_audit & impersonation lebih dari 1 tahun')
+    ->withoutOverlapping();
+
 Schedule::command('health:schedule-check-heartbeat')
     ->everyMinute()
     ->description('Heartbeat ScheduleCheck (Spatie Health)')

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Data\UserStoreResult;
 use App\Models\User;
+use App\Support\UserDirectory;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -15,8 +16,16 @@ class UserAdminCreateService
      *
      * @param  array<string, mixed>  $data
      */
-    public function createOrRestore(array $data): UserStoreResult
+    public function createOrRestore(array $data, ?User $actor = null): UserStoreResult
     {
+        $actor ??= Auth::user();
+
+        if (! $actor instanceof User) {
+            abort(403);
+        }
+
+        $data = UserDirectory::normalize($actor, $data);
+
         $email = (string) ($data['email'] ?? '');
 
         $data['status'] = $data['status'] ?? User::STATUS_APPROVED;
@@ -35,6 +44,7 @@ class UserAdminCreateService
             $attributes = collect($data)
                 ->only([
                     'cooperative_id',
+                    'affiliation',
                     'name',
                     'email',
                     'password',

@@ -3,11 +3,11 @@
 namespace App\Providers\Filament;
 
 use AchyutN\FilamentLogViewer\FilamentLogViewer;
+use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\UpdatePassword;
 use App\Models\Cooperative;
 use App\Models\User;
 use App\Support\SafePermission;
-use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
 use Filament\Http\Middleware\Authenticate;
@@ -50,7 +50,7 @@ class AdminPanelProvider extends PanelProvider
             ->spaUrlExceptions([
                 '*/pos',
             ])
-            ->brandName('KDKMP APP')
+            ->brandName('Koperasi Merah Putih')
             ->brandLogo(asset('assets/logos/logo-dashboard-kdkmp.png'))
             ->brandLogoHeight('3rem')
             ->favicon(asset('assets/icons/favicon-maskot.svg'))
@@ -116,13 +116,13 @@ class AdminPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
             ])
+            ->tenantMiddleware([
+                SetPermissionTeam::class,
+            ], isPersistent: true)
             ->databaseNotifications()
             ->databaseTransactions()
             ->plugins([
                 GlobalSearchModalPlugin::make(),
-                FilamentShieldPlugin::make()
-                    ->scopeToTenant(false)
-                    ->navigationGroup('Manajemen Pengguna'),
                 FilamentLogViewer::make()
                     ->navigationLabel('Log Aplikasi')
                     ->navigationGroup('Log & Aktivitas')
@@ -155,12 +155,12 @@ class AdminPanelProvider extends PanelProvider
                     ->enableBrowserSessions(),
             ])
             ->userMenuItems([
-                'logout' => fn(Action $action) => $action
+                'logout' => fn (Action $action) => $action
                     ->label('Keluar')
                     ->url(route('logout')),
                 Action::make('settings')
                     ->label('Pengaturan')
-                    ->url(fn(): string => MyProfilePage::getUrl())
+                    ->url(fn (): string => MyProfilePage::getUrl())
                     ->icon('heroicon-o-cog-6-tooth'),
             ])
             ->topbar(! request()->is('*/pos'))

@@ -1,0 +1,69 @@
+<?php
+
+use App\Models\Activity;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
+
+uses(RefreshDatabase::class);
+
+it('menjadwalkan prune activity log harian dan mingguan', function () {
+    $commands = collect(app(Schedule::class)->events())
+        ->map(fn ($event): string => $event->command ?? '')
+        ->filter()
+        ->values();
+
+    expect($commands->contains(fn (string $command): bool => str_contains($command, 'filament-logger:prune')))
+        ->toBeTrue();
+
+    expect($commands->contains(
+        fn (string $command): bool => str_contains($command, 'filament-logger:prune')
+            && str_contains($command, 'journal_audit')
+            && str_contains($command, 'impersonation')
+    ))->toBeTrue();
+});
+
+it('memakai retensi 90 hari dan mengecualikan audit trail penting', function () {
+    expect(config('filament-logger.pruning.days'))->toBe(90)
+        ->and(config('filament-logger.pruning.except'))->toEqualCanonicalizing([
+            'journal_audit',
+            'impersonation',
+        ])
+        ->and(config('filament-logger.notifications.enabled'))->toBeFalse();
+});
+
+it('prune menghapus resource lama tetapi mempertahankan journal_audit', function () {
+    Activity::query()->create([
+        'log_name' => 'Resource',
+        'description' => 'Old resource activity',
+        'event' => 'Updated',
+        'properties' => [],
+        'created_at' => now()->subDays(100),
+        'updated_at' => now()->subDays(100),
+    ]);
+
+    Activity::query()->create([
+        'log_name' => 'journal_audit',
+        'description' => 'Old journal audit',
+        'event' => 'updated',
+        'properties' => [],
+        'created_at' => now()->subDays(100),
+        'updated_at' => now()->subDays(100),
+    ]);
+
+    Activity::query()->create([
+        'log_name' => 'Resource',
+        'description' => 'Recent resource activity',
+        'event' => 'Updated',
+        'properties' => [],
+        'created_at' => now()->subDays(10),
+        'updated_at' => now()->subDays(10),
+    ]);
+
+    Artisan::call('filament-logger:prune');
+
+    expect(Activity::query()->where('log_name', 'Resource')->where('description', 'Old resource activity')->exists())
+        ->toBeFalse()
+        ->and(Activity::query()->where('log_name', 'journal_audit')->exists())->toBeTrue()
+        ->and(Activity::query()->where('description', 'Recent resource activity')->exists())->toBeTrue();
+});

@@ -22,3 +22,13 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+
+# AI agents / Laravel Boost
+/.agents
+/.claude
+/.codex
+/.cursor
+/.mcp.json
+/AGENTS.md
+/CLAUDE.md
+/boost.json

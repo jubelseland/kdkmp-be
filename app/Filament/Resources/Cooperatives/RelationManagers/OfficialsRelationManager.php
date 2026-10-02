@@ -2,7 +2,10 @@
 
 namespace App\Filament\Resources\Cooperatives\RelationManagers;
 
+use App\Enums\OfficialLinkStatus;
 use App\Models\Cooperative;
+use App\Models\CooperativeOfficial;
+use App\Services\Pimpinan\OfficialMatchingService;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
@@ -10,7 +13,9 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 
 class OfficialsRelationManager extends RelationManager
 {
@@ -21,6 +26,9 @@ class OfficialsRelationManager extends RelationManager
     protected static ?string $modelLabel = 'pengurus';
 
     protected static ?string $pluralModelLabel = 'pengurus';
+
+    /** @var Collection<int, OfficialLinkStatus>|null */
+    private ?Collection $linkStatusCache = null;
 
     public static function getTitle(Model $ownerRecord, string $pageClass): string
     {
@@ -42,6 +50,8 @@ class OfficialsRelationManager extends RelationManager
 
     public function table(Table $table): Table
     {
+        $matching = app(OfficialMatchingService::class);
+
         return $table
             ->recordTitleAttribute('name')
             ->heading('Pengurus & Pengawas')
@@ -72,6 +82,15 @@ class OfficialsRelationManager extends RelationManager
                         default => 'gray',
                     })
                     ->sortable(),
+                TextColumn::make('link_status')
+                    ->label('SIMERAHPUTIH')
+                    ->badge()
+                    ->state(function (CooperativeOfficial $record) use ($matching): string {
+                        return $this->linkStatusFor($record, $matching)->label();
+                    })
+                    ->color(function (CooperativeOfficial $record) use ($matching): string {
+                        return $this->linkStatusFor($record, $matching)->color();
+                    }),
                 TextColumn::make('phone')
                     ->label('No. HP')
                     ->formatStateUsing(fn (?string $state): string => $this->maskPhone($state))
@@ -93,6 +112,24 @@ class OfficialsRelationManager extends RelationManager
                         'PENGURUS' => 'Pengurus',
                         'PENGAWAS' => 'Pengawas',
                     ]),
+                SelectFilter::make('link_status')
+                    ->label('Tautan SIMERAHPUTIH')
+                    ->options(OfficialLinkStatus::options())
+                    ->query(function (Builder $query, array $data) use ($matching): Builder {
+                        $value = $data['value'] ?? null;
+
+                        if (blank($value)) {
+                            return $query;
+                        }
+
+                        $status = OfficialLinkStatus::tryFrom((string) $value);
+
+                        if ($status === null) {
+                            return $query;
+                        }
+
+                        return $matching->constrainToStatus($query, $status);
+                    }),
             ])
             ->paginated([10, 25, 50]);
     }
@@ -102,16 +139,33 @@ class OfficialsRelationManager extends RelationManager
         return true;
     }
 
+    private function linkStatusFor(
+        CooperativeOfficial $record,
+        OfficialMatchingService $matching,
+    ): OfficialLinkStatus {
+        if ($this->linkStatusCache === null) {
+            $this->linkStatusCache = $matching->statusesFor(
+                $this->getOwnerRecord()->officials()->get(['id', 'cooperative_id', 'nik']),
+            );
+        }
+
+        return $this->linkStatusCache->get($record->id)
+            ?? $matching->statusFor($record);
+    }
+
     private function getSummaryDescription(): string
     {
         /** @var Cooperative $cooperative */
         $cooperative = $this->getOwnerRecord();
+        $summary = app(OfficialMatchingService::class)->summaryFor($cooperative);
 
-        $total = $cooperative->officials()->count();
-        $pengurus = $cooperative->officials()->where('board_role', 'PENGURUS')->count();
-        $pengawas = $cooperative->officials()->where('board_role', 'PENGAWAS')->count();
-
-        return "Total: {$total} · Pengurus: {$pengurus} · Pengawas: {$pengawas} (sumber: SIMKOPDES)";
+        return sprintf(
+            'Total: %d · Punya akun: %d · Anggota tanpa akun: %d · Belum anggota: %d',
+            $summary['total'],
+            $summary['punya_akun'],
+            $summary['tertaut_tanpa_akun'],
+            $summary['belum_anggota'],
+        );
     }
 
     private function maskPhone(?string $phone): string

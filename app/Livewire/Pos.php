@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Filament\Pages\Pos as PosPage;
 use App\Models\Member;
 use App\Models\PaymentMethod;
 use App\Models\PosTransaction;
@@ -10,10 +11,12 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductUnit;
 use App\Models\Store;
+use App\Models\User;
 use App\Services\AutoJournalService;
 use App\Services\DirectPrintService;
 use App\Services\ProductFifoStockService;
 use App\Support\MediaUrl;
+use App\Support\SafePermission;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -91,7 +94,7 @@ class Pos extends Component
     public function mount()
     {
         $user = Auth::user();
-        if (! $user || ! $user->cooperative_id) {
+        if (! $user instanceof User || ! $user->cooperative_id) {
             Notification::make()
                 ->title('Akses ditolak')
                 ->body('Akun Anda belum terhubung dengan koperasi. Hubungi admin untuk menghubungkan akun Anda.')
@@ -99,6 +102,8 @@ class Pos extends Component
                 ->send();
             abort(403, 'Akun belum terhubung dengan koperasi');
         }
+
+        $this->assertCanOperatePos($user);
 
         // Default: cetak via bluetooth dimatikan jika tidak ada konfigurasi
         $this->print_via_bluetooth = true;
@@ -158,7 +163,7 @@ class Pos extends Component
             ->where('is_active', true)
             ->where('stock_quantity', '>', 0)
             ->with([
-                'units' => fn($query) => $query->where('is_active', true)->orderBy('sort_order')->with('tiers'),
+                'units' => fn ($query) => $query->where('is_active', true)->orderBy('sort_order')->with('tiers'),
             ])
             ->when($officialStore, function ($query) use ($officialStore, $user) {
                 return $query->where('store_id', $officialStore->id)
@@ -170,9 +175,9 @@ class Pos extends Component
                 });
             })
             ->where(function ($query) {
-                return $query->where('name', 'LIKE', '%' . $this->search . '%')
-                    ->orWhere('sku', 'LIKE', '%' . $this->search . '%')
-                    ->orWhere('barcode', 'LIKE', '%' . $this->search . '%');
+                return $query->where('name', 'LIKE', '%'.$this->search.'%')
+                    ->orWhere('sku', 'LIKE', '%'.$this->search.'%')
+                    ->orWhere('barcode', 'LIKE', '%'.$this->search.'%');
             })
             ->orderBy('name')
             ->paginate($this->perPage);
@@ -617,7 +622,7 @@ class Pos extends Component
             $this->addToOrder($product->id);
         } else {
             Notification::make()
-                ->title('Product not found ' . $barcode)
+                ->title('Product not found '.$barcode)
                 ->danger()
                 ->send();
         }
@@ -643,7 +648,7 @@ class Pos extends Component
             $this->addToOrder($product->id);
         } else {
             Notification::make()
-                ->title('Product not found ' . $decodedText)
+                ->title('Product not found '.$decodedText)
                 ->danger()
                 ->send();
         }
@@ -660,7 +665,7 @@ class Pos extends Component
     public function addToOrder($productId, ?int $productUnitId = null)
     {
         $product = Product::query()
-            ->with(['units' => fn($query) => $query->where('is_active', true)->orderBy('sort_order')->with('tiers')])
+            ->with(['units' => fn ($query) => $query->where('is_active', true)->orderBy('sort_order')->with('tiers')])
             ->find($productId);
 
         if ($product) {
@@ -679,7 +684,7 @@ class Pos extends Component
 
             // Cari apakah item sudah ada di dalam order
             $existingItemKey = collect($this->order_items)->search(
-                fn(array $item): bool => (int) ($item['product_id'] ?? 0) === (int) $productId
+                fn (array $item): bool => (int) ($item['product_id'] ?? 0) === (int) $productId
                     && (int) ($item['product_unit_id'] ?? 0) === (int) $productUnit->id
             );
 
@@ -746,7 +751,7 @@ class Pos extends Component
             // Notifikasi jika stok produk hampir habis setelah penambahan ini
             $baseQtyInCart = (int) collect($this->order_items)
                 ->where('product_id', $product->id)
-                ->sum(fn($item) => ((int) ($item['quantity'] ?? 0)) * max(1, (int) ($item['conversion_factor'] ?? 1)));
+                ->sum(fn ($item) => ((int) ($item['quantity'] ?? 0)) * max(1, (int) ($item['conversion_factor'] ?? 1)));
             $remainingStock = $product->stock_quantity - $baseQtyInCart;
             $threshold = (int) env('POS_LOW_STOCK_THRESHOLD', Product::LOW_STOCK_THRESHOLD);
 
@@ -933,6 +938,13 @@ class Pos extends Component
 
     public function checkout(?string $formattedCashReceived = null)
     {
+        $user = Auth::user();
+        if (! $user instanceof User) {
+            abort(403);
+        }
+
+        $this->assertCanOperatePos($user);
+
         if ($this->is_cash && $formattedCashReceived !== null) {
             $this->cash_received = $formattedCashReceived;
             $this->calculateChange();
@@ -1175,5 +1187,12 @@ class Pos extends Component
         $default = $activeUnits->firstWhere('is_default', true) ?? $activeUnits->first();
 
         return $default?->loadMissing('tiers');
+    }
+
+    private function assertCanOperatePos(User $user): void
+    {
+        if ($user->isOps() || ! SafePermission::userCanAny($user, [PosPage::SHIELD_PERMISSION])) {
+            abort(403, 'Anda tidak memiliki izin untuk memakai Display Kasir.');
+        }
     }
 }

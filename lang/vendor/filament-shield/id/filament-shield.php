@@ -10,7 +10,7 @@ return [
     */
 
     'column.name' => 'Nama',
-    'column.guard_name' => 'Nama Penjaga',
+    'column.guard_name' => 'Guard',
     'column.team' => 'Tim',
     'column.roles' => 'Peran',
     'column.permissions' => 'Izin',
@@ -23,11 +23,11 @@ return [
     */
 
     'field.name' => 'Nama',
-    'field.guard_name' => 'Nama Penjaga',
+    'field.guard_name' => 'Guard',
     'field.permissions' => 'Izin',
     'field.team' => 'Tim',
     'field.team.placeholder' => 'Pilih tim…',
-    'field.select_all.name' => 'Pilih Semua',
+    'field.select_all.name' => 'Pilih semua',
     'field.select_all.message' => 'Mengaktifkan atau menonaktifkan semua izin yang <span class="text-primary font-medium">tersedia</span> untuk peran ini.',
 
     /*
@@ -52,7 +52,7 @@ return [
     'resources' => 'Sumber Daya',
     'widgets' => 'Widget',
     'pages' => 'Halaman',
-    'custom' => 'Izin Kustom',
+    'custom' => 'Sistem',
 
     /*
     |--------------------------------------------------------------------------
@@ -70,16 +70,16 @@ return [
 
     'resource_permission_prefixes_labels' => [
         'view' => 'Lihat',
-        'view_any' => 'Lihat Apa Saja',
+        'view_any' => 'Lihat semua',
         'create' => 'Buat',
-        'update' => 'Perbarui',
+        'update' => 'Ubah',
         'delete' => 'Hapus',
-        'delete_any' => 'Hapus Apa Saja',
-        'force_delete' => 'Paksa Hapus',
-        'force_delete_any' => 'Paksa Hapus Apa Saja',
+        'delete_any' => 'Hapus semua',
+        'force_delete' => 'Hapus permanen',
+        'force_delete_any' => 'Hapus permanen semua',
         'restore' => 'Pulihkan',
-        'reorder' => 'Susun Ulang',
-        'restore_any' => 'Pulihkan Apa Saja',
-        'replicate' => 'Replikasi',
+        'reorder' => 'Urutkan ulang',
+        'restore_any' => 'Pulihkan semua',
+        'replicate' => 'Duplikasi',
     ],
 ];

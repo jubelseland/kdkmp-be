@@ -2,25 +2,32 @@
 
 namespace App\Filament\Widgets;
 
-use App\Models\Member;
 use App\Models\Loan;
 use App\Models\LoanPayment;
+use App\Models\Member;
 use App\Models\ProgramAccount;
 use App\Models\SavingAccount;
 use App\Models\SavingTransaction;
 use App\Models\SavingWithdrawal;
 use App\Services\FinancialReportService;
 use Filament\Facades\Filament;
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
-use Filament\Widgets\Concerns\InteractsWithPageFilters;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class StatsOverview extends StatsOverviewWidget
 {
     use InteractsWithPageFilters;
+
+    protected ?string $heading = 'Ringkasan statistik';
+
+    public function getHeading(): ?string
+    {
+        return 'Ringkasan statistik';
+    }
 
     protected function getStats(): array
     {
@@ -69,7 +76,7 @@ class StatsOverview extends StatsOverviewWidget
             $totalSavingsQuery->whereDate('created_at', '<=', $endDate);
         }
         $totalSavings = $totalSavingsQuery->sum('balance') ?? 0;
-        $totalSavingsFormatted = 'Rp ' . number_format($totalSavings, 0, ',', '.');
+        $totalSavingsFormatted = 'Rp '.number_format($totalSavings, 0, ',', '.');
 
         // Transaksi dalam periode yang dipilih
         $transactionsQuery = SavingTransaction::query();
@@ -97,11 +104,11 @@ class StatsOverview extends StatsOverviewWidget
             $withdrawalsQuery->whereDate('created_at', '<=', $endDate);
         }
         $withdrawalsInPeriod = $withdrawalsQuery->sum('amount') ?? 0;
-        $withdrawalsFormatted = 'Rp ' . number_format($withdrawalsInPeriod, 0, ',', '.');
+        $withdrawalsFormatted = 'Rp '.number_format($withdrawalsInPeriod, 0, ',', '.');
 
         // Rata-rata Saldo per Anggota
         $averageBalance = $totalMembers > 0 ? $totalSavings / $totalMembers : 0;
-        $averageBalanceFormatted = 'Rp ' . number_format($averageBalance, 0, ',', '.');
+        $averageBalanceFormatted = 'Rp '.number_format($averageBalance, 0, ',', '.');
 
         // ---- Kartu Pinjaman ----
         $loanBaseQuery = Loan::query();
@@ -122,7 +129,7 @@ class StatsOverview extends StatsOverviewWidget
         $totalLoanDisbursed = (clone $loanBaseQuery)
             ->whereIn('status', ['active', 'completed'])
             ->sum('amount') ?? 0;
-        $totalLoanDisbursedFormatted = 'Rp ' . number_format($totalLoanDisbursed, 0, ',', '.');
+        $totalLoanDisbursedFormatted = 'Rp '.number_format($totalLoanDisbursed, 0, ',', '.');
 
         $confirmedPaymentsSubQuery = LoanPayment::query()
             ->select('loan_id', DB::raw('COALESCE(SUM(amount), 0) as total_paid'))
@@ -133,30 +140,30 @@ class StatsOverview extends StatsOverviewWidget
         }
 
         $outstandingLoanTotal = (float) (Loan::query()
-            ->when($cooperativeId, fn(Builder $query) => $query->where('cooperative_id', $cooperativeId))
-            ->when($startDate, fn(Builder $query) => $query->whereDate('created_at', '>=', $startDate))
-            ->when($endDate, fn(Builder $query) => $query->whereDate('created_at', '<=', $endDate))
+            ->when($cooperativeId, fn (Builder $query) => $query->where('cooperative_id', $cooperativeId))
+            ->when($startDate, fn (Builder $query) => $query->whereDate('created_at', '>=', $startDate))
+            ->when($endDate, fn (Builder $query) => $query->whereDate('created_at', '<=', $endDate))
             ->whereIn('status', ['active', 'defaulted'])
             ->leftJoinSub($confirmedPaymentsSubQuery, 'payment_summary', function ($join) {
                 $join->on('loans.id', '=', 'payment_summary.loan_id');
             })
             ->selectRaw('COALESCE(SUM(loans.total_loan_amount - COALESCE(payment_summary.total_paid, 0)), 0) as outstanding_total')
             ->value('outstanding_total') ?? 0);
-        $outstandingLoanTotalFormatted = 'Rp ' . number_format($outstandingLoanTotal, 0, ',', '.');
+        $outstandingLoanTotalFormatted = 'Rp '.number_format($outstandingLoanTotal, 0, ',', '.');
 
         $outstandingBorrowerCount = Loan::query()
-            ->when($cooperativeId, fn(Builder $query) => $query->where('cooperative_id', $cooperativeId))
-            ->when($startDate, fn(Builder $query) => $query->whereDate('created_at', '>=', $startDate))
-            ->when($endDate, fn(Builder $query) => $query->whereDate('created_at', '<=', $endDate))
+            ->when($cooperativeId, fn (Builder $query) => $query->where('cooperative_id', $cooperativeId))
+            ->when($startDate, fn (Builder $query) => $query->whereDate('created_at', '>=', $startDate))
+            ->when($endDate, fn (Builder $query) => $query->whereDate('created_at', '<=', $endDate))
             ->whereIn('status', ['active', 'defaulted'])
             ->distinct('member_id')
             ->count('member_id');
 
         // ---- Kartu Program Tabungan ----
         $runningProgramAccountsQuery = ProgramAccount::query()
-            ->when($cooperativeId, fn(Builder $query) => $query->where('cooperative_id', $cooperativeId))
-            ->when($startDate, fn(Builder $query) => $query->whereDate('created_at', '>=', $startDate))
-            ->when($endDate, fn(Builder $query) => $query->whereDate('created_at', '<=', $endDate))
+            ->when($cooperativeId, fn (Builder $query) => $query->where('cooperative_id', $cooperativeId))
+            ->when($startDate, fn (Builder $query) => $query->whereDate('created_at', '>=', $startDate))
+            ->when($endDate, fn (Builder $query) => $query->whereDate('created_at', '<=', $endDate))
             ->where('status', 'saving');
 
         $runningProgramAccounts = (clone $runningProgramAccountsQuery)->count();
@@ -171,7 +178,7 @@ class StatsOverview extends StatsOverviewWidget
         ];
 
         if ($cooperativeId && $startDate && $endDate) {
-            $financeService = new FinancialReportService();
+            $financeService = new FinancialReportService;
 
             // Income Statement (SHU / Laba Rugi)
             try {
@@ -191,13 +198,13 @@ class StatsOverview extends StatsOverviewWidget
         }
 
         // Helper format rupiah
-        $formatCurrency = fn(?float $value): string => $value === null
+        $formatCurrency = fn (?float $value): string => $value === null
             ? 'Rp 0'
-            : 'Rp ' . number_format($value, 0, ',', '.');
+            : 'Rp '.number_format($value, 0, ',', '.');
 
         return [
             Stat::make('Total Anggota', $totalMembers)
-                ->description($newMembersInPeriod . ' anggota baru dalam periode')
+                ->description($newMembersInPeriod.' anggota baru dalam periode')
                 ->descriptionIcon('heroicon-m-user-plus')
                 ->color('success'),
 
@@ -232,7 +239,7 @@ class StatsOverview extends StatsOverviewWidget
                 ->color('primary'),
 
             Stat::make('Sisa Piutang Pinjaman', $outstandingLoanTotalFormatted)
-                ->description('Outstanding dari ' . $outstandingBorrowerCount . ' anggota peminjam')
+                ->description('Outstanding dari '.$outstandingBorrowerCount.' anggota peminjam')
                 ->descriptionIcon('heroicon-m-scale')
                 ->color('danger'),
 
@@ -249,7 +256,7 @@ class StatsOverview extends StatsOverviewWidget
                 ->color('primary'),
 
             Stat::make('Program Tabungan (Sedang Berjalan)', $runningProgramAccounts)
-                ->description('Dari ' . $runningProgramMembers . ' anggota')
+                ->description('Dari '.$runningProgramMembers.' anggota')
                 ->descriptionIcon('heroicon-m-clock')
                 ->color('secondary'),
         ];
@@ -262,35 +269,35 @@ class StatsOverview extends StatsOverviewWidget
         return match ($period) {
             'this_month' => [
                 'start' => $now->startOfMonth()->format('Y-m-d'),
-                'end' => $now->endOfMonth()->format('Y-m-d')
+                'end' => $now->endOfMonth()->format('Y-m-d'),
             ],
             'last_month' => [
                 'start' => $now->subMonth()->startOfMonth()->format('Y-m-d'),
-                'end' => $now->subMonth()->endOfMonth()->format('Y-m-d')
+                'end' => $now->subMonth()->endOfMonth()->format('Y-m-d'),
             ],
             'this_year' => [
                 'start' => $now->startOfYear()->format('Y-m-d'),
-                'end' => $now->endOfYear()->format('Y-m-d')
+                'end' => $now->endOfYear()->format('Y-m-d'),
             ],
             'last_year' => [
                 'start' => $now->subYear()->startOfYear()->format('Y-m-d'),
-                'end' => $now->subYear()->endOfYear()->format('Y-m-d')
+                'end' => $now->subYear()->endOfYear()->format('Y-m-d'),
             ],
             'last_3_months' => [
                 'start' => $now->subMonths(3)->startOfMonth()->format('Y-m-d'),
-                'end' => $now->endOfMonth()->format('Y-m-d')
+                'end' => $now->endOfMonth()->format('Y-m-d'),
             ],
             'last_6_months' => [
                 'start' => $now->subMonths(6)->startOfMonth()->format('Y-m-d'),
-                'end' => $now->endOfMonth()->format('Y-m-d')
+                'end' => $now->endOfMonth()->format('Y-m-d'),
             ],
             'last_12_months' => [
                 'start' => $now->subMonths(12)->startOfMonth()->format('Y-m-d'),
-                'end' => $now->endOfMonth()->format('Y-m-d')
+                'end' => $now->endOfMonth()->format('Y-m-d'),
             ],
             default => [
                 'start' => null,
-                'end' => null
+                'end' => null,
             ]
         };
     }

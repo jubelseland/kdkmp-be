@@ -5,10 +5,13 @@ namespace App\Filament\Resources\Users\Pages;
 use App\Filament\Actions\ImpersonateUser;
 use App\Filament\Resources\Users\UserResource;
 use App\Models\Cooperative;
+use App\Models\User;
+use App\Support\UserDirectory;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Support\Facades\Auth;
 
 class EditUser extends EditRecord
 {
@@ -44,5 +47,21 @@ class EditUser extends EditRecord
         }
 
         return $data;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        $actor = Auth::user();
+        $record = $this->getRecord();
+
+        if (! $actor instanceof User || ! $record instanceof User) {
+            abort(403);
+        }
+
+        return UserDirectory::normalize($actor, $data, $record);
     }
 }

@@ -8,7 +8,10 @@ use App\Filament\Resources\Cooperatives\Pages\EditCooperative;
 use App\Filament\Resources\Cooperatives\Pages\ListCooperatives;
 use App\Filament\Resources\Cooperatives\Pages\ViewCooperative;
 use App\Filament\Resources\Cooperatives\RelationManagers\BusinessActivitiesRelationManager;
+use App\Filament\Resources\Cooperatives\RelationManagers\DocumentsRelationManager;
+use App\Filament\Resources\Cooperatives\RelationManagers\MonitoringsRelationManager;
 use App\Filament\Resources\Cooperatives\RelationManagers\OfficialsRelationManager;
+use App\Filament\Resources\Cooperatives\RelationManagers\PerformanceAssessmentsRelationManager;
 use App\Filament\Resources\Cooperatives\Schemas\CooperativeForm;
 use App\Filament\Resources\Cooperatives\Schemas\CooperativeInfolist;
 use App\Filament\Resources\Cooperatives\Tables\CooperativesTable;
@@ -59,6 +62,9 @@ class CooperativeResource extends Resource
         return [
             OfficialsRelationManager::class,
             BusinessActivitiesRelationManager::class,
+            DocumentsRelationManager::class,
+            'monitorings' => MonitoringsRelationManager::class,
+            PerformanceAssessmentsRelationManager::class,
         ];
     }
 
@@ -84,6 +90,9 @@ class CooperativeResource extends Resource
 
             // Superadmin umum & panel koperasi konvensional: hanya koperasi umum
             'superadmin-umum', 'koperasi' => $query->where('type', CooperativeType::Umum->value),
+
+            // Pimpinan: portal eksekutif KDKMP, read-only
+            'pimpinan' => $query->where('type', CooperativeType::KDKMP->value),
 
             default => $query,
         };

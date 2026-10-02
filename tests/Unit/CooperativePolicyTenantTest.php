@@ -59,3 +59,36 @@ it('super admin platform bisa view semua koperasi', function () {
 
     expect($policy->view($user, $cooperative))->toBeTrue();
 });
+
+it('dinas dengan izin Update:Cooperative boleh mengedit koperasi tanpa cooperative_id', function () {
+    $policy = new CooperativePolicy;
+
+    $user = new class extends AuthUser
+    {
+        public ?int $cooperative_id = null;
+
+        public function can($abilities, $arguments = []): bool
+        {
+            return $abilities === 'Update:Cooperative';
+        }
+
+        public function isSuperAdmin(): bool
+        {
+            return false;
+        }
+
+        public function isDinas(): bool
+        {
+            return true;
+        }
+
+        public function hasRole($roles, $guard = null): bool
+        {
+            return false;
+        }
+    };
+
+    $cooperative = Cooperative::make()->forceFill(['id' => 5]);
+
+    expect($policy->update($user, $cooperative))->toBeTrue();
+});

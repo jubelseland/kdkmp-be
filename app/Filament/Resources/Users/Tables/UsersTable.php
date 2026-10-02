@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Users\Tables;
 
+use App\Enums\Affiliation;
 use App\Filament\Actions\ImpersonateUser;
 use App\Mail\UserApprovedMail;
 use App\Mail\UserRejectedMail;
@@ -32,16 +33,22 @@ class UsersTable
             ->columns([
                 TextColumn::make('cooperative.name')
                     ->label('Koperasi')
+                    ->placeholder('-')
                     ->sortable()
                     ->searchable(),
                 TextColumn::make('name')
                     ->label('Nama')
                     ->sortable()
                     ->searchable(),
+                TextColumn::make('affiliation')
+                    ->label('Jenis akun')
+                    ->formatStateUsing(fn (?Affiliation $state): string => $state?->label() ?? '—')
+                    ->badge()
+                    ->sortable(),
                 TextColumn::make('email')
                     ->label('Email')
                     ->searchable(),
-                TextColumn::make('roles.name')
+                TextColumn::make('assignedRoles.name')
                     ->label('Peran')
                     ->placeholder('Belum ada peran')
                     ->badge(),
@@ -74,6 +81,11 @@ class UsersTable
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([
+                SelectFilter::make('affiliation')
+                    ->label('Jenis akun')
+                    ->options(collect(Affiliation::cases())->mapWithKeys(
+                        fn (Affiliation $affiliation): array => [$affiliation->value => $affiliation->label()]
+                    )),
                 SelectFilter::make('status')
                     ->label('Status')
                     ->options([

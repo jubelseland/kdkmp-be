@@ -74,7 +74,7 @@ class AdminVerificationResource extends Resource
             $path = request()->path();
             if (str_starts_with($path, 'superadmin-umum')) {
                 $panelId = 'superadmin-umum';
-            } elseif (str_starts_with($path, 'superadmin')) {
+            } elseif (str_starts_with($path, 'dinas') || str_starts_with($path, 'superadmin')) {
                 $panelId = 'superadmin';
             }
         }

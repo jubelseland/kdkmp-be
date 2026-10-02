@@ -153,6 +153,7 @@ it('menghitung sebaran kondisi dan filter id prioritas', function (): void {
         'cooperative_id' => $priority->id,
         'reporting_period_id' => $period->id,
         'status' => MonitoringStatus::Sudah->value,
+        'visit_date' => now()->toDateString(),
         'follow_up_due_at' => now()->subDays(5)->toDateString(),
     ]);
 

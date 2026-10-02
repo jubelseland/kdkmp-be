@@ -123,6 +123,7 @@ it('menghitung coverage monitoring dan membatasi volume usaha sesuai periode', f
         'cooperative_id' => $cooperativeA->id,
         'reporting_period_id' => $period->id,
         'status' => MonitoringStatus::Sudah->value,
+        'visit_date' => now()->toDateString(),
     ]);
 
     $cashier = User::factory()->create(['cooperative_id' => $cooperativeA->id]);

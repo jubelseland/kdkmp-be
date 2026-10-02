@@ -6,6 +6,7 @@ use App\Enums\FollowUpStatus;
 use App\Enums\MonitoringStatus;
 use App\Filament\Resources\Cooperatives\Resources\Monitorings\MonitoringResource;
 use App\Models\Cooperative;
+use App\Models\CooperativeMonitoring;
 use App\Models\ReportingPeriod;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -91,9 +92,12 @@ class MonitoringsRelationManager extends RelationManager
                     ->badge()
                     ->color(fn (int $state): string => $state > 0 ? 'danger' : 'gray')
                     ->toggleable(),
-                TextColumn::make('officer_name')
-                    ->label('Petugas')
-                    ->placeholder('-'),
+                TextColumn::make('monev_team')
+                    ->label('Tim Monev')
+                    ->formatStateUsing(fn ($state, CooperativeMonitoring $record): ?string => $record->monevTeamLabel())
+                    ->placeholder('-')
+                    ->wrap()
+                    ->toggleable(),
                 TextColumn::make('createdBy.name')
                     ->label('Dicatat Oleh')
                     ->placeholder('-'),

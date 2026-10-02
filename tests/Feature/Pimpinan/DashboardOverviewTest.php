@@ -172,7 +172,7 @@ it('menghitung coverage monitoring dan membatasi volume usaha sesuai periode', f
         ->and($cooperativeB->id)->not->toBeNull();
 });
 
-it('menampilkan label periode dan alert belum lapor saat filter triwulan dipilih', function (): void {
+it('menampilkan label periode dan alert belum dimonitor saat filter triwulan dipilih', function (): void {
     $suffix = (string) random_int(1000, 9999);
     $period = makeDashboardPeriod(2026, 2, '2026-04-01', '2026-06-30');
 
@@ -194,12 +194,12 @@ it('menampilkan label periode dan alert belum lapor saat filter triwulan dipilih
     ])
         ->assertSee('Triwulan II 2026')
         ->assertSee('Monitoring Periode')
-        ->assertSee('belum lapor');
+        ->assertSee('belum dimonitor');
 
     Livewire::test(PimpinanAlerts::class, [
         'pageFilters' => ['reporting_period_id' => $period->id],
     ])
-        ->assertSee('belum lapor monitoring')
+        ->assertSee('belum dimonitor pada')
         ->assertSee('Triwulan II 2026');
 });
 

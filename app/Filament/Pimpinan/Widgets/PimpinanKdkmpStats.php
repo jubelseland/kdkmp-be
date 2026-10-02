@@ -120,7 +120,7 @@ class PimpinanKdkmpStats extends StatsOverviewWidget
                 'Monitoring Periode',
                 number_format((int) $summary['monitoring_done'], 0, ',', '.').' sudah'
             )
-                ->description(number_format((int) $summary['monitoring_not_reported'], 0, ',', '.').' belum lapor')
+                ->description(number_format((int) $summary['monitoring_not_reported'], 0, ',', '.').' belum dimonitor')
                 ->descriptionIcon(Heroicon::OutlinedClipboardDocumentCheck)
                 ->url(CooperativeDrilldownUrl::monitoring('sudah', $period->id, $districtId))
                 ->color('warning');

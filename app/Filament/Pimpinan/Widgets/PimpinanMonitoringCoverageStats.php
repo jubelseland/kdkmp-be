@@ -48,7 +48,7 @@ class PimpinanMonitoringCoverageStats extends StatsOverviewWidget
                 ->description('Sudah ada laporan monitoring')
                 ->descriptionIcon(Heroicon::OutlinedCheckCircle)
                 ->color('success'),
-            Stat::make('Belum lapor', number_format((int) $summary['not_reported'], 0, ',', '.'))
+            Stat::make('Belum dimonitor', number_format((int) $summary['not_reported'], 0, ',', '.'))
                 ->description('Belum ada laporan monitoring di periode ini')
                 ->descriptionIcon(Heroicon::OutlinedExclamationTriangle)
                 ->color('warning'),

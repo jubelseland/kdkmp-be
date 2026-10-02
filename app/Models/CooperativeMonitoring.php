@@ -26,18 +26,16 @@ class CooperativeMonitoring extends Model
         'assignment_letter_number',
         'lhp_date',
         'follow_up_due_at',
-        'officer_name',
         'attendees',
         'monev_team',
         'pad_number',
         'business_license_number',
-        'cooperative_form',
-        'cooperative_kind',
         'npwp',
-        'branch_count',
         'members_male',
         'members_female',
+        'bank_name',
         'bank_account_number',
+        'bank_account_holder_name',
         'notes',
         'attachment_path',
         'business_volume_override',
@@ -56,7 +54,6 @@ class CooperativeMonitoring extends Model
             'follow_up_due_at' => 'date',
             'attendees' => 'array',
             'monev_team' => 'array',
-            'branch_count' => 'integer',
             'members_male' => 'integer',
             'members_female' => 'integer',
             'business_volume_override' => 'decimal:2',
@@ -64,6 +61,13 @@ class CooperativeMonitoring extends Model
             'capital_override' => 'decimal:2',
             'shu_override' => 'decimal:2',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (CooperativeMonitoring $monitoring): void {
+            $monitoring->status = self::statusFromVisitDate($monitoring->visit_date);
+        });
     }
 
     public function cooperative(): BelongsTo
@@ -89,6 +93,25 @@ class CooperativeMonitoring extends Model
     public function isDone(): bool
     {
         return $this->status === MonitoringStatus::Sudah;
+    }
+
+    public function monevTeamLabel(): ?string
+    {
+        $names = collect($this->monev_team ?? [])
+            ->pluck('name')
+            ->filter(fn (mixed $name): bool => filled($name))
+            ->values();
+
+        return $names->isEmpty() ? null : $names->implode(', ');
+    }
+
+    /**
+     * Status monitoring mengikuti tanggal kunjungan:
+     * ada tanggal = Sudah, kosong = Belum.
+     */
+    public static function statusFromVisitDate(mixed $visitDate): MonitoringStatus
+    {
+        return filled($visitDate) ? MonitoringStatus::Sudah : MonitoringStatus::Belum;
     }
 
     /**

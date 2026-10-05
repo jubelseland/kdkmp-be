@@ -46,6 +46,11 @@ Schedule::command('journal:generate-opening-balance')
     ->description('Generate saldo awal tahun baru otomatis dari saldo akhir tahun sebelumnya (1 Januari)')
     ->withoutOverlapping();
 
+Schedule::command('payments:inquire-pending-gateway-sessions --limit=50')
+    ->everyFiveMinutes()
+    ->description('Fallback callback BTN: inquiry VA pending dan settle jika sudah dibayar')
+    ->withoutOverlapping();
+
 Schedule::command('payments:expire-gateway-sessions --limit=100')
     ->everyFiveMinutes()
     ->description('Expire payment gateway sessions yang sudah lewat expired_at')
@@ -66,6 +71,18 @@ Schedule::command('simkopdes:sync-product-transactions')
 Schedule::command('simkopdes:sync-financial-report')
     ->cron('0 4 1 1,4,7,10 *')
     ->description('Enqueue laporan keuangan kuartalan SIMKOPDES untuk kuartal sebelumnya')
+    ->withoutOverlapping();
+
+// Bersihkan activity log Filament Logger (Resource/Access/dll.) sesuai retensi config
+Schedule::command('filament-logger:prune')
+    ->dailyAt('02:30')
+    ->description('Hapus activity log lama sesuai retensi filament-logger')
+    ->withoutOverlapping();
+
+// Audit trail penting: retensi lebih panjang (1 tahun)
+Schedule::command('filament-logger:prune --days=365 --log-name=journal_audit --log-name=impersonation')
+    ->weeklyOn(1, '02:40')
+    ->description('Hapus journal_audit & impersonation lebih dari 1 tahun')
     ->withoutOverlapping();
 
 Schedule::command('health:schedule-check-heartbeat')

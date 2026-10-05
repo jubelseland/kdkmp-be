@@ -1,35 +1,93 @@
-FROM 10.25.255.133:5000/php83-alpine-nginx:latest
+# syntax=docker/dockerfile:1.7
 
-# Install PHP extensions, git, npm, and netcat for database connection check
+FROM php:8.3-fpm-alpine
+
+WORKDIR /var/www/html
+
+ENV APP_ENV=production \
+    APP_DEBUG=false \
+    COMPOSER_ALLOW_SUPERUSER=1
+
 USER root
-RUN ln -sf /dev/stdout /var/log/nginx/access.log && \
-    ln -sf /dev/stderr /var/log/nginx/error.log
 
-RUN apk add --no-cache php83-intl php83-pdo_mysql git nodejs npm mariadb-client mariadb-connector-c
+RUN apk add --no-cache \
+    nginx \
+    supervisor \
+    curl \
+    git \
+    unzip \
+    mariadb-client \
+    nodejs \
+    npm
+
+# Automatically handles required Alpine/APK dependencies for PHP extensions.
+COPY --from=ghcr.io/mlocati/php-extension-installer \
+    /usr/bin/install-php-extensions \
+    /usr/local/bin/
+
+RUN install-php-extensions \
+    bcmath \
+    curl \
+    dom \
+    gd \
+    intl \
+    mbstring \
+    opcache \
+    pcntl \
+    pdo_mysql \
+    simplexml \
+    sockets \
+    xml \
+    xmlreader \
+    xmlwriter \
+    zip
+
+RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+
 COPY docker/nginx.conf /etc/nginx/nginx.conf
-COPY docker/fpm-pool.conf /etc/php83/php-fpm.d/www.conf
-# COPY docker/php.ini /etc/php83/conf.d/custom.ini
-COPY docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
+COPY docker/fpm-pool.conf /usr/local/etc/php-fpm.d/zz-kdkmp.conf
+COPY docker/supervisord.conf /etc/supervisord.conf
 
-USER aptika
+COPY . /var/www/html
 
-COPY --chown=aptika:aptika . /var/www/html
+RUN --mount=type=secret,id=composer_auth \
+    if [ -s /run/secrets/composer_auth ]; then \
+        export COMPOSER_AUTH="$(cat /run/secrets/composer_auth)"; \
+    fi \
+    && composer install \
+        --no-dev \
+        --prefer-dist \
+        --no-interaction \
+        --no-progress \
+        --optimize-autoloader
 
+RUN npm ci --include=optional \
+    && npm run build \
+    && rm -rf node_modules \
+    && apk del nodejs npm \
+    && rm -f /usr/local/bin/composer
 
-# Install dependencies
-RUN cd /var/www/html && composer install
+RUN mkdir -p \
+        storage/app/private \
+        storage/app/public \
+        storage/framework/cache/data \
+        storage/framework/sessions \
+        storage/framework/views \
+        storage/logs \
+        bootstrap/cache \
+        /run/nginx \
+    && chown -R www-data:www-data \
+        storage \
+        bootstrap/cache \
+    && chmod -R ug+rwX \
+        storage \
+        bootstrap/cache
 
-# Install npm dependencies
-RUN cd /var/www/html && npm install
-
-# Build assets (original build step, can be kept or removed if redundant)
-RUN cd /var/www/html && npm run build
-
-# Docker will be accessible on port 8080
 EXPOSE 8080
 
-# Let supervisord start nginx & php-fpm
-CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/supervisord.conf"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD curl --fail --silent http://127.0.0.1:8080/up >/dev/null || exit 1
 
-# Configure a healthcheck to validate that everything is up & running
-HEALTHCHECK --timeout=10s CMD curl --silent --fail http://127.0.0.1:8080/fpm-ping
+CMD ["/usr/bin/supervisord", "-c", "/etc/supervisord.conf"]

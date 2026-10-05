@@ -8,6 +8,7 @@ use Filament\Models\Contracts\HasAvatar;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -81,6 +82,17 @@ class Cooperative extends Model implements HasAvatar
         return $this->hasMany(User::class);
     }
 
+    /**
+     * Role pengelola yang dibatasi tampilannya ke koperasi ini.
+     *
+     * @return BelongsToMany<Role, $this>
+     */
+    public function visibleRoles(): BelongsToMany
+    {
+        return $this->belongsToMany(Role::class, 'cooperative_role')
+            ->withTimestamps();
+    }
+
     public function activities(): HasMany
     {
         return $this->hasMany(Activity::class);
@@ -145,6 +157,36 @@ class Cooperative extends Model implements HasAvatar
     public function officials(): HasMany
     {
         return $this->hasMany(CooperativeOfficial::class);
+    }
+
+    public function pengurus(): HasMany
+    {
+        return $this->officials()->where('board_role', 'PENGURUS');
+    }
+
+    public function pengawas(): HasMany
+    {
+        return $this->officials()->where('board_role', 'PENGAWAS');
+    }
+
+    public function documents(): HasMany
+    {
+        return $this->hasMany(CooperativeDocument::class);
+    }
+
+    public function monitorings(): HasMany
+    {
+        return $this->hasMany(CooperativeMonitoring::class);
+    }
+
+    public function performanceAssessments(): HasMany
+    {
+        return $this->hasMany(CooperativePerformanceAssessment::class);
+    }
+
+    public function periodSnapshots(): HasMany
+    {
+        return $this->hasMany(CooperativePeriodSnapshot::class);
     }
 
     public function businessActivities(): HasMany

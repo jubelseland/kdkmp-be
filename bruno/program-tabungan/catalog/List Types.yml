@@ -13,7 +13,7 @@ http:
     - name: page
       value: "1"
       type: query
-      description: Nomor halaman (default: 1)
+      description: "Nomor halaman (default: 1)"
       disabled: true
     - name: per_page
       value: "15"

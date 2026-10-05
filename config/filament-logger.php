@@ -61,9 +61,14 @@ return [
     ],
 
     'pruning' => [
-        'days' => 365,
+        // Resource/Access/dll.: 90 hari. journal_audit & impersonation di-except
+        // dan di-prune terpisah (365 hari) lewat schedule di routes/console.php.
+        'days' => 90,
         'only' => [],
-        'except' => [],
+        'except' => [
+            'journal_audit',
+            'impersonation',
+        ],
     ],
 
     'exports' => [
@@ -244,7 +249,8 @@ return [
     ],
 
     'notifications' => [
-        'enabled' => true,
+        // Matikan: volume tinggi, jarang dipakai untuk investigasi, membengkakkan activity_log.
+        'enabled' => false,
         'logger' => NotificationLogger::class,
         'color' => null,
         'log_name' => 'Notification',

@@ -3,10 +3,12 @@
 'description',
 'titleClass' => 'text-zinc-900',
 'descriptionClass' => 'text-zinc-600',
+'kdkmp' => null,
 ])
 
 @php
-    $isKdkmpAuth = request()->routeIs('portal.kdkmp.*');
+    // Prop eksplisit dari komponen Livewire — jangan andalkan routeIs saat update AJAX.
+    $isKdkmpAuth = $kdkmp ?? request()->routeIs('portal.kdkmp.*');
     $logoSrc = $isKdkmpAuth
         ? asset('assets/logos/logo-auth-kdkmp.png')
         : asset('assets/logos/logo-auth-eksisting.png');

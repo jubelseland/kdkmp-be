@@ -8,11 +8,38 @@ use Livewire\Volt\Volt as LivewireVolt;
 test('login screen can be rendered', function () {
     $response = $this->get(route('login'));
 
-    $response->assertStatus(200);
+    $response->assertSuccessful();
+});
+
+test('login button includes a loading indicator while submitting', function () {
+    LivewireVolt::test('auth.login')
+        ->assertSee('Masuk')
+        ->assertSee('Memproses...')
+        ->assertSeeHtml('wire:target="login"')
+        ->assertSeeHtml('wire:loading.attr="disabled"');
+});
+
+test('portal kdkmp login tetap merah setelah password salah', function () {
+    $user = User::factory()->approved()->create();
+
+    LivewireVolt::test('auth.login')
+        ->set('authPortal', 'kdkmp')
+        ->assertSeeHtml('bg-red-600')
+        ->assertSeeHtml('logo-auth-kdkmp.png')
+        ->set('email', $user->email)
+        ->set('password', 'wrong-password')
+        ->call('login')
+        ->assertHasErrors('email')
+        ->assertSet('authPortal', 'kdkmp')
+        ->assertSeeHtml('bg-red-600')
+        ->assertSeeHtml('logo-auth-kdkmp.png')
+        ->assertDontSeeHtml('bg-[#A72283]')
+        ->assertDontSeeHtml('logo-auth-eksisting.png');
 });
 
 test('users can authenticate using the login screen', function () {
     $user = User::factory()->approved()->create();
+    $panelUrl = Filament::getPanel('ops')->getUrl();
 
     $response = LivewireVolt::test('auth.login')
         ->set('email', $user->email)
@@ -21,7 +48,9 @@ test('users can authenticate using the login screen', function () {
 
     $response
         ->assertHasNoErrors()
-        ->assertRedirect(Filament::getPanel('superadmin')->getUrl());
+        ->assertSet('processing', true)
+        ->assertNoRedirect()
+        ->assertJs('window.location.assign('.json_encode($panelUrl).')');
 
     $this->assertAuthenticated();
 });

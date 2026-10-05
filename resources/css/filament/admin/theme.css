@@ -1,6 +1,7 @@
 @import "../../../../vendor/filament/filament/resources/css/theme.css";
 
 @source '../../../../app/Filament/**/*';
+@source '../../../../app/Enums/**/*';
 @source '../../../../resources/views/filament/**/*';
 @source '../../../../vendor/jeffgreco13/filament-breezy/resources/**/*';
 @source '../../../../vendor/bezhansalleh/filament-panel-switch/resources/views/**/*.blade.php';
@@ -34,6 +35,23 @@
 
 .fi-tenant-menu-trigger-tenant-name {
     color: #e20e1a;
+}
+
+/* ===== Stats widget border accent ===== */
+.fi-wi-stats-overview-stat {
+    border-left: 3px solid #e20e1a !important;
+}
+
+/* Judul inline di toolbar tabel (sejajar search) */
+.fi-btn.fi-ta-inline-heading {
+    padding-inline: 0 !important;
+    font-size: 1rem !important;
+    font-weight: 600 !important;
+    color: #0a0a0a !important;
+}
+
+.dark .fi-btn.fi-ta-inline-heading {
+    color: #fff !important;
 }
 
 /* Google Maps geolocate button (Filament Google Maps) -> tampil sebagai ikon bulat */

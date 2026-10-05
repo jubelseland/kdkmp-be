@@ -13,15 +13,14 @@ use App\Models\SavingType;
 use App\Services\PaymentGateway\PaymentGatewayProcessor;
 use App\Services\PaymentGateway\PaymentGatewayService;
 use App\Services\PaymentGateway\Providers\Btn\BtnVaProvider;
+use App\Support\MemberNumberGenerator;
 use App\Support\VirtualAccountNumberGenerator;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 
-uses(RefreshDatabase::class);
-
 beforeEach(function (): void {
+    Http::preventStrayRequests();
     Mail::fake();
     Notification::fake();
 
@@ -31,7 +30,6 @@ beforeEach(function (): void {
         'services.btn.api_secret' => 'test-api-secret',
         'services.btn.oauth_id' => 'test-oauth-id',
         'services.btn.base_url' => 'https://devapi.btn.co.id/snap/v1',
-        'services.btn.is_production' => false,
         'services.btn.private_key_path' => storage_path('keys/btn_private_key.pem'),
         'services.btn.va_expiry_minutes' => 30,
     ]);
@@ -66,6 +64,7 @@ function btnGatewayMember(Cooperative $cooperative, string $name = 'Anggota VA')
 {
     return Member::create([
         'cooperative_id' => $cooperative->id,
+        'member_number' => MemberNumberGenerator::generate($cooperative->id),
         'nik' => '3201'.str_pad((string) random_int(1, 999999999999), 12, '0', STR_PAD_LEFT),
         'full_name' => $name,
         'gender' => 'male',
@@ -137,9 +136,16 @@ function btnSavingTransaction(Member $member, Cooperative $cooperative, float $a
     ]);
 }
 
-function fakeBtnHttpSuccess(?string $vaNumber = null, string $trxId = 'TRX123'): void
+function fakeBtnHttpSuccess(?string $vaNumber = null, string $trxId = 'TRX123', bool $withInquiry = true): void
 {
-    Http::fake([
+    $inquiryStub = $withInquiry
+        ? ['*/transfer-va/inquiry-va' => Http::response([
+            'responseCode' => '4043012',
+            'responseMessage' => 'Bill not found',
+        ], 200)]
+        : [];
+
+    Http::fake($inquiryStub + [
         '*/access-token/b2b' => Http::response([
             'accessToken' => 'fake-token',
             'expiresIn' => 900,
@@ -157,19 +163,6 @@ function fakeBtnHttpSuccess(?string $vaNumber = null, string $trxId = 'TRX123'):
                 ],
             ], 200);
         },
-        '*/transfer-va/update-va' => Http::response([
-            'responseCode' => '2002800',
-            'responseMessage' => 'Successful',
-            'virtualAccountData' => [
-                'virtualAccountNo' => $vaNumber ?? '96436000000000001',
-                'trxId' => $trxId,
-                'expiredDate' => now()->addMinutes(30)->toIso8601String(),
-            ],
-        ], 200),
-        '*/transfer-va/inquiry-va' => Http::response([
-            'responseCode' => '4043012',
-            'responseMessage' => 'Bill not found',
-        ], 200),
     ]);
 }
 
@@ -300,6 +293,43 @@ it('men-settle simpanan via callback VA berdasarkan trxId dan idempotent payment
         ->and(PaymentGatewayCallbackEvent::query()->where('payment_request_id', 'PREQ-1')->count())->toBe(1);
 });
 
+it('memverifikasi signature callback VA yang ditandatangani dengan path /api', function (): void {
+    config(['services.btn.callback_signature_verification' => true]);
+    $cooperative = btnGatewayCooperative('cb-signed');
+    $member = btnGatewayMember($cooperative);
+    $paymentMethod = btnVaPaymentMethod($cooperative, '1212121212');
+    $transaction = btnSavingTransaction($member, $cooperative, 50000, $paymentMethod);
+    fakeBtnHttpSuccess();
+    $session = app(PaymentGatewayService::class)->initiate($paymentMethod, $transaction, $member, 50000);
+
+    $body = json_encode([
+        'partnerServiceId' => $session->partner_service_id,
+        'customerNo' => $session->customer_no,
+        'virtualAccountNo' => $session->external_order_id,
+        'trxId' => $session->external_trx_id,
+        'paymentRequestId' => 'PREQ-SIGNED-1',
+        'paidAmount' => ['value' => '50000.00', 'currency' => 'IDR'],
+    ], JSON_UNESCAPED_SLASHES);
+    $timestamp = now()->toIso8601String();
+    $sign = fn (string $path): string => base64_encode(hash_hmac(
+        'sha512',
+        'POST:'.$path.':'.strtolower(hash('sha256', $body)).':'.$timestamp,
+        'test-api-secret',
+        true,
+    ));
+    $server = ['CONTENT_TYPE' => 'application/json', 'HTTP_X_TIMESTAMP' => $timestamp];
+
+    $this->call('POST', '/api/snap/v1/transfer-va/payment', [], [], [], $server + ['HTTP_X_SIGNATURE' => 'invalid'], $body)
+        ->assertUnauthorized()
+        ->assertJsonPath('responseCode', '4012501');
+
+    $this->call('POST', '/api/snap/v1/transfer-va/payment', [], [], [], $server + ['HTTP_X_SIGNATURE' => $sign('/api/snap/v1/transfer-va/payment')], $body)
+        ->assertSuccessful()
+        ->assertJsonPath('responseCode', '2002500');
+
+    expect($session->fresh()->status)->toBe(PaymentGatewaySession::STATUS_PAID);
+});
+
 it('men-settle lewat PaymentGatewayProcessor secara langsung', function (): void {
     $cooperative = btnGatewayCooperative('proc');
     $member = btnGatewayMember($cooperative);
@@ -334,4 +364,440 @@ it('men-settle lewat PaymentGatewayProcessor secara langsung', function (): void
     expect($result['success'])->toBeTrue()
         ->and($transaction->fresh()->confirmation_status)->toBe('confirmed')
         ->and($session->fresh()->isPaid())->toBeTrue();
+});
+
+it('menolak settlement langsung jika nominal berbeda', function (): void {
+    $cooperative = btnGatewayCooperative('mismatch');
+    $member = btnGatewayMember($cooperative);
+    $paymentMethod = btnVaPaymentMethod($cooperative, '3333333333');
+    $transaction = btnSavingTransaction($member, $cooperative, 40000, $paymentMethod);
+    $vaInfo = VirtualAccountNumberGenerator::primaryForMember($member);
+    $session = PaymentGatewaySession::create([
+        'cooperative_id' => $cooperative->id,
+        'payment_method_id' => $paymentMethod->id,
+        'member_id' => $member->id,
+        'provider' => 'btn',
+        'channel' => 'virtual_account',
+        'va_strategy' => 'primary',
+        'customer_no' => $vaInfo['customer_no'],
+        'partner_service_id' => $vaInfo['partner_service_id'],
+        'payable_type' => $transaction->getMorphClass(),
+        'payable_id' => $transaction->id,
+        'external_order_id' => $vaInfo['virtual_account_no'],
+        'external_trx_id' => 'TRX-MISMATCH',
+        'amount' => '40000.00',
+        'currency' => 'IDR',
+        'status' => PaymentGatewaySession::STATUS_PENDING,
+    ]);
+
+    $result = app(PaymentGatewayProcessor::class)->processPaidSession($session, '40000.01');
+
+    expect($result['success'])->toBeFalse()
+        ->and($session->fresh()->status)->toBe(PaymentGatewaySession::STATUS_PENDING)
+        ->and($transaction->fresh()->confirmation_status)->toBe('pending');
+});
+
+it('mengosongkan expiredDate VA jika BTN_VA_EXPIRY_MINUTES tidak diisi', function (): void {
+    config(['services.btn.va_expiry_minutes' => 0]);
+
+    $cooperative = btnGatewayCooperative('noexp');
+    $member = btnGatewayMember($cooperative);
+    $paymentMethod = btnVaPaymentMethod($cooperative, '4444444444');
+    $transaction = btnSavingTransaction($member, $cooperative, 15000, $paymentMethod);
+
+    fakeBtnHttpSuccess();
+
+    $session = app(PaymentGatewayService::class)->initiate($paymentMethod, $transaction, $member, 15000);
+
+    expect($session->request_payload['expiredDate'] ?? null)->toBe('')
+        ->and($session->expired_at)->toBeNull();
+});
+
+it('memakai session dan trxId yang sama tetapi X-EXTERNAL-ID unik per request ketika create VA dicoba ulang', function (): void {
+    config(['services.btn.retry_delays_ms' => [0, 0]]);
+    $cooperative = btnGatewayCooperative('retry');
+    $member = btnGatewayMember($cooperative);
+    $paymentMethod = btnVaPaymentMethod($cooperative, '7777777777');
+    $transaction = btnSavingTransaction($member, $cooperative, 25000, $paymentMethod);
+    $vaNumber = VirtualAccountNumberGenerator::primaryForMember($member)['virtual_account_no'];
+    $createSequence = Http::sequence()
+        ->push(['responseCode' => '5002700', 'responseMessage' => 'Temporary error'], 500)
+        ->push(['responseCode' => '5002700', 'responseMessage' => 'Temporary error'], 500)
+        ->push(['responseCode' => '5002700', 'responseMessage' => 'Temporary error'], 500)
+        ->push([
+            'responseCode' => '2002700',
+            'responseMessage' => 'Successful',
+            'virtualAccountData' => [
+                'virtualAccountNo' => $vaNumber,
+                'trxId' => 'TRX-RETRY-STABLE',
+                'expiredDate' => '',
+            ],
+        ], 200);
+
+    Http::fake([
+        '*/access-token/b2b' => Http::response(['accessToken' => 'retry-token', 'expiresIn' => 900]),
+        '*/transfer-va/create-va' => $createSequence,
+    ]);
+
+    $first = app(PaymentGatewayService::class)->initiate($paymentMethod, $transaction, $member, 25000);
+    $second = app(PaymentGatewayService::class)->initiate($paymentMethod, $transaction, $member, 25000);
+    $createRequests = collect(Http::recorded())
+        ->filter(fn (array $pair): bool => str_contains($pair[0]->url(), '/transfer-va/create-va'))
+        ->map(fn (array $pair) => $pair[0])
+        ->values();
+    $externalIds = $createRequests->map(fn ($request): ?string => $request->header('X-EXTERNAL-ID')[0] ?? null);
+    $trxIds = $createRequests->map(fn ($request): ?string => $request['trxId'])->unique();
+
+    expect($first->status)->toBe(PaymentGatewaySession::STATUS_FAILED)
+        ->and($second->status)->toBe(PaymentGatewaySession::STATUS_PENDING)
+        ->and($second->id)->toBe($first->id)
+        ->and($createRequests)->toHaveCount(4)
+        ->and($externalIds->unique())->toHaveCount(4)
+        ->and($externalIds->every(fn (?string $id): bool => (bool) preg_match('/^[A-Z0-9]{16}$/', (string) $id)))->toBeTrue()
+        ->and($trxIds)->toHaveCount(1)
+        ->and(strlen((string) $trxIds->first()))->toBeLessThanOrEqual(19)
+        ->and($second->attempt_count)->toBe(2);
+});
+
+it('memperbarui nominal dan expiry VA pending melalui update-va', function (): void {
+    $cooperative = btnGatewayCooperative('update');
+    $member = btnGatewayMember($cooperative);
+    $paymentMethod = btnVaPaymentMethod($cooperative, '8888888888');
+    $transaction = btnSavingTransaction($member, $cooperative, 25000, $paymentMethod);
+    fakeBtnHttpSuccess();
+    $session = app(PaymentGatewayService::class)->initiate($paymentMethod, $transaction, $member, 25000);
+    $newExpiry = now()->addHours(2)->startOfSecond();
+
+    Http::fake([
+        '*/transfer-va/update-va' => function ($request) use ($session, $newExpiry) {
+            $body = $request->data();
+
+            expect($request['virtualAccountNo'])->toBe($session->external_order_id)
+                ->and($request['trxId'])->toBe($session->external_trx_id)
+                ->and(data_get($body, 'totalAmount.value'))->toBe('30000.00')
+                ->and($request['expiredDate'])->toBe($newExpiry->toIso8601String())
+                ->and($request->header('X-EXTERNAL-ID')[0] ?? null)->toMatch('/^U[A-Z0-9]{15}$/');
+
+            return Http::response([
+                'responseCode' => '2002800',
+                'responseMessage' => 'Successful',
+                'virtualAccountData' => [
+                    'virtualAccountNo' => $body['virtualAccountNo'],
+                    'trxId' => $body['trxId'],
+                    'expiredDate' => $newExpiry->toIso8601String(),
+                ],
+            ]);
+        },
+    ]);
+
+    $updated = app(PaymentGatewayService::class)->updateVirtualAccount(
+        $session,
+        amount: '30000.00',
+        expiresAt: $newExpiry,
+    );
+
+    expect($updated->status)->toBe(PaymentGatewaySession::STATUS_PENDING)
+        ->and($updated->amount)->toBe('30000.00')
+        ->and($updated->expired_at?->equalTo($newExpiry))->toBeTrue()
+        ->and($updated->provider_status)->toBe('updated');
+});
+
+it('mempertahankan sibling_payable_ids saat VA diperbarui', function (): void {
+    $cooperative = btnGatewayCooperative('update-sibling');
+    $member = btnGatewayMember($cooperative);
+    $paymentMethod = btnVaPaymentMethod($cooperative, '7777777777');
+    $transaction = btnSavingTransaction($member, $cooperative, 25000, $paymentMethod);
+    fakeBtnHttpSuccess();
+    $session = app(PaymentGatewayService::class)->initiate($paymentMethod, $transaction, $member, 25000);
+    $session->update([
+        'request_payload' => array_merge($session->request_payload ?? [], ['sibling_payable_ids' => [101, 102]]),
+    ]);
+
+    Http::fake([
+        '*/transfer-va/update-va' => fn ($request) => Http::response([
+            'responseCode' => '2002800',
+            'responseMessage' => 'Successful',
+            'virtualAccountData' => [
+                'virtualAccountNo' => $request['virtualAccountNo'],
+                'trxId' => $request['trxId'],
+            ],
+        ]),
+    ]);
+
+    $updated = app(PaymentGatewayService::class)->updateVirtualAccount($session->fresh(), amount: '30000.00');
+
+    expect($updated->amount)->toBe('30000.00')
+        ->and(data_get($updated->request_payload, 'sibling_payable_ids'))->toBe([101, 102])
+        ->and(data_get($updated->request_payload, 'totalAmount.value'))->toBe('30000.00');
+});
+
+it('meng-expire session lokal yang lewat expired_at tanpa inquiry BTN', function (): void {
+    config(['services.btn.inquiry_settlement_enabled' => false, 'services.btn.va_expiry_grace_seconds' => 60]);
+    $cooperative = btnGatewayCooperative('expire-local');
+    $member = btnGatewayMember($cooperative);
+    $paymentMethod = btnVaPaymentMethod($cooperative, '6666666666');
+    fakeBtnHttpSuccess();
+    $pastDue = app(PaymentGatewayService::class)->initiate(
+        $paymentMethod,
+        btnSavingTransaction($member, $cooperative, 25000, $paymentMethod),
+        $member,
+        25000,
+    );
+    $withinGrace = app(PaymentGatewayService::class)->initiate(
+        $paymentMethod,
+        btnSavingTransaction($member, $cooperative, 30000, $paymentMethod),
+        $member,
+        30000,
+    );
+    $pastDue->update(['expired_at' => now()->subMinutes(5)]);
+    $withinGrace->update(['expired_at' => now()->subSeconds(10)]);
+
+    $this->artisan('payments:expire-gateway-sessions')->assertSuccessful();
+
+    Http::assertNotSent(fn ($request): bool => str_contains($request->url(), '/transfer-va/inquiry-va'));
+    expect($pastDue->fresh()->status)->toBe(PaymentGatewaySession::STATUS_EXPIRED)
+        ->and($pastDue->fresh()->idempotency_key)->toBeNull()
+        ->and($withinGrace->fresh()->status)->toBe(PaymentGatewaySession::STATUS_PENDING);
+});
+
+it('meng-expire session saat polling status walau inquiry BTN masih aktif', function (): void {
+    $cooperative = btnGatewayCooperative('expire-poll');
+    $member = btnGatewayMember($cooperative);
+    $paymentMethod = btnVaPaymentMethod($cooperative, '5555555555');
+    $transaction = btnSavingTransaction($member, $cooperative, 25000, $paymentMethod);
+    fakeBtnHttpSuccess();
+    $session = app(PaymentGatewayService::class)->initiate($paymentMethod, $transaction, $member, 25000);
+    $session->update(['expired_at' => now()->subMinutes(5)]);
+
+    Http::fake([
+        '*/transfer-va/inquiry-va' => Http::response(['responseCode' => '2002400', 'virtualAccountData' => []]),
+    ]);
+
+    $result = app(PaymentGatewayProcessor::class)->inquireAndSettle($session->fresh());
+
+    expect($result['status'])->toBe(PaymentGatewaySession::STATUS_EXPIRED)
+        ->and($result['session']->status)->toBe(PaymentGatewaySession::STATUS_EXPIRED);
+});
+
+it('membuat VA baru saat initiate ulang payable yang VA-nya sudah expired', function (): void {
+    $cooperative = btnGatewayCooperative('expire-reinit');
+    $member = btnGatewayMember($cooperative);
+    $paymentMethod = btnVaPaymentMethod($cooperative, '4444444444');
+    $transaction = btnSavingTransaction($member, $cooperative, 25000, $paymentMethod);
+    fakeBtnHttpSuccess();
+    $first = app(PaymentGatewayService::class)->initiate($paymentMethod, $transaction, $member, 25000);
+    $first->update(['expired_at' => now()->subMinutes(5)]);
+
+    $second = app(PaymentGatewayService::class)->initiate($paymentMethod, $transaction, $member, 25000);
+
+    expect($first->fresh()->status)->toBe(PaymentGatewaySession::STATUS_EXPIRED)
+        ->and($second->id)->not->toBe($first->id)
+        ->and($second->status)->toBe(PaymentGatewaySession::STATUS_PENDING)
+        ->and($second->expired_at?->isFuture())->toBeTrue();
+});
+
+it('memakai VA yang sudah terbuat di BTN saat retry create ditolak duplikat', function (): void {
+    config(['services.btn.retry_delays_ms' => [0]]);
+    $cooperative = btnGatewayCooperative('retry-adopt');
+    $member = btnGatewayMember($cooperative);
+    $paymentMethod = btnVaPaymentMethod($cooperative, '3333333333');
+    $transaction = btnSavingTransaction($member, $cooperative, 25000, $paymentMethod);
+
+    Http::fake([
+        '*/access-token/b2b' => Http::response(['accessToken' => 'adopt-token', 'expiresIn' => 900]),
+        '*/transfer-va/create-va' => Http::sequence()
+            ->pushStatus(504)
+            ->push(['responseCode' => '4092701', 'responseMessage' => 'Duplicate trxId'], 409),
+        '*/transfer-va/inquiry-va' => fn ($request) => Http::response([
+            'responseCode' => '2003000',
+            'responseMessage' => 'Successful',
+            'virtualAccountData' => [
+                'virtualAccountNo' => $request['virtualAccountNo'],
+                'trxId' => $request['trxId'],
+                'totalAmount' => ['value' => '25000.00', 'currency' => 'IDR'],
+                'expiredDate' => now()->addMinutes(20)->startOfSecond()->toIso8601String(),
+            ],
+        ]),
+    ]);
+
+    $first = app(PaymentGatewayService::class)->initiate($paymentMethod, $transaction, $member, 25000);
+    $second = app(PaymentGatewayService::class)->initiate($paymentMethod, $transaction, $member, 25000);
+
+    expect($first->status)->toBe(PaymentGatewaySession::STATUS_FAILED)
+        ->and($second->id)->toBe($first->id)
+        ->and($second->status)->toBe(PaymentGatewaySession::STATUS_PENDING)
+        ->and($second->provider_status)->toBe('recovered')
+        ->and($second->expired_at?->isFuture())->toBeTrue();
+});
+
+it('tetap gagal saat retry create ditolak dan VA di BTN berbeda nominal', function (): void {
+    config(['services.btn.retry_delays_ms' => [0]]);
+    $cooperative = btnGatewayCooperative('retry-mismatch');
+    $member = btnGatewayMember($cooperative);
+    $paymentMethod = btnVaPaymentMethod($cooperative, '2222222222');
+    $transaction = btnSavingTransaction($member, $cooperative, 25000, $paymentMethod);
+
+    Http::fake([
+        '*/access-token/b2b' => Http::response(['accessToken' => 'mismatch-token', 'expiresIn' => 900]),
+        '*/transfer-va/create-va' => Http::response(['responseCode' => '4092701', 'responseMessage' => 'Duplicate'], 409),
+        '*/transfer-va/inquiry-va' => fn ($request) => Http::response([
+            'responseCode' => '2003000',
+            'virtualAccountData' => [
+                'trxId' => $request['trxId'],
+                'totalAmount' => ['value' => '99000.00', 'currency' => 'IDR'],
+            ],
+        ]),
+    ]);
+
+    app(PaymentGatewayService::class)->initiate($paymentMethod, $transaction, $member, 25000);
+    $second = app(PaymentGatewayService::class)->initiate($paymentMethod, $transaction, $member, 25000);
+
+    expect($second->status)->toBe(PaymentGatewaySession::STATUS_FAILED)
+        ->and($second->attempt_count)->toBe(2);
+});
+
+it('mengirim X-EXTERNAL-ID 16 alfanumerik saat inquiry VA', function (): void {
+    $cooperative = btnGatewayCooperative('inq-extid');
+    $member = btnGatewayMember($cooperative);
+    $paymentMethod = btnVaPaymentMethod($cooperative, '1111111111');
+    $transaction = btnSavingTransaction($member, $cooperative, 25000, $paymentMethod);
+    fakeBtnHttpSuccess();
+    $session = app(PaymentGatewayService::class)->initiate($paymentMethod, $transaction, $member, 25000);
+
+    app(BtnVaProvider::class)->inquire($session);
+
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), '/transfer-va/inquiry-va')
+        && preg_match('/^I[A-Z0-9]{15}$/', $request->header('X-EXTERNAL-ID')[0] ?? '') === 1);
+});
+
+it('menolak update VA yang tidak lagi pending', function (): void {
+    $cooperative = btnGatewayCooperative('update-paid');
+    $member = btnGatewayMember($cooperative);
+    $paymentMethod = btnVaPaymentMethod($cooperative, '9999999999');
+    $transaction = btnSavingTransaction($member, $cooperative, 25000, $paymentMethod);
+    fakeBtnHttpSuccess();
+    $session = app(PaymentGatewayService::class)->initiate($paymentMethod, $transaction, $member, 25000);
+    $session->update(['status' => PaymentGatewaySession::STATUS_PAID, 'paid_at' => now()]);
+
+    expect(fn () => app(PaymentGatewayService::class)->updateVirtualAccount($session, '30000.00'))
+        ->toThrow(RuntimeException::class, 'Hanya Virtual Account berstatus pending');
+});
+
+function btnPendingSessionForInquiry(string $suffix, string $settlementAccount): array
+{
+    config(['services.btn.inquiry_settlement_enabled' => true]);
+    $cooperative = btnGatewayCooperative($suffix);
+    $member = btnGatewayMember($cooperative);
+    $paymentMethod = btnVaPaymentMethod($cooperative, $settlementAccount);
+    $transaction = btnSavingTransaction($member, $cooperative, 25000, $paymentMethod);
+    fakeBtnHttpSuccess(withInquiry: false);
+    $session = app(PaymentGatewayService::class)->initiate($paymentMethod, $transaction, $member, 25000);
+
+    return [$session, $transaction];
+}
+
+it('men-settle lewat inquiry saat BTN membalas Paid Bill tanpa data nominal', function (): void {
+    [$session, $transaction] = btnPendingSessionForInquiry('inq-paid-bill', '1010101010');
+    Http::fake(['*/transfer-va/inquiry-va' => Http::response(['responseCode' => '4043014', 'responseMessage' => 'Paid Bill'], 404)]);
+
+    $result = app(PaymentGatewayProcessor::class)->inquireAndSettle($session->fresh());
+
+    expect($result['status'])->toBe(PaymentGatewaySession::STATUS_PAID)
+        ->and($transaction->fresh()->confirmation_status)->toBe('confirmed');
+});
+
+it('men-settle lewat inquiry saat respons sukses memiliki paymentDate dan totalAmount', function (): void {
+    [$session, $transaction] = btnPendingSessionForInquiry('inq-payment-date', '2020202020');
+    Http::fake(['*/transfer-va/inquiry-va' => fn ($request) => Http::response([
+        'responseCode' => '2003000',
+        'virtualAccountData' => [
+            'trxId' => $request['trxId'],
+            'totalAmount' => ['value' => '25000.00', 'currency' => 'IDR'],
+            'paidBill' => '0',
+            'paymentDate' => now()->toIso8601String(),
+        ],
+    ])]);
+
+    $result = app(PaymentGatewayProcessor::class)->inquireAndSettle($session->fresh());
+
+    expect($result['status'])->toBe(PaymentGatewaySession::STATUS_PAID)
+        ->and($transaction->fresh()->confirmation_status)->toBe('confirmed');
+});
+
+it('tidak men-settle lewat inquiry saat trxId BTN berbeda', function (): void {
+    [$session, $transaction] = btnPendingSessionForInquiry('inq-trx-mismatch', '3030303030');
+    Http::fake(['*/transfer-va/inquiry-va' => Http::response([
+        'responseCode' => '2003000',
+        'virtualAccountData' => [
+            'trxId' => 'TRXLAINNYA0000000',
+            'totalAmount' => ['value' => '25000.00', 'currency' => 'IDR'],
+            'paymentDate' => now()->toIso8601String(),
+        ],
+    ])]);
+
+    $result = app(PaymentGatewayProcessor::class)->inquireAndSettle($session->fresh());
+
+    expect($result['success'])->toBeFalse()
+        ->and($session->fresh()->status)->toBe(PaymentGatewaySession::STATUS_PENDING)
+        ->and($transaction->fresh()->confirmation_status)->toBe('pending');
+});
+
+it('tidak meng-expire session saat inquiry BTN belum menemukan VA', function (): void {
+    [$session] = btnPendingSessionForInquiry('inq-not-found', '4040404040');
+    Http::fake(['*/transfer-va/inquiry-va' => Http::response(['responseCode' => '4043012', 'responseMessage' => 'Bill not found'], 404)]);
+
+    app(PaymentGatewayProcessor::class)->inquireAndSettle($session->fresh());
+
+    expect($session->fresh()->status)->toBe(PaymentGatewaySession::STATUS_PENDING)
+        ->and($session->fresh()->provider_status)->toBe('not_found');
+});
+
+it('tidak memanggil inquiry BTN lagi dalam jeda minimal', function (): void {
+    [$session] = btnPendingSessionForInquiry('inq-throttle', '5050505050');
+    config(['services.btn.inquiry_min_interval_seconds' => 30]);
+    Http::fake(['*/transfer-va/inquiry-va' => Http::response(['responseCode' => '2003000', 'virtualAccountData' => []])]);
+
+    app(PaymentGatewayProcessor::class)->inquireAndSettle($session->fresh());
+    app(PaymentGatewayProcessor::class)->inquireAndSettle($session->fresh());
+
+    expect(collect(Http::recorded())->filter(fn (array $pair): bool => str_contains($pair[0]->url(), '/transfer-va/inquiry-va')))
+        ->toHaveCount(1);
+});
+
+it('command fallback men-settle VA pending yang callback-nya tidak terkirim', function (): void {
+    [$session, $transaction] = btnPendingSessionForInquiry('inq-command', '6060606060');
+    $fresh = btnPendingSessionForInquiry('inq-command-fresh', '7070707070')[0];
+    $session->forceFill(['created_at' => now()->subMinutes(10)])->save();
+    Http::fake(['*/transfer-va/inquiry-va' => Http::response(['responseCode' => '4043014', 'responseMessage' => 'Paid Bill'], 404)]);
+
+    $this->artisan('payments:inquire-pending-gateway-sessions')->assertSuccessful();
+
+    expect($session->fresh()->status)->toBe(PaymentGatewaySession::STATUS_PAID)
+        ->and($transaction->fresh()->confirmation_status)->toBe('confirmed')
+        ->and($fresh->fresh()->status)->toBe(PaymentGatewaySession::STATUS_PENDING);
+});
+
+it('command fallback dilewati saat inquiry settlement dinonaktifkan', function (): void {
+    [$session] = btnPendingSessionForInquiry('inq-command-off', '8080808080');
+    $session->forceFill(['created_at' => now()->subMinutes(10)])->save();
+    config(['services.btn.inquiry_settlement_enabled' => false]);
+
+    $this->artisan('payments:inquire-pending-gateway-sessions')
+        ->expectsOutputToContain('dilewati')
+        ->assertSuccessful();
+
+    Http::assertNotSent(fn ($request): bool => str_contains($request->url(), '/transfer-va/inquiry-va'));
+});
+
+it('meng-expire beberapa session lewat inquiry BTN tanpa lazy loading payment method', function (): void {
+    [$first] = btnPendingSessionForInquiry('expire-batch-a', '8080808080');
+    [$second] = btnPendingSessionForInquiry('expire-batch-b', '9090909090');
+    $first->update(['expired_at' => now()->subMinutes(5)]);
+    $second->update(['expired_at' => now()->subMinutes(5)]);
+    Http::fake(['*/transfer-va/inquiry-va' => Http::response(['responseCode' => '4043012', 'responseMessage' => 'Bill not found'], 404)]);
+
+    $this->artisan('payments:expire-gateway-sessions')->assertSuccessful();
+
+    expect($first->fresh()->status)->toBe(PaymentGatewaySession::STATUS_EXPIRED)
+        ->and($second->fresh()->status)->toBe(PaymentGatewaySession::STATUS_EXPIRED);
 });

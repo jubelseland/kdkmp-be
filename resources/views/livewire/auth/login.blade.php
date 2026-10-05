@@ -1,9 +1,9 @@
 <?php
 
-use App\Enums\CooperativeType;
 use App\Models\User;
+use App\Support\AuthPanelRedirect;
+use App\Support\SafeIntendedUrl;
 use Illuminate\Auth\Events\Lockout;
-use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
@@ -25,10 +25,31 @@ new #[Layout('components.layouts.auth')] class extends Component {
     public bool $remember = false;
 
     /**
+     * Tetap tampilkan spinner tombol sampai navigasi penuh ke panel selesai.
+     */
+    public bool $processing = false;
+
+    /**
+     * Brand portal ('kdkmp'|'general'|'') — disimpan di mount karena route name hilang saat Livewire update.
+     */
+    public string $authPortal = '';
+
+    public function mount(): void
+    {
+        $this->authPortal = match (true) {
+            request()->routeIs('portal.kdkmp.*') => 'kdkmp',
+            request()->routeIs('portal.general.*') => 'general',
+            default => '',
+        };
+    }
+
+    /**
      * Handle an incoming authentication request.
      */
     public function login()
     {
+        $this->processing = false;
+
         $this->validate();
 
         $this->ensureIsNotRateLimited();
@@ -57,7 +78,16 @@ new #[Layout('components.layouts.auth')] class extends Component {
         RateLimiter::clear($this->throttleKey());
         Session::regenerate();
 
-        return redirect()->intended($this->resolvePanelRedirect($user));
+        $url = SafeIntendedUrl::take(AuthPanelRedirect::urlFor(
+            $user,
+            authPortal: $this->authPortal !== '' ? $this->authPortal : null,
+        ));
+
+        // Jangan pakai redirect() Livewire: request AJAX selesai dulu (spinner hilang),
+        // baru full-page load ke Filament — terasa loading dua kali. Render ulang dengan
+        // spinner tetap aktif, lalu serahkan navigasi ke browser.
+        $this->processing = true;
+        $this->js('window.location.assign('.json_encode($url).')');
     }
 
     /**
@@ -76,28 +106,6 @@ new #[Layout('components.layouts.auth')] class extends Component {
         }
 
         return $user;
-    }
-
-    protected function resolvePanelRedirect(User $user): string
-    {
-        if ($user->isSuperAdmin() || $user->hasRole('super_admin')) {
-            return Filament::getPanel('superadmin')->getUrl();
-        }
-
-        // Logged in from KDKMP-branded auth → admin panel
-        if (request()->routeIs('portal.kdkmp.*')) {
-            return Filament::getPanel('admin')->getUrl();
-        }
-
-        // Logged in from general-cooperative-branded auth → koperasi panel
-        if (request()->routeIs('portal.general.*')) {
-            return Filament::getPanel('koperasi')->getUrl();
-        }
-
-        // Fallback: gunakan tipe koperasi
-        return $user->cooperative?->type === CooperativeType::Umum
-            ? Filament::getPanel('koperasi')->getUrl()
-            : Filament::getPanel('admin')->getUrl();
     }
 
     /**
@@ -131,7 +139,7 @@ new #[Layout('components.layouts.auth')] class extends Component {
 }; ?>
 
 @php
-    $kdkmpAuth = request()->routeIs('portal.kdkmp.*');
+    $kdkmpAuth = $authPortal === 'kdkmp';
     $accentLink = $kdkmpAuth
         ? '!text-red-600 hover:!text-red-700'
         : '!text-[#A72283] hover:!text-[#400D31]';
@@ -141,7 +149,10 @@ new #[Layout('components.layouts.auth')] class extends Component {
 @endphp
 
 <div class="flex flex-col gap-6 text-zinc-900">
-    <x-auth-header title="Masuk ke akun Anda" description="Masukkan email dan kata sandi untuk melanjutkan ke dashboard." />
+    <x-auth-header
+        title="Masuk ke akun Anda"
+        description="Masukkan email dan kata sandi untuk melanjutkan ke dashboard."
+        :kdkmp="$kdkmpAuth" />
 
     <!-- Session Status -->
     <x-auth-session-status
@@ -183,19 +194,33 @@ new #[Layout('components.layouts.auth')] class extends Component {
         <div class="flex items-center justify-end">
             <button
                 type="submit"
-                class="inline-flex w-full items-center justify-center rounded-lg px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2
-                    {{ request()->routeIs('portal.kdkmp.*') ? 'bg-red-600 hover:bg-red-700 focus-visible:outline-red-600' : 'bg-[#A72283] hover:bg-[#400D31] focus-visible:outline-[#A72283]' }}"
-                data-test="login-button">
-                Masuk
+                class="inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-80
+                    {{ $kdkmpAuth ? 'bg-red-600 hover:bg-red-700 focus-visible:outline-red-600' : 'bg-[#A72283] hover:bg-[#400D31] focus-visible:outline-[#A72283]' }}"
+                data-test="login-button"
+                @disabled($processing)
+                wire:loading.attr="disabled"
+                wire:target="login">
+                @if ($processing)
+                    <span class="inline-flex items-center gap-2" aria-hidden="true">
+                        <flux:icon.loading class="size-4 text-white" />
+                        Memproses...
+                    </span>
+                @else
+                    <span wire:loading.flex wire:target="login" class="items-center" aria-hidden="true">
+                        <flux:icon.loading class="size-4 text-white" />
+                    </span>
+                    <span wire:loading.remove wire:target="login">Masuk</span>
+                    <span wire:loading wire:target="login">Memproses...</span>
+                @endif
             </button>
         </div>
     </form>
 
     <div class="space-x-1 text-sm text-center rtl:space-x-reverse text-zinc-600">
         <span class="text-zinc-700">Belum punya akun?</span>
-        @if (request()->routeIs('portal.kdkmp.*'))
+        @if ($authPortal === 'kdkmp')
             <a href="{{ route('portal.kdkmp.register') }}" class="{{ $secondaryLink }}" wire:navigate>Daftar sekarang</a>
-        @elseif (request()->routeIs('portal.general.*'))
+        @elseif ($authPortal === 'general')
             <a href="{{ route('portal.general.register') }}" class="{{ $secondaryLink }}" wire:navigate>Daftar sekarang</a>
         @else
             <a href="{{ route('onboarding') }}" class="{{ $secondaryLink }}" wire:navigate>Daftar sekarang</a>

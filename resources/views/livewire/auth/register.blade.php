@@ -3,11 +3,11 @@
 use App\Enums\CooperativeType;
 use App\Models\User;
 use App\Models\Cooperative;
+use App\Support\PermissionTeam;
 use App\Filament\Superadmin\Resources\AdminVerifications\AdminVerificationResource;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Auth\Events\Registered;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
@@ -15,7 +15,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules;
 use Livewire\Attributes\Layout;
 use Livewire\Volt\Component;
-use Spatie\Permission\Models\Role;
+use App\Models\Role;
 use Illuminate\Support\Str;
 
 new #[Layout('components.layouts.auth.split')] class extends Component {
@@ -31,28 +31,55 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
     public string $roleSearch = '';
 
     /**
+     * Brand portal ('kdkmp'|'general'|'') — disimpan di mount karena route name hilang saat Livewire update.
+     */
+    public string $authPortal = '';
+
+    /**
      * Seed dropdown options.
      */
     public function mount(): void
     {
+        $this->authPortal = match (true) {
+            request()->routeIs('portal.kdkmp.*') => 'kdkmp',
+            request()->routeIs('portal.general.*') => 'general',
+            default => '',
+        };
+
         $query = Cooperative::query()->orderBy('name');
 
-        if (request()->routeIs('portal.kdkmp.*')) {
+        if ($this->authPortal === 'kdkmp') {
             $query->where('type', CooperativeType::KDKMP->value);
-        } elseif (request()->routeIs('portal.general.*')) {
+        } elseif ($this->authPortal === 'general') {
             $query->where('type', CooperativeType::Umum->value);
         }
 
         $this->cooperativeOptions = $query->pluck('name', 'id')->toArray();
 
-        // Gunakan withoutGlobalScopes agar global roles (team_id = NULL atau 0)
-        // selalu muncul meski tidak ada team context (unauthenticated request).
-        $this->roleOptions = Role::withoutGlobalScopes()
-            ->whereNull('team_id')
+        $this->refreshRoleOptions();
+    }
+
+    public function updatedCooperativeId(string $value): void
+    {
+        $this->refreshRoleOptions(filled($value) ? (int) $value : null);
+
+        if ($this->role_id !== '' && ! array_key_exists($this->role_id, $this->roleOptions)) {
+            $this->role_id = '';
+        }
+    }
+
+    /**
+     * Hanya role pengelola koperasi (bukan pimpinan/pembina/ops/dinas).
+     */
+    protected function refreshRoleOptions(?int $cooperativeId = null): void
+    {
+        $excluded = ['super_admin', 'panel_user'];
+
+        $this->roleOptions = Role::catalog()
+            ->visibleToCooperative($cooperativeId)
             ->orderBy('name')
             ->get()
-            ->reject(fn(Role $role) => Str::lower($role->name) === 'super_admin')
-            ->reject(fn(Role $role) => Str::lower($role->name) === 'panel_user')
+            ->reject(fn (Role $role): bool => in_array(Str::lower($role->name), $excluded, true))
             ->pluck('name', 'id')
             ->toArray();
     }
@@ -86,18 +113,20 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
     public function register(): void
     {
         $cooperativeTypeRule = Rule::exists('cooperatives', 'id')->where(function ($q): void {
-            if (request()->routeIs('portal.kdkmp.*')) {
+            if ($this->authPortal === 'kdkmp') {
                 $q->where('type', CooperativeType::KDKMP->value);
-            } elseif (request()->routeIs('portal.general.*')) {
+            } elseif ($this->authPortal === 'general') {
                 $q->where('type', CooperativeType::Umum->value);
             }
         });
+
+        $this->refreshRoleOptions(filled($this->cooperative_id) ? (int) $this->cooperative_id : null);
 
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:' . User::class],
             'cooperative_id' => ['required', $cooperativeTypeRule],
-            'role_id' => ['required', 'exists:roles,id'],
+            'role_id' => ['required', Rule::in(array_map('strval', array_keys($this->roleOptions)))],
             'password' => ['required', 'string', 'confirmed', Rules\Password::defaults()],
         ]);
 
@@ -110,19 +139,7 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
 
         event(new Registered(($user = User::create($validated))));
 
-        // Assign role menggunakan direct DB insert untuk menghindari interferensi
-        // Spatie global scope (roles di DB punya team_id = NULL).
-        // Gunakan team_id = 0 agar konsisten dengan arsitektur global roles
-        // dan agar User::roles() menemukannya di semua context tenant.
-        DB::table(config('permission.table_names.model_has_roles'))->insert([
-            'role_id'    => $roleId,
-            'model_type' => $user->getMorphClass(),
-            'model_id'   => $user->id,
-            'team_id'    => 0,
-        ]);
-
-        // Flush permission cache agar perubahan langsung berlaku
-        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+        PermissionTeam::syncUserRoles($user, [$roleId]);
 
         // Kirim notifikasi ke superadmin bahwa ada pengajuan admin koperasi baru.
         try {
@@ -178,9 +195,9 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
             'roleSearch',
         ]);
 
-        $loginRoute = match (true) {
-            request()->routeIs('portal.kdkmp.*') => 'portal.kdkmp.login',
-            request()->routeIs('portal.general.*') => 'portal.general.login',
+        $loginRoute = match ($this->authPortal) {
+            'kdkmp' => 'portal.kdkmp.login',
+            'general' => 'portal.general.login',
             default => 'login',
         };
 
@@ -189,7 +206,7 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
 }; ?>
 
 @php
-    $kdkmpAuth = request()->routeIs('portal.kdkmp.*');
+    $kdkmpAuth = $authPortal === 'kdkmp';
     $accentLink = $kdkmpAuth
         ? 'text-red-600 hover:text-red-700 font-semibold'
         : 'text-[#A72283] hover:text-[#400D31] font-semibold';
@@ -207,7 +224,8 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
         class="mx-auto w-full max-w-4xl space-y-6">
         <x-auth-header
             title="Pilih Jenis Registrasi"
-            description="Sesuaikan tipe pendaftaran dengan peran Anda pada aplikasi koperasi umum Kab. Tangerang." />
+            description="Sesuaikan tipe pendaftaran dengan peran Anda pada aplikasi koperasi umum Kab. Tangerang."
+            :kdkmp="$kdkmpAuth" />
 
         <div class="mt-6 flex flex-col gap-3">
             <button
@@ -254,9 +272,9 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
         <div class="mt-6 flex items-center gap-2 text-xs text-zinc-500">
             <span class="h-px flex-1 bg-zinc-200"></span>
             <span>Sudah punya akun admin?</span>
-            @if (request()->routeIs('portal.kdkmp.*'))
+            @if ($authPortal === 'kdkmp')
                 <a href="{{ route('portal.kdkmp.login') }}" class="{{ $accentLink }}" wire:navigate>Masuk ke akun admin</a>
-            @elseif (request()->routeIs('portal.general.*'))
+            @elseif ($authPortal === 'general')
                 <a href="{{ route('portal.general.login') }}" class="{{ $accentLink }}" wire:navigate>Masuk ke akun admin</a>
             @else
                 <a href="{{ route('onboarding') }}" class="{{ $accentLink }}" wire:navigate>Masuk ke akun admin</a>
@@ -269,7 +287,10 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
         x-show="registrationChoice === 'admin'"
         x-cloak
         class="flex flex-col gap-6">
-        <x-auth-header :title="__('Daftar Admin Koperasi')" :description="__('Lengkapi data admin atau pengurus koperasi untuk melanjutkan')" />
+        <x-auth-header
+            :title="__('Daftar Admin Koperasi')"
+            :description="__('Lengkapi data admin atau pengurus koperasi untuk melanjutkan')"
+            :kdkmp="$kdkmpAuth" />
 
         <div class="flex justify-end">
             <button
@@ -450,9 +471,9 @@ new #[Layout('components.layouts.auth.split')] class extends Component {
 
         <div class="space-x-1 rtl:space-x-reverse text-center text-sm text-zinc-600">
             <span class="text-zinc-700">{{ __('Sudah punya akun?') }}</span>
-            @if (request()->routeIs('portal.kdkmp.*'))
+            @if ($authPortal === 'kdkmp')
                 <a href="{{ route('portal.kdkmp.login') }}" class="{{ $accentLink }}" wire:navigate>{{ __('Masuk ke akun admin') }}</a>
-            @elseif (request()->routeIs('portal.general.*'))
+            @elseif ($authPortal === 'general')
                 <a href="{{ route('portal.general.login') }}" class="{{ $accentLink }}" wire:navigate>{{ __('Masuk ke akun admin') }}</a>
             @else
                 <a href="{{ route('onboarding') }}" class="{{ $accentLink }}" wire:navigate>{{ __('Masuk ke akun admin') }}</a>

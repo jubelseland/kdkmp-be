@@ -7,8 +7,10 @@ use App\Models\Member;
 use App\Models\PaymentGatewaySession;
 use App\Models\PaymentMethod;
 use App\Services\PaymentGateway\VirtualAccountAllocator;
+use App\Support\MemberNumberGenerator;
 use App\Support\VirtualAccountNumberGenerator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);
@@ -25,6 +27,7 @@ it('mengalokasikan VA primary jika belum ada pending primary', function (): void
 
     $member = Member::create([
         'cooperative_id' => $cooperative->id,
+        'member_number' => MemberNumberGenerator::generate($cooperative->id),
         'nik' => '3201123456789012',
         'full_name' => 'Anggota Allocator',
         'gender' => 'male',
@@ -36,7 +39,7 @@ it('mengalokasikan VA primary jika belum ada pending primary', function (): void
     $allocation = app(VirtualAccountAllocator::class)->allocate($member, '6436');
 
     expect($allocation['va_strategy'])->toBe(VirtualAccountNumberGenerator::STRATEGY_PRIMARY)
-        ->and($allocation['customer_no'])->toBe(str_pad((string) $member->id, 12, '0', STR_PAD_LEFT))
+        ->and($allocation['customer_no'])->toBe($member->member_number)
         ->and(strlen($allocation['virtual_account_no']))->toBe(17);
 });
 
@@ -52,6 +55,7 @@ it('mengalokasikan VA dinamis jika primary masih pending', function (): void {
 
     $member = Member::create([
         'cooperative_id' => $cooperative->id,
+        'member_number' => MemberNumberGenerator::generate($cooperative->id),
         'nik' => '3201123456789013',
         'full_name' => 'Anggota Allocator 2',
         'gender' => 'male',
@@ -97,6 +101,46 @@ it('mengalokasikan VA dinamis jika primary masih pending', function (): void {
     $allocation = app(VirtualAccountAllocator::class)->allocate($member, '6436');
 
     expect($allocation['va_strategy'])->toBe(VirtualAccountNumberGenerator::STRATEGY_DYNAMIC)
-        ->and($allocation['customer_no'])->toStartWith('8')
-        ->and($allocation['virtual_account_no'])->not->toBe($primary['virtual_account_no']);
+        ->and($allocation['customer_no'])->toMatch('/^8'.now('Asia/Jakarta')->format('ymd').'[1-9]\d{4}$/')
+        ->and($allocation['virtual_account_no'])->not->toBe($primary['virtual_account_no'])
+        ->and(DB::table('btn_va_number_sequences')->where('customer_no', $allocation['customer_no'])->exists())->toBeTrue();
+});
+
+it('mengalokasikan VA dinamis untuk anggota tanpa nomor anggota 12 digit', function (?string $memberNumber): void {
+    $cooperative = Cooperative::create([
+        'village_id' => null,
+        'nik' => '6300000000789',
+        'name' => 'Koperasi Allocator 3',
+        'slug' => 'koperasi-allocator-3-'.uniqid(),
+        'type' => CooperativeType::KDKMP->value,
+        'status' => 'active',
+    ]);
+
+    $member = Member::withoutEvents(fn () => Member::query()->create([
+        'cooperative_id' => $cooperative->id,
+        'member_number' => $memberNumber,
+        'nik' => '3201123456789014',
+        'full_name' => 'Anggota Tanpa Nomor',
+        'gender' => 'male',
+        'phone' => '081234567892',
+        'membership_status' => 'pending',
+    ]));
+
+    $allocation = app(VirtualAccountAllocator::class)->allocate($member, '6436');
+
+    expect($allocation['va_strategy'])->toBe(VirtualAccountNumberGenerator::STRATEGY_DYNAMIC)
+        ->and($allocation['customer_no'])->toMatch('/^8\d{11}$/');
+})->with([
+    'kosong' => [null],
+    'format lama' => ['KMP.27.2003.26.0111'],
+]);
+
+it('tidak pernah memberikan nomor VA dinamis yang sama dua kali', function (): void {
+    $allocator = app(VirtualAccountAllocator::class);
+    $member = new Member;
+
+    $customerNumbers = collect(range(1, 200))->map(fn (): string => $allocator->allocate($member, '6436')['customer_no']);
+
+    expect($customerNumbers->unique())->toHaveCount(200)
+        ->and(DB::table('btn_va_number_sequences')->whereIn('customer_no', $customerNumbers)->count())->toBe(200);
 });

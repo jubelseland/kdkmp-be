@@ -5,7 +5,7 @@ info:
 
 http:
   method: GET
-  url: "{{base_url}}/auth/regencies"
+  url: "{{base_url}}/auth/regencies?province_id=1"
   params:
     - name: province_id
       value: "1"

@@ -19,3 +19,12 @@ test('halaman 403 menampilkan salinan standar tanpa pesan spesifik', function ()
         ->assertSee('Akses ditolak')
         ->assertSee('403');
 });
+
+test('tombol kembali di halaman 403 tidak mengarah ke sw.js', function (): void {
+    Route::middleware('web')->get('/__pest-403-swjs', fn () => abort(403));
+
+    $this->withHeader('referer', url('/admin/sw.js'))
+        ->get('/__pest-403-swjs')
+        ->assertStatus(403)
+        ->assertDontSee('sw.js');
+});

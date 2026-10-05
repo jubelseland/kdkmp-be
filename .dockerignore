@@ -84,3 +84,9 @@ Thumbs.db
 .next/
 .nuxt/
 
+.env
+.env.*
+storage/keys/
+*.pem
+*.key
+vendor/

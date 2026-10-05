@@ -20,6 +20,13 @@ class PlatformStatsOverview extends StatsOverviewWidget
 {
     use InteractsWithPageFilters;
 
+    protected ?string $heading = 'Ringkasan statistik platform';
+
+    public function getHeading(): ?string
+    {
+        return 'Ringkasan statistik platform';
+    }
+
     /** Override in subclasses to scope stats to a specific cooperative type */
     protected ?CooperativeType $cooperativeType = CooperativeType::KDKMP;
 

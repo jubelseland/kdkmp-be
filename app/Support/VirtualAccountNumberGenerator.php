@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Member;
+use Carbon\CarbonInterface;
 
 final class VirtualAccountNumberGenerator
 {
@@ -16,6 +17,9 @@ final class VirtualAccountNumberGenerator
      * VA 17 digit: "9" + institution_code(4) + customerNo(12)
      * partnerServiceId di payload API = 5 digit numerik (sama seperti Paragon), tanpa pad spasi.
      *
+     * customerNo = member_number 12 digit (lihat MemberNumberGenerator). Anggota tanpa member_number
+     * yang valid tidak punya VA utama dan selalu memakai VA dinamis.
+     *
      * @return array{
      *     partner_service_id: string,
      *     customer_no: string,
@@ -25,12 +29,22 @@ final class VirtualAccountNumberGenerator
      */
     public static function primaryForMember(Member $member, ?string $institutionCode = null): array
     {
-        $customerNo = str_pad((string) $member->id, 12, '0', STR_PAD_LEFT);
+        if (! self::hasPrimary($member)) {
+            throw new \InvalidArgumentException('Anggota belum memiliki nomor anggota 12 digit untuk VA utama.');
+        }
 
-        return self::build($customerNo, self::STRATEGY_PRIMARY, $institutionCode);
+        return self::build((string) $member->member_number, self::STRATEGY_PRIMARY, $institutionCode);
+    }
+
+    public static function hasPrimary(Member $member): bool
+    {
+        return MemberNumberGenerator::isValid($member->member_number);
     }
 
     /**
+     * Kandidat VA dinamis: "8" + YYMMDD (WIB) + 5 digit acak 10000–99999, contoh 826100548217.
+     * Keunikan dijamin oleh VirtualAccountAllocator melalui reservasi di btn_va_number_sequences.
+     *
      * @return array{
      *     partner_service_id: string,
      *     customer_no: string,
@@ -38,15 +52,12 @@ final class VirtualAccountNumberGenerator
      *     va_strategy: string
      * }
      */
-    public static function dynamicFromSequence(int $sequence, ?string $institutionCode = null): array
+    public static function dynamicCandidate(?CarbonInterface $date = null, ?string $institutionCode = null): array
     {
-        if ($sequence < 1 || $sequence > 99_999_999_999) {
-            throw new \InvalidArgumentException('Sequence VA dinamis di luar rentang.');
-        }
+        $datePart = ($date ?? now())->copy()->setTimezone('Asia/Jakarta')->format('ymd');
+        $randomPart = (string) random_int(10_000, 99_999);
 
-        $customerNo = self::DYNAMIC_PREFIX.str_pad((string) $sequence, 11, '0', STR_PAD_LEFT);
-
-        return self::build($customerNo, self::STRATEGY_DYNAMIC, $institutionCode);
+        return self::build(self::DYNAMIC_PREFIX.$datePart.$randomPart, self::STRATEGY_DYNAMIC, $institutionCode);
     }
 
     /**
@@ -63,7 +74,7 @@ final class VirtualAccountNumberGenerator
             throw new \InvalidArgumentException('customerNo harus 12 digit numerik.');
         }
 
-        $code = $institutionCode ?? (string) config('services.btn.institution_code', '6436');
+        $code = $institutionCode ?? (string) config('services.btn.institution_code', '6663');
         $partnerServiceId = '9'.str_pad($code, 4, '0', STR_PAD_LEFT);
         $virtualAccountNo = $partnerServiceId.$customerNo;
 

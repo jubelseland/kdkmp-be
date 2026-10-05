@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Features;
 use Livewire\Volt\Volt;
 
+Route::permanentRedirect('/superadmin/{path?}', '/dinas/{path?}')->where('path', '.*');
+
 Route::get('/media/{path}', [MediaController::class, 'show'])
     ->where('path', '.+')
     ->name('media.show');
@@ -64,7 +66,15 @@ Route::get('dashboard', function () {
         return redirect()->route('login');
     }
 
-    if ($user->isSuperAdmin() || $user->hasRole('super_admin')) {
+    if ($user->isPimpinan()) {
+        return redirect(Filament::getPanel('pimpinan')->getUrl());
+    }
+
+    if ($user->isOps()) {
+        return redirect(Filament::getPanel('ops')->getUrl());
+    }
+
+    if ($user->canAccessDinasWorkspace()) {
         return redirect(Filament::getPanel('superadmin')->getUrl());
     }
 

@@ -158,6 +158,7 @@ class AppServiceProvider extends ServiceProvider
                     'superadmin' => 'Panel Superadmin KDKMP',
                     'koperasi' => 'Panel Admin Koperasi Umum',
                     'superadmin-umum' => 'Panel Superadmin Koperasi Umum',
+                    'pimpinan' => 'Pimpinan',
                 ])
                 ->icons([
                     // KDKMP: ikon sama untuk admin & superadmin
@@ -166,6 +167,7 @@ class AppServiceProvider extends ServiceProvider
                     // Koperasi umum: ikon sama untuk admin & superadmin
                     'koperasi' => 'heroicon-o-building-storefront',
                     'superadmin-umum' => 'heroicon-o-building-storefront',
+                    'pimpinan' => 'heroicon-o-chart-bar',
                 ])
                 ->sort();
         });
@@ -279,6 +281,11 @@ class AppServiceProvider extends ServiceProvider
         // SIMKOPDES inbound callbacks (§6)
         RateLimiter::for('simkopdes-inbound', function (Request $request) {
             return Limit::perMinute(120)->by($request->ip());
+        });
+
+        RateLimiter::for('btn-va-callback', function (Request $request) {
+            return Limit::perMinute(max(1, (int) config('services.btn.callback_throttle_per_minute', 120)))
+                ->by($request->ip());
         });
     }
 

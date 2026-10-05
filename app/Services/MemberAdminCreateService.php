@@ -4,9 +4,7 @@ namespace App\Services;
 
 use App\Data\MemberStoreResult;
 use App\Models\Member;
-use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
 class MemberAdminCreateService
@@ -53,48 +51,9 @@ class MemberAdminCreateService
                 $member = Member::create(collect($data)->except(['user'])->all());
             }
 
-            $this->attachUserAccount($member, $data['user'] ?? [], $cooperativeId);
+            app(MemberUserAccountService::class)->sync($member, $data['user'] ?? null);
 
             return new MemberStoreResult($member->fresh(), $restored);
         });
-    }
-
-    /**
-     * @param  array<string, mixed>  $userData
-     */
-    private function attachUserAccount(Member $member, array $userData, int $cooperativeId): void
-    {
-        if (empty($userData['email']) || empty($userData['name']) || empty($userData['password'])) {
-            return;
-        }
-
-        $email = $userData['email'];
-
-        $activeUser = User::query()->where('email', $email)->first();
-        if ($activeUser) {
-            throw ValidationException::withMessages([
-                'user.email' => 'Email sudah digunakan.',
-            ]);
-        }
-
-        $trashedUser = User::onlyTrashed()->where('email', $email)->first();
-        if ($trashedUser) {
-            $trashedUser->restore();
-            $trashedUser->update([
-                'name' => $userData['name'],
-                'password' => Hash::make($userData['password']),
-                'cooperative_id' => $cooperativeId,
-            ]);
-            $user = $trashedUser;
-        } else {
-            $user = User::create([
-                'name' => $userData['name'],
-                'email' => $email,
-                'password' => Hash::make($userData['password']),
-                'cooperative_id' => $cooperativeId,
-            ]);
-        }
-
-        $member->update(['user_id' => $user->id]);
     }
 }

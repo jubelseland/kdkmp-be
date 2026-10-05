@@ -2,6 +2,7 @@
 
 namespace App\Services\PaymentGateway;
 
+use App\Helpers\Money;
 use App\Models\LoanPayment;
 use App\Models\Order;
 use App\Models\PaymentGatewaySession;
@@ -30,7 +31,7 @@ class PaymentGatewayProcessor
      * @param  array<string, mixed>  $callbackData
      * @return array{success: bool, error?: string, already_paid?: bool}
      */
-    public function processPaidSession(PaymentGatewaySession $session, float $paidAmount, array $callbackData = []): array
+    public function processPaidSession(PaymentGatewaySession $session, string|int $paidAmount, array $callbackData = []): array
     {
         try {
             return DB::transaction(function () use ($session, $paidAmount, $callbackData): array {
@@ -51,14 +52,12 @@ class PaymentGatewayProcessor
                     ];
                 }
 
-                $amountDiff = abs((float) $locked->amount - $paidAmount);
-                if ($amountDiff > 1) {
+                if (! Money::amountsMatch($locked->amount, $paidAmount)) {
                     Log::warning('PaymentGatewayProcessor - Amount mismatch', [
                         'session_id' => $locked->id,
-                        'expected' => $locked->amount,
-                        'paid' => $paidAmount,
-                        'diff' => $amountDiff,
                     ]);
+
+                    return ['success' => false, 'error' => 'Nominal pembayaran tidak sesuai.'];
                 }
 
                 $payable = $locked->payable;
@@ -94,7 +93,7 @@ class PaymentGatewayProcessor
     }
 
     /**
-     * Attempt to settle via provider inquiry (polling fallback).
+     * Attempt to settle via provider inquiry (polling fallback), then expire locally once the VA has passed expired_at.
      *
      * @return array{success: bool, status: string, session: PaymentGatewaySession, error?: string}
      */
@@ -116,7 +115,36 @@ class PaymentGatewayProcessor
             ];
         }
 
-        $provider = app(PaymentGatewayService::class)->resolveProvider($session->paymentMethod);
+        $gatewayService = app(PaymentGatewayService::class);
+        $minIntervalSeconds = max(0, (int) config('services.btn.inquiry_min_interval_seconds', 30));
+        $recentlyInquired = $session->last_inquired_at !== null
+            && $session->last_inquired_at->copy()->addSeconds($minIntervalSeconds)->isFuture();
+
+        $result = $recentlyInquired
+            ? ['success' => true, 'status' => $session->status, 'session' => $session]
+            : $this->inquireProvider($session, $gatewayService);
+        $current = $result['session'];
+
+        if ($current->isPending() && $current->hasPassedExpiry($gatewayService->expiryGraceSeconds())) {
+            $expired = $gatewayService->expireIfPastDue($current);
+
+            return [
+                'success' => true,
+                'status' => $expired->status,
+                'session' => $expired,
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * @return array{success: bool, status: string, session: PaymentGatewaySession, error?: string|null}
+     */
+    private function inquireProvider(PaymentGatewaySession $session, PaymentGatewayService $gatewayService): array
+    {
+        $provider = $gatewayService->resolveProvider($session->paymentMethod);
+        $session->forceFill(['last_inquired_at' => now()])->save();
         $inquiry = $provider->inquire($session);
 
         if (! ($inquiry['success'] ?? false)) {
@@ -129,7 +157,38 @@ class PaymentGatewayProcessor
         }
 
         if (($inquiry['status'] ?? '') === 'paid') {
-            $paidAmount = (float) data_get($inquiry, 'data.paidAmount.value', $session->amount);
+            if (! (bool) config('services.btn.inquiry_settlement_enabled', false)) {
+                return [
+                    'success' => false,
+                    'status' => $session->status,
+                    'session' => $session->fresh(),
+                    'error' => 'Settlement melalui inquiry BTN belum diaktifkan.',
+                ];
+            }
+            $inquiryTrxId = trim((string) data_get($inquiry, 'data.trxId', ''));
+
+            if ($inquiryTrxId !== '' && $inquiryTrxId !== (string) $session->external_trx_id) {
+                Log::warning('PaymentGatewayProcessor - Inquiry trxId mismatch', ['session_id' => $session->id]);
+
+                return [
+                    'success' => false,
+                    'status' => $session->status,
+                    'session' => $session->fresh(),
+                    'error' => 'trxId pada inquiry BTN tidak sesuai dengan session.',
+                ];
+            }
+
+            [$paidAmount, $currency] = $this->resolveInquiryPaidAmount($inquiry, $session);
+
+            if (strtoupper($currency) !== 'IDR') {
+                return [
+                    'success' => false,
+                    'status' => $session->status,
+                    'session' => $session->fresh(),
+                    'error' => 'Inquiry BTN tidak menyertakan mata uang yang valid.',
+                ];
+            }
+
             $result = $this->processPaidSession($session, $paidAmount, $inquiry['response'] ?? []);
 
             return [
@@ -141,26 +200,14 @@ class PaymentGatewayProcessor
         }
 
         if (($inquiry['status'] ?? '') === 'not_found') {
-            return DB::transaction(function () use ($session): array {
-                /** @var PaymentGatewaySession $locked */
-                $locked = PaymentGatewaySession::query()
-                    ->whereKey($session->id)
-                    ->lockForUpdate()
-                    ->firstOrFail();
+            // Tidak langsung expire: VA baru bisa belum terbaca di BTN. Expiry lokal hanya mengikuti expired_at.
+            $session->forceFill(['provider_status' => 'not_found'])->save();
 
-                if ($locked->isPending()) {
-                    $locked->update([
-                        'status' => PaymentGatewaySession::STATUS_EXPIRED,
-                        'idempotency_key' => null,
-                    ]);
-                }
-
-                return [
-                    'success' => true,
-                    'status' => $locked->fresh()->status,
-                    'session' => $locked->fresh(),
-                ];
-            });
+            return [
+                'success' => true,
+                'status' => $session->status,
+                'session' => $session->fresh(),
+            ];
         }
 
         return [
@@ -168,6 +215,25 @@ class PaymentGatewayProcessor
             'status' => $session->status,
             'session' => $session->fresh(),
         ];
+    }
+
+    /**
+     * Inquiry VA BTN mengembalikan totalAmount (bukan paidAmount); VA bertipe fixed sehingga nominal bayar = tagihan.
+     *
+     * @param  array<string, mixed>  $inquiry
+     * @return array{0: string, 1: string}
+     */
+    private function resolveInquiryPaidAmount(array $inquiry, PaymentGatewaySession $session): array
+    {
+        foreach (['data.paidAmount', 'data.totalAmount'] as $path) {
+            $value = data_get($inquiry, $path.'.value');
+
+            if (is_string($value) && trim($value) !== '' && (float) $value > 0) {
+                return [trim($value), (string) data_get($inquiry, $path.'.currency', 'IDR')];
+            }
+        }
+
+        return [Money::formatBtnAmount($session->amount), (string) $session->currency];
     }
 
     private function settlePayable(mixed $payable, PaymentGatewaySession $session): void

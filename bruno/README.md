@@ -21,6 +21,12 @@ Bruno → **Open Collection** → folder `bruno/` di root repo.
 
 Tanpa prefix HTTP (`GET`/`POST`), tanpa nomor urut (`1.1`, `2.3`), tanpa suffix `by ID` / `by Slug`.
 
+## Body request
+
+- **JSON** untuk semua request yang tidak mengunggah file.
+- **Multipart** hanya untuk endpoint yang menerima file (`transfer_proof`, `prescription_file`, foto, dokumen). Field file opsional dibiarkan `disabled` agar mudah dipakai untuk metode VA.
+- Endpoint transaksi wajib header `Idempotency-Key: {{$randomUUID}}` (nilai baru setiap Send).
+
 ## Environment
 
 | File | `base_url` | `base_url_inbound` |
@@ -31,7 +37,20 @@ Tanpa prefix HTTP (`GET`/`POST`), tanpa nomor urut (`1.1`, `2.3`), tanpa suffix 
 | Env Production | `.../api/v1` | `.../api` |
 | Simkopdes Dev | API Merah Putih (outbound) | — |
 
-Variable: `token` (auto dari Login), `gateway_session_id` (dari response `payment.session_id`).
+Variable:
+
+| Variable | Sumber |
+| --- | --- |
+| `token` (secret) | Otomatis dari **auth/Login** |
+| `gateway_session_id`, `gateway_va_number`, `gateway_amount` | Otomatis dari response create transaksi VA (savings, loan, checkout, program) dan **payment/gateway/Poll Session** |
+| `gateway_trx_id` | Manual dari server (lihat Docs **Simulate BTN Callback**) |
+| `btn_api_secret` (secret) | Manual: `BTN_API_SECRET` server tujuan, hanya Local/Staging |
+
+## Uji VA BTN
+
+1. Buat transaksi dengan metode bayar `payment_mode: automatic` → VA tersimpan ke env.
+2. **payment/gateway/Poll Session** untuk cek status (`pending` / `paid` / `expired` / `failed`).
+3. **payment/gateway/Simulate BTN Callback** untuk mensimulasikan pembayaran tanpa menunggu BTN (signature HMAC dihitung otomatis).
 
 ## Fixtures upload
 
@@ -58,7 +77,7 @@ Folder `fixtures/` berisi file contoh untuk request multipart (PNG/PDF minimal).
 
 1. **Environment Local** → **auth/Login**
 2. Modul bisnis — query params list endpoint disabled by default (enable saat uji)
-3. Mutasi finansial: **`Idempotency-Key: {{$uuid}}`**
+3. Mutasi finansial: **`Idempotency-Key: {{$randomUUID}}`**
 4. Payment automatic: **payment/methods** → transaksi → **payment/gateway/Poll Session**
 
 ## Changelog

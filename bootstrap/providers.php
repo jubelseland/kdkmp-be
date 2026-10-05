@@ -3,6 +3,8 @@
 use App\Providers\AppServiceProvider;
 use App\Providers\Filament\AdminPanelProvider;
 use App\Providers\Filament\KoperasiPanelProvider;
+use App\Providers\Filament\OpsPanelProvider;
+use App\Providers\Filament\PimpinanPanelProvider;
 use App\Providers\Filament\SuperadminPanelProvider;
 use App\Providers\Filament\SuperadminUmumPanelProvider;
 use App\Providers\FortifyServiceProvider;
@@ -14,6 +16,8 @@ return [
     AppServiceProvider::class,
     AdminPanelProvider::class,
     KoperasiPanelProvider::class,
+    OpsPanelProvider::class,
+    PimpinanPanelProvider::class,
     SuperadminPanelProvider::class,
     SuperadminUmumPanelProvider::class,
     FortifyServiceProvider::class,

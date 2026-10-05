@@ -190,9 +190,9 @@ class OrderCheckoutService
         ];
     }
 
-    public function compensateFailedCheckout(Order $order): void
+    public function compensateFailedCheckout(Order $order, string $reason = 'Pembayaran gateway gagal'): void
     {
-        DB::transaction(function () use ($order): void {
+        DB::transaction(function () use ($order, $reason): void {
             $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->first();
 
             if (! $lockedOrder || $lockedOrder->status === 'cancelled') {
@@ -200,7 +200,7 @@ class OrderCheckoutService
             }
 
             $this->inventoryService->restoreForOrder($lockedOrder);
-            $this->orderRepository->cancel($lockedOrder, 'Pembayaran gateway gagal');
+            $this->orderRepository->cancel($lockedOrder, $reason);
         });
     }
 

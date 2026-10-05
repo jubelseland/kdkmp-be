@@ -76,6 +76,8 @@ class PaymentGatewayService
             return $existing;
         }
 
+        $this->assertPayableAwaitingPayment($payable);
+
         $metadata = $this->buildMetadata($payable);
         $resolvedDescription = $description ?? $metadata['description'];
 
@@ -230,7 +232,7 @@ class PaymentGatewayService
      */
     public function expireIfPastDue(PaymentGatewaySession $session): PaymentGatewaySession
     {
-        return DB::transaction(function () use ($session): PaymentGatewaySession {
+        $session = DB::transaction(function () use ($session): PaymentGatewaySession {
             /** @var PaymentGatewaySession $locked */
             $locked = PaymentGatewaySession::query()
                 ->whereKey($session->id)
@@ -247,6 +249,15 @@ class PaymentGatewayService
 
             return $locked->fresh();
         });
+
+        if ($session->status === PaymentGatewaySession::STATUS_EXPIRED) {
+            app(PaymentGatewayPayableCanceller::class)->cancelForEndedSession(
+                $session,
+                'Virtual Account kedaluwarsa sebelum dibayar.',
+            );
+        }
+
+        return $session;
     }
 
     public function expiryGraceSeconds(): int
@@ -356,6 +367,37 @@ class PaymentGatewayService
         }
 
         return array_merge($providerPayload ?? [], ['sibling_payable_ids' => $siblingIds]);
+    }
+
+    /**
+     * VA hanya dibuat untuk transaksi yang masih menunggu pembayaran (bukan yang sudah dibatalkan karena
+     * VA sebelumnya kedaluwarsa, ditolak, atau dikonfirmasi admin).
+     */
+    private function assertPayableAwaitingPayment(Model $payable): void
+    {
+        $status = $this->payableStatus($payable);
+
+        if ($status !== null && $status !== 'pending') {
+            throw new RuntimeException("Transaksi tidak lagi menunggu pembayaran (status: {$status}). Silakan buat transaksi baru.");
+        }
+    }
+
+    public function isPayableAwaitingPayment(?Model $payable): bool
+    {
+        return $payable !== null && $this->payableStatus($payable) === 'pending';
+    }
+
+    /**
+     * Status terkini transaksi bisnis langsung dari database.
+     */
+    public function payableStatus(Model $payable): ?string
+    {
+        $statusColumn = match (true) {
+            $payable instanceof SavingTransaction, $payable instanceof ProgramTransaction => 'confirmation_status',
+            default => 'status',
+        };
+
+        return $payable->newQuery()->whereKey($payable->getKey())->value($statusColumn);
     }
 
     private function idempotencyKey(string $provider, Model $payable): string

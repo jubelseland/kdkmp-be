@@ -92,18 +92,21 @@ class LoanPaymentsTable
                         'pending' => 'warning',
                         'confirmed' => 'success',
                         'rejected' => 'danger',
+                        'cancelled' => 'gray',
                         default => 'gray',
                     })
                     ->icon(fn (string $state): string => match ($state) {
                         'pending' => 'heroicon-o-clock',
                         'confirmed' => 'heroicon-o-check-circle',
                         'rejected' => 'heroicon-o-x-circle',
+                        'cancelled' => 'heroicon-o-arrow-uturn-left',
                         default => 'heroicon-o-question-mark-circle',
                     })
                     ->formatStateUsing(fn (string $state): string => match ($state) {
                         'pending' => 'Pending',
                         'confirmed' => 'Dikonfirmasi',
                         'rejected' => 'Ditolak',
+                        'cancelled' => 'Dibatalkan',
                         default => $state,
                     })
                     ->sortable(),
@@ -134,6 +137,7 @@ class LoanPaymentsTable
                         'pending' => 'Pending',
                         'confirmed' => 'Dikonfirmasi',
                         'rejected' => 'Ditolak',
+                        'cancelled' => 'Dibatalkan',
                     ]),
 
                 SelectFilter::make('payment_method_id')

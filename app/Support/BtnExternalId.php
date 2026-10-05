@@ -16,6 +16,8 @@ final class BtnExternalId
 
     public const PREFIX_INQUIRY = 'I';
 
+    public const PREFIX_REPORT = 'R';
+
     private const ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
     public static function generate(string $prefix): string

@@ -15,6 +15,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -22,6 +23,19 @@ use Throwable;
 
 class BtnVaProvider implements PaymentGatewayProvider
 {
+    /**
+     * Batas panjang field request create/update VA (spesifikasi BTN SNAP VA v2.04, B.2.1).
+     */
+    private const MAX_VIRTUAL_ACCOUNT_NAME = 30;
+
+    private const MAX_DESCRIPTION = 60;
+
+    private const MAX_PAYMENT = 40;
+
+    private const MAX_PAYMENT_CODE = 11;
+
+    private const MAX_CURRENT_ACCOUNT_NO = 16;
+
     private string $baseUrl;
 
     private string $institutionCode;
@@ -88,13 +102,22 @@ class BtnVaProvider implements PaymentGatewayProvider
         $trxPrefix = (string) ($metadata['trx_prefix'] ?? 'KDP'.$payable->getKey());
         $paymentLabel = (string) ($metadata['payment'] ?? 'PEMBAYARAN');
         $paymentCode = (string) ($metadata['payment_code'] ?? '000');
-        $additionalInfo = array_merge([
-            'description' => $description,
-            'payment' => $paymentLabel,
-            'paymentCode' => $paymentCode,
-            'currentAccountNo' => $currentAccountNo,
-            'member_number' => $member->member_number,
-        ], $metadata['additional_info'] ?? []);
+        if (! $this->isValidCurrentAccountNo($currentAccountNo)) {
+            return [
+                'success' => false,
+                'error' => 'Rekening settlement BTN harus berupa angka maksimal '.self::MAX_CURRENT_ACCOUNT_NO.' digit.',
+            ];
+        }
+
+        $reference = (string) (data_get($metadata, 'additional_info.reference_number')
+            ?? data_get($metadata, 'additional_info.order_number')
+            ?? '');
+        $additionalInfo = $this->buildAdditionalInfo(
+            description: $this->describeWithReference($description, $reference),
+            payment: $paymentLabel,
+            paymentCode: $paymentCode,
+            currentAccountNo: $currentAccountNo,
+        );
 
         $trxId = (string) ($metadata['trx_id'] ?? ($trxPrefix.time().substr((string) $payable->getKey(), -4)));
         $externalId = (string) ($metadata['external_id'] ?? BtnExternalId::generate(BtnExternalId::PREFIX_CREATE));
@@ -129,6 +152,72 @@ class BtnVaProvider implements PaymentGatewayProvider
     }
 
     /**
+     * Laporan pembayaran VA dari BTN (B.2.5 Report VA) untuk rentang tanggal (yyyy-MM-dd, WIB).
+     *
+     * @return array{
+     *     success: bool,
+     *     rows?: list<array{virtual_account_no: string, customer_no: string, name: string, paid_at: ?CarbonInterface, total_amount: string, paid_amount: string, raw: array<string, mixed>}>,
+     *     reference_no?: string|null,
+     *     response?: array<string, mixed>,
+     *     error?: string
+     * }
+     */
+    public function report(string $startDate, string $endDate): array
+    {
+        try {
+            $accessToken = $this->getAccessToken();
+
+            if (! $accessToken) {
+                return ['success' => false, 'error' => 'Gagal mendapatkan access token BTN.'];
+            }
+
+            $requestBody = [
+                'partnerServiceId' => '9'.str_pad($this->institutionCode, 4, '0', STR_PAD_LEFT),
+                'startDate' => $startDate,
+                'endDate' => $endDate,
+            ];
+            $timestamp = now()->setTimezone('Asia/Jakarta')->format('Y-m-d\TH:i:sP');
+            $response = $this->sendSignedPost(
+                '/transfer-va/report',
+                $requestBody,
+                $accessToken,
+                BtnExternalId::generate(BtnExternalId::PREFIX_REPORT),
+                $timestamp,
+            );
+            $responseData = $response->json() ?? [];
+
+            if (! $this->isBtnSuccess($responseData)) {
+                return [
+                    'success' => false,
+                    'error' => $responseData['responseMessage'] ?? 'Gagal mengambil laporan VA BTN.',
+                    'response' => $responseData,
+                ];
+            }
+
+            $rows = array_map(fn (array $row): array => [
+                'virtual_account_no' => trim((string) ($row['virtualAccountNo'] ?? '')),
+                'customer_no' => trim((string) ($row['customerNo'] ?? '')),
+                'name' => (string) ($row['virtualAccountName'] ?? ''),
+                'paid_at' => $this->parseBtnDateTime($row['trxDateTime'] ?? null),
+                'total_amount' => (string) data_get($row, 'totalAmount.value', ''),
+                'paid_amount' => (string) ($row['paidBills'] ?? data_get($row, 'paidAmount.value', '')),
+                'raw' => $row,
+            ], array_values(array_filter((array) ($responseData['virtualAccountData'] ?? []), 'is_array')));
+
+            return [
+                'success' => true,
+                'rows' => $rows,
+                'reference_no' => data_get($responseData, 'additionalInfo.referenceNo'),
+                'response' => $responseData,
+            ];
+        } catch (Throwable $e) {
+            Log::error('BTN Report VA Exception', ['error' => $e->getMessage()]);
+
+            return ['success' => false, 'error' => 'Terjadi kesalahan sistem saat mengambil laporan VA BTN.'];
+        }
+    }
+
+    /**
      * Update nominal and/or expiry for an existing pending BTN VA.
      *
      * @return array<string, mixed>
@@ -156,6 +245,10 @@ class BtnVaProvider implements PaymentGatewayProvider
                 return ['success' => false, 'error' => 'Rekening settlement BTN belum dikonfigurasi.'];
             }
 
+            if (! $this->isValidCurrentAccountNo($currentAccountNo)) {
+                return ['success' => false, 'error' => 'Rekening settlement BTN harus berupa angka maksimal '.self::MAX_CURRENT_ACCOUNT_NO.' digit.'];
+            }
+
             $expiredDate = $expiresAt?->setTimezone('Asia/Jakarta')->format('Y-m-d\TH:i:sP')
                 ?? $this->expiredDate();
             $timestamp = now()->setTimezone('Asia/Jakarta')->format('Y-m-d\TH:i:sP');
@@ -163,7 +256,7 @@ class BtnVaProvider implements PaymentGatewayProvider
                 'partnerServiceId' => (string) $session->partner_service_id,
                 'customerNo' => (string) $session->customer_no,
                 'virtualAccountNo' => (string) $session->external_order_id,
-                'virtualAccountName' => strtoupper(mb_substr((string) $session->member?->full_name, 0, 20)),
+                'virtualAccountName' => $this->virtualAccountName($session->member?->full_name),
                 'trxId' => (string) $session->external_trx_id,
                 'totalAmount' => [
                     'value' => Money::formatBtnAmount($amount),
@@ -171,9 +264,11 @@ class BtnVaProvider implements PaymentGatewayProvider
                 ],
                 'virtualAccountTrxType' => 'F',
                 'expiredDate' => $expiredDate,
-                'additionalInfo' => array_merge(
-                    (array) data_get($session->request_payload, 'additionalInfo', []),
-                    ['currentAccountNo' => $currentAccountNo],
+                'additionalInfo' => $this->buildAdditionalInfo(
+                    description: (string) data_get($session->request_payload, 'additionalInfo.description', ''),
+                    payment: (string) data_get($session->request_payload, 'additionalInfo.payment', 'PEMBAYARAN'),
+                    paymentCode: (string) data_get($session->request_payload, 'additionalInfo.paymentCode', '000'),
+                    currentAccountNo: $currentAccountNo,
                 ),
             ];
             if (! BtnExternalId::isValid($externalId)) {
@@ -276,7 +371,7 @@ class BtnVaProvider implements PaymentGatewayProvider
                 'partnerServiceId' => $vaInfo['partner_service_id'],
                 'customerNo' => $vaInfo['customer_no'],
                 'virtualAccountNo' => $vaInfo['virtual_account_no'],
-                'virtualAccountName' => strtoupper(mb_substr((string) $member->full_name, 0, 20)),
+                'virtualAccountName' => $this->virtualAccountName($member->full_name),
                 'trxId' => $trxId,
                 'totalAmount' => [
                     'value' => Money::formatBtnAmount($amount),
@@ -284,12 +379,7 @@ class BtnVaProvider implements PaymentGatewayProvider
                 ],
                 'virtualAccountTrxType' => 'F',
                 'expiredDate' => $expiredDate,
-                'additionalInfo' => array_merge([
-                    'description' => $description,
-                    'payment' => 'PEMBAYARAN',
-                    'paymentCode' => '000',
-                    'currentAccountNo' => '',
-                ], $additionalInfo),
+                'additionalInfo' => $additionalInfo,
             ];
 
             $response = $this->sendSignedPost('/transfer-va/create-va', $requestBody, $accessToken, $externalId, $timestamp);
@@ -583,6 +673,73 @@ class BtnVaProvider implements PaymentGatewayProvider
     /**
      * @param  array<string, mixed>  $responseData
      */
+    /**
+     * additionalInfo hanya berisi field yang didefinisikan spesifikasi BTN, dipotong sesuai batas panjangnya.
+     *
+     * @return array{description: string, payment: string, paymentCode: string, currentAccountNo: string}
+     */
+    private function buildAdditionalInfo(string $description, string $payment, string $paymentCode, string $currentAccountNo): array
+    {
+        return [
+            'description' => $this->limitText($description, self::MAX_DESCRIPTION),
+            'payment' => $this->limitText($payment, self::MAX_PAYMENT),
+            'paymentCode' => $this->limitText($paymentCode, self::MAX_PAYMENT_CODE),
+            'currentAccountNo' => $currentAccountNo,
+        ];
+    }
+
+    private function describeWithReference(string $description, string $reference): string
+    {
+        $description = trim($description);
+
+        if ($reference === '' || str_contains($description, $reference)) {
+            return $description;
+        }
+
+        return trim($reference.' '.$description);
+    }
+
+    private function virtualAccountName(?string $fullName): string
+    {
+        $name = $this->limitText(mb_strtoupper((string) $fullName), self::MAX_VIRTUAL_ACCOUNT_NAME);
+
+        return $name !== '' ? $name : 'ANGGOTA KOPERASI';
+    }
+
+    /**
+     * trxDateTime BTN bisa berformat ISO 8601 basic (20180206T170135Z) atau extended.
+     */
+    private function parseBtnDateTime(mixed $value): ?CarbonInterface
+    {
+        $value = is_string($value) ? trim($value) : '';
+
+        if ($value === '') {
+            return null;
+        }
+
+        try {
+            $parsed = preg_match('/^\d{8}T\d{6}Z$/', $value) === 1
+                ? Carbon::createFromFormat('Ymd\THis\Z', $value, 'UTC')
+                : Carbon::parse($value);
+
+            return $parsed->setTimezone(config('app.timezone'));
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    private function limitText(string $value, int $maxLength): string
+    {
+        $normalized = trim((string) preg_replace('/\s+/u', ' ', $value));
+
+        return rtrim(mb_substr($normalized, 0, $maxLength));
+    }
+
+    private function isValidCurrentAccountNo(string $currentAccountNo): bool
+    {
+        return preg_match('/^\d{1,'.self::MAX_CURRENT_ACCOUNT_NO.'}$/', $currentAccountNo) === 1;
+    }
+
     private function isBtnSuccess(array $responseData): bool
     {
         $responseCode = (string) ($responseData['responseCode'] ?? '');

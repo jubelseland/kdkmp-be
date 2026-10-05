@@ -24,7 +24,7 @@ class IndexSavingTransactionRequest extends FormRequest
             'saving_account_id' => ['sometimes', 'integer', 'min:1'],
             'transaction_type' => ['sometimes', 'string', 'max:50'],
             'flow' => ['sometimes', 'string', Rule::in(['deposit', 'withdrawal'])],
-            'confirmation_status' => ['sometimes', 'string', Rule::in(['pending', 'confirmed', 'rejected'])],
+            'confirmation_status' => ['sometimes', 'string', Rule::in(['pending', 'confirmed', 'rejected', 'cancelled'])],
             'date_from' => ['sometimes', 'date_format:Y-m-d'],
             'date_to' => ['sometimes', 'date_format:Y-m-d', 'after_or_equal:date_from'],
             'search' => ['sometimes', 'string', 'max:255'],

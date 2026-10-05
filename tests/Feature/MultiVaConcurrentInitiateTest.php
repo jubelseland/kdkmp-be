@@ -10,6 +10,7 @@ use App\Models\SavingAccount;
 use App\Models\SavingTransaction;
 use App\Models\SavingType;
 use App\Services\PaymentGateway\PaymentGatewayService;
+use App\Support\MemberNumberGenerator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
@@ -78,6 +79,7 @@ it('menghasilkan satu primary dan satu dynamic pada dua initiate berurutan', fun
 
     $member = Member::create([
         'cooperative_id' => $cooperative->id,
+        'member_number' => MemberNumberGenerator::generate($cooperative->id),
         'nik' => '3201999999999999',
         'full_name' => 'Anggota Multi VA',
         'gender' => 'male',

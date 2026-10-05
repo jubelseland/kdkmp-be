@@ -5,10 +5,10 @@ info:
 
 http:
   method: GET
-  url: "{{base_url}}/auth/villages"
+  url: "{{base_url}}/auth/villages?district_id=10"
   params:
     - name: district_id
-      value: "1"
+      value: "10"
       type: query
       description: Wajib — ID kecamatan
 

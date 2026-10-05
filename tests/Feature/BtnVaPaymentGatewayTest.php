@@ -30,7 +30,6 @@ beforeEach(function (): void {
         'services.btn.api_secret' => 'test-api-secret',
         'services.btn.oauth_id' => 'test-oauth-id',
         'services.btn.base_url' => 'https://devapi.btn.co.id/snap/v1',
-        'services.btn.is_production' => false,
         'services.btn.private_key_path' => storage_path('keys/btn_private_key.pem'),
         'services.btn.va_expiry_minutes' => 30,
     ]);

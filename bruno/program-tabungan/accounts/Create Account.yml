@@ -11,8 +11,8 @@ http:
     data: |-
       {
           "program_package_id": 1,
-          "tenor_months": 36, // Tenor minimal 6 dan maksimal 60 bulan.
-          "start_date": "2026-07-20"
+          "tenor_months": 12, // Tenor minimal 6 dan maksimal 60 bulan.
+          "start_date": "2026-10-05"
       }
   auth: inherit
 
@@ -21,3 +21,4 @@ settings:
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+  forwardAuthorizationHeader: true

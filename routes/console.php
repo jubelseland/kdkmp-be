@@ -51,6 +51,16 @@ Schedule::command('payments:inquire-pending-gateway-sessions --limit=50')
     ->description('Fallback callback BTN: inquiry VA pending dan settle jika sudah dibayar')
     ->withoutOverlapping();
 
+Schedule::command('payments:reconcile-btn-va')
+    ->dailyAt('02:00')
+    ->description('Rekonsiliasi pembayaran VA BTN kemarin dengan laporan bank')
+    ->withoutOverlapping();
+
+Schedule::command('payments:prune-cancelled-transactions --days=90')
+    ->dailyAt('03:00')
+    ->description('Soft delete transaksi yang dibatalkan otomatis karena VA (retensi 90 hari)')
+    ->withoutOverlapping();
+
 Schedule::command('payments:expire-gateway-sessions --limit=100')
     ->everyFiveMinutes()
     ->description('Expire payment gateway sessions yang sudah lewat expired_at')

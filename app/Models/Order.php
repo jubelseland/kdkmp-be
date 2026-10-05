@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Helpers\NumberGenerator;
+use App\Traits\TracksGatewayCancellation;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,7 +13,7 @@ use RuntimeException;
 
 class Order extends Model
 {
-    use SoftDeletes;
+    use SoftDeletes, TracksGatewayCancellation;
 
     protected $fillable = [
         'cooperative_id',

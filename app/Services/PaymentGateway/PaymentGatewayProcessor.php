@@ -28,13 +28,20 @@ class PaymentGatewayProcessor
     /**
      * Settle a paid gateway session. Idempotent.
      *
+     * $allowEndedSession: izinkan settle session expired/failed (pembayaran yang callback-nya terlambat)
+     * selama transaksinya masih pending.
+     *
      * @param  array<string, mixed>  $callbackData
      * @return array{success: bool, error?: string, already_paid?: bool}
      */
-    public function processPaidSession(PaymentGatewaySession $session, string|int $paidAmount, array $callbackData = []): array
-    {
+    public function processPaidSession(
+        PaymentGatewaySession $session,
+        string|int $paidAmount,
+        array $callbackData = [],
+        bool $allowEndedSession = false,
+    ): array {
         try {
-            return DB::transaction(function () use ($session, $paidAmount, $callbackData): array {
+            return DB::transaction(function () use ($session, $paidAmount, $callbackData, $allowEndedSession): array {
                 /** @var PaymentGatewaySession $locked */
                 $locked = PaymentGatewaySession::query()
                     ->whereKey($session->id)
@@ -45,7 +52,12 @@ class PaymentGatewayProcessor
                     return ['success' => true, 'already_paid' => true];
                 }
 
-                if (! $locked->isPending()) {
+                $isEndedSession = in_array($locked->status, [
+                    PaymentGatewaySession::STATUS_EXPIRED,
+                    PaymentGatewaySession::STATUS_FAILED,
+                ], true);
+
+                if (! $locked->isPending() && ! ($allowEndedSession && $isEndedSession)) {
                     return [
                         'success' => false,
                         'error' => "Session status tidak valid untuk settlement: {$locked->status}",
@@ -72,6 +84,7 @@ class PaymentGatewayProcessor
 
                 $locked->update([
                     'status' => PaymentGatewaySession::STATUS_PAID,
+                    'provider_status' => $isEndedSession ? 'paid_after_expiry' : $locked->provider_status,
                     'paid_at' => now(),
                     'idempotency_key' => null,
                     'payment_request_id' => is_string($paymentRequestId) && $paymentRequestId !== ''

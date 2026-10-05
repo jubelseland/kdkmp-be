@@ -15,9 +15,9 @@ http:
       {
         "bank_name": "BCA",
         "account_number": "12345678999",
-        "account_holder_name": "Aelzio",
+        "account_holder_name": "John Doe",
         "is_active": true,
-        "is_primary": false,
+        "is_primary": true,
         "description": "Opsional"
       }
   auth: inherit
@@ -27,3 +27,4 @@ settings:
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+  forwardAuthorizationHeader: true

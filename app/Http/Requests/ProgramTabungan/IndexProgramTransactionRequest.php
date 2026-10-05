@@ -22,7 +22,7 @@ class IndexProgramTransactionRequest extends FormRequest
         return [
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'transaction_type' => ['sometimes', 'string', Rule::in(['deposit', 'withdrawal', 'booking', 'refund'])],
-            'confirmation_status' => ['sometimes', 'string', Rule::in(['pending', 'confirmed', 'rejected'])],
+            'confirmation_status' => ['sometimes', 'string', Rule::in(['pending', 'confirmed', 'rejected', 'cancelled'])],
             'start_date' => ['sometimes', 'date_format:Y-m-d'],
             'end_date' => ['sometimes', 'date_format:Y-m-d', 'after_or_equal:start_date'],
             'search' => ['sometimes', 'string', 'max:255'],

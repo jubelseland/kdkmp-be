@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Traits\TracksGatewayCancellation;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,7 +10,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class LoanPayment extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, SoftDeletes, TracksGatewayCancellation;
 
     protected $fillable = [
         'cooperative_id',
@@ -110,7 +111,7 @@ class LoanPayment extends Model
      */
     public function getAmountFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->amount, 0, ',', '.');
+        return 'Rp '.number_format($this->amount, 0, ',', '.');
     }
 
     /**
@@ -118,7 +119,7 @@ class LoanPayment extends Model
      */
     public function getPrincipalPaymentFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->principal_payment, 0, ',', '.');
+        return 'Rp '.number_format($this->principal_payment, 0, ',', '.');
     }
 
     /**
@@ -126,7 +127,7 @@ class LoanPayment extends Model
      */
     public function getInterestPaymentFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->interest_payment, 0, ',', '.');
+        return 'Rp '.number_format($this->interest_payment, 0, ',', '.');
     }
 
     /**
@@ -134,7 +135,7 @@ class LoanPayment extends Model
      */
     public function getLateFeePaymentFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->late_fee_payment, 0, ',', '.');
+        return 'Rp '.number_format($this->late_fee_payment, 0, ',', '.');
     }
 
     /**

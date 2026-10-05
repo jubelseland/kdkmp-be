@@ -59,7 +59,8 @@ class SavingRepository implements SavingRepositoryInterface
 
         $query = SavingTransaction::with(['savingAccount.savingType', 'paymentMethod'])
             ->whereIn('saving_account_id', $savingAccountIds)
-            ->where('cooperative_id', $cooperativeId);
+            ->where('cooperative_id', $cooperativeId)
+            ->visibleToMember($filters['confirmation_status'] ?? null);
 
         if (! empty($filters['saving_account_id'])) {
             $query->where('saving_account_id', $filters['saving_account_id']);

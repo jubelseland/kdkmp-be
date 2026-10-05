@@ -95,6 +95,7 @@ class ListProgramTransactions extends ListRecords
                                     'pending' => 'Menunggu',
                                     'confirmed' => 'Disetujui',
                                     'rejected' => 'Ditolak',
+                                    'cancelled' => 'Dibatalkan',
                                 ])
                                 ->native(false)
                                 ->helperText('Kosongkan untuk export semua status'),

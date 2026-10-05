@@ -6,6 +6,7 @@ use App\Enums\CooperativeType;
 use App\Enums\PaymentMode;
 use App\Models\Cooperative;
 use App\Models\Member;
+use App\Models\PaymentGatewayCallbackEvent;
 use App\Models\PaymentGatewaySession;
 use App\Models\PaymentMethod;
 use App\Models\SavingAccount;
@@ -231,4 +232,101 @@ it('menolak callback bila identitas VA tidak konsisten dengan trxId', function (
     expect($result->httpStatus)->toBe(400)
         ->and($result->responseCode())->toBe('4002500')
         ->and($session->fresh()->status)->toBe(PaymentGatewaySession::STATUS_PENDING);
+});
+
+function lateCallbackPayload(PaymentGatewaySession $session, string $paymentRequestId, string $amount = '50000.00', ?string $trxId = null): array
+{
+    return [
+        'partnerServiceId' => $session->partner_service_id,
+        'customerNo' => $session->customer_no,
+        'virtualAccountNo' => $session->external_order_id,
+        'virtualAccountName' => 'ANGGOTA',
+        'trxId' => $trxId ?? $session->external_trx_id,
+        'paymentRequestId' => $paymentRequestId,
+        'paidAmount' => ['value' => $amount, 'currency' => 'IDR'],
+        'trxDateTime' => now()->toIso8601String(),
+    ];
+}
+
+it('mengakui callback terlambat dan memasukkan ke antrean tinjau saat transaksi sudah dibatalkan', function (): void {
+    ['session' => $session, 'transaction' => $transaction] = callbackServicePendingSession(50000);
+    $session->update(['status' => PaymentGatewaySession::STATUS_EXPIRED]);
+    $transaction->update(['confirmation_status' => 'cancelled']);
+
+    $result = app(BtnVaPaymentCallbackService::class)->handle(lateCallbackPayload($session, 'PREQ-LATE-1'));
+    $event = PaymentGatewayCallbackEvent::query()->where('payment_request_id', 'PREQ-LATE-1')->first();
+
+    expect($result->isSuccessful())->toBeTrue()
+        ->and($event->needsReview())->toBeTrue()
+        ->and($event->cooperative_id)->toBe($session->cooperative_id)
+        ->and($event->review_reason)->toContain('kedaluwarsa')
+        ->and($session->fresh()->status)->toBe(PaymentGatewaySession::STATUS_EXPIRED)
+        ->and($session->fresh()->provider_status)->toBe('paid_after_expiry')
+        ->and($transaction->fresh()->confirmation_status)->toBe('cancelled');
+});
+
+it('men-settle callback terlambat saat transaksi masih pending', function (): void {
+    ['session' => $session, 'transaction' => $transaction] = callbackServicePendingSession(50000);
+    $session->update(['status' => PaymentGatewaySession::STATUS_FAILED]);
+
+    $result = app(BtnVaPaymentCallbackService::class)->handle(lateCallbackPayload($session, 'PREQ-LATE-2'));
+
+    expect($result->isSuccessful())->toBeTrue()
+        ->and($session->fresh()->status)->toBe(PaymentGatewaySession::STATUS_PAID)
+        ->and($session->fresh()->provider_status)->toBe('paid_after_expiry')
+        ->and($transaction->fresh()->confirmation_status)->toBe('confirmed')
+        ->and(PaymentGatewayCallbackEvent::query()->needsReview()->count())->toBe(0);
+});
+
+it('mengabaikan pengiriman ulang callback terlambat dengan paymentRequestId yang sama', function (): void {
+    ['session' => $session, 'transaction' => $transaction] = callbackServicePendingSession(50000);
+    $session->update(['status' => PaymentGatewaySession::STATUS_EXPIRED]);
+    $transaction->update(['confirmation_status' => 'cancelled']);
+    $service = app(BtnVaPaymentCallbackService::class);
+
+    $service->handle(lateCallbackPayload($session, 'PREQ-LATE-3'));
+    $replay = $service->handle(lateCallbackPayload($session, 'PREQ-LATE-3'));
+
+    expect($replay->isSuccessful())->toBeTrue()
+        ->and(PaymentGatewayCallbackEvent::query()->where('payment_request_id', 'PREQ-LATE-3')->count())->toBe(1);
+});
+
+it('menolak callback terlambat bila nominal tidak cocok', function (): void {
+    ['session' => $session] = callbackServicePendingSession(50000);
+    $session->update(['status' => PaymentGatewaySession::STATUS_EXPIRED]);
+
+    $result = app(BtnVaPaymentCallbackService::class)->handle(lateCallbackPayload($session, 'PREQ-LATE-4', '1000.00'));
+
+    expect($result->httpStatus)->toBe(400)
+        ->and(PaymentGatewayCallbackEvent::query()->where('payment_request_id', 'PREQ-LATE-4')->exists())->toBeFalse();
+});
+
+it('tidak salah mengakui callback terlambat ke tagihan lama yang sudah lunas di VA utama yang sama', function (): void {
+    ['session' => $expiredSession, 'transaction' => $transaction] = callbackServicePendingSession(50000);
+    $paidSession = $expiredSession->replicate()->fill([
+        'external_trx_id' => 'TRX-OLD-PAID',
+        'status' => PaymentGatewaySession::STATUS_PAID,
+        'payment_request_id' => 'PREQ-OLD',
+    ]);
+    $paidSession->save();
+    $expiredSession->update(['status' => PaymentGatewaySession::STATUS_EXPIRED]);
+    $transaction->update(['confirmation_status' => 'cancelled']);
+
+    app(BtnVaPaymentCallbackService::class)->handle(lateCallbackPayload($expiredSession, 'PREQ-LATE-5'));
+    $event = PaymentGatewayCallbackEvent::query()->where('payment_request_id', 'PREQ-LATE-5')->first();
+
+    expect($event->payment_gateway_session_id)->toBe($expiredSession->id)
+        ->and($event->needsReview())->toBeTrue();
+});
+
+it('memasukkan ke antrean tinjau pembayaran ke VA lunas dengan trxId yang tidak dikenal', function (): void {
+    ['session' => $session] = callbackServicePendingSession(50000);
+    $session->update(['status' => PaymentGatewaySession::STATUS_PAID]);
+
+    $result = app(BtnVaPaymentCallbackService::class)->handle(lateCallbackPayload($session, 'PREQ-UNKNOWN', trxId: 'TRX-TIDAK-DIKENAL'));
+    $event = PaymentGatewayCallbackEvent::query()->where('payment_request_id', 'PREQ-UNKNOWN')->first();
+
+    expect($result->isSuccessful())->toBeTrue()
+        ->and($event->needsReview())->toBeTrue()
+        ->and($event->review_reason)->toContain('trxId tidak dikenal');
 });

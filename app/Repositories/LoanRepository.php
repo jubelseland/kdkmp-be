@@ -145,6 +145,7 @@ class LoanRepository implements LoanRepositoryInterface
         return LoanPayment::query()
             ->with(['paymentMethod', 'loanSchedule', 'processedBy'])
             ->where('loan_id', $loanId)
+            ->visibleToMember()
             ->orderByDesc('created_at')
             ->paginate($perPage);
     }

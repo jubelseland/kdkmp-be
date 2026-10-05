@@ -222,18 +222,21 @@ class SavingTransactionsRelationManager extends RelationManager
                         'pending' => 'heroicon-o-clock',
                         'confirmed' => 'heroicon-o-check-circle',
                         'rejected' => 'heroicon-o-x-circle',
+                        'cancelled' => 'heroicon-o-arrow-uturn-left',
                         default => null,
                     })
                     ->color(fn (string $state): string => match ($state) {
                         'pending' => 'warning',
                         'confirmed' => 'success',
                         'rejected' => 'danger',
+                        'cancelled' => 'gray',
                         default => 'gray',
                     })
                     ->formatStateUsing(fn (string $state): string => match ($state) {
                         'pending' => 'Pending',
                         'confirmed' => 'Dikonfirmasi',
                         'rejected' => 'Ditolak',
+                        'cancelled' => 'Dibatalkan',
                         default => $state,
                     })
                     ->sortable(),
@@ -255,6 +258,7 @@ class SavingTransactionsRelationManager extends RelationManager
                         'pending' => 'Pending',
                         'confirmed' => 'Dikonfirmasi',
                         'rejected' => 'Ditolak',
+                        'cancelled' => 'Dibatalkan',
                     ]),
                 Filter::make('transaction_date')
                     ->form([

@@ -3,8 +3,8 @@
 namespace App\Filament\Resources\ProgramTransactions\Tables;
 
 use App\Filament\Resources\ProgramTransactions\Actions\ApproveProgramTransactionAction;
-use App\Support\MediaUrl;
 use App\Filament\Resources\ProgramTransactions\Actions\RejectProgramTransactionAction;
+use App\Support\MediaUrl;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
@@ -13,6 +13,7 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
@@ -50,14 +51,14 @@ class ProgramTransactionsTable
                 TextColumn::make('transaction_type')
                     ->label('Tipe')
                     ->badge()
-                    ->color(fn(string $state) => match ($state) {
+                    ->color(fn (string $state) => match ($state) {
                         'deposit' => 'success',
                         'withdrawal' => 'danger',
                         'booking' => 'warning',
                         'refund' => 'info',
                         default => 'gray',
                     })
-                    ->formatStateUsing(fn(string $state) => match ($state) {
+                    ->formatStateUsing(fn (string $state) => match ($state) {
                         'deposit' => 'Setoran',
                         'withdrawal' => 'Penarikan',
                         'booking' => 'Booking',
@@ -73,16 +74,18 @@ class ProgramTransactionsTable
                 TextColumn::make('confirmation_status')
                     ->label('Status')
                     ->badge()
-                    ->color(fn(string $state) => match ($state) {
+                    ->color(fn (string $state) => match ($state) {
                         'pending' => 'warning',
                         'confirmed' => 'success',
                         'rejected' => 'danger',
+                        'cancelled' => 'gray',
                         default => 'gray',
                     })
-                    ->formatStateUsing(fn(string $state) => match ($state) {
+                    ->formatStateUsing(fn (string $state) => match ($state) {
                         'pending' => 'Menunggu',
                         'confirmed' => 'Disetujui',
                         'rejected' => 'Ditolak',
+                        'cancelled' => 'Dibatalkan',
                         default => ucfirst($state),
                     })
                     ->sortable(),
@@ -113,6 +116,7 @@ class ProgramTransactionsTable
                         'pending' => 'Menunggu',
                         'confirmed' => 'Disetujui',
                         'rejected' => 'Ditolak',
+                        'cancelled' => 'Dibatalkan',
                     ]),
                 SelectFilter::make('transaction_type')
                     ->label('Tipe')
@@ -125,15 +129,15 @@ class ProgramTransactionsTable
                 Filter::make('transaction_date')
                     ->label('Rentang Tanggal')
                     ->form([
-                        \Filament\Forms\Components\DatePicker::make('from')
+                        DatePicker::make('from')
                             ->label('Dari'),
-                        \Filament\Forms\Components\DatePicker::make('until')
+                        DatePicker::make('until')
                             ->label('Sampai'),
                     ])
                     ->query(function (Builder $query, array $data): Builder {
                         return $query
-                            ->when($data['from'] ?? null, fn(Builder $q, $date) => $q->whereDate('transaction_date', '>=', $date))
-                            ->when($data['until'] ?? null, fn(Builder $q, $date) => $q->whereDate('transaction_date', '<=', $date));
+                            ->when($data['from'] ?? null, fn (Builder $q, $date) => $q->whereDate('transaction_date', '>=', $date))
+                            ->when($data['until'] ?? null, fn (Builder $q, $date) => $q->whereDate('transaction_date', '<=', $date));
                     }),
                 TrashedFilter::make(),
             ])
@@ -144,7 +148,7 @@ class ProgramTransactionsTable
                         ->icon('heroicon-o-photo')
                         ->url(fn ($record) => MediaUrl::fromKey($record->transfer_proof), true)
                         ->openUrlInNewTab()
-                        ->visible(fn($record) => filled($record->transfer_proof)),
+                        ->visible(fn ($record) => filled($record->transfer_proof)),
                     ViewAction::make()
                         ->label('Detail'),
                     ApproveProgramTransactionAction::make(),

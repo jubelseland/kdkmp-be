@@ -8,7 +8,7 @@ use App\Data\BtnVaCallbackResult;
 use App\Helpers\Money;
 use App\Models\PaymentGatewayCallbackEvent;
 use App\Models\PaymentGatewaySession;
-use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class BtnVaPaymentCallbackService
@@ -33,6 +33,17 @@ class BtnVaPaymentCallbackService
      */
     public function handle(array $data): BtnVaCallbackResult
     {
+        return DB::transaction(
+            fn (): BtnVaCallbackResult => $this->handleWithinTransaction($data),
+            attempts: 3,
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function handleWithinTransaction(array $data): BtnVaCallbackResult
+    {
         foreach (self::REQUIRED_FIELDS as $field) {
             if (! isset($data[$field])) {
                 return new BtnVaCallbackResult(400, [
@@ -45,12 +56,13 @@ class BtnVaPaymentCallbackService
         $virtualAccountNo = (string) $data['virtualAccountNo'];
         $trxId = (string) $data['trxId'];
         $paymentRequestId = (string) $data['paymentRequestId'];
-        $paidAmount = (float) ($data['paidAmount']['value'] ?? 0);
+        $paidAmount = (string) ($data['paidAmount']['value'] ?? '');
         $currency = (string) ($data['paidAmount']['currency'] ?? 'IDR');
         $trxDateTime = $data['trxDateTime'] ?? now()->toIso8601String();
         $referenceNo = $data['referenceNo'] ?? null;
         $journalNum = $data['journalNum'] ?? null;
         $customerNo = (string) $data['customerNo'];
+        $partnerServiceId = (string) $data['partnerServiceId'];
 
         $existingEvent = PaymentGatewayCallbackEvent::query()
             ->where('provider', 'btn')
@@ -58,6 +70,17 @@ class BtnVaPaymentCallbackService
             ->first();
 
         if ($existingEvent) {
+            if (! $this->eventMatches($existingEvent, $data)) {
+                Log::warning('BTN VA Callback - Conflicting paymentRequestId', [
+                    'payment_request_id' => $paymentRequestId,
+                ]);
+
+                return new BtnVaCallbackResult(409, [
+                    'responseCode' => '4092500',
+                    'responseMessage' => 'Conflicting payment request',
+                ]);
+            }
+
             return $this->successResult(
                 $data,
                 $paidAmount,
@@ -114,7 +137,15 @@ class BtnVaPaymentCallbackService
             ]);
         }
 
-        if (! $this->matchesSession($session, $customerNo, $currency, $paidAmount)) {
+        if (! $this->matchesSession(
+            $session,
+            $partnerServiceId,
+            $customerNo,
+            $virtualAccountNo,
+            $trxId,
+            $currency,
+            $paidAmount,
+        )) {
             Log::warning('BTN VA Callback - Session mismatch', [
                 'session_id' => $session->id,
                 'customer_no' => $customerNo,
@@ -128,16 +159,33 @@ class BtnVaPaymentCallbackService
             ]);
         }
 
+        if (! $this->recordCallbackEvent($paymentRequestId, $trxId, $session->id, $data)) {
+            $event = PaymentGatewayCallbackEvent::query()
+                ->where('provider', 'btn')
+                ->where('payment_request_id', $paymentRequestId)
+                ->first();
+
+            return $event && $this->eventMatches($event, $data)
+                ? $this->successResult($data, $paidAmount, $currency, $trxDateTime, $referenceNo, $journalNum, $customerNo, $trxId, $paymentRequestId, $virtualAccountNo)
+                : new BtnVaCallbackResult(409, [
+                    'responseCode' => '4092500',
+                    'responseMessage' => 'Conflicting payment request',
+                ]);
+        }
+
         $result = $this->processor->processPaidSession($session, $paidAmount, $data);
 
         if (! ($result['success'] ?? false)) {
+            PaymentGatewayCallbackEvent::query()
+                ->where('provider', 'btn')
+                ->where('payment_request_id', $paymentRequestId)
+                ->delete();
+
             return new BtnVaCallbackResult(500, [
                 'responseCode' => '5002500',
                 'responseMessage' => $result['error'] ?? 'Failed to process payment',
             ]);
         }
-
-        $this->recordCallbackEvent($paymentRequestId, $trxId, $session->id, $data);
 
         return $this->successResult(
             $data,
@@ -161,6 +209,7 @@ class BtnVaPaymentCallbackService
                 ->where('provider', 'btn')
                 ->where('channel', 'virtual_account')
                 ->where('external_trx_id', $trxId)
+                ->lockForUpdate()
                 ->first();
 
             if ($byTrx) {
@@ -174,6 +223,7 @@ class BtnVaPaymentCallbackService
             ->where('channel', 'virtual_account')
             ->where('external_order_id', $virtualAccountNo)
             ->orderBy('id')
+            ->lockForUpdate()
             ->get();
 
         if ($byVa->count() === 1) {
@@ -185,10 +235,19 @@ class BtnVaPaymentCallbackService
 
     private function matchesSession(
         PaymentGatewaySession $session,
+        string $partnerServiceId,
         string $customerNo,
+        string $virtualAccountNo,
+        string $trxId,
         string $currency,
-        float $paidAmount,
+        string $paidAmount,
     ): bool {
+        if (trim((string) $session->partner_service_id) !== trim($partnerServiceId)
+            || trim((string) $session->external_order_id) !== trim($virtualAccountNo)
+            || trim((string) $session->external_trx_id) !== trim($trxId)) {
+            return false;
+        }
+
         if ($session->customer_no && trim($session->customer_no) !== trim($customerNo)) {
             return false;
         }
@@ -197,9 +256,20 @@ class BtnVaPaymentCallbackService
             return false;
         }
 
-        $amountDiff = abs((float) $session->amount - $paidAmount);
+        return Money::amountsMatch($session->amount, $paidAmount);
+    }
 
-        return $amountDiff <= 1;
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function eventMatches(PaymentGatewayCallbackEvent $event, array $data): bool
+    {
+        $payload = $event->payload ?? [];
+
+        return (string) data_get($payload, 'trxId') === (string) data_get($data, 'trxId')
+            && (string) data_get($payload, 'virtualAccountNo') === (string) data_get($data, 'virtualAccountNo')
+            && (string) data_get($payload, 'paidAmount.value') === (string) data_get($data, 'paidAmount.value')
+            && (string) data_get($payload, 'paidAmount.currency') === (string) data_get($data, 'paidAmount.currency');
     }
 
     /**
@@ -210,21 +280,16 @@ class BtnVaPaymentCallbackService
         string $trxId,
         ?int $sessionId,
         array $payload,
-    ): void {
-        try {
-            PaymentGatewayCallbackEvent::query()->create([
-                'provider' => 'btn',
-                'payment_request_id' => $paymentRequestId,
-                'external_trx_id' => $trxId,
-                'payment_gateway_session_id' => $sessionId,
-                'payload' => $payload,
-            ]);
-        } catch (QueryException $e) {
-            Log::info('BTN VA Callback - Duplicate paymentRequestId ignored', [
-                'payment_request_id' => $paymentRequestId,
-                'error' => $e->getMessage(),
-            ]);
-        }
+    ): bool {
+        return PaymentGatewayCallbackEvent::query()->insertOrIgnore([
+            'provider' => 'btn',
+            'payment_request_id' => $paymentRequestId,
+            'external_trx_id' => $trxId,
+            'payment_gateway_session_id' => $sessionId,
+            'payload' => json_encode($payload, JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]) === 1;
     }
 
     /**
@@ -232,7 +297,7 @@ class BtnVaPaymentCallbackService
      */
     private function successResult(
         array $data,
-        float $paidAmount,
+        string $paidAmount,
         string $currency,
         mixed $trxDateTime,
         mixed $referenceNo,

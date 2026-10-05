@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -20,14 +21,52 @@ final class BtnSignatureVerifier
             return false;
         }
 
-        return self::verifyHmacSignature(
-            rawBody: $request->getContent(),
-            timestamp: $timestamp,
-            signature: $signature,
-            httpMethod: 'POST',
-            path: '/snap/v1/transfer-va/payment',
-            apiSecret: $apiSecret,
-        );
+        try {
+            $signedAt = CarbonImmutable::parse($timestamp);
+        } catch (\Throwable) {
+            return false;
+        }
+
+        $maxSkew = max(0, (int) config('services.btn.callback_max_skew_seconds', 300));
+        if ($signedAt->diffInSeconds(now(), true) > $maxSkew) {
+            return false;
+        }
+
+        $candidatePaths = self::vaPaymentCallbackCandidatePaths($request);
+
+        foreach ($candidatePaths as $path) {
+            if (self::verifyHmacSignature(
+                rawBody: $request->getContent(),
+                timestamp: $timestamp,
+                signature: $signature,
+                httpMethod: 'POST',
+                path: $path,
+                apiSecret: $apiSecret,
+            )) {
+                return true;
+            }
+        }
+
+        Log::warning('BTN VA Callback - Invalid Signature', [
+            'candidate_paths' => $candidatePaths,
+        ]);
+
+        return false;
+    }
+
+    /**
+     * EndpointUrl yang mungkin ditandatangani BTN: path request sebenarnya (termasuk prefix /api
+     * dan subpath aplikasi) serta path kanonik SNAP tanpa prefix aplikasi.
+     *
+     * @return list<string>
+     */
+    private static function vaPaymentCallbackCandidatePaths(Request $request): array
+    {
+        return array_values(array_unique(array_filter([
+            (string) parse_url($request->getRequestUri(), PHP_URL_PATH),
+            $request->getPathInfo(),
+            '/snap/v1/transfer-va/payment',
+        ])));
     }
 
     /**

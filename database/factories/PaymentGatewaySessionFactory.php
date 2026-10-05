@@ -34,6 +34,23 @@ class PaymentGatewaySessionFactory extends Factory
         ]);
     }
 
+    public function initiating(): static
+    {
+        return $this->state(fn (): array => [
+            'status' => PaymentGatewaySession::STATUS_INITIATING,
+            'last_attempted_at' => now(),
+        ]);
+    }
+
+    public function failed(): static
+    {
+        return $this->state(fn (): array => [
+            'status' => PaymentGatewaySession::STATUS_FAILED,
+            'failure_code' => 'provider_error',
+            'failure_message' => 'Provider error',
+        ]);
+    }
+
     public function paid(): static
     {
         return $this->state(fn (): array => [

@@ -7,11 +7,18 @@ use App\Helpers\Money;
 use App\Models\Member;
 use App\Models\PaymentGatewaySession;
 use App\Models\PaymentMethod;
+use App\Support\BtnExternalId;
 use App\Support\VirtualAccountNumberGenerator;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class BtnVaProvider implements PaymentGatewayProvider
 {
@@ -34,7 +41,7 @@ class BtnVaProvider implements PaymentGatewayProvider
     public function __construct()
     {
         $this->baseUrl = (string) config('services.btn.base_url');
-        $this->institutionCode = (string) config('services.btn.institution_code', '6436');
+        $this->institutionCode = (string) config('services.btn.institution_code', '6663');
         $this->apiKey = (string) config('services.btn.api_key');
         $this->apiSecret = (string) config('services.btn.api_secret');
         $this->oauthId = (string) config('services.btn.oauth_id');
@@ -57,7 +64,7 @@ class BtnVaProvider implements PaymentGatewayProvider
         PaymentMethod $paymentMethod,
         Member $member,
         Model $payable,
-        float $amount,
+        string $amount,
         string $description,
         array $metadata = [],
     ): array {
@@ -70,7 +77,14 @@ class BtnVaProvider implements PaymentGatewayProvider
             ];
         }
 
-        $vaInfo = $metadata['va_allocation'] ?? VirtualAccountNumberGenerator::primaryForMember($member, $this->institutionCode);
+        $vaInfo = $metadata['va_allocation'] ?? null;
+
+        if (! is_array($vaInfo)) {
+            return [
+                'success' => false,
+                'error' => 'Alokasi Virtual Account belum tersedia.',
+            ];
+        }
         $trxPrefix = (string) ($metadata['trx_prefix'] ?? 'KDP'.$payable->getKey());
         $paymentLabel = (string) ($metadata['payment'] ?? 'PEMBAYARAN');
         $paymentCode = (string) ($metadata['payment_code'] ?? '000');
@@ -82,25 +96,14 @@ class BtnVaProvider implements PaymentGatewayProvider
             'member_number' => $member->member_number,
         ], $metadata['additional_info'] ?? []);
 
-        $existingTrxId = $metadata['existing_trx_id'] ?? null;
-
-        if (is_string($existingTrxId) && $existingTrxId !== '') {
-            return $this->sendUpdateVARequest(
-                $member,
-                $amount,
-                $existingTrxId,
-                $vaInfo,
-                $description,
-                $additionalInfo,
-            );
-        }
-
-        $trxId = $trxPrefix.time().substr((string) $payable->getKey(), -4);
+        $trxId = (string) ($metadata['trx_id'] ?? ($trxPrefix.time().substr((string) $payable->getKey(), -4)));
+        $externalId = (string) ($metadata['external_id'] ?? BtnExternalId::generate(BtnExternalId::PREFIX_CREATE));
 
         return $this->sendCreateVARequest(
             member: $member,
             amount: $amount,
             trxId: $trxId,
+            externalId: $externalId,
             vaInfo: $vaInfo,
             description: $description,
             additionalInfo: $additionalInfo,
@@ -123,6 +126,110 @@ class BtnVaProvider implements PaymentGatewayProvider
             virtualAccountNo: $vaNumber,
             trxId: $session->external_trx_id,
         );
+    }
+
+    /**
+     * Update nominal and/or expiry for an existing pending BTN VA.
+     *
+     * @return array<string, mixed>
+     */
+    public function update(
+        PaymentGatewaySession $session,
+        string $amount,
+        ?CarbonInterface $expiresAt = null,
+        string $externalId = '',
+    ): array {
+        try {
+            $accessToken = $this->getAccessToken();
+            if (! $accessToken) {
+                return ['success' => false, 'error' => 'Gagal mendapatkan access token BTN.'];
+            }
+
+            $session->loadMissing(['member', 'paymentMethod']);
+            $currentAccountNo = (string) data_get(
+                $session->paymentMethod?->account_details,
+                'settlement_account_number',
+                '',
+            );
+
+            if ($currentAccountNo === '') {
+                return ['success' => false, 'error' => 'Rekening settlement BTN belum dikonfigurasi.'];
+            }
+
+            $expiredDate = $expiresAt?->setTimezone('Asia/Jakarta')->format('Y-m-d\TH:i:sP')
+                ?? $this->expiredDate();
+            $timestamp = now()->setTimezone('Asia/Jakarta')->format('Y-m-d\TH:i:sP');
+            $requestBody = [
+                'partnerServiceId' => (string) $session->partner_service_id,
+                'customerNo' => (string) $session->customer_no,
+                'virtualAccountNo' => (string) $session->external_order_id,
+                'virtualAccountName' => strtoupper(mb_substr((string) $session->member?->full_name, 0, 20)),
+                'trxId' => (string) $session->external_trx_id,
+                'totalAmount' => [
+                    'value' => Money::formatBtnAmount($amount),
+                    'currency' => 'IDR',
+                ],
+                'virtualAccountTrxType' => 'F',
+                'expiredDate' => $expiredDate,
+                'additionalInfo' => array_merge(
+                    (array) data_get($session->request_payload, 'additionalInfo', []),
+                    ['currentAccountNo' => $currentAccountNo],
+                ),
+            ];
+            if (! BtnExternalId::isValid($externalId)) {
+                return ['success' => false, 'error' => 'External ID update BTN tidak valid.'];
+            }
+            $response = $this->sendSignedPost(
+                '/transfer-va/update-va',
+                $requestBody,
+                $accessToken,
+                $externalId,
+                $timestamp,
+            );
+            $responseData = $response->json() ?? [];
+
+            if ($this->isBtnSuccess($responseData) && isset($responseData['virtualAccountData'])) {
+                $vaData = $responseData['virtualAccountData'];
+                $responseVa = (string) ($vaData['virtualAccountNo'] ?? $session->external_order_id);
+                $responseTrxId = (string) ($vaData['trxId'] ?? $session->external_trx_id);
+
+                if ($responseVa !== (string) $session->external_order_id
+                    || $responseTrxId !== (string) $session->external_trx_id) {
+                    return [
+                        'success' => false,
+                        'error' => 'Identitas Virtual Account pada respons update BTN tidak sesuai.',
+                        'raw_response' => $responseData,
+                        'request_payload' => $requestBody,
+                    ];
+                }
+
+                return [
+                    'success' => true,
+                    'external_order_id' => $responseVa,
+                    'external_trx_id' => $responseTrxId,
+                    'expired_at' => $this->resolvedExpiredAt($vaData['expiredDate'] ?? null, $expiredDate),
+                    'raw_response' => $responseData,
+                    'request_payload' => $requestBody,
+                    'external_id' => $externalId,
+                ];
+            }
+
+            return [
+                'success' => false,
+                'status' => $response->status(),
+                'error' => $responseData['responseMessage'] ?? 'Gagal memperbarui Virtual Account BTN.',
+                'raw_response' => $responseData,
+                'request_payload' => $requestBody,
+                'external_id' => $externalId,
+            ];
+        } catch (Throwable $e) {
+            Log::error('BTN Update VA Exception', [
+                'session_id' => $session->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return ['success' => false, 'error' => 'Terjadi kesalahan sistem saat memperbarui Virtual Account.'];
+        }
     }
 
     /**
@@ -149,8 +256,9 @@ class BtnVaProvider implements PaymentGatewayProvider
      */
     private function sendCreateVARequest(
         Member $member,
-        float $amount,
+        string $amount,
         string $trxId,
+        string $externalId,
         array $vaInfo,
         string $description,
         array $additionalInfo,
@@ -184,7 +292,7 @@ class BtnVaProvider implements PaymentGatewayProvider
                 ], $additionalInfo),
             ];
 
-            $response = $this->sendSignedPost('/transfer-va/create-va', $requestBody, $accessToken, $trxId, $timestamp);
+            $response = $this->sendSignedPost('/transfer-va/create-va', $requestBody, $accessToken, $externalId, $timestamp);
             $responseData = $response->json() ?? [];
 
             Log::info('BTN Create VA Response', [
@@ -215,105 +323,10 @@ class BtnVaProvider implements PaymentGatewayProvider
                 'raw_response' => $responseData,
                 'request_payload' => $requestBody,
             ];
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             Log::error('BTN Create VA Exception', ['error' => $e->getMessage()]);
 
             return ['success' => false, 'error' => 'Terjadi kesalahan sistem saat membuat Virtual Account.'];
-        }
-    }
-
-    /**
-     * Update hanya untuk retry session yang sama (idempotency), bukan transaksi baru.
-     *
-     * @param  array{
-     *     partner_service_id: string,
-     *     customer_no: string,
-     *     virtual_account_no: string,
-     *     va_strategy?: string
-     * }  $vaInfo
-     * @param  array<string, mixed>  $additionalInfo
-     * @return array{
-     *     success: bool,
-     *     external_order_id?: string,
-     *     external_trx_id?: string,
-     *     expired_at?: string|null,
-     *     customer_no?: string,
-     *     partner_service_id?: string,
-     *     va_strategy?: string,
-     *     raw_response?: array<string, mixed>,
-     *     request_payload?: array<string, mixed>,
-     *     error?: string,
-     *     status?: int
-     * }
-     */
-    private function sendUpdateVARequest(
-        Member $member,
-        float $amount,
-        string $existingTrxId,
-        array $vaInfo,
-        string $description,
-        array $additionalInfo,
-    ): array {
-        try {
-            $accessToken = $this->getAccessToken();
-            if (! $accessToken) {
-                return ['success' => false, 'error' => 'Gagal mendapatkan access token BTN.'];
-            }
-
-            $timestamp = now()->setTimezone('Asia/Jakarta')->format('Y-m-d\TH:i:sP');
-            $expiredDate = $this->expiredDate();
-
-            $requestBody = [
-                'partnerServiceId' => $vaInfo['partner_service_id'],
-                'customerNo' => $vaInfo['customer_no'],
-                'virtualAccountNo' => $vaInfo['virtual_account_no'],
-                'virtualAccountName' => strtoupper(mb_substr((string) $member->full_name, 0, 20)),
-                'trxId' => $existingTrxId,
-                'totalAmount' => [
-                    'value' => Money::formatBtnAmount($amount),
-                    'currency' => 'IDR',
-                ],
-                'virtualAccountTrxType' => 'F',
-                'expiredDate' => $expiredDate,
-                'additionalInfo' => array_merge([
-                    'description' => $description,
-                    'payment' => 'PEMBAYARAN',
-                    'paymentCode' => '000',
-                    'currentAccountNo' => '',
-                ], $additionalInfo),
-            ];
-
-            $externalId = 'PGV'.strtoupper(substr(bin2hex(random_bytes(6)), 0, 12));
-            $response = $this->sendSignedPost('/transfer-va/update-va', $requestBody, $accessToken, $externalId, $timestamp);
-            $responseData = $response->json() ?? [];
-
-            if ($this->isBtnSuccess($responseData) && isset($responseData['virtualAccountData'])) {
-                $vaData = $responseData['virtualAccountData'];
-
-                return [
-                    'success' => true,
-                    'external_order_id' => (string) ($vaData['virtualAccountNo'] ?? $vaInfo['virtual_account_no']),
-                    'external_trx_id' => (string) $vaData['trxId'],
-                    'expired_at' => $this->resolvedExpiredAt($vaData['expiredDate'] ?? null, $expiredDate),
-                    'customer_no' => $vaInfo['customer_no'],
-                    'partner_service_id' => $vaInfo['partner_service_id'],
-                    'va_strategy' => $vaInfo['va_strategy'] ?? VirtualAccountNumberGenerator::STRATEGY_PRIMARY,
-                    'raw_response' => $responseData,
-                    'request_payload' => $requestBody,
-                ];
-            }
-
-            return [
-                'success' => false,
-                'status' => $response->status(),
-                'error' => $responseData['responseMessage'] ?? 'Gagal memperbarui Virtual Account BTN.',
-                'raw_response' => $responseData,
-                'request_payload' => $requestBody,
-            ];
-        } catch (\Throwable $e) {
-            Log::error('BTN Update VA Exception', ['error' => $e->getMessage()]);
-
-            return ['success' => false, 'error' => 'Terjadi kesalahan sistem saat memperbarui Virtual Account.'];
         }
     }
 
@@ -337,7 +350,7 @@ class BtnVaProvider implements PaymentGatewayProvider
                 : '9'.str_pad($this->institutionCode, 4, '0', STR_PAD_LEFT);
             $timestamp = now()->setTimezone('Asia/Jakarta')->format('Y-m-d\TH:i:sP');
             $inquiryTrxId = $trxId ?: strtoupper(bin2hex(random_bytes(8)));
-            $uniqueExternalId = 'INQ'.time().strtoupper(substr(bin2hex(random_bytes(4)), 0, 8));
+            $uniqueExternalId = BtnExternalId::generate(BtnExternalId::PREFIX_INQUIRY);
 
             $requestBody = [
                 'partnerServiceId' => $resolvedPartnerServiceId,
@@ -352,16 +365,18 @@ class BtnVaProvider implements PaymentGatewayProvider
             $vaData = $responseData['virtualAccountData'] ?? [];
 
             if ($this->isBtnSuccess($responseData)) {
+                $isPaid = trim((string) ($vaData['paymentDate'] ?? '')) !== '';
+
                 return [
                     'success' => true,
-                    'status' => 'active',
+                    'status' => $isPaid ? 'paid' : 'active',
                     'data' => $vaData,
                     'response' => $responseData,
                     'trx_id' => $vaData['trxId'] ?? $inquiryTrxId,
                 ];
             }
 
-            if ($responseCode === '4043014') {
+            if (str_starts_with($responseCode, '404') && str_ends_with($responseCode, '14')) {
                 return [
                     'success' => true,
                     'status' => 'paid',
@@ -371,7 +386,7 @@ class BtnVaProvider implements PaymentGatewayProvider
                 ];
             }
 
-            if ($responseCode === '4043012') {
+            if (str_starts_with($responseCode, '404') && (str_ends_with($responseCode, '12') || str_ends_with($responseCode, '19'))) {
                 return [
                     'success' => true,
                     'status' => 'not_found',
@@ -387,16 +402,21 @@ class BtnVaProvider implements PaymentGatewayProvider
                 'error' => $responseData['responseMessage'] ?? 'Inquiry gagal',
                 'response' => $responseData,
             ];
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             Log::error('BTN Inquiry VA Exception', ['error' => $e->getMessage()]);
 
             return ['success' => false, 'error' => $e->getMessage()];
         }
     }
 
-    private function getAccessToken(): ?string
+    private function getAccessToken(bool $forceRefresh = false): ?string
     {
-        $cacheKey = 'btn_access_token';
+        $cacheKey = $this->tokenCacheKey();
+
+        if ($forceRefresh) {
+            Cache::forget($cacheKey);
+        }
+
         $cached = Cache::get($cacheKey);
 
         if (is_string($cached) && $cached !== '') {
@@ -404,39 +424,45 @@ class BtnVaProvider implements PaymentGatewayProvider
         }
 
         try {
-            $timestamp = now()->setTimezone('Asia/Jakarta')->format('Y-m-d\TH:i:sP');
-            $stringToSign = $this->oauthId.'|'.$timestamp;
-            $signature = $this->generateRSASignature($stringToSign);
-
-            $response = Http::connectTimeout(5)->timeout(30)->withHeaders([
-                'X-TIMESTAMP' => $timestamp,
-                'X-CLIENT-KEY' => $this->oauthId,
-                'X-SIGNATURE' => $signature,
-                'Content-Type' => 'application/json',
-            ])->post($this->baseUrl.'/access-token/b2b', [
-                'grantType' => 'client_credentials',
-                'additionalInfo' => (object) [],
-            ]);
-
-            if ($response->successful()) {
-                $data = $response->json();
-                $accessToken = $data['accessToken'] ?? null;
-                $expiresIn = (int) ($data['expiresIn'] ?? 900);
-
-                if (is_string($accessToken) && $accessToken !== '') {
-                    Cache::put($cacheKey, $accessToken, now()->addSeconds(max(60, $expiresIn - 300)));
-
-                    return $accessToken;
+            return Cache::lock($cacheKey.':lock', 10)->block(5, function () use ($cacheKey): ?string {
+                $cachedInsideLock = Cache::get($cacheKey);
+                if (is_string($cachedInsideLock) && $cachedInsideLock !== '') {
+                    return $cachedInsideLock;
                 }
-            }
 
-            Log::error('BTN OAuth Failed', [
-                'status' => $response->status(),
-                'response' => $response->json(),
-            ]);
+                $timestamp = now()->setTimezone('Asia/Jakarta')->format('Y-m-d\TH:i:sP');
+                $stringToSign = $this->oauthId.'|'.$timestamp;
+                $signature = $this->generateRSASignature($stringToSign);
 
-            return null;
-        } catch (\Throwable $e) {
+                $response = $this->httpRequest()->withHeaders([
+                    'X-TIMESTAMP' => $timestamp,
+                    'X-CLIENT-KEY' => $this->oauthId,
+                    'X-SIGNATURE' => $signature,
+                    'Content-Type' => 'application/json',
+                ])->post($this->baseUrl.'/access-token/b2b', [
+                    'grantType' => 'client_credentials',
+                    'additionalInfo' => (object) [],
+                ]);
+
+                if ($response->successful()) {
+                    $data = $response->json();
+                    $accessToken = $data['accessToken'] ?? null;
+                    $expiresIn = (int) ($data['expiresIn'] ?? 900);
+
+                    if (is_string($accessToken) && $accessToken !== '') {
+                        Cache::put($cacheKey, $accessToken, now()->addSeconds(max(60, $expiresIn - 300)));
+
+                        return $accessToken;
+                    }
+                }
+
+                Log::error('BTN OAuth Failed', [
+                    'status' => $response->status(),
+                ]);
+
+                return null;
+            });
+        } catch (Throwable $e) {
             Log::error('BTN OAuth Error', ['error' => $e->getMessage()]);
 
             return null;
@@ -452,14 +478,18 @@ class BtnVaProvider implements PaymentGatewayProvider
         string $accessToken,
         string $externalId,
         string $timestamp,
-    ) {
+    ): Response {
         $path = '/snap/v1'.(str_starts_with($endpoint, '/') ? $endpoint : '/'.$endpoint);
         $bodyJson = json_encode($requestBody, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         $bodyHash = strtolower(hash('sha256', (string) $bodyJson));
         $stringToSign = 'POST:'.$path.':'.$accessToken.':'.$bodyHash.':'.$timestamp;
         $signature = $this->generateHMACSignature($stringToSign);
 
-        return Http::connectTimeout(5)->timeout(30)->withHeaders([
+        $externalIdPrefix = preg_match('/^[A-Z]/', $externalId) === 1
+            ? $externalId[0]
+            : BtnExternalId::PREFIX_CREATE;
+
+        $response = $this->httpRequest($externalIdPrefix)->withHeaders([
             'Authorization' => 'Bearer '.$accessToken,
             'X-TIMESTAMP' => $timestamp,
             'X-SIGNATURE' => $signature,
@@ -468,6 +498,59 @@ class BtnVaProvider implements PaymentGatewayProvider
             'Content-Type' => 'application/json',
             'CHANNEL-ID' => $this->channelId,
         ])->post($this->baseUrl.$endpoint, $requestBody);
+
+        if ($response->status() !== 401) {
+            return $response;
+        }
+
+        $refreshedToken = $this->getAccessToken(forceRefresh: true);
+        if (! is_string($refreshedToken) || $refreshedToken === '') {
+            return $response;
+        }
+
+        $refreshedStringToSign = 'POST:'.$path.':'.$refreshedToken.':'.$bodyHash.':'.$timestamp;
+
+        return $this->httpRequest($externalIdPrefix)->withHeaders([
+            'Authorization' => 'Bearer '.$refreshedToken,
+            'X-TIMESTAMP' => $timestamp,
+            'X-SIGNATURE' => $this->generateHMACSignature($refreshedStringToSign),
+            'X-PARTNER-ID' => $this->apiKey,
+            'X-EXTERNAL-ID' => BtnExternalId::generate($externalIdPrefix),
+            'Content-Type' => 'application/json',
+            'CHANNEL-ID' => $this->channelId,
+        ])->post($this->baseUrl.$endpoint, $requestBody);
+    }
+
+    /**
+     * @param  string|null  $externalIdPrefix  When set, every retry gets a fresh X-EXTERNAL-ID (BTN rejects reuse within a day).
+     */
+    private function httpRequest(?string $externalIdPrefix = null): PendingRequest
+    {
+        $retryDelays = (array) config('services.btn.retry_delays_ms', [200, 500]);
+
+        return Http::connectTimeout((int) config('services.btn.connect_timeout_seconds', 5))
+            ->timeout((int) config('services.btn.timeout_seconds', 30))
+            ->retry(
+                $retryDelays,
+                0,
+                static function (Throwable $exception, PendingRequest $request) use ($externalIdPrefix): bool {
+                    $shouldRetry = $exception instanceof ConnectionException
+                        || ($exception instanceof RequestException
+                            && ($exception->response->status() === 429 || $exception->response->serverError()));
+
+                    if ($shouldRetry && $externalIdPrefix !== null) {
+                        $request->replaceHeaders(['X-EXTERNAL-ID' => BtnExternalId::generate($externalIdPrefix)]);
+                    }
+
+                    return $shouldRetry;
+                },
+                throw: false,
+            );
+    }
+
+    private function tokenCacheKey(): string
+    {
+        return 'btn_access_token:'.hash('sha256', $this->baseUrl.'|'.$this->oauthId);
     }
 
     private function generateRSASignature(string $data): string
@@ -495,10 +578,8 @@ class BtnVaProvider implements PaymentGatewayProvider
     private function isBtnSuccess(array $responseData): bool
     {
         $responseCode = (string) ($responseData['responseCode'] ?? '');
-        $responseMessage = (string) ($responseData['responseMessage'] ?? '');
 
-        return str_starts_with($responseCode, '200')
-            || stripos($responseMessage, 'processed successfully') !== false;
+        return str_starts_with($responseCode, '200');
     }
 
     private function expiredDate(): string

@@ -2,25 +2,35 @@
 
 namespace App\Support;
 
-use App\Enums\CooperativeType;
 use App\Models\Cooperative;
 use App\Models\Member;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 
+/**
+ * Nomor anggota 12 digit numerik, dipakai juga sebagai customerNo VA BTN (VA = 9 + kode institusi + nomor anggota).
+ * Cakupan aplikasi hanya Kabupaten Tangerang, sehingga kecamatan + desa sudah unik.
+ *
+ * - Koperasi dengan desa : {KEC2}{DESA4}{YY}{SEQ4}  contoh 272003260111 (Solear, Desa Cikuya, 2026, ke-111)
+ * - Koperasi tanpa desa  : 9{COOP5}{YY}{SEQ4}       contoh 900123260005
+ *
+ * Kode kecamatan 01–29 sehingga format desa selalu diawali 0/1/2, format tanpa desa diawali 9,
+ * dan tidak pernah bertabrakan dengan VA dinamis (diawali 8).
+ */
 final class MemberNumberGenerator
 {
+    public const LENGTH = 12;
+
+    public const NO_VILLAGE_PREFIX = '9';
+
     private const MAX_SEQUENCE = 9999;
 
-    /**
-     * KDKMP (dengan desa): KMP.{KEC2}.{DESA4}.{YY}.{SEQ4}
-     * KDKMP (tanpa desa): KMP.{COOP5}.{YY}.{SEQ4}
-     * Umum: KOP.{COOP5}.{YY}.{SEQ4}
-     */
+    private const MAX_COOPERATIVE_ID = 99999;
+
     public static function generate(int $cooperativeId, ?CarbonInterface $joinDate = null): string
     {
         $cooperative = Cooperative::query()
-            ->with('village.district')
+            ->with('village')
             ->find($cooperativeId);
 
         if (! $cooperative) {
@@ -29,7 +39,7 @@ final class MemberNumberGenerator
 
         $yearSuffix = self::yearSuffix($joinDate);
         $prefix = self::buildPrefix($cooperative, $yearSuffix);
-        $sequence = self::nextSequence($cooperativeId, $prefix);
+        $sequence = self::nextSequence($prefix, self::legacyPrefixes($cooperative, $yearSuffix));
 
         return $prefix.str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
     }
@@ -43,53 +53,80 @@ final class MemberNumberGenerator
 
     public static function buildPrefix(Cooperative $cooperative, string $yearSuffix): string
     {
-        if ($cooperative->type === CooperativeType::Umum) {
-            return sprintf(
-                'KOP.%s.%s.',
-                str_pad((string) $cooperative->id, 5, '0', STR_PAD_LEFT),
-                $yearSuffix,
-            );
+        $districtVillageCode = self::districtVillageCode($cooperative);
+
+        if ($districtVillageCode !== null) {
+            return $districtVillageCode.$yearSuffix;
         }
 
-        if ($cooperative->village !== null && filled($cooperative->village->code)) {
-            $districtCode = (string) ($cooperative->village->district?->code ?? '');
-
-            return sprintf(
-                'KMP.%s.%s.%s.',
-                substr($districtCode, -2),
-                substr((string) $cooperative->village->code, -4),
-                $yearSuffix,
-            );
+        if ($cooperative->id > self::MAX_COOPERATIVE_ID) {
+            throw new \OverflowException("ID koperasi {$cooperative->id} melebihi 5 digit untuk nomor anggota");
         }
 
-        return sprintf(
-            'KMP.%s.%s.',
-            str_pad((string) $cooperative->id, 5, '0', STR_PAD_LEFT),
-            $yearSuffix,
-        );
+        return self::NO_VILLAGE_PREFIX.str_pad((string) $cooperative->id, 5, '0', STR_PAD_LEFT).$yearSuffix;
     }
 
-    public static function nextSequence(int $cooperativeId, string $prefix): int
+    /**
+     * Prefix format lama (KMP./KOP. bertitik) yang setara, agar urutan tidak bentrok selama data lama belum dikonversi.
+     *
+     * @return list<string>
+     */
+    public static function legacyPrefixes(Cooperative $cooperative, string $yearSuffix): array
     {
-        $lastMember = Member::withTrashed()
-            ->where('cooperative_id', $cooperativeId)
-            ->where('member_number', 'like', $prefix.'%')
-            ->whereNotNull('member_number')
-            ->orderByDesc('member_number')
-            ->lockForUpdate()
-            ->first();
+        $cooperativePart = str_pad((string) $cooperative->id, 5, '0', STR_PAD_LEFT);
+        $prefixes = [
+            "KMP.{$cooperativePart}.{$yearSuffix}.",
+            "KOP.{$cooperativePart}.{$yearSuffix}.",
+        ];
 
-        $sequence = 1;
+        $districtVillageCode = self::districtVillageCode($cooperative);
 
-        if ($lastMember !== null && preg_match('/\.(\d{4})$/', (string) $lastMember->member_number, $matches)) {
-            $sequence = (int) $matches[1] + 1;
+        if ($districtVillageCode !== null) {
+            $prefixes[] = sprintf(
+                'KMP.%s.%s.%s.',
+                substr($districtVillageCode, 0, 2),
+                substr($districtVillageCode, 2, 4),
+                $yearSuffix,
+            );
         }
+
+        return $prefixes;
+    }
+
+    /**
+     * Urutan dihitung per prefix lintas koperasi (dua koperasi di desa yang sama berbagi urutan).
+     *
+     * @param  list<string>  $legacyPrefixes
+     */
+    public static function nextSequence(string $prefix, array $legacyPrefixes = []): int
+    {
+        $lastSequence = 0;
+
+        foreach ([$prefix, ...$legacyPrefixes] as $candidatePrefix) {
+            $lastMemberNumber = Member::withTrashed()
+                ->where('member_number', 'like', $candidatePrefix.'%')
+                ->orderByDesc('member_number')
+                ->lockForUpdate()
+                ->value('member_number');
+
+            if ($lastMemberNumber !== null && preg_match('/(\d{4})$/', (string) $lastMemberNumber, $matches)) {
+                $lastSequence = max($lastSequence, (int) $matches[1]);
+            }
+        }
+
+        $sequence = $lastSequence + 1;
 
         if ($sequence > self::MAX_SEQUENCE) {
             throw new \OverflowException("Maximum member number reached for prefix {$prefix}");
         }
 
         return $sequence;
+    }
+
+    public static function isValid(?string $memberNumber): bool
+    {
+        return $memberNumber !== null
+            && preg_match('/^(?:(?:0[1-9]|[12]\d)\d{10}|'.self::NO_VILLAGE_PREFIX.'\d{11})$/', $memberNumber) === 1;
     }
 
     public static function parseJoinDate(mixed $joinDate): ?CarbonInterface
@@ -103,5 +140,19 @@ final class MemberNumberGenerator
         }
 
         return Carbon::parse($joinDate);
+    }
+
+    /**
+     * 6 digit terakhir kode desa Kemendagri (KEC2 + DESA4), null jika koperasi tanpa desa atau kode tidak valid.
+     */
+    private static function districtVillageCode(Cooperative $cooperative): ?string
+    {
+        $villageCode = (string) ($cooperative->village?->code ?? '');
+
+        if (! preg_match('/^\d{10}$/', $villageCode)) {
+            return null;
+        }
+
+        return substr($villageCode, -6);
     }
 }

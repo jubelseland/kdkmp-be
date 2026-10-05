@@ -28,6 +28,7 @@ class InquirePendingGatewaySessionsCommand extends Command
         $intervalMinutes = max(1, (int) $this->option('interval'));
 
         $sessions = PaymentGatewaySession::query()
+            ->with('paymentMethod')
             ->pending()
             ->where('provider', 'btn')
             ->where('channel', 'virtual_account')

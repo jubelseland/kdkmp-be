@@ -788,3 +788,16 @@ it('command fallback dilewati saat inquiry settlement dinonaktifkan', function (
 
     Http::assertNotSent(fn ($request): bool => str_contains($request->url(), '/transfer-va/inquiry-va'));
 });
+
+it('meng-expire beberapa session lewat inquiry BTN tanpa lazy loading payment method', function (): void {
+    [$first] = btnPendingSessionForInquiry('expire-batch-a', '8080808080');
+    [$second] = btnPendingSessionForInquiry('expire-batch-b', '9090909090');
+    $first->update(['expired_at' => now()->subMinutes(5)]);
+    $second->update(['expired_at' => now()->subMinutes(5)]);
+    Http::fake(['*/transfer-va/inquiry-va' => Http::response(['responseCode' => '4043012', 'responseMessage' => 'Bill not found'], 404)]);
+
+    $this->artisan('payments:expire-gateway-sessions')->assertSuccessful();
+
+    expect($first->fresh()->status)->toBe(PaymentGatewaySession::STATUS_EXPIRED)
+        ->and($second->fresh()->status)->toBe(PaymentGatewaySession::STATUS_EXPIRED);
+});

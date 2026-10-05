@@ -90,7 +90,7 @@ it('syncs decrypted member payload from simkopdes', function (): void {
         ->and($member->full_name)->toBe('SURYADI')
         ->and($member->gender)->toBe('male')
         ->and($member->membership_status)->toBe('active')
-        ->and($member->member_number)->toMatch('/^KMP\.\d{5}\.\d{2}\.\d{4}$/');
+        ->and($member->member_number)->toMatch('/^9\d{11}$/');
 });
 
 it('ignores simkopdes niak and uses local member number format on inbound create', function (): void {
@@ -133,7 +133,7 @@ it('ignores simkopdes niak and uses local member number format on inbound create
 
     expect($member)->not->toBeNull()
         ->and($member->member_number)->not->toBe('3212022212030022')
-        ->and($member->member_number)->toMatch('/^KMP\.\d{5}\.\d{2}\.\d{4}$/');
+        ->and($member->member_number)->toMatch('/^9\d{11}$/');
 });
 
 it('updates existing member on repeat sync', function (): void {

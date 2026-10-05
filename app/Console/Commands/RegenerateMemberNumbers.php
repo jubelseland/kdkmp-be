@@ -14,7 +14,7 @@ class RegenerateMemberNumbers extends Command
                             {--cooperative= : ID koperasi tertentu}
                             {--dry-run : Tampilkan rencana tanpa mengubah database}';
 
-    protected $description = 'Regenerasi nomor anggota (status active saja) ke format KMP/KOP baru';
+    protected $description = 'Regenerasi nomor anggota (status active saja) ke format 12 digit numerik';
 
     public function handle(): int
     {

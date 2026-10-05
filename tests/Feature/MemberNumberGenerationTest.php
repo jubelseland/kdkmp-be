@@ -8,6 +8,7 @@ use App\Models\Member;
 use App\Models\Province;
 use App\Models\Regency;
 use App\Models\Village;
+use App\Support\MemberNumberGenerator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 
@@ -55,7 +56,7 @@ it('membuat nomor KOP untuk koperasi umum tanpa desa', function (): void {
 
     $coopPart = str_pad((string) $cooperative->id, 5, '0', STR_PAD_LEFT);
 
-    expect($number)->toBe("KOP.{$coopPart}.26.0001");
+    expect($number)->toBe("9{$coopPart}260001");
 });
 
 it('tidak memakai NIK sebagai nomor anggota', function (): void {
@@ -69,7 +70,7 @@ it('tidak memakai NIK sebagai nomor anggota', function (): void {
     $number = NumberGenerator::generateMemberNumber($cooperative->id, Carbon::parse('2026-01-01'));
 
     expect($number)->not->toBe('3201234567890123')
-        ->and($number)->toStartWith('KOP.');
+        ->and($number)->toStartWith('9');
 });
 
 it('menaikkan urutan nomor KOP per koperasi dan tahun', function (): void {
@@ -84,7 +85,7 @@ it('menaikkan urutan nomor KOP per koperasi dan tahun', function (): void {
 
     Member::withoutEvents(fn () => Member::query()->create([
         'cooperative_id' => $cooperative->id,
-        'member_number' => "KOP.{$coopPart}.26.0001",
+        'member_number' => "9{$coopPart}260001",
         'nik' => '3201234567890123',
         'full_name' => 'Anggota Satu',
         'gender' => 'male',
@@ -96,7 +97,7 @@ it('menaikkan urutan nomor KOP per koperasi dan tahun', function (): void {
 
     $number = NumberGenerator::generateMemberNumber($cooperative->id, Carbon::parse('2026-06-01'));
 
-    expect($number)->toBe("KOP.{$coopPart}.26.0002");
+    expect($number)->toBe("9{$coopPart}260002");
 });
 
 it('membuat nomor KMP untuk koperasi kdkmp dengan desa', function (): void {
@@ -113,7 +114,7 @@ it('membuat nomor KMP untuk koperasi kdkmp dengan desa', function (): void {
 
     $number = NumberGenerator::generateMemberNumber($cooperative->id, Carbon::parse('2026-05-01'));
 
-    expect($number)->toBe('KMP.01.2008.26.0001');
+    expect($number)->toBe('012008260001');
 });
 
 it('membuat nomor KMP fallback tanpa desa', function (): void {
@@ -127,7 +128,7 @@ it('membuat nomor KMP fallback tanpa desa', function (): void {
     $coopPart = str_pad((string) $cooperative->id, 5, '0', STR_PAD_LEFT);
     $number = NumberGenerator::generateMemberNumber($cooperative->id, Carbon::parse('2026-02-01'));
 
-    expect($number)->toBe("KMP.{$coopPart}.26.0001");
+    expect($number)->toBe("9{$coopPart}260001");
 });
 
 it('menggunakan tahun dari join_date', function (): void {
@@ -143,8 +144,8 @@ it('menggunakan tahun dari join_date', function (): void {
     $number2025 = NumberGenerator::generateMemberNumber($cooperative->id, Carbon::parse('2025-12-31'));
     $number2026 = NumberGenerator::generateMemberNumber($cooperative->id, Carbon::parse('2026-01-01'));
 
-    expect($number2025)->toBe("KOP.{$coopPart}.25.0001")
-        ->and($number2026)->toBe("KOP.{$coopPart}.26.0001");
+    expect($number2025)->toBe("9{$coopPart}250001")
+        ->and($number2026)->toBe("9{$coopPart}260001");
 });
 
 it('regenerasi nomor anggota per koperasi via command', function (): void {
@@ -172,7 +173,7 @@ it('regenerasi nomor anggota per koperasi via command', function (): void {
     $this->artisan('members:regenerate-numbers', ['--cooperative' => (string) $cooperative->id])
         ->assertSuccessful();
 
-    expect($member->fresh()->member_number)->toBe("KOP.{$coopPart}.26.0001");
+    expect($member->fresh()->member_number)->toBe("9{$coopPart}260001");
 });
 
 it('melewati anggota pending saat regenerasi nomor', function (): void {
@@ -211,6 +212,89 @@ it('melewati anggota pending saat regenerasi nomor', function (): void {
     $this->artisan('members:regenerate-numbers', ['--cooperative' => (string) $cooperative->id])
         ->assertSuccessful();
 
-    expect($active->fresh()->member_number)->toBe("KOP.{$coopPart}.26.0001")
+    expect($active->fresh()->member_number)->toBe("9{$coopPart}260001")
         ->and($pending->fresh()->member_number)->toBeNull();
+});
+
+it('melanjutkan urutan dari nomor format lama di desa yang sama', function (): void {
+    $village = villageForMemberNumber(districtForMemberNumber(regencyForMemberNumber()));
+    $cooperative = Cooperative::create([
+        'village_id' => $village->id,
+        'name' => 'KDKMP Legacy',
+        'type' => CooperativeType::KDKMP->value,
+        'status' => 'active',
+    ]);
+
+    Member::withoutEvents(fn () => Member::query()->create([
+        'cooperative_id' => $cooperative->id,
+        'member_number' => 'KMP.01.2008.26.0111',
+        'nik' => '3201234567890123',
+        'full_name' => 'Anggota Lama',
+        'gender' => 'male',
+        'address' => 'Alamat',
+        'phone' => '081234567890',
+        'membership_status' => 'active',
+        'join_date' => '2026-01-01',
+    ]));
+
+    expect(NumberGenerator::generateMemberNumber($cooperative->id, Carbon::parse('2026-06-01')))
+        ->toBe('012008260112');
+});
+
+it('berbagi urutan nomor antar koperasi di desa yang sama', function (): void {
+    $village = villageForMemberNumber(districtForMemberNumber(regencyForMemberNumber()));
+    $first = Cooperative::create([
+        'village_id' => $village->id,
+        'name' => 'KDKMP Tobat',
+        'type' => CooperativeType::KDKMP->value,
+        'status' => 'active',
+    ]);
+    $second = Cooperative::create([
+        'village_id' => $village->id,
+        'name' => 'Koperasi Umum Tobat',
+        'type' => CooperativeType::Umum->value,
+        'status' => 'active',
+    ]);
+
+    Member::withoutEvents(fn () => Member::query()->create([
+        'cooperative_id' => $first->id,
+        'member_number' => '012008260001',
+        'nik' => '3201234567890123',
+        'full_name' => 'Anggota Koperasi Pertama',
+        'gender' => 'male',
+        'address' => 'Alamat',
+        'phone' => '081234567890',
+        'membership_status' => 'active',
+        'join_date' => '2026-01-01',
+    ]));
+
+    expect(NumberGenerator::generateMemberNumber($second->id, Carbon::parse('2026-02-01')))
+        ->toBe('012008260002');
+});
+
+it('menghasilkan nomor anggota 12 digit yang valid sebagai customerNo VA', function (): void {
+    $village = villageForMemberNumber(districtForMemberNumber(regencyForMemberNumber()));
+    $withVillage = Cooperative::create([
+        'village_id' => $village->id,
+        'name' => 'KDKMP Valid',
+        'type' => CooperativeType::KDKMP->value,
+        'status' => 'active',
+    ]);
+    $withoutVillage = Cooperative::create([
+        'village_id' => null,
+        'name' => 'Koperasi Umum Valid',
+        'type' => CooperativeType::Umum->value,
+        'status' => 'active',
+    ]);
+
+    $numbers = [
+        NumberGenerator::generateMemberNumber($withVillage->id, Carbon::parse('2026-01-01')),
+        NumberGenerator::generateMemberNumber($withoutVillage->id, Carbon::parse('2026-01-01')),
+    ];
+
+    foreach ($numbers as $number) {
+        expect($number)->toMatch('/^\d{12}$/')
+            ->and(MemberNumberGenerator::isValid($number))->toBeTrue()
+            ->and($number[0])->not->toBe('8');
+    }
 });

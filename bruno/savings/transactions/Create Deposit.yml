@@ -8,7 +8,7 @@ http:
   url: "{{base_url}}/savings/deposit"
   headers:
     - name: Idempotency-Key
-      value: "{{$uuid}}"
+      value: "{{$randomUUID}}"
     - name: Content-Type
       value: multipart/form-data
   body:
@@ -33,6 +33,28 @@ http:
         value: testinggg
         disabled: true
   auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        // Simpan data VA ke env untuk Poll Session & Simulate BTN Callback
+        const findPayment = (node) => {
+          if (!node || typeof node !== 'object') return null;
+          if (node.session_id && node.virtual_account_no) return node;
+          for (const value of Object.values(node)) {
+            const found = findPayment(value);
+            if (found) return found;
+          }
+          return null;
+        };
+        const payment = findPayment(res.getBody());
+        if (payment) {
+          bru.setEnvVar('gateway_session_id', String(payment.session_id));
+          bru.setEnvVar('gateway_va_number', String(payment.virtual_account_no));
+          bru.setEnvVar('gateway_amount', String(payment.amount));
+          console.log('VA', payment.virtual_account_no, '| session', payment.session_id, '| status', payment.status);
+        }
 
 settings:
   encodeUrl: true

@@ -20,6 +20,7 @@ class ExpirePaymentGatewaySessionsCommand extends Command
         $inquiryEnabled = (bool) config('services.btn.inquiry_settlement_enabled', false);
 
         $sessions = PaymentGatewaySession::query()
+            ->with('paymentMethod')
             ->pending()
             ->whereNotNull('expired_at')
             ->where('expired_at', '<=', now()->subSeconds($gatewayService->expiryGraceSeconds()))

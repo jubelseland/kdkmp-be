@@ -7,23 +7,15 @@ http:
   method: POST
   url: "{{base_url}}/auth/register"
   body:
-    type: multipart-form
-    data:
-      - name: name
-        type: text
-        value: John Doe
-      - name: email
-        type: text
-        value: ade@gmail.com
-      - name: password
-        type: text
-        value: password
-      - name: password_confirmation
-        type: text
-        value: password
-      - name: cooperative_id
-        type: text
-        value: "1"
+    type: json
+    data: |-
+      {
+        "name": "John Doe",
+        "email": "ade@gmail.com",
+        "password": "password",
+        "password_confirmation": "password",
+        "cooperative_id": 1
+      }
 
 settings:
   encodeUrl: true

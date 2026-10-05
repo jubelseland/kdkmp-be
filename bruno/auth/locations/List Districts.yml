@@ -5,10 +5,10 @@ info:
 
 http:
   method: GET
-  url: "{{base_url}}/auth/districts"
+  url: "{{base_url}}/auth/districts?regency_id=3"
   params:
     - name: regency_id
-      value: "1"
+      value: "3"
       type: query
       description: Wajib — ID kabupaten/kota
 

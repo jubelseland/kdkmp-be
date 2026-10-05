@@ -1,0 +1,99 @@
+info:
+  name: Simulate BTN Callback
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{base_url_inbound}}/snap/v1/transfer-va/payment"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {}
+  auth:
+    type: none
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const CryptoJS = require('crypto-js');
+
+        const secret = bru.getEnvVar('btn_api_secret');
+        const vaNumber = String(bru.getEnvVar('gateway_va_number') || '');
+        const trxId = String(bru.getEnvVar('gateway_trx_id') || '');
+        const amount = Number(bru.getEnvVar('gateway_amount') || 0).toFixed(2);
+
+        if (!secret) {
+          throw new Error('Isi env secret btn_api_secret dengan BTN_API_SECRET server tujuan.');
+        }
+        if (!vaNumber || !trxId || Number(amount) <= 0) {
+          throw new Error('Isi env gateway_va_number, gateway_trx_id, dan gateway_amount (lihat tab Docs).');
+        }
+
+        const pad = (n) => String(n).padStart(2, '0');
+        const wib = new Date(Date.now() + 7 * 60 * 60 * 1000);
+        const timestamp = `${wib.getUTCFullYear()}-${pad(wib.getUTCMonth() + 1)}-${pad(wib.getUTCDate())}`
+          + `T${pad(wib.getUTCHours())}:${pad(wib.getUTCMinutes())}:${pad(wib.getUTCSeconds())}+07:00`;
+        const paymentRequestId = 'SIM' + Date.now();
+
+        const body = JSON.stringify({
+          partnerServiceId: vaNumber.slice(0, 5),
+          customerNo: vaNumber.slice(5),
+          virtualAccountNo: vaNumber,
+          virtualAccountName: 'SIMULASI CALLBACK',
+          trxId: trxId,
+          paymentRequestId: paymentRequestId,
+          paidAmount: { value: amount, currency: 'IDR' },
+          trxDateTime: timestamp,
+          referenceNo: paymentRequestId,
+        });
+
+        const path = (bru.getEnvVar('base_url_inbound') + '/snap/v1/transfer-va/payment').replace(/^https?:\/\/[^/]+/, '');
+        const bodyHash = CryptoJS.SHA256(body).toString(CryptoJS.enc.Hex).toLowerCase();
+        const signature = CryptoJS.HmacSHA512(`POST:${path}:${bodyHash}:${timestamp}`, secret).toString(CryptoJS.enc.Base64);
+
+        req.setBody(body);
+        req.setHeader('X-TIMESTAMP', timestamp);
+        req.setHeader('X-SIGNATURE', signature);
+        req.setHeader('X-PARTNER-ID', 'SIMULATOR');
+        req.setHeader('X-EXTERNAL-ID', paymentRequestId.slice(0, 16));
+        req.setHeader('CHANNEL-ID', '02030');
+    - type: after-response
+      code: |-
+        test('Callback diterima (2002500)', function () {
+          expect(res.getStatus()).to.equal(200);
+          expect(res.getBody().responseCode).to.equal('2002500');
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  Simulasi callback pembayaran VA dari BTN — **hanya untuk Local/Staging**.
+
+  `POST {{base_url_inbound}}/snap/v1/transfer-va/payment` (tanpa auth Bearer, pakai signature HMAC).
+
+  ## Persiapan env
+  | Variable | Isi |
+  | --- | --- |
+  | `btn_api_secret` (secret) | `BTN_API_SECRET` di `.env` server tujuan |
+  | `gateway_va_number` | Otomatis dari response create transaksi / Poll Session |
+  | `gateway_amount` | Otomatis dari response create transaksi / Poll Session |
+  | `gateway_trx_id` | Manual, ambil di server: `php artisan tinker --execute 'echo App\Models\PaymentGatewaySession::find({{gateway_session_id}})?->external_trx_id;'` |
+
+  ## Alur
+  1. Buat transaksi dengan metode bayar VA (`payment_mode: automatic`) → env VA & nominal terisi otomatis.
+  2. Isi `gateway_trx_id`, lalu Send request ini.
+  3. Cek **Poll Session** → status `paid`.
+
+  Script menghitung `X-SIGNATURE = Base64(HMAC-SHA512(POST:{path}:{sha256(body)}:{X-TIMESTAMP}, btn_api_secret))`
+  dengan path lengkap termasuk subpath (mis. `/kdkmp-cms/api/snap/v1/...`). Setiap Send memakai `paymentRequestId` baru.
+
+  Respons: `2002500` sukses · `4012501` signature salah/timestamp lewat 5 menit · `4002500` data tidak cocok (VA/trxId/nominal) · `4042512` session tidak ditemukan · `4092500` paymentRequestId bentrok.

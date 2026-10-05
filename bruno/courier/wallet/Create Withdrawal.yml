@@ -8,23 +8,15 @@ http:
   url: "{{base_url}}/courier/wallet/withdraw"
   headers:
     - name: Idempotency-Key
-      value: "{{$uuid}}"
+      value: "{{$randomUUID}}"
   body:
-    type: multipart-form
-    data:
-      - name: amount
-        type: text
-        value: "1"
-        description: "Required, numeric, minimum: 10000"
-      - name: courier_bank_id
-        type: text
-        value: "1"
-        description: Required, harus ada di tabel `courier_bank_accounts` dan milik kurir yang login
-      - name: notes
-        type: text
-        value: opsional
-        description: Nullable, string, max 500 karakter
-        disabled: true
+    type: json
+    data: |-
+      {
+        "amount": 10000,
+        "courier_bank_id": 1,
+        "notes": "opsional"
+      }
   auth: inherit
 
 settings:

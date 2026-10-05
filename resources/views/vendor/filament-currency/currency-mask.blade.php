@@ -22,7 +22,8 @@
     $xmask = "\$money(\$input,'$decimalSeparator','$thousandSeparator',$precision)";
     $xmodel = 'x-model'.($isLive() ? ($isLiveOnBlur() ? '.lazy' : ($isLiveDebounced() ? ('.debounce.'.$getLiveDebounce().'ms') : '')) : '');
     // Alpine $money tidak re-mask saat nilai mengecil; paksa format ulang di Backspace/Delete.
-    $remaskOnDelete = "['Backspace','Delete'].includes(\$event.key) && remask()";
+    // Tanpa padding desimal agar "1,5" → Backspace → "1," tidak dipaksa kembali jadi "1,00".
+    $remaskOnDelete = "['Backspace','Delete'].includes(\$event.key) && remask(false)";
     $xdata = <<<JS
     {
         input:\$wire.{$applyStateBindingModifiers("\$entangle('{$statePath}')")},
@@ -42,7 +43,7 @@
                 .replaceAll('$thousandSeparator', '')
                 .replaceAll('$decimalSeparator', '.');
         },
-        formatMoney(raw){
+        formatMoney(raw, pad = true){
             if (raw === undefined || raw === null || raw === '') {
                 return '';
             }
@@ -58,10 +59,14 @@
             intPart = intPart.replace(/^0+(?=\d)/, '') || '0';
             intPart = intPart.replace(/\\B(?=(\\d{3})+(?!\\d))/g, '$thousandSeparator');
 
-            if ($precision > 0) {
+            if ($precision > 0 && pad) {
                 decPart = decPart.padEnd($precision, '0').slice(0, $precision);
 
                 return (negative ? '-' : '') + intPart + '$decimalSeparator' + decPart;
+            }
+
+            if ($precision > 0 && value.includes('.')) {
+                return (negative ? '-' : '') + intPart + '$decimalSeparator' + decPart.slice(0, $precision);
             }
 
             return (negative ? '-' : '') + intPart;
@@ -73,14 +78,22 @@
                 return;
             }
 
-            const formatted = this.formatMoney(this.normalize(this.input));
+            // input sudah kanonik (titik = desimal); jangan di-normalize agar titik desimal tidak dibuang.
+            const raw = this.input.toString();
+
+            // Nilai sama dengan yang sedang diketik: jangan format ulang agar desimal bisa diketik & tidak loop.
+            if (this.masked !== '' && Number(this.normalize(this.masked)) === Number(raw)) {
+                return;
+            }
+
+            const formatted = this.formatMoney(raw);
 
             if (this.masked !== formatted) {
                 this.masked = formatted;
             }
         },
-        remask(){
-            this.masked = this.formatMoney(this.normalize(this.\$el.value));
+        remask(pad = true){
+            this.masked = this.formatMoney(this.normalize(this.\$el.value), pad);
         },
         updateInput(value, oldValue){
             if (this.normalize(value) !== this.normalize(oldValue)) {

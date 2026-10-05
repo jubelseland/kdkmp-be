@@ -41,7 +41,7 @@ return [
     ],
 
     'btn' => [
-        'institution_code' => env('BTN_INSTITUTION_CODE', '6436'),
+        'institution_code' => env('BTN_INSTITUTION_CODE', '6663'),
         'api_key' => env('BTN_API_KEY'),
         'api_secret' => env('BTN_API_SECRET'),
         'oauth_id' => env('BTN_OAUTH_ID'),
@@ -51,6 +51,18 @@ return [
         'public_key_path' => base_path(env('BTN_PUBLIC_KEY_PATH', 'storage/keys/btn_public_key.pem')),
         'va_expiry_minutes' => (int) (env('BTN_VA_EXPIRY_MINUTES') ?: 0),
         'channel_id' => env('BTN_CHANNEL_ID', '02030'),
+        'callback_signature_verification' => env('BTN_CALLBACK_SIGNATURE_VERIFICATION', true),
+        'callback_max_skew_seconds' => (int) env('BTN_CALLBACK_MAX_SKEW_SECONDS', 300),
+        'callback_throttle_per_minute' => (int) env('BTN_CALLBACK_THROTTLE_PER_MINUTE', 120),
+        'connect_timeout_seconds' => (int) env('BTN_CONNECT_TIMEOUT_SECONDS', 5),
+        'timeout_seconds' => (int) env('BTN_TIMEOUT_SECONDS', 30),
+        'retry_delays_ms' => array_values(array_map(
+            static fn (string $delay): int => max(0, (int) trim($delay)),
+            explode(',', (string) env('BTN_RETRY_DELAYS_MS', '200,500')),
+        )),
+        'inquiry_settlement_enabled' => env('BTN_INQUIRY_SETTLEMENT_ENABLED', false),
+        'va_expiry_grace_seconds' => (int) env('BTN_VA_EXPIRY_GRACE_SECONDS', 60),
+        'inquiry_min_interval_seconds' => (int) env('BTN_INQUIRY_MIN_INTERVAL_SECONDS', 30),
     ],
 
 ];

@@ -40,6 +40,7 @@ it('menghitung ringkasan temuan dan overdue dari monitoring BA LHP', function ()
         'cooperative_id' => $cooperative->id,
         'reporting_period_id' => $period->id,
         'status' => MonitoringStatus::Sudah->value,
+        'visit_date' => now()->toDateString(),
         'lhp_date' => now()->subDays(100)->toDateString(),
         'follow_up_due_at' => now()->subDays(10)->toDateString(),
     ]);

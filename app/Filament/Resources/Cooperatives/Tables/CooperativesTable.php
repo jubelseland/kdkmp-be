@@ -223,8 +223,8 @@ class CooperativesTable
                         Select::make('status')
                             ->label('Status monitoring')
                             ->options([
-                                'sudah' => 'Sudah lapor',
-                                'belum' => 'Belum lapor',
+                                'sudah' => 'Sudah dimonitor',
+                                'belum' => 'Belum dimonitor',
                             ])
                             ->native(false),
                     ])
@@ -263,7 +263,7 @@ class CooperativesTable
                         }
 
                         $period = ReportingPeriod::query()->find((int) $periodId);
-                        $statusLabel = $status === 'sudah' ? 'Sudah lapor' : 'Belum lapor';
+                        $statusLabel = $status === 'sudah' ? 'Sudah dimonitor' : 'Belum dimonitor';
 
                         return [
                             $statusLabel.($period ? ' — '.$period->label() : ''),

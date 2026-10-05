@@ -148,6 +148,7 @@ it('filter status dan monitoring di daftar koperasi panel pimpinan bekerja', fun
         'cooperative_id' => $active->id,
         'reporting_period_id' => $period->id,
         'status' => MonitoringStatus::Sudah->value,
+        'visit_date' => now()->toDateString(),
     ]);
 
     $user = User::factory()->pimpinan()->create();

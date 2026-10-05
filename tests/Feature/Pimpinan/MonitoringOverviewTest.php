@@ -46,7 +46,9 @@ it('menghitung coverage monitoring per periode', function (): void {
         'reporting_period_id' => $period->id,
         'status' => MonitoringStatus::Sudah->value,
         'visit_date' => '2026-02-10',
-        'officer_name' => 'Tim Monev',
+        'monev_team' => [
+            ['name' => 'Tim Monev'],
+        ],
     ]);
 
     $summary = app(MonitoringOverviewService::class)->summary($period);
@@ -92,7 +94,9 @@ it('menampilkan halaman monitoring untuk pimpinan dengan role', function (): voi
         'reporting_period_id' => $period->id,
         'status' => MonitoringStatus::Sudah->value,
         'visit_date' => '2026-05-01',
-        'officer_name' => 'Petugas A',
+        'monev_team' => [
+            ['name' => 'Petugas A'],
+        ],
     ]);
 
     $user = User::factory()->pimpinan()->create();
@@ -108,12 +112,12 @@ it('menampilkan halaman monitoring untuk pimpinan dengan role', function (): voi
         ->assertSee('Monitoring Kinerja KDKMP')
         ->assertSee('Triwulan II 2026')
         ->assertSee('Sudah dimonitor')
-        ->assertSee('Belum lapor')
+        ->assertSee('Belum dimonitor')
         ->assertCanSeeTableRecords([$cooperative])
         ->assertSee('Petugas A');
 });
 
-it('memfilter tabel monitoring ke yang belum lapor', function (): void {
+it('memfilter tabel monitoring ke yang belum dimonitor', function (): void {
     setPermissionsTeamId(0);
     (new PimpinanRoleSeeder)->run();
 
@@ -142,7 +146,10 @@ it('memfilter tabel monitoring ke yang belum lapor', function (): void {
     CooperativeMonitoring::create([
         'cooperative_id' => $reported->id,
         'reporting_period_id' => $period->id,
-        'status' => MonitoringStatus::Sudah->value,
+        'visit_date' => '2026-08-01',
+        'monev_team' => [
+            ['name' => 'Petugas Reported'],
+        ],
     ]);
 
     $user = User::factory()->pimpinan()->create();

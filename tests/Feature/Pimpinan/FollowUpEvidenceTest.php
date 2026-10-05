@@ -3,9 +3,9 @@
 use App\Enums\CooperativeType;
 use App\Enums\FollowUpStatus;
 use App\Enums\MonitoringAspect;
-use App\Enums\MonitoringStatus;
 use App\Filament\Pimpinan\Pages\PembinaanOverview;
 use App\Filament\Resources\Cooperatives\Resources\Monitorings\Pages\CreateMonitoring;
+use App\Filament\Resources\Cooperatives\Resources\Monitorings\Pages\EditMonitoring;
 use App\Models\Cooperative;
 use App\Models\CooperativeMonitoring;
 use App\Models\ReportingPeriod;
@@ -46,7 +46,7 @@ function makeEvidenceFixture(bool $withMonitoring = true): array
     $monitoring = CooperativeMonitoring::create([
         'cooperative_id' => $cooperative->id,
         'reporting_period_id' => $period->id,
-        'status' => MonitoringStatus::Sudah->value,
+        'visit_date' => '2026-07-15',
         'lhp_date' => '2026-07-15',
         'follow_up_due_at' => '2026-10-13',
     ]);
@@ -106,7 +106,7 @@ it('membersihkan metadata bukti saat path dikosongkan', function (): void {
         ->and($finding->fresh()->hasEvidence())->toBeFalse();
 });
 
-it('menolak status selesai tanpa bukti di form monitoring', function (): void {
+it('form create temuan default status belum selesai tanpa field tindak lanjut', function (): void {
     setPermissionsTeamId(0);
     (new PembinaRoleSeeder)->run();
 
@@ -123,8 +123,48 @@ it('menolak status selesai tanpa bukti di form monitoring', function (): void {
     ])
         ->fillForm([
             'reporting_period_id' => $period->id,
-            'status' => MonitoringStatus::Sudah->value,
+            'visit_date' => '2026-07-20',
             'lhp_date' => '2026-07-20',
+            'findings' => [
+                [
+                    'aspect' => MonitoringAspect::KinerjaKeuangan->value,
+                    'finding' => 'Omset belum tercatat',
+                    'recommendation' => 'Input harian',
+                ],
+            ],
+        ])
+        ->assertFormFieldIsHidden('findings.0.status')
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $monitoring = CooperativeMonitoring::query()
+        ->where('cooperative_id', $cooperative->id)
+        ->where('reporting_period_id', $period->id)
+        ->first();
+
+    expect($monitoring)->not->toBeNull()
+        ->and($monitoring->findings)->toHaveCount(1)
+        ->and($monitoring->findings->first()?->status)->toBe(FollowUpStatus::Open)
+        ->and($monitoring->findings->first()?->evidence_path)->toBeNull();
+});
+
+it('menolak status selesai tanpa bukti di form edit monitoring', function (): void {
+    setPermissionsTeamId(0);
+    (new PembinaRoleSeeder)->run();
+
+    [$cooperative, , $monitoring] = makeEvidenceFixture();
+
+    $pembina = User::factory()->dinas()->create();
+    $pembina->assignRole('pembina');
+
+    Filament::setCurrentPanel(Filament::getPanel('superadmin'));
+    $this->actingAs($pembina);
+
+    Livewire::test(EditMonitoring::class, [
+        'record' => $monitoring->getRouteKey(),
+        'parentRecord' => $cooperative,
+    ])
+        ->fillForm([
             'findings' => [
                 [
                     'aspect' => MonitoringAspect::KinerjaKeuangan->value,
@@ -135,7 +175,7 @@ it('menolak status selesai tanpa bukti di form monitoring', function (): void {
                 ],
             ],
         ])
-        ->call('create')
+        ->call('save')
         ->assertHasFormErrors(['findings.0.evidence_path']);
 });
 

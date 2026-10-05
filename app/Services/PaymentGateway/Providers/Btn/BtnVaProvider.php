@@ -409,6 +409,14 @@ class BtnVaProvider implements PaymentGatewayProvider
         }
     }
 
+    /**
+     * Request a new B2B access token from BTN, bypassing the cache (used to check connectivity & credentials).
+     */
+    public function requestFreshAccessToken(): ?string
+    {
+        return $this->getAccessToken(forceRefresh: true);
+    }
+
     private function getAccessToken(bool $forceRefresh = false): ?string
     {
         $cacheKey = $this->tokenCacheKey();

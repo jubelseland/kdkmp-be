@@ -46,7 +46,6 @@ return [
         'api_secret' => env('BTN_API_SECRET'),
         'oauth_id' => env('BTN_OAUTH_ID'),
         'base_url' => env('BTN_BASE_URL', 'https://devapi.btn.co.id/snap/v1'),
-        'is_production' => env('BTN_IS_PRODUCTION', false),
         'private_key_path' => base_path(env('BTN_PRIVATE_KEY_PATH', 'storage/keys/btn_private_key.pem')),
         'public_key_path' => base_path(env('BTN_PUBLIC_KEY_PATH', 'storage/keys/btn_public_key.pem')),
         'va_expiry_minutes' => (int) (env('BTN_VA_EXPIRY_MINUTES') ?: 0),

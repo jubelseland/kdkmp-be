@@ -47,6 +47,7 @@ it('menolak duplikat cooperative_id + reporting_period_id', function (): void {
         'cooperative_id' => $cooperative->id,
         'reporting_period_id' => $period->id,
         'status' => MonitoringStatus::Sudah->value,
+        'visit_date' => now()->toDateString(),
     ]);
 
     expect(fn () => CooperativeMonitoring::create([
@@ -67,6 +68,7 @@ it('pimpinan dengan role pimpinan bisa melihat catatan monitoring KDKMP', functi
         'cooperative_id' => $cooperative->id,
         'reporting_period_id' => $period->id,
         'status' => MonitoringStatus::Sudah->value,
+        'visit_date' => now()->toDateString(),
     ]);
 
     $pimpinan = User::factory()->pimpinan()->create();
@@ -93,6 +95,7 @@ it('admin koperasi tidak diberi akses sama sekali ke monitoring meski punya perm
         'cooperative_id' => $cooperative->id,
         'reporting_period_id' => $period->id,
         'status' => MonitoringStatus::Sudah->value,
+        'visit_date' => now()->toDateString(),
     ]);
 
     $role = Role::firstOrCreate(['name' => 'test-monitoring-manager', 'guard_name' => 'web']);

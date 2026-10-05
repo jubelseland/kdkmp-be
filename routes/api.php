@@ -26,6 +26,7 @@ Route::middleware('legacy.api')->group(function (): void {
 |--------------------------------------------------------------------------
 */
 Route::post('/snap/v1/transfer-va/payment', [PaymentGatewayCallbackController::class, 'handleBtnVaPayment'])
+    ->middleware('throttle:btn-va-callback')
     ->name('webhooks.btn.va.payment');
 
 /*

@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\PaymentGatewaySession;
 use App\Services\PaymentGateway\PaymentGatewayProcessor;
+use App\Services\PaymentGateway\PaymentGatewayService;
 use Illuminate\Console\Command;
 
 class ExpirePaymentGatewaySessionsCommand extends Command
@@ -11,16 +12,17 @@ class ExpirePaymentGatewaySessionsCommand extends Command
     protected $signature = 'payments:expire-gateway-sessions
                             {--limit=100 : Maksimal session yang diproses per run}';
 
-    protected $description = 'Expire payment gateway sessions yang sudah lewat expired_at (inquiry BTN dulu)';
+    protected $description = 'Expire payment gateway sessions yang sudah lewat expired_at (inquiry BTN dulu jika diaktifkan)';
 
-    public function handle(PaymentGatewayProcessor $processor): int
+    public function handle(PaymentGatewayProcessor $processor, PaymentGatewayService $gatewayService): int
     {
         $limit = max(1, (int) $this->option('limit'));
+        $inquiryEnabled = (bool) config('services.btn.inquiry_settlement_enabled', false);
 
         $sessions = PaymentGatewaySession::query()
             ->pending()
             ->whereNotNull('expired_at')
-            ->where('expired_at', '<=', now())
+            ->where('expired_at', '<=', now()->subSeconds($gatewayService->expiryGraceSeconds()))
             ->orderBy('id')
             ->limit($limit)
             ->get();
@@ -36,7 +38,15 @@ class ExpirePaymentGatewaySessionsCommand extends Command
         $failed = 0;
 
         foreach ($sessions as $session) {
-            $result = $processor->inquireAndSettle($session);
+            if ($inquiryEnabled) {
+                $result = $processor->inquireAndSettle($session);
+            } else {
+                $result = [
+                    'success' => true,
+                    'status' => $gatewayService->expireIfPastDue($session)->status,
+                ];
+            }
+
             $status = $result['status'] ?? $session->status;
 
             if ($status === PaymentGatewaySession::STATUS_EXPIRED) {

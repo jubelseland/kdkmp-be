@@ -10,6 +10,7 @@ use App\Models\SavingAccount;
 use App\Models\SavingTransaction;
 use App\Models\SavingType;
 use App\Services\PaymentGateway\PaymentGatewayService;
+use App\Support\MemberNumberGenerator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
@@ -27,7 +28,6 @@ beforeEach(function (): void {
         'services.btn.api_secret' => 'test-api-secret',
         'services.btn.oauth_id' => 'test-oauth-id',
         'services.btn.base_url' => 'https://devapi.btn.co.id/snap/v1',
-        'services.btn.is_production' => false,
         'services.btn.private_key_path' => storage_path('keys/btn_private_key.pem'),
         'services.btn.va_expiry_minutes' => 30,
     ]);
@@ -78,6 +78,7 @@ it('menghasilkan satu primary dan satu dynamic pada dua initiate berurutan', fun
 
     $member = Member::create([
         'cooperative_id' => $cooperative->id,
+        'member_number' => MemberNumberGenerator::generate($cooperative->id),
         'nik' => '3201999999999999',
         'full_name' => 'Anggota Multi VA',
         'gender' => 'male',

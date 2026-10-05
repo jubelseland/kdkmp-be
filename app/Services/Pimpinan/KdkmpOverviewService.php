@@ -193,10 +193,10 @@ class KdkmpOverviewService
 
     /**
      * Coverage monitoring dinas untuk periode terpilih.
-     * "Sudah" = ada catatan status sudah; sisanya dihitung belum lapor.
+     * "Sudah" = ada catatan status sudah; sisanya dihitung belum dimonitor.
      *
      * @param  Collection<int, int>  $cooperativeIds
-     * @return array{0: int, 1: int} [sudah, belum lapor]
+     * @return array{0: int, 1: int} [sudah, belum dimonitor]
      */
     private function monitoringCoverage(Collection $cooperativeIds, ?ReportingPeriod $period): array
     {

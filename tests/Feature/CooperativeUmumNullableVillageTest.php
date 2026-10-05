@@ -34,7 +34,7 @@ it('membuat nomor anggota format KOP saat koperasi tidak punya desa', function (
 
     $coopPart = str_pad((string) $cooperative->id, 5, '0', STR_PAD_LEFT);
 
-    expect($number)->toBe("KOP.{$coopPart}.26.0001");
+    expect($number)->toBe("9{$coopPart}260001");
 });
 
 it('menaikkan urutan nomor anggota per koperasi tanpa desa', function (): void {
@@ -49,7 +49,7 @@ it('menaikkan urutan nomor anggota per koperasi tanpa desa', function (): void {
 
     Member::withoutEvents(fn () => Member::query()->create([
         'cooperative_id' => $cooperative->id,
-        'member_number' => "KOP.{$coopPart}.26.0001",
+        'member_number' => "9{$coopPart}260001",
         'nik' => null,
         'full_name' => 'Anggota Satu',
         'gender' => 'male',
@@ -60,7 +60,7 @@ it('menaikkan urutan nomor anggota per koperasi tanpa desa', function (): void {
     ]));
 
     expect(NumberGenerator::generateMemberNumber($cooperative->id, Carbon::parse('2026-01-01')))
-        ->toBe("KOP.{$coopPart}.26.0002");
+        ->toBe("9{$coopPart}260002");
 });
 
 it('mengizinkan nik sama di koperasi berbeda', function (): void {

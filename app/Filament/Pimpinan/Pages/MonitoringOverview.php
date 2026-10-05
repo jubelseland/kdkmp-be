@@ -138,7 +138,7 @@ class MonitoringOverview extends Page implements HasActions, HasTable
                             return '—';
                         }
 
-                        return $service->statusFor($record, $period)?->label() ?? 'Belum lapor';
+                        return $service->statusFor($record, $period)?->label() ?? 'Belum dimonitor';
                     })
                     ->color(function (Cooperative $record) use ($service, $period): string {
                         if ($period === null) {
@@ -159,16 +159,19 @@ class MonitoringOverview extends Page implements HasActions, HasTable
                         return $monitoring?->visit_date?->format('d M Y');
                     })
                     ->placeholder('-'),
-                TextColumn::make('officer_name')
-                    ->label('Petugas')
+                TextColumn::make('monev_team')
+                    ->label('Tim Monev')
                     ->state(function (Cooperative $record) use ($period): ?string {
                         if ($period === null) {
                             return null;
                         }
 
-                        return $record->monitorings->firstWhere('reporting_period_id', $period->id)?->officer_name;
+                        return $record->monitorings
+                            ->firstWhere('reporting_period_id', $period->id)
+                            ?->monevTeamLabel();
                     })
                     ->placeholder('-')
+                    ->wrap()
                     ->toggleable(),
                 TextColumn::make('recorded_by')
                     ->label('Dicatat Oleh')
@@ -208,8 +211,8 @@ class MonitoringOverview extends Page implements HasActions, HasTable
                         Select::make('status')
                             ->label('Status')
                             ->options([
-                                'sudah' => 'Sudah lapor',
-                                'belum' => 'Belum lapor',
+                                'sudah' => 'Sudah dimonitor',
+                                'belum' => 'Belum dimonitor',
                             ])
                             ->native(false),
                     ])

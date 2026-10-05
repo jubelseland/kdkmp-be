@@ -47,6 +47,7 @@ it('menyimpan condition_classification saat capture snapshot', function (): void
         'cooperative_id' => $cooperative->id,
         'reporting_period_id' => $period->id,
         'status' => MonitoringStatus::Sudah->value,
+        'visit_date' => now()->toDateString(),
         'follow_up_due_at' => now()->subDays(3)->toDateString(),
     ]);
 

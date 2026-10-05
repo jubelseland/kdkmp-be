@@ -5,7 +5,11 @@ info:
 
 http:
   method: GET
-  url: "{{base_url}}/auth/cooperative-location"
+  url: "{{base_url}}/auth/cooperative-location?cooperative_id=1"
+  params:
+    - name: cooperative_id
+      value: "1"
+      type: query
 
 settings:
   encodeUrl: true

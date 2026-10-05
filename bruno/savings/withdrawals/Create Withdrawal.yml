@@ -8,7 +8,7 @@ http:
   url: "{{base_url}}/savings/withdrawals"
   headers:
     - name: Idempotency-Key
-      value: "{{$uuid}}"
+      value: "{{$randomUUID}}"
     - name: Content-Type
       value: application/json
   body:

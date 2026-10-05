@@ -49,6 +49,7 @@ it('menyusun laporan ringkas untuk periode dan kecamatan', function (): void {
         'cooperative_id' => $cooperative->id,
         'reporting_period_id' => $period->id,
         'status' => MonitoringStatus::Sudah->value,
+        'visit_date' => now()->toDateString(),
         'lhp_date' => '2026-02-01',
         'follow_up_due_at' => '2026-05-02',
     ]);

@@ -4,15 +4,16 @@ namespace App\Filament\Resources\Cooperatives\Resources\Monitorings\Schemas;
 
 use App\Enums\FollowUpStatus;
 use App\Enums\MonitoringAspect;
-use App\Enums\MonitoringStatus;
 use App\Models\Cooperative;
 use App\Models\CooperativeMonitoring;
 use App\Models\ReportingPeriod;
 use App\Rules\SecurePdfUpload;
 use App\Services\Pimpinan\MonitoringFormPrefillService;
+use App\Support\MonitoringBankOptions;
 use App\Support\UploadHelper;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -57,17 +58,8 @@ class MonitoringForm
                         ->afterStateUpdated(function (?string $state, Set $set, Get $get, mixed $livewire, string $operation): void {
                             self::applySystemPrefill($state, $set, $get, $livewire, $operation);
                         }),
-                    Select::make('status')
-                        ->label('Status')
-                        ->options(collect(MonitoringStatus::cases())->mapWithKeys(
-                            fn (MonitoringStatus $status): array => [$status->value => $status->label()],
-                        ))
-                        ->default(MonitoringStatus::Belum->value)
-                        ->required()
-                        ->live(),
                     DatePicker::make('visit_date')
-                        ->label('Tanggal Kunjungan')
-                        ->required(fn (Get $get): bool => $get('status') === MonitoringStatus::Sudah->value),
+                        ->label('Tanggal Kunjungan'),
                     TextInput::make('assignment_letter_number')
                         ->label('No. Surat Perintah')
                         ->maxLength(255),
@@ -83,10 +75,6 @@ class MonitoringForm
                         ->label('Batas Tindak Lanjut')
                         ->disabled()
                         ->dehydrated(),
-                    TextInput::make('officer_name')
-                        ->label('Ringkasan Petugas')
-                        ->maxLength(255)
-                        ->helperText('Opsional. Detail tim dapat diisi di bawah.'),
                     Repeater::make('attendees')
                         ->label('Pengurus/Pengawas Hadir')
                         ->schema([
@@ -141,39 +129,52 @@ class MonitoringForm
                 ->description('Data yang dicatat saat kunjungan. Tidak mengubah data utama koperasi.')
                 ->schema([
                     TextInput::make('pad_number')
-                        ->label('Nomor PAD')
+                        ->label('Nomor Badan Hukum')
                         ->maxLength(100),
                     TextInput::make('business_license_number')
-                        ->label('Izin Usaha')
-                        ->maxLength(100),
-                    TextInput::make('cooperative_form')
-                        ->label('Bentuk Koperasi')
-                        ->maxLength(100),
-                    TextInput::make('cooperative_kind')
-                        ->label('Jenis Koperasi')
+                        ->label('Izin Usaha / NIB')
                         ->maxLength(100),
                     TextInput::make('npwp')
                         ->label('NPWP')
                         ->maxLength(32),
-                    TextInput::make('branch_count')
-                        ->label('Jumlah Kantor Cabang')
-                        ->numeric()
-                        ->minValue(0)
-                        ->maxValue(255),
                     TextInput::make('members_male')
                         ->label('Anggota Pria')
                         ->helperText('Otomatis dari data anggota bila tersedia.')
                         ->numeric()
-                        ->minValue(0),
+                        ->minValue(0)
+                        ->live(onBlur: true),
                     TextInput::make('members_female')
                         ->label('Anggota Wanita')
                         ->helperText('Otomatis dari data anggota bila tersedia.')
                         ->numeric()
-                        ->minValue(0),
-                    TextInput::make('bank_account_number')
-                        ->label('Nomor Rekening Bank')
+                        ->minValue(0)
+                        ->live(onBlur: true),
+                    Placeholder::make('members_total')
+                        ->label('Total Anggota')
+                        ->content(fn (Get $get): string => number_format(
+                            (int) ($get('members_male') ?? 0) + (int) ($get('members_female') ?? 0),
+                            0,
+                            ',',
+                            '.',
+                        )),
+                    Select::make('bank_name')
+                        ->label('Nama Bank')
+                        ->options(MonitoringBankOptions::options())
+                        ->searchable()
+                        ->native(false)
+                        ->live(),
+                    TextInput::make('bank_name_other')
+                        ->label('Nama Bank Lainnya')
                         ->maxLength(100)
-                        ->columnSpanFull(),
+                        ->visible(fn (Get $get): bool => $get('bank_name') === MonitoringBankOptions::OTHER)
+                        ->required(fn (Get $get): bool => $get('bank_name') === MonitoringBankOptions::OTHER)
+                        ->dehydrated(fn (Get $get): bool => $get('bank_name') === MonitoringBankOptions::OTHER),
+                    TextInput::make('bank_account_number')
+                        ->label('Nomor Rekening')
+                        ->maxLength(100),
+                    TextInput::make('bank_account_holder_name')
+                        ->label('Nama Pemilik Rekening')
+                        ->maxLength(255),
                 ])
                 ->columns(3)
                 ->collapsed()
@@ -219,7 +220,7 @@ class MonitoringForm
                 ->columnSpanFull(),
 
             Section::make('Pokok Temuan & Rekomendasi')
-                ->description('Per aspek KKPKK. Status terlambat dihitung otomatis 90 hari setelah tanggal LHP.')
+                ->description('Per aspek KKPKK. Status tindak lanjut diisi saat edit (update progress). Keterlambatan dihitung otomatis 90 hari setelah tanggal LHP.')
                 ->schema([
                     Repeater::make('findings')
                         ->relationship()
@@ -246,11 +247,15 @@ class MonitoringForm
                                 ->default(FollowUpStatus::Open->value)
                                 ->required()
                                 ->native(false)
-                                ->live(),
+                                ->live()
+                                ->visible(fn (string $operation): bool => $operation === 'edit')
+                                ->dehydrated(),
                             DatePicker::make('completed_at')
                                 ->label('Tanggal selesai')
-                                ->visible(fn (Get $get): bool => $get('status') === FollowUpStatus::Done->value)
-                                ->required(fn (Get $get): bool => $get('status') === FollowUpStatus::Done->value),
+                                ->visible(fn (string $operation, Get $get): bool => $operation === 'edit'
+                                    && $get('status') === FollowUpStatus::Done->value)
+                                ->required(fn (string $operation, Get $get): bool => $operation === 'edit'
+                                    && $get('status') === FollowUpStatus::Done->value),
                             FileUpload::make('evidence_path')
                                 ->label('Bukti tindak lanjut (PDF)')
                                 ->helperText('Wajib diunggah saat status Selesai.')
@@ -268,16 +273,31 @@ class MonitoringForm
                                 ->downloadable()
                                 ->openable()
                                 ->storeFileNamesIn('evidence_original_name')
-                                ->required(fn (Get $get): bool => $get('status') === FollowUpStatus::Done->value)
+                                ->visible(fn (string $operation): bool => $operation === 'edit')
+                                ->required(fn (string $operation, Get $get): bool => $operation === 'edit'
+                                    && $get('status') === FollowUpStatus::Done->value)
                                 ->columnSpanFull(),
                             Textarea::make('evidence_notes')
                                 ->label('Catatan bukti')
                                 ->rows(2)
                                 ->maxLength(1000)
-                                ->visible(fn (Get $get): bool => filled($get('evidence_path'))
-                                    || $get('status') === FollowUpStatus::Done->value)
+                                ->visible(fn (string $operation, Get $get): bool => $operation === 'edit'
+                                    && (filled($get('evidence_path')) || $get('status') === FollowUpStatus::Done->value))
                                 ->columnSpanFull(),
                         ])
+                        ->mutateRelationshipDataBeforeCreateUsing(function (array $data, string $operation): array {
+                            if ($operation !== 'create') {
+                                return $data;
+                            }
+
+                            $data['status'] = FollowUpStatus::Open->value;
+                            $data['completed_at'] = null;
+                            $data['evidence_path'] = null;
+                            $data['evidence_original_name'] = null;
+                            $data['evidence_notes'] = null;
+
+                            return $data;
+                        })
                         ->orderColumn('sort')
                         ->defaultItems(0)
                         ->addActionLabel('Tambah temuan')
@@ -288,7 +308,9 @@ class MonitoringForm
                                 : 'Temuan baru';
                             $status = FollowUpStatus::tryFrom((string) ($state['status'] ?? ''))?->label();
 
-                            return $status ? "{$aspect} · {$status}" : $aspect;
+                            return $status && ($state['status'] ?? null) !== FollowUpStatus::Open->value
+                                ? "{$aspect} · {$status}"
+                                : $aspect;
                         })
                         ->columnSpanFull(),
                 ])

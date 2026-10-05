@@ -7,14 +7,12 @@ http:
   method: POST
   url: "{{base_url}}/auth/login"
   body:
-    type: multipart-form
-    data:
-      - name: email
-        type: text
-        value: johndoe@kdkmp.co.id
-      - name: password
-        type: text
-        value: password
+    type: json
+    data: |-
+      {
+        "email": "johndoe@kdkmp.co.id",
+        "password": "password"
+      }
 
 runtime:
   scripts:

@@ -40,6 +40,7 @@ it('menyimpan snapshot per koperasi dengan sumber manual dari monitoring overrid
         'cooperative_id' => $cooperative->id,
         'reporting_period_id' => $period->id,
         'status' => MonitoringStatus::Sudah->value,
+        'visit_date' => now()->toDateString(),
         'business_volume_override' => 2500000,
         'assets_override' => 9000000,
         'capital_override' => 1000000,

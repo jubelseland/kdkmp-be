@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Cooperatives\Resources\Monitorings\Pages;
 use App\Filament\Resources\Cooperatives\CooperativeResource;
 use App\Filament\Resources\Cooperatives\Resources\Monitorings\MonitoringResource;
 use App\Models\CooperativeMonitoring;
+use App\Support\MonitoringBankOptions;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
 
@@ -24,8 +25,23 @@ class EditMonitoring extends EditRecord
         ];
     }
 
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        return MonitoringBankOptions::hydrateForForm($data);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
     protected function mutateFormDataBeforeSave(array $data): array
     {
+        $data = MonitoringBankOptions::resolveForSave($data);
+        $data['status'] = CooperativeMonitoring::statusFromVisitDate($data['visit_date'] ?? null)->value;
         $data['follow_up_due_at'] = CooperativeMonitoring::computeFollowUpDueAt($data['lhp_date'] ?? null)
             ?->toDateString();
 

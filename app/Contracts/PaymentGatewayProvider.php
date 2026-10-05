@@ -5,6 +5,7 @@ namespace App\Contracts;
 use App\Models\Member;
 use App\Models\PaymentGatewaySession;
 use App\Models\PaymentMethod;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 
 interface PaymentGatewayProvider
@@ -30,7 +31,7 @@ interface PaymentGatewayProvider
         PaymentMethod $paymentMethod,
         Member $member,
         Model $payable,
-        float $amount,
+        string $amount,
         string $description,
         array $metadata = [],
     ): array;
@@ -41,4 +42,16 @@ interface PaymentGatewayProvider
      * @return array{success: bool, status?: string, data?: array<string, mixed>, error?: string}
      */
     public function inquire(PaymentGatewaySession $session): array;
+
+    /**
+     * Update an existing payment instruction without changing its VA or transaction identity.
+     *
+     * @return array<string, mixed>
+     */
+    public function update(
+        PaymentGatewaySession $session,
+        string $amount,
+        ?CarbonInterface $expiresAt,
+        string $externalId,
+    ): array;
 }

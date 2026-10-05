@@ -282,6 +282,11 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('simkopdes-inbound', function (Request $request) {
             return Limit::perMinute(120)->by($request->ip());
         });
+
+        RateLimiter::for('btn-va-callback', function (Request $request) {
+            return Limit::perMinute(max(1, (int) config('services.btn.callback_throttle_per_minute', 120)))
+                ->by($request->ip());
+        });
     }
 
     protected function configureHealthChecks(): void

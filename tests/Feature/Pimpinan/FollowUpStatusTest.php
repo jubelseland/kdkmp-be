@@ -34,6 +34,7 @@ it('menghitung overdue hanya untuk rekomendasi open yang lewat jatuh tempo', fun
         'cooperative_id' => $cooperative->id,
         'reporting_period_id' => $period->id,
         'status' => MonitoringStatus::Sudah->value,
+        'visit_date' => now()->toDateString(),
         'lhp_date' => now()->subDays(100)->toDateString(),
         'follow_up_due_at' => now()->subDays(10)->toDateString(),
     ]);
@@ -89,6 +90,7 @@ it('menandai open (bukan overdue) jika masih dalam masa tindak lanjut', function
         'cooperative_id' => $cooperative->id,
         'reporting_period_id' => $period->id,
         'status' => MonitoringStatus::Sudah->value,
+        'visit_date' => now()->toDateString(),
         'lhp_date' => now()->toDateString(),
         'follow_up_due_at' => now()->addDays(80)->toDateString(),
     ]);
@@ -131,6 +133,7 @@ it('mengosongkan completed_at saat status dikembalikan ke open', function (): vo
         'cooperative_id' => $cooperative->id,
         'reporting_period_id' => $period->id,
         'status' => MonitoringStatus::Sudah->value,
+        'visit_date' => now()->toDateString(),
         'follow_up_due_at' => now()->addDays(30)->toDateString(),
     ]);
 

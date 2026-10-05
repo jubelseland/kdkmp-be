@@ -12,12 +12,10 @@ use App\Models\SavingAccount;
 use App\Models\SavingTransaction;
 use App\Models\SavingType;
 use App\Services\PaymentGateway\BtnVaPaymentCallbackService;
+use App\Support\MemberNumberGenerator;
 use App\Support\VirtualAccountNumberGenerator;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
-
-uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
     Mail::fake();
@@ -40,6 +38,7 @@ function callbackServiceMember(Cooperative $cooperative): Member
 {
     return Member::create([
         'cooperative_id' => $cooperative->id,
+        'member_number' => MemberNumberGenerator::generate($cooperative->id),
         'nik' => '3201'.str_pad((string) random_int(1, 999999999999), 12, '0', STR_PAD_LEFT),
         'full_name' => 'Anggota Callback',
         'gender' => 'male',
@@ -193,4 +192,43 @@ it('men-settle session pending dan menandai sukses', function (): void {
     expect($result->isSuccessful())->toBeTrue()
         ->and($session->fresh()->status)->toBe(PaymentGatewaySession::STATUS_PAID)
         ->and($transaction->fresh()->confirmation_status)->toBe('confirmed');
+});
+
+it('menolak paymentRequestId yang sama dengan payload berbeda', function (): void {
+    ['session' => $session, 'vaInfo' => $vaInfo] = callbackServicePendingSession(50000);
+    $payload = [
+        'partnerServiceId' => $session->partner_service_id,
+        'customerNo' => $session->customer_no,
+        'virtualAccountNo' => $vaInfo['virtual_account_no'],
+        'trxId' => $session->external_trx_id,
+        'paymentRequestId' => 'PREQ-CONFLICT',
+        'paidAmount' => ['value' => '50000.00', 'currency' => 'IDR'],
+    ];
+
+    $first = app(BtnVaPaymentCallbackService::class)->handle($payload);
+    $second = app(BtnVaPaymentCallbackService::class)->handle([
+        ...$payload,
+        'paidAmount' => ['value' => '50000.01', 'currency' => 'IDR'],
+    ]);
+
+    expect($first->isSuccessful())->toBeTrue()
+        ->and($second->httpStatus)->toBe(409)
+        ->and($second->responseCode())->toBe('4092500');
+});
+
+it('menolak callback bila identitas VA tidak konsisten dengan trxId', function (): void {
+    ['session' => $session] = callbackServicePendingSession(50000);
+
+    $result = app(BtnVaPaymentCallbackService::class)->handle([
+        'partnerServiceId' => $session->partner_service_id,
+        'customerNo' => $session->customer_no,
+        'virtualAccountNo' => '96436000000000999',
+        'trxId' => $session->external_trx_id,
+        'paymentRequestId' => 'PREQ-WRONG-VA',
+        'paidAmount' => ['value' => '50000.00', 'currency' => 'IDR'],
+    ]);
+
+    expect($result->httpStatus)->toBe(400)
+        ->and($result->responseCode())->toBe('4002500')
+        ->and($session->fresh()->status)->toBe(PaymentGatewaySession::STATUS_PENDING);
 });

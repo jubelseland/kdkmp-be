@@ -44,12 +44,8 @@ class SecureMixedUpload implements ValidationRule
         '/exec\(/i',
         '/shell_exec/i',
         '/passthru/i',
-        // PDF-specific
-        '/\/JavaScript/i',
-        '/\/JS/i',
-        '/\/AA/i',
-        '/\/OpenAction/i',
-        '/\/Launch/i',
+        // PDF name tokens: case-sensitive and delimiter-terminated to avoid matching random bytes in compressed streams
+        '/\/(?:JavaScript|JS|AA|OpenAction|Launch)(?=[\x00\s()<>\[\]{}\/%])/',
     ];
 
     /**

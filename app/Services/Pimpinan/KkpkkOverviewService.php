@@ -190,6 +190,66 @@ class KkpkkOverviewService
     }
 
     /**
+     * Rincian penilaian 6 indikator satu KDKMP (untuk panel detail di antrian prioritas).
+     * Tanpa periode: penilaian terbaru. Indikator terburuk diurutkan paling atas.
+     *
+     * @return array{
+     *     assessment_id: int,
+     *     period_label: ?string,
+     *     assessed_at: ?string,
+     *     assessed_by: ?string,
+     *     score: float,
+     *     category: HealthCategory,
+     *     indicators: list<array{indicator: PerformanceIndicator, label: string, ratio_percent: ?float, credit: int, category: HealthCategory}>,
+     * }|null
+     */
+    public function cooperativeAssessmentDetail(int $cooperativeId, ?ReportingPeriod $period = null): ?array
+    {
+        $assessment = CooperativePerformanceAssessment::query()
+            ->with(['scores', 'reportingPeriod', 'assessedBy:id,name'])
+            ->where('cooperative_id', $cooperativeId)
+            ->when(
+                $period !== null,
+                fn (Builder $builder) => $builder->where('reporting_period_id', $period->id),
+                fn (Builder $builder) => $builder->orderByDesc('assessed_at')->orderByDesc('id'),
+            )
+            ->first();
+
+        if ($assessment === null || $assessment->scores->isEmpty()) {
+            return null;
+        }
+
+        $score = $assessment->mvp_score_percent !== null
+            ? (float) $assessment->mvp_score_percent
+            : $this->scoring->averageScorePercent(
+                $assessment->scores->map(fn (CooperativePerformanceScore $row): int => (int) $row->credit_score)->values()->all(),
+            );
+
+        return [
+            'assessment_id' => $assessment->id,
+            'period_label' => $assessment->reportingPeriod?->label(),
+            'assessed_at' => $assessment->assessed_at?->translatedFormat('d M Y'),
+            'assessed_by' => $assessment->assessedBy?->name,
+            'score' => $score,
+            'category' => HealthCategory::fromScorePercent($score),
+            'indicators' => $assessment->scores
+                ->sortBy([
+                    fn (CooperativePerformanceScore $a, CooperativePerformanceScore $b): int => $b->credit_score <=> $a->credit_score,
+                    fn (CooperativePerformanceScore $a, CooperativePerformanceScore $b): int => $a->indicator->sort() <=> $b->indicator->sort(),
+                ])
+                ->map(fn (CooperativePerformanceScore $row): array => [
+                    'indicator' => $row->indicator,
+                    'label' => $row->indicator->label(),
+                    'ratio_percent' => $row->ratio_percent !== null ? (float) $row->ratio_percent : null,
+                    'credit' => (int) $row->credit_score,
+                    'category' => $row->category,
+                ])
+                ->values()
+                ->all(),
+        ];
+    }
+
+    /**
      * @return list<PerformanceIndicator>
      */
     public function indicatorsFor(?PerformanceIndicator $indicator): array

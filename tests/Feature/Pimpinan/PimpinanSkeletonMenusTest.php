@@ -120,7 +120,7 @@ it('menampilkan skeleton menu pembinaan dan kkpkk untuk pimpinan', function (): 
         ->assertSee('Indikator Kinerja KDKMP')
         ->assertSee('6 indikator kinerja')
         ->assertSee('Sebaran hasil penilaian')
-        ->assertSee('Kredit 1')
+        ->assertSee('Skor ≥ 80')
         ->assertSee('Rentabilitas Aset')
         ->assertSee('Referensi KKPKK penuh');
 });

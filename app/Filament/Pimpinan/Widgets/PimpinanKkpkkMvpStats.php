@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Pimpinan\Widgets;
 
-use App\Filament\Pimpinan\Widgets\Concerns\ResolvesPimpinanPeriodFilters;
+use App\Filament\Pimpinan\Widgets\Concerns\ResolvesKkpkkFilters;
 use App\Services\Pimpinan\KkpkkOverviewService;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget;
@@ -12,7 +12,7 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 class PimpinanKkpkkMvpStats extends StatsOverviewWidget
 {
-    use ResolvesPimpinanPeriodFilters;
+    use ResolvesKkpkkFilters;
 
     protected static bool $isDiscovered = false;
 
@@ -24,11 +24,19 @@ class PimpinanKkpkkMvpStats extends StatsOverviewWidget
 
     protected ?string $heading = 'Ringkasan penilaian';
 
-    protected ?string $description = 'Rata-rata skor dari enam indikator kinerja yang sudah diisi.';
+    protected function getDescription(): ?string
+    {
+        $indicator = $this->kkpkkIndicator();
+
+        return $indicator === null
+            ? 'Rata-rata skor dari enam indikator kinerja yang sudah diisi.'
+            : 'Rata-rata skor indikator '.$indicator->label().'.';
+    }
 
     protected function getStats(): array
     {
-        $summary = app(KkpkkOverviewService::class)->mvpSummary($this->resolvedPeriod());
+        $summary = app(KkpkkOverviewService::class)->mvpSummary(...$this->kkpkkScope());
+        $indicator = $this->kkpkkIndicator();
 
         $average = $summary['average_mvp_score'] === null
             ? 'Belum ada data'
@@ -36,7 +44,7 @@ class PimpinanKkpkkMvpStats extends StatsOverviewWidget
 
         return [
             Stat::make('Periode', $summary['period']['label'] ?? 'Semua periode')
-                ->description('Triwulan terpilih')
+                ->description($summary['period'] === null ? 'Penilaian terbaru tiap KDKMP' : 'Triwulan terpilih')
                 ->descriptionIcon(Heroicon::OutlinedCalendarDays)
                 ->color('primary'),
             Stat::make(
@@ -47,7 +55,7 @@ class PimpinanKkpkkMvpStats extends StatsOverviewWidget
                 ->descriptionIcon(Heroicon::OutlinedClipboardDocumentCheck)
                 ->color('info'),
             Stat::make('Rata-rata skor', $average)
-                ->description('Dari 6 indikator')
+                ->description($indicator === null ? 'Dari 6 indikator' : 'Indikator '.$indicator->shortLabel())
                 ->descriptionIcon(Heroicon::OutlinedChartBar)
                 ->color('success'),
         ];

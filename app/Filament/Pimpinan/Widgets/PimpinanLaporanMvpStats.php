@@ -55,7 +55,8 @@ class PimpinanLaporanMvpStats extends StatsOverviewWidget
             $stats[] = Stat::make(
                 $category['label'],
                 number_format((int) $category['count'], 0, ',', '.')
-            );
+            )
+                ->description('KDKMP (skor gabungan)');
         }
 
         return $stats;

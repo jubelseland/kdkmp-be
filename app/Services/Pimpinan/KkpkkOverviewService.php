@@ -6,15 +6,24 @@ use App\Enums\HealthCategory;
 use App\Enums\MonitoringAspect;
 use App\Enums\PerformanceIndicator;
 use App\Models\CooperativePerformanceAssessment;
+use App\Models\CooperativePerformanceScore;
 use App\Models\ReportingPeriod;
 use App\Support\Pimpinan\PimpinanRequestMemo;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 /**
- * Menu KKPKK pimpinan: referensi full + agregat skor MVP 6 indikator.
+ * Menu KKPKK pimpinan: referensi full + hasil 6 indikator per KDKMP.
+ *
+ * Satu KDKMP = satu kategori dari skor gabungan (bukan per baris skor indikator),
+ * supaya total sebaran sama dengan jumlah KDKMP yang dinilai.
  */
 class KkpkkOverviewService
 {
+    public function __construct(
+        private readonly PerformanceIndicatorScoringService $scoring,
+    ) {}
+
     /**
      * @return array{
      *     available: bool,
@@ -72,6 +81,8 @@ class KkpkkOverviewService
     }
 
     /**
+     * Ringkasan per KDKMP: satu koperasi = satu kategori dari skor gabungan.
+     *
      * @return array{
      *     period: ?array{id: int, label: string},
      *     assessed_cooperatives: int,
@@ -79,53 +90,188 @@ class KkpkkOverviewService
      *     category_counts: array<string, array{label: string, count: int}>,
      * }
      */
-    public function mvpSummary(?ReportingPeriod $period = null, ?int $districtId = null): array
-    {
-        $key = 'kkpkk-mvp-summary:'.($period?->id ?? 'all').':'.($districtId ?? 'all');
+    public function mvpSummary(
+        ?ReportingPeriod $period = null,
+        ?int $districtId = null,
+        ?int $cooperativeId = null,
+        ?PerformanceIndicator $indicator = null,
+    ): array {
+        $rows = $this->assessmentRows($period, $districtId, $cooperativeId, $indicator);
 
-        return PimpinanRequestMemo::remember($key, function () use ($period, $districtId): array {
-            $query = CooperativePerformanceAssessment::query()
-                ->with('scores')
-                ->when(
-                    $period !== null,
-                    fn (Builder $builder) => $builder->where('reporting_period_id', $period->id),
-                )
-                ->when(
-                    $districtId !== null,
-                    fn (Builder $builder) => $builder->whereHas(
-                        'cooperative.village',
-                        fn (Builder $villageQuery) => $villageQuery->where('district_id', $districtId),
-                    ),
+        $categoryCounts = collect(HealthCategory::cases())
+            ->mapWithKeys(fn (HealthCategory $category): array => [
+                $category->value => ['label' => $category->label(), 'count' => 0],
+            ])
+            ->all();
+
+        foreach ($rows as $row) {
+            $categoryCounts[$row['category']->value]['count']++;
+        }
+
+        return [
+            'period' => $period === null ? null : [
+                'id' => $period->id,
+                'label' => $period->label(),
+            ],
+            'assessed_cooperatives' => $rows->count(),
+            'average_mvp_score' => $rows->isEmpty() ? null : round((float) $rows->avg('score'), 1),
+            'category_counts' => $categoryCounts,
+        ];
+    }
+
+    /**
+     * Jumlah KDKMP per kategori untuk tiap indikator (hanya indikator terpilih bila difilter).
+     *
+     * @return list<array{indicator: PerformanceIndicator, label: string, counts: array<string, int>, total: int}>
+     */
+    public function indicatorDistribution(
+        ?ReportingPeriod $period = null,
+        ?int $districtId = null,
+        ?int $cooperativeId = null,
+        ?PerformanceIndicator $indicator = null,
+    ): array {
+        $rows = $this->assessmentRows($period, $districtId, $cooperativeId, $indicator);
+
+        return collect($this->indicatorsFor($indicator))
+            ->map(function (PerformanceIndicator $indicator) use ($rows): array {
+                $counts = array_fill_keys(
+                    array_map(fn (HealthCategory $category): string => $category->value, HealthCategory::cases()),
+                    0,
                 );
 
-            $assessments = $query->get();
+                foreach ($rows as $row) {
+                    $category = $row['indicator_categories'][$indicator->value] ?? null;
 
-            $categoryCounts = collect(HealthCategory::cases())
-                ->mapWithKeys(fn (HealthCategory $category): array => [
-                    $category->value => ['label' => $category->label(), 'count' => 0],
-                ])
-                ->all();
-
-            foreach ($assessments as $assessment) {
-                foreach ($assessment->scores as $score) {
-                    $categoryKey = $score->category->value;
-                    if (isset($categoryCounts[$categoryKey])) {
-                        $categoryCounts[$categoryKey]['count']++;
+                    if ($category instanceof HealthCategory) {
+                        $counts[$category->value]++;
                     }
                 }
+
+                return [
+                    'indicator' => $indicator,
+                    'label' => $indicator->label(),
+                    'counts' => $counts,
+                    'total' => array_sum($counts),
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Hasil penilaian per KDKMP, keyed by assessment id.
+     * Tanpa periode: penilaian terbaru tiap koperasi.
+     * Dengan indikator: skor & kategori KDKMP mengikuti indikator itu saja (kategori kredit KKHP, bukan ambang skor gabungan).
+     *
+     * @return Collection<int, array{
+     *     assessment_id: int,
+     *     cooperative_id: int,
+     *     cooperative_name: string,
+     *     district: ?string,
+     *     period_label: ?string,
+     *     score: float,
+     *     category: HealthCategory,
+     *     indicator_categories: array<string, HealthCategory>,
+     *     weak_indicators: list<string>,
+     * }>
+     */
+    public function assessmentRows(
+        ?ReportingPeriod $period = null,
+        ?int $districtId = null,
+        ?int $cooperativeId = null,
+        ?PerformanceIndicator $indicator = null,
+    ): Collection {
+        $key = 'kkpkk-rows:'.($period?->id ?? 'latest').':'.($districtId ?? 'all').':'.($cooperativeId ?? 'all').':'.($indicator?->value ?? 'all');
+
+        return PimpinanRequestMemo::remember(
+            $key,
+            fn (): Collection => $this->buildAssessmentRows($period, $districtId, $cooperativeId, $indicator),
+        );
+    }
+
+    /**
+     * @return list<PerformanceIndicator>
+     */
+    public function indicatorsFor(?PerformanceIndicator $indicator): array
+    {
+        return $indicator === null ? PerformanceIndicator::cases() : [$indicator];
+    }
+
+    /**
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function buildAssessmentRows(
+        ?ReportingPeriod $period,
+        ?int $districtId,
+        ?int $cooperativeId,
+        ?PerformanceIndicator $indicator,
+    ): Collection {
+        $assessments = CooperativePerformanceAssessment::query()
+            ->with(['scores', 'reportingPeriod', 'cooperative.village.district'])
+            ->whereHas('cooperative', fn (Builder $builder) => $builder->kdkmp())
+            ->when(
+                $period !== null,
+                fn (Builder $builder) => $builder->where('reporting_period_id', $period->id),
+                fn (Builder $builder) => $builder->orderByDesc('assessed_at')->orderByDesc('id'),
+            )
+            ->when(
+                $districtId !== null,
+                fn (Builder $builder) => $builder->whereHas(
+                    'cooperative.village',
+                    fn (Builder $villageQuery) => $villageQuery->where('district_id', $districtId),
+                ),
+            )
+            ->when(
+                $cooperativeId !== null,
+                fn (Builder $builder) => $builder->where('cooperative_id', $cooperativeId),
+            )
+            ->get();
+
+        if ($period === null) {
+            $assessments = $assessments->unique('cooperative_id');
+        }
+
+        $indicatorValues = array_map(
+            fn (PerformanceIndicator $indicator): string => $indicator->value,
+            $this->indicatorsFor($indicator),
+        );
+
+        return $assessments->mapWithKeys(function (CooperativePerformanceAssessment $assessment) use ($indicator, $indicatorValues): array {
+            $scores = $assessment->scores->filter(
+                fn (CooperativePerformanceScore $score): bool => in_array($score->indicator?->value, $indicatorValues, true),
+            );
+
+            if ($scores->isEmpty()) {
+                return [];
             }
 
-            $avg = $assessments->avg(fn (CooperativePerformanceAssessment $row): float => (float) ($row->mvp_score_percent ?? 0));
+            $scorePercent = $indicator === null && $assessment->mvp_score_percent !== null
+                ? (float) $assessment->mvp_score_percent
+                : $this->scoring->averageScorePercent(
+                    $scores->map(fn (CooperativePerformanceScore $score): int => (int) $score->credit_score)->values()->all(),
+                );
 
-            return [
-                'period' => $period === null ? null : [
-                    'id' => $period->id,
-                    'label' => $period->label(),
-                ],
-                'assessed_cooperatives' => $assessments->count(),
-                'average_mvp_score' => $assessments->isEmpty() ? null : round((float) $avg, 1),
-                'category_counts' => $categoryCounts,
-            ];
+            $category = $indicator === null
+                ? HealthCategory::fromScorePercent($scorePercent)
+                : $scores->first()->category;
+
+            return [$assessment->id => [
+                'assessment_id' => $assessment->id,
+                'cooperative_id' => $assessment->cooperative_id,
+                'cooperative_name' => (string) $assessment->cooperative?->name,
+                'district' => $assessment->cooperative?->village?->district?->name,
+                'period_label' => $assessment->reportingPeriod?->label(),
+                'score' => $scorePercent,
+                'category' => $category,
+                'indicator_categories' => $scores
+                    ->mapWithKeys(fn (CooperativePerformanceScore $score): array => [$score->indicator->value => $score->category])
+                    ->all(),
+                'weak_indicators' => $scores
+                    ->filter(fn (CooperativePerformanceScore $score): bool => $score->category === HealthCategory::TidakSehat)
+                    ->map(fn (CooperativePerformanceScore $score): string => $score->indicator->shortLabel())
+                    ->values()
+                    ->all(),
+            ]];
         });
     }
 }

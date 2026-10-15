@@ -141,7 +141,7 @@ class LaporanRingkasExport implements WithMultipleSheets
         ];
 
         foreach ($kkpkk['category_counts'] ?? [] as $category) {
-            $rows[] = ['Kategori: '.$category['label'], $category['count']];
+            $rows[] = ['KDKMP kategori '.$category['label'], $category['count']];
         }
 
         return $rows;

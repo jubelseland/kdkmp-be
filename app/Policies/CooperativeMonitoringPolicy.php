@@ -10,8 +10,8 @@ use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Foundation\Auth\User as AuthUser;
 
 /**
- * Input murni dinas — admin koperasi tidak diberi akses sama sekali (beda dari
- * CooperativeDocumentPolicy). Lihat docs/product/portal-pimpinan.md Prinsip #1.
+ * Input & ubah murni dinas. Koperasi hanya boleh MELIHAT monitoring miliknya sendiri
+ * (monitoring dua arah, permintaan dinas) bila role-nya diberi permission View lewat Shield.
  */
 class CooperativeMonitoringPolicy
 {
@@ -19,7 +19,7 @@ class CooperativeMonitoringPolicy
 
     public function viewAny(AuthUser $authUser): bool
     {
-        return $authUser->can('ViewAny:CooperativeMonitoring') && ! $this->isCooperativeAffiliated($authUser);
+        return $authUser->can('ViewAny:CooperativeMonitoring');
     }
 
     public function view(AuthUser $authUser, CooperativeMonitoring $cooperativeMonitoring): bool
@@ -32,9 +32,12 @@ class CooperativeMonitoringPolicy
             return $cooperativeMonitoring->cooperative?->type === CooperativeType::KDKMP;
         }
 
-        // Input & lihat hasil monitoring murni urusan dinas — koperasi yang dinilai
-        // tidak otomatis melihat catatan internal dinas soal dirinya sendiri.
-        return ! $this->isCooperativeAffiliated($authUser);
+        if ($this->isCooperativeAffiliated($authUser)) {
+            return $authUser->cooperative_id !== null
+                && (int) $authUser->cooperative_id === (int) $cooperativeMonitoring->cooperative_id;
+        }
+
+        return true;
     }
 
     public function create(AuthUser $authUser): bool

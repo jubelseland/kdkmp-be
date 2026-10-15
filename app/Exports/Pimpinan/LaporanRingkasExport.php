@@ -114,6 +114,7 @@ class LaporanRingkasExport implements WithMultipleSheets
             ['KDKMP dengan temuan', $pembinaan['with_findings'] ?? 0],
             ['Total rekomendasi', $pembinaan['findings_total'] ?? 0],
             ['Belum selesai', $pembinaan['open'] ?? 0],
+            ['Menunggu verifikasi', $pembinaan['submitted'] ?? 0],
             ['Selesai', $pembinaan['done'] ?? 0],
             ['Terlambat', $pembinaan['overdue'] ?? 0],
             ['Jatuh tempo ≤ 14 hari', $pembinaan['due_soon'] ?? 0],

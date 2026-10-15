@@ -8,6 +8,7 @@ use App\Filament\Resources\Cooperatives\Resources\Monitorings\MonitoringResource
 use App\Models\Cooperative;
 use App\Models\CooperativeMonitoring;
 use App\Models\ReportingPeriod;
+use App\Models\User;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -18,6 +19,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 
 class MonitoringsRelationManager extends RelationManager
 {
@@ -42,6 +44,20 @@ class MonitoringsRelationManager extends RelationManager
         return Tab::make('Monitoring')
             ->icon(Heroicon::OutlinedClipboardDocumentCheck)
             ->badge((string) $done);
+    }
+
+    /**
+     * Akun koperasi melihat monitoringnya lewat menu Hasil Monitoring, bukan tab profil koperasi.
+     */
+    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
+    {
+        $user = Auth::user();
+
+        if ($user instanceof User && $user->isCooperativeUser()) {
+            return false;
+        }
+
+        return parent::canViewForRecord($ownerRecord, $pageClass);
     }
 
     /**

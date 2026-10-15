@@ -8,7 +8,7 @@
             Klik kartu untuk memfilter daftar rekomendasi di bawah.
         </x-slot>
 
-        <div class="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 sm:gap-4 md:grid-cols-3 xl:grid-cols-5">
+        <div class="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 sm:gap-4 md:grid-cols-3 xl:grid-cols-6">
             @foreach ($statusCards as $card)
                 <button
                     type="button"

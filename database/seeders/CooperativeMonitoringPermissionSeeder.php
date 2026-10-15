@@ -19,6 +19,8 @@ class CooperativeMonitoringPermissionSeeder extends Seeder
             'Create:CooperativeMonitoring',
             'Update:CooperativeMonitoring',
             'Delete:CooperativeMonitoring',
+            // Akun koperasi mengunggah bukti tindak lanjut (monitoring dua arah).
+            'Submit:CooperativeMonitoringFinding',
         ];
 
         foreach ($permissions as $permission) {

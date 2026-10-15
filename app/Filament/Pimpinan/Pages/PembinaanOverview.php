@@ -147,6 +147,7 @@ class PembinaanOverview extends Page implements HasActions, HasTable
                     ->with([
                         'monitoring.cooperative.village.district',
                         'monitoring.reportingPeriod',
+                        'latestSubmission',
                     ]),
             )
             ->columns([

@@ -8,6 +8,7 @@ namespace App\Enums;
 enum FollowUpDisplayStatus: string
 {
     case Open = 'open';
+    case Submitted = 'submitted';
     case Done = 'done';
     case Overdue = 'overdue';
 
@@ -15,6 +16,7 @@ enum FollowUpDisplayStatus: string
     {
         return match ($this) {
             self::Open => 'Belum selesai',
+            self::Submitted => 'Menunggu verifikasi',
             self::Done => 'Selesai',
             self::Overdue => 'Terlambat',
         };
@@ -24,6 +26,7 @@ enum FollowUpDisplayStatus: string
     {
         return match ($this) {
             self::Open => 'warning',
+            self::Submitted => 'info',
             self::Done => 'success',
             self::Overdue => 'danger',
         };
@@ -33,6 +36,7 @@ enum FollowUpDisplayStatus: string
     {
         return match ($this) {
             self::Open => 'Perlu ditindaklanjuti',
+            self::Submitted => 'Bukti koperasi masuk',
             self::Done => 'Sudah ditutup',
             self::Overdue => 'Lewat batas waktu',
         };
@@ -42,6 +46,7 @@ enum FollowUpDisplayStatus: string
     {
         return match ($this) {
             self::Open => 'heroicon-o-clock',
+            self::Submitted => 'heroicon-o-inbox-arrow-down',
             self::Done => 'heroicon-o-check-circle',
             self::Overdue => 'heroicon-o-exclamation-triangle',
         };
@@ -60,6 +65,14 @@ enum FollowUpDisplayStatus: string
                 'icon' => 'text-warning-600 dark:text-warning-400',
                 'bar' => 'bg-warning-500',
                 'border' => 'border-warning-100 dark:border-warning-400/20',
+            ],
+            self::Submitted => [
+                'bg' => 'bg-info-50 dark:bg-info-400/10',
+                'badge' => 'text-info-700 dark:text-info-400',
+                'value' => 'text-info-700 dark:text-info-300',
+                'icon' => 'text-info-600 dark:text-info-400',
+                'bar' => 'bg-info-500',
+                'border' => 'border-info-100 dark:border-info-400/20',
             ],
             self::Done => [
                 'bg' => 'bg-success-50 dark:bg-success-400/10',

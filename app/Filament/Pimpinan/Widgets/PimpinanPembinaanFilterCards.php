@@ -71,6 +71,7 @@ class PimpinanPembinaanFilterCards extends Widget
 
         foreach ([
             FollowUpDisplayStatus::Open,
+            FollowUpDisplayStatus::Submitted,
             FollowUpDisplayStatus::Done,
             FollowUpDisplayStatus::Overdue,
         ] as $status) {

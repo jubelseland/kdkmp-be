@@ -121,3 +121,14 @@ Schedule::command('backup:clean')
     ->dailyAt('03:30')
     ->description('Bersihkan cadangan lama (Spatie Backup)')
     ->withoutOverlapping();
+
+// Portal pimpinan: periode triwulan dibuat otomatis, lalu dikunci setelah masa tenggang
+Schedule::command('pimpinan:generate-reporting-periods')
+    ->dailyAt('00:10')
+    ->description('Buat periode pelaporan triwulan otomatis')
+    ->withoutOverlapping();
+
+Schedule::command('pimpinan:lock-due-periods')
+    ->dailyAt('01:00')
+    ->description('Snapshot dan kunci periode pelaporan yang masa tenggangnya lewat')
+    ->withoutOverlapping();

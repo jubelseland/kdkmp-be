@@ -6,10 +6,12 @@ use App\Filament\Resources\ReportingPeriods\Pages\ManageReportingPeriods;
 use App\Filament\Resources\ReportingPeriods\ReportingPeriodResource;
 use App\Models\ReportingPeriod;
 use App\Models\User;
+use App\Services\Pimpinan\ReportingPeriodService;
 use Database\Seeders\ReportingPeriodPermissionSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
@@ -83,23 +85,68 @@ it('policy menolak update dan delete untuk periode yang sudah terkunci', functio
         ->and($dinas->can('delete', $open))->toBeTrue();
 });
 
-it('ops bisa menambah periode pelaporan lewat panel dinas', function (): void {
+it('panel dinas tidak menyediakan input periode manual', function (): void {
     $ops = User::factory()->ops()->create();
 
     Filament::setCurrentPanel(Filament::getPanel('superadmin'));
     $this->actingAs($ops);
 
-    Livewire::test(ManageReportingPeriods::class)
-        ->callAction('create', data: [
-            'year' => 2027,
-            'quarter' => Quarter::Q1->value,
-            'start_date' => '2027-01-01',
-            'end_date' => '2027-03-31',
-            'status' => ReportingPeriodStatus::Open->value,
-        ])
-        ->assertHasNoActionErrors();
+    expect(ReportingPeriodResource::canCreate())->toBeFalse();
 
-    expect(ReportingPeriod::query()->where('year', 2027)->where('quarter', Quarter::Q1->value)->exists())->toBeTrue();
+    Livewire::test(ManageReportingPeriods::class)
+        ->assertActionDoesNotExist('create');
+});
+
+it('membuat periode otomatis sejak awal 2026 sampai triwulan berikutnya tanpa duplikat', function (): void {
+    config(['pimpinan.first_period_year' => 2026]);
+
+    $created = app(ReportingPeriodService::class)->generate(Carbon::parse('2026-10-14'));
+
+    expect($created)->toHaveCount(5)
+        ->and(ReportingPeriod::query()->count())->toBe(5);
+
+    $q4 = ReportingPeriod::query()->where('year', 2026)->where('quarter', 4)->first();
+    $next = ReportingPeriod::query()->where('year', 2027)->where('quarter', 1)->first();
+
+    expect($q4->start_date->toDateString())->toBe('2026-10-01')
+        ->and($q4->end_date->toDateString())->toBe('2026-12-31')
+        ->and($next->status)->toBe(ReportingPeriodStatus::Open);
+
+    expect(app(ReportingPeriodService::class)->generate(Carbon::parse('2026-10-14')))->toBeEmpty()
+        ->and(ReportingPeriod::query()->count())->toBe(5);
+});
+
+it('command generate membuat periode dan aman dijalankan ulang', function (): void {
+    $this->artisan('pimpinan:generate-reporting-periods')->assertSuccessful();
+    $count = ReportingPeriod::query()->count();
+
+    $this->artisan('pimpinan:generate-reporting-periods')->assertSuccessful();
+
+    expect($count)->toBeGreaterThanOrEqual(2)
+        ->and(ReportingPeriod::query()->count())->toBe($count);
+});
+
+it('mengunci periode setelah masa tenggang lewat dan membiarkan yang belum', function (): void {
+    config(['pimpinan.period_lock_grace_days' => 30]);
+
+    $q1 = makeReportingPeriod(2026, 1);
+    $q2 = makeReportingPeriod(2026, 2);
+
+    $locked = app(ReportingPeriodService::class)->lockDue(Carbon::parse('2026-05-01'));
+
+    expect($locked->pluck('id')->all())->toBe([$q1->id])
+        ->and($q1->fresh()->isLocked())->toBeTrue()
+        ->and($q2->fresh()->isOpen())->toBeTrue();
+});
+
+it('belum mengunci periode sebelum masa tenggang lewat', function (): void {
+    config(['pimpinan.period_lock_grace_days' => 30]);
+
+    $q1 = makeReportingPeriod(2026, 1);
+
+    app(ReportingPeriodService::class)->lockDue(Carbon::parse('2026-04-29'));
+
+    expect($q1->fresh()->isOpen())->toBeTrue();
 });
 
 it('menolak akses daftar periode pelaporan untuk user tanpa permission', function (): void {

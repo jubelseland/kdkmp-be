@@ -132,3 +132,8 @@ Schedule::command('pimpinan:lock-due-periods')
     ->dailyAt('01:00')
     ->description('Snapshot dan kunci periode pelaporan yang masa tenggangnya lewat')
     ->withoutOverlapping();
+
+Schedule::command('pimpinan:send-follow-up-reminders')
+    ->dailyAt('07:00')
+    ->description('Pengingat batas tindak lanjut rekomendasi monitoring ke koperasi')
+    ->withoutOverlapping();

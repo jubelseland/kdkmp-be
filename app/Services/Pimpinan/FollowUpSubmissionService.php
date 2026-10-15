@@ -19,6 +19,10 @@ class FollowUpSubmissionService
 {
     public const PERMISSION = 'Submit:CooperativeMonitoringFinding';
 
+    public function __construct(
+        private readonly MonitoringNotificationService $notifications,
+    ) {}
+
     /**
      * Koperasi pemilik, punya permission, rekomendasi masih terbuka, dan tidak ada pengajuan yang menunggu.
      */
@@ -56,7 +60,7 @@ class FollowUpSubmissionService
             throw new InvalidArgumentException('File bukti dan keterangan wajib diisi.');
         }
 
-        return DB::transaction(function () use ($user, $finding, $filePaths, $fileNames, $notes): CooperativeMonitoringFindingSubmission {
+        $submission = DB::transaction(function () use ($user, $finding, $filePaths, $fileNames, $notes): CooperativeMonitoringFindingSubmission {
             CooperativeMonitoringFinding::query()->whereKey($finding->getKey())->lockForUpdate()->first();
 
             if ($finding->submissions()->where('status', FollowUpSubmissionStatus::Pending->value)->exists()) {
@@ -76,6 +80,10 @@ class FollowUpSubmissionService
 
             return $submission;
         });
+
+        $this->notifications->submissionCreated($submission);
+
+        return $submission;
     }
 
     /**
@@ -144,7 +152,7 @@ class FollowUpSubmissionService
             throw new InvalidArgumentException('Anda tidak berwenang memverifikasi bukti tindak lanjut.');
         }
 
-        return DB::transaction(function () use ($submission, $apply): CooperativeMonitoringFindingSubmission {
+        $reviewed = DB::transaction(function () use ($submission, $apply): CooperativeMonitoringFindingSubmission {
             /** @var CooperativeMonitoringFindingSubmission $locked */
             $locked = CooperativeMonitoringFindingSubmission::query()
                 ->with('finding')
@@ -159,5 +167,9 @@ class FollowUpSubmissionService
 
             return $locked->refresh();
         });
+
+        $this->notifications->submissionReviewed($reviewed);
+
+        return $reviewed;
     }
 }

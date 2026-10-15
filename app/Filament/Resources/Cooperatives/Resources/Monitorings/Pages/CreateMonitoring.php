@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Cooperatives\Resources\Monitorings\Pages;
 use App\Filament\Resources\Cooperatives\CooperativeResource;
 use App\Filament\Resources\Cooperatives\Resources\Monitorings\MonitoringResource;
 use App\Models\CooperativeMonitoring;
+use App\Services\Pimpinan\MonitoringNotificationService;
 use App\Support\MonitoringBankOptions;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Support\Facades\Auth;
@@ -29,6 +30,14 @@ class CreateMonitoring extends CreateRecord
         $data['created_by'] = Auth::id();
 
         return $data;
+    }
+
+    protected function afterCreate(): void
+    {
+        /** @var CooperativeMonitoring $record */
+        $record = $this->getRecord();
+
+        app(MonitoringNotificationService::class)->monitoringSaved($record, wasVisited: false, previousFindingIds: []);
     }
 
     protected function getRedirectUrl(): string

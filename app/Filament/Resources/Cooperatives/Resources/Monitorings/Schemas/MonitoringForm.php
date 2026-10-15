@@ -7,6 +7,8 @@ use App\Enums\MonitoringAspect;
 use App\Models\Cooperative;
 use App\Models\CooperativeMonitoring;
 use App\Models\ReportingPeriod;
+use App\Rules\SecureImageUpload;
+use App\Rules\SecureMixedUpload;
 use App\Rules\SecurePdfUpload;
 use App\Services\Pimpinan\MonitoringFormPrefillService;
 use App\Support\MonitoringBankOptions;
@@ -104,15 +106,36 @@ class MonitoringForm
                         ->maxItems(4)
                         ->addActionLabel('Tambah petugas')
                         ->columnSpanFull(),
-                    FileUpload::make('attachment_path')
+                    FileUpload::make('attachment_paths')
                         ->label('Lampiran (Berita Acara/LHP)')
+                        ->helperText('Boleh lebih dari satu file (maks. 10). Format PDF, JPG, atau PNG, maks. 5MB per file.')
+                        ->multiple()
+                        ->maxFiles(10)
+                        ->reorderable()
                         ->directory('cooperatives/monitorings')
                         ->disk('s3-proxy')
                         ->visibility('public')
                         ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
-                        ->acceptedFileTypes(['application/pdf'])
-                        ->rules([new SecurePdfUpload])
-                        ->validationMessages(['mimetypes' => 'File harus berupa PDF yang valid.'])
+                        ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png'])
+                        ->rules([new SecureMixedUpload])
+                        ->maxSize(5120)
+                        ->downloadable()
+                        ->openable()
+                        ->columnSpanFull(),
+                    FileUpload::make('photo_paths')
+                        ->label('Dokumentasi Foto Kegiatan')
+                        ->helperText('Boleh lebih dari satu foto (maks. 20). Format JPG atau PNG, maks. 5MB per foto.')
+                        ->image()
+                        ->multiple()
+                        ->maxFiles(20)
+                        ->reorderable()
+                        ->panelLayout('grid')
+                        ->directory('cooperatives/monitorings/photos')
+                        ->disk('s3-proxy')
+                        ->visibility('public')
+                        ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
+                        ->acceptedFileTypes(['image/jpeg', 'image/png'])
+                        ->rules([new SecureImageUpload])
                         ->maxSize(5120)
                         ->downloadable()
                         ->openable()

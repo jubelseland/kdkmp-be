@@ -37,7 +37,8 @@ class CooperativeMonitoring extends Model
         'bank_account_number',
         'bank_account_holder_name',
         'notes',
-        'attachment_path',
+        'attachment_paths',
+        'photo_paths',
         'business_volume_override',
         'assets_override',
         'capital_override',
@@ -54,6 +55,8 @@ class CooperativeMonitoring extends Model
             'follow_up_due_at' => 'date',
             'attendees' => 'array',
             'monev_team' => 'array',
+            'attachment_paths' => 'array',
+            'photo_paths' => 'array',
             'members_male' => 'integer',
             'members_female' => 'integer',
             'business_volume_override' => 'decimal:2',
@@ -87,7 +90,11 @@ class CooperativeMonitoring extends Model
 
     public function findings(): HasMany
     {
-        return $this->hasMany(CooperativeMonitoringFinding::class)->orderBy('sort')->orderBy('id');
+        // chaperone: setiap temuan langsung tahu parent-nya (status terlambat butuh follow_up_due_at) tanpa lazy load.
+        return $this->hasMany(CooperativeMonitoringFinding::class)
+            ->chaperone('monitoring')
+            ->orderBy('sort')
+            ->orderBy('id');
     }
 
     public function isDone(): bool
@@ -131,8 +138,36 @@ class CooperativeMonitoring extends Model
         $this->follow_up_due_at = self::computeFollowUpDueAt($this->lhp_date);
     }
 
-    public function getAttachmentUrlAttribute(): ?string
+    /**
+     * URL lampiran BA/LHP (bisa lebih dari satu file).
+     *
+     * @return list<string>
+     */
+    public function getAttachmentUrlsAttribute(): array
     {
-        return MediaUrl::fromKey($this->attachment_path);
+        return self::mediaUrls($this->attachment_paths);
+    }
+
+    /**
+     * URL dokumentasi foto kegiatan monitoring.
+     *
+     * @return list<string>
+     */
+    public function getPhotoUrlsAttribute(): array
+    {
+        return self::mediaUrls($this->photo_paths);
+    }
+
+    /**
+     * @param  array<int, ?string>|null  $paths
+     * @return list<string>
+     */
+    private static function mediaUrls(?array $paths): array
+    {
+        return collect($paths ?? [])
+            ->map(fn (?string $path): ?string => MediaUrl::fromKey($path))
+            ->filter()
+            ->values()
+            ->all();
     }
 }

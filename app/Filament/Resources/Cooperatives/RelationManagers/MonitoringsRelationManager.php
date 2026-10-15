@@ -11,6 +11,7 @@ use App\Models\ReportingPeriod;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Support\Icons\Heroicon;
@@ -65,7 +66,7 @@ class MonitoringsRelationManager extends RelationManager
                     ->formatStateUsing(fn (ReportingPeriod $state): string => $state->label())
                     ->sortable(),
                 TextColumn::make('status')
-                    ->label('Status')
+                    ->label('Status Kunjungan')
                     ->badge()
                     ->formatStateUsing(fn (MonitoringStatus $state): string => $state->label())
                     ->color(fn (MonitoringStatus $state): string => $state->color()),
@@ -94,15 +95,18 @@ class MonitoringsRelationManager extends RelationManager
                     ->toggleable(),
                 TextColumn::make('monev_team')
                     ->label('Tim Monev')
-                    ->formatStateUsing(fn ($state, CooperativeMonitoring $record): ?string => $record->monevTeamLabel())
+                    ->state(fn (CooperativeMonitoring $record): ?string => $record->monevTeamLabel())
                     ->placeholder('-')
-                    ->wrap()
+                    ->limit(40)
+                    ->tooltip(fn (TextColumn $column): ?string => mb_strlen((string) $column->getState()) > $column->getCharacterLimit()
+                        ? $column->getState()
+                        : null)
                     ->toggleable(),
                 TextColumn::make('createdBy.name')
                     ->label('Dicatat Oleh')
                     ->placeholder('-'),
             ])
-            ->modifyQueryUsing(fn ($query) => $query->withCount([
+            ->modifyQueryUsing(fn ($query) => $query->with(['reportingPeriod', 'createdBy'])->withCount([
                 'findings',
                 'findings as open_findings_count' => fn ($findingQuery) => $findingQuery->where('status', FollowUpStatus::Open->value),
             ]))
@@ -112,6 +116,7 @@ class MonitoringsRelationManager extends RelationManager
                     ->label('Tambah Monitoring'),
             ])
             ->recordActions([
+                ViewAction::make(),
                 EditAction::make(),
                 DeleteAction::make(),
             ]);

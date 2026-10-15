@@ -13,6 +13,8 @@ use App\Support\MonitoringBankOptions;
 use Database\Seeders\PembinaRoleSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
@@ -230,4 +232,226 @@ it('menyimpan nama bank dari daftar tanpa field lainnya', function (): void {
         ->and($monitoring->status)->toBe(MonitoringStatus::Belum)
         ->and($monitoring->bank_name)->toBe('BRI')
         ->and($monitoring->bank_account_holder_name)->toBe('Koperasi BRI');
+});
+
+it('lampiran BA/LHP bisa lebih dari satu file PDF dan JPG', function (): void {
+    Storage::fake('s3-proxy');
+    setPermissionsTeamId(0);
+    (new PembinaRoleSeeder)->run();
+
+    $cooperative = Cooperative::create([
+        'name' => 'Koperasi Lampiran',
+        'slug' => 'koperasi-lampiran-'.uniqid(),
+        'status' => 'active',
+        'type' => CooperativeType::KDKMP,
+    ]);
+
+    $period = ReportingPeriod::create([
+        'year' => 2026,
+        'quarter' => 2,
+        'start_date' => '2026-04-01',
+        'end_date' => '2026-06-30',
+        'status' => 'open',
+    ]);
+
+    $pembina = User::factory()->dinas()->create();
+    $pembina->assignRole('pembina');
+
+    Filament::setCurrentPanel(Filament::getPanel('superadmin'));
+    $this->actingAs($pembina);
+
+    Livewire::test(CreateMonitoring::class, [
+        'parentRecord' => $cooperative,
+    ])
+        ->fillForm([
+            'reporting_period_id' => $period->id,
+            'attachment_paths' => [
+                UploadedFile::fake()->createWithContent('lhp.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF"),
+                UploadedFile::fake()->image('foto-kunjungan.jpg', 200, 200),
+            ],
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $monitoring = CooperativeMonitoring::query()->where('cooperative_id', $cooperative->id)->firstOrFail();
+
+    expect($monitoring->attachment_paths)->toHaveCount(2)
+        ->and($monitoring->attachment_urls)->toHaveCount(2);
+
+    foreach ($monitoring->attachment_paths as $path) {
+        Storage::disk('s3-proxy')->assertExists($path);
+    }
+});
+
+it('menolak lampiran BA/LHP selain PDF, JPG, atau PNG', function (): void {
+    Storage::fake('s3-proxy');
+    setPermissionsTeamId(0);
+    (new PembinaRoleSeeder)->run();
+
+    $cooperative = Cooperative::create([
+        'name' => 'Koperasi Lampiran Salah',
+        'slug' => 'koperasi-lampiran-salah-'.uniqid(),
+        'status' => 'active',
+        'type' => CooperativeType::KDKMP,
+    ]);
+
+    $period = ReportingPeriod::create([
+        'year' => 2026,
+        'quarter' => 2,
+        'start_date' => '2026-04-01',
+        'end_date' => '2026-06-30',
+        'status' => 'open',
+    ]);
+
+    $pembina = User::factory()->dinas()->create();
+    $pembina->assignRole('pembina');
+
+    Filament::setCurrentPanel(Filament::getPanel('superadmin'));
+    $this->actingAs($pembina);
+
+    Livewire::test(CreateMonitoring::class, [
+        'parentRecord' => $cooperative,
+    ])
+        ->fillForm([
+            'reporting_period_id' => $period->id,
+            'attachment_paths' => [
+                UploadedFile::fake()->createWithContent('catatan.docx', 'PK bukan pdf'),
+            ],
+        ])
+        ->call('create')
+        ->assertHasFormErrors(['attachment_paths']);
+
+    expect(CooperativeMonitoring::query()->where('cooperative_id', $cooperative->id)->exists())->toBeFalse();
+});
+
+it('dokumentasi foto kegiatan bisa lebih dari satu foto', function (): void {
+    Storage::fake('s3-proxy');
+    setPermissionsTeamId(0);
+    (new PembinaRoleSeeder)->run();
+
+    $cooperative = Cooperative::create([
+        'name' => 'Koperasi Foto',
+        'slug' => 'koperasi-foto-'.uniqid(),
+        'status' => 'active',
+        'type' => CooperativeType::KDKMP,
+    ]);
+
+    $period = ReportingPeriod::create([
+        'year' => 2026,
+        'quarter' => 2,
+        'start_date' => '2026-04-01',
+        'end_date' => '2026-06-30',
+        'status' => 'open',
+    ]);
+
+    $pembina = User::factory()->dinas()->create();
+    $pembina->assignRole('pembina');
+
+    Filament::setCurrentPanel(Filament::getPanel('superadmin'));
+    $this->actingAs($pembina);
+
+    Livewire::test(CreateMonitoring::class, [
+        'parentRecord' => $cooperative,
+    ])
+        ->fillForm([
+            'reporting_period_id' => $period->id,
+            'photo_paths' => [
+                UploadedFile::fake()->image('kegiatan-1.jpg', 200, 200),
+                UploadedFile::fake()->image('kegiatan-2.png', 200, 200),
+                UploadedFile::fake()->image('kegiatan-3.jpg', 200, 200),
+            ],
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $monitoring = CooperativeMonitoring::query()->where('cooperative_id', $cooperative->id)->firstOrFail();
+
+    expect($monitoring->photo_paths)->toHaveCount(3)
+        ->and($monitoring->photo_urls)->toHaveCount(3);
+
+    foreach ($monitoring->photo_paths as $path) {
+        Storage::disk('s3-proxy')->assertExists($path);
+    }
+});
+
+it('menolak file non-gambar di dokumentasi foto kegiatan', function (): void {
+    Storage::fake('s3-proxy');
+    setPermissionsTeamId(0);
+    (new PembinaRoleSeeder)->run();
+
+    $cooperative = Cooperative::create([
+        'name' => 'Koperasi Foto Salah',
+        'slug' => 'koperasi-foto-salah-'.uniqid(),
+        'status' => 'active',
+        'type' => CooperativeType::KDKMP,
+    ]);
+
+    $period = ReportingPeriod::create([
+        'year' => 2026,
+        'quarter' => 2,
+        'start_date' => '2026-04-01',
+        'end_date' => '2026-06-30',
+        'status' => 'open',
+    ]);
+
+    $pembina = User::factory()->dinas()->create();
+    $pembina->assignRole('pembina');
+
+    Filament::setCurrentPanel(Filament::getPanel('superadmin'));
+    $this->actingAs($pembina);
+
+    Livewire::test(CreateMonitoring::class, [
+        'parentRecord' => $cooperative,
+    ])
+        ->fillForm([
+            'reporting_period_id' => $period->id,
+            'photo_paths' => [
+                UploadedFile::fake()->createWithContent('lhp.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF"),
+            ],
+        ])
+        ->call('create')
+        ->assertHasFormErrors(['photo_paths']);
+
+    expect(CooperativeMonitoring::query()->where('cooperative_id', $cooperative->id)->exists())->toBeFalse();
+});
+
+it('menampilkan alasan penolakan asli untuk lampiran PDF berbahaya', function (): void {
+    Storage::fake('s3-proxy');
+    setPermissionsTeamId(0);
+    (new PembinaRoleSeeder)->run();
+
+    $cooperative = Cooperative::create([
+        'name' => 'Koperasi PDF Berbahaya',
+        'slug' => 'koperasi-pdf-berbahaya-'.uniqid(),
+        'status' => 'active',
+        'type' => CooperativeType::KDKMP,
+    ]);
+
+    $period = ReportingPeriod::create([
+        'year' => 2026,
+        'quarter' => 2,
+        'start_date' => '2026-04-01',
+        'end_date' => '2026-06-30',
+        'status' => 'open',
+    ]);
+
+    $pembina = User::factory()->dinas()->create();
+    $pembina->assignRole('pembina');
+
+    Filament::setCurrentPanel(Filament::getPanel('superadmin'));
+    $this->actingAs($pembina);
+
+    $component = Livewire::test(CreateMonitoring::class, [
+        'parentRecord' => $cooperative,
+    ])
+        ->fillForm([
+            'reporting_period_id' => $period->id,
+            'attachment_paths' => [
+                UploadedFile::fake()->createWithContent('lhp.pdf', "%PDF-1.4\n<< /S /JavaScript /JS (app.alert(1)) >>\n%%EOF"),
+            ],
+        ])
+        ->call('create')
+        ->assertHasFormErrors(['attachment_paths']);
+
+    expect($component->errors()->first('data.attachment_paths'))->toContain('konten berbahaya');
 });

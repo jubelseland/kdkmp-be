@@ -84,7 +84,7 @@ it('pimpinan dengan role pimpinan bisa melihat catatan monitoring KDKMP', functi
         ->assertOk();
 });
 
-it('admin koperasi tidak diberi akses sama sekali ke monitoring meski punya permission', function (): void {
+it('admin koperasi hanya bisa melihat monitoring miliknya, tidak bisa membuat atau mengubah', function (): void {
     setPermissionsTeamId(0);
     (new CooperativeMonitoringPermissionSeeder)->run();
 
@@ -106,12 +106,22 @@ it('admin koperasi tidak diberi akses sama sekali ke monitoring meski punya perm
         'Update:CooperativeMonitoring',
     ]);
 
+    $otherCooperative = makeMonitoringCooperative('mon-admin-lain-'.uniqid('', true));
+    $otherMonitoring = CooperativeMonitoring::create([
+        'cooperative_id' => $otherCooperative->id,
+        'reporting_period_id' => $period->id,
+        'status' => MonitoringStatus::Sudah->value,
+        'visit_date' => now()->toDateString(),
+    ]);
+
     $admin = User::factory()->create(['cooperative_id' => $cooperative->id]);
     $admin->assignRole($role);
 
-    expect($admin->can('viewAny', CooperativeMonitoring::class))->toBeFalse()
-        ->and($admin->can('view', $monitoring))->toBeFalse()
-        ->and($admin->can('create', CooperativeMonitoring::class))->toBeFalse();
+    expect($admin->can('viewAny', CooperativeMonitoring::class))->toBeTrue()
+        ->and($admin->can('view', $monitoring))->toBeTrue()
+        ->and($admin->can('view', $otherMonitoring))->toBeFalse()
+        ->and($admin->can('create', CooperativeMonitoring::class))->toBeFalse()
+        ->and($admin->can('update', $monitoring))->toBeFalse();
 });
 
 it('dinas dengan permission bisa mengelola monitoring lintas KDKMP', function (): void {

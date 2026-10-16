@@ -8,6 +8,7 @@ use App\Filament\Pimpinan\Widgets\PimpinanMonitoringCoverageStats;
 use App\Filament\Pimpinan\Widgets\PimpinanMonitoringTrendChart;
 use App\Filament\Pimpinan\Widgets\PimpinanMonitoringTrendStats;
 use App\Filament\Resources\Cooperatives\CooperativeResource;
+use App\Filament\Resources\Cooperatives\Resources\Monitorings\MonitoringResource;
 use App\Models\Cooperative;
 use App\Models\ReportingPeriod;
 use App\Models\User;
@@ -171,7 +172,10 @@ class MonitoringOverview extends Page implements HasActions, HasTable
                             ?->monevTeamLabel();
                     })
                     ->placeholder('-')
-                    ->wrap()
+                    ->limit(40)
+                    ->tooltip(fn (TextColumn $column): ?string => mb_strlen((string) $column->getState()) > $column->getCharacterLimit()
+                        ? $column->getState()
+                        : null)
                     ->toggleable(),
                 TextColumn::make('recorded_by')
                     ->label('Dicatat Oleh')
@@ -242,6 +246,11 @@ class MonitoringOverview extends Page implements HasActions, HasTable
                     }),
             ])
             ->recordActions([
+                Action::make('viewMonitoring')
+                    ->label('Detail')
+                    ->icon(Heroicon::OutlinedClipboardDocumentCheck)
+                    ->visible(fn (Cooperative $record): bool => $this->monitoringDetailUrl($record, $period) !== null)
+                    ->url(fn (Cooperative $record): ?string => $this->monitoringDetailUrl($record, $period)),
                 Action::make('view')
                     ->label('Profil')
                     ->icon(Heroicon::OutlinedEye)
@@ -276,6 +285,17 @@ class MonitoringOverview extends Page implements HasActions, HasTable
                     $this->resetTable();
                 }),
         ];
+    }
+
+    private function monitoringDetailUrl(Cooperative $cooperative, ?ReportingPeriod $period): ?string
+    {
+        $monitoring = $period === null
+            ? null
+            : $cooperative->monitorings->firstWhere('reporting_period_id', $period->id);
+
+        return $monitoring === null
+            ? null
+            : MonitoringResource::getUrl('view', ['cooperative' => $cooperative, 'record' => $monitoring]);
     }
 
     private function resolvePeriod(): ?ReportingPeriod

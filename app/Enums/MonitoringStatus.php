@@ -2,6 +2,9 @@
 
 namespace App\Enums;
 
+/**
+ * Status kunjungan monitoring (otomatis dari tanggal kunjungan), bukan status tindak lanjut rekomendasi.
+ */
 enum MonitoringStatus: string
 {
     case Belum = 'belum';
@@ -10,8 +13,8 @@ enum MonitoringStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Belum => 'Belum',
-            self::Sudah => 'Sudah',
+            self::Belum => 'Belum dimonitor',
+            self::Sudah => 'Sudah dimonitor',
         };
     }
 

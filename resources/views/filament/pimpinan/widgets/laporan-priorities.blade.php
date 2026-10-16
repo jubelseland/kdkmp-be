@@ -5,7 +5,7 @@
         </x-slot>
 
         <x-slot name="description">
-            KDKMP yang masuk Prioritas atau Perlu Pembinaan. Klik header kolom untuk mengurutkan.
+            KDKMP yang masuk Prioritas atau Perlu Pembinaan. Klik baris untuk melihat penilaian 6 indikator kinerja; klik header kolom untuk mengurutkan.
         </x-slot>
 
         @php
@@ -15,6 +15,7 @@
                     $classification = (string) ($row['classification'] ?? '-');
 
                     return [
+                        'id' => (int) ($row['id'] ?? 0),
                         'name' => (string) ($row['name'] ?? '-'),
                         'district' => (string) ($row['district'] ?? '-'),
                         'classification' => $classification,
@@ -76,7 +77,7 @@
                 }"
                 class="fi-ta-ctn max-h-96 overflow-auto"
             >
-                <table class="fi-ta-table min-w-[40rem]">
+                <table class="fi-ta-table min-w-[48rem]">
                     <thead class="sticky top-0 z-20 bg-gray-50 dark:bg-white/5">
                         <tr>
                             @foreach ([
@@ -116,13 +117,22 @@
                                     </button>
                                 </th>
                             @endforeach
+                            <th class="fi-ta-header-cell fi-align-end bg-gray-50 dark:bg-white/5">
+                                <span class="sr-only">Aksi</span>
+                            </th>
                         </tr>
                     </thead>
                     <tbody>
-                        <template x-for="row in sortedRows()" :key="row.name + '-' + row.district">
-                            <tr class="fi-ta-row fi-clickable group">
+                        <template x-for="row in sortedRows()" :key="row.id">
+                            <tr
+                                class="fi-ta-row fi-clickable group cursor-pointer"
+                                role="button"
+                                tabindex="0"
+                                @click="$wire.mountAction('viewAssessment', { cooperative: row.id })"
+                                @keydown.enter="$wire.mountAction('viewAssessment', { cooperative: row.id })"
+                            >
                                 <td class="fi-ta-cell sticky left-0 z-10 bg-white group-hover:bg-gray-50 dark:bg-gray-900 dark:group-hover:bg-white/5">
-                                    <div class="px-3 py-4 text-sm font-medium text-gray-950 sm:ps-6 dark:text-white" x-text="row.name"></div>
+                                    <div class="px-3 py-4 text-sm font-medium text-primary-600 group-hover:underline sm:ps-6 dark:text-primary-400" x-text="row.name"></div>
                                 </td>
                                 <td class="fi-ta-cell">
                                     <div class="px-3 py-4 text-sm text-gray-700 dark:text-gray-200" x-text="row.district"></div>
@@ -161,6 +171,18 @@
                                         x-text="row.reasons || '-'"
                                     ></div>
                                 </td>
+                                <td class="fi-ta-cell">
+                                    <div class="flex justify-end px-3 py-4 sm:pe-6">
+                                        <x-filament::link
+                                            tag="button"
+                                            icon="heroicon-m-chart-bar"
+                                            size="sm"
+                                            @click.stop="$wire.mountAction('viewAssessment', { cooperative: row.id })"
+                                        >
+                                            Lihat penilaian
+                                        </x-filament::link>
+                                    </div>
+                                </td>
                             </tr>
                         </template>
                     </tbody>
@@ -168,4 +190,6 @@
             </div>
         @endif
     </x-filament::section>
+
+    <x-filament-actions::modals />
 </x-filament-widgets::widget>

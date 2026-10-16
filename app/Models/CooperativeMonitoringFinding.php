@@ -4,11 +4,15 @@ namespace App\Models;
 
 use App\Enums\FollowUpDisplayStatus;
 use App\Enums\FollowUpStatus;
+use App\Enums\FollowUpSubmissionStatus;
 use App\Enums\MonitoringAspect;
 use App\Support\MediaUrl;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 
@@ -87,6 +91,33 @@ class CooperativeMonitoringFinding extends Model
         return $this->belongsTo(User::class, 'evidence_uploaded_by');
     }
 
+    /**
+     * Riwayat pengajuan bukti dari koperasi, terbaru dulu.
+     */
+    public function submissions(): HasMany
+    {
+        return $this->hasMany(CooperativeMonitoringFindingSubmission::class)
+            ->latest('submitted_at')
+            ->latest('id');
+    }
+
+    public function latestSubmission(): HasOne
+    {
+        return $this->hasOne(CooperativeMonitoringFindingSubmission::class)->latestOfMany();
+    }
+
+    /**
+     * Ada bukti dari koperasi yang belum diverifikasi dinas.
+     */
+    public function hasPendingSubmission(): bool
+    {
+        $latest = $this->relationLoaded('latestSubmission')
+            ? $this->latestSubmission
+            : $this->latestSubmission()->first();
+
+        return $latest?->isPending() ?? false;
+    }
+
     public function hasEvidence(): bool
     {
         return filled($this->evidence_path);
@@ -107,6 +138,29 @@ class CooperativeMonitoringFinding extends Model
         return $this->status === FollowUpStatus::Done;
     }
 
+    /**
+     * Koperasi sudah mengirim bukti sebelum/pada batas waktu dan masih menunggu verifikasi dinas.
+     * Keterlambatan dihitung dari tanggal kirim, bukan tanggal dinas memverifikasi.
+     */
+    public function isPendingVerificationOnTime(?CarbonInterface $dueAt = null): bool
+    {
+        if (! $this->isOpen()) {
+            return false;
+        }
+
+        $latest = $this->relationLoaded('latestSubmission')
+            ? $this->latestSubmission
+            : $this->latestSubmission()->first();
+
+        if ($latest?->status !== FollowUpSubmissionStatus::Pending) {
+            return false;
+        }
+
+        $due = $dueAt ?? $this->monitoring?->follow_up_due_at;
+
+        return $due === null || $latest->submitted_at->toDateString() <= $due->toDateString();
+    }
+
     public function isOverdue(?CarbonInterface $dueAt = null): bool
     {
         if (! $this->isOpen()) {
@@ -115,7 +169,9 @@ class CooperativeMonitoringFinding extends Model
 
         $due = $dueAt ?? $this->monitoring?->follow_up_due_at;
 
-        return $due !== null && $due->lt(Carbon::today());
+        return $due !== null
+            && $due->lt(Carbon::today())
+            && ! $this->isPendingVerificationOnTime($due);
     }
 
     public function displayStatus(?CarbonInterface $dueAt = null): FollowUpDisplayStatus
@@ -124,10 +180,45 @@ class CooperativeMonitoringFinding extends Model
             return FollowUpDisplayStatus::Done;
         }
 
+        if ($this->isPendingVerificationOnTime($dueAt)) {
+            return FollowUpDisplayStatus::Submitted;
+        }
+
         if ($this->isOverdue($dueAt)) {
             return FollowUpDisplayStatus::Overdue;
         }
 
         return FollowUpDisplayStatus::Open;
     }
+
+    /**
+     * Versi SQL dari isPendingVerificationOnTime() untuk filter tabel/agregat.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopePendingVerificationOnTime(Builder $query): Builder
+    {
+        return $query
+            ->where('cooperative_monitoring_findings.status', FollowUpStatus::Open->value)
+            ->whereHas('submissions', fn (Builder $submissionQuery): Builder => $submissionQuery
+                ->where('cooperative_monitoring_finding_submissions.status', FollowUpSubmissionStatus::Pending->value)
+                ->whereRaw(self::SUBMITTED_ON_TIME_SQL));
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeWithoutPendingVerificationOnTime(Builder $query): Builder
+    {
+        return $query->whereDoesntHave('submissions', fn (Builder $submissionQuery): Builder => $submissionQuery
+            ->where('cooperative_monitoring_finding_submissions.status', FollowUpSubmissionStatus::Pending->value)
+            ->whereRaw(self::SUBMITTED_ON_TIME_SQL));
+    }
+
+    private const SUBMITTED_ON_TIME_SQL = '(
+        (select cm.follow_up_due_at from cooperative_monitorings cm where cm.id = cooperative_monitoring_findings.cooperative_monitoring_id) is null
+        or date(cooperative_monitoring_finding_submissions.submitted_at) <= (select cm.follow_up_due_at from cooperative_monitorings cm where cm.id = cooperative_monitoring_findings.cooperative_monitoring_id)
+    )';
 }

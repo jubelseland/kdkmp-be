@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Filament\Pimpinan\Widgets;
 
 use App\Enums\HealthCategory;
-use App\Filament\Pimpinan\Widgets\Concerns\ResolvesPimpinanPeriodFilters;
+use App\Filament\Pimpinan\Widgets\Concerns\ResolvesKkpkkFilters;
 use App\Services\Pimpinan\KkpkkOverviewService;
 use Filament\Widgets\ChartWidget;
 
 class PimpinanKkpkkCategoryChart extends ChartWidget
 {
-    use ResolvesPimpinanPeriodFilters;
+    use ResolvesKkpkkFilters;
 
     protected static bool $isDiscovered = false;
 
@@ -21,7 +21,7 @@ class PimpinanKkpkkCategoryChart extends ChartWidget
 
     protected ?string $heading = 'Proporsi hasil penilaian';
 
-    protected ?string $description = 'Komposisi baris skor indikator dari Sehat hingga Tidak Sehat.';
+    protected ?string $description = 'Komposisi KDKMP dari Sehat hingga Tidak Sehat (skor gabungan).';
 
     protected ?string $maxHeight = '280px';
 
@@ -34,7 +34,7 @@ class PimpinanKkpkkCategoryChart extends ChartWidget
 
     protected function getData(): array
     {
-        $summary = app(KkpkkOverviewService::class)->mvpSummary($this->resolvedPeriod());
+        $summary = app(KkpkkOverviewService::class)->mvpSummary(...$this->kkpkkScope());
         $counts = $summary['category_counts'] ?? [];
 
         $labels = [];
@@ -50,7 +50,7 @@ class PimpinanKkpkkCategoryChart extends ChartWidget
         return [
             'datasets' => [
                 [
-                    'label' => 'Baris skor',
+                    'label' => 'KDKMP',
                     'data' => $data,
                     'backgroundColor' => $colors,
                     'borderWidth' => 0,

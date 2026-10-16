@@ -112,7 +112,9 @@ it('menampilkan skeleton menu pembinaan dan kkpkk untuk pimpinan', function (): 
         ->assertSee('Belum selesai')
         ->assertSee('Perlu ditindaklanjuti')
         ->assertSee('Daftar rekomendasi')
-        ->assertSee('Upload bukti tindak lanjut')
+        ->assertSee('Menunggu verifikasi')
+        ->assertSee('Koperasi mengunggah bukti tindak lanjut')
+        ->assertDontSee('Upload bukti dari akun koperasi belum tersedia')
         ->assertSee('klasifikasi 4 warna');
 
     Livewire::test(KkpkkOverview::class)
@@ -120,7 +122,7 @@ it('menampilkan skeleton menu pembinaan dan kkpkk untuk pimpinan', function (): 
         ->assertSee('Indikator Kinerja KDKMP')
         ->assertSee('6 indikator kinerja')
         ->assertSee('Sebaran hasil penilaian')
-        ->assertSee('Kredit 1')
+        ->assertSee('Skor ≥ 80')
         ->assertSee('Rentabilitas Aset')
         ->assertSee('Referensi KKPKK penuh');
 });

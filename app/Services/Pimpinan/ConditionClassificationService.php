@@ -401,6 +401,16 @@ class ConditionClassificationService
             )
             ->get();
 
+        // Bukti koperasi terkirim sebelum batas waktu → tidak dihitung terlambat (masih "open" sampai diverifikasi).
+        $pendingOnTimeIds = $rows->isEmpty()
+            ? []
+            : CooperativeMonitoringFinding::query()
+                ->whereIn('cooperative_monitoring_findings.id', $rows->pluck('id'))
+                ->pendingVerificationOnTime()
+                ->pluck('cooperative_monitoring_findings.id')
+                ->flip()
+                ->all();
+
         $overdue = [];
         $open = [];
 
@@ -411,6 +421,7 @@ class ConditionClassificationService
             if (
                 $row->follow_up_due_at !== null
                 && Carbon::parse($row->follow_up_due_at)->lt(Carbon::today())
+                && ! isset($pendingOnTimeIds[$row->id])
             ) {
                 $overdue[$cooperativeId] = true;
             }

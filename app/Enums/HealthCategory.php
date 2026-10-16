@@ -104,6 +104,29 @@ enum HealthCategory: string
         };
     }
 
+    /**
+     * Kategori satu KDKMP dari skor gabungan (%) — ambang sama dengan predikat KKPKK.
+     */
+    public static function fromScorePercent(float $scorePercent): self
+    {
+        return match (true) {
+            $scorePercent >= 80.0 => self::Sehat,
+            $scorePercent >= 66.0 => self::CukupSehat,
+            $scorePercent >= 51.0 => self::KurangSehat,
+            default => self::TidakSehat,
+        };
+    }
+
+    public function scoreRangeLabel(): string
+    {
+        return match ($this) {
+            self::Sehat => 'Skor ≥ 80',
+            self::CukupSehat => 'Skor 66–79',
+            self::KurangSehat => 'Skor 51–65',
+            self::TidakSehat => 'Skor < 51',
+        };
+    }
+
     public static function fromCredit(int $credit): self
     {
         return match ($credit) {

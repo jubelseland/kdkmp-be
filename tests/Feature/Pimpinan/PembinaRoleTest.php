@@ -241,3 +241,91 @@ it('user seeder menyiapkan akun demo pimpinan dan pembina', function (): void {
         ->and($pembina->canAccessPanel(Filament::getPanel('superadmin')))->toBeTrue()
         ->and($pimpinan->canAccessPanel(Filament::getPanel('pimpinan')))->toBeTrue();
 });
+
+it('kolom tim monev menampilkan setiap nama sekali', function (): void {
+    setPermissionsTeamId(0);
+    (new PembinaRoleSeeder)->run();
+
+    $cooperative = Cooperative::create([
+        'name' => 'Koperasi Tim Monev',
+        'slug' => 'koperasi-tim-monev-'.uniqid(),
+        'status' => 'active',
+        'type' => CooperativeType::KDKMP,
+    ]);
+
+    $period = ReportingPeriod::create([
+        'year' => 2026,
+        'quarter' => 2,
+        'start_date' => '2026-04-01',
+        'end_date' => '2026-06-30',
+        'status' => 'open',
+    ]);
+
+    $monitoring = CooperativeMonitoring::create([
+        'cooperative_id' => $cooperative->id,
+        'reporting_period_id' => $period->id,
+        'monev_team' => [
+            ['name' => 'Farhan Maulana'],
+            ['name' => 'Diva Maulana'],
+        ],
+    ]);
+
+    $pembina = User::factory()->dinas()->create();
+    $pembina->assignRole('pembina');
+
+    Filament::setCurrentPanel(Filament::getPanel('superadmin'));
+    $this->actingAs($pembina);
+
+    Livewire::test(MonitoringsRelationManager::class, [
+        'ownerRecord' => $cooperative,
+        'pageClass' => CooperativeResource\Pages\ViewCooperative::class,
+    ])
+        ->assertTableColumnFormattedStateSet('monev_team', 'Farhan Maulana, Diva Maulana', $monitoring)
+        ->assertDontSeeText('Farhan Maulana, Diva Maulana, Farhan Maulana');
+});
+
+it('kolom tim monev dipotong 40 karakter dengan tooltip nama lengkap', function (): void {
+    setPermissionsTeamId(0);
+    (new PembinaRoleSeeder)->run();
+
+    $cooperative = Cooperative::create([
+        'name' => 'Koperasi Tim Panjang',
+        'slug' => 'koperasi-tim-panjang-'.uniqid(),
+        'status' => 'active',
+        'type' => CooperativeType::KDKMP,
+    ]);
+
+    $period = ReportingPeriod::create([
+        'year' => 2026,
+        'quarter' => 3,
+        'start_date' => '2026-07-01',
+        'end_date' => '2026-09-30',
+        'status' => 'open',
+    ]);
+
+    $fullLabel = 'Farhan Maulana, Diva Maulana, Siti Rahmawati, Budi Santoso';
+
+    $monitoring = CooperativeMonitoring::create([
+        'cooperative_id' => $cooperative->id,
+        'reporting_period_id' => $period->id,
+        'monev_team' => [
+            ['name' => 'Farhan Maulana'],
+            ['name' => 'Diva Maulana'],
+            ['name' => 'Siti Rahmawati'],
+            ['name' => 'Budi Santoso'],
+        ],
+    ]);
+
+    $pembina = User::factory()->dinas()->create();
+    $pembina->assignRole('pembina');
+
+    Filament::setCurrentPanel(Filament::getPanel('superadmin'));
+    $this->actingAs($pembina);
+
+    Livewire::test(MonitoringsRelationManager::class, [
+        'ownerRecord' => $cooperative,
+        'pageClass' => CooperativeResource\Pages\ViewCooperative::class,
+    ])
+        ->assertTableColumnFormattedStateSet('monev_team', mb_substr($fullLabel, 0, 40).'...', $monitoring)
+        ->assertSeeHtml($fullLabel);
+});

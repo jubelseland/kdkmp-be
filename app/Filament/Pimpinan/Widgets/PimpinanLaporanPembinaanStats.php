@@ -42,6 +42,9 @@ class PimpinanLaporanPembinaanStats extends StatsOverviewWidget
             Stat::make('Selesai', number_format((int) ($pembinaan['done'] ?? 0), 0, ',', '.'))
                 ->descriptionIcon(Heroicon::OutlinedCheckCircle)
                 ->color('success'),
+            Stat::make('Menunggu verifikasi', number_format((int) ($pembinaan['submitted'] ?? 0), 0, ',', '.'))
+                ->descriptionIcon(Heroicon::OutlinedInboxArrowDown)
+                ->color('info'),
             Stat::make('Belum selesai', number_format((int) ($pembinaan['open'] ?? 0), 0, ',', '.'))
                 ->descriptionIcon(Heroicon::OutlinedClock)
                 ->color('warning'),

@@ -156,3 +156,16 @@ it('label section resource memakai bahasa Indonesia', function () {
 it('config shield menyembunyikan model path', function () {
     expect(config('filament-shield.shield_resource.show_model_path'))->toBeFalse();
 });
+
+it('permission unggah bukti tindak lanjut tampil di form role koperasi', function () {
+    $cooperativeExtras = ShieldPermissionUi::resourceExtraPermissionOptions()[ShieldPermissionUi::DOMAIN_COOPERATIVE] ?? [];
+    $hiddenForCooperative = ShieldPermissionUi::hiddenPermissionKeysForAudience(RoleAudience::Cooperative);
+
+    expect($cooperativeExtras)->toHaveKeys([
+        'ViewAny:CooperativeMonitoring',
+        'View:CooperativeMonitoring',
+        'Submit:CooperativeMonitoringFinding',
+    ])
+        ->and($hiddenForCooperative)->not->toContain('Submit:CooperativeMonitoringFinding')
+        ->and($hiddenForCooperative)->not->toContain('View:CooperativeMonitoring');
+});

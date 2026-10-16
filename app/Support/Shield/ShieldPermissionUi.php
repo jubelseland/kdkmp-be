@@ -465,6 +465,9 @@ final class ShieldPermissionUi
             }
         }
 
+        // Monitoring dua arah: akun koperasi mengunggah bukti tindak lanjut rekomendasi.
+        $options['Submit:CooperativeMonitoringFinding'] = 'Unggah bukti tindak lanjut monitoring (akun koperasi)';
+
         return $options;
     }
 

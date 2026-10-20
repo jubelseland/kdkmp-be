@@ -11,6 +11,7 @@ use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithColumnWidths;
 use Maatwebsite\Excel\Concerns\WithCustomStartCell;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStyles;
@@ -21,9 +22,17 @@ use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class MemberExport implements FromCollection, WithColumnWidths, WithCustomStartCell, WithHeadings, WithMapping, WithStyles, WithTitle
+class MemberExport implements FromCollection, WithColumnWidths, WithCustomStartCell, WithCustomValueBinder, WithHeadings, WithMapping, WithStyles, WithTitle
 {
     use FormatsExcelIdentifier;
+
+    /**
+     * @return array<int, string>
+     */
+    protected function textColumns(): array
+    {
+        return ['D', 'I', 'O'];
+    }
 
     protected Builder|Collection|null $query;
 

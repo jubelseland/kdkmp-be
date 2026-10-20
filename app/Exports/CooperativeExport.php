@@ -38,7 +38,7 @@ class CooperativeExport implements FromCollection, WithColumnWidths, WithCustomS
     public function __construct(Builder|Collection|null $query = null)
     {
         if ($query instanceof Builder) {
-            $this->query = $query->with('village.district')->orderBy('name');
+            $this->query = $query->with('village.district');
         } elseif ($query instanceof Collection) {
             $this->query = $query;
         } else {

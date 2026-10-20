@@ -53,6 +53,7 @@ class CooperativesTable
                 }
             })
             ->modifyQueryUsing(fn (Builder $query): Builder => app(SystemUsageService::class)->scopeQuery($query))
+            ->defaultSort(fn (Builder $query): Builder => $query->orderedByRegion())
             ->columns([
                 ImageColumn::make('logo')
                     ->label('Logo')

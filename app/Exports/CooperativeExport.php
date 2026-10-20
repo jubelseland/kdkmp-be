@@ -10,6 +10,7 @@ use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithColumnWidths;
 use Maatwebsite\Excel\Concerns\WithCustomStartCell;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStyles;
@@ -20,20 +21,28 @@ use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class CooperativeExport implements FromCollection, WithColumnWidths, WithCustomStartCell, WithHeadings, WithMapping, WithStyles, WithTitle
+class CooperativeExport implements FromCollection, WithColumnWidths, WithCustomStartCell, WithCustomValueBinder, WithHeadings, WithMapping, WithStyles, WithTitle
 {
     use FormatsExcelIdentifier;
+
+    /**
+     * @return array<int, string>
+     */
+    protected function textColumns(): array
+    {
+        return ['C', 'D', 'H'];
+    }
 
     protected Builder|Collection|null $query;
 
     public function __construct(Builder|Collection|null $query = null)
     {
         if ($query instanceof Builder) {
-            $this->query = $query->with('village')->orderBy('name');
+            $this->query = $query->with('village.district')->orderBy('name');
         } elseif ($query instanceof Collection) {
             $this->query = $query;
         } else {
-            $this->query = Cooperative::with('village')->orderBy('name');
+            $this->query = Cooperative::with('village.district')->orderBy('name');
         }
     }
 
@@ -58,6 +67,7 @@ class CooperativeExport implements FromCollection, WithColumnWidths, WithCustomS
             'Nama Koperasi',
             'NIK',
             'Nomor Badan Hukum',
+            'Kecamatan',
             'Desa/Kelurahan',
             'Alamat',
             'Nomor Telepon',
@@ -77,6 +87,7 @@ class CooperativeExport implements FromCollection, WithColumnWidths, WithCustomS
             $cooperative->name ?? '',
             $this->asExcelText($cooperative->nik),
             $cooperative->legal_number ?? '',
+            $cooperative->village?->district?->name ?? '',
             $cooperative->village?->name ?? '',
             $cooperative->address ?? '',
             $this->asExcelText($cooperative->phone),
@@ -103,12 +114,13 @@ class CooperativeExport implements FromCollection, WithColumnWidths, WithCustomS
             'B' => 35,  // Nama Koperasi
             'C' => 18,  // NIK
             'D' => 20,  // Nomor Badan Hukum
-            'E' => 25,  // Desa/Kelurahan
-            'F' => 40,  // Alamat
-            'G' => 18,  // Nomor Telepon
-            'H' => 30,  // Email
-            'I' => 18,  // Tanggal Berdiri
-            'J' => 15,  // Status
+            'E' => 25,  // Kecamatan
+            'F' => 25,  // Desa/Kelurahan
+            'G' => 40,  // Alamat
+            'H' => 18,  // Nomor Telepon
+            'I' => 30,  // Email
+            'J' => 18,  // Tanggal Berdiri
+            'K' => 15,  // Status
         ];
     }
 
@@ -117,7 +129,7 @@ class CooperativeExport implements FromCollection, WithColumnWidths, WithCustomS
         // Add header rows
         // Row 1: Title "DATA KOPERASI"
         $sheet->setCellValue('A1', 'DATA KOPERASI');
-        $sheet->mergeCells('A1:J1');
+        $sheet->mergeCells('A1:K1');
         $sheet->getStyle('A1')->applyFromArray([
             'font' => [
                 'bold' => true,
@@ -133,7 +145,7 @@ class CooperativeExport implements FromCollection, WithColumnWidths, WithCustomS
         // Row 2: Export date
         $exportDate = 'Tanggal Export: '.Carbon::now()->format('d F Y H:i:s');
         $sheet->setCellValue('A2', $exportDate);
-        $sheet->mergeCells('A2:J2');
+        $sheet->mergeCells('A2:K2');
         $sheet->getStyle('A2')->applyFromArray([
             'font' => [
                 'size' => 12,
@@ -152,7 +164,7 @@ class CooperativeExport implements FromCollection, WithColumnWidths, WithCustomS
         $sheet->getRowDimension(4)->setRowHeight(10);
 
         // Row 5: Column headers - Background merah dengan teks putih
-        $sheet->getStyle('A5:J5')->applyFromArray([
+        $sheet->getStyle('A5:K5')->applyFromArray([
             'font' => [
                 'bold' => true,
                 'size' => 12,
@@ -186,7 +198,7 @@ class CooperativeExport implements FromCollection, WithColumnWidths, WithCustomS
             // Alternating row colors
             for ($row = $dataStartRow; $row <= $lastRow; $row++) {
                 $fillColor = $row % 2 == 0 ? 'F9FAFB' : 'FFFFFF';
-                $sheet->getStyle("A{$row}:J{$row}")->applyFromArray([
+                $sheet->getStyle("A{$row}:K{$row}")->applyFromArray([
                     'fill' => [
                         'fillType' => Fill::FILL_SOLID,
                         'startColor' => ['rgb' => $fillColor],
@@ -204,11 +216,11 @@ class CooperativeExport implements FromCollection, WithColumnWidths, WithCustomS
                     ->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
                 // Center align untuk kolom Status
-                $sheet->getStyle("J{$row}:J{$row}")->getAlignment()
+                $sheet->getStyle("K{$row}:K{$row}")->getAlignment()
                     ->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
                 // Left align untuk kolom teks
-                $sheet->getStyle("B{$row}:I{$row}")->getAlignment()
+                $sheet->getStyle("B{$row}:J{$row}")->getAlignment()
                     ->setHorizontal(Alignment::HORIZONTAL_LEFT);
             }
         }
@@ -227,14 +239,15 @@ class CooperativeExport implements FromCollection, WithColumnWidths, WithCustomS
             $sheet->setCellValue("G{$totalRow}", '');
             $sheet->setCellValue("H{$totalRow}", '');
             $sheet->setCellValue("I{$totalRow}", '');
-            $sheet->setCellValue("J{$totalRow}", 'Total: '.$allCooperatives->count().' Koperasi');
+            $sheet->setCellValue("J{$totalRow}", '');
+            $sheet->setCellValue("K{$totalRow}", 'Total: '.$allCooperatives->count().' Koperasi');
 
             // Set alignment untuk kolom TOTAL
-            $sheet->getStyle("J{$totalRow}")->getAlignment()
+            $sheet->getStyle("K{$totalRow}")->getAlignment()
                 ->setHorizontal(Alignment::HORIZONTAL_RIGHT);
 
             // Total row styling
-            $sheet->getStyle("A{$totalRow}:J{$totalRow}")->applyFromArray([
+            $sheet->getStyle("A{$totalRow}:K{$totalRow}")->applyFromArray([
                 'font' => [
                     'bold' => true,
                     'size' => 11,
@@ -258,7 +271,8 @@ class CooperativeExport implements FromCollection, WithColumnWidths, WithCustomS
 
         // NIK & telepon sebagai teks agar tidak jadi notasi ilmiah (3,60301E+12)
         $sheet->getStyle('C:C')->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
-        $sheet->getStyle('G:G')->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
+        $sheet->getStyle('D:D')->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
+        $sheet->getStyle('H:H')->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
 
         return [];
     }

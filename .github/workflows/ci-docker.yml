@@ -1,0 +1,127 @@
+name: Build and Deploy
+
+on:
+  push:
+    branches:
+      - dev
+      - main
+
+permissions: {}
+
+concurrency:
+  group: kdkmp-cms-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    name: Build GHCR Image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Login to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd
+
+      - name: Create Composer Auth Secret
+        shell: bash
+        env:
+          FLUX_USERNAME: ${{ secrets.FLUX_USERNAME }}
+          FLUX_LICENSE_KEY: ${{ secrets.FLUX_LICENSE_KEY }}
+        run: |
+          jq -n \
+            --arg username "$FLUX_USERNAME" \
+            --arg password "$FLUX_LICENSE_KEY" \
+            '{
+              "http-basic": {
+                "composer.fluxui.dev": {
+                  "username": $username,
+                  "password": $password
+                }
+              }
+            }' > "$RUNNER_TEMP/composer-auth.json"
+
+          chmod 600 "$RUNNER_TEMP/composer-auth.json"
+
+      - name: Build and Push Immutable Image
+        uses: docker/build-push-action@601a80b39c9405e50806ae38af30926f9d957c47
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          platforms: linux/amd64
+
+          tags: |
+            ghcr.io/jubelseland/kdkmp-cms:${{ github.sha }}
+
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+          secret-files: |
+            composer_auth=${{ runner.temp }}/composer-auth.json
+
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Cleanup Build Secret
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/composer-auth.json"
+
+  deploy-staging:
+    name: Deploy Staging
+    if: github.ref == 'refs/heads/dev'
+    needs: image
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Configure SSH
+        shell: bash
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.STAGING_SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Deploy to VPS
+        shell: bash
+        env:
+          SSH_HOST: ${{ secrets.STAGING_SSH_HOST }}
+          SSH_PORT: ${{ secrets.STAGING_SSH_PORT }}
+          SSH_USER: ${{ secrets.STAGING_SSH_USER }}
+        run: |
+          ssh \
+            -i ~/.ssh/id_deploy \
+            -p "$SSH_PORT" \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            "$SSH_USER@$SSH_HOST" \
+            "cd /srv/platform && /srv/platform/scripts/deploy/kdkmp-cms-staging.sh '${GITHUB_SHA}'"
+
+      - name: Deployment Result
+        run: echo "STAGING_CICD_DEPLOY_OK"

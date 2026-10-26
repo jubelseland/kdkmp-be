@@ -146,6 +146,7 @@ class ProgramRepository implements ProgramRepositoryInterface
     ): LengthAwarePaginator {
         $query = ProgramTransaction::query()
             ->where('program_account_id', $accountId)
+            ->visibleToMember($filters['confirmation_status'] ?? null)
             ->with(['paymentMethod:id,name', 'programObligation:id,installment_number,period_year,period_month'])
             ->orderByDesc('transaction_date')
             ->orderByDesc('created_at');

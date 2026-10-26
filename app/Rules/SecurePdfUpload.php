@@ -20,17 +20,11 @@ class SecurePdfUpload implements ValidationRule
     private const PDF_MAGIC_BYTES = '%PDF-';
 
     /**
-     * Dangerous patterns to detect in PDF content
+     * Dangerous PDF name tokens. PDF names are case-sensitive and end at a delimiter/whitespace,
+     * so matching the full token avoids false positives from random bytes in compressed streams.
      */
     private const DANGEROUS_PATTERNS = [
-        '/\/JavaScript/i',
-        '/\/JS/i',
-        '/\/AA/i',  // Auto Action
-        '/\/OpenAction/i',
-        '/\/Launch/i',
-        '/\/EmbeddedFile/i',
-        '/\/RichMedia/i',
-        '/\/Flash/i',
+        '/\/(?:JavaScript|JS|AA|OpenAction|Launch|EmbeddedFile|RichMedia|Flash)(?=[\x00\s()<>\[\]{}\/%])/',
     ];
 
     /**

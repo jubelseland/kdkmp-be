@@ -180,14 +180,14 @@ it('menampilkan chart widgets di halaman ringkasan monitoring dan kkpkk', functi
         ->assertSuccessful()
         ->assertDontSee('Tren antar triwulan');
 
-    Livewire::test(KkpkkOverview::class, ['reporting_period_id' => $period->id])
+    Livewire::test(KkpkkOverview::class, ['filters' => ['reporting_period_id' => $period->id]])
         ->assertSuccessful()
         ->assertSee('Sebaran hasil penilaian')
         ->assertSee('Proporsi hasil penilaian')
-        ->assertSee('Kredit 1')
+        ->assertSee('Skor ≥ 80')
         ->assertSee('Tidak Sehat');
 
-    Livewire::test(PimpinanKkpkkCategoryStats::class, ['reportingPeriodId' => $period->id])
+    Livewire::test(PimpinanKkpkkCategoryStats::class, ['pageFilters' => ['reporting_period_id' => $period->id]])
         ->assertSuccessful()
         ->assertSee('Sebaran hasil penilaian')
         ->assertSee('Sehat')
@@ -195,7 +195,7 @@ it('menampilkan chart widgets di halaman ringkasan monitoring dan kkpkk', functi
         ->assertSee('Kurang Sehat')
         ->assertSee('Tidak Sehat');
 
-    Livewire::test(PimpinanKkpkkCategoryChart::class, ['reportingPeriodId' => $period->id])
+    Livewire::test(PimpinanKkpkkCategoryChart::class, ['pageFilters' => ['reporting_period_id' => $period->id]])
         ->assertSuccessful()
         ->assertSee('Proporsi hasil penilaian');
 });

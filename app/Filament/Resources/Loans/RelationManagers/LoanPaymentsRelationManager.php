@@ -4,8 +4,9 @@ namespace App\Filament\Resources\Loans\RelationManagers;
 
 use App\Filament\Resources\LoanPayments\Actions\ApprovePaymentAction;
 use App\Filament\Resources\LoanPayments\Actions\RejectPaymentAction;
-use App\Filament\Resources\LoanPayments\Pages\ViewLoanPayment;
 use App\Filament\Resources\LoanPayments\Schemas\LoanPaymentInfolist;
+use App\Models\PaymentMethod;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\AssociateAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
@@ -15,17 +16,15 @@ use Filament\Actions\DissociateAction;
 use Filament\Actions\DissociateBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
-use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\DatePicker;
 use Filament\Resources\RelationManagers\RelationManager;
-use Filament\Schemas\Schema;
-use Filament\Actions\ActionGroup;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Table;
-use Filament\Tables\Filters\TrashedFilter;
-use Filament\Tables\Filters\SelectFilter;
-use Filament\Tables\Filters\Filter;
-use App\Models\PaymentMethod;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TrashedFilter;
+use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -55,7 +54,7 @@ class LoanPaymentsRelationManager extends RelationManager
     {
         return $schema
             ->components([
-                // 
+                //
             ]);
     }
 
@@ -89,34 +88,34 @@ class LoanPaymentsRelationManager extends RelationManager
                 TextColumn::make('loanSchedule.installment_number')
                     ->label('Angsuran Ke')
                     ->sortable()
-                    ->formatStateUsing(fn($state) => $state ? "Angsuran ke-{$state}" : '-'),
+                    ->formatStateUsing(fn ($state) => $state ? "Angsuran ke-{$state}" : '-'),
 
                 TextColumn::make('amount')
                     ->label('Jumlah Pembayaran')
                     ->sortable()
                     ->searchable()
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->weight('bold'),
 
                 TextColumn::make('principal_payment')
                     ->label('Pokok')
                     ->sortable()
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
 
                 TextColumn::make('interest_payment')
                     ->label('Bunga')
                     ->sortable()
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
 
                 TextColumn::make('late_fee_payment')
                     ->label('Denda')
                     ->sortable()
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
-                    ->color(fn($state) => $state > 0 ? 'danger' : null),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->color(fn ($state) => $state > 0 ? 'danger' : null),
 
                 TextColumn::make('paymentMethod.name')
                     ->label('Metode Pembayaran')
@@ -131,22 +130,25 @@ class LoanPaymentsRelationManager extends RelationManager
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
-                    ->color(fn(string $state): string => match ($state) {
+                    ->color(fn (string $state): string => match ($state) {
                         'pending' => 'warning',
                         'confirmed' => 'success',
                         'rejected' => 'danger',
+                        'cancelled' => 'gray',
                         default => 'gray',
                     })
-                    ->icon(fn(string $state): string => match ($state) {
+                    ->icon(fn (string $state): string => match ($state) {
                         'pending' => 'heroicon-o-clock',
                         'confirmed' => 'heroicon-o-check-circle',
                         'rejected' => 'heroicon-o-x-circle',
+                        'cancelled' => 'heroicon-o-arrow-uturn-left',
                         default => 'heroicon-o-question-mark-circle',
                     })
-                    ->formatStateUsing(fn(string $state): string => match ($state) {
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
                         'pending' => 'Pending',
                         'confirmed' => 'Dikonfirmasi',
                         'rejected' => 'Ditolak',
+                        'cancelled' => 'Dibatalkan',
                         default => $state,
                     })
                     ->sortable(),
@@ -177,6 +179,7 @@ class LoanPaymentsRelationManager extends RelationManager
                         'pending' => 'Pending',
                         'confirmed' => 'Dikonfirmasi',
                         'rejected' => 'Ditolak',
+                        'cancelled' => 'Dibatalkan',
                     ]),
 
                 SelectFilter::make('payment_method_id')
@@ -186,20 +189,20 @@ class LoanPaymentsRelationManager extends RelationManager
 
                 Filter::make('payment_date')
                     ->form([
-                        \Filament\Forms\Components\DatePicker::make('from')
+                        DatePicker::make('from')
                             ->label('Dari Tanggal'),
-                        \Filament\Forms\Components\DatePicker::make('until')
+                        DatePicker::make('until')
                             ->label('Sampai Tanggal'),
                     ])
                     ->query(function (Builder $query, array $data): Builder {
                         return $query
                             ->when(
                                 $data['from'],
-                                fn(Builder $query, $date): Builder => $query->whereDate('payment_date', '>=', $date),
+                                fn (Builder $query, $date): Builder => $query->whereDate('payment_date', '>=', $date),
                             )
                             ->when(
                                 $data['until'],
-                                fn(Builder $query, $date): Builder => $query->whereDate('payment_date', '<=', $date),
+                                fn (Builder $query, $date): Builder => $query->whereDate('payment_date', '<=', $date),
                             );
                     }),
 

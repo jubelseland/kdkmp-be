@@ -33,6 +33,7 @@ class ListLoanPayments extends ListRecords
                             'pending' => 'Pending',
                             'confirmed' => 'Dikonfirmasi',
                             'rejected' => 'Ditolak',
+                            'cancelled' => 'Dibatalkan',
                         ])
                         ->native(false),
                     Select::make('payment_method_id')

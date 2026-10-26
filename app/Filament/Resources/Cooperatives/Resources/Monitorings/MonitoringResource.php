@@ -5,7 +5,9 @@ namespace App\Filament\Resources\Cooperatives\Resources\Monitorings;
 use App\Filament\Resources\Cooperatives\CooperativeResource;
 use App\Filament\Resources\Cooperatives\Resources\Monitorings\Pages\CreateMonitoring;
 use App\Filament\Resources\Cooperatives\Resources\Monitorings\Pages\EditMonitoring;
+use App\Filament\Resources\Cooperatives\Resources\Monitorings\Pages\ViewMonitoring;
 use App\Filament\Resources\Cooperatives\Resources\Monitorings\Schemas\MonitoringForm;
+use App\Filament\Resources\Cooperatives\Resources\Monitorings\Schemas\MonitoringInfolist;
 use App\Models\CooperativeMonitoring;
 use Filament\Resources\ParentResourceRegistration;
 use Filament\Resources\Resource;
@@ -40,6 +42,11 @@ class MonitoringResource extends Resource
         return MonitoringForm::configure($schema);
     }
 
+    public static function infolist(Schema $schema): Schema
+    {
+        return MonitoringInfolist::configure($schema);
+    }
+
     public static function table(Table $table): Table
     {
         return $table;
@@ -49,6 +56,7 @@ class MonitoringResource extends Resource
     {
         return [
             'create' => CreateMonitoring::route('/create'),
+            'view' => ViewMonitoring::route('/{record}'),
             'edit' => EditMonitoring::route('/{record}/edit'),
         ];
     }

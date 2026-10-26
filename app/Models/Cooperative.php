@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\CooperativeType;
 use App\Support\MediaUrl;
 use Filament\Models\Contracts\HasAvatar;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -383,6 +384,32 @@ class Cooperative extends Model implements HasAvatar
     public function scopeOfType($query, CooperativeType $type)
     {
         return $query->where('type', $type);
+    }
+
+    /**
+     * Urutan standar daftar koperasi: Kecamatan, Desa/Kelurahan, lalu Nama.
+     * Koperasi yang belum dipetakan ke desa ditempatkan paling akhir.
+     */
+    public function scopeOrderedByRegion(Builder $query): Builder
+    {
+        $table = $this->getTable();
+
+        $districtName = Village::query()
+            ->join('districts', 'districts.id', '=', 'villages.district_id')
+            ->select('districts.name')
+            ->whereColumn('villages.id', "{$table}.village_id")
+            ->limit(1);
+
+        $villageName = Village::query()
+            ->select('villages.name')
+            ->whereColumn('villages.id', "{$table}.village_id")
+            ->limit(1);
+
+        return $query
+            ->orderByRaw("{$table}.village_id is null")
+            ->orderBy($districtName)
+            ->orderBy($villageName)
+            ->orderBy("{$table}.name");
     }
 
     // -------------------------------------------------------------------------

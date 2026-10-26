@@ -16,13 +16,16 @@ http:
     data: |-
       {
         "program_obligation_id": 1,
-        "amount": 555556,
-        "payment_method_id": 1,
+        "amount": 2500000,
+        "payment_method_id": 3,
         "description": "Bayar tagihan Juli 2026"
       }
   auth: inherit
 
 runtime:
+  variables:
+    - name: id
+      value: "1"
   scripts:
     - type: after-response
       code: |-
@@ -43,12 +46,10 @@ runtime:
           bru.setEnvVar('gateway_amount', String(payment.amount));
           console.log('VA', payment.virtual_account_no, '| session', payment.session_id, '| status', payment.status);
         }
-  variables:
-    - name: id
-      value: "1"
 
 settings:
   encodeUrl: true
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+  forwardAuthorizationHeader: true

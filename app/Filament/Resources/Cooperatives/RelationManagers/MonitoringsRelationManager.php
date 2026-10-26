@@ -8,15 +8,18 @@ use App\Filament\Resources\Cooperatives\Resources\Monitorings\MonitoringResource
 use App\Models\Cooperative;
 use App\Models\CooperativeMonitoring;
 use App\Models\ReportingPeriod;
+use App\Models\User;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 
 class MonitoringsRelationManager extends RelationManager
 {
@@ -44,6 +47,20 @@ class MonitoringsRelationManager extends RelationManager
     }
 
     /**
+     * Akun koperasi melihat monitoringnya lewat menu Hasil Monitoring, bukan tab profil koperasi.
+     */
+    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
+    {
+        $user = Auth::user();
+
+        if ($user instanceof User && $user->isCooperativeUser()) {
+            return false;
+        }
+
+        return parent::canViewForRecord($ownerRecord, $pageClass);
+    }
+
+    /**
      * Pembina tidak punya izin ubah master koperasi, jadi input BA LHP
      * dilakukan di halaman Lihat — jangan paksa relation manager read-only.
      */
@@ -65,7 +82,7 @@ class MonitoringsRelationManager extends RelationManager
                     ->formatStateUsing(fn (ReportingPeriod $state): string => $state->label())
                     ->sortable(),
                 TextColumn::make('status')
-                    ->label('Status')
+                    ->label('Status Kunjungan')
                     ->badge()
                     ->formatStateUsing(fn (MonitoringStatus $state): string => $state->label())
                     ->color(fn (MonitoringStatus $state): string => $state->color()),
@@ -94,15 +111,18 @@ class MonitoringsRelationManager extends RelationManager
                     ->toggleable(),
                 TextColumn::make('monev_team')
                     ->label('Tim Monev')
-                    ->formatStateUsing(fn ($state, CooperativeMonitoring $record): ?string => $record->monevTeamLabel())
+                    ->state(fn (CooperativeMonitoring $record): ?string => $record->monevTeamLabel())
                     ->placeholder('-')
-                    ->wrap()
+                    ->limit(40)
+                    ->tooltip(fn (TextColumn $column): ?string => mb_strlen((string) $column->getState()) > $column->getCharacterLimit()
+                        ? $column->getState()
+                        : null)
                     ->toggleable(),
                 TextColumn::make('createdBy.name')
                     ->label('Dicatat Oleh')
                     ->placeholder('-'),
             ])
-            ->modifyQueryUsing(fn ($query) => $query->withCount([
+            ->modifyQueryUsing(fn ($query) => $query->with(['reportingPeriod', 'createdBy'])->withCount([
                 'findings',
                 'findings as open_findings_count' => fn ($findingQuery) => $findingQuery->where('status', FollowUpStatus::Open->value),
             ]))
@@ -112,6 +132,7 @@ class MonitoringsRelationManager extends RelationManager
                     ->label('Tambah Monitoring'),
             ])
             ->recordActions([
+                ViewAction::make(),
                 EditAction::make(),
                 DeleteAction::make(),
             ]);

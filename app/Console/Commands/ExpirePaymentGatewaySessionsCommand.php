@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\PaymentGatewaySession;
+use App\Services\PaymentGateway\PaymentGatewayPayableCanceller;
 use App\Services\PaymentGateway\PaymentGatewayProcessor;
 use App\Services\PaymentGateway\PaymentGatewayService;
 use Illuminate\Console\Command;
@@ -12,12 +13,25 @@ class ExpirePaymentGatewaySessionsCommand extends Command
     protected $signature = 'payments:expire-gateway-sessions
                             {--limit=100 : Maksimal session yang diproses per run}';
 
-    protected $description = 'Expire payment gateway sessions yang sudah lewat expired_at (inquiry BTN dulu jika diaktifkan)';
+    protected $description = 'Expire payment gateway sessions yang sudah lewat expired_at (inquiry BTN dulu jika diaktifkan) dan batalkan transaksi dari session gagal';
 
-    public function handle(PaymentGatewayProcessor $processor, PaymentGatewayService $gatewayService): int
-    {
+    private const FAILED_RELEASE_DELAY_MINUTES = 5;
+
+    private const FAILED_RELEASE_WINDOW_HOURS = 24;
+
+    public function handle(
+        PaymentGatewayProcessor $processor,
+        PaymentGatewayService $gatewayService,
+        PaymentGatewayPayableCanceller $canceller,
+    ): int {
         $limit = max(1, (int) $this->option('limit'));
         $inquiryEnabled = (bool) config('services.btn.inquiry_settlement_enabled', false);
+
+        $released = $this->releaseFailedSessions($canceller, $limit);
+
+        if ($released > 0) {
+            $this->info("Transaksi dibatalkan dari session gagal: {$released}");
+        }
 
         $sessions = PaymentGatewaySession::query()
             ->with('paymentMethod')
@@ -63,5 +77,32 @@ class ExpirePaymentGatewaySessionsCommand extends Command
         $this->info("Selesai. expired={$expired}, paid={$paid}, failed={$failed}");
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Session gagal create VA tidak pernah punya VA aktif; batalkan transaksinya agar tidak menggantung.
+     * Ditunda beberapa menit supaya sibling_payable_ids sudah tersimpan oleh service pemanggil.
+     */
+    private function releaseFailedSessions(PaymentGatewayPayableCanceller $canceller, int $limit): int
+    {
+        $released = 0;
+
+        PaymentGatewaySession::query()
+            ->with('payable')
+            ->where('status', PaymentGatewaySession::STATUS_FAILED)
+            ->whereBetween('updated_at', [
+                now()->subHours(self::FAILED_RELEASE_WINDOW_HOURS),
+                now()->subMinutes(self::FAILED_RELEASE_DELAY_MINUTES),
+            ])
+            ->orderBy('id')
+            ->limit($limit)
+            ->get()
+            ->each(function (PaymentGatewaySession $session) use ($canceller, &$released): void {
+                if ($canceller->cancelForEndedSession($session, 'Pembuatan Virtual Account gagal.')) {
+                    $released++;
+                }
+            });
+
+        return $released;
     }
 }

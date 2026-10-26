@@ -36,6 +36,9 @@ http:
   auth: inherit
 
 runtime:
+  variables:
+    - name: loan_id
+      value: "1"
   scripts:
     - type: after-response
       code: |-
@@ -56,12 +59,10 @@ runtime:
           bru.setEnvVar('gateway_amount', String(payment.amount));
           console.log('VA', payment.virtual_account_no, '| session', payment.session_id, '| status', payment.status);
         }
-  variables:
-    - name: loan_id
-      value: "27"
 
 settings:
   encodeUrl: true
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+  forwardAuthorizationHeader: true

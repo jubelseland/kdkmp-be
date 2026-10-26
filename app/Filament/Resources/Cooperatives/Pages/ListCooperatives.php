@@ -144,36 +144,8 @@ class ListCooperatives extends ListRecords
                 ->icon('heroicon-o-document-arrow-up')
                 ->color('success')
                 ->action(function () {
-                    // Query dasar mengikuti scope panel (KDKMP vs umum) seperti tabel
-                    $query = CooperativeResource::getEloquentQuery()->with('village');
-
-                    /** @var User|null $user */
-                    $user = Auth::user();
-
-                    if ($user) {
-                        // Superadmin (cooperative_id = null) atau user dengan role super_admin bisa melihat semua koperasi
-                        $isSuperAdmin = (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin())
-                            || (method_exists($user, 'hasRole') && $user->hasRole('super_admin'));
-
-                        // Admin koperasi hanya bisa melihat koperasinya sendiri
-                        if (! $isSuperAdmin && $user->cooperative_id) {
-                            $query->where('id', $user->cooperative_id);
-                        }
-                    }
-
-                    // Apply table filters jika ada
-                    $tableFilters = $this->tableFilters ?? [];
-
-                    // Apply trashed filter jika ada
-                    if (isset($tableFilters['trashed']) && $tableFilters['trashed']) {
-                        if ($tableFilters['trashed'] === 'with') {
-                            $query->withTrashed();
-                        } elseif ($tableFilters['trashed'] === 'only') {
-                            $query->onlyTrashed();
-                        }
-                    }
-
-                    $query->orderBy('name');
+                    // Mengikuti scope panel, filter, pencarian, dan urutan yang aktif di tabel
+                    $query = $this->getFilteredSortedTableQuery();
 
                     $typeLabel = match (Filament::getCurrentPanel()?->getId()) {
                         'superadmin', 'admin' => 'KDKMP',

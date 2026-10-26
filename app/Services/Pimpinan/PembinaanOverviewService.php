@@ -23,6 +23,7 @@ class PembinaanOverviewService
      *     with_findings: int,
      *     findings_total: int,
      *     open: int,
+     *     submitted: int,
      *     done: int,
      *     overdue: int,
      *     due_soon: int,
@@ -36,7 +37,7 @@ class PembinaanOverviewService
 
         return PimpinanRequestMemo::remember($key, function () use ($period, $districtId): array {
             $rows = $this->findingsQuery($period, $districtId)
-                ->with(['monitoring:id,reporting_period_id,status,follow_up_due_at'])
+                ->with(['monitoring:id,reporting_period_id,status,follow_up_due_at', 'latestSubmission'])
                 ->get();
 
             $byAspect = collect(MonitoringAspect::cases())
@@ -46,6 +47,7 @@ class PembinaanOverviewService
                 ->all();
 
             $open = 0;
+            $submitted = 0;
             $done = 0;
             $overdue = 0;
             $dueSoon = 0;
@@ -73,13 +75,14 @@ class PembinaanOverviewService
                 $display = $finding->displayStatus($monitoring->follow_up_due_at);
 
                 match ($display) {
+                    FollowUpDisplayStatus::Submitted => $submitted++,
                     FollowUpDisplayStatus::Done => $done++,
                     FollowUpDisplayStatus::Overdue => $overdue++,
                     FollowUpDisplayStatus::Open => $open++,
                 };
 
                 if (
-                    $finding->status === FollowUpStatus::Open
+                    $display === FollowUpDisplayStatus::Open
                     && $monitoring->follow_up_due_at !== null
                     && $monitoring->follow_up_due_at->gte($today)
                     && $monitoring->follow_up_due_at->lte($soonLimit)
@@ -96,6 +99,7 @@ class PembinaanOverviewService
                 'with_findings' => count($monitoringIds),
                 'findings_total' => $rows->count(),
                 'open' => $open,
+                'submitted' => $submitted,
                 'done' => $done,
                 'overdue' => $overdue,
                 'due_soon' => $dueSoon,
@@ -134,7 +138,8 @@ class PembinaanOverviewService
     }
 
     /**
-     * Filter status tampilan (open/done/overdue) atau jatuh tempo ≤ 14 hari (due_soon).
+     * Filter status tampilan (open/submitted/done/overdue) atau jatuh tempo ≤ 14 hari (due_soon).
+     * Bukti koperasi yang terkirim sebelum batas waktu = "Menunggu verifikasi", tidak dihitung terlambat.
      *
      * @param  Builder<CooperativeMonitoringFinding>  $query
      * @return Builder<CooperativeMonitoringFinding>
@@ -146,8 +151,10 @@ class PembinaanOverviewService
 
         return match ($status) {
             FollowUpDisplayStatus::Done->value => $query->where('status', FollowUpStatus::Done->value),
+            FollowUpDisplayStatus::Submitted->value => $query->pendingVerificationOnTime(),
             FollowUpDisplayStatus::Overdue->value => $query
                 ->where('status', FollowUpStatus::Open->value)
+                ->withoutPendingVerificationOnTime()
                 ->whereHas(
                     'monitoring',
                     fn (Builder $monitoringQuery): Builder => $monitoringQuery
@@ -156,6 +163,7 @@ class PembinaanOverviewService
                 ),
             FollowUpDisplayStatus::Open->value => $query
                 ->where('status', FollowUpStatus::Open->value)
+                ->withoutPendingVerificationOnTime()
                 ->where(function (Builder $builder) use ($today): void {
                     $builder
                         ->whereHas(
@@ -171,6 +179,7 @@ class PembinaanOverviewService
                 }),
             'due_soon' => $query
                 ->where('status', FollowUpStatus::Open->value)
+                ->withoutPendingVerificationOnTime()
                 ->whereHas(
                     'monitoring',
                     fn (Builder $monitoringQuery): Builder => $monitoringQuery
@@ -189,6 +198,7 @@ class PembinaanOverviewService
     {
         return [
             FollowUpDisplayStatus::Open->value => FollowUpDisplayStatus::Open->label(),
+            FollowUpDisplayStatus::Submitted->value => FollowUpDisplayStatus::Submitted->label(),
             FollowUpDisplayStatus::Done->value => FollowUpDisplayStatus::Done->label(),
             FollowUpDisplayStatus::Overdue->value => FollowUpDisplayStatus::Overdue->label(),
             'due_soon' => 'Jatuh tempo ≤ 14 hari',

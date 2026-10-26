@@ -6,6 +6,7 @@ use App\Enums\MonitoringAspect;
 use App\Filament\Pimpinan\Widgets\PimpinanPembinaanFilterCards;
 use App\Filament\Pimpinan\Widgets\PimpinanPembinaanSummaryStats;
 use App\Filament\Resources\Cooperatives\CooperativeResource;
+use App\Filament\Resources\Cooperatives\Resources\Monitorings\MonitoringResource;
 use App\Models\CooperativeMonitoringFinding;
 use App\Models\ReportingPeriod;
 use App\Models\User;
@@ -146,6 +147,7 @@ class PembinaanOverview extends Page implements HasActions, HasTable
                     ->with([
                         'monitoring.cooperative.village.district',
                         'monitoring.reportingPeriod',
+                        'latestSubmission',
                     ]),
             )
             ->columns([
@@ -263,6 +265,15 @@ class PembinaanOverview extends Page implements HasActions, HasTable
                     ]),
             ])
             ->recordActions([
+                Action::make('viewMonitoring')
+                    ->label('Detail Monitoring')
+                    ->icon(Heroicon::OutlinedClipboardDocumentCheck)
+                    ->url(fn (CooperativeMonitoringFinding $record): ?string => $record->monitoring !== null
+                        ? MonitoringResource::getUrl('view', [
+                            'cooperative' => $record->monitoring->cooperative_id,
+                            'record' => $record->monitoring,
+                        ])
+                        : null),
                 Action::make('viewCooperative')
                     ->label('Profil')
                     ->icon(Heroicon::OutlinedEye)

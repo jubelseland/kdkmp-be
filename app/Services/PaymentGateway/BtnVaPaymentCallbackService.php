@@ -98,6 +98,25 @@ class BtnVaPaymentCallbackService
         $session = $this->resolveSession($trxId, $virtualAccountNo);
 
         if (! $session) {
+            $endedSession = $this->resolveEndedSession($trxId);
+
+            if ($endedSession) {
+                return $this->handleLatePayment(
+                    $endedSession,
+                    $data,
+                    $partnerServiceId,
+                    $customerNo,
+                    $virtualAccountNo,
+                    $trxId,
+                    $currency,
+                    $paidAmount,
+                    $paymentRequestId,
+                    $trxDateTime,
+                    $referenceNo,
+                    $journalNum,
+                );
+            }
+
             $paidSession = PaymentGatewaySession::query()
                 ->where('provider', 'btn')
                 ->where('channel', 'virtual_account')
@@ -110,7 +129,23 @@ class BtnVaPaymentCallbackService
                 ->first();
 
             if ($paidSession) {
-                $this->recordCallbackEvent($paymentRequestId, $trxId, $paidSession->id, $data);
+                $isRecorded = $this->recordCallbackEvent($paymentRequestId, $trxId, $paidSession->id, $data, $paidSession->cooperative_id);
+
+                if ($isRecorded && (string) $paidSession->external_trx_id !== $trxId) {
+                    PaymentGatewayCallbackEvent::query()
+                        ->where('provider', 'btn')
+                        ->where('payment_request_id', $paymentRequestId)
+                        ->update([
+                            'review_status' => PaymentGatewayCallbackEvent::REVIEW_PENDING,
+                            'review_reason' => 'Pembayaran ke VA yang tagihannya sudah lunas dengan trxId berbeda (trxId tidak dikenal).',
+                            'updated_at' => now(),
+                        ]);
+
+                    Log::warning('BTN VA Callback - Unknown trxId on paid VA needs review', [
+                        'session_id' => $paidSession->id,
+                        'trx_id' => $trxId,
+                    ]);
+                }
 
                 return $this->successResult(
                     $data,
@@ -201,6 +236,127 @@ class BtnVaPaymentCallbackService
         );
     }
 
+    /**
+     * Session yang sudah berakhir (expired/failed) untuk trxId ini: callback-nya datang terlambat.
+     */
+    private function resolveEndedSession(string $trxId): ?PaymentGatewaySession
+    {
+        if ($trxId === '') {
+            return null;
+        }
+
+        return PaymentGatewaySession::query()
+            ->where('provider', 'btn')
+            ->where('channel', 'virtual_account')
+            ->whereIn('status', [PaymentGatewaySession::STATUS_EXPIRED, PaymentGatewaySession::STATUS_FAILED])
+            ->where('external_trx_id', $trxId)
+            ->lockForUpdate()
+            ->first();
+    }
+
+    /**
+     * Uang sudah diterima BTN untuk VA yang di sistem sudah berakhir. Transaksi yang masih pending di-settle;
+     * selain itu pembayaran tetap diakui ke BTN dan dimasukkan ke antrean tinjau admin.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function handleLatePayment(
+        PaymentGatewaySession $session,
+        array $data,
+        string $partnerServiceId,
+        string $customerNo,
+        string $virtualAccountNo,
+        string $trxId,
+        string $currency,
+        string $paidAmount,
+        string $paymentRequestId,
+        mixed $trxDateTime,
+        mixed $referenceNo,
+        mixed $journalNum,
+    ): BtnVaCallbackResult {
+        $success = fn (): BtnVaCallbackResult => $this->successResult(
+            $data, $paidAmount, $currency, $trxDateTime, $referenceNo, $journalNum, $customerNo, $trxId, $paymentRequestId, $virtualAccountNo,
+        );
+
+        if (! $this->matchesSession($session, $partnerServiceId, $customerNo, $virtualAccountNo, $trxId, $currency, $paidAmount)) {
+            Log::warning('BTN VA Callback - Late payment mismatch', ['session_id' => $session->id]);
+
+            return new BtnVaCallbackResult(400, [
+                'responseCode' => '4002500',
+                'responseMessage' => 'Invalid bill data',
+            ]);
+        }
+
+        if (! $this->recordCallbackEvent($paymentRequestId, $trxId, $session->id, $data, $session->cooperative_id)) {
+            $event = PaymentGatewayCallbackEvent::query()
+                ->where('provider', 'btn')
+                ->where('payment_request_id', $paymentRequestId)
+                ->first();
+
+            return $event && $this->eventMatches($event, $data)
+                ? $success()
+                : new BtnVaCallbackResult(409, [
+                    'responseCode' => '4092500',
+                    'responseMessage' => 'Conflicting payment request',
+                ]);
+        }
+
+        $gatewayService = app(PaymentGatewayService::class);
+        $payable = $session->payable;
+
+        if ($gatewayService->isPayableAwaitingPayment($payable)) {
+            $result = $this->processor->processPaidSession($session, $paidAmount, $data, allowEndedSession: true);
+
+            if ($result['success'] ?? false) {
+                Log::warning('BTN VA Callback - Late payment settled', [
+                    'session_id' => $session->id,
+                    'previous_status' => $session->status,
+                ]);
+
+                return $success();
+            }
+
+            $reason = 'Settlement otomatis gagal: '.($result['error'] ?? 'unknown');
+        } else {
+            $payableStatus = $payable ? $gatewayService->payableStatus($payable) : null;
+            $reason = sprintf(
+                'Pembayaran diterima setelah Virtual Account %s; transaksi berstatus %s.',
+                $session->status === PaymentGatewaySession::STATUS_FAILED ? 'gagal dibuat' : 'kedaluwarsa',
+                $payableStatus ?? 'tidak ditemukan',
+            );
+        }
+
+        $this->flagForReview($paymentRequestId, $session, $data, $reason);
+
+        return $success();
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function flagForReview(string $paymentRequestId, PaymentGatewaySession $session, array $data, string $reason): void
+    {
+        PaymentGatewayCallbackEvent::query()
+            ->where('provider', 'btn')
+            ->where('payment_request_id', $paymentRequestId)
+            ->update([
+                'review_status' => PaymentGatewayCallbackEvent::REVIEW_PENDING,
+                'review_reason' => $reason,
+                'updated_at' => now(),
+            ]);
+
+        $session->forceFill([
+            'provider_status' => 'paid_after_expiry',
+            'payment_request_id' => $paymentRequestId,
+            'callback_payload' => $data,
+        ])->save();
+
+        Log::warning('BTN VA Callback - Late payment needs review', [
+            'session_id' => $session->id,
+            'reason' => $reason,
+        ]);
+    }
+
     private function resolveSession(string $trxId, string $virtualAccountNo): ?PaymentGatewaySession
     {
         if ($trxId !== '') {
@@ -280,8 +436,10 @@ class BtnVaPaymentCallbackService
         string $trxId,
         ?int $sessionId,
         array $payload,
+        ?int $cooperativeId = null,
     ): bool {
         return PaymentGatewayCallbackEvent::query()->insertOrIgnore([
+            'cooperative_id' => $cooperativeId,
             'provider' => 'btn',
             'payment_request_id' => $paymentRequestId,
             'external_trx_id' => $trxId,

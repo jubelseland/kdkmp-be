@@ -27,6 +27,31 @@ enum PerformanceIndicator: string
         };
     }
 
+    /**
+     * Label ringkas untuk kolom tabel.
+     */
+    public function shortLabel(): string
+    {
+        return match ($this) {
+            self::Roa => 'ROA',
+            self::Roe => 'ROE',
+            self::OperationalIndependence => 'Kemandirian',
+            self::Bopo => 'BOPO',
+            self::CashToCurrentLiabilities => 'Kas/Bank',
+            self::CurrentRatio => 'Current Ratio',
+        };
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function options(): array
+    {
+        return collect(self::cases())
+            ->mapWithKeys(fn (self $indicator): array => [$indicator->value => $indicator->label()])
+            ->all();
+    }
+
     public function numeratorLabel(): string
     {
         return match ($this) {

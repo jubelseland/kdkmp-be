@@ -9,20 +9,11 @@ use App\Models\ReportingPeriod;
 use App\Services\Pimpinan\PeriodSnapshotService;
 use BackedEnum;
 use Filament\Actions\Action;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\EditAction;
-use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
-use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Utilities\Get;
-use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
-use Illuminate\Validation\Rules\Unique;
 use UnitEnum;
 
 class ReportingPeriodResource extends Resource
@@ -41,51 +32,9 @@ class ReportingPeriodResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Master Data';
 
-    public static function form(Schema $schema): Schema
+    public static function canCreate(): bool
     {
-        return $schema
-            ->components([
-                Section::make('Periode')
-                    ->description('Triwulan yang dipakai portal pimpinan untuk snapshot & perbandingan periode')
-                    ->schema([
-                        TextInput::make('year')
-                            ->label('Tahun')
-                            ->numeric()
-                            ->minValue(2020)
-                            ->maxValue(2100)
-                            ->required(),
-                        Select::make('quarter')
-                            ->label('Triwulan')
-                            ->options(collect(Quarter::cases())->mapWithKeys(
-                                fn (Quarter $quarter): array => [$quarter->value => $quarter->label()],
-                            ))
-                            ->required()
-                            ->unique(
-                                ignoreRecord: true,
-                                modifyRuleUsing: fn (Unique $rule, Get $get) => $rule->where('year', $get('year')),
-                            )
-                            ->validationMessages([
-                                'unique' => 'Triwulan ini untuk tahun tersebut sudah ada.',
-                            ]),
-                        DatePicker::make('start_date')
-                            ->label('Tanggal Mulai')
-                            ->required(),
-                        DatePicker::make('end_date')
-                            ->label('Tanggal Akhir')
-                            ->required()
-                            ->afterOrEqual('start_date'),
-                        Select::make('status')
-                            ->label('Status')
-                            ->options(collect(ReportingPeriodStatus::cases())->mapWithKeys(
-                                fn (ReportingPeriodStatus $status): array => [$status->value => $status->label()],
-                            ))
-                            ->default(ReportingPeriodStatus::Open->value)
-                            ->required()
-                            ->helperText('Terkunci = angka pimpinan untuk periode ini tidak berubah lagi. Tidak bisa diubah balik ke terbuka.'),
-                    ])
-                    ->columns(2)
-                    ->columnSpanFull(),
-            ]);
+        return false;
     }
 
     public static function table(Table $table): Table
@@ -150,8 +99,6 @@ class ReportingPeriodResource extends Resource
                             ->success()
                             ->send();
                     }),
-                EditAction::make(),
-                DeleteAction::make(),
             ]);
     }
 

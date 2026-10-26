@@ -51,6 +51,16 @@ Schedule::command('payments:inquire-pending-gateway-sessions --limit=50')
     ->description('Fallback callback BTN: inquiry VA pending dan settle jika sudah dibayar')
     ->withoutOverlapping();
 
+Schedule::command('payments:reconcile-btn-va')
+    ->dailyAt('02:00')
+    ->description('Rekonsiliasi pembayaran VA BTN kemarin dengan laporan bank')
+    ->withoutOverlapping();
+
+Schedule::command('payments:prune-cancelled-transactions --days=90')
+    ->dailyAt('03:00')
+    ->description('Soft delete transaksi yang dibatalkan otomatis karena VA (retensi 90 hari)')
+    ->withoutOverlapping();
+
 Schedule::command('payments:expire-gateway-sessions --limit=100')
     ->everyFiveMinutes()
     ->description('Expire payment gateway sessions yang sudah lewat expired_at')
@@ -110,4 +120,20 @@ Schedule::command('backup:run --only-db')
 Schedule::command('backup:clean')
     ->dailyAt('03:30')
     ->description('Bersihkan cadangan lama (Spatie Backup)')
+    ->withoutOverlapping();
+
+// Portal pimpinan: periode triwulan dibuat otomatis, lalu dikunci setelah masa tenggang
+Schedule::command('pimpinan:generate-reporting-periods')
+    ->dailyAt('00:10')
+    ->description('Buat periode pelaporan triwulan otomatis')
+    ->withoutOverlapping();
+
+Schedule::command('pimpinan:lock-due-periods')
+    ->dailyAt('01:00')
+    ->description('Snapshot dan kunci periode pelaporan yang masa tenggangnya lewat')
+    ->withoutOverlapping();
+
+Schedule::command('pimpinan:send-follow-up-reminders')
+    ->dailyAt('07:00')
+    ->description('Pengingat batas tindak lanjut rekomendasi monitoring ke koperasi')
     ->withoutOverlapping();

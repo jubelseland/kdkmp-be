@@ -2,10 +2,15 @@
 
 use App\Exports\Concerns\FormatsExcelIdentifier;
 
-it('memformat nik dan telepon sebagai teks excel', function (): void {
+it('mengembalikan nik dan telepon sebagai teks murni tanpa tanda petik', function (): void {
     $exporter = new class
     {
         use FormatsExcelIdentifier;
+
+        protected function textColumns(): array
+        {
+            return [];
+        }
 
         public function format(mixed $value): string
         {
@@ -13,7 +18,7 @@ it('memformat nik dan telepon sebagai teks excel', function (): void {
         }
     };
 
-    expect($exporter->format('3201234567890123'))->toBe("'3201234567890123")
+    expect($exporter->format('3201234567890123'))->toBe('3201234567890123')
         ->and($exporter->format(null))->toBe('')
         ->and($exporter->format(''))->toBe('');
 });

@@ -26,21 +26,23 @@ http:
         description: integer | Required\* | ID alamat pengiriman (wajib jika `delivery_type` = `delivery`)
       - name: payment_method_id
         type: text
-        value: "1"
+        value: "3"
         description: integer | Required | ID metode pembayaran
       - name: prescription_file
         type: file
         value: []
         description: NULLABLE* | File resep dokter (jpg, jpeg, png, pdf, max 5MB) - wajib untuk produk farmasi yang memerlukan resep
+        disabled: true
       - name: transfer_proof
-        type: file
-        value:
-          - fixtures/sample.png
+        type: text
+        value: ""
         description: file | NULLABLE | File bukti transfer (jpg, jpeg, png, pdf, max 5MB)
+        disabled: true
       - name: order_notes
         type: text
         value: Tolong diantar pagi hari
         description: string | NULLABLE |  Catatan pesanan (max 1000 karakter)
+        disabled: true
       - name: delivery_fee
         type: text
         value: "2000"
@@ -85,3 +87,4 @@ settings:
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+  forwardAuthorizationHeader: true

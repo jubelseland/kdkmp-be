@@ -22,7 +22,8 @@ class OrderRepository implements OrderRepositoryInterface
             'courier',
             'latestDeliveryTracking',
         ])
-            ->where('member_id', $memberId);
+            ->where('member_id', $memberId)
+            ->visibleToMember($filters['status'] ?? null);
 
         // Apply filters
         if (isset($filters['status'])) {

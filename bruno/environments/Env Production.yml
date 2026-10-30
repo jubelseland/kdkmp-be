@@ -8,10 +8,12 @@ variables:
   - secret: true
     name: token
   - name: user_id
-    value: ""
+    value:
+      type: number
+      data: "1300"
   - name: user_name
-    value: ""
+    value: Budi Santoso
   - name: user_email
-    value: ""
+    value: budisantoso@kdkmp.co.id
   - name: gateway_session_id
     value: ""

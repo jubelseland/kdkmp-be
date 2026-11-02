@@ -1,6 +1,7 @@
 <?php
 
 use App\Filament\Resources\CashFlowReports\CashFlowReportResource;
+use App\Filament\Superadmin\Resources\SimkopdesOutboxes\SimkopdesOutboxResource;
 use MrAdder\FilamentLogger\Loggers\AccessLogger;
 use MrAdder\FilamentLogger\Loggers\ModelLogger;
 use MrAdder\FilamentLogger\Loggers\NotificationLogger;
@@ -207,6 +208,8 @@ return [
 
         'exclude' => [
             CashFlowReportResource::class,
+            // Antrean teknis: tiap retry/status memicu "Updated" (~59 ribu baris/hari), membengkakkan activity_log.
+            SimkopdesOutboxResource::class,
         ],
         'ignore' => [
             'updated_at',

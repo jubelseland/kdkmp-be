@@ -31,6 +31,36 @@ class SimkopdesOutbox extends Model
         return $query->where('status', 'pending');
     }
 
+    /**
+     * Item pending yang sudah jatuh tempo dan belum melewati batas percobaan.
+     */
+    public function scopeDueForDispatch(Builder $query): Builder
+    {
+        return $query
+            ->pending()
+            ->where('attempts', '<', self::maxAttempts())
+            ->where(function (Builder $query): void {
+                $query->whereNull('next_attempt_at')
+                    ->orWhere('next_attempt_at', '<=', now());
+            });
+    }
+
+    /**
+     * Tandai item pending yang sudah habis percobaannya sebagai failed (tidak dicoba ulang otomatis).
+     */
+    public static function markExhaustedAsFailed(): int
+    {
+        return self::query()
+            ->pending()
+            ->where('attempts', '>=', self::maxAttempts())
+            ->update(['status' => 'failed', 'next_attempt_at' => null]);
+    }
+
+    public static function maxAttempts(): int
+    {
+        return max(1, (int) config('simkopdes.outbox.max_attempts', 10));
+    }
+
     public function related(): MorphTo
     {
         return $this->morphTo();

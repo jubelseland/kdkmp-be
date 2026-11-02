@@ -92,10 +92,13 @@ class ProcessSimkopdesOutbox implements ShouldQueue
                 'next_attempt_at' => null,
             ]);
         } catch (Throwable $e) {
+            $attempts = (int) $outbox->attempts;
+            $exhausted = $attempts >= SimkopdesOutbox::maxAttempts();
+
             $outbox->update([
-                'status' => 'pending',
+                'status' => $exhausted ? 'failed' : 'pending',
                 'last_error' => mb_substr($e->getMessage(), 0, 5000),
-                'next_attempt_at' => now()->addSeconds(60),
+                'next_attempt_at' => $exhausted ? null : now()->addSeconds($this->retryDelaySeconds($attempts)),
             ]);
 
             return;
@@ -110,6 +113,16 @@ class ProcessSimkopdesOutbox implements ShouldQueue
                 'status' => 'failed',
                 'last_error' => mb_substr($exception->getMessage(), 0, 5000),
             ]);
+    }
+
+    /**
+     * Jeda sebelum percobaan berikutnya, membesar mengikuti $backoff (maksimum = elemen terakhir).
+     */
+    private function retryDelaySeconds(int $attempts): int
+    {
+        $index = min(max($attempts, 1), count($this->backoff)) - 1;
+
+        return $this->backoff[$index];
     }
 
     private function isCooperativeSyncEndpoint(string $endpoint): bool

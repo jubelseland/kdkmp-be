@@ -45,6 +45,7 @@ final class SimkopdesOutboxService
     {
         $outbox->update([
             'status' => 'pending',
+            'attempts' => 0,
             'next_attempt_at' => now(),
             'last_error' => null,
         ]);
@@ -210,12 +211,10 @@ final class SimkopdesOutboxService
 
     public function dispatchPending(int $limit = 100): int
     {
+        SimkopdesOutbox::markExhaustedAsFailed();
+
         $items = SimkopdesOutbox::query()
-            ->pending()
-            ->where(function (Builder $query): void {
-                $query->whereNull('next_attempt_at')
-                    ->orWhere('next_attempt_at', '<=', now());
-            })
+            ->dueForDispatch()
             ->orderBy('id')
             ->limit($limit)
             ->get();

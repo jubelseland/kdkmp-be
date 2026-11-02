@@ -1,9 +1,11 @@
 <?php
 
+use App\Filament\Superadmin\Resources\SimkopdesOutboxes\SimkopdesOutboxResource;
 use App\Models\Activity;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Spatie\Health\Models\HealthCheckResultHistoryItem;
 
 uses(RefreshDatabase::class);
 
@@ -30,6 +32,22 @@ it('memakai retensi 90 hari dan mengecualikan audit trail penting', function () 
             'impersonation',
         ])
         ->and(config('filament-logger.notifications.enabled'))->toBeFalse();
+});
+
+it('tidak mencatat perubahan antrean SIMKOPDES outbox ke activity log', function () {
+    expect(config('filament-logger.resources.exclude'))
+        ->toContain(SimkopdesOutboxResource::class);
+});
+
+it('menjadwalkan prune riwayat health check', function () {
+    $commands = collect(app(Schedule::class)->events())
+        ->map(fn ($event): string => $event->command ?? '')
+        ->filter();
+
+    expect($commands->contains(
+        fn (string $command): bool => str_contains($command, 'model:prune')
+            && str_contains($command, HealthCheckResultHistoryItem::class)
+    ))->toBeTrue();
 });
 
 it('prune menghapus resource lama tetapi mempertahankan journal_audit', function () {

@@ -35,11 +35,10 @@ class SimkopdesProcessOutbox extends Command
 
         $limit = (int) $this->option('limit');
 
+        SimkopdesOutbox::markExhaustedAsFailed();
+
         $items = SimkopdesOutbox::query()
-            ->whereIn('status', ['pending', 'failed'])
-            ->where(function ($q) {
-                $q->whereNull('next_attempt_at')->orWhere('next_attempt_at', '<=', now());
-            })
+            ->dueForDispatch()
             ->orderBy('id')
             ->limit($limit)
             ->get(['id', 'status', 'endpoint', 'attempts']);

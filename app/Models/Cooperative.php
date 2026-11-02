@@ -13,11 +13,25 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class Cooperative extends Model implements HasAvatar
 {
     use SoftDeletes;
+
+    /**
+     * Kosongkan tabel anak yang memblokir cascade delete MySQL sebelum koperasi dihapus permanen.
+     */
+    protected static function booted(): void
+    {
+        static::forceDeleting(function (Cooperative $cooperative): void {
+            DB::transaction(function () use ($cooperative): void {
+                DB::table('pos_transactions')->where('cooperative_id', $cooperative->id)->delete();
+                DB::table('program_transactions')->where('cooperative_id', $cooperative->id)->delete();
+            });
+        });
+    }
 
     protected $fillable = [
         'village_id',

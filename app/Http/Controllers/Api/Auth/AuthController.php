@@ -345,10 +345,10 @@ class AuthController extends Controller
                 'full_name' => $member->full_name,
                 'membership_status' => $member->membership_status,
                 'join_date' => $member->join_date,
-                'cooperative' => [
+                'cooperative' => $member->cooperative ? [
                     'id' => $member->cooperative->id,
                     'name' => $member->cooperative->name,
-                ],
+                ] : null,
                 'documents' => $member->documents->map(function ($doc) {
                     return [
                         'id' => $doc->id,

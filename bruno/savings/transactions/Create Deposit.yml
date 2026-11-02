@@ -16,17 +16,16 @@ http:
     data:
       - name: saving_account_id
         type: text
-        value: "2"
+        value: "20"
       - name: amount
         type: text
-        value: "50000"
+        value: "10000"
       - name: payment_method_id
         type: text
         value: "3"
       - name: transfer_proof
-        type: file
-        value:
-          - fixtures/sample.png
+        type: text
+        value: ""
         disabled: true
       - name: description
         type: text
@@ -61,6 +60,7 @@ settings:
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+  forwardAuthorizationHeader: true
 
 docs: |-
   POST /api/v1/savings/deposit — wajib header `Idempotency-Key`.
@@ -68,4 +68,3 @@ docs: |-
   Jika `payment_mode: automatic`, response `data.payment` berisi VA — polling via `GET /payments/gateway/sessions/{session_id}`.
 
   Error `code`: `idempotency_key_required`, `validation_failed`, dll. — lihat docs/api/savings/README.md
-

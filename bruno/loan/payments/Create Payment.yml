@@ -14,25 +14,25 @@ http:
     data:
       - name: schedule_id
         type: text
-        value: "46"
+        value: "2"
         description: integer, Required | ID jadwal angsuran yang akan dibayar
       - name: amount
         type: text
-        value: "516667"
+        value: "178667"
         description: "float, Required | Jumlah pembayaran (min: 1)"
       - name: payment_method_id
         type: text
         value: "3"
         description: integer, Required | ID metode pembayaran
       - name: transfer_proof
-        type: file
-        value:
-          - fixtures/sample.png
+        type: text
+        value: ""
         description: "file,  NULLABLE | Bukti transfer (jpg, jpeg, png, pdf, max: 2MB)"
       - name: payment_date
         type: text
         value: ""
         description: "date, NULLABLE | Tanggal pembayaran (default: hari ini)"
+        disabled: true
   auth: inherit
 
 runtime:

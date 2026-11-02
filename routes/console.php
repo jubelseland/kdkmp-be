@@ -3,6 +3,7 @@
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
+use Spatie\Health\Models\HealthCheckResultHistoryItem;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -93,6 +94,12 @@ Schedule::command('filament-logger:prune')
 Schedule::command('filament-logger:prune --days=365 --log-name=journal_audit --log-name=impersonation')
     ->weeklyOn(1, '02:40')
     ->description('Hapus journal_audit & impersonation lebih dari 1 tahun')
+    ->withoutOverlapping();
+
+// Riwayat health check bertambah tiap 5 menit; pangkas sesuai keep_history_for_days (Spatie Health)
+Schedule::command('model:prune', ['--model' => [HealthCheckResultHistoryItem::class]])
+    ->daily()
+    ->description('Hapus riwayat health check lama (Spatie Health)')
     ->withoutOverlapping();
 
 Schedule::command('health:schedule-check-heartbeat')

@@ -33,6 +33,11 @@ return [
     'secret_key' => env('SIMKOPDES_SECRET_KEY'),
     'secret_key_iv' => env('SIMKOPDES_SECRET_KEY_IV'),
 
+    'outbox' => [
+        /** Setelah sejumlah percobaan gagal, item ditandai failed dan hanya bisa di-retry manual. */
+        'max_attempts' => (int) env('SIMKOPDES_OUTBOX_MAX_ATTEMPTS', 10),
+    ],
+
     'http' => [
         'timeout_seconds' => (int) env('SIMKOPDES_TIMEOUT_SECONDS', 20),
         'connect_timeout_seconds' => (int) env('SIMKOPDES_CONNECT_TIMEOUT_SECONDS', 10),

@@ -15,7 +15,7 @@ http:
     type: json
     data: |-
       {
-        "program_obligation_id": 1,
+        "program_obligation_id": 2,
         "amount": 2500000,
         "payment_method_id": 3,
         "description": "Bayar tagihan Juli 2026"

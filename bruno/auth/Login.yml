@@ -10,7 +10,7 @@ http:
     type: json
     data: |-
       {
-        "email": "johndoe@kdkmp.co.id",
+        "email": "budisantoso@kdkmp.co.id",
         "password": "password"
       }
 
@@ -72,3 +72,4 @@ settings:
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+  forwardAuthorizationHeader: true

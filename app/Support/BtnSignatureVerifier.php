@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\Log;
 final class BtnSignatureVerifier
 {
     /**
-     * Verifikasi callback VA BTN (skema HMAC-SHA512 + Client Secret).
+     * Verifikasi callback VA BTN. Signature 64 byte = HMAC-SHA512 (Client Secret);
+     * selain itu dianggap RSA SHA256withRSA (public key BTN).
      */
     public static function verifyVaPaymentCallback(Request $request): bool
     {
@@ -17,7 +18,7 @@ final class BtnSignatureVerifier
         $signature = $request->header('X-SIGNATURE');
         $apiSecret = (string) config('services.btn.api_secret');
 
-        if (! is_string($timestamp) || ! is_string($signature) || $apiSecret === '') {
+        if (! is_string($timestamp) || ! is_string($signature)) {
             return false;
         }
 
@@ -33,21 +34,33 @@ final class BtnSignatureVerifier
         }
 
         $candidatePaths = self::vaPaymentCallbackCandidatePaths($request);
+        $isHmacSignature = strlen((string) base64_decode($signature, true)) === 64;
 
         foreach ($candidatePaths as $path) {
-            if (self::verifyHmacSignature(
-                rawBody: $request->getContent(),
-                timestamp: $timestamp,
-                signature: $signature,
-                httpMethod: 'POST',
-                path: $path,
-                apiSecret: $apiSecret,
-            )) {
+            $isValid = $isHmacSignature
+                ? $apiSecret !== '' && self::verifyHmacSignature(
+                    rawBody: $request->getContent(),
+                    timestamp: $timestamp,
+                    signature: $signature,
+                    httpMethod: 'POST',
+                    path: $path,
+                    apiSecret: $apiSecret,
+                )
+                : self::verifyRsaSignature(
+                    rawBody: $request->getContent(),
+                    timestamp: $timestamp,
+                    signature: $signature,
+                    httpMethod: 'POST',
+                    path: $path,
+                );
+
+            if ($isValid) {
                 return true;
             }
         }
 
         Log::warning('BTN VA Callback - Invalid Signature', [
+            'scheme' => $isHmacSignature ? 'hmac-sha512' : 'rsa-sha256',
             'candidate_paths' => $candidatePaths,
         ]);
 

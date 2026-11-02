@@ -129,6 +129,32 @@ it('memverifikasi signature RSA inbound dari BTN', function (): void {
     @unlink($publicKeyPath);
 });
 
+it('memverifikasi callback VA yang ditandatangani RSA oleh BTN', function (): void {
+    $key = openssl_pkey_new([
+        'private_key_bits' => 2048,
+        'private_key_type' => OPENSSL_KEYTYPE_RSA,
+    ]);
+    $publicKeyPath = storage_path('keys/btn_rsa_test_public_'.uniqid().'.pem');
+    file_put_contents($publicKeyPath, openssl_pkey_get_details($key)['key']);
+
+    $timestamp = now()->toIso8601String();
+    $body = json_encode(['trxId' => 'TRX-001'], JSON_UNESCAPED_SLASHES);
+    $stringToSign = 'POST:/kdmp-cms/api/snap/v1/transfer-va/payment:'.strtolower(hash('sha256', $body)).':'.$timestamp;
+    openssl_sign($stringToSign, $signatureBinary, $key, OPENSSL_ALGO_SHA256);
+
+    $request = Request::create('/kdmp-cms/api/snap/v1/transfer-va/payment', 'POST', content: $body);
+    $request->headers->set('X-TIMESTAMP', $timestamp);
+    $request->headers->set('X-SIGNATURE', base64_encode($signatureBinary));
+    config([
+        'services.btn.api_secret' => 'test-secret',
+        'services.btn.public_key_path' => $publicKeyPath,
+    ]);
+
+    expect(BtnSignatureVerifier::verifyVaPaymentCallback($request))->toBeTrue();
+
+    @unlink($publicKeyPath);
+});
+
 it('menolak signature RSA yang tidak valid', function (): void {
     $key = openssl_pkey_new([
         'private_key_bits' => 2048,

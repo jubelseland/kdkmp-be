@@ -102,6 +102,22 @@ Schedule::command('model:prune', ['--model' => [HealthCheckResultHistoryItem::cl
     ->description('Hapus riwayat health check lama (Spatie Health)')
     ->withoutOverlapping();
 
+// Pangkas tabel standar Laravel/Sanctum yang tumbuh sendiri
+Schedule::command('queue:prune-failed --hours=720')
+    ->daily()
+    ->description('Hapus failed_jobs lebih dari 30 hari')
+    ->withoutOverlapping();
+
+Schedule::command('queue:prune-batches --hours=48 --unfinished=72 --cancelled=72')
+    ->daily()
+    ->description('Hapus job_batches lama')
+    ->withoutOverlapping();
+
+Schedule::command('sanctum:prune-expired --hours=24')
+    ->daily()
+    ->description('Hapus token Sanctum yang sudah kedaluwarsa')
+    ->withoutOverlapping();
+
 Schedule::command('health:schedule-check-heartbeat')
     ->everyMinute()
     ->description('Heartbeat ScheduleCheck (Spatie Health)')

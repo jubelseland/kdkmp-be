@@ -41,6 +41,8 @@ use App\Observers\ProgramTransactionObserver;
 use App\Observers\SavingTransactionObserver;
 use App\Observers\SavingWithdrawalObserver;
 use App\Policies\ActivityPolicy;
+use App\Support\Health\ActivityLogGrowthCheck;
+use App\Support\Health\SimkopdesOutboxFailedCheck;
 use BezhanSalleh\PanelSwitch\PanelSwitch;
 use Filament\Events\ServingFilament;
 use Filament\Facades\Filament;
@@ -299,6 +301,14 @@ class AppServiceProvider extends ServiceProvider
                 ->expectEnvironment(app()->environment()),
             DatabaseCheck::new(),
             ...$this->databaseHealthChecks(),
+            ActivityLogGrowthCheck::new()
+                ->label('Pertumbuhan Activity Log')
+                ->warnWhenRowsPerDayAbove(20000)
+                ->failWhenRowsPerDayAbove(50000),
+            SimkopdesOutboxFailedCheck::new()
+                ->label('Outbox SIMKOPDES Gagal')
+                ->warnWhenFailedMoreThan(0)
+                ->failWhenFailedMoreThan(50),
             CacheCheck::new(),
             ScheduleCheck::new()
                 ->label('Scheduler (Cron)')

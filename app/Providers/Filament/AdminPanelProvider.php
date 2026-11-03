@@ -46,7 +46,7 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarCollapsibleOnDesktop()
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->darkMode(false)
-            // ->spa()
+            ->spa()
             ->spaUrlExceptions([
                 '*/pos',
             ])

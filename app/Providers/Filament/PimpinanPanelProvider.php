@@ -34,6 +34,7 @@ class PimpinanPanelProvider extends PanelProvider
             ->id('pimpinan')
             ->path('pimpinan')
             ->loginRouteSlug('login')
+            ->spa()
             ->sidebarCollapsibleOnDesktop()
             ->darkMode(false)
             ->viteTheme('resources/css/filament/admin/theme.css')

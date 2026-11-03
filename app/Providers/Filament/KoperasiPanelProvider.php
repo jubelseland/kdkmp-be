@@ -43,7 +43,7 @@ class KoperasiPanelProvider extends PanelProvider
             ->sidebarCollapsibleOnDesktop()
             ->viteTheme('resources/css/filament/koperasi/theme.css')
             ->darkMode(false)
-            // ->spa()
+            ->spa()
             ->spaUrlExceptions([
                 '*/pos',
             ])

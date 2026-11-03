@@ -43,6 +43,7 @@ class OpsPanelProvider extends PanelProvider
             ->id('ops')
             ->path('ops')
             ->loginRouteSlug('login')
+            ->spa()
             ->sidebarCollapsibleOnDesktop()
             ->darkMode(false)
             ->viteTheme('resources/css/filament/admin/theme.css')

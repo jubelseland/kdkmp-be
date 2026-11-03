@@ -49,7 +49,7 @@ class SuperadminPanelProvider extends PanelProvider
             ->path('dinas')
             ->loginRouteSlug('login')
             ->sidebarCollapsibleOnDesktop()
-            // ->spa()
+            ->spa()
             ->darkMode(false)
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->brandName('Dinas')

@@ -15,6 +15,8 @@ use Spatie\Permission\Guard;
 use Spatie\Permission\Models\Role as SpatieRole;
 use Spatie\Permission\PermissionRegistrar;
 
+use function Illuminate\Support\enum_value;
+
 class Role extends SpatieRole
 {
     /**

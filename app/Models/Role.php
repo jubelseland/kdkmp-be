@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\RoleAudience;
 use App\Support\PermissionTeam;
+use BackedEnum;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -130,8 +131,9 @@ class Role extends SpatieRole
      *
      * @return RoleContract|Role
      */
-    public static function findOrCreate(string $name, ?string $guardName = null, ?RoleAudience $audience = null): RoleContract
+    public static function findOrCreate(BackedEnum|string $name, ?string $guardName = null, ?RoleAudience $audience = null): RoleContract
     {
+        $name = enum_value($name);
         $guardName ??= Guard::getDefaultName(static::class);
 
         $role = static::findByParam([

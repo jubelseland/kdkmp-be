@@ -41,6 +41,34 @@ final class SimkopdesOutboxService
         return $outbox;
     }
 
+    /**
+     * Catat percobaan verifikasi partnership sebagai riwayat (tidak diproses worker).
+     *
+     * Kode partnership dan PDF sengaja tidak disimpan.
+     *
+     * @param  array<string, mixed>|null  $responseJson
+     */
+    public function recordPartnershipAttempt(
+        Cooperative $cooperative,
+        bool $succeeded,
+        ?int $httpStatus,
+        ?string $error = null,
+        ?array $responseJson = null,
+    ): SimkopdesOutbox {
+        return SimkopdesOutbox::query()->create([
+            'endpoint' => (string) config('simkopdes.endpoints.institution_partnership_verification'),
+            'http_method' => 'POST',
+            'payload_json' => ['nikop' => (string) $cooperative->nik],
+            'status' => $succeeded ? 'sent' : 'failed',
+            'attempts' => 1,
+            'last_error' => $error !== null ? mb_substr($error, 0, 5000) : null,
+            'last_response_json' => $responseJson,
+            'last_response_status' => $httpStatus,
+            'related_type' => $cooperative->getMorphClass(),
+            'related_id' => $cooperative->getKey(),
+        ]);
+    }
+
     public function retry(SimkopdesOutbox $outbox): SimkopdesOutbox
     {
         $outbox->update([

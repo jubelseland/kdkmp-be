@@ -2,15 +2,19 @@
 
 use App\Enums\CooperativeType;
 use App\Models\Cooperative;
+use App\Models\SimkopdesOutbox;
 use App\Services\Simkopdes\SimkopdesPartnershipService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);
 
 it('submits institution partnership verification to simkopdes', function (): void {
+    Queue::fake();
     config()->set('simkopdes.enabled', true);
     config()->set('simkopdes.base_url', 'https://dev.api.merahputih.kop.id');
     config()->set('simkopdes.customer_identification_number', 'CIN123');
@@ -48,6 +52,15 @@ it('submits institution partnership verification to simkopdes', function (): voi
     expect($result['status'])->toBe(200)
         ->and($result['json']['message'])->toBe('Success')
         ->and($cooperative->refresh()->simkopdes_partnership_verified_at)->not->toBeNull();
+
+    $history = SimkopdesOutbox::query()->sole();
+    expect($history->status)->toBe('sent')
+        ->and($history->isPartnershipAttempt())->toBeTrue()
+        ->and($history->last_response_status)->toBe(200)
+        ->and($history->related_id)->toBe($cooperative->id)
+        ->and($history->payload_json)->toBe(['nikop' => '6300000000220'])
+        ->and(json_encode($history->getAttributes()))->not->toContain('P7HL2C9AX');
+    Queue::assertNothingPushed();
 
     Http::assertSent(function (Request $request): bool {
         if (! str_contains($request->url(), 'institution-partnership-verification')) {
@@ -104,6 +117,8 @@ it('throws friendly message when partnership code is rejected by api', function 
         'status' => 'active',
     ]);
 
+    Log::spy();
+
     try {
         app(SimkopdesPartnershipService::class)->submit($cooperative, 'SALAH', $pdfPath);
         expect(false)->toBeTrue('Expected RuntimeException');
@@ -111,6 +126,19 @@ it('throws friendly message when partnership code is rejected by api', function 
         expect($exception->getMessage())->toContain('Kode partnership')
             ->and($exception->getMessage())->not->toContain('HTTP request returned status code')
             ->and($cooperative->refresh()->simkopdes_partnership_verified_at)->toBeNull();
+
+        $history = SimkopdesOutbox::query()->sole();
+        expect($history->status)->toBe('failed')
+            ->and($history->isPartnershipAttempt())->toBeTrue()
+            ->and($history->last_response_status)->toBe(422)
+            ->and($history->last_error)->toContain('Kode partnership')
+            ->and(json_encode($history->getAttributes()))->not->toContain('SALAH');
+
+        Log::shouldHaveReceived('warning')
+            ->withArgs(fn (string $message, array $context): bool => $message === 'Simkopdes partnership verification failed'
+                && $context['http_status'] === 422
+                && ! in_array('SALAH', $context, true))
+            ->once();
     } finally {
         @unlink($pdfPath);
     }

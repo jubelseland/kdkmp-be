@@ -4,6 +4,8 @@ namespace App\Services\Simkopdes;
 
 use App\Contracts\SimkopdesHttpClientInterface;
 use App\Models\Cooperative;
+use Illuminate\Http\Client\RequestException;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Throwable;
 
@@ -12,6 +14,7 @@ final class SimkopdesPartnershipService
     public function __construct(
         private readonly SimkopdesHttpClientInterface $httpClient,
         private readonly SimkopdesHttpExceptionMapper $exceptionMapper,
+        private readonly SimkopdesOutboxService $outboxService,
     ) {}
 
     /**
@@ -52,19 +55,37 @@ final class SimkopdesPartnershipService
                 $crypto,
             );
         } catch (Throwable $exception) {
-            throw new RuntimeException(
-                $this->exceptionMapper->userMessage(
-                    $exception,
-                    'Verifikasi partnership gagal',
-                ),
-                0,
+            $message = $this->exceptionMapper->userMessage(
                 $exception,
+                'Verifikasi partnership gagal',
             );
+            $httpStatus = $exception instanceof RequestException
+                ? $exception->response->status()
+                : null;
+
+            Log::warning('Simkopdes partnership verification failed', [
+                'cooperative_id' => $cooperative->getKey(),
+                'nikop' => $nikop,
+                'http_status' => $httpStatus,
+                'reason' => $message,
+            ]);
+
+            $this->outboxService->recordPartnershipAttempt($cooperative, false, $httpStatus, $message);
+
+            throw new RuntimeException($message, 0, $exception);
         }
 
         $cooperative->forceFill([
             'simkopdes_partnership_verified_at' => now(),
         ])->save();
+
+        $this->outboxService->recordPartnershipAttempt(
+            $cooperative,
+            true,
+            (int) $result['status'],
+            null,
+            $result['json'],
+        );
 
         return $result;
     }

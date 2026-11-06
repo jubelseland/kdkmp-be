@@ -137,7 +137,7 @@ class SimkopdesOutboxesTable
                     ->icon('heroicon-o-arrow-path')
                     ->color('warning')
                     ->requiresConfirmation()
-                    ->visible(fn (SimkopdesOutbox $record): bool => $record->status !== 'processing')
+                    ->visible(fn (SimkopdesOutbox $record): bool => $record->status !== 'processing' && ! $record->isPartnershipAttempt())
                     ->action(function (SimkopdesOutbox $record, SimkopdesOutboxService $outboxService): void {
                         $outboxService->retry($record);
 

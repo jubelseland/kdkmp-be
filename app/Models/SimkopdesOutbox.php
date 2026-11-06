@@ -61,6 +61,15 @@ class SimkopdesOutbox extends Model
         return max(1, (int) config('simkopdes.outbox.max_attempts', 10));
     }
 
+    /**
+     * Riwayat verifikasi partnership dikirim langsung (multipart), bukan lewat worker,
+     * sehingga tidak boleh diproses ulang dari antrian.
+     */
+    public function isPartnershipAttempt(): bool
+    {
+        return $this->endpoint === (string) config('simkopdes.endpoints.institution_partnership_verification');
+    }
+
     public function related(): MorphTo
     {
         return $this->morphTo();

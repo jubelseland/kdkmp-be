@@ -1,4 +1,4 @@
-FROM 10.25.255.133:5000/php8.3.36-alpine-nginx:latest
+FROM 10.25.255.133:5000/php8.4.27-alpine-nginx:latest
 
 # Install PHP extensions, git, npm, and netcat for database connection check
 USER root

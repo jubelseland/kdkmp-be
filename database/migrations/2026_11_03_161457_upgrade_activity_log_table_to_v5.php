@@ -15,9 +15,11 @@ return new class extends Migration
         $connection = config('activitylog.database_connection');
         $table = config('activitylog.table_name');
 
-        Schema::connection($connection)->table($table, function (Blueprint $table): void {
-            $table->json('attribute_changes')->nullable()->after('causer_id');
-        });
+        if (! Schema::connection($connection)->hasColumn($table, 'attribute_changes')) {
+            Schema::connection($connection)->table($table, function (Blueprint $table): void {
+                $table->json('attribute_changes')->nullable()->after('causer_id');
+            });
+        }
 
         DB::connection($connection)->table($table)
             ->where(function ($query): void {

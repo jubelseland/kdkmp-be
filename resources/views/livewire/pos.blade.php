@@ -61,7 +61,7 @@
                 <!-- Products Grid -->
                 <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-6">
                     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-4">
-                        @php $lowStockThreshold = (int) env('POS_LOW_STOCK_THRESHOLD', \App\Models\Product::LOW_STOCK_THRESHOLD); @endphp
+                        @php $lowStockThreshold = \App\Models\Product::lowStockThreshold(); @endphp
                         @foreach ($products as $item)
                         @php $isLowStock = $item->stock_quantity > 0 && $item->stock_quantity <= $lowStockThreshold; @endphp
                         <div wire:click="addToOrder({{ $item->id }})"

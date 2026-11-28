@@ -753,7 +753,7 @@ class Pos extends Component
                 ->where('product_id', $product->id)
                 ->sum(fn ($item) => ((int) ($item['quantity'] ?? 0)) * max(1, (int) ($item['conversion_factor'] ?? 1)));
             $remainingStock = $product->stock_quantity - $baseQtyInCart;
-            $threshold = (int) env('POS_LOW_STOCK_THRESHOLD', Product::LOW_STOCK_THRESHOLD);
+            $threshold = Product::lowStockThreshold();
 
             if ($remainingStock > 0 && $remainingStock <= $threshold) {
                 Notification::make()

@@ -8,6 +8,8 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 class LoanPaymentWidget extends StatsOverviewWidget
 {
+    protected ?string $pollingInterval = null;
+
     protected function getStats(): array
     {
         $totalPayments = LoanPayment::count();
@@ -46,12 +48,12 @@ class LoanPaymentWidget extends StatsOverviewWidget
                 ->descriptionIcon('heroicon-m-x-circle')
                 ->color('danger'),
 
-            Stat::make('Total Dikonfirmasi', 'Rp ' . number_format($totalAmount, 0, ',', '.'))
+            Stat::make('Total Dikonfirmasi', 'Rp '.number_format($totalAmount, 0, ',', '.'))
                 ->description('Total pembayaran yang dikonfirmasi')
                 ->descriptionIcon('heroicon-m-banknotes')
                 ->color('success'),
 
-            Stat::make('Hari Ini', 'Rp ' . number_format($todayPayments, 0, ',', '.'))
+            Stat::make('Hari Ini', 'Rp '.number_format($todayPayments, 0, ',', '.'))
                 ->description('Pembayaran hari ini')
                 ->descriptionIcon('heroicon-m-calendar-days')
                 ->color('info'),

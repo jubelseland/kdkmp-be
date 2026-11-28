@@ -22,6 +22,8 @@ class StatsOverview extends StatsOverviewWidget
 {
     use InteractsWithPageFilters;
 
+    protected ?string $pollingInterval = null;
+
     protected ?string $heading = 'Ringkasan statistik';
 
     public function getHeading(): ?string

@@ -10,6 +10,8 @@ use Illuminate\Support\Number;
 
 class SavingAccounts extends StatsOverviewWidget
 {
+    protected ?string $pollingInterval = null;
+
     protected function getStats(): array
     {
         $totalBalance = (float) SavingAccount::query()->sum('balance');
@@ -18,13 +20,13 @@ class SavingAccounts extends StatsOverviewWidget
         $byTypeStats = [];
 
         // Helper format rupiah tanpa desimal, dengan prefix "Rp"
-        $formatCurrency = fn(float $value): string => 'Rp ' . number_format($value, 0, ',', '.');
+        $formatCurrency = fn (float $value): string => 'Rp '.number_format($value, 0, ',', '.');
 
         foreach ($types as $typeName => $typeId) {
             $count = SavingAccount::query()->where('saving_type_id', $typeId)->count();
             $balance = (float) SavingAccount::query()->where('saving_type_id', $typeId)->sum('balance');
             $byTypeStats[] = Stat::make($typeName, $formatCurrency($balance))
-                ->description(Number::format($count) . ' rekening')
+                ->description(Number::format($count).' rekening')
                 ->descriptionIcon('heroicon-m-banknotes')
                 ->color('primary');
         }

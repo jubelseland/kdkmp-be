@@ -9,6 +9,8 @@ use Illuminate\Support\Number;
 
 class ProgramAccountStats extends StatsOverviewWidget
 {
+    protected ?string $pollingInterval = null;
+
     protected static bool $isLazy = false;
 
     protected function getStats(): array
@@ -65,7 +67,7 @@ class ProgramAccountStats extends StatsOverviewWidget
                 ->color('info'),
 
             Stat::make('Total Balance Terkumpul', Number::currency($totalBalance, 'IDR', 'id_ID'))
-                ->description(number_format($avgProgress, 1) . '% dari target')
+                ->description(number_format($avgProgress, 1).'% dari target')
                 ->descriptionIcon('heroicon-m-chart-bar')
                 ->color('success'),
 

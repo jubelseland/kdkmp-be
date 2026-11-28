@@ -6,11 +6,10 @@ use App\Filament\Resources\Orders\Pages\CreateOrder;
 use App\Filament\Resources\Orders\Pages\EditOrder;
 use App\Filament\Resources\Orders\Pages\ListOrders;
 use App\Filament\Resources\Orders\Pages\ViewOrder;
-use App\Filament\Resources\Orders\Schemas\OrderForm;
-use App\Filament\Resources\Orders\Schemas\OrderInfolist;
-use App\Filament\Resources\Orders\Tables\OrdersTable;
-use App\Filament\Resources\Orders\RelationManagers\OrderDetailsRelationManager;
 use App\Filament\Resources\Orders\RelationManagers\DeliveryTrackingsRelationManager;
+use App\Filament\Resources\Orders\RelationManagers\OrderDetailsRelationManager;
+use App\Filament\Resources\Orders\Schemas\OrderForm;
+use App\Filament\Resources\Orders\Tables\OrdersTable;
 use App\Models\Order;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -33,19 +32,9 @@ class OrderResource extends Resource
 
     protected static ?string $navigationLabel = 'Laporan Pesanan';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Marketplace';
+    protected static string|UnitEnum|null $navigationGroup = 'Marketplace';
 
     protected static ?int $navigationSort = 4;
-
-    public static function getNavigationBadge(): ?string
-    {
-        return static::getModel()::count();
-    }
-
-    public static function getNavigationBadgeTooltip(): ?string
-    {
-        return 'Jumlah total pesanan';
-    }
 
     public static function form(Schema $schema): Schema
     {

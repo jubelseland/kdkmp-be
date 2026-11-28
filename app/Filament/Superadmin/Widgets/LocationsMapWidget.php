@@ -15,6 +15,9 @@ class LocationsMapWidget extends MapTableWidget
 {
     protected string $view = 'filament.widgets.locations-map-table-widget';
 
+    /** View kustom tidak memakai wire:poll; tetap null agar tidak ikut default 5 detik bila view berubah. */
+    protected ?string $pollingInterval = null;
+
     protected static ?string $heading = 'Peta & Daftar Lokasi Koperasi';
 
     protected static ?bool $clustering = true;

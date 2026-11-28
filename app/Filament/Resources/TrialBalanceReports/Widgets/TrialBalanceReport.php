@@ -13,13 +13,15 @@ class TrialBalanceReport extends StatsOverviewWidget
 {
     use InteractsWithPageFilters;
 
+    protected ?string $pollingInterval = null;
+
     protected static bool $isLazy = false;
 
     protected function getStats(): array
     {
         $cooperativeId = filament()->getTenant()?->id;
 
-        if (!$cooperativeId) {
+        if (! $cooperativeId) {
             return [
                 Stat::make('Total Debit', 'Rp 0')
                     ->description('Tidak ada data')
@@ -45,7 +47,7 @@ class TrialBalanceReport extends StatsOverviewWidget
         $endDateValue = $this->pageFilters['report_date'] ?? $this->pageFilters['date_range']['end_date'] ?? null;
 
         // Jika tidak ada di pageFilters, coba akses dari parent page
-        if (!$endDateValue && method_exists($this, 'getPage')) {
+        if (! $endDateValue && method_exists($this, 'getPage')) {
             $parentPage = $this->getPage();
             if ($parentPage && property_exists($parentPage, 'tableFilters')) {
                 $tableFilters = $parentPage->tableFilters ?? [];
@@ -54,7 +56,7 @@ class TrialBalanceReport extends StatsOverviewWidget
                 $endDateValue = $tableFilters['date_range']['end_date'] ?? null;
 
                 // If not found, try from old report_date filter
-                if (!$endDateValue) {
+                if (! $endDateValue) {
                     $reportDateValue = $tableFilters['report_date']['report_date'] ?? $tableFilters['report_date'] ?? null;
                     if ($reportDateValue) {
                         if (is_array($reportDateValue)) {
@@ -66,7 +68,7 @@ class TrialBalanceReport extends StatsOverviewWidget
                 }
 
                 // If still not found, try from filtersForm
-                if (!$endDateValue) {
+                if (! $endDateValue) {
                     $endDateValue = $tableFilters['report_date'] ?? null;
                 }
             }
@@ -75,7 +77,7 @@ class TrialBalanceReport extends StatsOverviewWidget
         // Parse date - handle string, Carbon, or array
         if (is_array($endDateValue)) {
             $reportDate = $endDateValue['end_date'] ?? $endDateValue['report_date'] ?? $endDateValue ?? Carbon::now()->format('Y-m-d');
-        } elseif ($endDateValue instanceof \Carbon\Carbon) {
+        } elseif ($endDateValue instanceof Carbon) {
             $reportDate = $endDateValue->format('Y-m-d');
         } elseif (is_string($endDateValue)) {
             $reportDate = Carbon::parse($endDateValue)->format('Y-m-d');
@@ -84,7 +86,7 @@ class TrialBalanceReport extends StatsOverviewWidget
         }
 
         // Get trial balance data
-        $service = new FinancialReportService();
+        $service = new FinancialReportService;
         $trialBalance = $service->getTrialBalance($cooperativeId, $reportDate);
 
         $totalDebit = $trialBalance['total_debit'] ?? 0;
@@ -93,21 +95,21 @@ class TrialBalanceReport extends StatsOverviewWidget
         $difference = abs($totalDebit - $totalCredit);
 
         return [
-            Stat::make('Total Debit', 'Rp ' . Number::format($totalDebit, locale: 'id'))
+            Stat::make('Total Debit', 'Rp '.Number::format($totalDebit, locale: 'id'))
                 ->description('Total saldo debit')
                 ->descriptionIcon('heroicon-o-arrow-trending-up')
                 ->icon('heroicon-o-currency-dollar')
                 ->color('success')
                 ->chart([7, 3, 4, 5, 6, 3, 5]),
 
-            Stat::make('Total Kredit', 'Rp ' . Number::format($totalCredit, locale: 'id'))
+            Stat::make('Total Kredit', 'Rp '.Number::format($totalCredit, locale: 'id'))
                 ->description('Total saldo kredit')
                 ->descriptionIcon('heroicon-o-arrow-trending-down')
                 ->icon('heroicon-o-currency-dollar')
                 ->color('info')
                 ->chart([3, 2, 4, 3, 5, 4, 6]),
 
-            Stat::make('Selisih', 'Rp ' . Number::format($difference, locale: 'id'))
+            Stat::make('Selisih', 'Rp '.Number::format($difference, locale: 'id'))
                 ->description($isBalanced ? 'Neraca seimbang' : 'Neraca tidak seimbang')
                 ->descriptionIcon($isBalanced ? 'heroicon-o-check-circle' : 'heroicon-o-exclamation-triangle')
                 ->icon('heroicon-o-scale')

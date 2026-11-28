@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class StatsMember extends StatsOverviewWidget
 {
+    protected ?string $pollingInterval = null;
+
     protected static bool $isLazy = false;
 
     protected function getStats(): array

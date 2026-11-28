@@ -5,24 +5,37 @@ namespace App\Providers;
 use App\Listeners\LogImpersonationActivity;
 use App\Livewire\UpdatePassword;
 use App\Models\Activity;
+use App\Models\Article;
 use App\Models\Cooperative;
+use App\Models\CooperativeMonitoringFindingSubmission;
 use App\Models\Courier;
+use App\Models\CourierEducationContent;
+use App\Models\CourierWithdrawal;
 use App\Models\DeliveryTracking;
 use App\Models\Inventory;
 use App\Models\InventoryItem;
 use App\Models\JournalEntry;
 use App\Models\Loan;
 use App\Models\LoanPayment;
+use App\Models\LoanSchedule;
+use App\Models\Member;
+use App\Models\MemberResignation;
 use App\Models\Order;
+use App\Models\PaymentGatewayCallbackEvent;
+use App\Models\PaymentGatewayReconciliation;
 use App\Models\PaymentMethod;
 use App\Models\Permission;
 use App\Models\PosTransaction;
 use App\Models\PosTransactionDetail;
 use App\Models\Product;
+use App\Models\ProgramObligation;
 use App\Models\ProgramTransaction;
 use App\Models\Role;
+use App\Models\SavingObligation;
 use App\Models\SavingTransaction;
 use App\Models\SavingWithdrawal;
+use App\Models\ShuDistribution;
+use App\Models\SimkopdesOutbox;
 use App\Models\User as AppUser;
 use App\Observers\CooperativeObserver;
 use App\Observers\CourierObserver;
@@ -43,6 +56,7 @@ use App\Observers\SavingWithdrawalObserver;
 use App\Policies\ActivityPolicy;
 use App\Support\Health\ActivityLogGrowthCheck;
 use App\Support\Health\SimkopdesOutboxFailedCheck;
+use App\Support\NavigationBadgeCache;
 use BezhanSalleh\PanelSwitch\PanelSwitch;
 use Filament\Events\ServingFilament;
 use Filament\Facades\Filament;
@@ -123,6 +137,8 @@ class AppServiceProvider extends ServiceProvider
         PosTransactionDetail::observe(PosTransactionDetailObserver::class);
         ProgramTransaction::observe(ProgramTransactionObserver::class);
         JournalEntry::observe(JournalEntryObserver::class);
+
+        $this->registerNavigationBadgeCacheFlushing();
 
         Gate::policy(Activity::class, ActivityPolicy::class);
 
@@ -378,6 +394,36 @@ class AppServiceProvider extends ServiceProvider
         $driver = config('database.connections.'.config('database.default').'.driver');
 
         return in_array($driver, ['mysql', 'mariadb', 'pgsql'], true);
+    }
+
+    /**
+     * Model yang dihitung oleh badge navigasi ber-cache (CachesNavigationBadgeCount).
+     * Badge langsung dihitung ulang setelah salah satu model ini disimpan/dihapus/di-restore.
+     */
+    protected function registerNavigationBadgeCacheFlushing(): void
+    {
+        NavigationBadgeCache::flushWhenModelsChange([
+            Article::class,
+            CooperativeMonitoringFindingSubmission::class,
+            CourierEducationContent::class,
+            CourierWithdrawal::class,
+            JournalEntry::class,
+            Loan::class,
+            LoanPayment::class,
+            LoanSchedule::class,
+            Member::class,
+            MemberResignation::class,
+            PaymentGatewayCallbackEvent::class,
+            PaymentGatewayReconciliation::class,
+            ProgramObligation::class,
+            ProgramTransaction::class,
+            SavingObligation::class,
+            SavingTransaction::class,
+            SavingWithdrawal::class,
+            ShuDistribution::class,
+            SimkopdesOutbox::class,
+            AppUser::class,
+        ]);
     }
 
     protected function registerSimkopdesFilamentTopbarBadge(): void

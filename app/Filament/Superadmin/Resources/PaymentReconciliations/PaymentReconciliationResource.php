@@ -2,6 +2,7 @@
 
 namespace App\Filament\Superadmin\Resources\PaymentReconciliations;
 
+use App\Filament\Concerns\CachesNavigationBadgeCount;
 use App\Filament\Superadmin\Resources\PaymentReconciliations\Pages\ListPaymentReconciliations;
 use App\Filament\Superadmin\Resources\PaymentReconciliations\Pages\ViewPaymentReconciliation;
 use App\Filament\Superadmin\Resources\PaymentReconciliations\Schemas\PaymentReconciliationInfolist;
@@ -25,6 +26,8 @@ use UnitEnum;
  */
 class PaymentReconciliationResource extends Resource
 {
+    use CachesNavigationBadgeCount;
+
     protected static ?string $model = PaymentGatewayReconciliation::class;
 
     protected static ?string $slug = 'payment-reconciliations';
@@ -62,10 +65,11 @@ class PaymentReconciliationResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $count = PaymentGatewayReconciliation::query()
-            ->whereIn('status', [PaymentGatewayReconciliation::STATUS_DISCREPANCY, PaymentGatewayReconciliation::STATUS_FAILED])
-            ->where('reconciliation_date', '>=', now()->subDays(7)->toDateString())
-            ->count();
+        $count = static::cachedNavigationBadgeCount(
+            fn () => PaymentGatewayReconciliation::query()
+                ->whereIn('status', [PaymentGatewayReconciliation::STATUS_DISCREPANCY, PaymentGatewayReconciliation::STATUS_FAILED])
+                ->where('reconciliation_date', '>=', now()->subDays(7)->toDateString()),
+        );
 
         return $count > 0 ? (string) $count : null;
     }

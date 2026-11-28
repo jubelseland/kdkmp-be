@@ -9,6 +9,8 @@ use Illuminate\Support\Number;
 
 class ProgramObligationStats extends StatsOverviewWidget
 {
+    protected ?string $pollingInterval = null;
+
     protected function getColumns(): int
     {
         return 4;
@@ -44,7 +46,7 @@ class ProgramObligationStats extends StatsOverviewWidget
         // Tagihan jatuh tempo minggu ini
         $dueThisWeek = ProgramObligation::whereBetween('due_date', [
             now()->startOfWeek()->toDateString(),
-            now()->endOfWeek()->toDateString()
+            now()->endOfWeek()->toDateString(),
         ])
             ->where('status', '!=', 'paid')
             ->count();
@@ -71,12 +73,12 @@ class ProgramObligationStats extends StatsOverviewWidget
                 ->descriptionIcon('heroicon-m-exclamation-triangle')
                 ->color('danger'),
 
-            Stat::make('Total Tagihan', 'Rp ' . Number::format($totalObligatedAmount, 0))
+            Stat::make('Total Tagihan', 'Rp '.Number::format($totalObligatedAmount, 0))
                 ->description('Total semua tagihan')
                 ->descriptionIcon('heroicon-m-banknotes')
                 ->color('info'),
 
-            Stat::make('Total Sisa Tagihan', 'Rp ' . Number::format($totalRemainingAmount, 0))
+            Stat::make('Total Sisa Tagihan', 'Rp '.Number::format($totalRemainingAmount, 0))
                 ->description('Belum dibayar')
                 ->descriptionIcon('heroicon-m-arrow-trending-down')
                 ->color('warning'),

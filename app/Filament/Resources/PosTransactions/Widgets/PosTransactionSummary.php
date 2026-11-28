@@ -9,6 +9,8 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 class PosTransactionSummary extends BaseWidget
 {
+    protected ?string $pollingInterval = null;
+
     protected static bool $isLazy = false;
 
     protected function getStats(): array
@@ -16,7 +18,7 @@ class PosTransactionSummary extends BaseWidget
         $cooperativeId = Filament::getTenant()?->id;
 
         $baseQuery = PosTransaction::query()
-            ->when($cooperativeId, fn($query) => $query->where('cooperative_id', $cooperativeId));
+            ->when($cooperativeId, fn ($query) => $query->where('cooperative_id', $cooperativeId));
 
         $totalTransactions = (clone $baseQuery)->count();
         $completedTransactions = (clone $baseQuery)->where('status', 'completed')->count();
@@ -44,7 +46,7 @@ class PosTransactionSummary extends BaseWidget
                 ->descriptionIcon('heroicon-m-arrow-uturn-left')
                 ->color('warning'),
 
-            Stat::make('Total Omzet', 'Rp ' . number_format((float) $totalOmzet, 0, ',', '.'))
+            Stat::make('Total Omzet', 'Rp '.number_format((float) $totalOmzet, 0, ',', '.'))
                 ->description('Omzet dari transaksi selesai')
                 ->descriptionIcon('heroicon-m-banknotes')
                 ->color('success'),
@@ -54,7 +56,7 @@ class PosTransactionSummary extends BaseWidget
                 ->descriptionIcon('heroicon-m-shopping-bag')
                 ->color('info'),
 
-            Stat::make('Omzet Hari Ini', 'Rp ' . number_format((float) $todayOmzet, 0, ',', '.'))
+            Stat::make('Omzet Hari Ini', 'Rp '.number_format((float) $todayOmzet, 0, ',', '.'))
                 ->description('Omzet transaksi selesai hari ini')
                 ->descriptionIcon('heroicon-m-calendar-days')
                 ->color('info'),

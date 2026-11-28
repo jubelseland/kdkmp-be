@@ -3,15 +3,17 @@
 namespace App\Filament\Resources\ProgramTransactions\Widgets;
 
 use App\Models\ProgramTransaction;
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
-use Filament\Widgets\Concerns\InteractsWithPageFilters;
-use Illuminate\Support\Number;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Number;
 
 class ProgramTransactionStats extends StatsOverviewWidget
 {
     use InteractsWithPageFilters;
+
+    protected ?string $pollingInterval = null;
 
     protected function getStats(): array
     {
@@ -38,6 +40,7 @@ class ProgramTransactionStats extends StatsOverviewWidget
             if ($endDate) {
                 $query->whereDate('transaction_date', '<=', $endDate);
             }
+
             return $query;
         };
 
@@ -75,7 +78,7 @@ class ProgramTransactionStats extends StatsOverviewWidget
                 ->chart($this->getTransactionsChart()),
 
             Stat::make('Menunggu Konfirmasi', Number::format($pendingTransactions))
-                ->description('Rp ' . Number::format($pendingAmount, 0) . ' menunggu')
+                ->description('Rp '.Number::format($pendingAmount, 0).' menunggu')
                 ->descriptionIcon('heroicon-m-clock')
                 ->color('warning'),
 
@@ -89,18 +92,18 @@ class ProgramTransactionStats extends StatsOverviewWidget
                 ->descriptionIcon('heroicon-m-x-circle')
                 ->color('danger'),
 
-            Stat::make('Total Deposit', 'Rp ' . Number::format($totalDeposits, 0))
+            Stat::make('Total Deposit', 'Rp '.Number::format($totalDeposits, 0))
                 ->description('Semua waktu')
                 ->descriptionIcon('heroicon-m-arrow-down-circle')
                 ->color('success'),
 
-            Stat::make('Total Withdrawal', 'Rp ' . Number::format($totalWithdrawals, 0))
+            Stat::make('Total Withdrawal', 'Rp '.Number::format($totalWithdrawals, 0))
                 ->description('Semua waktu')
                 ->descriptionIcon('heroicon-m-arrow-up-circle')
                 ->color('warning'),
 
-            Stat::make('Deposit dalam Periode', 'Rp ' . Number::format($depositsInPeriod, 0))
-                ->description(Number::format($transactionsInPeriod) . ' transaksi')
+            Stat::make('Deposit dalam Periode', 'Rp '.Number::format($depositsInPeriod, 0))
+                ->description(Number::format($transactionsInPeriod).' transaksi')
                 ->descriptionIcon('heroicon-m-calendar')
                 ->color('info'),
         ];
@@ -131,10 +134,12 @@ class ProgramTransactionStats extends StatsOverviewWidget
             if ($period !== 'all') {
                 if ($startDate && $date->toDateString() < $startDate) {
                     $chartData[] = 0;
+
                     continue;
                 }
                 if ($endDate && $date->toDateString() > $endDate) {
                     $chartData[] = 0;
+
                     continue;
                 }
             }
@@ -171,31 +176,31 @@ class ProgramTransactionStats extends StatsOverviewWidget
         return match ($period) {
             'today' => [
                 'start' => $now->format('Y-m-d'),
-                'end' => $now->format('Y-m-d')
+                'end' => $now->format('Y-m-d'),
             ],
             'this_week' => [
                 'start' => $now->startOfWeek()->format('Y-m-d'),
-                'end' => $now->endOfWeek()->format('Y-m-d')
+                'end' => $now->endOfWeek()->format('Y-m-d'),
             ],
             'this_month' => [
                 'start' => $now->startOfMonth()->format('Y-m-d'),
-                'end' => $now->endOfMonth()->format('Y-m-d')
+                'end' => $now->endOfMonth()->format('Y-m-d'),
             ],
             'this_year' => [
                 'start' => $now->startOfYear()->format('Y-m-d'),
-                'end' => $now->endOfYear()->format('Y-m-d')
+                'end' => $now->endOfYear()->format('Y-m-d'),
             ],
             'last_month' => [
                 'start' => $now->copy()->subMonth()->startOfMonth()->format('Y-m-d'),
-                'end' => $now->copy()->subMonth()->endOfMonth()->format('Y-m-d')
+                'end' => $now->copy()->subMonth()->endOfMonth()->format('Y-m-d'),
             ],
             'last_year' => [
                 'start' => $now->copy()->subYear()->startOfYear()->format('Y-m-d'),
-                'end' => $now->copy()->subYear()->endOfYear()->format('Y-m-d')
+                'end' => $now->copy()->subYear()->endOfYear()->format('Y-m-d'),
             ],
             default => [
                 'start' => null,
-                'end' => null
+                'end' => null,
             ]
         };
     }

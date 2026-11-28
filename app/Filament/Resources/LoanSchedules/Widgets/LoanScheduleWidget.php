@@ -8,6 +8,8 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 class LoanScheduleWidget extends StatsOverviewWidget
 {
+    protected ?string $pollingInterval = null;
+
     protected function getStats(): array
     {
         $totalSchedules = LoanSchedule::count();
@@ -43,12 +45,12 @@ class LoanScheduleWidget extends StatsOverviewWidget
                 ->descriptionIcon('heroicon-m-exclamation-triangle')
                 ->color('danger'),
 
-            Stat::make('Total Sisa', 'Rp ' . number_format($remainingAmount, 0, ',', '.'))
+            Stat::make('Total Sisa', 'Rp '.number_format($remainingAmount, 0, ',', '.'))
                 ->description('Total sisa pembayaran')
                 ->descriptionIcon('heroicon-m-banknotes')
                 ->color('info'),
 
-            Stat::make('Denda Terlambat', 'Rp ' . number_format($overdueAmount, 0, ',', '.'))
+            Stat::make('Denda Terlambat', 'Rp '.number_format($overdueAmount, 0, ',', '.'))
                 ->description('Total denda angsuran terlambat')
                 ->descriptionIcon('heroicon-m-exclamation-triangle')
                 ->color('danger'),

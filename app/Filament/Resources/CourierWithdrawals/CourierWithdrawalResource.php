@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\CourierWithdrawals;
 
+use App\Filament\Concerns\CachesNavigationBadgeCount;
 use App\Filament\Resources\CourierWithdrawals\Pages\CreateCourierWithdrawal;
 use App\Filament\Resources\CourierWithdrawals\Pages\EditCourierWithdrawal;
 use App\Filament\Resources\CourierWithdrawals\Pages\ListCourierWithdrawals;
@@ -19,6 +20,8 @@ use UnitEnum;
 
 class CourierWithdrawalResource extends Resource
 {
+    use CachesNavigationBadgeCount;
+
     protected static ?string $model = CourierWithdrawal::class;
 
     protected static bool $isScopedToTenant = true;
@@ -31,14 +34,14 @@ class CourierWithdrawalResource extends Resource
 
     protected static ?string $pluralModelLabel = 'pengajuan tarik saldo';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Manajemen Kurir';
+    protected static string|UnitEnum|null $navigationGroup = 'Manajemen Kurir';
 
     protected static ?int $navigationSort = 3;
 
     public static function getNavigationBadge(): ?string
     {
         // Show count of pending withdrawals
-        return static::getModel()::where('status', 'requested')->count() ?: null;
+        return static::cachedNavigationBadgeCount(fn () => static::getModel()::where('status', 'requested')) ?: null;
     }
 
     public static function getNavigationBadgeColor(): ?string

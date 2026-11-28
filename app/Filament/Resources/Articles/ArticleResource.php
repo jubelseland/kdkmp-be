@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Articles;
 
+use App\Filament\Concerns\CachesNavigationBadgeCount;
 use App\Filament\Resources\Articles\Pages\CreateArticle;
 use App\Filament\Resources\Articles\Pages\EditArticle;
 use App\Filament\Resources\Articles\Pages\ListArticles;
@@ -18,6 +19,8 @@ use UnitEnum;
 
 class ArticleResource extends Resource
 {
+    use CachesNavigationBadgeCount;
+
     protected static ?string $model = Article::class;
 
     // Artikel bersifat global, tidak lagi dibatasi per koperasi
@@ -39,12 +42,13 @@ class ArticleResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        return static::getModel()::where('is_published', false)->count() ?: null;
+        return static::cachedNavigationBadgeCount(fn () => static::getModel()::where('is_published', false)) ?: null;
     }
 
     public static function getNavigationBadgeTooltip(): ?string
     {
-        $count = static::getModel()::where('is_published', false)->count();
+        $count = static::cachedNavigationBadgeCount(fn () => static::getModel()::where('is_published', false));
+
         return $count > 0 ? "{$count} artikel draft" : null;
     }
 

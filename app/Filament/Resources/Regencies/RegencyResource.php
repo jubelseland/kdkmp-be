@@ -32,19 +32,9 @@ class RegencyResource extends Resource
 
     protected static ?string $navigationLabel = 'Kota/Kabupaten';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Data Wilayah';
+    protected static string|UnitEnum|null $navigationGroup = 'Data Wilayah';
 
     protected static ?int $navigationSort = 2;
-
-    public static function getNavigationBadge(): ?string
-    {
-        return static::getModel()::count();
-    }
-
-    public static function getNavigationBadgeTooltip(): ?string
-    {
-        return 'Jumlah total kabupaten/kota yang terdaftar';
-    }
 
     public static function form(Schema $schema): Schema
     {

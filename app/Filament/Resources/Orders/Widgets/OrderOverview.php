@@ -8,6 +8,8 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 class OrderOverview extends StatsOverviewWidget
 {
+    protected ?string $pollingInterval = null;
+
     protected static bool $isLazy = false;
 
     protected function getStats(): array
@@ -51,7 +53,7 @@ class OrderOverview extends StatsOverviewWidget
             //     ->descriptionIcon('heroicon-m-x-circle')
             //     ->color('danger'),
 
-            Stat::make('Total Revenue', 'Rp ' . number_format($totalRevenue, 0, ',', '.'))
+            Stat::make('Total Revenue', 'Rp '.number_format($totalRevenue, 0, ',', '.'))
                 ->description('Total pendapatan dari pesanan selesai')
                 ->descriptionIcon('heroicon-m-banknotes')
                 ->color('success'),
@@ -61,7 +63,7 @@ class OrderOverview extends StatsOverviewWidget
                 ->descriptionIcon('heroicon-m-calendar-days')
                 ->color('info'),
 
-            Stat::make('Revenue Hari Ini', 'Rp ' . number_format($todayRevenue, 0, ',', '.'))
+            Stat::make('Revenue Hari Ini', 'Rp '.number_format($todayRevenue, 0, ',', '.'))
                 ->description('Pendapatan hari ini')
                 ->descriptionIcon('heroicon-m-currency-dollar')
                 ->color('success'),

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\SavingObligations;
 
+use App\Filament\Concerns\CachesNavigationBadgeCount;
 use App\Filament\Resources\SavingObligations\Pages\CreateSavingObligation;
 use App\Filament\Resources\SavingObligations\Pages\EditSavingObligation;
 use App\Filament\Resources\SavingObligations\Pages\ListSavingObligations;
@@ -19,6 +20,8 @@ use UnitEnum;
 
 class SavingObligationResource extends Resource
 {
+    use CachesNavigationBadgeCount;
+
     protected static ?string $model = SavingObligation::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
@@ -29,13 +32,13 @@ class SavingObligationResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Simpanan Wajib & Pokok';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Simpanan';
+    protected static string|UnitEnum|null $navigationGroup = 'Simpanan';
 
     protected static ?int $navigationSort = 2;
 
     public static function getNavigationBadge(): ?string
     {
-        return static::getModel()::where('status', 'pending')->count() ?: null;
+        return static::cachedNavigationBadgeCount(fn () => static::getModel()::where('status', 'pending')) ?: null;
     }
 
     public static function getNavigationBadgeColor(): ?string

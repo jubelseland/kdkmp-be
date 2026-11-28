@@ -31,19 +31,9 @@ class VillageResource extends Resource
 
     protected static ?string $navigationLabel = 'Desa/Kelurahan';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Data Wilayah';
+    protected static string|UnitEnum|null $navigationGroup = 'Data Wilayah';
 
     protected static ?int $navigationSort = 4;
-
-    public static function getNavigationBadge(): ?string
-    {
-        return static::getModel()::count();
-    }
-
-    public static function getNavigationBadgeTooltip(): ?string
-    {
-        return 'Jumlah total desa/kelurahan yang terdaftar';
-    }
 
     public static function form(Schema $schema): Schema
     {

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\MemberResignations;
 
+use App\Filament\Concerns\CachesNavigationBadgeCount;
 use App\Filament\Resources\MemberResignations\Pages\CreateMemberResignation;
 use App\Filament\Resources\MemberResignations\Pages\EditMemberResignation;
 use App\Filament\Resources\MemberResignations\Pages\ListMemberResignations;
@@ -19,6 +20,8 @@ use UnitEnum;
 
 class MemberResignationResource extends Resource
 {
+    use CachesNavigationBadgeCount;
+
     protected static ?string $model = MemberResignation::class;
 
     protected static bool $isScopedToTenant = true;
@@ -29,7 +32,7 @@ class MemberResignationResource extends Resource
 
     protected static ?string $navigationLabel = 'Data Pengunduran Diri';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Manajemen Keanggotaan';
+    protected static string|UnitEnum|null $navigationGroup = 'Manajemen Keanggotaan';
 
     protected static ?string $pluralModelLabel = 'Data Pengunduran Diri';
 
@@ -37,7 +40,7 @@ class MemberResignationResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        return static::getModel()::where('status', 'pending')->count() ?: null;
+        return static::cachedNavigationBadgeCount(fn () => static::getModel()::where('status', 'pending')) ?: null;
     }
 
     public static function getNavigationBadgeColor(): ?string

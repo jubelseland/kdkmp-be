@@ -5,56 +5,57 @@ namespace App\Filament\Resources\SavingTransactions\Widgets;
 use App\Models\SavingTransaction;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
-use Illuminate\Support\Number;
 
 class SavingTransactionWidget extends BaseWidget
 {
-  protected static bool $isLazy = false;
+    protected ?string $pollingInterval = null;
 
-  protected function getStats(): array
-  {
-    // Hanya akumulasi transaksi yang sudah dikonfirmasi
-    $confirmed = SavingTransaction::query()->where('confirmation_status', 'confirmed');
+    protected static bool $isLazy = false;
 
-    // Total transaksi terkonfirmasi
-    $totalTransactions = (clone $confirmed)->count();
+    protected function getStats(): array
+    {
+        // Hanya akumulasi transaksi yang sudah dikonfirmasi
+        $confirmed = SavingTransaction::query()->where('confirmation_status', 'confirmed');
 
-    // Total setoran terkonfirmasi (pokok, wajib, sukarela)
-    $totalDeposits = (clone $confirmed)
-      ->whereIn('transaction_type', ['pokok', 'wajib', 'sukarela'])
-      ->sum('amount');
+        // Total transaksi terkonfirmasi
+        $totalTransactions = (clone $confirmed)->count();
 
-    // Total penarikan terkonfirmasi
-    $totalWithdrawals = (clone $confirmed)
-      ->where('transaction_type', 'penarikan')
-      ->sum('amount');
+        // Total setoran terkonfirmasi (pokok, wajib, sukarela)
+        $totalDeposits = (clone $confirmed)
+            ->whereIn('transaction_type', ['pokok', 'wajib', 'sukarela'])
+            ->sum('amount');
 
-    // Transaksi pending (tetap dihitung terpisah)
-    $pendingTransactions = SavingTransaction::where('confirmation_status', 'pending')->count();
+        // Total penarikan terkonfirmasi
+        $totalWithdrawals = (clone $confirmed)
+            ->where('transaction_type', 'penarikan')
+            ->sum('amount');
 
-    // Format rupiah: Rp 1.000.000 (tanpa desimal)
-    $formatCurrency = fn($value) => 'Rp ' . number_format((float) $value, 0, ',', '.');
+        // Transaksi pending (tetap dihitung terpisah)
+        $pendingTransactions = SavingTransaction::where('confirmation_status', 'pending')->count();
 
-    return [
-      Stat::make('Total Transaksi', $totalTransactions)
-        ->description('Terkonfirmasi')
-        ->descriptionIcon('heroicon-m-credit-card')
-        ->color('success'),
+        // Format rupiah: Rp 1.000.000 (tanpa desimal)
+        $formatCurrency = fn ($value) => 'Rp '.number_format((float) $value, 0, ',', '.');
 
-      Stat::make('Total Setoran', $formatCurrency($totalDeposits))
-        ->description('Terkonfirmasi')
-        ->descriptionIcon('heroicon-m-arrow-trending-up')
-        ->color('success'),
+        return [
+            Stat::make('Total Transaksi', $totalTransactions)
+                ->description('Terkonfirmasi')
+                ->descriptionIcon('heroicon-m-credit-card')
+                ->color('success'),
 
-      Stat::make('Total Penarikan', $formatCurrency($totalWithdrawals))
-        ->description('Terkonfirmasi')
-        ->descriptionIcon('heroicon-m-arrow-trending-down')
-        ->color('danger'),
+            Stat::make('Total Setoran', $formatCurrency($totalDeposits))
+                ->description('Terkonfirmasi')
+                ->descriptionIcon('heroicon-m-arrow-trending-up')
+                ->color('success'),
 
-      Stat::make('Transaksi Pending', $pendingTransactions)
-        ->description('Menunggu konfirmasi')
-        ->descriptionIcon('heroicon-m-clock')
-        ->color('warning'),
-    ];
-  }
+            Stat::make('Total Penarikan', $formatCurrency($totalWithdrawals))
+                ->description('Terkonfirmasi')
+                ->descriptionIcon('heroicon-m-arrow-trending-down')
+                ->color('danger'),
+
+            Stat::make('Transaksi Pending', $pendingTransactions)
+                ->description('Menunggu konfirmasi')
+                ->descriptionIcon('heroicon-m-clock')
+                ->color('warning'),
+        ];
+    }
 }

@@ -20,6 +20,8 @@ class PlatformStatsOverview extends StatsOverviewWidget
 {
     use InteractsWithPageFilters;
 
+    protected ?string $pollingInterval = null;
+
     protected ?string $heading = 'Ringkasan statistik platform';
 
     public function getHeading(): ?string

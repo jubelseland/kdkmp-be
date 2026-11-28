@@ -2,14 +2,15 @@
 
 namespace App\Filament\Resources\Members;
 
+use App\Filament\Concerns\CachesNavigationBadgeCount;
 use App\Filament\Resources\Members\Pages\CreateMember;
 use App\Filament\Resources\Members\Pages\EditMember;
 use App\Filament\Resources\Members\Pages\ListMembers;
 use App\Filament\Resources\Members\Pages\ViewMember;
+use App\Filament\Resources\Members\RelationManagers\AddressesRelationManager;
 use App\Filament\Resources\Members\Schemas\MemberForm;
 use App\Filament\Resources\Members\Schemas\MemberInfolist;
 use App\Filament\Resources\Members\Tables\MembersTable;
-use App\Filament\Resources\Members\RelationManagers\AddressesRelationManager;
 use App\Models\Member;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -18,11 +19,12 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
-use Illuminate\Support\Facades\Auth;
 use UnitEnum;
 
 class MemberResource extends Resource
 {
+    use CachesNavigationBadgeCount;
+
     protected static ?string $model = Member::class;
 
     protected static bool $isScopedToTenant = true;
@@ -33,14 +35,14 @@ class MemberResource extends Resource
 
     protected static ?string $navigationLabel = 'Data Anggota';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Manajemen Keanggotaan';
+    protected static string|UnitEnum|null $navigationGroup = 'Manajemen Keanggotaan';
 
     protected static ?string $pluralModelLabel = 'Data Anggota';
 
     public static function getNavigationBadge(): ?string
     {
         // Hanya tampilkan jumlah anggota yang status_nya 'pending' (menunggu verifikasi)
-        return static::getModel()::where('membership_status', 'pending')->count() ?: null;
+        return static::cachedNavigationBadgeCount(fn () => static::getModel()::where('membership_status', 'pending')) ?: null;
     }
 
     public static function getNavigationBadgeColor(): ?string

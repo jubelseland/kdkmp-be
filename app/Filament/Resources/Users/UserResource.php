@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Users;
 
+use App\Filament\Concerns\CachesNavigationBadgeCount;
 use App\Filament\Resources\Users\Pages\CreateUser;
 use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
@@ -22,6 +23,8 @@ use UnitEnum;
 
 class UserResource extends Resource
 {
+    use CachesNavigationBadgeCount;
+
     protected static ?string $model = User::class;
 
     protected static bool $isScopedToTenant = false;
@@ -62,7 +65,7 @@ class UserResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $pending = static::getEloquentQuery()->where('status', User::STATUS_PENDING)->count();
+        $pending = static::cachedNavigationBadgeCount(fn () => static::getEloquentQuery()->where('status', User::STATUS_PENDING));
 
         return $pending > 0 ? (string) $pending : null;
     }

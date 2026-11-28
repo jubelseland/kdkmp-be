@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ProgramTransactions;
 
+use App\Filament\Concerns\CachesNavigationBadgeCount;
 use App\Filament\Resources\ProgramTransactions\Pages\ListProgramTransactions;
 use App\Filament\Resources\ProgramTransactions\Tables\ProgramTransactionsTable;
 use App\Models\ProgramTransaction;
@@ -15,6 +16,8 @@ use UnitEnum;
 
 class ProgramTransactionResource extends Resource
 {
+    use CachesNavigationBadgeCount;
+
     protected static ?string $model = ProgramTransaction::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBanknotes;
@@ -25,13 +28,13 @@ class ProgramTransactionResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Laporan Transaksi';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Program Tabungan';
+    protected static string|UnitEnum|null $navigationGroup = 'Program Tabungan';
 
     protected static ?int $navigationSort = 6;
 
     public static function getNavigationBadge(): ?string
     {
-        $count = static::getModel()::where('confirmation_status', 'pending')->count();
+        $count = static::cachedNavigationBadgeCount(fn () => static::getModel()::where('confirmation_status', 'pending'));
 
         return $count > 0 ? (string) $count : null;
     }

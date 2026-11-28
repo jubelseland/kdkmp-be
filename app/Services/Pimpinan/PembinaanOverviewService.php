@@ -159,7 +159,7 @@ class PembinaanOverviewService
                     'monitoring',
                     fn (Builder $monitoringQuery): Builder => $monitoringQuery
                         ->whereNotNull('follow_up_due_at')
-                        ->whereDate('follow_up_due_at', '<', $today),
+                        ->whereDateBefore('follow_up_due_at', $today),
                 ),
             FollowUpDisplayStatus::Open->value => $query
                 ->where('status', FollowUpStatus::Open->value)
@@ -174,7 +174,7 @@ class PembinaanOverviewService
                         ->orWhereHas(
                             'monitoring',
                             fn (Builder $monitoringQuery): Builder => $monitoringQuery
-                                ->whereDate('follow_up_due_at', '>=', $today),
+                                ->whereDateFrom('follow_up_due_at', $today),
                         );
                 }),
             'due_soon' => $query
@@ -184,8 +184,8 @@ class PembinaanOverviewService
                     'monitoring',
                     fn (Builder $monitoringQuery): Builder => $monitoringQuery
                         ->whereNotNull('follow_up_due_at')
-                        ->whereDate('follow_up_due_at', '>=', $today)
-                        ->whereDate('follow_up_due_at', '<=', $soonLimit),
+                        ->whereDateFrom('follow_up_due_at', $today)
+                        ->whereDateUntil('follow_up_due_at', $soonLimit),
                 ),
             default => $query,
         };

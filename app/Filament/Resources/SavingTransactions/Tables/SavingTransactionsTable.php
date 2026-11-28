@@ -171,18 +171,18 @@ class SavingTransactionsTable
                         return $query
                             ->when(
                                 $data['transaction_from'],
-                                fn (Builder $query, $date): Builder => $query->whereDate('transaction_date', '>=', $date),
+                                fn (Builder $query, $date): Builder => $query->whereDateFrom('transaction_date', $date),
                             )
                             ->when(
                                 $data['transaction_until'],
-                                fn (Builder $query, $date): Builder => $query->whereDate('transaction_date', '<=', $date),
+                                fn (Builder $query, $date): Builder => $query->whereDateUntil('transaction_date', $date),
                             );
                     }),
 
                 // Filter untuk transaksi hari ini
                 Filter::make('today')
                     ->label('Hari Ini')
-                    ->query(fn (Builder $query): Builder => $query->whereDate('transaction_date', today())),
+                    ->query(fn (Builder $query): Builder => $query->whereOnDate('transaction_date', today())),
 
                 // Filter untuk transaksi minggu ini
                 Filter::make('this_week')
@@ -195,8 +195,7 @@ class SavingTransactionsTable
                 // Filter untuk transaksi bulan ini
                 Filter::make('this_month')
                     ->label('Bulan Ini')
-                    ->query(fn (Builder $query): Builder => $query->whereMonth('transaction_date', now()->month)
-                        ->whereYear('transaction_date', now()->year)),
+                    ->query(fn (Builder $query): Builder => $query->whereInMonthOf('transaction_date', now())),
 
                 TrashedFilter::make(),
             ])

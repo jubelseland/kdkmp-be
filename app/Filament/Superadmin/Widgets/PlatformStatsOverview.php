@@ -88,20 +88,20 @@ class PlatformStatsOverview extends StatsOverviewWidget
             ] as $query
         ) {
             if ($startDate) {
-                $query->whereDate('created_at', '>=', $startDate);
+                $query->whereDateFrom('created_at', $startDate);
             }
 
             if ($endDate) {
-                $query->whereDate('created_at', '<=', $endDate);
+                $query->whereDateUntil('created_at', $endDate);
             }
         }
 
         if ($startDate) {
-            $completedPosTransactionsQuery->whereDate('transaction_date', '>=', $startDate);
+            $completedPosTransactionsQuery->whereDateFrom('transaction_date', $startDate);
         }
 
         if ($endDate) {
-            $completedPosTransactionsQuery->whereDate('transaction_date', '<=', $endDate);
+            $completedPosTransactionsQuery->whereDateUntil('transaction_date', $endDate);
         }
 
         $activeMembers = $activeMembersQuery->count();

@@ -68,11 +68,11 @@ class ListLoanSchedules extends ListRecords
                     }
 
                     if (! empty($data['due_date_start'])) {
-                        $query->whereDate('due_date', '>=', Carbon::parse($data['due_date_start'])->startOfDay());
+                        $query->whereDateFrom('due_date', Carbon::parse($data['due_date_start'])->startOfDay());
                     }
 
                     if (! empty($data['due_date_end'])) {
-                        $query->whereDate('due_date', '<=', Carbon::parse($data['due_date_end'])->endOfDay());
+                        $query->whereDateUntil('due_date', Carbon::parse($data['due_date_end'])->endOfDay());
                     }
 
                     $query->orderBy('due_date');

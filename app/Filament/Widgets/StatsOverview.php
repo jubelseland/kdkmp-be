@@ -52,30 +52,30 @@ class StatsOverview extends StatsOverviewWidget
         // Total Anggota (Filament tenancy otomatis filter cooperative_id)
         $totalMembersQuery = Member::query();
         if ($startDate) {
-            $totalMembersQuery->whereDate('created_at', '>=', $startDate);
+            $totalMembersQuery->whereDateFrom('created_at', $startDate);
         }
         if ($endDate) {
-            $totalMembersQuery->whereDate('created_at', '<=', $endDate);
+            $totalMembersQuery->whereDateUntil('created_at', $endDate);
         }
         $totalMembers = $totalMembersQuery->count();
 
         // Anggota baru dalam periode yang dipilih
         $newMembersInPeriod = Member::query();
         if ($startDate) {
-            $newMembersInPeriod->whereDate('created_at', '>=', $startDate);
+            $newMembersInPeriod->whereDateFrom('created_at', $startDate);
         }
         if ($endDate) {
-            $newMembersInPeriod->whereDate('created_at', '<=', $endDate);
+            $newMembersInPeriod->whereDateUntil('created_at', $endDate);
         }
         $newMembersInPeriod = $newMembersInPeriod->count();
 
         // Total Tabungan (Filament tenancy otomatis filter cooperative_id)
         $totalSavingsQuery = SavingAccount::query();
         if ($startDate) {
-            $totalSavingsQuery->whereDate('created_at', '>=', $startDate);
+            $totalSavingsQuery->whereDateFrom('created_at', $startDate);
         }
         if ($endDate) {
-            $totalSavingsQuery->whereDate('created_at', '<=', $endDate);
+            $totalSavingsQuery->whereDateUntil('created_at', $endDate);
         }
         $totalSavings = $totalSavingsQuery->sum('balance') ?? 0;
         $totalSavingsFormatted = 'Rp '.number_format($totalSavings, 0, ',', '.');
@@ -83,16 +83,16 @@ class StatsOverview extends StatsOverviewWidget
         // Transaksi dalam periode yang dipilih
         $transactionsQuery = SavingTransaction::query();
         if ($startDate) {
-            $transactionsQuery->whereDate('created_at', '>=', $startDate);
+            $transactionsQuery->whereDateFrom('created_at', $startDate);
         }
         if ($endDate) {
-            $transactionsQuery->whereDate('created_at', '<=', $endDate);
+            $transactionsQuery->whereDateUntil('created_at', $endDate);
         }
         $transactionsInPeriod = $transactionsQuery->count();
 
-        // Transaksi bulan lalu untuk perbandingan
+        // Transaksi bulan lalu untuk perbandingan (bulan & tahun; dulu hanya bulan sehingga ikut menghitung tahun-tahun sebelumnya)
         $transactionsLastMonth = SavingTransaction::query()
-            ->whereMonth('created_at', now()->subMonth()->month)->count();
+            ->whereInMonthOf('created_at', now()->startOfMonth()->subMonth())->count();
 
         $transactionGrowth = $transactionsLastMonth > 0 ?
             round((($transactionsInPeriod - $transactionsLastMonth) / $transactionsLastMonth) * 100, 1) : 0;
@@ -100,10 +100,10 @@ class StatsOverview extends StatsOverviewWidget
         // Total Penarikan dalam periode yang dipilih
         $withdrawalsQuery = SavingWithdrawal::query();
         if ($startDate) {
-            $withdrawalsQuery->whereDate('created_at', '>=', $startDate);
+            $withdrawalsQuery->whereDateFrom('created_at', $startDate);
         }
         if ($endDate) {
-            $withdrawalsQuery->whereDate('created_at', '<=', $endDate);
+            $withdrawalsQuery->whereDateUntil('created_at', $endDate);
         }
         $withdrawalsInPeriod = $withdrawalsQuery->sum('amount') ?? 0;
         $withdrawalsFormatted = 'Rp '.number_format($withdrawalsInPeriod, 0, ',', '.');
@@ -118,10 +118,10 @@ class StatsOverview extends StatsOverviewWidget
             $loanBaseQuery->where('cooperative_id', $cooperativeId);
         }
         if ($startDate) {
-            $loanBaseQuery->whereDate('created_at', '>=', $startDate);
+            $loanBaseQuery->whereDateFrom('created_at', $startDate);
         }
         if ($endDate) {
-            $loanBaseQuery->whereDate('created_at', '<=', $endDate);
+            $loanBaseQuery->whereDateUntil('created_at', $endDate);
         }
 
         $activeLoans = (clone $loanBaseQuery)
@@ -143,8 +143,8 @@ class StatsOverview extends StatsOverviewWidget
 
         $outstandingLoanTotal = (float) (Loan::query()
             ->when($cooperativeId, fn (Builder $query) => $query->where('cooperative_id', $cooperativeId))
-            ->when($startDate, fn (Builder $query) => $query->whereDate('created_at', '>=', $startDate))
-            ->when($endDate, fn (Builder $query) => $query->whereDate('created_at', '<=', $endDate))
+            ->when($startDate, fn (Builder $query) => $query->whereDateFrom('created_at', $startDate))
+            ->when($endDate, fn (Builder $query) => $query->whereDateUntil('created_at', $endDate))
             ->whereIn('status', ['active', 'defaulted'])
             ->leftJoinSub($confirmedPaymentsSubQuery, 'payment_summary', function ($join) {
                 $join->on('loans.id', '=', 'payment_summary.loan_id');
@@ -155,8 +155,8 @@ class StatsOverview extends StatsOverviewWidget
 
         $outstandingBorrowerCount = Loan::query()
             ->when($cooperativeId, fn (Builder $query) => $query->where('cooperative_id', $cooperativeId))
-            ->when($startDate, fn (Builder $query) => $query->whereDate('created_at', '>=', $startDate))
-            ->when($endDate, fn (Builder $query) => $query->whereDate('created_at', '<=', $endDate))
+            ->when($startDate, fn (Builder $query) => $query->whereDateFrom('created_at', $startDate))
+            ->when($endDate, fn (Builder $query) => $query->whereDateUntil('created_at', $endDate))
             ->whereIn('status', ['active', 'defaulted'])
             ->distinct('member_id')
             ->count('member_id');
@@ -164,8 +164,8 @@ class StatsOverview extends StatsOverviewWidget
         // ---- Kartu Program Tabungan ----
         $runningProgramAccountsQuery = ProgramAccount::query()
             ->when($cooperativeId, fn (Builder $query) => $query->where('cooperative_id', $cooperativeId))
-            ->when($startDate, fn (Builder $query) => $query->whereDate('created_at', '>=', $startDate))
-            ->when($endDate, fn (Builder $query) => $query->whereDate('created_at', '<=', $endDate))
+            ->when($startDate, fn (Builder $query) => $query->whereDateFrom('created_at', $startDate))
+            ->when($endDate, fn (Builder $query) => $query->whereDateUntil('created_at', $endDate))
             ->where('status', 'saving');
 
         $runningProgramAccounts = (clone $runningProgramAccountsQuery)->count();

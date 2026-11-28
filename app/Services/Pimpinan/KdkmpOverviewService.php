@@ -172,8 +172,8 @@ class KdkmpOverviewService
             ->when(
                 $period !== null,
                 fn (Builder $query) => $query
-                    ->whereDate('transaction_date', '>=', $period->start_date)
-                    ->whereDate('transaction_date', '<=', $period->end_date),
+                    ->whereDateFrom('transaction_date', $period->start_date)
+                    ->whereDateUntil('transaction_date', $period->end_date),
             )
             ->sum('total_amount');
 
@@ -183,8 +183,8 @@ class KdkmpOverviewService
             ->when(
                 $period !== null,
                 fn (Builder $query) => $query
-                    ->whereDate('order_date', '>=', $period->start_date)
-                    ->whereDate('order_date', '<=', $period->end_date),
+                    ->whereDateFrom('order_date', $period->start_date)
+                    ->whereDateUntil('order_date', $period->end_date),
             )
             ->sum('total_amount');
 

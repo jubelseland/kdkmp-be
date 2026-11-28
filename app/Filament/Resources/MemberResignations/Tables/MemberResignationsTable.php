@@ -117,11 +117,11 @@ class MemberResignationsTable
                         return $query
                             ->when(
                                 $data['request_date_from'],
-                                fn ($query, $date) => $query->whereDate('request_date', '>=', $date)
+                                fn ($query, $date) => $query->whereDateFrom('request_date', $date)
                             )
                             ->when(
                                 $data['request_date_to'],
-                                fn ($query, $date) => $query->whereDate('request_date', '<=', $date)
+                                fn ($query, $date) => $query->whereDateUntil('request_date', $date)
                             );
                     }),
 

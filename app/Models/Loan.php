@@ -271,7 +271,7 @@ class Loan extends Model
     {
         return $this->loanSchedules()
             ->where('status', 'pending')
-            ->whereDate('due_date', '<', now()->toDateString())
+            ->whereDateBefore('due_date', now()->toDateString())
             ->orderBy('due_date');
     }
 }

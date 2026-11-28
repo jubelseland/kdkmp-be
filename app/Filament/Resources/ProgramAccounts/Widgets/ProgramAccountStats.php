@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ProgramAccounts\Widgets;
 
 use App\Models\ProgramAccount;
+use App\Support\DailyCountSeries;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Number;
@@ -91,14 +92,10 @@ class ProgramAccountStats extends StatsOverviewWidget
     protected function getAccountsChart(): array
     {
         // Get last 7 days of account creation data
-        $chartData = [];
-        for ($i = 6; $i >= 0; $i--) {
-            $date = now()->subDays($i);
-            $count = ProgramAccount::whereDate('created_at', $date->toDateString())
-                ->where('status', '!=', 'cancelled')
-                ->count();
-            $chartData[] = $count;
-        }
+        $chartData = DailyCountSeries::lastDays(
+            ProgramAccount::query()->where('status', '!=', 'cancelled'),
+            'created_at',
+        );
 
         return $chartData;
     }

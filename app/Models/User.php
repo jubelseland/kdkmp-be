@@ -160,11 +160,17 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenant
             // Superadmin di panel admin → hanya koperasi KDKMP.
             // Superadmin di panel koperasi → hanya koperasi umum.
             // Superadmin di superadmin panel → tidak pakai tenant (tidak dipanggil).
-            return match ($panel->getId()) {
-                'admin' => Cooperative::kdkmp()->get(),
-                'koperasi' => Cooperative::umum()->get(),
-                default => Cooperative::all(),
-            };
+            // Daftar ini dirender di menu tenant setiap halaman, jadi hanya kolom yang dipakai menu
+            // (nama, slug untuk URL, tipe & logo untuk avatar) yang diambil, sekali per request.
+            return once(function () use ($panel): Collection {
+                $query = match ($panel->getId()) {
+                    'admin' => Cooperative::kdkmp(),
+                    'koperasi' => Cooperative::umum(),
+                    default => Cooperative::query(),
+                };
+
+                return $query->select(['id', 'slug', 'name', 'type', 'logo'])->get();
+            });
         }
 
         // User biasa hanya bisa akses koperasinya sendiri.

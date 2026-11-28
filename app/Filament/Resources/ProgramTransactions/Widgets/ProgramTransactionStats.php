@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ProgramTransactions\Widgets;
 
 use App\Models\ProgramTransaction;
+use App\Support\DailyCountSeries;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -35,10 +36,10 @@ class ProgramTransactionStats extends StatsOverviewWidget
                 return $query;
             }
             if ($startDate) {
-                $query->whereDate('transaction_date', '>=', $startDate);
+                $query->whereDateFrom('transaction_date', $startDate);
             }
             if ($endDate) {
-                $query->whereDate('transaction_date', '<=', $endDate);
+                $query->whereDateUntil('transaction_date', $endDate);
             }
 
             return $query;
@@ -123,29 +124,24 @@ class ProgramTransactionStats extends StatsOverviewWidget
             $endDate = $dateRange['end'];
         }
 
-        // Get last 7 days of confirmed transaction data
-        $chartData = [];
-        for ($i = 6; $i >= 0; $i--) {
-            $date = now()->subDays($i);
-            $query = ProgramTransaction::whereDate('transaction_date', $date->toDateString())
-                ->where('confirmation_status', 'confirmed');
+        // 7 hari terakhir transaksi terkonfirmasi (satu query); hari di luar periode filter bernilai 0.
+        $chartData = DailyCountSeries::lastDays(
+            ProgramTransaction::query()->where('confirmation_status', 'confirmed'),
+            'transaction_date',
+        );
 
-            // Apply period filter if not 'all'
-            if ($period !== 'all') {
-                if ($startDate && $date->toDateString() < $startDate) {
-                    $chartData[] = 0;
+        if ($period === 'all') {
+            return $chartData;
+        }
 
-                    continue;
-                }
-                if ($endDate && $date->toDateString() > $endDate) {
-                    $chartData[] = 0;
+        $firstDay = today()->subDays(count($chartData) - 1);
 
-                    continue;
-                }
+        foreach ($chartData as $offset => $count) {
+            $day = $firstDay->copy()->addDays($offset)->toDateString();
+
+            if (($startDate && $day < $startDate) || ($endDate && $day > $endDate)) {
+                $chartData[$offset] = 0;
             }
-
-            $count = $query->count();
-            $chartData[] = $count;
         }
 
         return $chartData;

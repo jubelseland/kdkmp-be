@@ -54,6 +54,7 @@ use App\Observers\ProgramTransactionObserver;
 use App\Observers\SavingTransactionObserver;
 use App\Observers\SavingWithdrawalObserver;
 use App\Policies\ActivityPolicy;
+use App\Support\DateRangeQueryMacros;
 use App\Support\Health\ActivityLogGrowthCheck;
 use App\Support\Health\SimkopdesOutboxFailedCheck;
 use App\Support\NavigationBadgeCache;
@@ -108,6 +109,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Model::preventLazyLoading(! $this->app->isProduction());
+
+        DateRangeQueryMacros::register();
 
         FilamentAsset::register([
             AlpineComponent::make(

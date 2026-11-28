@@ -136,8 +136,8 @@ class ProgramTransactionsTable
                     ])
                     ->query(function (Builder $query, array $data): Builder {
                         return $query
-                            ->when($data['from'] ?? null, fn (Builder $q, $date) => $q->whereDate('transaction_date', '>=', $date))
-                            ->when($data['until'] ?? null, fn (Builder $q, $date) => $q->whereDate('transaction_date', '<=', $date));
+                            ->when($data['from'] ?? null, fn (Builder $q, $date) => $q->whereDateFrom('transaction_date', $date))
+                            ->when($data['until'] ?? null, fn (Builder $q, $date) => $q->whereDateUntil('transaction_date', $date));
                     }),
                 TrashedFilter::make(),
             ])

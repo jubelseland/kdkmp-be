@@ -150,7 +150,7 @@ class LoansTable
                 SelectFilter::make('loan_type_id')
                     ->label('Jenis Pinjaman')
                     ->searchable()
-                    ->options(LoanType::all()->pluck('name', 'id'))
+                    ->options(fn () => LoanType::query()->orderBy('name')->pluck('name', 'id'))
                     ->placeholder('Semua Jenis')
                     ->multiple(),
 
@@ -166,11 +166,11 @@ class LoansTable
                         return $query
                             ->when(
                                 $data['application_from'],
-                                fn (Builder $query, $date): Builder => $query->whereDate('application_date', '>=', $date),
+                                fn (Builder $query, $date): Builder => $query->whereDateFrom('application_date', $date),
                             )
                             ->when(
                                 $data['application_to'],
-                                fn (Builder $query, $date): Builder => $query->whereDate('application_date', '<=', $date),
+                                fn (Builder $query, $date): Builder => $query->whereDateUntil('application_date', $date),
                             );
                     }),
 

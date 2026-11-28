@@ -77,11 +77,11 @@ class ListLoanPayments extends ListRecords
                     }
 
                     if (! empty($data['payment_date_start'])) {
-                        $query->whereDate('payment_date', '>=', Carbon::parse($data['payment_date_start'])->startOfDay());
+                        $query->whereDateFrom('payment_date', Carbon::parse($data['payment_date_start'])->startOfDay());
                     }
 
                     if (! empty($data['payment_date_end'])) {
-                        $query->whereDate('payment_date', '<=', Carbon::parse($data['payment_date_end'])->endOfDay());
+                        $query->whereDateUntil('payment_date', Carbon::parse($data['payment_date_end'])->endOfDay());
                     }
 
                     $query->orderByDesc('payment_date')->orderByDesc('created_at');

@@ -76,7 +76,7 @@ class ReportingPeriodService
 
         return ReportingPeriod::query()
             ->open()
-            ->whereDate('end_date', '<=', $cutoff)
+            ->whereDateUntil('end_date', $cutoff)
             ->orderBy('year')
             ->orderBy('quarter')
             ->get()

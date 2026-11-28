@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ProgramObligations\Widgets;
 
 use App\Models\ProgramObligation;
+use App\Support\DailyCountSeries;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Number;
@@ -39,7 +40,7 @@ class ProgramObligationStats extends StatsOverviewWidget
         $overdueAmount = (float) ProgramObligation::where('status', 'overdue')->sum('remaining_amount');
 
         // Tagihan jatuh tempo hari ini
-        $dueToday = ProgramObligation::whereDate('due_date', now()->toDateString())
+        $dueToday = ProgramObligation::whereOnDate('due_date', now()->toDateString())
             ->where('status', '!=', 'paid')
             ->count();
 
@@ -98,12 +99,7 @@ class ProgramObligationStats extends StatsOverviewWidget
     protected function getObligationsChart(): array
     {
         // Get last 7 days of obligation creation data
-        $chartData = [];
-        for ($i = 6; $i >= 0; $i--) {
-            $date = now()->subDays($i);
-            $count = ProgramObligation::whereDate('created_at', $date->toDateString())->count();
-            $chartData[] = $count;
-        }
+        $chartData = DailyCountSeries::lastDays(ProgramObligation::query(), 'created_at');
 
         return $chartData;
     }

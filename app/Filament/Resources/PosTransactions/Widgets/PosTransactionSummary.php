@@ -24,10 +24,10 @@ class PosTransactionSummary extends BaseWidget
         $completedTransactions = (clone $baseQuery)->where('status', 'completed')->count();
         $refundedTransactions = (clone $baseQuery)->where('status', 'refunded')->count();
         $totalOmzet = (clone $baseQuery)->where('status', 'completed')->sum('total_amount');
-        $todayTransactions = (clone $baseQuery)->whereDate('transaction_date', today())->count();
+        $todayTransactions = (clone $baseQuery)->whereOnDate('transaction_date', today())->count();
         $todayOmzet = (clone $baseQuery)
             ->where('status', 'completed')
-            ->whereDate('transaction_date', today())
+            ->whereOnDate('transaction_date', today())
             ->sum('total_amount');
 
         return [

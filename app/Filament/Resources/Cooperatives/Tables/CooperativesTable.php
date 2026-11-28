@@ -60,8 +60,8 @@ class CooperativesTable
                     ->getStateUsing(fn ($record) => MediaUrl::fromKey($record->logo))
                     ->imageHeight(40)
                     ->defaultImageUrl(fn ($record) => match ($record->type ?? null) {
-                        CooperativeType::Umum => url('/assets/logos/logo-koperasi.png'),
-                        default => url('/assets/logos/logo-kdkmp.png'),
+                        CooperativeType::Umum => url('/assets/logos/avatar-koperasi.png'),
+                        default => url('/assets/logos/avatar-kdkmp.png'),
                     }),
                 TextColumn::make('name')
                     ->label('Nama Koperasi')

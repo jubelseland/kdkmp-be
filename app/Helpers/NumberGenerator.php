@@ -72,7 +72,7 @@ class NumberGenerator
         try {
             $last = PosTransaction::withTrashed()
                 ->where('cooperative_id', $cooperativeId)
-                ->whereDate('transaction_date', $today)
+                ->whereOnDate('transaction_date', $today)
                 ->orderByDesc('id')
                 ->value('transaction_number');
 

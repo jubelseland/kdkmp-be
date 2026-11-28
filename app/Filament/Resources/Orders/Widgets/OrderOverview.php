@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Orders\Widgets;
 
 use App\Models\Order;
+use App\Support\DailyCountSeries;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -21,8 +22,8 @@ class OrderOverview extends StatsOverviewWidget
         $cancelledOrders = Order::where('status', 'cancelled')->count();
 
         $totalRevenue = Order::whereIn('status', ['delivered', 'completed'])->sum('total_amount');
-        $todayOrders = Order::whereDate('order_date', today())->count();
-        $todayRevenue = Order::whereDate('order_date', today())
+        $todayOrders = Order::whereOnDate('order_date', today())->count();
+        $todayRevenue = Order::whereOnDate('order_date', today())
             ->whereIn('status', ['delivered', 'completed'])
             ->sum('total_amount');
 
@@ -73,12 +74,7 @@ class OrderOverview extends StatsOverviewWidget
     protected function getOrderChart(): array
     {
         // Get last 7 days of order data
-        $chartData = [];
-        for ($i = 6; $i >= 0; $i--) {
-            $date = now()->subDays($i);
-            $count = Order::whereDate('order_date', $date->toDateString())->count();
-            $chartData[] = $count;
-        }
+        $chartData = DailyCountSeries::lastDays(Order::query(), 'order_date');
 
         return $chartData;
     }

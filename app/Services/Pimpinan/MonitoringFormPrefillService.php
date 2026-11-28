@@ -50,15 +50,15 @@ class MonitoringFormPrefillService
         $posRevenue = (float) PosTransaction::query()
             ->where('cooperative_id', $cooperative->id)
             ->where('status', 'completed')
-            ->whereDate('transaction_date', '>=', $period->start_date)
-            ->whereDate('transaction_date', '<=', $period->end_date)
+            ->whereDateFrom('transaction_date', $period->start_date)
+            ->whereDateUntil('transaction_date', $period->end_date)
             ->sum('total_amount');
 
         $marketplaceRevenue = (float) Order::query()
             ->where('cooperative_id', $cooperative->id)
             ->where('status', 'completed')
-            ->whereDate('order_date', '>=', $period->start_date)
-            ->whereDate('order_date', '<=', $period->end_date)
+            ->whereDateFrom('order_date', $period->start_date)
+            ->whereDateUntil('order_date', $period->end_date)
             ->sum('total_amount');
 
         return $posRevenue + $marketplaceRevenue;

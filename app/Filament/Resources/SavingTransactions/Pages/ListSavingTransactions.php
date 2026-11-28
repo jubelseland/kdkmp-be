@@ -190,11 +190,11 @@ class ListSavingTransactions extends ListRecords
                     }
 
                     if (! empty($data['transaction_date_start'])) {
-                        $query->whereDate('transaction_date', '>=', Carbon::parse($data['transaction_date_start'])->startOfDay());
+                        $query->whereDateFrom('transaction_date', Carbon::parse($data['transaction_date_start'])->startOfDay());
                     }
 
                     if (! empty($data['transaction_date_end'])) {
-                        $query->whereDate('transaction_date', '<=', Carbon::parse($data['transaction_date_end'])->endOfDay());
+                        $query->whereDateUntil('transaction_date', Carbon::parse($data['transaction_date_end'])->endOfDay());
                     }
 
                     $query->orderByDesc('transaction_date')->orderByDesc('created_at');

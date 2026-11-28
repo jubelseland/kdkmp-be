@@ -97,7 +97,7 @@ class MonitoringNotificationService
             $monitorings = CooperativeMonitoring::query()
                 ->with(['reportingPeriod', 'cooperative'])
                 ->where('status', MonitoringStatus::Sudah->value)
-                ->whereDate('follow_up_due_at', $today->copy()->addDays($daysLeft)->toDateString())
+                ->whereOnDate('follow_up_due_at', $today->copy()->addDays($daysLeft)->toDateString())
                 ->withCount([
                     'findings as awaiting_follow_up_count' => fn (Builder $query) => $query
                         ->where('cooperative_monitoring_findings.status', FollowUpStatus::Open->value)

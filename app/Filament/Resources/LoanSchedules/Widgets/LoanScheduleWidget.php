@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\LoanSchedules\Widgets;
 
 use App\Models\LoanSchedule;
+use App\Support\DailyCountSeries;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -60,12 +61,7 @@ class LoanScheduleWidget extends StatsOverviewWidget
     protected function getScheduleChart(): array
     {
         // Get last 7 days of schedule data
-        $chartData = [];
-        for ($i = 6; $i >= 0; $i--) {
-            $date = now()->subDays($i);
-            $count = LoanSchedule::whereDate('created_at', $date->toDateString())->count();
-            $chartData[] = $count;
-        }
+        $chartData = DailyCountSeries::lastDays(LoanSchedule::query(), 'created_at');
 
         return $chartData;
     }

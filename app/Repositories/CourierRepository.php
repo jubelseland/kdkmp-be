@@ -49,11 +49,11 @@ class CourierRepository implements CourierRepositoryInterface
         }
 
         if (! empty($filters['from_date'])) {
-            $query->whereDate('created_at', '>=', $filters['from_date']);
+            $query->whereDateFrom('created_at', $filters['from_date']);
         }
 
         if (! empty($filters['to_date'])) {
-            $query->whereDate('created_at', '<=', $filters['to_date']);
+            $query->whereDateUntil('created_at', $filters['to_date']);
         }
 
         return $query->paginate($perPage);
@@ -88,11 +88,11 @@ class CourierRepository implements CourierRepositoryInterface
         }
 
         if (! empty($filters['start_date'])) {
-            $query->whereDate('created_at', '>=', $filters['start_date']);
+            $query->whereDateFrom('created_at', $filters['start_date']);
         }
 
         if (! empty($filters['end_date'])) {
-            $query->whereDate('created_at', '<=', $filters['end_date']);
+            $query->whereDateUntil('created_at', $filters['end_date']);
         }
 
         $transactions = $query->paginate($perPage);
@@ -205,8 +205,7 @@ class CourierRepository implements CourierRepositoryInterface
 
         $totalEarnedThisMonth = $wallet->transactions()
             ->where('type', 'credit')
-            ->whereMonth('created_at', now()->month)
-            ->whereYear('created_at', now()->year)
+            ->whereInMonthOf('created_at', now())
             ->sum('amount');
 
         $totalEarnedThisWeek = $wallet->transactions()

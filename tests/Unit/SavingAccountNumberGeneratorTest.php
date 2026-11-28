@@ -6,9 +6,10 @@ use App\Models\Cooperative;
 use App\Models\Member;
 use App\Models\SavingAccount;
 use App\Models\SavingType;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-uses(TestCase::class);
+uses(TestCase::class, RefreshDatabase::class);
 
 it('menghasilkan nomor rekening pokok dengan format tahun jenis urut', function (): void {
     $cooperative = Cooperative::create([

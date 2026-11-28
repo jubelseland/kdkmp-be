@@ -23,7 +23,7 @@
     <!-- Header -->
     <div class="flex items-center justify-between">
       <a href="{{ route('home') }}" class="-m-1.5 p-1.5 flex items-center gap-2">
-        <img src="{{ asset('assets/logos/logo-navbar.png') }}"
+        <img src="{{ asset('assets/logos/logo-navbar.webp') }}"
           alt="Portal Koperasi Umum Kabupaten Tangerang"
           class="h-16 w-auto">
       </a>

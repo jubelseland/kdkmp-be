@@ -51,7 +51,7 @@
 
             <!-- Maskot Center -->
             <div class="absolute inset-0 flex items-center justify-center z-10">
-                <img src="{{ asset('assets/logos/logo-maskot.png') }}"
+                <img src="{{ asset('assets/logos/logo-maskot.webp') }}"
                     alt="Maskot Koperasi"
                     class="w-68 h-auto drop-shadow-2xl animate-bounce-slow">
             </div>

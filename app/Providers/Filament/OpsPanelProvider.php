@@ -50,7 +50,7 @@ class OpsPanelProvider extends PanelProvider
             ->brandName('Ops')
             ->brandLogo(asset('assets/logos/logo-dashboard-kdkmp.png'))
             ->brandLogoHeight('3rem')
-            ->favicon(asset('assets/icons/favicon-maskot.svg'))
+            ->favicon(asset('assets/icons/favicon-maskot-32.png'))
             ->colors([
                 'primary' => Color::Red,
             ])

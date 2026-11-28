@@ -54,7 +54,7 @@ class SuperadminUmumPanelProvider extends PanelProvider
             ->brandName('Dinas Koperasi Umum')
             ->brandLogo(asset('assets/logos/logo-dashboard-eksisting.png'))
             ->brandLogoHeight('3rem')
-            ->favicon(asset('assets/icons/favicon-maskot.svg'))
+            ->favicon(asset('assets/icons/favicon-maskot-32.png'))
             ->colors([
                 'primary' => Color::Violet,
             ])

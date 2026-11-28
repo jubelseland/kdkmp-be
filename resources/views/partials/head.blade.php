@@ -3,9 +3,10 @@
 
 <title>{{ $title ?? config('app.name') }}</title>
 
-<link rel="icon" href="{{ asset('assets/icons/favicon-maskot.svg') }}" type="image/svg+xml">
-<link rel="icon" href="{{ asset('assets/icons/favicon-maskot.svg') }}" sizes="any">
-<link rel="apple-touch-icon" href="{{ asset('assets/icons/favicon-maskot.svg') }}">
+<link rel="icon" href="{{ asset('favicon.ico') }}" sizes="48x48">
+<link rel="icon" href="{{ asset('assets/icons/favicon-maskot-32.png') }}" type="image/png" sizes="32x32">
+<link rel="icon" href="{{ asset('assets/icons/favicon-maskot-192.png') }}" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="{{ asset('assets/icons/apple-touch-icon-maskot.png') }}">
 
 <link rel="preconnect" href="https://fonts.bunny.net">
 <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600" rel="stylesheet" />

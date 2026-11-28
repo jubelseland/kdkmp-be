@@ -62,7 +62,7 @@
                         sm:gap-4 lg:gap-5 lg:px-10">
 
                 <div class="maskot-float">
-                    <img src="{{ asset('assets/logos/logo-maskot.png') }}"
+                    <img src="{{ asset('assets/logos/logo-maskot.webp') }}"
                          alt="Maskot KDKMP"
                          class="h-24 w-auto drop-shadow-2xl sm:h-32 md:h-40 lg:h-48 xl:h-56">
                 </div>
@@ -169,7 +169,7 @@
                         sm:gap-4 lg:gap-5 lg:px-10">
 
                 <div class="maskot-float-delay">
-                    <img src="{{ asset('assets/logos/logo-maskot.png') }}"
+                    <img src="{{ asset('assets/logos/logo-maskot.webp') }}"
                          alt="Maskot Koperasi Umum"
                          class="h-24 w-auto drop-shadow-2xl sm:h-32 md:h-40 lg:h-48 xl:h-56">
                 </div>

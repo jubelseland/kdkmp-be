@@ -1,0 +1,216 @@
+/* ===== Bingkai panel: bar atas gelap + permukaan membulat =====
+ * Dipakai semua tema panel; tiap tema cukup mengisi --app-shell-color (versi tua warna brand).
+ * Bar atas dan latar halaman memakai satu warna "bingkai", sedangkan menu samping dan
+ * konten berada di permukaan membulat di bawahnya. Halaman tanpa bar atas (login, kasir)
+ * tidak terkena karena semua aturan dibatasi ke .fi-body-has-topbar.
+ */
+.fi-body {
+    --topbar-height: 4rem;
+    --app-shell-gap: 0.625rem;
+    --app-shell-radius: 1.5rem;
+    --app-shell-bg: var(--app-shell-color);
+    --app-surface-bg: var(--gray-100);
+    --app-content-bg: var(--gray-50);
+}
+
+.fi-body.fi-body-has-topbar {
+    background-color: var(--app-shell-bg);
+}
+
+.fi-body-has-topbar .fi-topbar {
+    background-color: var(--app-shell-bg);
+    box-shadow: none;
+}
+
+/* Permukaan dikunci setinggi layar (halaman tidak ikut scroll) agar keempat sudutnya selalu
+ * terlihat; hanya area konten yang di-scroll. */
+.fi-body.fi-body-has-topbar {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+}
+
+/* position: relative menjadikan permukaan dan area scroll sebagai acuan elemen absolut
+ * (mis. label .fi-sr-only), sehingga elemen itu ikut terpotong dan tidak memanjangkan halaman. */
+.fi-body-has-topbar .fi-layout {
+    position: relative;
+    width: auto;
+    height: calc(100dvh - var(--topbar-height) - var(--app-shell-gap));
+    margin: 0 var(--app-shell-gap) var(--app-shell-gap);
+    border-radius: var(--app-shell-radius);
+    background-color: var(--app-surface-bg);
+    overflow: hidden;
+}
+
+.fi-body.fi-body-has-topbar .fi-main-ctn {
+    position: relative;
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: var(--app-shell-radius);
+    background-color: var(--app-content-bg);
+}
+
+.fi-body-has-topbar .fi-main {
+    height: auto;
+    padding-bottom: 2.5rem;
+}
+
+@media (width >= 64rem) {
+    .fi-body-has-topbar .fi-sidebar {
+        height: 100%;
+    }
+
+    .fi-body-has-topbar .fi-main-ctn {
+        border-start-start-radius: 0;
+        border-end-start-radius: 0;
+    }
+}
+
+/* Menu aktif: pil putih; warna ikon dan teks tetap mengikuti warna utama panel. */
+.fi-body-has-topbar .fi-sidebar-item.fi-sidebar-item-has-url > .fi-sidebar-item-btn {
+    @apply rounded-xl hover:bg-white/70 focus-visible:bg-white/70;
+}
+
+.fi-body-has-topbar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+    @apply bg-white shadow-xs ring-1 ring-gray-950/5 hover:bg-white;
+}
+
+/* ===== Footer menu samping (resources/views/filament/sidebar/footer.blade.php) =====
+ * Menempel di bawah; navigasi di atasnya yang di-scroll. Tombol lipat dipindahkan ke sini.
+ */
+.fi-body-has-topbar .fi-topbar-collapse-sidebar-btn-ctn {
+    display: none;
+}
+
+.app-sidebar-footer {
+    @apply mx-4 flex shrink-0 flex-col gap-y-2 border-t border-gray-950/10 py-3;
+}
+
+.app-sidebar-footer-actions {
+    @apply flex items-center justify-between;
+}
+
+.app-sidebar-footer-btn {
+    @apply flex size-9 cursor-pointer items-center justify-center rounded-lg text-gray-700 outline-hidden transition duration-75 hover:bg-white focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-primary-500;
+}
+
+.app-sidebar-footer-icon {
+    @apply size-5;
+}
+
+.app-sidebar-search {
+    @apply flex h-10 items-center gap-x-2 rounded-xl bg-white px-3 ring-2 ring-primary-500/60;
+}
+
+.app-sidebar-search-icon {
+    @apply size-5 shrink-0 text-gray-700;
+}
+
+.app-sidebar-search-input {
+    @apply min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-gray-950 outline-hidden placeholder:text-gray-500 focus:ring-0;
+
+    &::-webkit-search-cancel-button {
+        display: none;
+    }
+}
+
+.app-sidebar-search-close {
+    @apply flex shrink-0 cursor-pointer items-center justify-center rounded-md p-0.5 outline-hidden hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-primary-500;
+}
+
+.app-sidebar-search-empty {
+    @apply px-1 text-sm text-gray-500;
+}
+
+/* Saat mencari: sembunyikan menu yang tidak cocok dan paksa grup terlipat terbuka
+ * (x-collapse memakai atribut dan style inline). */
+.app-sidebar-searching {
+    & .app-search-hidden {
+        display: none !important;
+    }
+
+    & .fi-sidebar-group-collapse-btn {
+        visibility: hidden;
+    }
+
+    & .fi-sidebar-group-items {
+        display: flex !important;
+        height: auto !important;
+        overflow: visible !important;
+    }
+}
+
+/* Grup terlipat membawa [hidden], yang oleh preflight Tailwind disembunyikan dengan !important
+ * di layer base; hanya aturan !important dari layer yang sama dengan spesifisitas lebih tinggi
+ * yang bisa mengalahkannya. */
+@layer base {
+    .app-sidebar-searching .fi-sidebar-group-items[hidden] {
+        display: flex !important;
+        height: auto !important;
+        overflow: visible !important;
+    }
+}
+
+/* Hanya panahnya yang berbalik (ke kanan = buka); garis panel tetap di kiri. */
+.app-sidebar-toggle-chevron {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform 200ms;
+
+    &.app-sidebar-toggle-chevron-collapsed {
+        transform: rotate(180deg);
+    }
+}
+
+/* Menu ikon-saja di desktop: tombol di tengah, di bawah ikon. */
+@media (width >= 64rem) {
+    .fi-body-has-topbar.fi-body-has-sidebar-collapsible-on-desktop .fi-sidebar:not(.fi-sidebar-open) {
+        & .app-sidebar-footer {
+            @apply mx-2;
+        }
+
+        & .app-sidebar-footer-actions {
+            @apply justify-center;
+        }
+    }
+}
+
+/* ===== Isi bar atas di atas latar gelap =====
+ * Aturan tombol dibatasi ke pemicu di bar atas, agar tombol di dalam dropdown, modal
+ * notifikasi, dan hasil pencarian tetap berwarna normal.
+ */
+.fi-body-has-topbar .fi-topbar > .fi-icon-btn,
+.fi-body-has-topbar .fi-topbar-end .fi-dropdown-trigger .fi-icon-btn,
+.fi-body-has-topbar .fi-topbar-end .fi-modal-trigger > .fi-icon-btn {
+    /* Penting: pemilih panel membawa latar terang sendiri (bg-gray-100). */
+    @apply rounded-full bg-transparent! text-white/85! hover:bg-white/10! hover:text-white! focus-visible:bg-white/10!;
+
+    & .fi-icon {
+        @apply text-current;
+    }
+}
+
+/* Pemilih panel, lonceng, dan avatar: lingkaran bergaris. */
+.fi-body-has-topbar .fi-topbar-end .fi-dropdown-trigger .fi-icon-btn,
+.fi-body-has-topbar .fi-topbar-end .fi-modal-trigger > .fi-icon-btn,
+.fi-body-has-topbar .fi-topbar .fi-user-menu-trigger {
+    @apply size-9 rounded-full ring-1 ring-white/25;
+}
+
+.fi-body-has-topbar .fi-topbar .fi-user-menu-trigger {
+    @apply flex items-center justify-center hover:bg-white/10;
+}
+
+.fi-body-has-topbar .fi-topbar .fi-global-search-field .fi-input-wrp {
+    @apply rounded-full bg-white/10 ring-white/20 focus-within:ring-white/70;
+
+    & .fi-input {
+        @apply text-white placeholder:text-white/70;
+    }
+
+    & .fi-icon {
+        @apply text-white/70;
+    }
+}

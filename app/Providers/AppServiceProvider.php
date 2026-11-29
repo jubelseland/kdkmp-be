@@ -196,6 +196,7 @@ class AppServiceProvider extends ServiceProvider
         $this->registerSimkopdesFilamentTopbarBadge();
         $this->registerCollapsedSidebarGroups();
         $this->registerSidebarFooter();
+        $this->registerScrollbarAutohide();
 
         // Override Breezy UpdatePassword component dengan komponen custom kita
         // Menggunakan event ServingFilament untuk override setelah plugin boot
@@ -450,6 +451,17 @@ class AppServiceProvider extends ServiceProvider
         FilamentView::registerRenderHook(
             PanelsRenderHook::SIDEBAR_FOOTER,
             fn (): string => view('filament.sidebar.footer')->render(),
+        );
+    }
+
+    /**
+     * Menandai area yang sedang di-scroll agar scrollbar hanya tampil saat dipakai.
+     */
+    protected function registerScrollbarAutohide(): void
+    {
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::BODY_END,
+            fn (): string => view('filament.hooks.scrollbar-autohide')->render(),
         );
     }
 

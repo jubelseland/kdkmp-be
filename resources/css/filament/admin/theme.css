@@ -26,11 +26,6 @@
     color: #e20e1a;
 }
 
-/* ===== Stats widget border accent ===== */
-.fi-wi-stats-overview-stat {
-    border-left: 3px solid #e20e1a !important;
-}
-
 /* Judul inline di toolbar tabel (sejajar search) */
 .fi-btn.fi-ta-inline-heading {
     padding-inline: 0 !important;

@@ -11,6 +11,9 @@
     --app-shell-bg: var(--app-shell-color);
     --app-surface-bg: var(--gray-100);
     --app-content-bg: var(--gray-50);
+    --app-card-radius: 1.25rem;
+    --app-scrollbar-thumb: color-mix(in oklab, var(--gray-500) 45%, transparent);
+    --app-scrollbar-thumb-hover: color-mix(in oklab, var(--gray-500) 70%, transparent);
 }
 
 .fi-body.fi-body-has-topbar {
@@ -212,5 +215,84 @@
 
     & .fi-icon {
         @apply text-white/70;
+    }
+}
+
+/* ===== Isi halaman ===== */
+.fi-body-has-topbar .fi-header-heading {
+    @apply text-2xl font-semibold tracking-tight sm:text-3xl;
+}
+
+.fi-body-has-topbar .fi-section:not(.fi-section-not-contained):not(.fi-aside),
+.fi-body-has-topbar .fi-ta-ctn,
+.fi-body-has-topbar .fi-wi-stats-overview-stat {
+    border-radius: var(--app-card-radius);
+    @apply shadow-none ring-gray-200;
+}
+
+/* Tanpa ini kolom section melebar mengikuti isi terlebar (kartu statistik di dasbor
+ * pimpinan terpotong di kanan). */
+.fi-body-has-topbar .fi-section.fi-section-not-contained {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+/* Garis aksen kartu statistik mengikuti warna utama panel. */
+.fi-body-has-topbar .fi-wi-stats-overview-stat {
+    border-left: 3px solid var(--primary-600) !important;
+}
+
+/* ===== Scrollbar =====
+ * Tipis, tanpa tombol panah, dan baru terlihat saat elemennya di-scroll
+ * (.app-is-scrolling diatur resources/views/filament/hooks/scrollbar-autohide.blade.php).
+ */
+.fi-body-has-topbar ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+    background: transparent;
+}
+
+.fi-body-has-topbar ::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
+.fi-body-has-topbar ::-webkit-scrollbar-track,
+.fi-body-has-topbar ::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+.fi-body-has-topbar ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 9999px;
+    background-color: transparent;
+    background-clip: padding-box;
+}
+
+.fi-body-has-topbar .app-is-scrolling::-webkit-scrollbar-thumb {
+    background-color: var(--app-scrollbar-thumb);
+}
+
+.fi-body-has-topbar ::-webkit-scrollbar-thumb:hover,
+.fi-body-has-topbar ::-webkit-scrollbar-thumb:active {
+    background-color: var(--app-scrollbar-thumb-hover);
+}
+
+/* Tabel yang lebih lebar dari layar tetap menampilkan scrollbar, agar kolom tersembunyi
+ * tidak terlewat oleh pengguna mouse. */
+.fi-body-has-topbar .fi-ta-content-ctn::-webkit-scrollbar-thumb {
+    background-color: var(--app-scrollbar-thumb);
+}
+
+/* Firefox tidak mengenal ::-webkit-scrollbar. */
+@supports not selector(::-webkit-scrollbar) {
+    .fi-body-has-topbar * {
+        scrollbar-width: thin;
+        scrollbar-color: transparent transparent;
+    }
+
+    .fi-body-has-topbar .app-is-scrolling,
+    .fi-body-has-topbar .fi-ta-content-ctn {
+        scrollbar-color: var(--app-scrollbar-thumb) transparent;
     }
 }

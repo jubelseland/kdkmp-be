@@ -14,4 +14,11 @@
 <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600" rel="stylesheet" />
 
 @vite(['resources/css/app.css', 'resources/js/app.js'])
-@fluxAppearance
+@if ($forceLightMode ?? false)
+    {{-- Halaman ini didesain terang saja; preferensi tampilan pengguna tidak diubah --}}
+    <script>
+        window.Flux = { applyAppearance: () => document.documentElement.classList.remove('dark') };
+    </script>
+@else
+    @fluxAppearance
+@endif

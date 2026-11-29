@@ -1,8 +1,8 @@
 <x-layouts.auth>
     <div class="flex flex-col gap-6">
         <x-auth-header
-            :title="__('Confirm password')"
-            :description="__('This is a secure area of the application. Please confirm your password before continuing.')" />
+            :title="__('Konfirmasi Kata Sandi')"
+            :description="__('Ini area aman aplikasi. Konfirmasi kata sandi Anda untuk melanjutkan.')" />
 
         <x-auth-session-status class="text-center" :status="session('status')" />
 
@@ -11,11 +11,11 @@
 
             <flux:input
                 name="password"
-                :label="__('Password')"
+                :label="__('Kata Sandi')"
                 type="password"
                 required
                 autocomplete="current-password"
-                :placeholder="__('Password')"
+                :placeholder="__('Kata Sandi')"
                 viewable />
 
             <flux:button
@@ -23,7 +23,7 @@
                 type="submit"
                 class="w-full bg-red-600 text-white shadow-sm hover:bg-red-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
                 data-test="confirm-password-button">
-                {{ __('Confirm') }}
+                {{ __('Konfirmasi') }}
             </flux:button>
         </form>
     </div>

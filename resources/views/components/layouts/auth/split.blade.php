@@ -2,7 +2,7 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full">
 
 <head>
-    @include('partials.head')
+    @include('partials.head', ['forceLightMode' => true])
 </head>
 
 <body class="min-h-screen bg-neutral-50 antialiased">

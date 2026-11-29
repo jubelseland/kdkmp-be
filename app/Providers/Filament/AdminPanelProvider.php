@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use AchyutN\FilamentLogViewer\FilamentLogViewer;
+use App\Filament\AvatarProviders\InitialsAvatarProvider;
 use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\UpdatePassword;
 use App\Models\Cooperative;
@@ -120,6 +121,8 @@ class AdminPanelProvider extends PanelProvider
                 SetPermissionTeam::class,
             ], isPersistent: true)
             ->databaseNotifications()
+            ->databaseNotificationsPolling('120s')
+            ->defaultAvatarProvider(InitialsAvatarProvider::class)
             ->databaseTransactions()
             ->plugins([
                 GlobalSearchModalPlugin::make(),

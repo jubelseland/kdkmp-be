@@ -3,13 +3,16 @@
 namespace App\Providers\Filament;
 
 use AchyutN\FilamentLogViewer\FilamentLogViewer;
+use App\Filament\AvatarProviders\InitialsAvatarProvider;
 use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\UpdatePassword;
 use App\Models\Cooperative;
 use App\Models\User;
+use App\Support\PanelSpaExceptions;
 use App\Support\SafePermission;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
+use Filament\Enums\ThemeMode;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -42,10 +45,12 @@ class KoperasiPanelProvider extends PanelProvider
             ->searchableTenantMenu()
             ->sidebarCollapsibleOnDesktop()
             ->viteTheme('resources/css/filament/koperasi/theme.css')
-            ->darkMode(false)
+            ->darkMode()
+            ->defaultThemeMode(ThemeMode::Light)
             ->spa()
-            ->spaUrlExceptions([
+            ->spaUrlExceptions(fn (): array => [
                 '*/pos',
+                ...PanelSpaExceptions::for('koperasi'),
             ])
             ->brandName('Koperasi Eksisting')
             ->brandLogo(asset('assets/logos/logo-dashboard-eksisting.png'))
@@ -114,6 +119,8 @@ class KoperasiPanelProvider extends PanelProvider
                 SetPermissionTeam::class,
             ], isPersistent: true)
             ->databaseNotifications()
+            ->databaseNotificationsPolling('120s')
+            ->defaultAvatarProvider(InitialsAvatarProvider::class)
             ->databaseTransactions()
             ->plugins([
                 GlobalSearchModalPlugin::make(),

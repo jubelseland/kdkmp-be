@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\AvatarProviders\InitialsAvatarProvider;
 use App\Filament\Pages\HomePage;
 use App\Filament\Resources\Articles\ArticleResource;
 use App\Filament\Resources\ChartOfAccounts\ChartOfAccountResource;
@@ -19,8 +20,10 @@ use App\Filament\Resources\Villages\VillageResource;
 use App\Filament\Superadmin\Pages\Dashboard;
 use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\UpdatePassword;
+use App\Support\PanelSpaExceptions;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
+use Filament\Enums\ThemeMode;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -50,7 +53,9 @@ class SuperadminPanelProvider extends PanelProvider
             ->loginRouteSlug('login')
             ->sidebarCollapsibleOnDesktop()
             ->spa()
-            ->darkMode(false)
+            ->spaUrlExceptions(fn (): array => PanelSpaExceptions::for('superadmin'))
+            ->darkMode()
+            ->defaultThemeMode(ThemeMode::Light)
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->brandName('Dinas')
             ->brandLogo(asset('assets/logos/logo-dashboard-kdkmp.png'))
@@ -146,6 +151,8 @@ class SuperadminPanelProvider extends PanelProvider
                     ->icon('heroicon-o-cog-6-tooth'),
             ])
             ->databaseNotifications()
+            ->databaseNotificationsPolling('120s')
+            ->defaultAvatarProvider(InitialsAvatarProvider::class)
             ->databaseTransactions();
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use AchyutN\FilamentLogViewer\FilamentLogViewer;
+use App\Filament\AvatarProviders\InitialsAvatarProvider;
 use App\Filament\Ops\Pages\Backups;
 use App\Filament\Ops\Pages\Dashboard;
 use App\Filament\Resources\Roles\RoleResource;
@@ -10,9 +11,11 @@ use App\Filament\Resources\Users\UserResource;
 use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\UpdatePassword;
 use App\Models\User;
+use App\Support\PanelSpaExceptions;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
+use Filament\Enums\ThemeMode;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -44,8 +47,10 @@ class OpsPanelProvider extends PanelProvider
             ->path('ops')
             ->loginRouteSlug('login')
             ->spa()
+            ->spaUrlExceptions(fn (): array => PanelSpaExceptions::for('ops'))
             ->sidebarCollapsibleOnDesktop()
-            ->darkMode(false)
+            ->darkMode()
+            ->defaultThemeMode(ThemeMode::Light)
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->brandName('Ops')
             ->brandLogo(asset('assets/logos/logo-dashboard-kdkmp.png'))
@@ -138,6 +143,8 @@ class OpsPanelProvider extends PanelProvider
                     ->icon('heroicon-o-cog-6-tooth'),
             ])
             ->databaseNotifications()
+            ->databaseNotificationsPolling('120s')
+            ->defaultAvatarProvider(InitialsAvatarProvider::class)
             ->databaseTransactions();
     }
 }

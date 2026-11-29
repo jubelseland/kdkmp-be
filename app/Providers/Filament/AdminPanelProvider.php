@@ -3,13 +3,16 @@
 namespace App\Providers\Filament;
 
 use AchyutN\FilamentLogViewer\FilamentLogViewer;
+use App\Filament\AvatarProviders\InitialsAvatarProvider;
 use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\UpdatePassword;
 use App\Models\Cooperative;
 use App\Models\User;
+use App\Support\PanelSpaExceptions;
 use App\Support\SafePermission;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
+use Filament\Enums\ThemeMode;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -45,10 +48,12 @@ class AdminPanelProvider extends PanelProvider
             ->searchableTenantMenu()
             ->sidebarCollapsibleOnDesktop()
             ->viteTheme('resources/css/filament/admin/theme.css')
-            ->darkMode(false)
+            ->darkMode()
+            ->defaultThemeMode(ThemeMode::Light)
             ->spa()
-            ->spaUrlExceptions([
+            ->spaUrlExceptions(fn (): array => [
                 '*/pos',
+                ...PanelSpaExceptions::for('admin'),
             ])
             ->brandName('Koperasi Merah Putih')
             ->brandLogo(asset('assets/logos/logo-dashboard-kdkmp.png'))
@@ -120,6 +125,8 @@ class AdminPanelProvider extends PanelProvider
                 SetPermissionTeam::class,
             ], isPersistent: true)
             ->databaseNotifications()
+            ->databaseNotificationsPolling('120s')
+            ->defaultAvatarProvider(InitialsAvatarProvider::class)
             ->databaseTransactions()
             ->plugins([
                 GlobalSearchModalPlugin::make(),

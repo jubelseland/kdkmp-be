@@ -2,13 +2,16 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\AvatarProviders\InitialsAvatarProvider;
 use App\Filament\Pimpinan\Pages\Dashboard;
 use App\Filament\Resources\Cooperatives\CooperativeResource;
 use App\Filament\Resources\Cooperatives\Resources\Monitorings\MonitoringResource;
 use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\UpdatePassword;
+use App\Support\PanelSpaExceptions;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
+use Filament\Enums\ThemeMode;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -35,8 +38,10 @@ class PimpinanPanelProvider extends PanelProvider
             ->path('pimpinan')
             ->loginRouteSlug('login')
             ->spa()
+            ->spaUrlExceptions(fn (): array => PanelSpaExceptions::for('pimpinan'))
             ->sidebarCollapsibleOnDesktop()
-            ->darkMode(false)
+            ->darkMode()
+            ->defaultThemeMode(ThemeMode::Light)
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->brandName('Pimpinan')
             ->brandLogo(asset('assets/logos/logo-dashboard-kdkmp.png'))
@@ -98,6 +103,8 @@ class PimpinanPanelProvider extends PanelProvider
                     ->icon('heroicon-o-cog-6-tooth'),
             ])
             ->databaseNotifications()
+            ->databaseNotificationsPolling('120s')
+            ->defaultAvatarProvider(InitialsAvatarProvider::class)
             ->databaseTransactions();
     }
 }

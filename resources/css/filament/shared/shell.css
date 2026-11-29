@@ -403,7 +403,7 @@
 }
 
 /* Judul kelompok di menu pindah panel. */
-.fi-dropdown-header.panel-switch-group {
+.fi-body-has-topbar .fi-dropdown-header.panel-switch-group {
     @apply px-3 pt-3 pb-0;
 
     & span {

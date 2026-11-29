@@ -3,8 +3,12 @@
 namespace App\Http\Resources\Saving;
 
 use App\Http\Resources\ApiJsonResource;
+use App\Models\SavingWithdrawal;
 use Illuminate\Http\Request;
 
+/**
+ * @mixin SavingWithdrawal
+ */
 class SavingWithdrawalListResource extends ApiJsonResource
 {
     /**

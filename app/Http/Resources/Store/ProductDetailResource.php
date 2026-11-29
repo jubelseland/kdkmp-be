@@ -6,8 +6,12 @@ namespace App\Http\Resources\Store;
 
 use App\Http\Resources\ApiJsonResource;
 use App\Http\Resources\Store\Concerns\TransformsStoreProduct;
+use App\Models\Product;
 use Illuminate\Http\Request;
 
+/**
+ * @mixin Product
+ */
 class ProductDetailResource extends ApiJsonResource
 {
     use TransformsStoreProduct;

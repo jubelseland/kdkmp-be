@@ -3,8 +3,12 @@
 namespace App\Http\Resources\Courier;
 
 use App\Http\Resources\ApiJsonResource;
+use App\Models\CourierEducationContent;
 use Illuminate\Http\Request;
 
+/**
+ * @mixin CourierEducationContent
+ */
 class CourierEducationContentResource extends ApiJsonResource
 {
     /**

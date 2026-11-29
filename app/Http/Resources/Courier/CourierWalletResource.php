@@ -3,8 +3,12 @@
 namespace App\Http\Resources\Courier;
 
 use App\Http\Resources\ApiJsonResource;
+use App\Models\CourierWallet;
 use Illuminate\Http\Request;
 
+/**
+ * @mixin CourierWallet
+ */
 class CourierWalletResource extends ApiJsonResource
 {
     /**

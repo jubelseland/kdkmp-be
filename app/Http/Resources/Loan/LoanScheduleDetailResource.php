@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace App\Http\Resources\Loan;
 
 use App\Http\Resources\ApiJsonResource;
+use App\Models\LoanSchedule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
+/**
+ * @mixin LoanSchedule
+ */
 class LoanScheduleDetailResource extends ApiJsonResource
 {
     /**

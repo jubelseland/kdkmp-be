@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace App\Http\Resources\Store;
 
 use App\Http\Resources\ApiJsonResource;
+use App\Models\ProductCategory;
 use App\Support\MediaUrl;
 use Illuminate\Http\Request;
 
+/**
+ * @mixin ProductCategory
+ */
 class ProductCategoryResource extends ApiJsonResource
 {
     /**

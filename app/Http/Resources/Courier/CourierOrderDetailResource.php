@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Resources\Courier;
 
 use App\Http\Resources\ApiJsonResource;
+use App\Models\Order;
 use Illuminate\Http\Request;
 
+/**
+ * @mixin Order
+ */
 class CourierOrderDetailResource extends ApiJsonResource
 {
     /**

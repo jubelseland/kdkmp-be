@@ -3,8 +3,12 @@
 namespace App\Http\Resources\Saving;
 
 use App\Http\Resources\ApiJsonResource;
+use App\Models\SavingAccount;
 use Illuminate\Http\Request;
 
+/**
+ * @mixin SavingAccount
+ */
 class SavingAccountResource extends ApiJsonResource
 {
     /**

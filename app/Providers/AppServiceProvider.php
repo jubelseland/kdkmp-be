@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Filament\Navigation\PanelNavigationManager;
 use App\Listeners\LogImpersonationActivity;
 use App\Livewire\UpdatePassword;
 use App\Models\Activity;
@@ -61,6 +62,7 @@ use App\Support\NavigationBadgeCache;
 use BezhanSalleh\PanelSwitch\PanelSwitch;
 use Filament\Events\ServingFilament;
 use Filament\Facades\Filament;
+use Filament\Navigation\NavigationManager;
 use Filament\Support\Assets\AlpineComponent;
 use Filament\Support\Facades\FilamentAsset;
 use Filament\Support\Facades\FilamentView;
@@ -100,7 +102,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Susunan menu panel pengelola koperasi (lihat CooperativeMenu).
+        $this->app->scoped(NavigationManager::class, fn (): NavigationManager => new PanelNavigationManager);
     }
 
     /**

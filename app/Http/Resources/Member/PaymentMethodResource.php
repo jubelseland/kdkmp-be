@@ -6,8 +6,12 @@ namespace App\Http\Resources\Member;
 
 use App\Enums\PaymentMode;
 use App\Http\Resources\ApiJsonResource;
+use App\Models\PaymentMethod;
 use Illuminate\Http\Request;
 
+/**
+ * @mixin PaymentMethod
+ */
 class PaymentMethodResource extends ApiJsonResource
 {
     /**

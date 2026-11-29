@@ -3,8 +3,12 @@
 namespace App\Http\Resources\Auth;
 
 use App\Http\Resources\ApiJsonResource;
+use App\Models\User;
 use Illuminate\Http\Request;
 
+/**
+ * @mixin User
+ */
 class UserResource extends ApiJsonResource
 {
     /**

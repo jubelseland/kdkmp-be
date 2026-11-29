@@ -1,0 +1,44 @@
+Dokumentasi API aplikasi koperasi untuk integrasi front-end. Seluruh path relatif terhadap `/api/v1`.
+
+## Autentikasi
+
+1. Panggil `POST /auth/login`, ambil `data.access_token`.
+2. Kirim token pada endpoint yang diproteksi: `Authorization: Bearer {access_token}`.
+3. Token dicabut lewat `POST /auth/logout`.
+
+Selalu kirim header `Accept: application/json`. Sebagian endpoint juga membutuhkan data anggota; tanpa itu responsnya `404` dengan `code: member_not_found`.
+
+## Format respons
+
+Sukses:
+
+```json
+{ "success": true, "message": "...", "data": {} }
+```
+
+Gagal:
+
+```json
+{ "success": false, "message": "...", "code": "domain.alasan", "errors": { "field": ["..."] } }
+```
+
+- Tentukan alur dari `code`, bukan dari teks `message`.
+- `errors` hanya ada pada kegagalan validasi (`422`).
+- `data` dapat tidak dikirim bila tidak ada isi.
+- Daftar `code` per endpoint dibaca otomatis dari kode sumber, jadi bisa memuat kemungkinan yang jarang terjadi. `endpoint_not_found` (404) dan `method_not_allowed` (405) berlaku umum.
+
+## Pagination
+
+Daftar terpaginasi menerima `page` dan `per_page`, serta mengembalikan `meta.pagination` dan `links`.
+
+## Idempotency
+
+Mutasi finansial wajib mengirim header `Idempotency-Key` (maksimal 100 karakter, disarankan UUID). Satu aksi pengguna memakai satu key; pakai key yang sama saat retry.
+
+## Tanggal
+
+Tanggal tanpa waktu berformat `Y-m-d`; timestamp berformat ISO 8601 UTC.
+
+## Versi lama
+
+Alias `/api` (tanpa `v1`) sudah deprecated dan tidak didokumentasikan di sini. Gunakan `/api/v1`.

@@ -1,5 +1,6 @@
 <?php
 
+use App\Providers\ApiDocsServiceProvider;
 use App\Providers\AppServiceProvider;
 use App\Providers\Filament\AdminPanelProvider;
 use App\Providers\Filament\KoperasiPanelProvider;
@@ -14,6 +15,7 @@ use App\Providers\VoltServiceProvider;
 
 return [
     AppServiceProvider::class,
+    ApiDocsServiceProvider::class,
     AdminPanelProvider::class,
     KoperasiPanelProvider::class,
     OpsPanelProvider::class,

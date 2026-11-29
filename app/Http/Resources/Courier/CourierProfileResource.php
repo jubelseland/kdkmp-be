@@ -3,9 +3,13 @@
 namespace App\Http\Resources\Courier;
 
 use App\Http\Resources\ApiJsonResource;
+use App\Models\Courier;
 use App\Support\MediaUrl;
 use Illuminate\Http\Request;
 
+/**
+ * @mixin Courier
+ */
 class CourierProfileResource extends ApiJsonResource
 {
     /**

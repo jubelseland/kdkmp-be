@@ -3,9 +3,13 @@
 namespace App\Http\Resources\Store;
 
 use App\Http\Resources\ApiJsonResource;
+use App\Models\Store;
 use App\Support\MediaUrl;
 use Illuminate\Http\Request;
 
+/**
+ * @mixin Store
+ */
 class StoreResource extends ApiJsonResource
 {
     /**

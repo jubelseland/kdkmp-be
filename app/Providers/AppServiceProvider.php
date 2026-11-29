@@ -194,6 +194,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         $this->registerSimkopdesFilamentTopbarBadge();
+        $this->registerCollapsedSidebarGroups();
 
         // Override Breezy UpdatePassword component dengan komponen custom kita
         // Menggunakan event ServingFilament untuk override setelah plugin boot
@@ -427,6 +428,17 @@ class AppServiceProvider extends ServiceProvider
             SimkopdesOutbox::class,
             AppUser::class,
         ]);
+    }
+
+    /**
+     * Grup menu samping semua panel terlipat secara bawaan, kecuali grup halaman aktif.
+     */
+    protected function registerCollapsedSidebarGroups(): void
+    {
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::SIDEBAR_NAV_END,
+            fn (): string => view('filament.sidebar.collapse-groups')->render(),
+        );
     }
 
     protected function registerSimkopdesFilamentTopbarBadge(): void

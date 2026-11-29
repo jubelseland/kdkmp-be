@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
 @unless ($withoutTitle ?? false)
-    <title>{{ $title ?? config('app.name') }}</title>
+    <title>{{ filled($title ?? null) ? $title.' – '.config('app.name') : config('app.name') }}</title>
 @endunless
 
 <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="48x48">
@@ -14,4 +14,11 @@
 <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600" rel="stylesheet" />
 
 @vite(['resources/css/app.css', 'resources/js/app.js'])
-@fluxAppearance
+@if ($forceLightMode ?? false)
+    {{-- Halaman ini didesain terang saja; preferensi tampilan pengguna tidak diubah --}}
+    <script>
+        window.Flux = { applyAppearance: () => document.documentElement.classList.remove('dark') };
+    </script>
+@else
+    @fluxAppearance
+@endif

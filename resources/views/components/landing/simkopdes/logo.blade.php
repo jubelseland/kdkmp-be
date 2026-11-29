@@ -1,6 +1,7 @@
 @props([
     'size' => 'md',
     'variant' => 'default',
+    'loading' => 'lazy',
 ])
 
 @php
@@ -19,6 +20,6 @@
 <img
     src="{{ asset($logoPath) }}"
     alt="SIMKOPDES — Sistem Informasi Manajemen Koperasi Desa/Kelurahan Merah Putih"
-    loading="lazy"
+    loading="{{ $loading }}"
     {{ $attributes->merge(['class' => "{$sizeClass} w-auto object-contain"]) }}
 />

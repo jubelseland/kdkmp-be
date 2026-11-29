@@ -63,3 +63,34 @@ html.dark {
 .scrollbar-hide::-webkit-scrollbar {
     display: none; /* Chrome, Safari and Opera */
 }
+
+/* Animasi muncul saat di-scroll (atribut data-aos), digerakkan resources/js/landing.js */
+[data-aos].reveal {
+    transition:
+        opacity 0.8s ease-in-out,
+        transform 0.8s ease-in-out;
+}
+
+[data-aos].reveal:not(.is-revealed) {
+    opacity: 0;
+}
+
+[data-aos="fade-up"].reveal:not(.is-revealed) {
+    transform: translateY(60px);
+}
+
+[data-aos="fade-down"].reveal:not(.is-revealed) {
+    transform: translateY(-60px);
+}
+
+[data-aos-delay="100"].reveal {
+    transition-delay: 0.1s;
+}
+
+[data-aos-delay="300"].reveal {
+    transition-delay: 0.3s;
+}
+
+[data-aos-delay="500"].reveal {
+    transition-delay: 0.5s;
+}

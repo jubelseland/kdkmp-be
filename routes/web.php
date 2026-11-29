@@ -29,7 +29,7 @@ Route::get('/', function () {
         ->map(function (Article $article) {
             return [
                 'image' => $article->featured_image_url
-                    ?? 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?ixlib=rb-4.0.3&auto=format&fit=crop&w=3603&q=80',
+                    ?? 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=75',
                 'date' => $article->published_at?->format('Y-m-d'),
                 'date_display' => $article->formatted_published_date,
                 'category' => $article->category,

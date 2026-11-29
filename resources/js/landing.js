@@ -129,3 +129,30 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 });
+
+// Animasi muncul untuk elemen [data-aos]. Hanya elemen di bawah layar yang disembunyikan,
+// sehingga konten awal langsung terlihat dan tetap tampil bila JavaScript gagal dimuat.
+document.addEventListener("DOMContentLoaded", () => {
+    if (
+        !("IntersectionObserver" in window) ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+        return;
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+                entry.target.classList.add("is-revealed");
+                observer.unobserve(entry.target);
+            }
+        });
+    });
+
+    document.querySelectorAll("[data-aos]").forEach((element) => {
+        if (element.getBoundingClientRect().top > window.innerHeight) {
+            element.classList.add("reveal");
+            observer.observe(element);
+        }
+    });
+});

@@ -2,6 +2,7 @@
     'href' => null,
     'size' => 'default',
     'label' => 'Unduh di Google Play',
+    'loading' => 'lazy',
 ])
 
 @php
@@ -28,6 +29,6 @@
         alt=""
         aria-hidden="true"
         class="{{ $heightClass }} w-auto max-w-none object-contain"
-        loading="lazy"
+        loading="{{ $loading }}"
     />
 </a>

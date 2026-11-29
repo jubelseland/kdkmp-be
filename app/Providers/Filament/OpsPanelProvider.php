@@ -11,6 +11,7 @@ use App\Filament\Resources\Users\UserResource;
 use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\UpdatePassword;
 use App\Models\User;
+use App\Support\PanelSpaExceptions;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
@@ -46,6 +47,7 @@ class OpsPanelProvider extends PanelProvider
             ->path('ops')
             ->loginRouteSlug('login')
             ->spa()
+            ->spaUrlExceptions(fn (): array => PanelSpaExceptions::for('ops'))
             ->sidebarCollapsibleOnDesktop()
             ->darkMode()
             ->defaultThemeMode(ThemeMode::Light)

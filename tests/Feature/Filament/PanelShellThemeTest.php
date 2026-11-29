@@ -3,16 +3,40 @@
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\File;
 
-test('both panel themes share the shell stylesheet and set a dark frame colour', function (string $theme, string $colour) {
-    $css = File::get(resource_path("css/filament/{$theme}/theme.css"));
+function shellCss(): string
+{
+    return File::get(resource_path('css/filament/shared/shell.css'));
+}
 
-    expect($css)
-        ->toContain('@import "../shared/shell.css";')
-        ->toContain("--app-shell-color: {$colour};");
-})->with([
-    'merah tua' => ['admin', '#450a0a'],
-    'ungu tua' => ['koperasi', '#2e1065'],
-]);
+test('both panel themes share the shell stylesheet', function (string $theme) {
+    expect(File::get(resource_path("css/filament/{$theme}/theme.css")))
+        ->toContain('@import "../shared/shell.css";');
+})->with(['admin', 'koperasi']);
+
+test('themes never set panel colours globally because both stay loaded after switching panels', function (string $theme) {
+    expect(File::get(resource_path("css/filament/{$theme}/theme.css")))
+        ->not->toContain('--app-shell-color')
+        ->not->toContain('.fi-tenant-menu-trigger-tenant-name')
+        ->not->toMatch('/\.fi-topbar\s*\{/');
+})->with(['admin', 'koperasi']);
+
+test('the frame colour follows the panel class on the body', function () {
+    preg_match('/((?:\.fi-body\.fi-panel-[a-z-]+,?\s*)+)\{\s*--app-shell-color: #2e1065;/', shellCss(), $matches);
+    preg_match_all('/fi-panel-([a-z-]+)/', $matches[1] ?? '', $violet);
+
+    $violetThemePanels = collect(Filament::getPanels())
+        ->filter(fn ($panel): bool => str_contains(
+            (new ReflectionProperty($panel, 'viteTheme'))->getValue($panel),
+            '/koperasi/',
+        ))
+        ->keys()
+        ->sort()
+        ->values()
+        ->all();
+
+    expect(collect($violet[1])->sort()->values()->all())->toBe($violetThemePanels)
+        ->and(shellCss())->toContain('--app-shell-color: #450a0a;');
+});
 
 test('every panel uses a theme that includes the shell', function () {
     $themes = collect(Filament::getPanels())
@@ -30,13 +54,13 @@ test('every panel uses a theme that includes the shell', function () {
 });
 
 test('shell rules never apply to pages without a top bar', function () {
-    $css = File::get(resource_path('css/filament/shared/shell.css'));
-
-    preg_match_all('/^\s*(\.fi-[^{,]*)\{/m', $css, $matches);
+    preg_match_all('/^\s*(\.fi-[^{,]*)[{,]/m', shellCss(), $matches);
 
     $unscoped = collect($matches[1])
         ->map(fn (string $selector): string => trim($selector))
-        ->reject(fn (string $selector): bool => $selector === '.fi-body' || str_contains($selector, '.fi-body-has-topbar'));
+        ->reject(fn (string $selector): bool => $selector === '.fi-body'
+            || str_starts_with($selector, '.fi-body.fi-panel-')
+            || str_contains($selector, '.fi-body-has-topbar'));
 
     expect($matches[1])->not->toBeEmpty()
         ->and($unscoped->all())->toBe([]);

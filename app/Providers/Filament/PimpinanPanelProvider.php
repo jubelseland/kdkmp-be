@@ -8,6 +8,7 @@ use App\Filament\Resources\Cooperatives\CooperativeResource;
 use App\Filament\Resources\Cooperatives\Resources\Monitorings\MonitoringResource;
 use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\UpdatePassword;
+use App\Support\PanelSpaExceptions;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
 use Filament\Enums\ThemeMode;
@@ -37,6 +38,7 @@ class PimpinanPanelProvider extends PanelProvider
             ->path('pimpinan')
             ->loginRouteSlug('login')
             ->spa()
+            ->spaUrlExceptions(fn (): array => PanelSpaExceptions::for('pimpinan'))
             ->sidebarCollapsibleOnDesktop()
             ->darkMode()
             ->defaultThemeMode(ThemeMode::Light)

@@ -20,6 +20,7 @@ use App\Filament\Resources\Villages\VillageResource;
 use App\Filament\Superadmin\Pages\Dashboard;
 use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\UpdatePassword;
+use App\Support\PanelSpaExceptions;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
 use Filament\Enums\ThemeMode;
@@ -52,6 +53,7 @@ class SuperadminPanelProvider extends PanelProvider
             ->loginRouteSlug('login')
             ->sidebarCollapsibleOnDesktop()
             ->spa()
+            ->spaUrlExceptions(fn (): array => PanelSpaExceptions::for('superadmin'))
             ->darkMode()
             ->defaultThemeMode(ThemeMode::Light)
             ->viteTheme('resources/css/filament/admin/theme.css')

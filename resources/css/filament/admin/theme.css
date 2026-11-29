@@ -7,10 +7,6 @@
 @source '../../../../vendor/jeffgreco13/filament-breezy/resources/**/*';
 @source '../../../../vendor/bezhansalleh/filament-panel-switch/resources/views/**/*.blade.php';
 
-:root {
-    --app-shell-color: #450a0a;
-}
-
 /* Badge SIMKOPDES: sembunyikan di mobile, tampil di desktop */
 .simkopdes-topbar-badge {
     display: none;
@@ -20,14 +16,6 @@
     .simkopdes-topbar-badge {
         display: flex;
     }
-}
-
-.fi-tenant-menu-trigger-tenant-name {
-    color: #e20e1a;
-}
-
-.dark .fi-tenant-menu-trigger-tenant-name {
-    color: #f87171;
 }
 
 /* Judul inline di toolbar tabel (sejajar search) */

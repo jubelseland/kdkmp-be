@@ -8,6 +8,7 @@ use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\UpdatePassword;
 use App\Models\Cooperative;
 use App\Models\User;
+use App\Support\PanelSpaExceptions;
 use App\Support\SafePermission;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
@@ -47,8 +48,9 @@ class KoperasiPanelProvider extends PanelProvider
             ->darkMode()
             ->defaultThemeMode(ThemeMode::Light)
             ->spa()
-            ->spaUrlExceptions([
+            ->spaUrlExceptions(fn (): array => [
                 '*/pos',
+                ...PanelSpaExceptions::for('koperasi'),
             ])
             ->brandName('Koperasi Eksisting')
             ->brandLogo(asset('assets/logos/logo-dashboard-eksisting.png'))

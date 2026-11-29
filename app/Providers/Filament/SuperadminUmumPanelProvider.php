@@ -19,6 +19,7 @@ use App\Filament\Superadmin\Resources\AdminVerifications\AdminVerificationResour
 use App\Filament\SuperadminUmum\Pages\Dashboard;
 use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\UpdatePassword;
+use App\Support\PanelSpaExceptions;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
 use Filament\Enums\ThemeMode;
@@ -51,6 +52,7 @@ class SuperadminUmumPanelProvider extends PanelProvider
             ->loginRouteSlug('login')
             ->sidebarCollapsibleOnDesktop()
             ->spa()
+            ->spaUrlExceptions(fn (): array => PanelSpaExceptions::for('superadmin-umum'))
             ->darkMode()
             ->defaultThemeMode(ThemeMode::Light)
             ->viteTheme('resources/css/filament/koperasi/theme.css')

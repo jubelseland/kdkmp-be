@@ -18,10 +18,7 @@ test('every panel supports dark mode but opens in light mode by default', functi
 test('the shell stylesheet and tenant names have dark variants', function () {
     expect(File::get(resource_path('css/filament/shared/shell.css')))
         ->toContain('.dark .fi-body {')
-        ->toContain('.dark .app-sidebar-search {');
+        ->toContain('.dark .app-sidebar-search {')
+        ->toContain('.dark .fi-body-has-topbar .fi-tenant-menu-trigger-tenant-name');
 
-    foreach (['admin', 'koperasi'] as $theme) {
-        expect(File::get(resource_path("css/filament/{$theme}/theme.css")))
-            ->toContain('.dark .fi-tenant-menu-trigger-tenant-name');
-    }
 });

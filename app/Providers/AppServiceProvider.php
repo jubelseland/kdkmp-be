@@ -58,6 +58,7 @@ use App\Policies\ActivityPolicy;
 use App\Support\DateRangeQueryMacros;
 use App\Support\Health\ActivityLogGrowthCheck;
 use App\Support\Health\SimkopdesOutboxFailedCheck;
+use App\Support\IndonesianActivityWidgets;
 use App\Support\NavigationBadgeCache;
 use App\Support\PanelSwitchMenu;
 use BezhanSalleh\PanelSwitch\PanelSwitch;
@@ -79,6 +80,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
+use MrAdder\FilamentLogger\Support\ActivityDisplay;
 use Spatie\Health\Checks\Check;
 use Spatie\Health\Checks\Checks\CacheCheck;
 use Spatie\Health\Checks\Checks\DatabaseCheck;
@@ -148,6 +150,8 @@ class AppServiceProvider extends ServiceProvider
         $this->registerNavigationBadgeCacheFlushing();
 
         Gate::policy(Activity::class, ActivityPolicy::class);
+
+        ActivityDisplay::widgetsUsing(IndonesianActivityWidgets::replace(...));
 
         Event::listen(EnterImpersonation::class, [LogImpersonationActivity::class, 'handleEnter']);
         Event::listen(LeaveImpersonation::class, [LogImpersonationActivity::class, 'handleLeave']);

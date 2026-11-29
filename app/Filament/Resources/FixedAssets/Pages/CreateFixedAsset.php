@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\FixedAssets\Pages;
 
+use App\Filament\Concerns\HasHubResourceBreadcrumb;
 use App\Filament\Resources\FixedAssets\FixedAssetResource;
 use App\Models\FixedAsset;
 use App\Services\AutoJournalService;
@@ -12,6 +13,8 @@ use Illuminate\Support\Facades\Log;
 
 class CreateFixedAsset extends CreateRecord
 {
+    use HasHubResourceBreadcrumb;
+
     protected static string $resource = FixedAssetResource::class;
 
     public function getTitle(): string

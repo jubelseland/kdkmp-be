@@ -1,0 +1,85 @@
+<?php
+
+use App\Enums\CooperativeType;
+use App\Filament\Navigation\CooperativeHubs;
+use App\Filament\Navigation\CooperativeMenu;
+use App\Filament\Navigation\CooperativeSettings;
+use App\Models\Cooperative;
+use App\Models\User;
+use Filament\Facades\Filament;
+use Filament\Navigation\NavigationGroup;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
+/**
+ * Menu panel untuk pengguna ops (melihat semua menu).
+ *
+ * @return array<int, NavigationGroup>
+ */
+function menuFor(string $panelId, ?CooperativeType $type = null): array
+{
+    test()->actingAs(User::factory()->ops()->create());
+
+    Filament::setCurrentPanel(Filament::getPanel($panelId));
+
+    if ($type !== null) {
+        Filament::setTenant(Cooperative::create([
+            'name' => 'Koperasi Menu',
+            'slug' => 'koperasi-menu-'.$panelId,
+            'status' => 'active',
+            'type' => $type,
+        ]), isQuiet: true);
+    }
+
+    return array_values(Filament::getNavigation());
+}
+
+test('every menu entry points to an existing resource or page', function () {
+    $classes = [
+        ...array_keys(CooperativeMenu::pinned()),
+        ...collect(CooperativeMenu::items())->flatMap(fn (array $items): array => array_keys($items))->all(),
+        ...CooperativeSettings::classes(),
+        ...CooperativeHubs::cardClasses(),
+    ];
+
+    foreach ($classes as $class) {
+        expect(class_exists($class))->toBeTrue($class);
+    }
+
+    expect($classes)->toHaveCount(count(array_unique($classes)));
+});
+
+test('cooperative panels group every menu by task', function (string $panelId, CooperativeType $type) {
+    $groups = collect(menuFor($panelId, $type));
+
+    $labels = $groups->map(fn (NavigationGroup $group): ?string => $group->getLabel())->filter()->values()->all();
+    $expected = collect(CooperativeMenu::groups())->map(fn (NavigationGroup $group): string => $group->getLabel())->all();
+
+    // Setiap menu masuk ke salah satu grup usulan, tidak ada grup bawaan yang tersisa.
+    expect($labels)->toBe($expected);
+
+    $names = $groups->flatMap(fn (NavigationGroup $group) => $group->getItems())
+        ->map(fn ($item): string => $item->getLabel())
+        ->values();
+
+    // Satu-satunya nama ganda yang dulu ada ("Laporan Transaksi") sudah dibedakan.
+    expect($names->duplicates()->values()->all())->toBe([])
+        ->and($names)->toContain('Transaksi Simpanan', 'Pembayaran Angsuran', 'Penjualan Kasir', 'Transaksi Tabungan');
+
+    foreach ($groups->filter(fn (NavigationGroup $group): bool => filled($group->getLabel())) as $group) {
+        foreach ($group->getItems() as $item) {
+            expect($item->getIcon())->toBeNull("ikon ganda pada {$item->getLabel()}");
+        }
+    }
+})->with([
+    'admin KDKMP' => ['admin', CooperativeType::KDKMP],
+    'koperasi umum' => ['koperasi', CooperativeType::Umum],
+]);
+
+test('dinas panels keep their own group names', function () {
+    $labels = collect(menuFor('superadmin'))->map(fn (NavigationGroup $group): ?string => $group->getLabel());
+
+    expect($labels)->toContain('Master Data', 'Manajemen Pengguna')
+        ->not->toContain('Pengaturan', 'Anggota');
+});

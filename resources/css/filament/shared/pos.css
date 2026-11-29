@@ -1,0 +1,484 @@
+/* ===== Halaman kasir (resources/views/livewire/pos.blade.php) =====
+ * Bingkai gelap sewarna panel, produk di kiri dan keranjang di kanan. Di layar lebar halaman
+ * tidak di-scroll: hanya daftar produk dan isi keranjang, sehingga total dan tombol Bayar
+ * selalu terlihat. Di layar sempit keduanya bertumpuk.
+ */
+.fi-body:has(.app-pos) {
+    background-color: var(--app-shell-color);
+
+    & .fi-main {
+        max-width: none;
+        padding: 0 0.625rem 0.625rem;
+    }
+
+    & .fi-page-header-main-ctn {
+        gap: 0;
+        padding-block: 0;
+    }
+
+    & .fi-page-content {
+        gap: 0;
+    }
+}
+
+.app-pos-bar {
+    @apply flex w-full flex-wrap items-center gap-x-3 gap-y-2 py-2.5 text-white;
+}
+
+/* Disembunyikan di layar sempit agar bar tetap satu baris. */
+.app-pos-integration {
+    @apply hidden shrink-0 xl:block;
+
+    /* Lebih ringkas daripada di topbar panel agar nama koperasi muat. */
+    & .simkopdes-topbar-badge {
+        @apply me-0! gap-1.5 text-xs;
+    }
+
+    & img {
+        @apply h-6;
+    }
+}
+
+.app-pos-bar-title {
+    @apply min-w-0 flex-1;
+
+    & h1 {
+        @apply text-lg leading-tight font-bold uppercase;
+    }
+
+    & p {
+        @apply truncate text-sm text-white/70 uppercase;
+    }
+}
+
+.app-pos-clock {
+    @apply hidden flex-col items-end leading-tight md:flex;
+
+    & time {
+        @apply text-lg font-bold tabular-nums;
+    }
+
+    & span {
+        @apply text-xs text-white/70;
+    }
+}
+
+.app-pos-printer-status {
+    @apply hidden items-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-sm font-medium lg:flex;
+}
+
+.app-pos-dot {
+    @apply h-2 w-2 rounded-full bg-gray-400;
+}
+
+.app-pos-dot-on {
+    @apply bg-emerald-400;
+}
+
+.app-pos-bar-btn {
+    @apply flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white;
+}
+
+.app-pos-user {
+    @apply flex items-center gap-3 border-l border-white/25 pl-4 text-sm font-semibold uppercase;
+
+    & > span {
+        @apply hidden max-w-40 truncate 2xl:inline;
+    }
+}
+
+@media (width < 40rem) {
+    .app-pos-bar-btn span {
+        @apply sr-only;
+    }
+
+    .app-pos-bar {
+        @apply justify-end;
+    }
+
+    .app-pos-bar-title {
+        @apply basis-full;
+    }
+}
+
+.app-pos-grid {
+    @apply grid gap-0 overflow-hidden rounded-xl bg-gray-50 dark:bg-gray-950;
+}
+
+/* ----- Produk ----- */
+.app-pos-products {
+    @apply flex min-w-0 flex-col gap-3 p-3 sm:p-4;
+}
+
+.app-pos-search-row {
+    @apply flex gap-2;
+}
+
+.app-pos-search {
+    @apply flex min-w-0 flex-1 items-center gap-1;
+}
+
+.app-pos-search-field {
+    @apply min-w-0 flex-1;
+}
+
+.app-pos-search-icon {
+    @apply h-5 w-5 text-gray-400;
+}
+
+.app-pos-search-clear {
+    @apply cursor-pointer rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-white/10;
+}
+
+.app-pos-categories {
+    @apply mx-0 max-w-full shrink-0 self-start overflow-x-auto;
+}
+
+/* Keadaan kosong mengisi seluruh area daftar produk. */
+.app-pos-scroll:has(> .app-pos-empty-full) {
+    @apply flex min-h-80 flex-col;
+}
+
+.app-pos-empty-full {
+    @apply flex flex-1 flex-col items-center justify-center;
+}
+
+.app-pos-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    gap: 0.75rem;
+    padding: 2px;
+}
+
+.app-pos-card {
+    @apply flex cursor-pointer flex-col gap-1.5 rounded-xl bg-white p-3 shadow-sm ring-1 ring-gray-950/5 transition hover:ring-2 hover:ring-primary-600 dark:bg-gray-900 dark:ring-white/10;
+}
+
+.app-pos-card-low {
+    @apply ring-amber-400 dark:ring-amber-500;
+}
+
+.app-pos-card-image {
+    @apply h-24 w-full rounded-lg bg-gray-50 object-contain dark:bg-white/5;
+}
+
+.app-pos-placeholder {
+    @apply flex items-center justify-center bg-gray-50 text-gray-400 dark:bg-white/5 dark:text-gray-500;
+}
+
+.app-pos-card-name {
+    @apply line-clamp-2 min-h-[2.5rem] text-sm font-semibold text-gray-800 dark:text-white;
+}
+
+.app-pos-card-row {
+    @apply flex items-center justify-between gap-2;
+}
+
+.app-pos-card-price {
+    @apply text-sm font-semibold whitespace-nowrap text-primary-600 tabular-nums dark:text-primary-400;
+}
+
+.app-pos-card-stock {
+    @apply text-xs whitespace-nowrap text-gray-500 tabular-nums dark:text-gray-400;
+}
+
+.app-pos-units {
+    @apply flex flex-wrap gap-1;
+}
+
+.app-pos-unit {
+    @apply cursor-pointer rounded-md bg-gray-100 px-2 py-1 text-xs font-medium text-gray-700 hover:bg-primary-50 hover:text-primary-700 dark:bg-white/10 dark:text-gray-100;
+}
+
+.app-pos-pagination {
+    @apply shrink-0;
+}
+
+/* ----- Keranjang ----- */
+.app-pos-cart {
+    @apply flex min-w-0 flex-col border-t border-gray-200 bg-white dark:border-white/10 dark:bg-gray-900;
+}
+
+.app-pos-cart-head {
+    @apply shrink-0 space-y-2 p-4 pb-2 text-gray-800 dark:text-white;
+}
+
+.app-pos-cart-title {
+    @apply flex items-center justify-between gap-3;
+
+    & h2 {
+        @apply text-lg font-bold;
+    }
+
+    & h2 span {
+        @apply ml-1 text-xs font-medium text-gray-500;
+    }
+}
+
+/* ----- Tipe pembeli ----- */
+.app-pos-buyer {
+    @apply space-y-2;
+}
+
+.app-pos-buyer-label {
+    @apply text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400;
+}
+
+.app-pos-segment {
+    @apply grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 dark:bg-white/5;
+
+    & button {
+        @apply cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium text-gray-600 transition hover:text-gray-950 focus-visible:ring-2 focus-visible:ring-primary-600 dark:text-gray-400 dark:hover:text-white;
+    }
+
+    & button[aria-pressed='true'] {
+        @apply bg-primary-600 font-semibold text-white shadow-sm hover:text-white;
+    }
+}
+
+.app-pos-buyer-general {
+    @apply rounded-lg bg-gray-100 px-3 py-2 text-sm font-semibold ring-1 ring-gray-950/5 dark:bg-white/5 dark:ring-white/10;
+}
+
+.app-pos-member {
+    @apply relative space-y-1;
+}
+
+.app-pos-member-list {
+    @apply absolute inset-x-0 top-11 z-[60] max-h-72 overflow-y-auto rounded-lg bg-white py-1 shadow-lg ring-1 ring-gray-950/10 dark:bg-gray-900 dark:ring-white/10;
+
+    & button {
+        @apply flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left text-sm hover:bg-gray-100 dark:hover:bg-white/10;
+    }
+
+    & button[aria-selected='true'] {
+        @apply bg-gray-100 dark:bg-white/10;
+    }
+}
+
+.app-pos-member-name {
+    @apply min-w-0 truncate uppercase;
+}
+
+.app-pos-member-contact {
+    @apply shrink-0 font-mono text-xs text-gray-400;
+}
+
+.app-pos-member-none {
+    @apply px-4 py-3 text-center text-xs text-gray-500 dark:text-gray-400;
+}
+
+.app-pos-buyer-hint {
+    @apply text-xs text-gray-500 dark:text-gray-400;
+}
+
+.app-pos-link {
+    @apply cursor-pointer text-xs font-semibold text-primary-600 hover:underline dark:text-primary-400;
+}
+
+.app-pos-cart-empty {
+    @apply flex flex-1 flex-col items-center justify-center py-10 text-gray-500 dark:text-gray-400;
+}
+
+.app-pos-cart-body {
+    @apply flex min-h-0 flex-1 flex-col;
+}
+
+.app-pos-lines {
+    @apply px-4;
+}
+
+.app-pos-line {
+    display: grid;
+    grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+    row-gap: 0.375rem;
+    @apply border-b border-gray-100 py-2.5 dark:border-white/10;
+}
+
+.app-pos-line-image {
+    @apply h-11 w-11 rounded-lg object-cover;
+}
+
+.app-pos-line-name {
+    @apply truncate text-sm font-semibold text-gray-800 dark:text-white;
+}
+
+.app-pos-line-meta {
+    @apply flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400;
+}
+
+.app-pos-line-total {
+    @apply text-right text-sm font-bold whitespace-nowrap text-gray-900 tabular-nums dark:text-white;
+}
+
+.app-pos-line-discount {
+    grid-column: 2 / 3;
+
+    & label {
+        @apply mb-0.5 block text-[11px] text-gray-500 dark:text-gray-400;
+    }
+
+    & input {
+        @apply w-full rounded-lg border border-gray-200 px-2 py-1 text-sm dark:border-white/10 dark:bg-gray-800 dark:text-white;
+    }
+}
+
+.app-pos-qty {
+    grid-column: 3;
+    @apply flex items-center justify-end gap-1.5;
+
+    & button {
+        @apply h-8 w-8 cursor-pointer rounded-lg bg-gray-100 font-bold text-gray-800 hover:bg-gray-200 dark:bg-white/10 dark:text-white;
+    }
+
+    & button.app-pos-qty-plus {
+        @apply bg-primary-600 text-white hover:bg-primary-700 dark:bg-primary-600;
+    }
+
+    & input {
+        @apply w-14 rounded-lg border border-gray-200 px-1 py-1 text-center text-sm dark:border-white/10 dark:bg-gray-800 dark:text-white;
+    }
+}
+
+.app-pos-summary {
+    @apply shrink-0 space-y-3 border-t border-gray-200 p-4 dark:border-white/10;
+}
+
+/* ----- Jendela pembayaran dan struk ----- */
+.app-pos-overlay {
+    @apply fixed inset-0 z-50 flex items-center justify-center bg-gray-950/50 p-4 dark:bg-gray-950/75;
+}
+
+.app-pos-dialog {
+    @apply max-h-[95dvh] w-full overflow-y-auto rounded-xl bg-white text-gray-950 shadow-xl ring-1 ring-gray-950/5 dark:bg-gray-900 dark:text-white dark:ring-white/10;
+}
+
+.app-pos-dialog-title {
+    @apply mb-4 text-lg font-semibold;
+}
+
+.app-pos-stat {
+    @apply space-y-1 rounded-xl p-4 ring-1 ring-gray-950/10 dark:ring-white/10;
+}
+
+.app-pos-stat-primary {
+    @apply bg-primary-50 ring-primary-600/20 dark:bg-primary-400/10;
+}
+
+.app-pos-stat-label {
+    @apply text-sm text-gray-500 dark:text-gray-400;
+}
+
+.app-pos-stat-value {
+    @apply text-2xl font-semibold tabular-nums;
+}
+
+.app-pos-box {
+    @apply rounded-xl bg-gray-50 p-4 dark:bg-white/5;
+}
+
+.app-pos-label {
+    @apply mb-2 block text-sm font-medium;
+}
+
+.app-pos-input {
+    @apply w-full rounded-lg border-0 bg-white px-3 py-2 text-sm text-gray-950 shadow-sm ring-1 ring-gray-950/10 focus:ring-2 focus:ring-primary-600 dark:bg-white/5 dark:text-white dark:ring-white/20;
+
+    & option {
+        @apply dark:bg-gray-900;
+    }
+}
+
+.app-pos-input-money {
+    @apply pl-11 text-lg font-semibold;
+}
+
+.app-pos-error {
+    @apply mt-1 block text-sm text-danger-600 dark:text-danger-400;
+}
+
+.app-pos-quick {
+    @apply cursor-pointer rounded-lg bg-white px-3 py-2 text-sm font-semibold tabular-nums shadow-sm ring-1 ring-gray-950/10 hover:bg-gray-50 dark:bg-white/5 dark:ring-white/20 dark:hover:bg-white/10;
+}
+
+.app-pos-quick-exact {
+    @apply text-primary-600 ring-primary-600/40 dark:text-primary-400;
+}
+
+.app-pos-btn {
+    @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-60;
+}
+
+.app-pos-btn-primary {
+    @apply bg-primary-600 text-white hover:bg-primary-500;
+}
+
+.app-pos-btn-gray {
+    @apply bg-white text-gray-950 ring-1 ring-gray-950/10 hover:bg-gray-50 dark:bg-white/5 dark:text-white dark:ring-white/20 dark:hover:bg-white/10;
+}
+
+.app-pos-success-icon {
+    @apply mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-success-100 text-success-600 dark:bg-success-500/20 dark:text-success-400;
+}
+
+/* ----- Layar lebar: tinggi dikunci ----- */
+@media (width >= 64rem) {
+    .fi-body:has(.app-pos) {
+        height: 100dvh;
+        overflow: hidden;
+
+        & .fi-main,
+        & .fi-page,
+        & .fi-page-header-main-ctn,
+        & .fi-page-main,
+        & .fi-page-content {
+            display: flex;
+            flex: 1 1 0%;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+        & .fi-page-content > div,
+        & .app-pos {
+            display: flex;
+            flex: 1 1 0%;
+            flex-direction: column;
+            min-height: 0;
+        }
+    }
+
+    .app-pos-grid {
+        flex: 1 1 0%;
+        min-height: 0;
+        grid-template-columns: minmax(0, 1fr) 25rem;
+        grid-template-rows: minmax(0, 1fr);
+    }
+
+    .app-pos-products,
+    .app-pos-cart {
+        min-height: 0;
+    }
+
+    .app-pos-scroll {
+        flex: 1 1 0%;
+        min-height: 0;
+        overflow-y: auto;
+    }
+
+    .app-pos-cart {
+        border-top-width: 0;
+        border-left-width: 1px;
+    }
+
+    .app-pos-lines {
+        flex: 1 1 0%;
+        min-height: 4.5rem;
+        overflow-y: auto;
+    }
+
+    .app-pos-summary {
+        max-height: 65%;
+        overflow-y: auto;
+    }
+}

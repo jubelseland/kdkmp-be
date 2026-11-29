@@ -2,14 +2,12 @@
 
 namespace App\Providers\Filament;
 
-use AchyutN\FilamentLogViewer\FilamentLogViewer;
 use App\Filament\AvatarProviders\InitialsAvatarProvider;
+use App\Filament\Navigation\CooperativeMenu;
 use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\UpdatePassword;
 use App\Models\Cooperative;
-use App\Models\User;
 use App\Support\PanelSpaExceptions;
-use App\Support\SafePermission;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
 use Filament\Enums\ThemeMode;
@@ -17,7 +15,6 @@ use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
-use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
@@ -28,7 +25,6 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Jeffgreco13\FilamentBreezy\BreezyCore;
@@ -63,40 +59,7 @@ class AdminPanelProvider extends PanelProvider
             ->colors([
                 'primary' => Color::Red,
             ])
-            ->navigationGroups([
-                NavigationGroup::make()
-                    ->label('Manajemen Koperasi'),
-                NavigationGroup::make()
-                    ->label('Simpanan')
-                    ->icon('heroicon-o-banknotes'),
-                NavigationGroup::make()
-                    ->label('Pinjaman'),
-                NavigationGroup::make()
-                    ->label('Pengeluaran'),
-                NavigationGroup::make()
-                    ->label('Manajemen Produk'),
-                NavigationGroup::make()
-                    ->label('Point of Sale'),
-                NavigationGroup::make()
-                    ->label('Marketplace'),
-                NavigationGroup::make()
-                    ->label('Manajemen Kurir'),
-                NavigationGroup::make()
-                    ->label('Program Tabungan'),
-                NavigationGroup::make()
-                    ->label('Laporan Keuangan')
-                    ->icon('heroicon-o-chart-bar'),
-                NavigationGroup::make()
-                    ->label('Sisa Hasil Usaha'),
-                NavigationGroup::make()
-                    ->label('Data Wilayah')
-                    ->icon('heroicon-o-map'),
-                NavigationGroup::make()
-                    ->label('Manajemen Pengguna'),
-                NavigationGroup::make()
-                    ->label('Log & Aktivitas')
-                    ->icon('heroicon-o-clipboard-document-list'),
-            ])
+            ->navigationGroups(CooperativeMenu::groups())
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->resources([
                 config('filament-logger.activity_resource'),
@@ -132,21 +95,6 @@ class AdminPanelProvider extends PanelProvider
             ->databaseTransactions()
             ->plugins([
                 GlobalSearchModalPlugin::make(),
-                FilamentLogViewer::make()
-                    ->navigationLabel('Log Aplikasi')
-                    ->navigationGroup('Log & Aktivitas')
-                    ->navigationSort(20)
-                    ->authorize(function (): bool {
-                        $user = Auth::user();
-                        if (! $user instanceof User) {
-                            return false;
-                        }
-
-                        return SafePermission::userCanAny($user, [
-                            'View:LogTable',
-                            'View:LogViewer',
-                        ]);
-                    }),
                 BreezyCore::make()
                     ->myProfile(
                         shouldRegisterUserMenu: true,

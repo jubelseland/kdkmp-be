@@ -401,3 +401,118 @@
     flex: 1 1 auto;
     justify-content: center;
 }
+
+/* Judul kelompok di menu pindah panel. */
+.fi-body-has-topbar .fi-dropdown-header.panel-switch-group {
+    @apply px-3 pt-3 pb-0;
+
+    & span {
+        @apply text-xs font-semibold tracking-wide text-gray-400 uppercase dark:text-gray-500;
+    }
+}
+
+/* Bar tab halaman Pengaturan panel koperasi. */
+.fi-body-has-topbar .app-settings {
+    @apply flex flex-col gap-3 pt-6;
+
+    & .app-settings-title {
+        @apply text-2xl font-bold tracking-tight text-gray-950 sm:text-3xl dark:text-white;
+    }
+
+    & .app-settings-tabs {
+        @apply mx-0 max-w-full self-start overflow-x-auto;
+
+        /* Dirapatkan agar semua tab muat dalam satu baris di layar laptop. */
+        & .fi-tabs-item {
+            @apply px-2 whitespace-nowrap;
+        }
+    }
+
+    /* Halaman buat dan ubah: judul halaman tetap ada, di bawah tab. */
+    &:not(.app-settings-list) ~ .fi-page-header-main-ctn {
+        @apply pt-4;
+
+        & .fi-header-heading {
+            @apply text-xl sm:text-xl;
+        }
+    }
+}
+
+/*
+ * Halaman daftar pengaturan: judul dan tombol sebaris di atas, lalu tab menyatu dengan tabel.
+ * Kedua pembungkus dibuat "contents" agar isinya bisa disusun dalam satu grid.
+ */
+.fi-body-has-topbar .fi-page:has(> .app-settings-list) {
+    @apply grid grid-cols-1 content-start items-center gap-0 sm:grid-cols-[minmax(0,1fr)_auto];
+
+    & > .app-settings-list,
+    & > .fi-page-header-main-ctn {
+        display: contents;
+    }
+
+    & .app-settings-title {
+        @apply col-start-1 row-start-1 pt-6;
+    }
+
+    & .fi-header {
+        @apply col-start-1 row-start-2 justify-end pt-3 sm:col-start-2 sm:row-start-1 sm:pt-6;
+
+        /* Judul dan remah roti sudah terwakili oleh tab; judul tetap terbaca pembaca layar. */
+        & > div:not(.fi-header-actions-ctn) {
+            @apply sr-only;
+        }
+
+        & .fi-breadcrumbs {
+            @apply hidden;
+        }
+
+        & .fi-header-actions-ctn {
+            @apply mt-0;
+        }
+    }
+
+    & .app-settings-tabs {
+        @apply col-span-full row-start-3 mt-4 max-w-full justify-self-stretch self-stretch rounded-b-none;
+    }
+
+    & .fi-page-main {
+        @apply col-span-full row-start-4 pb-8;
+
+        & .fi-ta-ctn {
+            @apply rounded-t-none;
+        }
+    }
+}
+
+/* Halaman kartu (Pembukuan, Laporan Keuangan). */
+.fi-body-has-topbar .app-hub {
+    @apply grid gap-4 sm:grid-cols-2 xl:grid-cols-3;
+
+    & > li {
+        @apply flex;
+    }
+
+    & .app-hub-card {
+        @apply flex w-full items-start gap-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-gray-950/5 transition hover:ring-2 hover:ring-primary-600 focus-visible:ring-2 focus-visible:ring-primary-600 dark:bg-gray-900 dark:ring-white/10;
+    }
+
+    & .app-hub-icon {
+        @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-600 dark:bg-primary-400/10 dark:text-primary-400;
+    }
+
+    & .app-hub-text {
+        @apply flex min-w-0 flex-1 flex-col gap-1;
+    }
+
+    & .app-hub-title {
+        @apply text-base font-semibold text-gray-950 dark:text-white;
+    }
+
+    & .app-hub-description {
+        @apply text-sm text-gray-500 dark:text-gray-400;
+    }
+
+    & .app-hub-arrow {
+        @apply h-5 w-5 shrink-0 self-center text-gray-400;
+    }
+}

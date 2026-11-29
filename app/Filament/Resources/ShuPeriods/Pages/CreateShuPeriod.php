@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ShuPeriods\Pages;
 
+use App\Filament\Concerns\HasHubResourceBreadcrumb;
 use App\Filament\Resources\ShuPeriods\ShuPeriodResource;
 use App\Services\ShuPeriodAdminCreateService;
 use Filament\Facades\Filament;
@@ -12,6 +13,8 @@ use Illuminate\Support\Facades\Auth;
 
 class CreateShuPeriod extends CreateRecord
 {
+    use HasHubResourceBreadcrumb;
+
     protected static string $resource = ShuPeriodResource::class;
 
     protected function getRedirectUrl(): string

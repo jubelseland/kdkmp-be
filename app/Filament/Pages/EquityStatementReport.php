@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Exports\EquityStatementExport;
+use App\Filament\Concerns\HasHubPageBreadcrumb;
 use App\Models\ChartOfAccount;
 use App\Models\JournalEntryDetail;
 use App\Models\ShuPeriod;
@@ -27,6 +28,7 @@ use UnitEnum;
 class EquityStatementReport extends Page
 {
     use HasFiltersForm, HasPageShield;
+    use HasHubPageBreadcrumb;
 
     protected string $view = 'filament.pages.equity-statement-report';
 

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\JournalEntries\Pages;
 
+use App\Filament\Concerns\HasHubResourceBreadcrumb;
 use App\Filament\Resources\JournalEntries\JournalEntryResource;
 use App\Services\AccountingPeriodLockService;
 use App\Services\JournalAuditTrailService;
@@ -13,6 +14,8 @@ use Illuminate\Support\Facades\DB;
 
 class CreateJournalEntry extends CreateRecord
 {
+    use HasHubResourceBreadcrumb;
+
     protected static string $resource = JournalEntryResource::class;
 
     protected function getRedirectUrl(): string

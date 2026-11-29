@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Support\SafePermission;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Facades\Filament;
+use Filament\Livewire\Concerns\HasUserMenu;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Width;
 use Illuminate\Contracts\Support\Htmlable;
@@ -18,6 +19,9 @@ use UnitEnum;
 class Pos extends Page
 {
     use HasPageShield;
+
+    // Dibutuhkan menu pengguna di bar atas kasir, yang tidak memakai topbar panel.
+    use HasUserMenu;
 
     public const SHIELD_PERMISSION = 'View:Pos';
 

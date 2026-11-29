@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\JournalEntries\Pages;
 
+use App\Filament\Concerns\HasHubResourceBreadcrumb;
 use App\Filament\Resources\JournalEntries\Actions\PostJournalEntryAction;
 use App\Filament\Resources\JournalEntries\Actions\ReverseJournalEntryAction;
 use App\Filament\Resources\JournalEntries\JournalEntryResource;
@@ -17,6 +18,8 @@ use Illuminate\Support\Facades\DB;
 
 class EditJournalEntry extends EditRecord
 {
+    use HasHubResourceBreadcrumb;
+
     protected static string $resource = JournalEntryResource::class;
 
     protected function getRedirectUrl(): string

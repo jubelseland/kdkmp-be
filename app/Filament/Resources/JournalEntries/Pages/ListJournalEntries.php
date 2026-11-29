@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\JournalEntries\Pages;
 
 use App\Exports\JournalEntryExport;
+use App\Filament\Concerns\HasHubResourceBreadcrumb;
 use App\Filament\Resources\JournalEntries\Actions\CreateOpeningBalanceAction;
 use App\Filament\Resources\JournalEntries\Actions\GenerateClosingEntriesAction;
 use App\Filament\Resources\JournalEntries\JournalEntryResource;
@@ -21,6 +22,8 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class ListJournalEntries extends ListRecords
 {
+    use HasHubResourceBreadcrumb;
+
     protected static string $resource = JournalEntryResource::class;
 
     protected function getHeaderActions(): array

@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Filament\Navigation\CooperativeSettings;
+use App\Filament\Navigation\PanelNavigationManager;
 use App\Listeners\LogImpersonationActivity;
 use App\Livewire\UpdatePassword;
 use App\Models\Activity;
@@ -57,10 +59,13 @@ use App\Policies\ActivityPolicy;
 use App\Support\DateRangeQueryMacros;
 use App\Support\Health\ActivityLogGrowthCheck;
 use App\Support\Health\SimkopdesOutboxFailedCheck;
+use App\Support\IndonesianActivityWidgets;
 use App\Support\NavigationBadgeCache;
+use App\Support\PanelSwitchMenu;
 use BezhanSalleh\PanelSwitch\PanelSwitch;
 use Filament\Events\ServingFilament;
 use Filament\Facades\Filament;
+use Filament\Navigation\NavigationManager;
 use Filament\Support\Assets\AlpineComponent;
 use Filament\Support\Facades\FilamentAsset;
 use Filament\Support\Facades\FilamentView;
@@ -76,6 +81,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
+use MrAdder\FilamentLogger\Support\ActivityDisplay;
 use Spatie\Health\Checks\Check;
 use Spatie\Health\Checks\Checks\CacheCheck;
 use Spatie\Health\Checks\Checks\DatabaseCheck;
@@ -100,7 +106,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Susunan menu panel pengelola koperasi (lihat CooperativeMenu).
+        $this->app->scoped(NavigationManager::class, fn (): NavigationManager => new PanelNavigationManager);
     }
 
     /**
@@ -145,6 +152,8 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::policy(Activity::class, ActivityPolicy::class);
 
+        ActivityDisplay::widgetsUsing(IndonesianActivityWidgets::replace(...));
+
         Event::listen(EnterImpersonation::class, [LogImpersonationActivity::class, 'handleEnter']);
         Event::listen(LeaveImpersonation::class, [LogImpersonationActivity::class, 'handleLeave']);
 
@@ -162,7 +171,7 @@ class AppServiceProvider extends ServiceProvider
 
         PanelSwitch::configureUsing(function (PanelSwitch $panelSwitch): void {
             $panelSwitch
-                ->panels(fn (): array => collect(Filament::getPanels())
+                ->panels(fn (): array => PanelSwitchMenu::sort(collect(Filament::getPanels())
                     ->filter(function ($panel): bool {
                         $user = Auth::user();
 
@@ -171,32 +180,17 @@ class AppServiceProvider extends ServiceProvider
                             : false;
                     })
                     ->keys()
-                    ->values()
-                    ->all())
+                    ->all()))
                 ->simple()
-                ->labels([
-                    'admin' => 'Panel Admin KDKMP',
-                    'superadmin' => 'Panel Superadmin KDKMP',
-                    'koperasi' => 'Panel Admin Koperasi Umum',
-                    'superadmin-umum' => 'Panel Superadmin Koperasi Umum',
-                    'pimpinan' => 'Pimpinan',
-                ])
-                ->icons([
-                    // KDKMP: ikon sama untuk admin & superadmin
-                    'admin' => 'heroicon-o-building-office-2',
-                    'superadmin' => 'heroicon-o-building-office-2',
-                    // Koperasi umum: ikon sama untuk admin & superadmin
-                    'koperasi' => 'heroicon-o-building-storefront',
-                    'superadmin-umum' => 'heroicon-o-building-storefront',
-                    'pimpinan' => 'heroicon-o-chart-bar',
-                ])
-                ->sort();
+                ->labels(PanelSwitchMenu::labels())
+                ->icons(PanelSwitchMenu::icons());
         });
 
         $this->registerSimkopdesFilamentTopbarBadge();
         $this->registerCollapsedSidebarGroups();
         $this->registerSidebarFooter();
         $this->registerScrollbarAutohide();
+        $this->registerCooperativeSettingsTabs();
 
         // Override Breezy UpdatePassword component dengan komponen custom kita
         // Menggunakan event ServingFilament untuk override setelah plugin boot
@@ -451,6 +445,17 @@ class AppServiceProvider extends ServiceProvider
         FilamentView::registerRenderHook(
             PanelsRenderHook::SIDEBAR_FOOTER,
             fn (): string => view('filament.sidebar.footer')->render(),
+        );
+    }
+
+    /**
+     * Bar tab di atas halaman pengaturan panel pengelola koperasi.
+     */
+    protected function registerCooperativeSettingsTabs(): void
+    {
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::PAGE_START,
+            fn (array $scopes): string => CooperativeSettings::renderTabs($scopes),
         );
     }
 

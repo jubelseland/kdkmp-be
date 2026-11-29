@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ProgramTypes;
 
+use App\Filament\Concerns\HiddenFromCooperativePanels;
 use App\Filament\Resources\ProgramTypes\Pages\ManageProgramTypes;
 use App\Models\ProgramType;
 use App\Support\MediaUrl;
@@ -34,6 +35,8 @@ use UnitEnum;
 
 class ProgramTypeResource extends Resource
 {
+    use HiddenFromCooperativePanels;
+
     protected static bool $isScopedToTenant = false;
 
     protected static ?string $model = ProgramType::class;

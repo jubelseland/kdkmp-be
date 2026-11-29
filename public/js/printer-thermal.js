@@ -34,6 +34,14 @@ async function getPrinter() {
             ],
         });
 
+        // Status di bar atas kasir.
+        const announce = (connected) =>
+            window.dispatchEvent(
+                new CustomEvent("pos-printer", { detail: { connected } }),
+            );
+        device.addEventListener?.("gattserverdisconnected", () => announce(false));
+        announce(true);
+
         alert("Perangkat berhasil tersambung: " + device.name);
         return device;
     } catch (e) {

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Articles;
 
 use App\Filament\Concerns\CachesNavigationBadgeCount;
+use App\Filament\Concerns\HiddenFromCooperativePanels;
 use App\Filament\Resources\Articles\Pages\CreateArticle;
 use App\Filament\Resources\Articles\Pages\EditArticle;
 use App\Filament\Resources\Articles\Pages\ListArticles;
@@ -20,6 +21,7 @@ use UnitEnum;
 class ArticleResource extends Resource
 {
     use CachesNavigationBadgeCount;
+    use HiddenFromCooperativePanels;
 
     protected static ?string $model = Article::class;
 

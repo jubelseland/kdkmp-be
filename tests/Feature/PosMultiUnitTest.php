@@ -4,6 +4,7 @@ use App\Enums\CooperativeType;
 use App\Filament\Pages\Pos as PosPage;
 use App\Livewire\Pos;
 use App\Models\Cooperative;
+use App\Models\Member;
 use App\Models\PaymentMethod;
 use App\Models\Permission;
 use App\Models\PosTransactionDetail;
@@ -15,6 +16,7 @@ use App\Models\Role;
 use App\Models\Store;
 use App\Models\User;
 use App\Support\PermissionTeam;
+use Filament\Facades\Filament;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
@@ -329,7 +331,7 @@ it('ketik atau scan barcode memakai satuan default tanpa membuka modal picker', 
     $this->actingAs($this->user);
 
     $component = Livewire::test(Pos::class)
-        ->set('barcode', '8991234567890');
+        ->call('submitSearch', '8991234567890');
 
     expect($component->get('pendingUnitProductId'))->toBeNull();
 
@@ -337,8 +339,109 @@ it('ketik atau scan barcode memakai satuan default tanpa membuka modal picker', 
     expect($orderItems)->toHaveCount(1)
         ->and($orderItems[0]['product_unit_id'])->toBe($this->unitPcs->id);
 
-    $component->call('handleScanResult', '8991234567890');
+    $component->call('submitSearch', '8991234567890');
     expect($component->get('pendingUnitProductId'))->toBeNull();
     expect($component->get('order_items'))->toHaveCount(1)
         ->and($component->get('order_items')[0]['quantity'])->toBe(2);
+});
+
+it('enter pada kolom cari menambah barang dari SKU atau satu-satunya hasil nama', function (string $term) {
+    $this->actingAs($this->user);
+
+    $component = Livewire::test(Pos::class)
+        ->set('search', $term)
+        ->call('submitSearch', $term)
+        ->assertReturned(true)
+        ->assertSet('search', '');
+
+    expect($component->get('order_items'))->toHaveCount(1)
+        ->and($component->get('order_items')[0]['product_id'])->toBe($this->product->id);
+})->with(['AM600', 'am600', 'mineral']);
+
+it('enter dengan hasil lebih dari satu hanya menyaring daftar produk', function () {
+    $this->actingAs($this->user);
+    Product::create([
+        'cooperative_id' => $this->cooperative->id,
+        'store_id' => $this->store->id,
+        'name' => 'Air Mineral 1500ml',
+        'slug' => 'air-mineral-1500ml',
+        'sku' => 'AM1500',
+        'unit' => 'pcs',
+        'purchase_price' => 4000,
+        'selling_price' => 7000,
+        'stock_quantity' => 10,
+        'is_active' => true,
+    ]);
+
+    $component = Livewire::test(Pos::class)
+        ->call('submitSearch', 'Air Mineral')
+        ->assertReturned(false)
+        ->assertSet('search', 'Air Mineral')
+        ->assertSee('Air Mineral 1500ml');
+
+    expect($component->get('order_items'))->toBeEmpty();
+});
+
+it('enter dengan kata yang tidak ada memberi tahu dan tidak mengubah keranjang', function () {
+    $this->actingAs($this->user);
+
+    $component = Livewire::test(Pos::class)
+        ->call('submitSearch', 'tidak-ada-barang-ini')
+        ->assertReturned(false)
+        ->assertNotified('Produk tidak ditemukan: tidak-ada-barang-ini');
+
+    expect($component->get('order_items'))->toBeEmpty();
+});
+
+it('halaman kasir terbuka lengkap dengan bar atas dan menu pengguna', function () {
+    $this->actingAs($this->user);
+    Filament::setCurrentPanel(Filament::getPanel('koperasi'));
+
+    $this->withoutVite()
+        ->get(PosPage::getUrl(panel: 'koperasi', tenant: $this->cooperative))
+        ->assertOk()
+        ->assertSee('POS Kasir')
+        ->assertDontSee('app-pos-integration', escape: false)
+        ->assertSee('Printer Offline')
+        ->assertSee('fi-user-menu-trigger', escape: false)
+        ->assertSee('id="pos-search"', escape: false);
+});
+
+it('pencarian tanpa hasil menampilkan empty state dengan tombol tampilkan semua produk', function () {
+    $this->actingAs($this->user);
+
+    Livewire::test(Pos::class)
+        ->set('search', 'tidak-ada-barang-ini')
+        ->assertSee('Produk tidak ditemukan')
+        ->assertSee('Tampilkan semua produk')
+        ->assertDontSee('Belum ada produk untuk dijual')
+        ->call('resetProductFilters')
+        ->assertSet('search', '')
+        ->assertSet('selectedCategory', null)
+        ->assertDontSee('Produk tidak ditemukan')
+        ->assertSee($this->product->name);
+});
+
+it('koperasi tanpa stok menampilkan empty state katalog kosong', function () {
+    $this->product->update(['stock_quantity' => 0]);
+    $this->actingAs($this->user);
+
+    Livewire::test(Pos::class)
+        ->assertSee('Belum ada produk untuk dijual')
+        ->assertDontSee('Tampilkan semua produk');
+});
+
+it('daftar anggota di kasir membawa nomor telepon untuk dicari', function () {
+    $member = Member::create([
+        'cooperative_id' => $this->cooperative->id,
+        'full_name' => 'Ari Wibowo',
+        'member_number' => 'AG-001',
+        'membership_status' => 'active',
+        'phone' => '6281200000001',
+    ]);
+    $this->actingAs($this->user);
+
+    $component = Livewire::test(Pos::class)->assertSee('6281200000001');
+
+    expect($component->get('members')->firstWhere('id', $member->id)->phone)->toBe('6281200000001');
 });

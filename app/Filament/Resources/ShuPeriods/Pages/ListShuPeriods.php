@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ShuPeriods\Pages;
 
+use App\Filament\Concerns\HasHubResourceBreadcrumb;
 use App\Filament\Resources\ShuPeriods\ShuPeriodResource;
 use App\Models\ShuPeriod;
 use App\Services\ShuPeriodAdminCreateService;
@@ -13,6 +14,8 @@ use Illuminate\Support\Facades\Auth;
 
 class ListShuPeriods extends ListRecords
 {
+    use HasHubResourceBreadcrumb;
+
     protected static string $resource = ShuPeriodResource::class;
 
     protected function getHeaderActions(): array

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Provinces;
 
+use App\Filament\Concerns\HiddenFromCooperativePanels;
 use App\Filament\Resources\Provinces\Pages\CreateProvince;
 use App\Filament\Resources\Provinces\Pages\EditProvince;
 use App\Filament\Resources\Provinces\Pages\ListProvinces;
@@ -20,6 +21,8 @@ use UnitEnum;
 
 class ProvinceResource extends Resource
 {
+    use HiddenFromCooperativePanels;
+
     protected static ?string $model = Province::class;
 
     protected static bool $isScopedToTenant = false;

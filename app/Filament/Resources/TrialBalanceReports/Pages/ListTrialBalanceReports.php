@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\TrialBalanceReports\Pages;
 
 use App\Exports\TrialBalanceExport;
+use App\Filament\Concerns\HasHubResourceBreadcrumb;
 use App\Filament\Resources\TrialBalanceReports\TrialBalanceReportResource;
 use App\Filament\Resources\TrialBalanceReports\Widgets\TrialBalanceReport;
 use App\Models\ChartOfAccount;
@@ -23,6 +24,7 @@ use Maatwebsite\Excel\Facades\Excel;
 class ListTrialBalanceReports extends ListRecords
 {
     use HasFiltersForm;
+    use HasHubResourceBreadcrumb;
 
     protected static string $resource = TrialBalanceReportResource::class;
 

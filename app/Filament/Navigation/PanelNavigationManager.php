@@ -14,15 +14,32 @@ class PanelNavigationManager extends NavigationManager
 {
     private ?NavigationItem $settingsItem = null;
 
+    /** @var array<int, NavigationItem> */
+    private array $hubItems = [];
+
     /**
-     * Menu Pengaturan diletakkan paling bawah. Filament selalu menaruh menu tanpa grup di
-     * atas, jadi dipasang sebagai kelompok tanpa judul setelah semua grup.
+     * Filament selalu menaruh menu tanpa grup di atas, jadi menu halaman kartu dan Pengaturan
+     * dipasang sebagai kelompok tanpa judul: halaman kartu sebelum grup Koperasi, Pengaturan
+     * paling bawah.
      *
      * @return array<NavigationGroup>
      */
     public function get(): array
     {
         $groups = parent::get();
+
+        if ($this->hubItems !== []) {
+            $groups = array_values($groups);
+            $position = count($groups);
+
+            foreach ($groups as $index => $group) {
+                if ($group->getLabel() === 'Koperasi') {
+                    $position = $index;
+                }
+            }
+
+            array_splice($groups, $position, 0, [NavigationGroup::make()->items($this->hubItems)]);
+        }
 
         if ($this->settingsItem !== null) {
             $groups[] = NavigationGroup::make()->items([$this->settingsItem]);
@@ -60,16 +77,17 @@ class PanelNavigationManager extends NavigationManager
             }
         }
 
-        $settingsUrls = [];
+        // Isi Pengaturan dan halaman kartu tidak tampil sendiri-sendiri di sidebar.
+        $hiddenUrls = [];
 
-        foreach (CooperativeSettings::classes() as $class) {
+        foreach ([...CooperativeSettings::classes(), ...CooperativeHubs::cardClasses()] as $class) {
             if (isset($registered[$class])) {
-                $settingsUrls[$class::getNavigationUrl()] = true;
+                $hiddenUrls[$class::getNavigationUrl()] = true;
             }
         }
 
         foreach ($this->getNavigationItems() as $item) {
-            if (isset($settingsUrls[$item->getUrl()])) {
+            if (isset($hiddenUrls[$item->getUrl()])) {
                 $item->visible(false);
 
                 continue;
@@ -79,6 +97,38 @@ class PanelNavigationManager extends NavigationManager
         }
 
         $this->settingsItem = $this->makeSettingsItem();
+        $this->hubItems = $this->makeHubItems();
+    }
+
+    /**
+     * @return array<int, NavigationItem>
+     */
+    private function makeHubItems(): array
+    {
+        $panel = $this->panel;
+        $items = [];
+
+        foreach (CooperativeHubs::all() as $hub => $spec) {
+            $cards = CooperativeHubs::availableCards($panel, $hub);
+
+            if ($cards === []) {
+                continue;
+            }
+
+            $classes = [$hub, ...array_keys($cards)];
+
+            $items[] = NavigationItem::make($spec['label'])
+                ->icon($spec['icon'])
+                ->url($hub::getUrl())
+                ->isActiveWhen(fn (): bool => request()->routeIs(...array_map(
+                    fn (string $class): string => CooperativeHubs::routePattern($class, $panel),
+                    $classes,
+                )))
+                // Agar pencarian menu di bawah sidebar tetap menemukan isi kartu.
+                ->extraAttributes(['data-keywords' => implode(' ', array_column($cards, 'label'))]);
+        }
+
+        return $items;
     }
 
     private function makeSettingsItem(): ?NavigationItem

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\FixedAssets\Pages;
 
+use App\Filament\Concerns\HasHubResourceBreadcrumb;
 use App\Filament\Resources\FixedAssets\FixedAssetResource;
 use App\Services\DepreciationService;
 use Filament\Actions\Action;
@@ -13,6 +14,8 @@ use Throwable;
 
 class ListFixedAssets extends ListRecords
 {
+    use HasHubResourceBreadcrumb;
+
     protected static string $resource = FixedAssetResource::class;
 
     protected function getHeaderActions(): array

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\CashFlowReports\Pages;
 
 use App\Exports\CashFlowExport;
+use App\Filament\Concerns\HasHubResourceBreadcrumb;
 use App\Filament\Resources\CashFlowReports\CashFlowReportResource;
 use App\Filament\Resources\CashFlowReports\Widgets\CashFlowStatsOverview;
 use App\Models\Cooperative;
@@ -20,6 +21,8 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class ListCashFlowReports extends ListRecords
 {
+    use HasHubResourceBreadcrumb;
+
     protected static string $resource = CashFlowReportResource::class;
 
     #[Url(as: 'dari')]
@@ -101,17 +104,17 @@ class ListCashFlowReports extends ListRecords
     {
         return [
             Action::make('filter_period')
-                ->label(fn() => Carbon::parse($this->filterStartDate)->format('d/m/Y') . ' – ' . Carbon::parse($this->filterEndDate)->format('d/m/Y'))
+                ->label(fn () => Carbon::parse($this->filterStartDate)->format('d/m/Y').' – '.Carbon::parse($this->filterEndDate)->format('d/m/Y'))
                 ->icon('heroicon-o-calendar-days')
                 ->color('gray')
                 ->schema([
                     DatePicker::make('start_date')
                         ->label('Tanggal Mulai')
-                        ->default(fn() => $this->filterStartDate)
+                        ->default(fn () => $this->filterStartDate)
                         ->required(),
                     DatePicker::make('end_date')
                         ->label('Tanggal Akhir')
-                        ->default(fn() => $this->filterEndDate)
+                        ->default(fn () => $this->filterEndDate)
                         ->required(),
                 ])
                 ->modalHeading('Filter Periode Laporan Arus Kas')
@@ -140,7 +143,7 @@ class ListCashFlowReports extends ListRecords
         $cooperativeId = $this->resolveCooperativeId();
         $startDate = $this->filterStartDate ?: Carbon::now()->startOfYear()->format('Y-m-d');
         $endDate = $this->filterEndDate ?: Carbon::now()->format('Y-m-d');
-        $fileName = 'Laporan_Arus_Kas_' . Carbon::parse($startDate)->format('Y-m-d') . '_to_' . Carbon::parse($endDate)->format('Y-m-d') . '.xlsx';
+        $fileName = 'Laporan_Arus_Kas_'.Carbon::parse($startDate)->format('Y-m-d').'_to_'.Carbon::parse($endDate)->format('Y-m-d').'.xlsx';
 
         return Excel::download(
             new CashFlowExport($cooperativeId, $startDate, $endDate),

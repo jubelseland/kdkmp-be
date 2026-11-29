@@ -13,7 +13,8 @@ use Filament\Navigation\NavigationGroup;
  * dan grup bawaan masing-masing resource. Resource baru yang belum didaftarkan di sini tetap
  * muncul dengan grup bawaannya.
  *
- * Menu Pengaturan dan isinya diatur di {@see CooperativeSettings}.
+ * Menu Pengaturan dan isinya diatur di {@see CooperativeSettings}; Pembukuan dan Laporan
+ * Keuangan berupa halaman kartu di {@see CooperativeHubs}.
  *
  * Data milik platform dan log aplikasi tidak ada di panel ini (lihat HiddenFromCooperativePanels).
  */
@@ -38,8 +39,6 @@ final class CooperativeMenu
             'Toko & Penjualan' => 'heroicon-o-building-storefront',
             'Kurir' => 'heroicon-o-truck',
             'Program Tabungan' => 'heroicon-o-gift',
-            'Pembukuan' => 'heroicon-o-book-open',
-            'Laporan Keuangan' => 'heroicon-o-chart-bar',
             'Koperasi' => 'heroicon-o-building-office-2',
         ])
             ->map(fn (string $icon, string $label): NavigationGroup => NavigationGroup::make()->label($label)->icon($icon))
@@ -106,20 +105,6 @@ final class CooperativeMenu
                 Resources\ProgramAccounts\ProgramAccountResource::class => 'Rekening Tabungan',
                 Resources\ProgramObligations\ProgramObligationResource::class => 'Jadwal Cicilan',
                 Resources\ProgramTransactions\ProgramTransactionResource::class => 'Transaksi Tabungan',
-            ],
-            'Pembukuan' => [
-                Resources\JournalEntries\JournalEntryResource::class => 'Jurnal',
-                Resources\FixedAssets\FixedAssetResource::class => 'Pembelian Aset Tetap',
-                Resources\ShuPeriods\ShuPeriodResource::class => 'Periode SHU',
-                Resources\ShuDistributions\ShuDistributionResource::class => 'Pembagian SHU',
-            ],
-            'Laporan Keuangan' => [
-                Resources\GeneralLedgerReports\GeneralLedgerReportResource::class => 'Buku Besar',
-                Resources\TrialBalanceReports\TrialBalanceReportResource::class => 'Neraca Saldo',
-                Pages\IncomeStatementReport::class => 'Laporan PHU',
-                Pages\EquityStatementReport::class => 'Laporan Perubahan Ekuitas',
-                Pages\BalanceSheetReport::class => 'Laporan Posisi Keuangan',
-                Resources\CashFlowReports\CashFlowReportResource::class => 'Laporan Arus Kas',
             ],
             'Koperasi' => [
                 Resources\Cooperatives\CooperativeResource::class => 'Data Koperasi',

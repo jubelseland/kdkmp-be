@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\CooperativeType;
+use App\Filament\Navigation\CooperativeHubs;
 use App\Filament\Navigation\CooperativeMenu;
 use App\Filament\Navigation\CooperativeSettings;
 use App\Models\Cooperative;
@@ -39,6 +40,7 @@ test('every menu entry points to an existing resource or page', function () {
         ...array_keys(CooperativeMenu::pinned()),
         ...collect(CooperativeMenu::items())->flatMap(fn (array $items): array => array_keys($items))->all(),
         ...CooperativeSettings::classes(),
+        ...CooperativeHubs::cardClasses(),
     ];
 
     foreach ($classes as $class) {

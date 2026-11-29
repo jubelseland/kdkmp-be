@@ -483,3 +483,36 @@
         }
     }
 }
+
+/* Halaman kartu (Pembukuan, Laporan Keuangan). */
+.fi-body-has-topbar .app-hub {
+    @apply grid gap-4 sm:grid-cols-2 xl:grid-cols-3;
+
+    & > li {
+        @apply flex;
+    }
+
+    & .app-hub-card {
+        @apply flex w-full items-start gap-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-gray-950/5 transition hover:ring-2 hover:ring-primary-600 focus-visible:ring-2 focus-visible:ring-primary-600 dark:bg-gray-900 dark:ring-white/10;
+    }
+
+    & .app-hub-icon {
+        @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-600 dark:bg-primary-400/10 dark:text-primary-400;
+    }
+
+    & .app-hub-text {
+        @apply flex min-w-0 flex-1 flex-col gap-1;
+    }
+
+    & .app-hub-title {
+        @apply text-base font-semibold text-gray-950 dark:text-white;
+    }
+
+    & .app-hub-description {
+        @apply text-sm text-gray-500 dark:text-gray-400;
+    }
+
+    & .app-hub-arrow {
+        @apply h-5 w-5 shrink-0 self-center text-gray-400;
+    }
+}

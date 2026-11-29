@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Exports\IncomeStatementExport;
+use App\Filament\Concerns\HasHubPageBreadcrumb;
 use App\Services\FinancialReportService;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
@@ -24,6 +25,7 @@ use UnitEnum;
 class IncomeStatementReport extends Page
 {
     use HasFiltersForm, HasPageShield;
+    use HasHubPageBreadcrumb;
 
     protected string $view = 'filament.pages.income-statement-report';
 

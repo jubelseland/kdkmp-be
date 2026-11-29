@@ -957,11 +957,9 @@ class FinancialReportService
 
         $cashEquivalentIds = $this->resolveCashEquivalentAccountIds($cooperativeId);
 
-        if ($cashEquivalentIds === []) {
-            return DB::table('journal_entry_details as jed')->whereRaw('0 = 1');
-        }
-
-        $idsSql = implode(',', $cashEquivalentIds);
+        // Tanpa akun kas, join tetap dipasang agar pemanggil bisa memilih dan mengurutkan
+        // kolomnya; whereIn dengan daftar kosong sudah menghasilkan nol baris.
+        $idsSql = $cashEquivalentIds === [] ? '0' : implode(',', $cashEquivalentIds);
 
         return DB::table('journal_entry_details as jed')
             ->join('journal_entries', 'jed.journal_entry_id', '=', 'journal_entries.id')

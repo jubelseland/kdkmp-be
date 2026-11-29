@@ -13,6 +13,7 @@ su-exec www-data php artisan config:cache || exit 1
 su-exec www-data php artisan route:cache || exit 1
 su-exec www-data php artisan view:cache || exit 1
 su-exec www-data php artisan event:cache || exit 1
+su-exec www-data php artisan filament:optimize || exit 1
 
 if [ "$#" -gt 0 ]; then
     exec su-exec www-data "$@"

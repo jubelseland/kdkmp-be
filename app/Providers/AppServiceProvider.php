@@ -59,6 +59,7 @@ use App\Support\DateRangeQueryMacros;
 use App\Support\Health\ActivityLogGrowthCheck;
 use App\Support\Health\SimkopdesOutboxFailedCheck;
 use App\Support\NavigationBadgeCache;
+use App\Support\PanelSwitchMenu;
 use BezhanSalleh\PanelSwitch\PanelSwitch;
 use Filament\Events\ServingFilament;
 use Filament\Facades\Filament;
@@ -165,7 +166,7 @@ class AppServiceProvider extends ServiceProvider
 
         PanelSwitch::configureUsing(function (PanelSwitch $panelSwitch): void {
             $panelSwitch
-                ->panels(fn (): array => collect(Filament::getPanels())
+                ->panels(fn (): array => PanelSwitchMenu::sort(collect(Filament::getPanels())
                     ->filter(function ($panel): bool {
                         $user = Auth::user();
 
@@ -174,26 +175,10 @@ class AppServiceProvider extends ServiceProvider
                             : false;
                     })
                     ->keys()
-                    ->values()
-                    ->all())
+                    ->all()))
                 ->simple()
-                ->labels([
-                    'admin' => 'Panel Admin KDKMP',
-                    'superadmin' => 'Panel Superadmin KDKMP',
-                    'koperasi' => 'Panel Admin Koperasi Umum',
-                    'superadmin-umum' => 'Panel Superadmin Koperasi Umum',
-                    'pimpinan' => 'Pimpinan',
-                ])
-                ->icons([
-                    // KDKMP: ikon sama untuk admin & superadmin
-                    'admin' => 'heroicon-o-building-office-2',
-                    'superadmin' => 'heroicon-o-building-office-2',
-                    // Koperasi umum: ikon sama untuk admin & superadmin
-                    'koperasi' => 'heroicon-o-building-storefront',
-                    'superadmin-umum' => 'heroicon-o-building-storefront',
-                    'pimpinan' => 'heroicon-o-chart-bar',
-                ])
-                ->sort();
+                ->labels(PanelSwitchMenu::labels())
+                ->icons(PanelSwitchMenu::icons());
         });
 
         $this->registerSimkopdesFilamentTopbarBadge();

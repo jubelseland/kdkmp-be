@@ -401,3 +401,12 @@
     flex: 1 1 auto;
     justify-content: center;
 }
+
+/* Judul kelompok di menu pindah panel. */
+.fi-dropdown-header.panel-switch-group {
+    @apply px-3 pt-3 pb-0;
+
+    & span {
+        @apply text-xs font-semibold tracking-wide text-gray-400 uppercase dark:text-gray-500;
+    }
+}

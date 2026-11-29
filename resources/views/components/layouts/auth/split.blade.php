@@ -9,7 +9,7 @@
     <div class="relative flex h-screen w-full overflow-hidden">
         <!-- Left Side (Fixed) -->
         @php
-            $isKdkmp = request()->routeIs('portal.kdkmp.*');
+            $isKdkmp = \App\Support\AuthPortal::fromRequest() === \App\Support\AuthPortal::KDKMP;
             $gradientClass = $isKdkmp
                 ? 'bg-gradient-to-br from-red-600 via-red-700 to-rose-900'
                 : 'bg-gradient-to-br from-[#A72283] to-purple-800';

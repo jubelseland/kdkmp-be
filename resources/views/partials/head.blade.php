@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
 @unless ($withoutTitle ?? false)
-    <title>{{ $title ?? config('app.name') }}</title>
+    <title>{{ filled($title ?? null) ? $title.' – '.config('app.name') : config('app.name') }}</title>
 @endunless
 
 <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="48x48">

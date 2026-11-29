@@ -12,10 +12,11 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Features;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Title;
 use Livewire\Attributes\Validate;
 use Livewire\Volt\Component;
 
-new #[Layout('components.layouts.auth')] class extends Component {
+new #[Layout('components.layouts.auth')] #[Title('Masuk')] class extends Component {
     #[Validate('required|string|email')]
     public string $email = '';
 
@@ -182,7 +183,7 @@ new #[Layout('components.layouts.auth')] class extends Component {
                 viewable />
 
             @if (Route::has('password.request'))
-            <flux:link class="absolute top-0 text-sm end-0 {{ $accentLink }}" :href="route('password.request')" wire:navigate>
+            <flux:link class="absolute top-0 text-sm end-0 {{ $accentLink }}" :href="route('password.request', array_filter(['portal' => $authPortal]))" wire:navigate>
                 Lupa kata sandi?
             </flux:link>
             @endif

@@ -7,10 +7,11 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Title;
 use Livewire\Attributes\Locked;
 use Livewire\Volt\Component;
 
-new #[Layout('components.layouts.auth')] class extends Component {
+new #[Layout('components.layouts.auth')] #[Title('Atur Ulang Kata Sandi')] class extends Component {
     #[Locked]
     public string $token = '';
     public string $email = '';
@@ -107,7 +108,7 @@ new #[Layout('components.layouts.auth')] class extends Component {
             <flux:button
                 type="submit"
                 variant="primary"
-                class="w-full bg-red-600 text-white shadow-sm hover:bg-red-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                class="w-full !bg-[#A72283] text-white shadow-sm hover:!bg-[#400D31] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A72283]"
                 data-test="reset-password-button">
                 {{ __('Atur ulang kata sandi') }}
             </flux:button>

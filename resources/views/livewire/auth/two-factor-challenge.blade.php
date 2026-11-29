@@ -1,4 +1,4 @@
-<x-layouts.auth>
+<x-layouts.auth title="Autentikasi Dua Faktor">
     <div class="flex flex-col gap-6">
         <div
             class="relative w-full h-auto"

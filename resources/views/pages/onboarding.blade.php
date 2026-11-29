@@ -2,8 +2,7 @@
 <html lang="id" class="h-full">
 
 <head>
-    @include('partials.head')
-    <title>Onboarding — {{ config('app.name') }}</title>
+    @include('partials.head', ['title' => 'Pilih Portal'])
     <style>
         /* Expand animation hanya di desktop */
         @media (min-width: 1024px) {

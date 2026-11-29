@@ -13,6 +13,8 @@ use Filament\Navigation\NavigationGroup;
  * dan grup bawaan masing-masing resource. Resource baru yang belum didaftarkan di sini tetap
  * muncul dengan grup bawaannya.
  *
+ * Menu Pengaturan dan isinya diatur di {@see CooperativeSettings}.
+ *
  * Data milik platform dan log aplikasi tidak ada di panel ini (lihat HiddenFromCooperativePanels).
  */
 final class CooperativeMenu
@@ -39,7 +41,6 @@ final class CooperativeMenu
             'Pembukuan' => 'heroicon-o-book-open',
             'Laporan Keuangan' => 'heroicon-o-chart-bar',
             'Koperasi' => 'heroicon-o-building-office-2',
-            'Pengaturan' => 'heroicon-o-cog-6-tooth',
         ])
             ->map(fn (string $icon, string $label): NavigationGroup => NavigationGroup::make()->label($label)->icon($icon))
             ->values()
@@ -122,17 +123,8 @@ final class CooperativeMenu
             ],
             'Koperasi' => [
                 Resources\Cooperatives\CooperativeResource::class => 'Data Koperasi',
-                Resources\MonitoringResults\MonitoringResultResource::class => 'Hasil Monitoring',
                 Resources\Users\UserResource::class => 'Pengguna',
-            ],
-            'Pengaturan' => [
-                Resources\SavingTypes\SavingTypeResource::class => 'Jenis Simpanan',
-                Resources\LoanTypes\LoanTypeResource::class => 'Jenis Pinjaman',
-                Resources\ChartOfAccounts\ChartOfAccountResource::class => 'Kode Akun',
-                Resources\PaymentMethods\PaymentMethodResource::class => 'Metode Pembayaran',
-                Resources\DeliverySettings\DeliverySettingResource::class => 'Ongkos Kirim',
-                Resources\ShuAllocationTypes\ShuAllocationTypeResource::class => 'Alokasi SHU',
-                Resources\ShuAllocationSettings\ShuAllocationSettingResource::class => 'Pengaturan Alokasi SHU',
+                Resources\MonitoringResults\MonitoringResultResource::class => 'Hasil Monitoring',
                 config('filament-logger.activity_resource') => 'Catatan Aktivitas',
             ],
         ];

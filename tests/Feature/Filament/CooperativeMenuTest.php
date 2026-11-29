@@ -2,6 +2,7 @@
 
 use App\Enums\CooperativeType;
 use App\Filament\Navigation\CooperativeMenu;
+use App\Filament\Navigation\CooperativeSettings;
 use App\Models\Cooperative;
 use App\Models\User;
 use Filament\Facades\Filament;
@@ -37,6 +38,7 @@ test('every menu entry points to an existing resource or page', function () {
     $classes = [
         ...array_keys(CooperativeMenu::pinned()),
         ...collect(CooperativeMenu::items())->flatMap(fn (array $items): array => array_keys($items))->all(),
+        ...CooperativeSettings::classes(),
     ];
 
     foreach ($classes as $class) {
@@ -46,7 +48,7 @@ test('every menu entry points to an existing resource or page', function () {
     expect($classes)->toHaveCount(count(array_unique($classes)));
 });
 
-test('cooperative panels group every menu by task with settings last', function (string $panelId, CooperativeType $type) {
+test('cooperative panels group every menu by task', function (string $panelId, CooperativeType $type) {
     $groups = collect(menuFor($panelId, $type));
 
     $labels = $groups->map(fn (NavigationGroup $group): ?string => $group->getLabel())->filter()->values()->all();

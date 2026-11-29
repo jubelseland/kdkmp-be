@@ -2,15 +2,35 @@
 
 namespace App\Filament\Navigation;
 
+use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
 use Filament\Navigation\NavigationManager;
 
 /**
- * Setelah Filament mendaftarkan menu, terapkan susunan {@see CooperativeMenu} pada panel
- * pengelola koperasi. Panel lain tidak disentuh.
+ * Setelah Filament mendaftarkan menu, terapkan susunan {@see CooperativeMenu} dan
+ * {@see CooperativeSettings} pada panel pengelola koperasi. Panel lain tidak disentuh.
  */
 class PanelNavigationManager extends NavigationManager
 {
+    private ?NavigationItem $settingsItem = null;
+
+    /**
+     * Menu Pengaturan diletakkan paling bawah. Filament selalu menaruh menu tanpa grup di
+     * atas, jadi dipasang sebagai kelompok tanpa judul setelah semua grup.
+     *
+     * @return array<NavigationGroup>
+     */
+    public function get(): array
+    {
+        $groups = parent::get();
+
+        if ($this->settingsItem !== null) {
+            $groups[] = NavigationGroup::make()->items([$this->settingsItem]);
+        }
+
+        return $groups;
+    }
+
     public function mountNavigation(): void
     {
         parent::mountNavigation();
@@ -40,9 +60,47 @@ class PanelNavigationManager extends NavigationManager
             }
         }
 
+        $settingsUrls = [];
+
+        foreach (CooperativeSettings::classes() as $class) {
+            if (isset($registered[$class])) {
+                $settingsUrls[$class::getNavigationUrl()] = true;
+            }
+        }
+
         foreach ($this->getNavigationItems() as $item) {
+            if (isset($settingsUrls[$item->getUrl()])) {
+                $item->visible(false);
+
+                continue;
+            }
+
             $this->applySpec($item, $specs[$item->getUrl()] ?? null);
         }
+
+        $this->settingsItem = $this->makeSettingsItem();
+    }
+
+    private function makeSettingsItem(): ?NavigationItem
+    {
+        $tabs = CooperativeSettings::availableTabs($this->panel);
+
+        if ($tabs === []) {
+            return null;
+        }
+
+        $classes = array_keys($tabs);
+        $panel = $this->panel;
+
+        return NavigationItem::make(CooperativeSettings::MENU_LABEL)
+            ->icon('heroicon-o-cog-6-tooth')
+            ->url($classes[0]::getNavigationUrl())
+            ->isActiveWhen(fn (): bool => request()->routeIs(...array_map(
+                fn (string $class): string => $class::getRouteBaseName($panel).'.*',
+                $classes,
+            )))
+            // Agar pencarian menu di bawah sidebar tetap menemukan isi tab.
+            ->extraAttributes(['data-keywords' => implode(' ', $tabs)]);
     }
 
     /**

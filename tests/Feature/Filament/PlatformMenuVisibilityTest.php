@@ -75,7 +75,7 @@ it('tidak menampilkan menu platform dan log aplikasi di panel koperasi', functio
         ->flatMap(fn ($group) => $group->getItems())
         ->map(fn ($item): string => $item->getLabel());
 
-    expect($labels)->toContain('Data Anggota', 'Jenis Simpanan', 'Mitra Tabungan')
+    expect($labels)->toContain('Data Anggota', 'Mitra Tabungan', 'Pengaturan')
         ->not->toContain('Provinsi', 'Kota/Kabupaten', 'Kecamatan', 'Desa/Kelurahan', 'Periode Pelaporan', 'Jenis Dokumen', 'Artikel & Berita', 'Jenis Tabungan', 'Log Aplikasi')
         ->and(Filament::getPanel($panelId)->hasPlugin('filament-log-viewer'))->toBeFalse();
 })->with('cooperative panels');

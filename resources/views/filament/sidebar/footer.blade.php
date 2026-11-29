@@ -47,7 +47,7 @@
                 let hasVisibleItem = false
 
                 group.querySelectorAll('.fi-sidebar-item').forEach((item) => {
-                    const isMatch = term === '' || isGroupMatch || textOf(item.querySelector('.fi-sidebar-item-label')).includes(term)
+                    const isMatch = term === '' || isGroupMatch || `${textOf(item.querySelector('.fi-sidebar-item-label'))} ${(item.dataset.keywords ?? '').toLowerCase()}`.includes(term)
 
                     item.classList.toggle('app-search-hidden', ! isMatch)
 

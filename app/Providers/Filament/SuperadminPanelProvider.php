@@ -22,6 +22,7 @@ use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\UpdatePassword;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
+use Filament\Enums\ThemeMode;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -51,7 +52,8 @@ class SuperadminPanelProvider extends PanelProvider
             ->loginRouteSlug('login')
             ->sidebarCollapsibleOnDesktop()
             ->spa()
-            ->darkMode(false)
+            ->darkMode()
+            ->defaultThemeMode(ThemeMode::Light)
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->brandName('Dinas')
             ->brandLogo(asset('assets/logos/logo-dashboard-kdkmp.png'))

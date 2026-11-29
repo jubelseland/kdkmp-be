@@ -14,6 +14,10 @@
     color: #7c3aed;
 }
 
+.dark .fi-tenant-menu-trigger-tenant-name {
+    color: #a78bfa;
+}
+
 /* Google Maps geolocate button (Filament Google Maps) -> tampil sebagai ikon bulat */
 .custom-map-control-button {
     width: 40px !important;

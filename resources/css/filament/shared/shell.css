@@ -296,3 +296,55 @@
         scrollbar-color: var(--app-scrollbar-thumb) transparent;
     }
 }
+
+/* ===== Mode gelap =====
+ * Bingkai dibuat lebih pekat daripada permukaan, dan pil serta kontrol terang diganti
+ * lapisan putih transparan.
+ */
+.dark .fi-body {
+    --app-shell-bg: color-mix(in oklab, var(--app-shell-color) 55%, black);
+    --app-surface-bg: var(--gray-900);
+    --app-content-bg: var(--gray-950);
+}
+
+.dark .fi-body-has-topbar .fi-sidebar-item.fi-sidebar-item-has-url > .fi-sidebar-item-btn {
+    @apply hover:bg-white/5 focus-visible:bg-white/5;
+}
+
+.dark .fi-body-has-topbar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+    @apply bg-white/10 ring-white/10 hover:bg-white/10;
+}
+
+.dark .fi-body-has-topbar .fi-section:not(.fi-section-not-contained):not(.fi-aside),
+.dark .fi-body-has-topbar .fi-ta-ctn,
+.dark .fi-body-has-topbar .fi-wi-stats-overview-stat {
+    @apply ring-white/10;
+}
+
+.dark .app-sidebar-footer {
+    @apply border-white/10;
+}
+
+.dark .app-sidebar-footer-btn {
+    @apply text-gray-300 hover:bg-white/10 focus-visible:bg-white/10;
+}
+
+.dark .app-sidebar-search {
+    @apply bg-white/5;
+}
+
+.dark .app-sidebar-search-icon {
+    @apply text-gray-300;
+}
+
+.dark .app-sidebar-search-input {
+    @apply text-white placeholder:text-gray-400;
+}
+
+.dark .app-sidebar-search-close {
+    @apply hover:bg-white/10;
+}
+
+.dark .app-sidebar-search-empty {
+    @apply text-gray-400;
+}

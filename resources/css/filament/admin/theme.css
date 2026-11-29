@@ -26,6 +26,10 @@
     color: #e20e1a;
 }
 
+.dark .fi-tenant-menu-trigger-tenant-name {
+    color: #f87171;
+}
+
 /* Judul inline di toolbar tabel (sejajar search) */
 .fi-btn.fi-ta-inline-heading {
     padding-inline: 0 !important;

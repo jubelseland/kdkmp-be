@@ -1,7 +1,9 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-<title>{{ $title ?? config('app.name') }}</title>
+@unless ($withoutTitle ?? false)
+    <title>{{ $title ?? config('app.name') }}</title>
+@endunless
 
 <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="48x48">
 <link rel="icon" href="{{ asset('assets/icons/favicon-maskot-32.png') }}" type="image/png" sizes="32x32">

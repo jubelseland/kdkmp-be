@@ -2,7 +2,7 @@
 // Data artikel default - bisa di-override dengan prop :articles
 $defaultArticles = [
 [
-'image' => 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?ixlib=rb-4.0.3&auto=format&fit=crop&w=3603&q=80',
+'image' => 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=75',
 'date' => '2024-11-01',
 'date_display' => '1 Nov 2024',
 'category' => 'Tips Koperasi',
@@ -15,7 +15,7 @@ $defaultArticles = [
 'link' => '#'
 ],
 [
-'image' => 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?ixlib=rb-4.0.3&auto=format&fit=crop&w=3603&q=80',
+'image' => 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=75',
 'date' => '2024-10-28',
 'date_display' => '28 Okt 2024',
 'category' => 'Keuangan',
@@ -28,7 +28,7 @@ $defaultArticles = [
 'link' => '#'
 ],
 [
-'image' => 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?ixlib=rb-4.0.3&auto=format&fit=crop&w=3603&q=80',
+'image' => 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=75',
 'date' => '2024-10-20',
 'date_display' => '20 Okt 2024',
 'category' => 'Komunitas',
@@ -41,7 +41,7 @@ $defaultArticles = [
 'link' => '#'
 ],
 [
-'image' => 'https://images.unsplash.com/photo-1556761175-b413da4baf72?ixlib=rb-4.0.3&auto=format&fit=crop&w=3603&q=80',
+'image' => 'https://images.unsplash.com/photo-1556761175-b413da4baf72?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=75',
 'date' => '2024-10-15',
 'date_display' => '15 Okt 2024',
 'category' => 'Teknologi',
@@ -54,7 +54,7 @@ $defaultArticles = [
 'link' => '#'
 ],
 [
-'image' => 'https://images.unsplash.com/photo-1573164713714-d95e436ab8d6?ixlib=rb-4.0.3&auto=format&fit=crop&w=3603&q=80',
+'image' => 'https://images.unsplash.com/photo-1573164713714-d95e436ab8d6?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=75',
 'date' => '2024-10-10',
 'date_display' => '10 Okt 2024',
 'category' => 'Edukasi',
@@ -67,7 +67,7 @@ $defaultArticles = [
 'link' => '#'
 ],
 [
-'image' => 'https://images.unsplash.com/photo-1542744173-8e7e53415bb0?ixlib=rb-4.0.3&auto=format&fit=crop&w=3603&q=80',
+'image' => 'https://images.unsplash.com/photo-1542744173-8e7e53415bb0?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=75',
 'date' => '2024-10-05',
 'date_display' => '5 Okt 2024',
 'category' => 'Bisnis',

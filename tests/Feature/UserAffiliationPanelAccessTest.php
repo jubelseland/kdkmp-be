@@ -148,6 +148,9 @@ it('menampilkan kondisi 274 KDKMP di dashboard pimpinan', function () {
     Filament::setCurrentPanel(Filament::getPanel('pimpinan'));
     $this->actingAs($user);
 
+    // Kartu statistik memuat belakangan dengan skeleton; test ini memeriksa isi akhirnya.
+    Livewire::withoutLazyLoading();
+
     Livewire::test(PimpinanDashboard::class)
         ->assertSuccessful()
         ->assertSee('Kondisi Koperasi Merah Putih')

@@ -7,9 +7,12 @@ use App\Support\DailyCountSeries;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Number;
+use MortalKiller\FilamentSkeletonLoading\Concerns\HasSkeletonPlaceholder;
 
 class ProgramObligationStats extends StatsOverviewWidget
 {
+    use HasSkeletonPlaceholder;
+
     protected ?string $pollingInterval = null;
 
     protected function getColumns(): int

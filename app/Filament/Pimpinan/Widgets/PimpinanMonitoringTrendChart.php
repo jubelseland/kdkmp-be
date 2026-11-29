@@ -18,6 +18,10 @@ class PimpinanMonitoringTrendChart extends ChartWidget
 
     protected static bool $isDiscovered = false;
 
+    /**
+     * Sengaja tidak lazy: tanpa dua periode widget ini kosong, sehingga skeleton akan
+     * tampil sesaat lalu menghilang.
+     */
     protected static bool $isLazy = false;
 
     protected ?string $pollingInterval = null;

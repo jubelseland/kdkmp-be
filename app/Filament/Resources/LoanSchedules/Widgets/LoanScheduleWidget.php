@@ -6,9 +6,12 @@ use App\Models\LoanSchedule;
 use App\Support\DailyCountSeries;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use MortalKiller\FilamentSkeletonLoading\Concerns\HasSkeletonPlaceholder;
 
 class LoanScheduleWidget extends StatsOverviewWidget
 {
+    use HasSkeletonPlaceholder;
+
     protected ?string $pollingInterval = null;
 
     protected function getStats(): array

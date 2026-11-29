@@ -11,15 +11,15 @@ use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Carbon;
+use MortalKiller\FilamentSkeletonLoading\Concerns\HasSkeletonPlaceholder;
 
 class PimpinanKdkmpStats extends StatsOverviewWidget
 {
+    use HasSkeletonPlaceholder;
     use InteractsWithPageFilters;
     use ResolvesPimpinanDashboardFilters;
 
     protected static bool $isDiscovered = false;
-
-    protected static bool $isLazy = false;
 
     protected static ?int $sort = 1;
 

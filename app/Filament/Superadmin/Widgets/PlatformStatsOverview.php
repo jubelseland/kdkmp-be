@@ -15,9 +15,11 @@ use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Database\Eloquent\Builder;
+use MortalKiller\FilamentSkeletonLoading\Concerns\HasSkeletonPlaceholder;
 
 class PlatformStatsOverview extends StatsOverviewWidget
 {
+    use HasSkeletonPlaceholder;
     use InteractsWithPageFilters;
 
     protected ?string $pollingInterval = null;

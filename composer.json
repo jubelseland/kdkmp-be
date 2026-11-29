@@ -27,6 +27,7 @@
         "maatwebsite/excel": "^3.1",
         "marcelweidum/filament-expiration-notice": "~1.0",
         "mike42/escpos-php": "^4.0",
+        "mortalkiller/filament-skeleton-loading": "^1.2",
         "mradder/filament-logger": "^1.2",
         "predis/predis": "^3.4",
         "shuvroroy/filament-spatie-laravel-backup": "^3.4",

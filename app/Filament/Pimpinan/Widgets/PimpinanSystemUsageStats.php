@@ -10,15 +10,15 @@ use App\Support\Pimpinan\CooperativeDrilldownUrl;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use MortalKiller\FilamentSkeletonLoading\Concerns\HasSkeletonPlaceholder;
 
 class PimpinanSystemUsageStats extends StatsOverviewWidget
 {
+    use HasSkeletonPlaceholder;
     use InteractsWithPageFilters;
     use ResolvesPimpinanDashboardFilters;
 
     protected static bool $isDiscovered = false;
-
-    protected static bool $isLazy = false;
 
     protected static ?int $sort = 5;
 

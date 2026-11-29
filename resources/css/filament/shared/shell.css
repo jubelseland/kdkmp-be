@@ -366,3 +366,38 @@
 .dark .app-sidebar-search-empty {
     @apply text-gray-400;
 }
+
+/* ===== Skeleton loading (mortalkiller/filament-skeleton-loading) =====
+ * Kerangka dibentuk seperti kartu aslinya (tinggi, sudut, garis aksen) agar tata letak tidak
+ * melompat saat isi datang. Nilai tinggi mengikuti ukuran kartu dan grafik Filament.
+ */
+.fi-body-has-topbar .fsl-skeleton--stats {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+}
+
+.fi-body-has-topbar .fsl-stat {
+    min-height: 8.75rem;
+    border-radius: var(--app-card-radius);
+    border-left: 3px solid var(--primary-600);
+}
+
+.fi-body-has-topbar .fsl-card {
+    border-radius: var(--app-card-radius);
+}
+
+/* Widget grafik yang sudah termuat tingginya sekitar 405px. */
+.fi-body-has-topbar .fsl-skeleton--chart > .fsl-card {
+    min-height: 25.3rem;
+}
+
+.fi-body-has-topbar .fsl-skeleton--chart .fsl-chart-bars,
+.fi-body-has-topbar .fsl-skeleton--chart .fsl-chart-line {
+    height: 19.5rem;
+}
+
+.fi-body-has-topbar .fsl-skeleton--chart .fsl-chart-ring-wrap {
+    flex: 1 1 auto;
+    justify-content: center;
+}

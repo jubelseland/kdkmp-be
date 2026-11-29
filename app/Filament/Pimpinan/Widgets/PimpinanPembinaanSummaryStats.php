@@ -9,14 +9,14 @@ use App\Services\Pimpinan\PembinaanOverviewService;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use MortalKiller\FilamentSkeletonLoading\Concerns\HasSkeletonPlaceholder;
 
 class PimpinanPembinaanSummaryStats extends StatsOverviewWidget
 {
+    use HasSkeletonPlaceholder;
     use ResolvesPimpinanPeriodFilters;
 
     protected static bool $isDiscovered = false;
-
-    protected static bool $isLazy = false;
 
     protected ?string $pollingInterval = null;
 

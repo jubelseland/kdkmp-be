@@ -6,12 +6,13 @@ use App\Models\Order;
 use App\Support\DailyCountSeries;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use MortalKiller\FilamentSkeletonLoading\Concerns\HasSkeletonPlaceholder;
 
 class OrderOverview extends StatsOverviewWidget
 {
-    protected ?string $pollingInterval = null;
+    use HasSkeletonPlaceholder;
 
-    protected static bool $isLazy = false;
+    protected ?string $pollingInterval = null;
 
     protected function getStats(): array
     {

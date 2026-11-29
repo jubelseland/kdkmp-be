@@ -9,9 +9,11 @@ use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Number;
+use MortalKiller\FilamentSkeletonLoading\Concerns\HasSkeletonPlaceholder;
 
 class ProgramTransactionStats extends StatsOverviewWidget
 {
+    use HasSkeletonPlaceholder;
     use InteractsWithPageFilters;
 
     protected ?string $pollingInterval = null;

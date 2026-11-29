@@ -8,14 +8,14 @@ use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Number;
+use MortalKiller\FilamentSkeletonLoading\Concerns\HasSkeletonPlaceholder;
 
 class TrialBalanceReport extends StatsOverviewWidget
 {
+    use HasSkeletonPlaceholder;
     use InteractsWithPageFilters;
 
     protected ?string $pollingInterval = null;
-
-    protected static bool $isLazy = false;
 
     protected function getStats(): array
     {

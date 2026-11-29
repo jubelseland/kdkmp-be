@@ -31,6 +31,7 @@ use Illuminate\Validation\Rules\Password;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Jeffgreco13\FilamentBreezy\BreezyCore;
 use Jeffgreco13\FilamentBreezy\Pages\MyProfilePage;
+use MortalKiller\FilamentSkeletonLoading\SkeletonLoadingPlugin;
 
 class KoperasiPanelProvider extends PanelProvider
 {
@@ -118,6 +119,7 @@ class KoperasiPanelProvider extends PanelProvider
             ->tenantMiddleware([
                 SetPermissionTeam::class,
             ], isPersistent: true)
+            ->plugin(SkeletonLoadingPlugin::make())
             ->databaseNotifications()
             ->databaseNotificationsPolling('120s')
             ->defaultAvatarProvider(InitialsAvatarProvider::class)

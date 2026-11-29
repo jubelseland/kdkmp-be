@@ -5,12 +5,13 @@ namespace App\Filament\Resources\SavingTransactions\Widgets;
 use App\Models\SavingTransaction;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use MortalKiller\FilamentSkeletonLoading\Concerns\HasSkeletonPlaceholder;
 
 class SavingTransactionWidget extends BaseWidget
 {
-    protected ?string $pollingInterval = null;
+    use HasSkeletonPlaceholder;
 
-    protected static bool $isLazy = false;
+    protected ?string $pollingInterval = null;
 
     protected function getStats(): array
     {

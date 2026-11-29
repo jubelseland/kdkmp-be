@@ -10,13 +10,14 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Number;
 use Livewire\Attributes\On;
+use MortalKiller\FilamentSkeletonLoading\Concerns\HasSkeletonPlaceholder;
 use Throwable;
 
 class CashFlowStatsOverview extends StatsOverviewWidget
 {
-    protected ?string $pollingInterval = null;
+    use HasSkeletonPlaceholder;
 
-    protected static bool $isLazy = false;
+    protected ?string $pollingInterval = null;
 
     public ?string $filterStartDate = null;
 

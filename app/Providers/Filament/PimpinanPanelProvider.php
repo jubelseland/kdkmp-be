@@ -28,6 +28,7 @@ use Illuminate\Validation\Rules\Password;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Jeffgreco13\FilamentBreezy\BreezyCore;
 use Jeffgreco13\FilamentBreezy\Pages\MyProfilePage;
+use MortalKiller\FilamentSkeletonLoading\SkeletonLoadingPlugin;
 
 class PimpinanPanelProvider extends PanelProvider
 {
@@ -102,6 +103,7 @@ class PimpinanPanelProvider extends PanelProvider
                     ->url(fn (): string => MyProfilePage::getUrl())
                     ->icon('heroicon-o-cog-6-tooth'),
             ])
+            ->plugin(SkeletonLoadingPlugin::make())
             ->databaseNotifications()
             ->databaseNotificationsPolling('120s')
             ->defaultAvatarProvider(InitialsAvatarProvider::class)

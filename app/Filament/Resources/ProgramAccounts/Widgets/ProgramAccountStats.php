@@ -7,12 +7,13 @@ use App\Support\DailyCountSeries;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Number;
+use MortalKiller\FilamentSkeletonLoading\Concerns\HasSkeletonPlaceholder;
 
 class ProgramAccountStats extends StatsOverviewWidget
 {
-    protected ?string $pollingInterval = null;
+    use HasSkeletonPlaceholder;
 
-    protected static bool $isLazy = false;
+    protected ?string $pollingInterval = null;
 
     protected function getStats(): array
     {

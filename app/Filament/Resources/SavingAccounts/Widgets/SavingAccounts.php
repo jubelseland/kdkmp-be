@@ -7,9 +7,12 @@ use App\Models\SavingType;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Number;
+use MortalKiller\FilamentSkeletonLoading\Concerns\HasSkeletonPlaceholder;
 
 class SavingAccounts extends StatsOverviewWidget
 {
+    use HasSkeletonPlaceholder;
+
     protected ?string $pollingInterval = null;
 
     protected function getStats(): array

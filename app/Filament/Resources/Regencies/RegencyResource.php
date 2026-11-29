@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Regencies;
 
+use App\Filament\Concerns\HiddenFromCooperativePanels;
 use App\Filament\Resources\Regencies\Pages\CreateRegency;
 use App\Filament\Resources\Regencies\Pages\EditRegency;
 use App\Filament\Resources\Regencies\Pages\ListRegencies;
@@ -20,6 +21,8 @@ use UnitEnum;
 
 class RegencyResource extends Resource
 {
+    use HiddenFromCooperativePanels;
+
     protected static ?string $model = Regency::class;
 
     protected static bool $isScopedToTenant = false;

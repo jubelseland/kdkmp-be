@@ -2,7 +2,6 @@
 
 namespace App\Filament\Navigation;
 
-use AchyutN\FilamentLogViewer\LogTable;
 use App\Filament\Pages;
 use App\Filament\Resources;
 use Filament\Navigation\NavigationGroup;
@@ -13,6 +12,8 @@ use Filament\Navigation\NavigationGroup;
  * Diatur di satu tempat karena banyak resource juga dipakai panel dinas, yang memakai nama
  * dan grup bawaan masing-masing resource. Resource baru yang belum didaftarkan di sini tetap
  * muncul dengan grup bawaannya.
+ *
+ * Data milik platform dan log aplikasi tidak ada di panel ini (lihat HiddenFromCooperativePanels).
  */
 final class CooperativeMenu
 {
@@ -99,7 +100,6 @@ final class CooperativeMenu
                 Resources\CourierEducationContents\CourierEducationContentResource::class => 'Edukasi Kurir',
             ],
             'Program Tabungan' => [
-                Resources\ProgramTypes\ProgramTypeResource::class => 'Jenis Tabungan',
                 Resources\Partners\PartnerResource::class => 'Mitra Tabungan',
                 Resources\ProgramPackages\ProgramPackageResource::class => 'Paket Tabungan',
                 Resources\ProgramAccounts\ProgramAccountResource::class => 'Rekening Tabungan',
@@ -123,7 +123,6 @@ final class CooperativeMenu
             'Koperasi' => [
                 Resources\Cooperatives\CooperativeResource::class => 'Data Koperasi',
                 Resources\MonitoringResults\MonitoringResultResource::class => 'Hasil Monitoring',
-                Resources\Articles\ArticleResource::class => 'Artikel & Berita',
                 Resources\Users\UserResource::class => 'Pengguna',
             ],
             'Pengaturan' => [
@@ -134,14 +133,7 @@ final class CooperativeMenu
                 Resources\DeliverySettings\DeliverySettingResource::class => 'Ongkos Kirim',
                 Resources\ShuAllocationTypes\ShuAllocationTypeResource::class => 'Alokasi SHU',
                 Resources\ShuAllocationSettings\ShuAllocationSettingResource::class => 'Pengaturan Alokasi SHU',
-                Resources\ReportingPeriods\ReportingPeriodResource::class => 'Periode Pelaporan',
-                Resources\CooperativeDocumentTypes\CooperativeDocumentTypeResource::class => 'Jenis Dokumen',
-                Resources\Provinces\ProvinceResource::class => 'Provinsi',
-                Resources\Regencies\RegencyResource::class => 'Kota/Kabupaten',
-                Resources\Districts\DistrictResource::class => 'Kecamatan',
-                Resources\Villages\VillageResource::class => 'Desa/Kelurahan',
                 config('filament-logger.activity_resource') => 'Catatan Aktivitas',
-                LogTable::class => 'Log Aplikasi',
             ],
         ];
     }

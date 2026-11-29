@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Districts;
 
+use App\Filament\Concerns\HiddenFromCooperativePanels;
 use App\Filament\Resources\Districts\Pages\CreateDistrict;
 use App\Filament\Resources\Districts\Pages\EditDistrict;
 use App\Filament\Resources\Districts\Pages\ListDistricts;
@@ -20,6 +21,8 @@ use UnitEnum;
 
 class DistrictResource extends Resource
 {
+    use HiddenFromCooperativePanels;
+
     protected static ?string $model = District::class;
 
     protected static bool $isScopedToTenant = false;

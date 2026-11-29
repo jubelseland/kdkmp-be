@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Villages;
 
+use App\Filament\Concerns\HiddenFromCooperativePanels;
 use App\Filament\Resources\Villages\Pages\CreateVillage;
 use App\Filament\Resources\Villages\Pages\EditVillage;
 use App\Filament\Resources\Villages\Pages\ListVillages;
@@ -19,6 +20,8 @@ use UnitEnum;
 
 class VillageResource extends Resource
 {
+    use HiddenFromCooperativePanels;
+
     protected static ?string $model = Village::class;
 
     protected static bool $isScopedToTenant = false;

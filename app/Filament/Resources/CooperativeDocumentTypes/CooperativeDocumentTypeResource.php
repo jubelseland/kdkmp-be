@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\CooperativeDocumentTypes;
 
+use App\Filament\Concerns\HiddenFromCooperativePanels;
 use App\Filament\Resources\CooperativeDocumentTypes\Pages\ManageCooperativeDocumentTypes;
 use App\Models\CooperativeDocumentType;
 use BackedEnum;
@@ -21,6 +22,8 @@ use UnitEnum;
 
 class CooperativeDocumentTypeResource extends Resource
 {
+    use HiddenFromCooperativePanels;
+
     protected static bool $isScopedToTenant = false;
 
     protected static ?string $model = CooperativeDocumentType::class;

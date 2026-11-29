@@ -2,15 +2,12 @@
 
 namespace App\Providers\Filament;
 
-use AchyutN\FilamentLogViewer\FilamentLogViewer;
 use App\Filament\AvatarProviders\InitialsAvatarProvider;
 use App\Filament\Navigation\CooperativeMenu;
 use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\UpdatePassword;
 use App\Models\Cooperative;
-use App\Models\User;
 use App\Support\PanelSpaExceptions;
-use App\Support\SafePermission;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
 use Filament\Enums\ThemeMode;
@@ -28,7 +25,6 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Jeffgreco13\FilamentBreezy\BreezyCore;
@@ -99,21 +95,6 @@ class AdminPanelProvider extends PanelProvider
             ->databaseTransactions()
             ->plugins([
                 GlobalSearchModalPlugin::make(),
-                FilamentLogViewer::make()
-                    ->navigationLabel('Log Aplikasi')
-                    ->navigationGroup('Log & Aktivitas')
-                    ->navigationSort(20)
-                    ->authorize(function (): bool {
-                        $user = Auth::user();
-                        if (! $user instanceof User) {
-                            return false;
-                        }
-
-                        return SafePermission::userCanAny($user, [
-                            'View:LogTable',
-                            'View:LogViewer',
-                        ]);
-                    }),
                 BreezyCore::make()
                     ->myProfile(
                         shouldRegisterUserMenu: true,

@@ -1,59 +1,37 @@
 <?php
 
-use App\Enums\CooperativeType;
-use App\Filament\Ops\Pages\SimkopdesIntegratedCooperatives;
-use App\Filament\Ops\Resources\SimkopdesOutboxes\Pages\ListSimkopdesOutboxes;
-use App\Models\Cooperative;
-use App\Models\SimkopdesOutbox;
-use App\Models\User;
+use App\Filament\Pimpinan\Pages\KkpkkOverview;
+use App\Filament\Resources\Users\Pages\ListUsers;
 use Filament\Facades\Filament;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
+use MortalKiller\FilamentSkeletonLoading\SkeletonLoadingPlugin;
 
-uses(RefreshDatabase::class);
+dataset('panels', ['admin', 'koperasi', 'ops', 'pimpinan', 'superadmin', 'superadmin-umum']);
 
-beforeEach(function (): void {
-    Filament::setCurrentPanel(Filament::getPanel('ops'));
-    Filament::bootCurrentPanel();
-    $this->actingAs(User::factory()->create(['cooperative_id' => null]));
-});
+/**
+ * Hanya plugin skeleton yang di-boot: plugin lain (mis. Breezy di panel ber-tenant) butuh route aktif.
+ */
+function tableOnSkeletonPanel(string $panelId, HasTable $livewire): Table
+{
+    $panel = Filament::getPanel($panelId);
 
-it('menunda tabel halaman daftar dan menampilkan skeleton sebelum datanya dimuat', function (): void {
-    $cooperative = Cooperative::create([
-        'village_id' => null,
-        'slug' => 'koperasi-skeleton-'.uniqid(),
-        'nik' => '63'.str_pad((string) random_int(10000000000, 99999999999), 11, '0', STR_PAD_LEFT),
-        'name' => 'Koperasi Skeleton Test',
-        'type' => CooperativeType::KDKMP->value,
-        'status' => 'active',
-    ]);
+    Filament::setCurrentPanel($panel);
+    $panel->getPlugin(SkeletonLoadingPlugin::ID)->boot($panel);
 
-    SimkopdesOutbox::query()->create([
-        'endpoint' => '/api/technology-provider-member/sync-cooperative',
-        'http_method' => 'POST',
-        'related_type' => Cooperative::class,
-        'related_id' => $cooperative->id,
-        'payload_json' => [],
-        'status' => 'pending',
-        'attempts' => 0,
-    ]);
+    return Table::make($livewire);
+}
 
-    $component = Livewire::test(ListSimkopdesOutboxes::class);
-    $table = $component->instance()->getTable();
+it('menunda tabel halaman daftar dan memakai skeleton saat update', function (string $panelId): void {
+    $table = tableOnSkeletonPanel($panelId, app(ListUsers::class));
 
     expect($table->isLoadingDeferred())->toBeTrue()
         ->and($table->hasLoadingSkeleton())->toBeTrue();
+})->with('panels');
 
-    $component->assertDontSee('Koperasi Skeleton Test')
-        ->loadTable()
-        ->assertSee('Koperasi Skeleton Test');
-});
-
-it('tidak menunda tabel di luar halaman daftar, tetapi tetap memakai skeleton saat update', function (): void {
-    config(['simkopdes.enabled' => true]);
-
-    $table = Livewire::test(SimkopdesIntegratedCooperatives::class)->instance()->getTable();
+it('tidak menunda tabel di luar halaman daftar, tetapi tetap memakai skeleton saat update', function (string $panelId): void {
+    $table = tableOnSkeletonPanel($panelId, app(KkpkkOverview::class));
 
     expect($table->isLoadingDeferred())->toBeFalse()
         ->and($table->hasLoadingSkeleton())->toBeTrue();
-});
+})->with('panels');

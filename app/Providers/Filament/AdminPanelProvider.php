@@ -18,7 +18,9 @@ use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Panel;
 use Filament\PanelProvider;
+use Filament\Resources\Pages\ListRecords;
 use Filament\Support\Colors\Color;
+use Filament\Tables\Table;
 use Filament\Widgets\AccountWidget;
 use Filament\Widgets\FilamentInfoWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -89,7 +91,11 @@ class AdminPanelProvider extends PanelProvider
             ->tenantMiddleware([
                 SetPermissionTeam::class,
             ], isPersistent: true)
-            ->plugin(SkeletonLoadingPlugin::make())
+            ->plugin(
+                SkeletonLoadingPlugin::make()
+                    ->deferTables(fn (Table $table): bool => $table->getLivewire() instanceof ListRecords)
+                    ->showSkeletonsOnTableUpdate()
+            )
             ->databaseNotifications()
             ->databaseNotificationsPolling('120s')
             ->defaultAvatarProvider(InitialsAvatarProvider::class)

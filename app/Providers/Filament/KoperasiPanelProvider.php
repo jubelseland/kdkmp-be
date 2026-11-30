@@ -7,6 +7,7 @@ use App\Filament\Navigation\CooperativeMenu;
 use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\UpdatePassword;
 use App\Models\Cooperative;
+use App\Onboarding\CooperativeOnboarding;
 use App\Support\PanelSpaExceptions;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
@@ -89,6 +90,7 @@ class KoperasiPanelProvider extends PanelProvider
             ->databaseTransactions()
             ->plugins([
                 GlobalSearchModalPlugin::make(),
+                CooperativeOnboarding::forCooperativePanel(),
                 BreezyCore::make()
                     ->myProfile(
                         shouldRegisterUserMenu: true,

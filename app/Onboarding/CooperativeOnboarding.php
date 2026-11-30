@@ -20,10 +20,13 @@ final class CooperativeOnboarding
      */
     public static function forCooperativePanel(): FilamentOnboardingPlugin
     {
+        // Di halaman Kasir launcher menutupi tombol bayar; komponennya tidak dipasang sama sekali.
+        $isOutsideCashier = fn (): bool => ! self::isCashierPage();
+
         return FilamentOnboardingPlugin::make()
-            ->launcher()
-            ->tours()
-            ->welcome()
+            ->launcher($isOutsideCashier)
+            ->tours($isOutsideCashier)
+            ->welcome($isOutsideCashier)
             ->launcherPosition('bottom-right')
             ->progressPage()
             ->progressPageSlug(self::PROGRESS_PAGE_SLUG)
@@ -36,6 +39,14 @@ final class CooperativeOnboarding
             ->skipWhen(fn (Model $subject): bool => $subject instanceof User && $subject->isOps())
             // Agar panel Dinas bisa membaca isian formulir halaman koperasi saat menyusun panduan.
             ->targetsTenant(fn (): ?Cooperative => Cooperative::query()->oldest('id')->first());
+    }
+
+    /**
+     * Halaman Kasir tampil layar penuh tanpa topbar dan sidebar (lihat panel provider).
+     */
+    public static function isCashierPage(): bool
+    {
+        return request()->is('*/pos');
     }
 
     /**

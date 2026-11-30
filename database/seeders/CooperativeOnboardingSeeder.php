@@ -2,62 +2,26 @@
 
 namespace Database\Seeders;
 
-use App\Filament\Navigation\CooperativeMenu;
-use Illuminate\Database\Seeder;
-use Wallacemartinss\FilamentOnboarding\Models\OnboardingFlow;
-
 /**
- * Panduan "Persiapan Koperasi" untuk tiap panel pengelola koperasi.
- *
- * Satu flow per panel karena tujuan langkah disimpan sebagai nama rute Filament,
- * dan nama rute memuat id panel (filament.koperasi.* vs filament.admin.*).
- * Aman dijalankan berulang: flow dan langkah diperbarui berdasarkan kuncinya.
+ * Panduan "Persiapan Koperasi": langkah awal agar koperasi siap dipakai.
  */
-class CooperativeOnboardingSeeder extends Seeder
+class CooperativeOnboardingSeeder extends CooperativeJourneySeeder
 {
     public const FLOW_KEY_PREFIX = 'persiapan-koperasi';
 
-    public function run(): void
+    protected function flowAttributes(): array
     {
-        foreach (CooperativeMenu::PANELS as $panelId) {
-            $this->seedFlow($panelId);
-        }
+        return [
+            'title' => ['id' => 'Persiapan Koperasi'],
+            'description' => ['id' => 'Langkah awal agar koperasi siap mencatat transaksi harian.'],
+            'icon' => 'heroicon-o-rocket-launch',
+            'sort_order' => 0,
+        ];
     }
 
-    public static function flowKey(string $panelId): string
+    protected function steps(string $panelId): array
     {
-        return self::FLOW_KEY_PREFIX.'-'.$panelId;
-    }
-
-    private function seedFlow(string $panelId): void
-    {
-        $flow = OnboardingFlow::query()->updateOrCreate(
-            ['key' => self::flowKey($panelId)],
-            [
-                'panel_id' => $panelId,
-                'title' => ['id' => 'Persiapan Koperasi'],
-                'description' => ['id' => 'Langkah awal agar koperasi siap mencatat transaksi harian.'],
-                'icon' => 'heroicon-o-rocket-launch',
-                'is_active' => true,
-                'is_dismissible' => true,
-                'sort_order' => 0,
-            ],
-        );
-
-        foreach ($this->steps($panelId) as $order => $step) {
-            $flow->steps()->updateOrCreate(
-                ['key' => $step['key']],
-                [...$step, 'sort_order' => $order, 'is_active' => true],
-            );
-        }
-    }
-
-    /**
-     * @return array<int, array<string, mixed>>
-     */
-    private function steps(string $panelId): array
-    {
-        $route = fn (string $resource): string => "filament.{$panelId}.resources.{$resource}.index";
+        $route = fn (string $resource): string => $this->resourceRoute($panelId, $resource);
 
         return [
             [

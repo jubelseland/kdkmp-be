@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\SavingWithdrawals\Schemas;
 
-use App\Models\Member;
 use App\Models\MemberBankAccount;
 use App\Models\SavingAccount;
 use App\Support\CurrencyInputHelper;
@@ -23,7 +22,7 @@ class SavingWithdrawalForm
                     ->schema([
                         Select::make('member_id')
                             ->label('Anggota')
-                            ->options(Member::all()->pluck('full_name', 'id'))
+                            ->relationship('member', 'full_name')
                             ->searchable()
                             ->preload()
                             ->required()

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Districts;
 
+use App\Filament\Concerns\HiddenFromCooperativePanels;
 use App\Filament\Resources\Districts\Pages\CreateDistrict;
 use App\Filament\Resources\Districts\Pages\EditDistrict;
 use App\Filament\Resources\Districts\Pages\ListDistricts;
@@ -20,6 +21,8 @@ use UnitEnum;
 
 class DistrictResource extends Resource
 {
+    use HiddenFromCooperativePanels;
+
     protected static ?string $model = District::class;
 
     protected static bool $isScopedToTenant = false;
@@ -32,19 +35,9 @@ class DistrictResource extends Resource
 
     protected static ?string $navigationLabel = 'Kecamatan';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Data Wilayah';
+    protected static string|UnitEnum|null $navigationGroup = 'Data Wilayah';
 
     protected static ?int $navigationSort = 3;
-
-    public static function getNavigationBadge(): ?string
-    {
-        return static::getModel()::count();
-    }
-
-    public static function getNavigationBadgeTooltip(): ?string
-    {
-        return 'Jumlah total kecamatan yang terdaftar';
-    }
 
     public static function form(Schema $schema): Schema
     {

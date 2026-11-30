@@ -8,14 +8,14 @@ use App\Enums\HealthCategory;
 use App\Filament\Pimpinan\Widgets\Concerns\ResolvesKkpkkFilters;
 use App\Services\Pimpinan\KkpkkOverviewService;
 use Filament\Widgets\ChartWidget;
+use MortalKiller\FilamentSkeletonLoading\Concerns\HasSkeletonPlaceholder;
 
 class PimpinanKkpkkCategoryChart extends ChartWidget
 {
+    use HasSkeletonPlaceholder;
     use ResolvesKkpkkFilters;
 
     protected static bool $isDiscovered = false;
-
-    protected static bool $isLazy = false;
 
     protected ?string $pollingInterval = null;
 

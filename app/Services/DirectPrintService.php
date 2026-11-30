@@ -3,8 +3,8 @@
 namespace App\Services;
 
 use App\Models\PosTransaction;
-use Illuminate\Support\Facades\Storage;
 use Filament\Notifications\Notification;
+use Illuminate\Support\Facades\Storage;
 use Mike42\Escpos\EscposImage;
 use Mike42\Escpos\PrintConnectors\WindowsPrintConnector;
 use Mike42\Escpos\Printer;
@@ -17,7 +17,7 @@ class DirectPrintService
             $order = PosTransaction::with(['paymentMethod', 'details.product', 'store'])->findOrFail($orderToPrint);
             $order_items = $order->details;
 
-            $printerName = env('POS_PRINTER_NAME', 'POS-PRINTER');
+            $printerName = (string) config('pos.printer_name', 'POS-PRINTER');
             $connector = new WindowsPrintConnector($printerName);
             $printer = new Printer($connector);
 

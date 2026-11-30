@@ -10,11 +10,14 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Number;
 use Livewire\Attributes\On;
+use MortalKiller\FilamentSkeletonLoading\Concerns\HasSkeletonPlaceholder;
 use Throwable;
 
 class CashFlowStatsOverview extends StatsOverviewWidget
 {
-    protected static bool $isLazy = false;
+    use HasSkeletonPlaceholder;
+
+    protected ?string $pollingInterval = null;
 
     public ?string $filterStartDate = null;
 
@@ -59,29 +62,29 @@ class CashFlowStatsOverview extends StatsOverviewWidget
         $isBalanced = (bool) ($cashFlow['is_balanced'] ?? false);
 
         $periodLabel = Carbon::parse($startDate)->format('d/m/Y')
-            . ' – '
-            . Carbon::parse($endDate)->format('d/m/Y');
+            .' – '
+            .Carbon::parse($endDate)->format('d/m/Y');
 
         return [
-            Stat::make('Saldo Awal Kas', 'Rp ' . Number::format($beginningCash, locale: 'id'))
+            Stat::make('Saldo Awal Kas', 'Rp '.Number::format($beginningCash, locale: 'id'))
                 ->description("Semua rekening setara kas · {$periodLabel}")
                 ->descriptionIcon('heroicon-o-calendar')
                 ->icon('heroicon-o-banknotes')
                 ->color('info'),
 
-            Stat::make('Arus Kas Operasional', 'Rp ' . Number::format($totalOperating, locale: 'id'))
+            Stat::make('Arus Kas Operasional', 'Rp '.Number::format($totalOperating, locale: 'id'))
                 ->description('Aktivitas operasional periode ini')
                 ->descriptionIcon('heroicon-o-briefcase')
                 ->icon('heroicon-o-briefcase')
                 ->color($totalOperating >= 0 ? 'success' : 'danger'),
 
-            Stat::make('Arus Kas Bersih', 'Rp ' . Number::format($netCashFlow, locale: 'id'))
+            Stat::make('Arus Kas Bersih', 'Rp '.Number::format($netCashFlow, locale: 'id'))
                 ->description('Perubahan kas & setara kas')
                 ->descriptionIcon($netCashFlow >= 0 ? 'heroicon-o-arrow-trending-up' : 'heroicon-o-arrow-trending-down')
                 ->icon('heroicon-o-arrow-path')
                 ->color($netCashFlow >= 0 ? 'success' : 'danger'),
 
-            Stat::make('Saldo Akhir Kas', 'Rp ' . Number::format($endingCash, locale: 'id'))
+            Stat::make('Saldo Akhir Kas', 'Rp '.Number::format($endingCash, locale: 'id'))
                 ->description($isBalanced ? 'Selaras dengan buku besar' : 'Perlu validasi saldo')
                 ->descriptionIcon($isBalanced ? 'heroicon-o-check-circle' : 'heroicon-o-exclamation-triangle')
                 ->icon('heroicon-o-currency-dollar')

@@ -1,71 +1,67 @@
-## Dockerfile khusus VPS/GitHub Actions (GHCR)
-## - Tidak bergantung registry internal
-## - Build vendor + asset di tahap build, runtime hanya menjalankan Nginx + PHP-FPM
+# syntax=docker/dockerfile:1.7
 
+## Image staging VPS (GitHub Actions → GHCR → /srv/platform).
+## Mengikuti "Runbook: Deploy Aplikasi Laravel ke VPS Jubelse".
+## Server GitLab (dev/prod pemerintah) TIDAK memakai file ini, tetapi ./Dockerfile.
+## Ignore-file khusus: deploy/Dockerfile.dockerignore (tanpa .env dan private key).
+
+# Stage 1: Composer (tanpa paket dev, autoload dioptimasi)
 FROM composer:2 AS vendor
 WORKDIR /app
 COPY composer.json composer.lock ./
-RUN composer install \
-  --no-dev \
-  --no-interaction \
-  --no-progress \
-  --prefer-dist \
-  --optimize-autoloader
+RUN composer install --no-dev --no-interaction --no-progress --prefer-dist \
+        --no-scripts --no-autoloader --ignore-platform-reqs
+COPY . .
+RUN composer dump-autoload --no-dev --optimize --no-scripts
 
-FROM node:20-alpine AS assets
+# Stage 2: Frontend (Vite butuh vendor untuk CSS Flux & tema Filament)
+FROM node:22-bookworm-slim AS frontend
 WORKDIR /app
-COPY package.json package-lock.json* ./
+COPY package.json package-lock.json ./
 RUN npm ci
-COPY resources/ resources/
-COPY vite.config.* postcss.config.* tailwind.config.* ./
-COPY public/ public/
+COPY . .
+COPY --from=vendor /app/vendor ./vendor
 RUN npm run build
 
-FROM alpine:3.20 AS runtime
+# Stage 3: Runtime (PHP-FPM + Nginx di port 8080)
+FROM php:8.4-fpm-alpine AS runtime
+
+COPY --from=ghcr.io/mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
+
+# Dipisah per layer agar build ulang tidak mengunduh semuanya lagi bila jaringan putus di tengah jalan.
+RUN apk add --no-cache nginx su-exec curl mariadb-client
+
+RUN install-php-extensions bcmath exif gd intl opcache pcntl pdo_mysql sockets zip
+
+RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+    && ln -sf /dev/stdout /var/log/nginx/access.log \
+    && ln -sf /dev/stderr /var/log/nginx/error.log
 
 WORKDIR /var/www/html
 
-RUN apk add --no-cache \
-  nginx \
-  supervisor \
-  curl \
-  nodejs \
-  npm \
-  php83 \
-  php83-fpm \
-  php83-ctype \
-  php83-curl \
-  php83-dom \
-  php83-fileinfo \
-  php83-gd \
-  php83-intl \
-  php83-mbstring \
-  php83-openssl \
-  php83-pdo \
-  php83-pdo_mysql \
-  php83-session \
-  php83-simplexml \
-  php83-tokenizer \
-  php83-xml \
-  php83-xmlwriter \
-  php83-zip \
-  mariadb-client \
-  mariadb-connector-c
+COPY . .
+COPY --from=vendor /app/vendor ./vendor
+COPY --from=frontend /app/public/build ./public/build
+
+RUN php artisan package:discover --ansi
 
 COPY docker/nginx.conf /etc/nginx/nginx.conf
-COPY docker/fpm-pool.conf /etc/php83/php-fpm.d/www.conf
-COPY docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
+COPY docker/fpm-pool.conf /usr/local/etc/php-fpm.d/zz-kdkmp.conf
+COPY docker/php.ini /usr/local/etc/php/conf.d/zz-app.ini
+COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 
-COPY . /var/www/html
-COPY --from=vendor /app/vendor /var/www/html/vendor
-COPY --from=assets /app/public/build /var/www/html/public/build
+RUN chmod +x /usr/local/bin/entrypoint.sh \
+    && mkdir -p storage/app/public storage/keys storage/fonts storage/framework/cache/data \
+        storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+    && ln -sfn ../storage/app/public public/storage \
+    && chown -R www-data:www-data storage bootstrap/cache
 
-RUN mkdir -p /var/www/html/storage /var/www/html/bootstrap/cache && \
-    chown -R nginx:nginx /var/www/html/storage /var/www/html/bootstrap/cache
+ARG APP_REVISION=unknown
+LABEL org.opencontainers.image.revision=${APP_REVISION}
 
 EXPOSE 8080
 
-CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/supervisord.conf"]
+HEALTHCHECK --interval=15s --timeout=5s --start-period=40s --retries=5 \
+    CMD curl --fail --silent http://127.0.0.1:8080/up >/dev/null || exit 1
 
-HEALTHCHECK --timeout=10s CMD curl --silent --fail http://127.0.0.1:8080/fpm-ping
-
+ENTRYPOINT ["entrypoint.sh"]

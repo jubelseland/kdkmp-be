@@ -13,7 +13,7 @@ class Product extends Model
 {
     use SoftDeletes;
 
-    /** Batas stok "hampir habis" (unit). Bisa di-override via env POS_LOW_STOCK_THRESHOLD. */
+    /** Batas stok "hampir habis" (unit) bawaan. Bisa di-override via config pos.low_stock_threshold. */
     public const LOW_STOCK_THRESHOLD = 5;
 
     protected $fillable = [
@@ -69,9 +69,15 @@ class Product extends Model
      */
     public function isLowStock(): bool
     {
-        $threshold = (int) env('POS_LOW_STOCK_THRESHOLD', static::LOW_STOCK_THRESHOLD);
+        return $this->stock_quantity > 0 && $this->stock_quantity <= static::lowStockThreshold();
+    }
 
-        return $this->stock_quantity > 0 && $this->stock_quantity <= $threshold;
+    /**
+     * Batas stok "hampir habis" yang berlaku (config, dengan fallback konstanta).
+     */
+    public static function lowStockThreshold(): int
+    {
+        return (int) config('pos.low_stock_threshold', static::LOW_STOCK_THRESHOLD);
     }
 
     /**

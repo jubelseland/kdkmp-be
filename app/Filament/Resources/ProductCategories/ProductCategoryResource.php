@@ -29,19 +29,9 @@ class ProductCategoryResource extends Resource
 
     protected static ?string $navigationLabel = 'Data Kategori';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Manajemen Produk';
+    protected static string|UnitEnum|null $navigationGroup = 'Manajemen Produk';
 
     protected static ?int $navigationSort = 1;
-
-    public static function getNavigationBadge(): ?string
-    {
-        return static::getModel()::count();
-    }
-
-    public static function getNavigationBadgeTooltip(): ?string
-    {
-        return 'Jumlah total kategori produk';
-    }
 
     public static function form(Schema $schema): Schema
     {

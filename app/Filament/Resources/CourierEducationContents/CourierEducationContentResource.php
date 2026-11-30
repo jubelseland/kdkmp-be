@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\CourierEducationContents;
 
+use App\Filament\Concerns\CachesNavigationBadgeCount;
 use App\Filament\Resources\CourierEducationContents\Pages\CreateCourierEducationContent;
 use App\Filament\Resources\CourierEducationContents\Pages\EditCourierEducationContent;
 use App\Filament\Resources\CourierEducationContents\Pages\ListCourierEducationContents;
@@ -11,12 +12,13 @@ use App\Models\CourierEducationContent;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use UnitEnum;
 
 class CourierEducationContentResource extends Resource
 {
+    use CachesNavigationBadgeCount;
+
     protected static ?string $model = CourierEducationContent::class;
 
     protected static bool $isScopedToTenant = true;
@@ -39,12 +41,14 @@ class CourierEducationContentResource extends Resource
     {
         // Show count of draft contents
         $tenant = filament()->getTenant();
-        if (!$tenant) {
+        if (! $tenant) {
             return null;
         }
-        return static::getModel()::where('cooperative_id', $tenant->id)
-            ->where('status', CourierEducationContent::STATUS_DRAFT)
-            ->count() ?: null;
+
+        return static::cachedNavigationBadgeCount(
+            fn () => static::getModel()::where('cooperative_id', $tenant->id)
+                ->where('status', CourierEducationContent::STATUS_DRAFT),
+        ) ?: null;
     }
 
     public static function getNavigationBadgeColor(): ?string
@@ -55,12 +59,14 @@ class CourierEducationContentResource extends Resource
     public static function getNavigationBadgeTooltip(): ?string
     {
         $tenant = filament()->getTenant();
-        if (!$tenant) {
+        if (! $tenant) {
             return null;
         }
-        $count = static::getModel()::where('cooperative_id', $tenant->id)
-            ->where('status', CourierEducationContent::STATUS_DRAFT)
-            ->count();
+        $count = static::cachedNavigationBadgeCount(
+            fn () => static::getModel()::where('cooperative_id', $tenant->id)
+                ->where('status', CourierEducationContent::STATUS_DRAFT),
+        );
+
         return $count > 0 ? "{$count} konten draft" : null;
     }
 

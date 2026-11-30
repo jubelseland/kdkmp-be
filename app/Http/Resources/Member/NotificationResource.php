@@ -6,7 +6,11 @@ namespace App\Http\Resources\Member;
 
 use App\Http\Resources\ApiJsonResource;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\DatabaseNotification;
 
+/**
+ * @mixin DatabaseNotification
+ */
 class NotificationResource extends ApiJsonResource
 {
     /**

@@ -20,8 +20,8 @@ class FontteWhatsAppService
 
     public function __construct()
     {
-        $this->baseUrl = config('services.fonnte.base_url', env('FONTTE_BASE_URL', 'https://api.fonnte.com'));
-        $this->apiToken = config('services.fonnte.api_token', env('FONTTE_API_TOKEN', ''));
+        $this->baseUrl = (string) (config('services.fonnte.base_url') ?: 'https://api.fonnte.com');
+        $this->apiToken = (string) config('services.fonnte.api_token');
     }
 
     /**

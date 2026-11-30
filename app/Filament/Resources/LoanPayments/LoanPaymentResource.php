@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\LoanPayments;
 
+use App\Filament\Concerns\CachesNavigationBadgeCount;
 use App\Filament\Resources\LoanPayments\Pages\CreateLoanPayment;
 use App\Filament\Resources\LoanPayments\Pages\EditLoanPayment;
 use App\Filament\Resources\LoanPayments\Pages\ListLoanPayments;
@@ -20,6 +21,8 @@ use UnitEnum;
 
 class LoanPaymentResource extends Resource
 {
+    use CachesNavigationBadgeCount;
+
     protected static ?string $model = LoanPayment::class;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-banknotes';
@@ -30,13 +33,13 @@ class LoanPaymentResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Laporan Transaksi';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Pinjaman';
+    protected static string|UnitEnum|null $navigationGroup = 'Pinjaman';
 
     protected static ?int $navigationSort = 3;
 
     public static function getNavigationBadge(): ?string
     {
-        return static::getModel()::where('status', 'pending')->count() ?: null;
+        return static::cachedNavigationBadgeCount(fn () => static::getModel()::where('status', 'pending')) ?: null;
     }
 
     public static function getNavigationBadgeColor(): ?string

@@ -72,7 +72,7 @@ class SimkopdesIntegratedCooperatives extends Page implements HasActions, HasTab
                     ->label('Logo')
                     ->getStateUsing(fn (Cooperative $record): ?string => MediaUrl::fromKey($record->logo))
                     ->imageHeight(40)
-                    ->defaultImageUrl(url('/assets/logos/logo-kdkmp.png')),
+                    ->defaultImageUrl(url('/assets/logos/avatar-kdkmp.png')),
                 TextColumn::make('name')
                     ->label('Nama Koperasi')
                     ->searchable()

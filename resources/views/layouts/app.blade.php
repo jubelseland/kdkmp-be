@@ -2,13 +2,14 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 
 <head>
-  @include('partials.head')
+  @include('partials.head', ['withoutTitle' => true])
 
   <!-- Page Title -->
   <title>@yield('title', 'Portal Koperasi Umum Kabupaten Tangerang')</title>
 
-  <!-- Custom Landing Page Styles -->
-  <link rel="stylesheet" href="{{ asset('css/landing.css') }}">
+  <!-- Custom Landing Page Styles & Scripts -->
+  @vite(['resources/css/landing.css', 'resources/js/landing.js'])
+  @livewireStyles
 
   <!-- Additional Styles -->
   @stack('styles')
@@ -33,8 +34,8 @@
 
   <!-- Scripts -->
   @fluxScripts
-  <script src="{{ asset('js/landing.js') }}"></script>
-  <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+  {{-- Alpine sudah dibawa Livewire; jangan memuatnya lagi dari CDN --}}
+  @livewireScripts
 
   <!-- Additional Scripts -->
   @stack('scripts')

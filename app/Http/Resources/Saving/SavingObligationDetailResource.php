@@ -3,11 +3,15 @@
 namespace App\Http\Resources\Saving;
 
 use App\Http\Resources\ApiJsonResource;
+use App\Models\SavingObligation;
 use App\Models\SavingTransaction;
 use App\Support\SavingPeriodFormatter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
+/**
+ * @mixin SavingObligation
+ */
 class SavingObligationDetailResource extends ApiJsonResource
 {
     /**

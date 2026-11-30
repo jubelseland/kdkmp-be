@@ -5,8 +5,8 @@ namespace App\Filament\Resources\Regencies\Schemas;
 use App\Models\Province;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 
 class RegencyForm
 {
@@ -18,7 +18,7 @@ class RegencyForm
                     ->schema([
                         Select::make('province_id')
                             ->label('Provinsi')
-                            ->options(Province::all()->pluck('name', 'id'))
+                            ->options(fn () => Province::query()->orderBy('name')->pluck('name', 'id'))
                             ->required()
                             ->searchable(),
                         TextInput::make('code')
@@ -32,7 +32,7 @@ class RegencyForm
                             ->placeholder('Contoh: Tangerang')
                             ->required()
                             ->maxLength(255),
-                    ])
+                    ]),
             ])->columns(1);
     }
 }

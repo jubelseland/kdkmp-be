@@ -3,6 +3,7 @@
 namespace App\Filament\Superadmin\Resources\FollowUpSubmissions;
 
 use App\Enums\FollowUpSubmissionStatus;
+use App\Filament\Concerns\CachesNavigationBadgeCount;
 use App\Filament\Superadmin\Resources\FollowUpSubmissions\Pages\ListFollowUpSubmissions;
 use App\Filament\Superadmin\Resources\FollowUpSubmissions\Tables\FollowUpSubmissionsTable;
 use App\Models\CooperativeMonitoringFindingSubmission;
@@ -22,6 +23,8 @@ use UnitEnum;
  */
 class FollowUpSubmissionResource extends Resource
 {
+    use CachesNavigationBadgeCount;
+
     protected static ?string $model = CooperativeMonitoringFindingSubmission::class;
 
     protected static ?string $slug = 'verifikasi-tindak-lanjut';
@@ -63,9 +66,10 @@ class FollowUpSubmissionResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $count = CooperativeMonitoringFindingSubmission::query()
-            ->where('status', FollowUpSubmissionStatus::Pending->value)
-            ->count();
+        $count = static::cachedNavigationBadgeCount(
+            fn () => CooperativeMonitoringFindingSubmission::query()
+                ->where('status', FollowUpSubmissionStatus::Pending->value),
+        );
 
         return $count > 0 ? (string) $count : null;
     }

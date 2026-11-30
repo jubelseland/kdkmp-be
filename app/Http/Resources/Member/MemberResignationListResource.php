@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Resources\Member;
 
 use App\Http\Resources\ApiJsonResource;
+use App\Models\MemberResignation;
 use Illuminate\Http\Request;
 
+/**
+ * @mixin MemberResignation
+ */
 class MemberResignationListResource extends ApiJsonResource
 {
     /**

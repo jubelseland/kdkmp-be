@@ -1,14 +1,14 @@
 @import "../../../../vendor/filament/filament/resources/css/theme.css";
+@import "../shared/shell.css";
+@import "../shared/pos.css";
 
 @source '../../../../app/Filament/**/*';
 @source '../../../../app/Enums/**/*';
 @source '../../../../resources/views/filament/**/*';
+@source '../../../../resources/views/livewire/**/*';
+@source '../../../../resources/views/components/landing/simkopdes/*';
 @source '../../../../vendor/jeffgreco13/filament-breezy/resources/**/*';
 @source '../../../../vendor/bezhansalleh/filament-panel-switch/resources/views/**/*.blade.php';
-
-.fi-topbar {
-    background-color: #e20e1a;
-}
 
 /* Badge SIMKOPDES: sembunyikan di mobile, tampil di desktop */
 .simkopdes-topbar-badge {
@@ -19,27 +19,6 @@
     .simkopdes-topbar-badge {
         display: flex;
     }
-}
-
-/* Icon notification bell di topbar - dengan atau tanpa badge */
-.fi-topbar-database-notifications-btn .fi-icon {
-    color: white;
-}
-
-/* Icon hamburger menu di topbar */
-.fi-topbar-close-collapse-sidebar-btn .fi-icon,
-.fi-topbar-open-sidebar-btn .fi-icon,
-.fi-topbar-open-collapse-sidebar-btn .fi-icon {
-    color: white;
-}
-
-.fi-tenant-menu-trigger-tenant-name {
-    color: #e20e1a;
-}
-
-/* ===== Stats widget border accent ===== */
-.fi-wi-stats-overview-stat {
-    border-left: 3px solid #e20e1a !important;
 }
 
 /* Judul inline di toolbar tabel (sejajar search) */

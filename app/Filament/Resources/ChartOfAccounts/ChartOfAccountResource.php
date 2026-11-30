@@ -11,12 +11,12 @@ use App\Models\ChartOfAccount;
 use BackedEnum;
 use Filament\Facades\Filament;
 use Filament\Resources\Resource;
-use UnitEnum;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use UnitEnum;
 
 class ChartOfAccountResource extends Resource
 {
@@ -32,19 +32,9 @@ class ChartOfAccountResource extends Resource
 
     protected static ?string $navigationLabel = 'Kode Akun';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Master Data';
+    protected static string|UnitEnum|null $navigationGroup = 'Master Data';
 
     protected static ?int $navigationSort = 3;
-
-    public static function getNavigationBadge(): ?string
-    {
-        return (string) static::getEloquentQuery()->count();
-    }
-
-    public static function getNavigationBadgeTooltip(): ?string
-    {
-        return 'Jumlah total akun dalam kode akun';
-    }
 
     public static function form(Schema $schema): Schema
     {

@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use AchyutN\FilamentLogViewer\FilamentLogViewer;
+use App\Filament\AvatarProviders\InitialsAvatarProvider;
 use App\Filament\Ops\Pages\Backups;
 use App\Filament\Ops\Pages\Dashboard;
 use App\Filament\Resources\Roles\RoleResource;
@@ -10,9 +11,11 @@ use App\Filament\Resources\Users\UserResource;
 use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\UpdatePassword;
 use App\Models\User;
+use App\Support\PanelSpaExceptions;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
+use Filament\Enums\ThemeMode;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -32,6 +35,7 @@ use Illuminate\Validation\Rules\Password;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Jeffgreco13\FilamentBreezy\BreezyCore;
 use Jeffgreco13\FilamentBreezy\Pages\MyProfilePage;
+use MortalKiller\FilamentSkeletonLoading\SkeletonLoadingPlugin;
 use ShuvroRoy\FilamentSpatieLaravelBackup\FilamentSpatieLaravelBackupPlugin;
 use ShuvroRoy\FilamentSpatieLaravelHealth\FilamentSpatieLaravelHealthPlugin;
 
@@ -44,13 +48,15 @@ class OpsPanelProvider extends PanelProvider
             ->path('ops')
             ->loginRouteSlug('login')
             ->spa()
+            ->spaUrlExceptions(fn (): array => PanelSpaExceptions::for('ops'))
             ->sidebarCollapsibleOnDesktop()
-            ->darkMode(false)
+            ->darkMode()
+            ->defaultThemeMode(ThemeMode::Light)
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->brandName('Ops')
             ->brandLogo(asset('assets/logos/logo-dashboard-kdkmp.png'))
             ->brandLogoHeight('3rem')
-            ->favicon(asset('assets/icons/favicon-maskot.svg'))
+            ->favicon(asset('assets/icons/favicon-maskot-32.png'))
             ->colors([
                 'primary' => Color::Red,
             ])
@@ -137,7 +143,10 @@ class OpsPanelProvider extends PanelProvider
                     ->url(fn (): string => MyProfilePage::getUrl())
                     ->icon('heroicon-o-cog-6-tooth'),
             ])
+            ->plugin(SkeletonLoadingPlugin::make())
             ->databaseNotifications()
+            ->databaseNotificationsPolling('120s')
+            ->defaultAvatarProvider(InitialsAvatarProvider::class)
             ->databaseTransactions();
     }
 }

@@ -3,9 +3,13 @@
 namespace App\Http\Resources\ProgramTabungan;
 
 use App\Http\Resources\ApiJsonResource;
+use App\Models\ProgramPackage;
 use App\Support\MediaUrl;
 use Illuminate\Http\Request;
 
+/**
+ * @mixin ProgramPackage
+ */
 class ProgramPackageResource extends ApiJsonResource
 {
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\SavingTransactions;
 
+use App\Filament\Concerns\CachesNavigationBadgeCount;
 use App\Filament\Resources\SavingTransactions\Pages\CreateSavingTransaction;
 use App\Filament\Resources\SavingTransactions\Pages\EditSavingTransaction;
 use App\Filament\Resources\SavingTransactions\Pages\ListSavingTransactions;
@@ -19,6 +20,8 @@ use UnitEnum;
 
 class SavingTransactionResource extends Resource
 {
+    use CachesNavigationBadgeCount;
+
     protected static ?string $model = SavingTransaction::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
@@ -29,13 +32,13 @@ class SavingTransactionResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Laporan Transaksi';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Simpanan';
+    protected static string|UnitEnum|null $navigationGroup = 'Simpanan';
 
     protected static ?int $navigationSort = 4;
 
     public static function getNavigationBadge(): ?string
     {
-        return static::getModel()::where('confirmation_status', 'pending')->count() ?: null;
+        return static::cachedNavigationBadgeCount(fn () => static::getModel()::where('confirmation_status', 'pending')) ?: null;
     }
 
     public static function getNavigationBadgeColor(): ?string

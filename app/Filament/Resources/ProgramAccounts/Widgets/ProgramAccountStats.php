@@ -3,13 +3,17 @@
 namespace App\Filament\Resources\ProgramAccounts\Widgets;
 
 use App\Models\ProgramAccount;
+use App\Support\DailyCountSeries;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Number;
+use MortalKiller\FilamentSkeletonLoading\Concerns\HasSkeletonPlaceholder;
 
 class ProgramAccountStats extends StatsOverviewWidget
 {
-    protected static bool $isLazy = false;
+    use HasSkeletonPlaceholder;
+
+    protected ?string $pollingInterval = null;
 
     protected function getStats(): array
     {
@@ -65,7 +69,7 @@ class ProgramAccountStats extends StatsOverviewWidget
                 ->color('info'),
 
             Stat::make('Total Balance Terkumpul', Number::currency($totalBalance, 'IDR', 'id_ID'))
-                ->description(number_format($avgProgress, 1) . '% dari target')
+                ->description(number_format($avgProgress, 1).'% dari target')
                 ->descriptionIcon('heroicon-m-chart-bar')
                 ->color('success'),
 
@@ -89,14 +93,10 @@ class ProgramAccountStats extends StatsOverviewWidget
     protected function getAccountsChart(): array
     {
         // Get last 7 days of account creation data
-        $chartData = [];
-        for ($i = 6; $i >= 0; $i--) {
-            $date = now()->subDays($i);
-            $count = ProgramAccount::whereDate('created_at', $date->toDateString())
-                ->where('status', '!=', 'cancelled')
-                ->count();
-            $chartData[] = $count;
-        }
+        $chartData = DailyCountSeries::lastDays(
+            ProgramAccount::query()->where('status', '!=', 'cancelled'),
+            'created_at',
+        );
 
         return $chartData;
     }

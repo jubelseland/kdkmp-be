@@ -26,7 +26,7 @@ class PartnerForm
                     ->schema([
                         Select::make('program_type_id')
                             ->label('Jenis Tabungan')
-                            ->options(ProgramType::all()->pluck('name', 'id'))
+                            ->options(fn () => ProgramType::query()->orderBy('name')->pluck('name', 'id'))
                             ->searchable()
                             ->required(),
                         TextInput::make('name')

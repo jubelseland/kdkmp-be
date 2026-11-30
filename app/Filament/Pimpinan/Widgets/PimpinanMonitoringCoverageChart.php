@@ -7,14 +7,14 @@ namespace App\Filament\Pimpinan\Widgets;
 use App\Filament\Pimpinan\Widgets\Concerns\ResolvesPimpinanPeriodFilters;
 use App\Services\Pimpinan\MonitoringOverviewService;
 use Filament\Widgets\ChartWidget;
+use MortalKiller\FilamentSkeletonLoading\Concerns\HasSkeletonPlaceholder;
 
 class PimpinanMonitoringCoverageChart extends ChartWidget
 {
+    use HasSkeletonPlaceholder;
     use ResolvesPimpinanPeriodFilters;
 
     protected static bool $isDiscovered = false;
-
-    protected static bool $isLazy = false;
 
     protected ?string $pollingInterval = null;
 

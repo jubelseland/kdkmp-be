@@ -8,15 +8,15 @@ use App\Enums\SystemUsageLevel;
 use App\Filament\Pimpinan\Widgets\Concerns\ResolvesPimpinanDashboardFilters;
 use Filament\Widgets\ChartWidget;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
+use MortalKiller\FilamentSkeletonLoading\Concerns\HasSkeletonPlaceholder;
 
 class PimpinanSystemUsageChart extends ChartWidget
 {
+    use HasSkeletonPlaceholder;
     use InteractsWithPageFilters;
     use ResolvesPimpinanDashboardFilters;
 
     protected static bool $isDiscovered = false;
-
-    protected static bool $isLazy = false;
 
     protected static ?int $sort = 4;
 

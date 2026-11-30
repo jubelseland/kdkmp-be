@@ -8,10 +8,10 @@
 
 @php
     // Prop eksplisit dari komponen Livewire — jangan andalkan routeIs saat update AJAX.
-    $isKdkmpAuth = $kdkmp ?? request()->routeIs('portal.kdkmp.*');
+    $isKdkmpAuth = $kdkmp ?? \App\Support\AuthPortal::fromRequest() === \App\Support\AuthPortal::KDKMP;
     $logoSrc = $isKdkmpAuth
-        ? asset('assets/logos/logo-auth-kdkmp.png')
-        : asset('assets/logos/logo-auth-eksisting.png');
+        ? asset('assets/logos/logo-auth-kdkmp.webp')
+        : asset('assets/logos/logo-auth-eksisting.webp');
     $logoAlt = $isKdkmpAuth
         ? 'Koperasi Merah Putih Kabupaten Tangerang'
         : 'Portal Koperasi Umum Kabupaten Tangerang';

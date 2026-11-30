@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Filament\Pages\Pos as PosPage;
+use App\Filament\Resources\Products\ProductResource;
 use App\Models\Member;
 use App\Models\PaymentMethod;
 use App\Models\PosTransaction;
@@ -17,7 +18,9 @@ use App\Services\DirectPrintService;
 use App\Services\ProductFifoStockService;
 use App\Support\MediaUrl;
 use App\Support\SafePermission;
+use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
@@ -35,9 +38,10 @@ class Pos extends Component
 
     public $search = '';
 
-    public $print_via_bluetooth = true;
+    /** Tautan ke daftar produk untuk keadaan kosong; diisi saat halaman dibuka. */
+    public ?string $productsUrl = null;
 
-    public $barcode = '';
+    public $print_via_bluetooth = true;
 
     public $name = 'Umum';
 
@@ -82,10 +86,6 @@ class Pos extends Component
 
     public ?int $pendingUnitProductId = null;
 
-    protected $listeners = [
-        'scanResult' => 'handleScanResult',
-    ];
-
     public function updatedOrderItems(): void
     {
         $this->refreshTotalsFromCart();
@@ -107,6 +107,8 @@ class Pos extends Component
 
         // Default: cetak via bluetooth dimatikan jika tidak ada konfigurasi
         $this->print_via_bluetooth = true;
+
+        $this->productsUrl = $this->resolveProductsUrl();
 
         // Mengambil data kategori dan menambahkan data 'Semua' sebagai pilihan pertama
         $this->categories = collect([['id' => null, 'name' => 'Semua']])
@@ -147,7 +149,7 @@ class Pos extends Component
 
         // Muat daftar anggota aktif berdasarkan koperasi user
         $this->members = Member::query()
-            ->select('id', 'full_name', 'member_number')
+            ->select('id', 'full_name', 'member_number', 'phone')
             ->where('cooperative_id', $user->cooperative_id)
             ->where('membership_status', 'active')
             ->orderBy('full_name')
@@ -156,29 +158,10 @@ class Pos extends Component
 
     public function render()
     {
-        $user = Auth::user();
-        $officialStore = $this->getOfficialStore();
-
-        $products = Product::query()
-            ->where('is_active', true)
-            ->where('stock_quantity', '>', 0)
+        $products = $this->sellableProductsQuery()
             ->with([
                 'units' => fn ($query) => $query->where('is_active', true)->orderBy('sort_order')->with('tiers'),
             ])
-            ->when($officialStore, function ($query) use ($officialStore, $user) {
-                return $query->where('store_id', $officialStore->id)
-                    ->where('cooperative_id', $user->cooperative_id);
-            })
-            ->when($this->selectedCategory !== null, function ($query) {
-                return $query->whereHas('categories', function ($cq) {
-                    $cq->where('product_categories.id', $this->selectedCategory);
-                });
-            })
-            ->where(function ($query) {
-                return $query->where('name', 'LIKE', '%'.$this->search.'%')
-                    ->orWhere('sku', 'LIKE', '%'.$this->search.'%')
-                    ->orWhere('barcode', 'LIKE', '%'.$this->search.'%');
-            })
             ->orderBy('name')
             ->paginate($this->perPage);
 
@@ -605,56 +588,123 @@ class Pos extends Component
         return floatval(str_replace('.', '', $this->cash_received));
     }
 
-    public function updatedBarcode($barcode)
+    /**
+     * Enter pada kolom scan/cari (pemindai barcode juga mengirim Enter). Barcode atau SKU yang
+     * persis langsung ditambahkan; selain itu dipakai sebagai pencarian, dan ditambahkan bila
+     * hasilnya tepat satu produk.
+     *
+     * @return bool Apakah ada barang yang ditambahkan ke keranjang.
+     */
+    public function submitSearch(string $term): bool
     {
-        $user = Auth::user();
-        $officialStore = $this->getOfficialStore();
+        $term = trim($term);
 
-        $product = Product::where('barcode', $barcode)
-            ->where('is_active', true)
-            ->when($officialStore, function ($query) use ($officialStore, $user) {
-                return $query->where('store_id', $officialStore->id)
-                    ->where('cooperative_id', $user->cooperative_id);
-            })
-            ->first();
-
-        if ($product) {
-            $this->addToOrder($product->id);
-        } else {
-            Notification::make()
-                ->title('Product not found '.$barcode)
-                ->danger()
-                ->send();
+        if ($term === '') {
+            return false;
         }
 
-        // Reset barcode
-        $this->barcode = '';
+        $product = $this->findProductByCode($term);
+
+        if (! $product) {
+            $this->search = $term;
+            $this->resetPage();
+
+            $matches = $this->sellableProductsQuery()->limit(2)->get();
+
+            if ($matches->count() === 0) {
+                $this->notifyProductNotFound($term);
+
+                return false;
+            }
+
+            if ($matches->count() > 1) {
+                return false;
+            }
+
+            $product = $matches->first();
+        }
+
+        $this->addToOrder($product->id);
+        $this->search = '';
+        $this->resetPage();
+
+        return true;
     }
 
-    public function handleScanResult($decodedText)
+    public function updatedSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    /**
+     * Produk aktif di toko koperasi dengan barcode, atau SKU, yang persis sama.
+     */
+    protected function findProductByCode(string $code): ?Product
+    {
+        $query = $this->scopeToOfficialStore(Product::query()->where('is_active', true));
+
+        return (clone $query)->where('barcode', $code)->first()
+            ?? $query->where('sku', $code)->first();
+    }
+
+    /**
+     * Produk yang bisa dijual sesuai kata pencarian dan kategori terpilih.
+     */
+    protected function sellableProductsQuery(): Builder
+    {
+        return $this->scopeToOfficialStore(Product::query())
+            ->where('is_active', true)
+            ->where('stock_quantity', '>', 0)
+            ->when($this->selectedCategory !== null, function ($query) {
+                return $query->whereHas('categories', function ($cq) {
+                    $cq->where('product_categories.id', $this->selectedCategory);
+                });
+            })
+            ->where(function ($query) {
+                return $query->where('name', 'LIKE', '%'.$this->search.'%')
+                    ->orWhere('sku', 'LIKE', '%'.$this->search.'%')
+                    ->orWhere('barcode', 'LIKE', '%'.$this->search.'%');
+            });
+    }
+
+    protected function scopeToOfficialStore(Builder $query): Builder
     {
         $user = Auth::user();
         $officialStore = $this->getOfficialStore();
 
-        $product = Product::where('barcode', $decodedText)
-            ->where('is_active', true)
-            ->when($officialStore, function ($query) use ($officialStore, $user) {
-                return $query->where('store_id', $officialStore->id)
-                    ->where('cooperative_id', $user->cooperative_id);
-            })
-            ->first();
+        return $query->when($officialStore, function ($query) use ($officialStore, $user) {
+            return $query->where('store_id', $officialStore->id)
+                ->where('cooperative_id', $user->cooperative_id);
+        });
+    }
 
-        if ($product) {
-            $this->addToOrder($product->id);
-        } else {
-            Notification::make()
-                ->title('Product not found '.$decodedText)
-                ->danger()
-                ->send();
+    protected function notifyProductNotFound(string $term): void
+    {
+        Notification::make()
+            ->title('Produk tidak ditemukan: '.$term)
+            ->danger()
+            ->send();
+    }
+
+    public function resetProductFilters(): void
+    {
+        $this->search = '';
+        $this->selectedCategory = null;
+        $this->resetPage();
+    }
+
+    protected function resolveProductsUrl(): ?string
+    {
+        $panel = Filament::getCurrentPanel();
+        $tenant = Filament::getTenant();
+
+        if (! $panel || ! $tenant || ! in_array(ProductResource::class, $panel->getResources(), true)) {
+            return null;
         }
 
-        // Reset barcode
-        $this->barcode = '';
+        return ProductResource::canViewAny()
+            ? ProductResource::getUrl('index', panel: $panel->getId(), tenant: $tenant)
+            : null;
     }
 
     public function setCategory($categoryId = null)
@@ -753,7 +803,7 @@ class Pos extends Component
                 ->where('product_id', $product->id)
                 ->sum(fn ($item) => ((int) ($item['quantity'] ?? 0)) * max(1, (int) ($item['conversion_factor'] ?? 1)));
             $remainingStock = $product->stock_quantity - $baseQtyInCart;
-            $threshold = (int) env('POS_LOW_STOCK_THRESHOLD', Product::LOW_STOCK_THRESHOLD);
+            $threshold = Product::lowStockThreshold();
 
             if ($remainingStock > 0 && $remainingStock <= $threshold) {
                 Notification::make()

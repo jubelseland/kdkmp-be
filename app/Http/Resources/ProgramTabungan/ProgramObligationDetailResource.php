@@ -3,8 +3,12 @@
 namespace App\Http\Resources\ProgramTabungan;
 
 use App\Http\Resources\ApiJsonResource;
+use App\Models\ProgramObligation;
 use Illuminate\Http\Request;
 
+/**
+ * @mixin ProgramObligation
+ */
 class ProgramObligationDetailResource extends ApiJsonResource
 {
     /**

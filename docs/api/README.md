@@ -2,6 +2,8 @@
 
 Index dokumentasi API aplikasi koperasi setelah standarisasi kontrak.
 
+Referensi lengkap dan interaktif (OpenAPI): [openapi.md](./openapi.md).
+
 ## Mulai di sini (fondasi)
 
 Baca berurutan sebelum modul bisnis:

@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Resources\Member;
 
 use App\Http\Resources\ApiJsonResource;
+use App\Models\ShuDistribution;
 use Illuminate\Http\Request;
 
+/**
+ * @mixin ShuDistribution
+ */
 class ShuDistributionListResource extends ApiJsonResource
 {
     /**

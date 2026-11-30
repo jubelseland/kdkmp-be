@@ -6,10 +6,13 @@ use App\Models\Member;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Database\Eloquent\Builder;
+use MortalKiller\FilamentSkeletonLoading\Concerns\HasSkeletonPlaceholder;
 
 class StatsMember extends StatsOverviewWidget
 {
-    protected static bool $isLazy = false;
+    use HasSkeletonPlaceholder;
+
+    protected ?string $pollingInterval = null;
 
     protected function getStats(): array
     {

@@ -3,9 +3,13 @@
 namespace App\Http\Resources\Order;
 
 use App\Http\Resources\ApiJsonResource;
+use App\Models\Order;
 use App\Support\MediaUrl;
 use Illuminate\Http\Request;
 
+/**
+ * @mixin Order
+ */
 class OrderListResource extends ApiJsonResource
 {
     /**

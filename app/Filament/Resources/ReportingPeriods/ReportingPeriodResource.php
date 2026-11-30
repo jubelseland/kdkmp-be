@@ -4,6 +4,7 @@ namespace App\Filament\Resources\ReportingPeriods;
 
 use App\Enums\Quarter;
 use App\Enums\ReportingPeriodStatus;
+use App\Filament\Concerns\HiddenFromCooperativePanels;
 use App\Filament\Resources\ReportingPeriods\Pages\ManageReportingPeriods;
 use App\Models\ReportingPeriod;
 use App\Services\Pimpinan\PeriodSnapshotService;
@@ -18,6 +19,8 @@ use UnitEnum;
 
 class ReportingPeriodResource extends Resource
 {
+    use HiddenFromCooperativePanels;
+
     protected static bool $isScopedToTenant = false;
 
     protected static ?string $model = ReportingPeriod::class;

@@ -3,9 +3,13 @@
 namespace App\Http\Resources\Saving;
 
 use App\Http\Resources\ApiJsonResource;
+use App\Models\SavingTransaction;
 use App\Support\MediaUrl;
 use Illuminate\Http\Request;
 
+/**
+ * @mixin SavingTransaction
+ */
 class SavingTransactionResource extends ApiJsonResource
 {
     /**

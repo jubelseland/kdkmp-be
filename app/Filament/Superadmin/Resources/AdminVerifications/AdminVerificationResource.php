@@ -3,6 +3,7 @@
 namespace App\Filament\Superadmin\Resources\AdminVerifications;
 
 use App\Enums\CooperativeType;
+use App\Filament\Concerns\CachesNavigationBadgeCount;
 use App\Filament\Superadmin\Resources\AdminVerifications\Pages\ListAdminVerifications;
 use App\Filament\Superadmin\Resources\AdminVerifications\Tables\AdminVerificationsTable;
 use App\Models\User;
@@ -16,6 +17,8 @@ use UnitEnum;
 
 class AdminVerificationResource extends Resource
 {
+    use CachesNavigationBadgeCount;
+
     protected static ?string $model = User::class;
 
     protected static bool $isScopedToTenant = false;
@@ -44,9 +47,9 @@ class AdminVerificationResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $pendingCount = static::getEloquentQuery()
-            ->where('status', User::STATUS_PENDING)
-            ->count();
+        $pendingCount = static::cachedNavigationBadgeCount(
+            fn () => static::getEloquentQuery()->where('status', User::STATUS_PENDING),
+        );
 
         return $pendingCount > 0 ? (string) $pendingCount : null;
     }

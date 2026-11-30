@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\GeneralLedgerReports\Pages;
 
 use App\Exports\GeneralLedgerExport;
+use App\Filament\Concerns\HasHubResourceBreadcrumb;
 use App\Filament\Resources\GeneralLedgerReports\GeneralLedgerReportResource;
 use App\Models\ChartOfAccount;
 use Carbon\Carbon;
@@ -21,6 +22,7 @@ use Maatwebsite\Excel\Facades\Excel;
 class ListGeneralLedgerReports extends ListRecords
 {
     use HasFiltersForm;
+    use HasHubResourceBreadcrumb;
 
     protected static string $resource = GeneralLedgerReportResource::class;
 

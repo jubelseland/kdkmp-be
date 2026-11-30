@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ShuDistributions;
 
+use App\Filament\Concerns\CachesNavigationBadgeCount;
 use App\Filament\Resources\ShuDistributions\Pages\CreateShuDistribution;
 use App\Filament\Resources\ShuDistributions\Pages\EditShuDistribution;
 use App\Filament\Resources\ShuDistributions\Pages\ListShuDistributions;
@@ -21,6 +22,8 @@ use UnitEnum;
 
 class ShuDistributionResource extends Resource
 {
+    use CachesNavigationBadgeCount;
+
     protected static bool $isScopedToTenant = true;
 
     protected static ?string $model = ShuDistribution::class;
@@ -37,7 +40,7 @@ class ShuDistributionResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $pending = static::getModel()::where('status', 'pending')->count();
+        $pending = static::cachedNavigationBadgeCount(fn () => static::getModel()::where('status', 'pending'));
 
         return $pending > 0 ? (string) $pending : null;
     }

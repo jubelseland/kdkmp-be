@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\LoanSchedules;
 
+use App\Filament\Concerns\CachesNavigationBadgeCount;
 use App\Filament\Resources\LoanSchedules\Pages\ListLoanSchedules;
 use App\Filament\Resources\LoanSchedules\Schemas\LoanScheduleForm;
 use App\Filament\Resources\LoanSchedules\Tables\LoanSchedulesTable;
@@ -9,7 +10,6 @@ use App\Models\LoanSchedule;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
@@ -17,6 +17,8 @@ use UnitEnum;
 
 class LoanScheduleResource extends Resource
 {
+    use CachesNavigationBadgeCount;
+
     protected static ?string $model = LoanSchedule::class;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-calendar-days';
@@ -27,13 +29,13 @@ class LoanScheduleResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Jadwal Angsuran';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Pinjaman';
+    protected static string|UnitEnum|null $navigationGroup = 'Pinjaman';
 
     protected static ?int $navigationSort = 2;
 
     public static function getNavigationBadge(): ?string
     {
-        return static::getModel()::where('status', 'overdue')->count() ?: null;
+        return static::cachedNavigationBadgeCount(fn () => static::getModel()::where('status', 'overdue')) ?: null;
     }
 
     public static function getNavigationBadgeColor(): ?string

@@ -69,8 +69,8 @@ class ReportingPeriod extends Model
     public function scopeCurrent(Builder $query): Builder
     {
         return $query
-            ->whereDate('start_date', '<=', now())
-            ->whereDate('end_date', '>=', now());
+            ->whereDateUntil('start_date', now())
+            ->whereDateFrom('end_date', now());
     }
 
     /**

@@ -2,27 +2,42 @@
 
 namespace App\Providers;
 
+use App\Filament\Navigation\CooperativeSettings;
+use App\Filament\Navigation\PanelNavigationManager;
 use App\Listeners\LogImpersonationActivity;
 use App\Livewire\UpdatePassword;
 use App\Models\Activity;
+use App\Models\Article;
 use App\Models\Cooperative;
+use App\Models\CooperativeMonitoringFindingSubmission;
 use App\Models\Courier;
+use App\Models\CourierEducationContent;
+use App\Models\CourierWithdrawal;
 use App\Models\DeliveryTracking;
 use App\Models\Inventory;
 use App\Models\InventoryItem;
 use App\Models\JournalEntry;
 use App\Models\Loan;
 use App\Models\LoanPayment;
+use App\Models\LoanSchedule;
+use App\Models\Member;
+use App\Models\MemberResignation;
 use App\Models\Order;
+use App\Models\PaymentGatewayCallbackEvent;
+use App\Models\PaymentGatewayReconciliation;
 use App\Models\PaymentMethod;
 use App\Models\Permission;
 use App\Models\PosTransaction;
 use App\Models\PosTransactionDetail;
 use App\Models\Product;
+use App\Models\ProgramObligation;
 use App\Models\ProgramTransaction;
 use App\Models\Role;
+use App\Models\SavingObligation;
 use App\Models\SavingTransaction;
 use App\Models\SavingWithdrawal;
+use App\Models\ShuDistribution;
+use App\Models\SimkopdesOutbox;
 use App\Models\User as AppUser;
 use App\Observers\CooperativeObserver;
 use App\Observers\CourierObserver;
@@ -41,11 +56,16 @@ use App\Observers\ProgramTransactionObserver;
 use App\Observers\SavingTransactionObserver;
 use App\Observers\SavingWithdrawalObserver;
 use App\Policies\ActivityPolicy;
+use App\Support\DateRangeQueryMacros;
 use App\Support\Health\ActivityLogGrowthCheck;
 use App\Support\Health\SimkopdesOutboxFailedCheck;
+use App\Support\IndonesianActivityWidgets;
+use App\Support\NavigationBadgeCache;
+use App\Support\PanelSwitchMenu;
 use BezhanSalleh\PanelSwitch\PanelSwitch;
 use Filament\Events\ServingFilament;
 use Filament\Facades\Filament;
+use Filament\Navigation\NavigationManager;
 use Filament\Support\Assets\AlpineComponent;
 use Filament\Support\Facades\FilamentAsset;
 use Filament\Support\Facades\FilamentView;
@@ -61,6 +81,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
+use MrAdder\FilamentLogger\Support\ActivityDisplay;
 use Spatie\Health\Checks\Check;
 use Spatie\Health\Checks\Checks\CacheCheck;
 use Spatie\Health\Checks\Checks\DatabaseCheck;
@@ -85,7 +106,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Susunan menu panel pengelola koperasi (lihat CooperativeMenu).
+        $this->app->scoped(NavigationManager::class, fn (): NavigationManager => new PanelNavigationManager);
     }
 
     /**
@@ -94,6 +116,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Model::preventLazyLoading(! $this->app->isProduction());
+
+        DateRangeQueryMacros::register();
 
         FilamentAsset::register([
             AlpineComponent::make(
@@ -124,7 +148,11 @@ class AppServiceProvider extends ServiceProvider
         ProgramTransaction::observe(ProgramTransactionObserver::class);
         JournalEntry::observe(JournalEntryObserver::class);
 
+        $this->registerNavigationBadgeCacheFlushing();
+
         Gate::policy(Activity::class, ActivityPolicy::class);
+
+        ActivityDisplay::widgetsUsing(IndonesianActivityWidgets::replace(...));
 
         Event::listen(EnterImpersonation::class, [LogImpersonationActivity::class, 'handleEnter']);
         Event::listen(LeaveImpersonation::class, [LogImpersonationActivity::class, 'handleLeave']);
@@ -143,7 +171,7 @@ class AppServiceProvider extends ServiceProvider
 
         PanelSwitch::configureUsing(function (PanelSwitch $panelSwitch): void {
             $panelSwitch
-                ->panels(fn (): array => collect(Filament::getPanels())
+                ->panels(fn (): array => PanelSwitchMenu::sort(collect(Filament::getPanels())
                     ->filter(function ($panel): bool {
                         $user = Auth::user();
 
@@ -152,29 +180,17 @@ class AppServiceProvider extends ServiceProvider
                             : false;
                     })
                     ->keys()
-                    ->values()
-                    ->all())
+                    ->all()))
                 ->simple()
-                ->labels([
-                    'admin' => 'Panel Admin KDKMP',
-                    'superadmin' => 'Panel Superadmin KDKMP',
-                    'koperasi' => 'Panel Admin Koperasi Umum',
-                    'superadmin-umum' => 'Panel Superadmin Koperasi Umum',
-                    'pimpinan' => 'Pimpinan',
-                ])
-                ->icons([
-                    // KDKMP: ikon sama untuk admin & superadmin
-                    'admin' => 'heroicon-o-building-office-2',
-                    'superadmin' => 'heroicon-o-building-office-2',
-                    // Koperasi umum: ikon sama untuk admin & superadmin
-                    'koperasi' => 'heroicon-o-building-storefront',
-                    'superadmin-umum' => 'heroicon-o-building-storefront',
-                    'pimpinan' => 'heroicon-o-chart-bar',
-                ])
-                ->sort();
+                ->labels(PanelSwitchMenu::labels())
+                ->icons(PanelSwitchMenu::icons());
         });
 
         $this->registerSimkopdesFilamentTopbarBadge();
+        $this->registerCollapsedSidebarGroups();
+        $this->registerSidebarFooter();
+        $this->registerScrollbarAutohide();
+        $this->registerCooperativeSettingsTabs();
 
         // Override Breezy UpdatePassword component dengan komponen custom kita
         // Menggunakan event ServingFilament untuk override setelah plugin boot
@@ -378,6 +394,80 @@ class AppServiceProvider extends ServiceProvider
         $driver = config('database.connections.'.config('database.default').'.driver');
 
         return in_array($driver, ['mysql', 'mariadb', 'pgsql'], true);
+    }
+
+    /**
+     * Model yang dihitung oleh badge navigasi ber-cache (CachesNavigationBadgeCount).
+     * Badge langsung dihitung ulang setelah salah satu model ini disimpan/dihapus/di-restore.
+     */
+    protected function registerNavigationBadgeCacheFlushing(): void
+    {
+        NavigationBadgeCache::flushWhenModelsChange([
+            Article::class,
+            CooperativeMonitoringFindingSubmission::class,
+            CourierEducationContent::class,
+            CourierWithdrawal::class,
+            JournalEntry::class,
+            Loan::class,
+            LoanPayment::class,
+            LoanSchedule::class,
+            Member::class,
+            MemberResignation::class,
+            PaymentGatewayCallbackEvent::class,
+            PaymentGatewayReconciliation::class,
+            ProgramObligation::class,
+            ProgramTransaction::class,
+            SavingObligation::class,
+            SavingTransaction::class,
+            SavingWithdrawal::class,
+            ShuDistribution::class,
+            SimkopdesOutbox::class,
+            AppUser::class,
+        ]);
+    }
+
+    /**
+     * Grup menu samping semua panel terlipat secara bawaan, kecuali grup halaman aktif.
+     */
+    protected function registerCollapsedSidebarGroups(): void
+    {
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::SIDEBAR_NAV_END,
+            fn (): string => view('filament.sidebar.collapse-groups')->render(),
+        );
+    }
+
+    /**
+     * Tombol lipat menu dan pencarian menu di bagian bawah menu samping semua panel.
+     */
+    protected function registerSidebarFooter(): void
+    {
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::SIDEBAR_FOOTER,
+            fn (): string => view('filament.sidebar.footer')->render(),
+        );
+    }
+
+    /**
+     * Bar tab di atas halaman pengaturan panel pengelola koperasi.
+     */
+    protected function registerCooperativeSettingsTabs(): void
+    {
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::PAGE_START,
+            fn (array $scopes): string => CooperativeSettings::renderTabs($scopes),
+        );
+    }
+
+    /**
+     * Menandai area yang sedang di-scroll agar scrollbar hanya tampil saat dipakai.
+     */
+    protected function registerScrollbarAutohide(): void
+    {
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::BODY_END,
+            fn (): string => view('filament.hooks.scrollbar-autohide')->render(),
+        );
     }
 
     protected function registerSimkopdesFilamentTopbarBadge(): void

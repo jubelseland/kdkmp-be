@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\JournalEntries\Pages;
 
+use App\Filament\Concerns\HasHubResourceBreadcrumb;
 use App\Filament\Resources\JournalEntries\Actions\PostJournalEntryAction;
 use App\Filament\Resources\JournalEntries\Actions\ReverseJournalEntryAction;
 use App\Filament\Resources\JournalEntries\JournalEntryResource;
@@ -13,6 +14,8 @@ use Filament\Schemas\Schema;
 
 class ViewJournalEntry extends ViewRecord
 {
+    use HasHubResourceBreadcrumb;
+
     protected static string $resource = JournalEntryResource::class;
 
     protected function getHeaderActions(): array

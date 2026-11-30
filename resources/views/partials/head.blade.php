@@ -1,14 +1,24 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-<title>{{ $title ?? config('app.name') }}</title>
+@unless ($withoutTitle ?? false)
+    <title>{{ filled($title ?? null) ? $title.' – '.config('app.name') : config('app.name') }}</title>
+@endunless
 
-<link rel="icon" href="{{ asset('assets/icons/favicon-maskot.svg') }}" type="image/svg+xml">
-<link rel="icon" href="{{ asset('assets/icons/favicon-maskot.svg') }}" sizes="any">
-<link rel="apple-touch-icon" href="{{ asset('assets/icons/favicon-maskot.svg') }}">
+<link rel="icon" href="{{ asset('favicon.ico') }}" sizes="48x48">
+<link rel="icon" href="{{ asset('assets/icons/favicon-maskot-32.png') }}" type="image/png" sizes="32x32">
+<link rel="icon" href="{{ asset('assets/icons/favicon-maskot-192.png') }}" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="{{ asset('assets/icons/apple-touch-icon-maskot.png') }}">
 
 <link rel="preconnect" href="https://fonts.bunny.net">
 <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600" rel="stylesheet" />
 
 @vite(['resources/css/app.css', 'resources/js/app.js'])
-@fluxAppearance
+@if ($forceLightMode ?? false)
+    {{-- Halaman ini didesain terang saja; preferensi tampilan pengguna tidak diubah --}}
+    <script>
+        window.Flux = { applyAppearance: () => document.documentElement.classList.remove('dark') };
+    </script>
+@else
+    @fluxAppearance
+@endif

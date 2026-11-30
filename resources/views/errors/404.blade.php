@@ -54,7 +54,7 @@
             </h1>
 
             <div class="maskot-float order-2">
-                <img src="{{ asset('assets/logos/logo-maskot.png') }}"
+                <img src="{{ asset('assets/logos/logo-maskot.webp') }}"
                      alt=""
                      class="h-24 w-auto drop-shadow-2xl sm:h-32 md:h-40 lg:h-48">
             </div>

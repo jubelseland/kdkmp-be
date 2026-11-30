@@ -3,12 +3,16 @@
 namespace App\Filament\Resources\Orders\Widgets;
 
 use App\Models\Order;
+use App\Support\DailyCountSeries;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use MortalKiller\FilamentSkeletonLoading\Concerns\HasSkeletonPlaceholder;
 
 class OrderOverview extends StatsOverviewWidget
 {
-    protected static bool $isLazy = false;
+    use HasSkeletonPlaceholder;
+
+    protected ?string $pollingInterval = null;
 
     protected function getStats(): array
     {
@@ -19,8 +23,8 @@ class OrderOverview extends StatsOverviewWidget
         $cancelledOrders = Order::where('status', 'cancelled')->count();
 
         $totalRevenue = Order::whereIn('status', ['delivered', 'completed'])->sum('total_amount');
-        $todayOrders = Order::whereDate('order_date', today())->count();
-        $todayRevenue = Order::whereDate('order_date', today())
+        $todayOrders = Order::whereOnDate('order_date', today())->count();
+        $todayRevenue = Order::whereOnDate('order_date', today())
             ->whereIn('status', ['delivered', 'completed'])
             ->sum('total_amount');
 
@@ -51,7 +55,7 @@ class OrderOverview extends StatsOverviewWidget
             //     ->descriptionIcon('heroicon-m-x-circle')
             //     ->color('danger'),
 
-            Stat::make('Total Revenue', 'Rp ' . number_format($totalRevenue, 0, ',', '.'))
+            Stat::make('Total Revenue', 'Rp '.number_format($totalRevenue, 0, ',', '.'))
                 ->description('Total pendapatan dari pesanan selesai')
                 ->descriptionIcon('heroicon-m-banknotes')
                 ->color('success'),
@@ -61,7 +65,7 @@ class OrderOverview extends StatsOverviewWidget
                 ->descriptionIcon('heroicon-m-calendar-days')
                 ->color('info'),
 
-            Stat::make('Revenue Hari Ini', 'Rp ' . number_format($todayRevenue, 0, ',', '.'))
+            Stat::make('Revenue Hari Ini', 'Rp '.number_format($todayRevenue, 0, ',', '.'))
                 ->description('Pendapatan hari ini')
                 ->descriptionIcon('heroicon-m-currency-dollar')
                 ->color('success'),
@@ -71,12 +75,7 @@ class OrderOverview extends StatsOverviewWidget
     protected function getOrderChart(): array
     {
         // Get last 7 days of order data
-        $chartData = [];
-        for ($i = 6; $i >= 0; $i--) {
-            $date = now()->subDays($i);
-            $count = Order::whereDate('order_date', $date->toDateString())->count();
-            $chartData[] = $count;
-        }
+        $chartData = DailyCountSeries::lastDays(Order::query(), 'order_date');
 
         return $chartData;
     }

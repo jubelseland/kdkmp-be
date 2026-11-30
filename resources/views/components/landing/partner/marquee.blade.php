@@ -14,8 +14,8 @@
         ['url' => asset('assets/logos/logo-bsi.svg'), 'alt' => 'Bank Syariah Indonesia'],
         ['url' => asset('assets/logos/logo-btn.webp'), 'alt' => 'Bank BTN'],
         ['url' => asset('assets/logos/logo-tangerang-gemilang.png'), 'alt' => 'Kabupaten Tangerang Gemilang'],
-        ['url' => asset('assets/logos/logo-partner-1.svg'), 'alt' => 'Dinas Koperasi dan UMKM Kabupaten Tangerang'],
-        ['url' => asset('assets/logos/logo-partner-2.svg'), 'alt' => 'Kabupaten Tangerang'],
+        ['url' => asset('assets/logos/logo-partner-1.png'), 'alt' => 'Dinas Koperasi dan UMKM Kabupaten Tangerang'],
+        ['url' => asset('assets/logos/logo-partner-2.png'), 'alt' => 'Kabupaten Tangerang'],
         ['url' => asset('assets/logos/logo-orumah-solusi-pintar.png'), 'alt' => 'Orumah Solusi Pintar'],
         ['url' => asset('assets/logos/logo-kdkmp.png'), 'alt' => 'Koperasi Desa Kelurahan Merah Putih'],
         ];

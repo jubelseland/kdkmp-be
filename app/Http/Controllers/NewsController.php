@@ -7,98 +7,98 @@ use Illuminate\Http\Request;
 
 class NewsController extends Controller
 {
-  /**
-   * Display a listing of news/articles.
-   */
-  public function index(Request $request)
-  {
-    // Get articles from database
-    $query = Article::published()
-      ->with('author:id,name')
-      ->latest('published_at');
+    /**
+     * Display a listing of news/articles.
+     */
+    public function index(Request $request)
+    {
+        // Get articles from database
+        $query = Article::published()
+            ->with('author:id,name')
+            ->latest('published_at');
 
-    // Filter by category
-    if ($category = $request->get('category')) {
-      if ($category !== 'all') {
-        $query->byCategory($category);
-      }
+        // Filter by category
+        if ($category = $request->get('category')) {
+            if ($category !== 'all') {
+                $query->byCategory($category);
+            }
+        }
+
+        // Search
+        if ($search = $request->get('search')) {
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                    ->orWhere('content', 'like', "%{$search}%");
+            });
+        }
+
+        // Paginate
+        $articles = $query->paginate(6);
+
+        // Transform for view compatibility
+        $articles->getCollection()->transform(function ($article) {
+            return [
+                'image' => $article->featured_image_url ?? 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=75',
+                'date' => $article->published_at?->format('Y-m-d'),
+                'date_display' => $article->formatted_published_date,
+                'category' => $article->category,
+                'title' => $article->title,
+                'excerpt' => $article->excerpt,
+                'author_name' => $article->author->name,
+                'author_role' => 'Penulis',
+                'author_image' => 'https://images.unsplash.com/photo-1519244703995-f4e0f30006d5?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
+                'views' => $article->views,
+                'link' => route('news.show', $article->slug),
+            ];
+        });
+
+        return view('pages.news.index', compact('articles'));
     }
 
-    // Search
-    if ($search = $request->get('search')) {
-      $query->where(function ($q) use ($search) {
-        $q->where('title', 'like', "%{$search}%")
-          ->orWhere('content', 'like', "%{$search}%");
-      });
+    /**
+     * Display the specified article.
+     */
+    public function show(Request $request, string $slug)
+    {
+        $article = Article::where('slug', $slug)
+            ->published()
+            ->with('author')
+            ->firstOrFail();
+
+        // Increment views maksimal sekali per hari per artikel per browser
+        $sessionKey = 'viewed_articles';
+        $viewed = $request->session()->get($sessionKey, []);
+
+        $now = now();
+        $lastViewedAt = $viewed[$article->id] ?? null;
+
+        if (! $lastViewedAt || $now->diffInHours($lastViewedAt) >= 24) {
+            $article->incrementViews();
+            $viewed[$article->id] = $now;
+            $request->session()->put($sessionKey, $viewed);
+        }
+
+        // Get related articles (same category, exclude current)
+        $relatedArticles = Article::published()
+            ->where('category', $article->category)
+            ->where('id', '!=', $article->id)
+            ->latest('published_at')
+            ->limit(3)
+            ->get()
+            ->map(function ($related) {
+                return [
+                    'image' => $related->featured_image_url ?? 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=75',
+                    'date' => $related->published_at?->format('Y-m-d'),
+                    'date_display' => $related->formatted_published_date,
+                    'category' => $related->category,
+                    'title' => $related->title,
+                    'excerpt' => $related->excerpt,
+                    'author_name' => $related->author->name,
+                    'views' => $related->views,
+                    'link' => route('news.show', $related->slug),
+                ];
+            });
+
+        return view('pages.news.show', compact('article', 'relatedArticles'));
     }
-
-    // Paginate
-    $articles = $query->paginate(6);
-
-    // Transform for view compatibility
-    $articles->getCollection()->transform(function ($article) {
-      return [
-        'image' => $article->featured_image_url ?? 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?ixlib=rb-4.0.3&auto=format&fit=crop&w=3603&q=80',
-        'date' => $article->published_at?->format('Y-m-d'),
-        'date_display' => $article->formatted_published_date,
-        'category' => $article->category,
-        'title' => $article->title,
-        'excerpt' => $article->excerpt,
-        'author_name' => $article->author->name,
-        'author_role' => 'Penulis',
-        'author_image' => 'https://images.unsplash.com/photo-1519244703995-f4e0f30006d5?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
-        'views' => $article->views,
-        'link' => route('news.show', $article->slug),
-      ];
-    });
-
-    return view('pages.news.index', compact('articles'));
-  }
-
-  /**
-   * Display the specified article.
-   */
-  public function show(Request $request, string $slug)
-  {
-    $article = Article::where('slug', $slug)
-      ->published()
-      ->with('author')
-      ->firstOrFail();
-
-    // Increment views maksimal sekali per hari per artikel per browser
-    $sessionKey = 'viewed_articles';
-    $viewed = $request->session()->get($sessionKey, []);
-
-    $now = now();
-    $lastViewedAt = $viewed[$article->id] ?? null;
-
-    if (!$lastViewedAt || $now->diffInHours($lastViewedAt) >= 24) {
-      $article->incrementViews();
-      $viewed[$article->id] = $now;
-      $request->session()->put($sessionKey, $viewed);
-    }
-
-    // Get related articles (same category, exclude current)
-    $relatedArticles = Article::published()
-      ->where('category', $article->category)
-      ->where('id', '!=', $article->id)
-      ->latest('published_at')
-      ->limit(3)
-      ->get()
-      ->map(function ($related) {
-        return [
-          'image' => $related->featured_image_url ?? 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?ixlib=rb-4.0.3&auto=format&fit=crop&w=3603&q=80',
-          'date' => $related->published_at?->format('Y-m-d'),
-          'date_display' => $related->formatted_published_date,
-          'category' => $related->category,
-          'title' => $related->title,
-          'excerpt' => $related->excerpt,
-          'author_name' => $related->author->name,
-          'views' => $related->views,
-          'link' => route('news.show', $related->slug),
-        ];
-      });
-
-    return view('pages.news.show', compact('article', 'relatedArticles'));
-  }
 }

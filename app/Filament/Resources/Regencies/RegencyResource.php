@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Regencies;
 
+use App\Filament\Concerns\HiddenFromCooperativePanels;
 use App\Filament\Resources\Regencies\Pages\CreateRegency;
 use App\Filament\Resources\Regencies\Pages\EditRegency;
 use App\Filament\Resources\Regencies\Pages\ListRegencies;
@@ -20,6 +21,8 @@ use UnitEnum;
 
 class RegencyResource extends Resource
 {
+    use HiddenFromCooperativePanels;
+
     protected static ?string $model = Regency::class;
 
     protected static bool $isScopedToTenant = false;
@@ -32,19 +35,9 @@ class RegencyResource extends Resource
 
     protected static ?string $navigationLabel = 'Kota/Kabupaten';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Data Wilayah';
+    protected static string|UnitEnum|null $navigationGroup = 'Data Wilayah';
 
     protected static ?int $navigationSort = 2;
-
-    public static function getNavigationBadge(): ?string
-    {
-        return static::getModel()::count();
-    }
-
-    public static function getNavigationBadgeTooltip(): ?string
-    {
-        return 'Jumlah total kabupaten/kota yang terdaftar';
-    }
 
     public static function form(Schema $schema): Schema
     {

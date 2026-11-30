@@ -8,9 +8,10 @@
     <!-- Logo -->
     <div class="flex lg:flex-1">
       <a href="{{ route('home') }}" class="-m-1.5 p-1.5 flex items-center gap-2">
-        <img src="{{ asset('assets/logos/logo-navbar.png') }}"
+        <img src="{{ asset('assets/logos/logo-navbar.webp') }}"
           alt="Portal Koperasi Umum Kabupaten Tangerang"
-          class="h-16 w-auto">
+          width="804" height="160"
+          class="h-12 w-auto sm:h-16 lg:h-12 xl:h-16">
       </a>
     </div>
 
@@ -28,7 +29,7 @@
     </div>
 
     <!-- Desktop Navigation -->
-    <div class="hidden lg:flex lg:gap-x-12">
+    <div class="hidden lg:flex lg:gap-x-6 xl:gap-x-12">
       <a href="{{ route('home') }}" class="relative text-base font-semibold leading-6 transition-colors {{ request()->routeIs('home') ? 'text-[#A72283]' : '' }}"
         :class="scrolled ? 'text-[#A72283] hover:text-purple-800' : '{{ $isHomePage ? 'text-white hover:text-purple-200' : 'text-[#A72283] hover:text-purple-800' }}'">
         Beranda

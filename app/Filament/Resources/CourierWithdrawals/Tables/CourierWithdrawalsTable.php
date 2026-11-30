@@ -2,21 +2,20 @@
 
 namespace App\Filament\Resources\CourierWithdrawals\Tables;
 
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
+use App\Services\AutoJournalService;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\TrashedFilter;
-use Filament\Tables\Filters\SelectFilter;
-use Filament\Tables\Table;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
-use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
+use Filament\Tables\Columns\Summarizers\Sum;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TrashedFilter;
+use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use Filament\Tables\Enums\FiltersLayout;
+use Illuminate\Support\Facades\Log;
 
 class CourierWithdrawalsTable
 {
@@ -35,9 +34,10 @@ class CourierWithdrawalsTable
                     ->formatStateUsing(function ($record) {
                         $courierName = $record->courier->name ?? 'N/A';
                         $courierCode = $record->courier->code ?? 'N/A';
+
                         return "<div class='text-sm'>
-                                    <div class='font-medium text-gray-900'>{$courierName}</div>
-                                    <div class='text-gray-500'>{$courierCode}</div>
+                                    <div class='font-medium text-gray-950 dark:text-white'>{$courierName}</div>
+                                    <div class='text-gray-500 dark:text-gray-400'>{$courierCode}</div>
                                 </div>";
                     })
                     ->html()
@@ -48,23 +48,24 @@ class CourierWithdrawalsTable
                     ->money('IDR', decimalPlaces: 0)
                     ->sortable()
                     ->summarize([
-                        \Filament\Tables\Columns\Summarizers\Sum::make()
+                        Sum::make()
                             ->money('IDR', decimalPlaces: 0)
                             ->label('Total'),
                     ]),
                 TextColumn::make('courierBank.bank_name')
                     ->label('Bank')
                     ->formatStateUsing(function ($record) {
-                        if (!$record->courierBank) {
-                            return '<div class="text-sm text-gray-500">N/A</div>';
+                        if (! $record->courierBank) {
+                            return '<div class="text-sm text-gray-500 dark:text-gray-400">N/A</div>';
                         }
                         $bankName = $record->courierBank->bank_name;
                         $accountNumber = $record->courierBank->account_number;
                         $accountHolder = $record->courierBank->account_holder_name;
+
                         return "<div class='text-sm'>
-                                    <div class='font-medium text-gray-900'>{$bankName}</div>
-                                    <div class='text-gray-500'>{$accountNumber}</div>
-                                    <div class='text-gray-500'>{$accountHolder}</div>
+                                    <div class='font-medium text-gray-950 dark:text-white'>{$bankName}</div>
+                                    <div class='text-gray-500 dark:text-gray-400'>{$accountNumber}</div>
+                                    <div class='text-gray-500 dark:text-gray-400'>{$accountHolder}</div>
                                 </div>";
                     })
                     ->html()
@@ -72,7 +73,7 @@ class CourierWithdrawalsTable
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
-                    ->color(fn(string $state): string => match ($state) {
+                    ->color(fn (string $state): string => match ($state) {
                         'requested' => 'warning',
                         'approved' => 'success',
                         'rejected' => 'danger',
@@ -80,7 +81,7 @@ class CourierWithdrawalsTable
                         'cancelled' => 'gray',
                         default => 'gray',
                     })
-                    ->icon(fn(string $state): string => match ($state) {
+                    ->icon(fn (string $state): string => match ($state) {
                         'requested' => 'heroicon-o-clock',
                         'approved' => 'heroicon-o-check-circle',
                         'rejected' => 'heroicon-o-x-circle',
@@ -88,7 +89,7 @@ class CourierWithdrawalsTable
                         'cancelled' => 'heroicon-o-no-symbol',
                         default => 'heroicon-o-question-mark-circle',
                     })
-                    ->formatStateUsing(fn(string $state): string => match ($state) {
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
                         'requested' => 'Permintaan',
                         'approved' => 'Disetujui',
                         'rejected' => 'Ditolak',
@@ -124,12 +125,12 @@ class CourierWithdrawalsTable
                 TextColumn::make('payment_method')
                     ->label('Metode Pencairan')
                     ->badge()
-                    ->color(fn(string $state): string => match ($state) {
+                    ->color(fn (string $state): string => match ($state) {
                         'cash' => 'success',
                         'transfer' => 'info',
                         default => 'gray',
                     })
-                    ->formatStateUsing(fn(string $state): string => match ($state) {
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
                         'cash' => 'Tunai',
                         'transfer' => 'Transfer',
                         default => $state ?? '-',
@@ -190,6 +191,7 @@ class CourierWithdrawalsTable
                         ->body('Hanya permintaan dengan status "Permintaan" yang dapat disetujui')
                         ->danger()
                         ->send();
+
                     return;
                 }
 
@@ -205,7 +207,7 @@ class CourierWithdrawalsTable
                     ->success()
                     ->send();
             })
-            ->visible(fn($record) => $record->status === 'requested');
+            ->visible(fn ($record) => $record->status === 'requested');
     }
 
     protected static function rejectAction(): Action
@@ -235,6 +237,7 @@ class CourierWithdrawalsTable
                         ->body('Hanya permintaan dengan status "Permintaan" yang dapat ditolak')
                         ->danger()
                         ->send();
+
                     return;
                 }
 
@@ -251,7 +254,7 @@ class CourierWithdrawalsTable
                     ->success()
                     ->send();
             })
-            ->visible(fn($record) => $record->status === 'requested');
+            ->visible(fn ($record) => $record->status === 'requested');
     }
 
     protected static function disburseAction(): Action
@@ -285,6 +288,7 @@ class CourierWithdrawalsTable
                         ->body('Hanya permintaan yang sudah disetujui yang dapat dicairkan')
                         ->danger()
                         ->send();
+
                     return;
                 }
 
@@ -300,15 +304,16 @@ class CourierWithdrawalsTable
                         "Penarikan dana #{$record->withdrawal_number}"
                     );
 
-                    if (!$transaction) {
-                        throw new \Exception("Failed to create debit transaction");
+                    if (! $transaction) {
+                        throw new \Exception('Failed to create debit transaction');
                     }
                 } catch (\Exception $e) {
                     Notification::make()
                         ->title('Gagal')
-                        ->body($e->getMessage() === 'Insufficient balance' ? 'Saldo wallet kurir tidak mencukupi' : 'Gagal melakukan penarikan: ' . $e->getMessage())
+                        ->body($e->getMessage() === 'Insufficient balance' ? 'Saldo wallet kurir tidak mencukupi' : 'Gagal melakukan penarikan: '.$e->getMessage())
                         ->danger()
                         ->send();
+
                     return;
                 }
 
@@ -322,14 +327,14 @@ class CourierWithdrawalsTable
                 // Create auto journal entry for withdrawal disbursement
                 // Debit: Hutang Kurir, Credit: Bank
                 try {
-                    $journal = \App\Services\AutoJournalService::createFromCourierWithdrawal($record);
+                    $journal = AutoJournalService::createFromCourierWithdrawal($record);
                     if ($journal) {
-                        \Illuminate\Support\Facades\Log::info("CourierWithdrawalsTable: Auto journal created successfully for withdrawal #{$record->id}: {$journal->journal_number}");
+                        Log::info("CourierWithdrawalsTable: Auto journal created successfully for withdrawal #{$record->id}: {$journal->journal_number}");
                     } else {
-                        \Illuminate\Support\Facades\Log::error("CourierWithdrawalsTable: Failed to create auto journal for withdrawal #{$record->id}");
+                        Log::error("CourierWithdrawalsTable: Failed to create auto journal for withdrawal #{$record->id}");
                     }
                 } catch (\Exception $e) {
-                    \Illuminate\Support\Facades\Log::error("CourierWithdrawalsTable: Error creating journal for withdrawal #{$record->id}: " . $e->getMessage());
+                    Log::error("CourierWithdrawalsTable: Error creating journal for withdrawal #{$record->id}: ".$e->getMessage());
                 }
 
                 Notification::make()
@@ -338,6 +343,6 @@ class CourierWithdrawalsTable
                     ->success()
                     ->send();
             })
-            ->visible(fn($record) => $record->status === 'approved');
+            ->visible(fn ($record) => $record->status === 'approved');
     }
 }

@@ -237,9 +237,10 @@ class Cooperative extends Model implements HasAvatar
 
         $type = $this->type ?? CooperativeType::KDKMP;
 
+        // Versi kecil (128px): avatar tampil ±32px di menu tenant, untuk setiap koperasi.
         return $type === CooperativeType::Umum
-            ? asset('assets/logos/logo-koperasi.png')
-            : asset('assets/logos/logo-kdmp.png');
+            ? asset('assets/logos/avatar-koperasi.png')
+            : asset('assets/logos/avatar-kdmp.png');
     }
 
     /**

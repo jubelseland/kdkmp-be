@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\JournalEntries;
 
+use App\Filament\Concerns\CachesNavigationBadgeCount;
 use App\Filament\Resources\JournalEntries\Pages\CreateJournalEntry;
 use App\Filament\Resources\JournalEntries\Pages\EditJournalEntry;
 use App\Filament\Resources\JournalEntries\Pages\ListJournalEntries;
@@ -22,6 +23,8 @@ use UnitEnum;
 
 class JournalEntryResource extends Resource
 {
+    use CachesNavigationBadgeCount;
+
     protected static ?string $model = JournalEntry::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
@@ -32,18 +35,19 @@ class JournalEntryResource extends Resource
 
     protected static ?string $navigationLabel = 'Jurnal';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Laporan Keuangan';
+    protected static string|UnitEnum|null $navigationGroup = 'Laporan Keuangan';
 
     protected static ?int $navigationSort = 2;
 
     public static function getNavigationBadge(): ?string
     {
-        return static::getModel()::where('status', 'draft')->count() ?: null;
+        return static::cachedNavigationBadgeCount(fn () => static::getModel()::where('status', 'draft')) ?: null;
     }
 
     public static function getNavigationBadgeTooltip(): ?string
     {
-        $count = static::getModel()::where('status', 'draft')->count();
+        $count = static::cachedNavigationBadgeCount(fn () => static::getModel()::where('status', 'draft'));
+
         return $count > 0 ? "{$count} Jurnal draft menunggu diposting" : null;
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Loans;
 
+use App\Filament\Concerns\CachesNavigationBadgeCount;
 use App\Filament\Resources\Loans\Pages\CreateLoan;
 use App\Filament\Resources\Loans\Pages\EditLoan;
 use App\Filament\Resources\Loans\Pages\ListLoans;
@@ -15,7 +16,6 @@ use App\Models\Loan;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
@@ -23,6 +23,8 @@ use UnitEnum;
 
 class LoanResource extends Resource
 {
+    use CachesNavigationBadgeCount;
+
     protected static ?string $model = Loan::class;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-document-text';
@@ -33,13 +35,13 @@ class LoanResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Pengajuan Pinjaman';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Pinjaman';
+    protected static string|UnitEnum|null $navigationGroup = 'Pinjaman';
 
     protected static ?int $navigationSort = 1;
 
     public static function getNavigationBadge(): ?string
     {
-        return static::getModel()::where('status', 'pending')->count() ?: null;
+        return static::cachedNavigationBadgeCount(fn () => static::getModel()::where('status', 'pending')) ?: null;
     }
 
     public static function getNavigationBadgeColor(): ?string

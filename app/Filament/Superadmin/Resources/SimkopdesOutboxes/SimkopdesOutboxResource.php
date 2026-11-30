@@ -2,6 +2,7 @@
 
 namespace App\Filament\Superadmin\Resources\SimkopdesOutboxes;
 
+use App\Filament\Concerns\CachesNavigationBadgeCount;
 use App\Filament\Superadmin\Resources\SimkopdesOutboxes\Pages\ListSimkopdesOutboxes;
 use App\Filament\Superadmin\Resources\SimkopdesOutboxes\Pages\ViewSimkopdesOutbox;
 use App\Filament\Superadmin\Resources\SimkopdesOutboxes\Schemas\SimkopdesOutboxInfolist;
@@ -21,6 +22,8 @@ use UnitEnum;
 
 class SimkopdesOutboxResource extends Resource
 {
+    use CachesNavigationBadgeCount;
+
     protected static ?string $model = SimkopdesOutbox::class;
 
     protected static bool $isScopedToTenant = false;
@@ -96,7 +99,7 @@ class SimkopdesOutboxResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $count = SimkopdesOutbox::query()->pending()->count();
+        $count = static::cachedNavigationBadgeCount(fn () => SimkopdesOutbox::query()->pending());
 
         return $count > 0 ? (string) $count : null;
     }

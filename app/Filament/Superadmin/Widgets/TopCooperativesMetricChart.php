@@ -8,13 +8,13 @@ use App\Support\CooperativeActivityRanking;
 use Filament\Widgets\ChartWidget;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Illuminate\Support\Collection;
+use MortalKiller\FilamentSkeletonLoading\Concerns\HasSkeletonPlaceholder;
 
 abstract class TopCooperativesMetricChart extends ChartWidget
 {
+    use HasSkeletonPlaceholder;
     use InteractsWithPageFilters;
     use ResolvesActiveCooperativesFilters;
-
-    protected static bool $isLazy = false;
 
     protected ?CooperativeType $cooperativeType = CooperativeType::KDKMP;
 

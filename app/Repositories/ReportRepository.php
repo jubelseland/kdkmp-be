@@ -208,11 +208,11 @@ class ReportRepository implements ReportRepositoryInterface
         }
 
         if (! empty($filters['date_from'])) {
-            $query->whereDate($dateColumn, '>=', $filters['date_from']);
+            $query->whereDateFrom($dateColumn, $filters['date_from']);
         }
 
         if (! empty($filters['date_to'])) {
-            $query->whereDate($dateColumn, '<=', $filters['date_to']);
+            $query->whereDateUntil($dateColumn, $filters['date_to']);
         }
 
         return $query;

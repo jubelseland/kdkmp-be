@@ -46,11 +46,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'legacy.api' => LegacyApiDeprecationHeaders::class,
         ]);
 
-        // Trust all private-network and loopback addresses so that reverse-proxy
-        // and Docker bridge headers (X-Forwarded-Proto, X-Forwarded-Prefix, etc.)
-        // are honoured regardless of which internal IP the request arrives from.
+        // Daftar proxy tepercaya dibaca dari config('trustedproxy.proxies') (env TRUSTED_PROXIES)
+        // saat request, sehingga aman untuk config:cache. Default '*' (server GitLab di belakang
+        // Traefik/Swarm); staging VPS memakai 172.16.0.0/12 agar X-Forwarded-* palsu diabaikan.
         $middleware->trustProxies(
-            at: '*',
             headers: Request::HEADER_X_FORWARDED_FOR
                 | Request::HEADER_X_FORWARDED_HOST
                 | Request::HEADER_X_FORWARDED_PORT

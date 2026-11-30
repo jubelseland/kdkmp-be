@@ -2,8 +2,9 @@
 
 namespace App\Filament\Resources\PosTransactions;
 
-use App\Filament\Resources\PosTransactions\RelationManagers\TransactionDetailsRelationManager;
 use App\Filament\Resources\PosTransactions\Pages\ListPosTransactions;
+use App\Filament\Resources\PosTransactions\Pages\ViewPosTransaction;
+use App\Filament\Resources\PosTransactions\RelationManagers\TransactionDetailsRelationManager;
 use App\Filament\Resources\PosTransactions\Schemas\PosTransactionForm;
 use App\Filament\Resources\PosTransactions\Tables\PosTransactionsTable;
 use App\Models\PosTransaction;
@@ -22,18 +23,13 @@ class PosTransactionResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedShoppingBag;
 
-    protected static string | UnitEnum | null $navigationGroup = 'Point of Sale';
+    protected static string|UnitEnum|null $navigationGroup = 'Point of Sale';
 
     protected static ?string $navigationLabel = 'Laporan Transaksi';
 
     protected static ?string $pluralModelLabel = 'Laporan Transaksi';
 
     protected static ?int $navigationSort = 2;
-
-    public static function getNavigationBadge(): ?string
-    {
-        return static::getModel()::count();
-    }
 
     public static function form(Schema $schema): Schema
     {
@@ -56,7 +52,7 @@ class PosTransactionResource extends Resource
     {
         return [
             'index' => ListPosTransactions::route('/'),
-            'view' => \App\Filament\Resources\PosTransactions\Pages\ViewPosTransaction::route('/{record}'),
+            'view' => ViewPosTransaction::route('/{record}'),
         ];
     }
 

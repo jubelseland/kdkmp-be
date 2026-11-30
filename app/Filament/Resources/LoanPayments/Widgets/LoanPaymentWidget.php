@@ -3,11 +3,17 @@
 namespace App\Filament\Resources\LoanPayments\Widgets;
 
 use App\Models\LoanPayment;
+use App\Support\DailyCountSeries;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use MortalKiller\FilamentSkeletonLoading\Concerns\HasSkeletonPlaceholder;
 
 class LoanPaymentWidget extends StatsOverviewWidget
 {
+    use HasSkeletonPlaceholder;
+
+    protected ?string $pollingInterval = null;
+
     protected function getStats(): array
     {
         $totalPayments = LoanPayment::count();
@@ -21,7 +27,7 @@ class LoanPaymentWidget extends StatsOverviewWidget
         $totalLateFee = LoanPayment::confirmed()->sum('late_fee_payment');
 
         $todayPayments = LoanPayment::confirmed()
-            ->whereDate('payment_date', today())
+            ->whereOnDate('payment_date', today())
             ->sum('amount');
 
         return [
@@ -46,12 +52,12 @@ class LoanPaymentWidget extends StatsOverviewWidget
                 ->descriptionIcon('heroicon-m-x-circle')
                 ->color('danger'),
 
-            Stat::make('Total Dikonfirmasi', 'Rp ' . number_format($totalAmount, 0, ',', '.'))
+            Stat::make('Total Dikonfirmasi', 'Rp '.number_format($totalAmount, 0, ',', '.'))
                 ->description('Total pembayaran yang dikonfirmasi')
                 ->descriptionIcon('heroicon-m-banknotes')
                 ->color('success'),
 
-            Stat::make('Hari Ini', 'Rp ' . number_format($todayPayments, 0, ',', '.'))
+            Stat::make('Hari Ini', 'Rp '.number_format($todayPayments, 0, ',', '.'))
                 ->description('Pembayaran hari ini')
                 ->descriptionIcon('heroicon-m-calendar-days')
                 ->color('info'),
@@ -61,13 +67,6 @@ class LoanPaymentWidget extends StatsOverviewWidget
     protected function getPaymentChart(): array
     {
         // Get last 7 days of payment data
-        $chartData = [];
-        for ($i = 6; $i >= 0; $i--) {
-            $date = now()->subDays($i);
-            $count = LoanPayment::whereDate('created_at', $date->toDateString())->count();
-            $chartData[] = $count;
-        }
-
-        return $chartData;
+        return DailyCountSeries::lastDays(LoanPayment::query(), 'created_at');
     }
 }

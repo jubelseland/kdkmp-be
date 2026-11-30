@@ -2,8 +2,7 @@
 <html lang="id" class="h-full">
 
 <head>
-    @include('partials.head')
-    <title>Onboarding — {{ config('app.name') }}</title>
+    @include('partials.head', ['title' => 'Pilih Portal'])
     <style>
         /* Expand animation hanya di desktop */
         @media (min-width: 1024px) {
@@ -26,9 +25,9 @@
 </head>
 
 <body class="h-full">
-    <div class="relative flex flex-col lg:flex-row" style="height:100dvh; min-height:100vh;">
+    <div class="relative flex min-h-dvh flex-col lg:flex-row">
 
-        <div class="panel-expand relative flex flex-1 flex-col items-center justify-center overflow-hidden
+        <div class="panel-expand relative flex flex-auto flex-col items-center justify-center overflow-hidden pt-14 pb-6 lg:flex-1 lg:pt-0 lg:pb-0
                     bg-gradient-to-br from-red-600 via-red-700 to-rose-900
                     cursor-pointer border-b-2 border-white/20 lg:border-b-0 lg:border-r-2"
              onclick="window.location='{{ route('portal.kdkmp.login') }}'">
@@ -61,8 +60,8 @@
             <div class="relative z-10 flex flex-col items-center gap-3 px-6 py-4 text-center
                         sm:gap-4 lg:gap-5 lg:px-10">
 
-                <div class="maskot-float">
-                    <img src="{{ asset('assets/logos/logo-maskot.png') }}"
+                <div class="maskot-float max-lg:[@media(max-height:740px)]:hidden">
+                    <img src="{{ asset('assets/logos/logo-maskot.webp') }}"
                          alt="Maskot KDKMP"
                          class="h-24 w-auto drop-shadow-2xl sm:h-32 md:h-40 lg:h-48 xl:h-56">
                 </div>
@@ -108,7 +107,7 @@
                 </div>
             </div>
 
-            <div class="absolute inset-x-0 bottom-4 z-20 flex justify-center px-6 sm:bottom-6" onclick="event.stopPropagation()">
+            <div class="relative z-20 flex justify-center px-6 [@media(min-width:1024px)_and_(min-height:700px)]:absolute [@media(min-width:1024px)_and_(min-height:700px)]:inset-x-0 [@media(min-width:1024px)_and_(min-height:700px)]:bottom-6" onclick="event.stopPropagation()">
                 <div class="flex w-fit items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold text-white ring-1 ring-white/30 backdrop-blur">
                     Terintegrasi dengan
                     <x-landing.simkopdes.logo size="sm" variant="light" />
@@ -135,7 +134,7 @@
             </div>
         </div>
 
-        <div class="panel-expand relative flex flex-1 flex-col items-center justify-center overflow-hidden
+        <div class="panel-expand relative flex flex-auto flex-col items-center justify-center overflow-hidden pt-14 pb-6 lg:flex-1 lg:pt-0 lg:pb-0
                     bg-gradient-to-br from-violet-600 via-violet-700 to-purple-900
                     cursor-pointer"
              onclick="window.location='{{ route('portal.general.login') }}'">
@@ -168,8 +167,8 @@
             <div class="relative z-10 flex flex-col items-center gap-3 px-6 py-4 text-center
                         sm:gap-4 lg:gap-5 lg:px-10">
 
-                <div class="maskot-float-delay">
-                    <img src="{{ asset('assets/logos/logo-maskot.png') }}"
+                <div class="maskot-float-delay max-lg:[@media(max-height:740px)]:hidden">
+                    <img src="{{ asset('assets/logos/logo-maskot.webp') }}"
                          alt="Maskot Koperasi Umum"
                          class="h-24 w-auto drop-shadow-2xl sm:h-32 md:h-40 lg:h-48 xl:h-56">
                 </div>

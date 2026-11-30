@@ -23,7 +23,7 @@
   <div class="relative overflow-hidden pt-16">
     <div class="mx-auto max-w-7xl px-6 lg:px-8">
       <img
-        src="{{ asset('assets/images/img-cms.png') }}"
+        src="{{ asset('assets/images/img-cms.webp') }}"
         alt="Dashboard pengelolaan koperasi umum"
         class="mb-[-12%] rounded-xl shadow-2xl ring-1 ring-gray-900/10 dark:ring-white/10"
         width="2432"

@@ -3,10 +3,11 @@
 namespace App\Filament\Resources\CourierWallets\RelationManagers;
 
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -20,6 +21,7 @@ class TransactionsRelationManager extends RelationManager
     public static function getTitle(Model $ownerRecord, string $pageClass): string
     {
         $courierName = $ownerRecord->courier->name ?? 'Kurir';
+
         return "Riwayat Transaksi - {$courierName}";
     }
 
@@ -31,17 +33,17 @@ class TransactionsRelationManager extends RelationManager
                 TextColumn::make('type')
                     ->label('Tipe')
                     ->badge()
-                    ->formatStateUsing(fn($state) => match ($state) {
+                    ->formatStateUsing(fn ($state) => match ($state) {
                         'credit' => 'Kredit (Masuk)',
                         'debit' => 'Debit (Keluar)',
                         default => $state,
                     })
-                    ->color(fn($state) => match ($state) {
+                    ->color(fn ($state) => match ($state) {
                         'credit' => 'success',
                         'debit' => 'danger',
                         default => 'gray',
                     })
-                    ->icon(fn($state) => match ($state) {
+                    ->icon(fn ($state) => match ($state) {
                         'credit' => 'heroicon-o-arrow-down-circle',
                         'debit' => 'heroicon-o-arrow-up-circle',
                         default => null,
@@ -71,20 +73,20 @@ class TransactionsRelationManager extends RelationManager
                     ->label('Deskripsi')
                     ->searchable()
                     ->limit(50)
-                    ->tooltip(fn($record) => $record?->description ?? '')
+                    ->tooltip(fn ($record) => $record?->description ?? '')
                     ->sortable()
                     ->placeholder('-'),
 
                 TextColumn::make('reference_type')
                     ->label('Tipe Referensi')
                     ->badge()
-                    ->formatStateUsing(fn($state) => match ($state) {
+                    ->formatStateUsing(fn ($state) => match ($state) {
                         'order' => 'Pesanan',
                         'withdrawal' => 'Penarikan',
                         'adjustment' => 'Penyesuaian',
                         default => $state ?? '-',
                     })
-                    ->color(fn($state) => match ($state) {
+                    ->color(fn ($state) => match ($state) {
                         'order' => 'info',
                         'withdrawal' => 'warning',
                         'adjustment' => 'gray',
@@ -104,16 +106,19 @@ class TransactionsRelationManager extends RelationManager
                     ->getStateUsing(function ($record) {
                         if ($record && $record->reference_type === 'order') {
                             $order = $record->order();
+
                             return $order ? $order->order_number : null;
                         }
+
                         return null;
                     })
                     ->sortable(false)
-                    ->visible(fn($record) => $record && $record->reference_type === 'order')
+                    ->visible(fn ($record) => $record && $record->reference_type === 'order')
                     ->url(function ($record) {
                         if ($record && $record->reference_type === 'order' && $record->reference_id) {
                             return route('filament.admin.resources.orders.view', ['record' => $record->reference_id]);
                         }
+
                         return null;
                     })
                     ->color('primary')
@@ -124,12 +129,14 @@ class TransactionsRelationManager extends RelationManager
                     ->getStateUsing(function ($record) {
                         if ($record && $record->reference_type === 'withdrawal') {
                             $withdrawal = $record->withdrawal();
+
                             return $withdrawal ? $withdrawal->withdrawal_number : null;
                         }
+
                         return null;
                     })
                     ->sortable(false)
-                    ->visible(fn($record) => $record && $record->reference_type === 'withdrawal')
+                    ->visible(fn ($record) => $record && $record->reference_type === 'withdrawal')
                     ->color('primary')
                     ->placeholder('-'),
 
@@ -156,15 +163,15 @@ class TransactionsRelationManager extends RelationManager
 
                 Filter::make('created_at')
                     ->form([
-                        \Filament\Forms\Components\DatePicker::make('from')
+                        DatePicker::make('from')
                             ->label('Dari'),
-                        \Filament\Forms\Components\DatePicker::make('until')
+                        DatePicker::make('until')
                             ->label('Sampai'),
                     ])
                     ->query(function (Builder $query, array $data): Builder {
                         return $query
-                            ->when($data['from'] ?? null, fn(Builder $q, $date) => $q->whereDate('created_at', '>=', $date))
-                            ->when($data['until'] ?? null, fn(Builder $q, $date) => $q->whereDate('created_at', '<=', $date));
+                            ->when($data['from'] ?? null, fn (Builder $q, $date) => $q->whereDateFrom('created_at', $date))
+                            ->when($data['until'] ?? null, fn (Builder $q, $date) => $q->whereDateUntil('created_at', $date));
                     }),
             ])
             ->recordActions([

@@ -8,7 +8,6 @@ use MrAdder\FilamentLogger\Loggers\NotificationLogger;
 use MrAdder\FilamentLogger\Loggers\ResourceLogger;
 use MrAdder\FilamentLogger\Resources\ActivityResource;
 use MrAdder\FilamentLogger\Support\ActivityEvents;
-use MrAdder\FilamentLogger\Support\ActivityReviewPlaybookManager;
 
 return [
     'datetime_format' => 'd/m/Y H:i:s',
@@ -98,52 +97,82 @@ return [
         'top_limit' => 5,
     ],
 
-    'activity_playbooks' => ActivityReviewPlaybookManager::DEFAULT_PLAYBOOKS,
+    'activity_playbooks' => [
+        'all_activity' => [
+            'label' => 'Semua Aktivitas',
+            'icon' => 'heroicon-o-bars-3-bottom-left',
+            'preset' => 'all',
+        ],
+        'high_risk_incidents' => [
+            'label' => 'Insiden Risiko Tinggi',
+            'icon' => 'heroicon-o-shield-exclamation',
+            'preset' => 'high_risk',
+            'date_preset' => 'last_30_days',
+        ],
+        'auth_anomalies' => [
+            'label' => 'Anomali Masuk',
+            'icon' => 'heroicon-o-finger-print',
+            'preset' => 'auth_anomalies',
+            'date_preset' => 'last_30_days',
+        ],
+        'failed_logins' => [
+            'label' => 'Gagal Masuk',
+            'icon' => 'heroicon-o-exclamation-triangle',
+            'preset' => 'failed_logins',
+            'date_preset' => 'last_7_days',
+        ],
+        'destructive_actions' => [
+            'label' => 'Tindakan Penghapusan',
+            'icon' => 'heroicon-o-fire',
+            'preset' => 'destructive_recent',
+            'date_preset' => 'last_7_days',
+        ],
+    ],
 
     'activity_filters' => [
         'date_presets' => [
-            'today' => 'Today',
-            'last_24_hours' => 'Last 24 Hours',
-            'last_7_days' => 'Last 7 Days',
-            'last_30_days' => 'Last 30 Days',
-            'this_month' => 'This Month',
+            'today' => 'Hari Ini',
+            'last_24_hours' => '24 Jam Terakhir',
+            'last_7_days' => '7 Hari Terakhir',
+            'last_30_days' => '30 Hari Terakhir',
+            'this_month' => 'Bulan Ini',
         ],
         'saved' => [
             'all' => [
-                'label' => 'All Activity',
+                'label' => 'Semua Aktivitas',
                 'icon' => 'heroicon-o-bars-3-bottom-left',
             ],
             'high_risk' => [
-                'label' => 'High Risk',
+                'label' => 'Risiko Tinggi',
                 'icon' => 'heroicon-o-shield-exclamation',
                 'risk' => ['high'],
             ],
             'destructive' => [
-                'label' => 'Deletes',
+                'label' => 'Penghapusan',
                 'icon' => 'heroicon-o-trash',
                 'events' => ['Deleted', ActivityEvents::FORCE_DELETED],
             ],
             'auth_issues' => [
-                'label' => 'Auth Issues',
+                'label' => 'Masalah Masuk',
                 'icon' => 'heroicon-o-lock-closed',
                 'log_names' => ['Access'],
                 'events' => [ActivityEvents::FAILED_LOGIN, 'Lockout'],
             ],
             'failed_logins' => [
-                'label' => 'Failed Logins',
+                'label' => 'Gagal Masuk',
                 'icon' => 'heroicon-o-exclamation-triangle',
                 'log_names' => ['Access'],
                 'events' => [ActivityEvents::FAILED_LOGIN],
                 'date_preset' => 'last_7_days',
             ],
             'destructive_recent' => [
-                'label' => 'Recent Destructive',
+                'label' => 'Penghapusan Terbaru',
                 'icon' => 'heroicon-o-fire',
                 'events' => ['Deleted', ActivityEvents::FORCE_DELETED],
                 'date_preset' => 'last_7_days',
             ],
             'auth_anomalies' => [
-                'label' => 'Auth Anomalies',
+                'label' => 'Anomali Masuk',
                 'icon' => 'heroicon-o-finger-print',
                 'log_names' => ['Access'],
                 'events' => [ActivityEvents::FAILED_LOGIN, 'Lockout', 'Two Factor Recovery'],

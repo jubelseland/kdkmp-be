@@ -124,12 +124,12 @@ class LoanSchedulesTable
 
                 Filter::make('overdue')
                     ->label('Terlambat')
-                    ->query(fn (Builder $query): Builder => $query->whereDate('due_date', '<', now()->toDateString())
+                    ->query(fn (Builder $query): Builder => $query->whereDateBefore('due_date', now()->toDateString())
                         ->where('status', '!=', 'paid')),
 
                 Filter::make('due_today')
                     ->label('Jatuh Tempo Hari Ini')
-                    ->query(fn (Builder $query): Builder => $query->whereDate('due_date', now()->toDateString())
+                    ->query(fn (Builder $query): Builder => $query->whereOnDate('due_date', now()->toDateString())
                         ->where('status', '!=', 'paid')),
             ])
             ->defaultSort('due_date', 'asc')

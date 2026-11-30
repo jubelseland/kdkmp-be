@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\PaymentGatewayCallbackEvents;
 
+use App\Filament\Concerns\CachesNavigationBadgeCount;
 use App\Filament\Resources\PaymentGatewayCallbackEvents\Pages\ListPaymentGatewayCallbackEvents;
 use App\Filament\Resources\PaymentGatewayCallbackEvents\Pages\ViewPaymentGatewayCallbackEvent;
 use App\Filament\Resources\PaymentGatewayCallbackEvents\Schemas\PaymentGatewayCallbackEventInfolist;
@@ -24,6 +25,8 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class PaymentGatewayCallbackEventResource extends Resource
 {
+    use CachesNavigationBadgeCount;
+
     protected static ?string $model = PaymentGatewayCallbackEvent::class;
 
     protected static ?string $slug = 'payment-reviews';
@@ -57,7 +60,7 @@ class PaymentGatewayCallbackEventResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $count = static::getEloquentQuery()->needsReview()->count();
+        $count = static::cachedNavigationBadgeCount(fn () => static::getEloquentQuery()->needsReview());
 
         return $count > 0 ? (string) $count : null;
     }

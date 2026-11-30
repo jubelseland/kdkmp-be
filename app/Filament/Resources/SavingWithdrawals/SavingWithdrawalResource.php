@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\SavingWithdrawals;
 
+use App\Filament\Concerns\CachesNavigationBadgeCount;
 use App\Filament\Resources\SavingWithdrawals\Pages\CreateSavingWithdrawal;
 use App\Filament\Resources\SavingWithdrawals\Pages\EditSavingWithdrawal;
 use App\Filament\Resources\SavingWithdrawals\Pages\ListSavingWithdrawals;
@@ -19,6 +20,8 @@ use UnitEnum;
 
 class SavingWithdrawalResource extends Resource
 {
+    use CachesNavigationBadgeCount;
+
     protected static ?string $model = SavingWithdrawal::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
@@ -29,13 +32,13 @@ class SavingWithdrawalResource extends Resource
 
     protected static ?string $pluralModelLabel = 'pengajuan simpanan';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Simpanan';
+    protected static string|UnitEnum|null $navigationGroup = 'Simpanan';
 
     protected static ?int $navigationSort = 3;
 
     public static function getNavigationBadge(): ?string
     {
-        return static::getModel()::where('status', 'requested')->count() ?: null;
+        return static::cachedNavigationBadgeCount(fn () => static::getModel()::where('status', 'requested')) ?: null;
     }
 
     public static function getNavigationBadgeColor(): ?string

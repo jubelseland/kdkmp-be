@@ -2,11 +2,6 @@
 
 @section('title', $article->title . ' - Portal Koperasi Umum Kabupaten Tangerang')
 
-@push('styles')
-<!-- AOS Animation Library -->
-<link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
-@endpush
-
 @section('breadcrumb')
 <!-- Breadcrumb -->
 <nav class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 mt-20">
@@ -182,15 +177,3 @@
 </div>
 @endsection
 
-@push('scripts')
-<!-- AOS Animation Library -->
-<script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
-<script>
-  AOS.init({
-    duration: 800,
-    easing: 'ease-in-out',
-    once: true,
-    mirror: false
-  });
-</script>
-@endpush

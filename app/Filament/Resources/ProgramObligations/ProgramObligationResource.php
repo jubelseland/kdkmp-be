@@ -2,13 +2,13 @@
 
 namespace App\Filament\Resources\ProgramObligations;
 
+use App\Filament\Concerns\CachesNavigationBadgeCount;
 use App\Filament\Resources\ProgramObligations\Pages\ListProgramObligations;
 use App\Filament\Resources\ProgramObligations\Tables\ProgramObligationsTable;
 use App\Models\ProgramObligation;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
@@ -16,6 +16,8 @@ use UnitEnum;
 
 class ProgramObligationResource extends Resource
 {
+    use CachesNavigationBadgeCount;
+
     protected static ?string $model = ProgramObligation::class;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-calendar-days';
@@ -26,13 +28,13 @@ class ProgramObligationResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Jadwal Cicilan';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Program Tabungan';
+    protected static string|UnitEnum|null $navigationGroup = 'Program Tabungan';
 
     protected static ?int $navigationSort = 5;
 
     public static function getNavigationBadge(): ?string
     {
-        return static::getModel()::where('status', 'pending')->count();
+        return static::cachedNavigationBadgeCount(fn () => static::getModel()::where('status', 'pending')) ?: null;
     }
 
     public static function getNavigationBadgeTooltip(): ?string

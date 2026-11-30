@@ -3,7 +3,7 @@
     src="{{ asset('assets/images/img-gallery-1.jpeg') }}"
     alt="Latar belakang layanan koperasi"
     class="absolute inset-0 -z-20 h-full w-full object-cover"
-    loading="lazy" />
+    fetchpriority="high" />
 
   <div class="absolute inset-0 -z-10 bg-[#1a0d1b]/75"></div>
 
@@ -24,7 +24,7 @@
   <div class="mx-auto max-w-4xl px-6 pb-24 pt-12 text-center sm:pb-36 sm:pt-16 lg:px-8 lg:pb-44 lg:pt-24">
     <div class="mx-auto mb-6 flex w-fit items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold text-white ring-1 ring-white/30 backdrop-blur">
       Terintegrasi dengan
-      <x-landing.simkopdes.logo size="sm" variant="light" />
+      <x-landing.simkopdes.logo size="sm" variant="light" loading="eager" />
     </div>
 
     <h1 class="text-4xl font-bold tracking-tight text-white sm:text-6xl">
@@ -40,6 +40,7 @@
       <x-landing.download.play-store-badge
         :href="config('app.mobile_apps.member')"
         size="lg"
+        loading="eager"
         label="Unduh aplikasi anggota di Google Play"
       />
       <a href="{{ route('onboarding') }}" class="text-lg font-semibold leading-6 text-white hover:text-purple-200 transition">

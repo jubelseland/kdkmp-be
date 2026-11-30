@@ -2,10 +2,6 @@
 
 @section('title', 'Syarat & Ketentuan - SIMERAHPUTIH Diskum Kabupaten Tangerang')
 
-@push('styles')
-<link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
-@endpush
-
 @section('breadcrumb')
 <nav class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 mt-20">
   <div class="mx-auto max-w-7xl px-6 lg:px-8 py-4">
@@ -170,9 +166,3 @@
 </div>
 @endsection
 
-@push('scripts')
-<script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
-<script>
-  AOS.init({ duration: 800, easing: 'ease-in-out', once: true, mirror: false });
-</script>
-@endpush

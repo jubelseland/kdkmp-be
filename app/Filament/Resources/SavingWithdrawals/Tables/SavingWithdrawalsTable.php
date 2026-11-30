@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\SavingWithdrawals\Tables;
 
-use App\Models\Member;
 use App\Models\SavingType;
 use App\Services\SavingWithdrawalService;
 use Filament\Actions\Action;
@@ -131,13 +130,13 @@ class SavingWithdrawalsTable
 
                 SelectFilter::make('member_id')
                     ->label('Anggota')
-                    ->options(Member::all()->pluck('full_name', 'id'))
+                    ->relationship('member', 'full_name')
                     ->searchable()
                     ->preload(),
 
                 SelectFilter::make('saving_type_id')
                     ->label('Jenis Simpanan')
-                    ->options(SavingType::all()->pluck('name', 'id'))
+                    ->options(fn () => SavingType::query()->orderBy('name')->pluck('name', 'id'))
                     ->searchable()
                     ->preload()
                     ->query(function ($query, array $data) {
@@ -160,11 +159,11 @@ class SavingWithdrawalsTable
                         return $query
                             ->when(
                                 $data['request_date_from'],
-                                fn ($query, $date) => $query->whereDate('request_date', '>=', $date)
+                                fn ($query, $date) => $query->whereDateFrom('request_date', $date)
                             )
                             ->when(
                                 $data['request_date_to'],
-                                fn ($query, $date) => $query->whereDate('request_date', '<=', $date)
+                                fn ($query, $date) => $query->whereDateUntil('request_date', $date)
                             );
                     }),
 

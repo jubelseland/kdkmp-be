@@ -2,6 +2,7 @@
 
 namespace App\Filament\Superadmin\Resources\PaymentReviews;
 
+use App\Filament\Concerns\CachesNavigationBadgeCount;
 use App\Filament\Resources\PaymentGatewayCallbackEvents\Schemas\PaymentGatewayCallbackEventInfolist;
 use App\Filament\Superadmin\Resources\PaymentReviews\Pages\ListPaymentReviews;
 use App\Filament\Superadmin\Resources\PaymentReviews\Pages\ViewPaymentReview;
@@ -23,6 +24,8 @@ use UnitEnum;
  */
 class PaymentReviewResource extends Resource
 {
+    use CachesNavigationBadgeCount;
+
     protected static ?string $model = PaymentGatewayCallbackEvent::class;
 
     protected static ?string $slug = 'payment-reviews';
@@ -67,7 +70,7 @@ class PaymentReviewResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $count = PaymentGatewayCallbackEvent::query()->needsReview()->count();
+        $count = static::cachedNavigationBadgeCount(fn () => PaymentGatewayCallbackEvent::query()->needsReview());
 
         return $count > 0 ? (string) $count : null;
     }

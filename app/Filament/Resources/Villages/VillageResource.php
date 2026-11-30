@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Villages;
 
+use App\Filament\Concerns\HiddenFromCooperativePanels;
 use App\Filament\Resources\Villages\Pages\CreateVillage;
 use App\Filament\Resources\Villages\Pages\EditVillage;
 use App\Filament\Resources\Villages\Pages\ListVillages;
@@ -19,6 +20,8 @@ use UnitEnum;
 
 class VillageResource extends Resource
 {
+    use HiddenFromCooperativePanels;
+
     protected static ?string $model = Village::class;
 
     protected static bool $isScopedToTenant = false;
@@ -31,19 +34,9 @@ class VillageResource extends Resource
 
     protected static ?string $navigationLabel = 'Desa/Kelurahan';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Data Wilayah';
+    protected static string|UnitEnum|null $navigationGroup = 'Data Wilayah';
 
     protected static ?int $navigationSort = 4;
-
-    public static function getNavigationBadge(): ?string
-    {
-        return static::getModel()::count();
-    }
-
-    public static function getNavigationBadgeTooltip(): ?string
-    {
-        return 'Jumlah total desa/kelurahan yang terdaftar';
-    }
 
     public static function form(Schema $schema): Schema
     {

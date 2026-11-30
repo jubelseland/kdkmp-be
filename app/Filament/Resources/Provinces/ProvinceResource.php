@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Provinces;
 
+use App\Filament\Concerns\HiddenFromCooperativePanels;
 use App\Filament\Resources\Provinces\Pages\CreateProvince;
 use App\Filament\Resources\Provinces\Pages\EditProvince;
 use App\Filament\Resources\Provinces\Pages\ListProvinces;
@@ -20,6 +21,8 @@ use UnitEnum;
 
 class ProvinceResource extends Resource
 {
+    use HiddenFromCooperativePanels;
+
     protected static ?string $model = Province::class;
 
     protected static bool $isScopedToTenant = false;
@@ -32,19 +35,9 @@ class ProvinceResource extends Resource
 
     protected static ?string $navigationLabel = 'Provinsi';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Data Wilayah';
+    protected static string|UnitEnum|null $navigationGroup = 'Data Wilayah';
 
     protected static ?int $navigationSort = 1;
-
-    public static function getNavigationBadge(): ?string
-    {
-        return static::getModel()::count();
-    }
-
-    public static function getNavigationBadgeTooltip(): ?string
-    {
-        return 'Jumlah total provinsi yang terdaftar';
-    }
 
     public static function form(Schema $schema): Schema
     {

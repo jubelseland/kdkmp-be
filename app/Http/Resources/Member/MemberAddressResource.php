@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Resources\Member;
 
 use App\Http\Resources\ApiJsonResource;
+use App\Models\MemberAddress;
 use Illuminate\Http\Request;
 
+/**
+ * @mixin MemberAddress
+ */
 class MemberAddressResource extends ApiJsonResource
 {
     /**

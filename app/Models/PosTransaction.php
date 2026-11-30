@@ -137,7 +137,7 @@ class PosTransaction extends Model
      */
     public function scopeToday($query)
     {
-        return $query->whereDate('transaction_date', today());
+        return $query->whereOnDate('transaction_date', today());
     }
 
     /**

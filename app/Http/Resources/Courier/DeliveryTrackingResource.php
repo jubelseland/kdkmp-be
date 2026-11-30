@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace App\Http\Resources\Courier;
 
 use App\Http\Resources\ApiJsonResource;
+use App\Models\DeliveryTracking;
 use App\Support\MediaUrl;
 use Illuminate\Http\Request;
 
+/**
+ * @mixin DeliveryTracking
+ */
 class DeliveryTrackingResource extends ApiJsonResource
 {
     /**

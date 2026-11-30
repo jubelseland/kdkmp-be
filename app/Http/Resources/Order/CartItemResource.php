@@ -10,6 +10,9 @@ use App\Models\Product;
 use App\Support\MediaUrl;
 use Illuminate\Http\Request;
 
+/**
+ * @mixin Cart
+ */
 class CartItemResource extends ApiJsonResource
 {
     public function __construct(

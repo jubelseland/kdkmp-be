@@ -3,12 +3,18 @@
 namespace App\Filament\Resources\ProgramObligations\Widgets;
 
 use App\Models\ProgramObligation;
+use App\Support\DailyCountSeries;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Number;
+use MortalKiller\FilamentSkeletonLoading\Concerns\HasSkeletonPlaceholder;
 
 class ProgramObligationStats extends StatsOverviewWidget
 {
+    use HasSkeletonPlaceholder;
+
+    protected ?string $pollingInterval = null;
+
     protected function getColumns(): int
     {
         return 4;
@@ -37,14 +43,14 @@ class ProgramObligationStats extends StatsOverviewWidget
         $overdueAmount = (float) ProgramObligation::where('status', 'overdue')->sum('remaining_amount');
 
         // Tagihan jatuh tempo hari ini
-        $dueToday = ProgramObligation::whereDate('due_date', now()->toDateString())
+        $dueToday = ProgramObligation::whereOnDate('due_date', now()->toDateString())
             ->where('status', '!=', 'paid')
             ->count();
 
         // Tagihan jatuh tempo minggu ini
         $dueThisWeek = ProgramObligation::whereBetween('due_date', [
             now()->startOfWeek()->toDateString(),
-            now()->endOfWeek()->toDateString()
+            now()->endOfWeek()->toDateString(),
         ])
             ->where('status', '!=', 'paid')
             ->count();
@@ -71,12 +77,12 @@ class ProgramObligationStats extends StatsOverviewWidget
                 ->descriptionIcon('heroicon-m-exclamation-triangle')
                 ->color('danger'),
 
-            Stat::make('Total Tagihan', 'Rp ' . Number::format($totalObligatedAmount, 0))
+            Stat::make('Total Tagihan', 'Rp '.Number::format($totalObligatedAmount, 0))
                 ->description('Total semua tagihan')
                 ->descriptionIcon('heroicon-m-banknotes')
                 ->color('info'),
 
-            Stat::make('Total Sisa Tagihan', 'Rp ' . Number::format($totalRemainingAmount, 0))
+            Stat::make('Total Sisa Tagihan', 'Rp '.Number::format($totalRemainingAmount, 0))
                 ->description('Belum dibayar')
                 ->descriptionIcon('heroicon-m-arrow-trending-down')
                 ->color('warning'),
@@ -96,12 +102,7 @@ class ProgramObligationStats extends StatsOverviewWidget
     protected function getObligationsChart(): array
     {
         // Get last 7 days of obligation creation data
-        $chartData = [];
-        for ($i = 6; $i >= 0; $i--) {
-            $date = now()->subDays($i);
-            $count = ProgramObligation::whereDate('created_at', $date->toDateString())->count();
-            $chartData[] = $count;
-        }
+        $chartData = DailyCountSeries::lastDays(ProgramObligation::query(), 'created_at');
 
         return $chartData;
     }

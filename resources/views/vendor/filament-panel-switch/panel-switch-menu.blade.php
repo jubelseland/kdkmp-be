@@ -13,6 +13,7 @@
     {{-- SIMPLE MODE: Dropdown --}}
     <x-filament::dropdown
         teleport
+        width="xs"
         :placement="$hasTopbar ? 'bottom-end' : 'top-start'"
     >
         <x-slot name="trigger">
@@ -27,9 +28,14 @@
             />
         </x-slot>
 
-        {{-- Dropdown list --}}
+        {{-- Daftar panel per kelompok; susunannya ada di App\Support\PanelSwitchMenu. --}}
+        @foreach (\App\Support\PanelSwitchMenu::group($panels) as $groupHeading => $groupPanels)
+        <x-filament::dropdown.header class="panel-switch-group">
+            {{ $groupHeading }}
+        </x-filament::dropdown.header>
+
         <x-filament::dropdown.list>
-            @foreach ($panels as $id => $url)
+            @foreach ($groupPanels as $id => $url)
                 @php
                     $panel = Filament::getPanel($id);
                     $href = url('/' . ltrim($panel->getPath(), '/'));
@@ -97,6 +103,7 @@
                 </span>
             @endforeach
         </x-filament::dropdown.list>
+        @endforeach
     </x-filament::dropdown>
 
 @else

@@ -14,11 +14,12 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Title;
 use Livewire\Volt\Component;
 use App\Models\Role;
 use Illuminate\Support\Str;
 
-new #[Layout('components.layouts.auth.split')] class extends Component {
+new #[Layout('components.layouts.auth.split')] #[Title('Daftar')] class extends Component {
     public string $name = '';
     public string $email = '';
     public string $password = '';

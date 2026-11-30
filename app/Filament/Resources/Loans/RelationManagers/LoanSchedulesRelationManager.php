@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\Loans\RelationManagers;
 
-use App\Models\LoanSchedule;
+use App\Filament\Resources\LoanSchedules\Actions\BulkMarkAsPaidAction;
 use Filament\Actions\AssociateAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
@@ -15,18 +15,17 @@ use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
-use App\Filament\Resources\LoanSchedules\Actions\BulkMarkAsPaidAction;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
-use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class LoanSchedulesRelationManager extends RelationManager
 {
@@ -53,7 +52,7 @@ class LoanSchedulesRelationManager extends RelationManager
     {
         return $schema
             ->components([
-                // 
+                //
             ]);
     }
 
@@ -61,7 +60,7 @@ class LoanSchedulesRelationManager extends RelationManager
     {
         return $schema
             ->components([
-                // 
+                //
             ]);
     }
 
@@ -84,64 +83,64 @@ class LoanSchedulesRelationManager extends RelationManager
                 TextColumn::make('installment_number')
                     ->label('Angsuran Ke')
                     ->sortable()
-                    ->formatStateUsing(fn($state) => "Angsuran ke-{$state}"),
+                    ->formatStateUsing(fn ($state) => "Angsuran ke-{$state}"),
 
                 TextColumn::make('due_date')
                     ->label('Jatuh Tempo')
                     ->date('d M Y')
                     ->sortable()
-                    ->color(fn($record) => $record->isOverdue() ? 'danger' : null),
+                    ->color(fn ($record) => $record->isOverdue() ? 'danger' : null),
 
                 TextColumn::make('principal_amount')
                     ->label('Pokok')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->sortable(),
 
                 TextColumn::make('interest_amount')
                     ->label('Bunga')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->sortable(),
 
                 TextColumn::make('total_amount')
                     ->label('Total Angsuran')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->sortable()
                     ->weight('bold'),
 
                 TextColumn::make('paid_amount')
                     ->label('Sudah Dibayar')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->sortable(),
 
                 TextColumn::make('remaining_amount')
                     ->label('Sisa')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->sortable()
-                    ->color(fn($state) => $state > 0 ? 'warning' : 'success'),
+                    ->color(fn ($state) => $state > 0 ? 'warning' : 'success'),
 
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
-                    ->color(fn(string $state): string => match ($state) {
+                    ->color(fn (string $state): string => match ($state) {
                         'pending' => 'warning',
                         'paid' => 'success',
                         'overdue' => 'danger',
                         'partial' => 'info',
                         default => 'gray',
                     })
-                    ->icon(fn(string $state): string => match ($state) {
+                    ->icon(fn (string $state): string => match ($state) {
                         'pending' => 'heroicon-o-clock',
                         'paid' => 'heroicon-o-check-circle',
                         'overdue' => 'heroicon-o-exclamation-triangle',
                         'partial' => 'heroicon-o-minus-circle',
                         default => 'heroicon-o-question-mark-circle',
                     })
-                    ->formatStateUsing(fn(string $state): string => match ($state) {
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
                         'pending' => 'Belum Lunas',
                         'paid' => 'Sudah Lunas',
                         'overdue' => 'Terlambat',
@@ -159,9 +158,9 @@ class LoanSchedulesRelationManager extends RelationManager
                 TextColumn::make('penalty_fee')
                     ->label('Denda')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->sortable()
-                    ->color(fn($state) => $state > 0 ? 'danger' : null),
+                    ->color(fn ($state) => $state > 0 ? 'danger' : null),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()
@@ -190,12 +189,12 @@ class LoanSchedulesRelationManager extends RelationManager
 
                 Filter::make('overdue')
                     ->label('Terlambat')
-                    ->query(fn(Builder $query): Builder => $query->whereDate('due_date', '<', now()->toDateString())
+                    ->query(fn (Builder $query): Builder => $query->whereDateBefore('due_date', now()->toDateString())
                         ->where('status', '!=', 'paid')),
 
                 Filter::make('due_today')
                     ->label('Jatuh Tempo Hari Ini')
-                    ->query(fn(Builder $query): Builder => $query->whereDate('due_date', now()->toDateString())
+                    ->query(fn (Builder $query): Builder => $query->whereOnDate('due_date', now()->toDateString())
                         ->where('status', '!=', 'paid')),
                 TrashedFilter::make(),
             ])
@@ -220,7 +219,7 @@ class LoanSchedulesRelationManager extends RelationManager
                     RestoreBulkAction::make(),
                 ]),
             ])
-            ->modifyQueryUsing(fn(Builder $query) => $query
+            ->modifyQueryUsing(fn (Builder $query) => $query
                 ->withoutGlobalScopes([
                     SoftDeletingScope::class,
                 ]));

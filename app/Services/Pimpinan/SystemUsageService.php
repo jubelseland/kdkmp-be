@@ -128,7 +128,7 @@ class SystemUsageService
             $query->selectRaw('1')
                 ->from('journal_entries')
                 ->whereColumn('journal_entries.cooperative_id', 'cooperatives.id')
-                ->whereDate('journal_entries.journal_date', '>=', $activeSince)
+                ->whereDateFrom('journal_entries.journal_date', $activeSince)
                 ->limit(1);
         };
     }

@@ -5,7 +5,9 @@ use App\Enums\CooperativeType;
 use App\Enums\FollowUpStatus;
 use App\Enums\MonitoringAspect;
 use App\Enums\RoleAudience;
+use App\Filament\Resources\Cooperatives\CooperativeResource;
 use App\Filament\Resources\Cooperatives\Pages\ViewCooperative;
+use App\Filament\Resources\Cooperatives\RelationManagers\MonitoringResultsRelationManager;
 use App\Filament\Resources\Cooperatives\RelationManagers\MonitoringsRelationManager;
 use App\Filament\Resources\MonitoringResults\MonitoringResultResource;
 use App\Filament\Resources\MonitoringResults\Pages\ListMonitoringResults;
@@ -13,6 +15,7 @@ use App\Filament\Resources\MonitoringResults\Pages\ViewMonitoringResult;
 use App\Filament\Resources\MonitoringResults\RelationManagers\FindingsRelationManager;
 use App\Models\Cooperative;
 use App\Models\CooperativeMonitoring;
+use App\Models\Permission;
 use App\Models\ReportingPeriod;
 use App\Models\Role;
 use App\Models\User;
@@ -193,4 +196,55 @@ it('koperasi tetap tidak bisa mengubah monitoring dan tab monitoring di profil t
         ->and($user->can('delete', $monitoring))->toBeFalse()
         ->and(MonitoringResultResource::canEdit($monitoring))->toBeFalse()
         ->and(MonitoringsRelationManager::canViewForRecord($own, ViewCooperative::class))->toBeFalse();
+});
+
+it('menampilkan hasil monitoring sebagai tab di profil koperasi', function (): void {
+    $own = monitoringResultCooperative('KDKMP Tab');
+    $monitoring = monitoringResultFor($own, $this->period);
+    $notVisited = monitoringResultFor($own, ReportingPeriod::create([
+        'year' => 2026,
+        'quarter' => 2,
+        'start_date' => '2026-04-01',
+        'end_date' => '2026-06-30',
+        'status' => 'open',
+    ]), visitDate: null);
+
+    setPermissionsTeamId(PermissionTeam::GLOBAL_ID);
+    foreach (['ViewAny:Cooperative', 'View:Cooperative'] as $permission) {
+        Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web']);
+    }
+
+    $this->actingAs(monitoringResultUser($own, permissions: [
+        'ViewAny:Cooperative',
+        'View:Cooperative',
+        'ViewAny:CooperativeMonitoring',
+        'View:CooperativeMonitoring',
+    ]));
+
+    $tabUrl = CooperativeResource::getUrl('view', [
+        'record' => $own,
+        'relation' => MonitoringResultsRelationManager::KEY,
+    ], tenant: $own);
+
+    expect(MonitoringResultResource::shouldRegisterNavigation())->toBeFalse()
+        ->and(MonitoringResultResource::profileTabUrl())->toBe($tabUrl)
+        ->and(MonitoringResultsRelationManager::canViewForRecord($own, ViewCooperative::class))->toBeTrue();
+
+    Livewire::test(MonitoringResultsRelationManager::class, [
+        'ownerRecord' => $own,
+        'pageClass' => ViewCooperative::class,
+    ])
+        ->assertCanSeeTableRecords([$monitoring])
+        ->assertCanNotSeeTableRecords([$notVisited]);
+
+    Livewire::test(ListMonitoringResults::class)->assertRedirect($tabUrl);
+});
+
+it('tetap menyediakan menu hasil monitoring bila profil koperasi tidak bisa dibuka', function (): void {
+    $own = monitoringResultCooperative('KDKMP Tanpa Profil');
+
+    $this->actingAs(monitoringResultUser($own));
+
+    expect(MonitoringResultResource::shouldRegisterNavigation())->toBeTrue()
+        ->and(MonitoringResultsRelationManager::canViewForRecord($own, ViewCooperative::class))->toBeFalse();
 });

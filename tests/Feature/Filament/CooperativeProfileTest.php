@@ -189,16 +189,16 @@ it('tidak mengubah tampilan detail di panel dinas', function () {
         ->assertDontSee('Ubah identitas koperasi');
 });
 
-it('menaruh tab Dokumen di sebelah Profil hanya di panel koperasi', function (string $panel, array $expected) {
+it('menaruh tab Dokumen di sebelah Profil hanya di panel koperasi', function (string $panel, array $expected, int $total) {
     Filament::setCurrentPanel(Filament::getPanel($panel));
 
     $relations = CooperativeResource::getRelations();
 
     expect(array_map('class_basename', array_slice(array_values($relations), 0, 2)))->toBe($expected)
-        ->and($relations)->toHaveCount(5)
+        ->and($relations)->toHaveCount($total)
         ->toHaveKey('monitorings');
 })->with([
-    'admin' => ['admin', ['DocumentsRelationManager', 'OfficialsRelationManager']],
-    'koperasi' => ['koperasi', ['DocumentsRelationManager', 'OfficialsRelationManager']],
-    'dinas' => ['superadmin', ['OfficialsRelationManager', 'BusinessActivitiesRelationManager']],
+    'admin' => ['admin', ['DocumentsRelationManager', 'MonitoringResultsRelationManager'], 6],
+    'koperasi' => ['koperasi', ['DocumentsRelationManager', 'MonitoringResultsRelationManager'], 6],
+    'dinas' => ['superadmin', ['OfficialsRelationManager', 'BusinessActivitiesRelationManager'], 5],
 ]);

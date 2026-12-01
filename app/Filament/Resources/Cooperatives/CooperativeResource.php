@@ -10,6 +10,7 @@ use App\Filament\Resources\Cooperatives\Pages\ListCooperatives;
 use App\Filament\Resources\Cooperatives\Pages\ViewCooperative;
 use App\Filament\Resources\Cooperatives\RelationManagers\BusinessActivitiesRelationManager;
 use App\Filament\Resources\Cooperatives\RelationManagers\DocumentsRelationManager;
+use App\Filament\Resources\Cooperatives\RelationManagers\MonitoringResultsRelationManager;
 use App\Filament\Resources\Cooperatives\RelationManagers\MonitoringsRelationManager;
 use App\Filament\Resources\Cooperatives\RelationManagers\OfficialsRelationManager;
 use App\Filament\Resources\Cooperatives\RelationManagers\PerformanceAssessmentsRelationManager;
@@ -109,10 +110,12 @@ class CooperativeResource extends Resource
             PerformanceAssessmentsRelationManager::class,
         ];
 
-        // Di panel pengelola koperasi, Dokumen berada tepat di sebelah tab Profil.
+        // Di panel pengelola koperasi, Dokumen berada tepat di sebelah tab Profil, disusul
+        // Hasil Monitoring.
         if (CooperativeMenu::isCooperativePanel()) {
             return [
                 DocumentsRelationManager::class,
+                MonitoringResultsRelationManager::KEY => MonitoringResultsRelationManager::class,
                 ...array_filter($relations, fn (string $manager): bool => $manager !== DocumentsRelationManager::class),
             ];
         }

@@ -132,6 +132,6 @@ it('tidak memasang launcher, tur, dan sambutan di halaman kasir', function (stri
         ->and($plugin->hasWelcome())->toBe($isShown);
 })->with([
     'kasir' => ['/koperasi/koperasi-toko/pos', false],
-    'dasbor' => ['/koperasi/koperasi-toko', true],
+    'dashboard' => ['/koperasi/koperasi-toko', true],
     'produk' => ['/koperasi/koperasi-toko/products', true],
 ]);

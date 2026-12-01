@@ -4,6 +4,7 @@ use App\Enums\CooperativeType;
 use App\Filament\Navigation\CooperativeHubs;
 use App\Filament\Navigation\CooperativeMenu;
 use App\Filament\Navigation\CooperativeSettings;
+use App\Filament\Pages\Dashboard;
 use App\Models\Cooperative;
 use App\Models\User;
 use Filament\Facades\Filament;
@@ -72,6 +73,22 @@ test('cooperative panels group every menu by task', function (string $panelId, C
             expect($item->getIcon())->toBeNull("ikon ganda pada {$item->getLabel()}");
         }
     }
+})->with([
+    'admin KDKMP' => ['admin', CooperativeType::KDKMP],
+    'koperasi umum' => ['koperasi', CooperativeType::Umum],
+]);
+
+test('cooperative panels call the dashboard "Dashboard", like the dinas panels', function (string $panelId, CooperativeType $type) {
+    $names = collect(menuFor($panelId, $type))
+        ->flatMap(fn (NavigationGroup $group) => $group->getItems())
+        ->map(fn ($item): string => $item->getLabel());
+
+    app()->setLocale('id');
+
+    expect($names)->toContain('Dashboard')
+        ->not->toContain('Dasbor')
+        ->and((new Dashboard)->getTitle())->toBe('Dashboard')
+        ->and(__('filament-panels::pages/dashboard.title'))->toBe('Dashboard');
 })->with([
     'admin KDKMP' => ['admin', CooperativeType::KDKMP],
     'koperasi umum' => ['koperasi', CooperativeType::Umum],

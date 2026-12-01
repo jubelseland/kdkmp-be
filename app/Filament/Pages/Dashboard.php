@@ -21,12 +21,12 @@ class Dashboard extends BaseDashboard
 
     public static function getNavigationLabel(): string
     {
-        return 'Dasbor';
+        return 'Dashboard';
     }
 
     public function getTitle(): string
     {
-        return 'Dasbor';
+        return 'Dashboard';
     }
 
     public function filtersForm(Schema $schema): Schema

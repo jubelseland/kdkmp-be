@@ -122,7 +122,8 @@ class DirectPrintService
                 ->send();
         } catch (\Exception $e) {
             Notification::make()
-                ->title('Printer tidak terdaftar')
+                ->title('Struk gagal dicetak')
+                ->body('Periksa printer menyala dan terdaftar dengan nama yang benar, lalu cetak ulang.')
                 ->icon('heroicon-o-printer')
                 ->danger()
                 ->send();

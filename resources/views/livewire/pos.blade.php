@@ -32,14 +32,15 @@
                             this.$refs.input.focus();
                         },
                     }"
-                    x-on:pos-search-reset.window="clearTimeout(timer); term = ''; $refs.input.focus()">
+                    x-on:pos-search-reset.window="clearTimeout(timer); term = ''; $refs.input.focus()"
+                    x-on:keydown.window.f2.prevent="if (! $wire.showCheckoutModal && ! $wire.showConfirmationModal) { $refs.input.focus(); $refs.input.select(); }">
                     <x-filament::input.wrapper prefix-icon="heroicon-m-magnifying-glass" class="app-pos-search-field">
                         <input type="text" id="pos-search" x-ref="input" x-model="term" autofocus autocomplete="off"
                             x-on:input="filter()"
                             x-on:keydown.enter.prevent="submit()"
                             x-on:keydown.escape.prevent="clear()"
                             aria-label="Scan barcode atau cari produk"
-                            placeholder="Scan barcode atau ketik nama / SKU produk, lalu Enter"
+                            placeholder="Scan barcode atau ketik nama / SKU produk, lalu Enter (F2)"
                             class="fi-input">
                     </x-filament::input.wrapper>
                 </div>
@@ -145,35 +146,47 @@
                         <span>{{ count($order_items) }} barang</span>
                         @endif
                     </h2>
-                    <x-filament::link tag="button" color="danger" icon="heroicon-m-trash" wire:click="resetOrder">Kosongkan</x-filament::link>
+                    @if (count($order_items) > 0)
+                    {{-- Dua kali klik: tanpa dialog browser, dan batal sendiri setelah 3 detik. --}}
+                    <span wire:key="pos-clear-cart" x-data="{
+                            confirming: false,
+                            timer: null,
+                            clear() {
+                                clearTimeout(this.timer);
+                                if (! this.confirming) {
+                                    this.confirming = true;
+                                    this.timer = setTimeout(() => (this.confirming = false), 3000);
+                                    return;
+                                }
+                                this.confirming = false;
+                                this.$wire.resetOrder();
+                            },
+                        }">
+                        <x-filament::link tag="button" color="danger" icon="heroicon-m-trash" x-on:click="clear()">
+                            <span x-text="confirming ? 'Klik lagi untuk mengosongkan' : 'Kosongkan'">Kosongkan</span>
+                        </x-filament::link>
+                    </span>
+                    @endif
                 </div>
 
-                @php
-                    $memberPickerOptions = collect($members)
-                        ->map(fn ($member): array => [
-                            'id' => (int) data_get($member, 'id'),
-                            'name' => (string) data_get($member, 'full_name'),
-                            'number' => (string) data_get($member, 'member_number'),
-                            'phone' => (string) data_get($member, 'phone'),
-                        ])
-                        ->values()
-                        ->all();
-                @endphp
                 <div class="app-pos-buyer"
                     x-data="{
-                        members: {{ \Illuminate\Support\Js::from($memberPickerOptions) }},
                         memberId: @entangle('member_id').live,
                         mode: 'general',
                         open: false,
                         q: '',
+                        results: [],
+                        picked: null,
+                        loading: false,
+                        timer: null,
+                        request: 0,
                         init() {
                             this.mode = this.memberId ? 'member' : 'general';
                             this.$watch('memberId', (value) => (this.mode = value ? 'member' : 'general'));
                         },
                         useGeneral() {
                             this.mode = 'general';
-                            this.open = false;
-                            this.q = '';
+                            this.close();
                             this.memberId = null;
                         },
                         useMember() {
@@ -182,28 +195,58 @@
                         openList() {
                             if (! this.open) {
                                 this.q = '';
+                                this.results = [];
                                 this.open = true;
+                                this.search();
                             }
                         },
-                        filtered() {
-                            const term = this.q.trim().toLowerCase();
-                            if (! term) {
-                                return this.members;
+                        type(value) {
+                            this.open = true;
+                            this.q = value;
+                            this.loading = true;
+                            clearTimeout(this.timer);
+                            this.timer = setTimeout(() => this.search(), 300);
+                        },
+                        async search() {
+                            clearTimeout(this.timer);
+                            // Hanya jawaban pencarian terakhir yang dipakai.
+                            const request = ++this.request;
+                            this.loading = true;
+                            const results = await this.$wire.searchMembers(this.q);
+                            if (request === this.request) {
+                                this.results = results;
+                                this.loading = false;
                             }
-                            return this.members.filter((m) => `${m.name} ${m.number} ${m.phone}`.toLowerCase().includes(term));
+                        },
+                        async submit() {
+                            if (! this.open) {
+                                this.openList();
+                                return;
+                            }
+                            // Enter sebelum hasil tiba tidak boleh memilih hasil pencarian lama.
+                            if (this.loading) {
+                                await this.search();
+                            }
+                            this.pick(this.results[0]);
                         },
                         selectedName() {
-                            return this.members.find((m) => m.id === Number(this.memberId))?.name ?? '';
+                            const id = Number(this.memberId);
+                            const member = [this.picked, this.$wire.selectedMember].find((m) => m && m.id === id);
+                            return member ? member.name : '';
                         },
                         pick(member) {
                             if (! member) {
                                 return;
                             }
+                            this.picked = member;
                             this.memberId = member.id;
                             this.close();
                             document.getElementById('pos-search')?.focus();
                         },
                         close() {
+                            clearTimeout(this.timer);
+                            this.request++;
+                            this.loading = false;
                             this.open = false;
                             this.q = '';
                         },
@@ -230,14 +273,14 @@
                                 x-bind:value="open ? q : selectedName()"
                                 x-on:click="openList()"
                                 x-on:keydown.arrow-down.prevent="openList()"
-                                x-on:input="open = true; q = $event.target.value"
-                                x-on:keydown.enter.prevent="open ? pick(filtered()[0]) : openList()"
+                                x-on:input="type($event.target.value)"
+                                x-on:keydown.enter.prevent="submit()"
                                 x-on:keydown.escape.prevent="close(); $el.blur()"
                                 x-on:keydown.tab="close()">
                         </x-filament::input.wrapper>
 
                         <ul class="app-pos-member-list" id="pos-member-list" role="listbox" x-show="open" x-cloak>
-                            <template x-for="m in filtered()" :key="m.id">
+                            <template x-for="m in results" :key="m.id">
                                 <li>
                                     <button type="button" role="option" x-on:click="pick(m)"
                                         x-bind:aria-selected="m.id === Number(memberId)">
@@ -246,8 +289,12 @@
                                     </button>
                                 </li>
                             </template>
-                            <li class="app-pos-member-none" x-show="filtered().length === 0"
-                                x-text="members.length === 0 ? 'Belum ada anggota aktif.' : 'Anggota tidak ditemukan.'"></li>
+                            <li class="app-pos-member-none" x-show="results.length === 0"
+                                x-text="loading ? 'Mencari...' : (q.trim() === '' ? 'Belum ada anggota aktif.' : 'Anggota tidak ditemukan.')"></li>
+                            <li class="app-pos-member-none"
+                                x-show="results.length === {{ \App\Livewire\Pos::MEMBER_SEARCH_LIMIT }}">
+                                Hanya {{ \App\Livewire\Pos::MEMBER_SEARCH_LIMIT }} nama teratas. Ketik untuk mencari yang lain.
+                            </li>
                         </ul>
 
                         <p class="app-pos-buyer-hint"
@@ -293,6 +340,7 @@
                             'defaultImageUrl' => asset('assets/icons/ic-cube.png'),
                         ]))"
                         x-init="bootstrap($wire)"
+                        x-on:keydown.window.f4.prevent="if (! $wire.showCheckoutModal && ! $wire.showConfirmationModal) openCheckout($wire)"
                     >
                 <div class="app-pos-lines">
                     <template x-for="(line, index) in lines" :key="line.lineKey">
@@ -449,7 +497,7 @@
 
                     <x-filament::button size="xl" icon="heroicon-m-banknotes" class="w-full"
                         x-on:click="openCheckout($wire)" x-bind:disabled="checkoutLoading">
-                        <span x-text="checkoutLoading ? 'Memproses...' : 'Bayar'">Bayar</span>
+                        <span x-text="checkoutLoading ? 'Memproses...' : 'Bayar (F4)'">Bayar (F4)</span>
                     </x-filament::button>
                 </div>
             </div>
@@ -460,11 +508,13 @@
     <!-- Checkout Modal -->
     @if ($showCheckoutModal)
     <div wire:ignore.self
+        x-data
+        x-on:keydown.escape.window="$wire.closeCheckoutModal()"
         class="app-pos-overlay">
         <div
             class="app-pos-dialog max-w-2xl">
             <div class="p-6">
-                <form
+                <form wire:key="pos-payment-{{ $is_cash ? 'cash' : 'non-cash' }}"
                     @if ($is_cash)
                     x-data="{
                         grandTotal: {{ (float) $grand_total }},
@@ -504,7 +554,7 @@
                             this.cashInput = this.formatCurrency(String(amount));
                         },
                         async handleSubmit() {
-                            if (this.payLoading) {
+                            if (this.payLoading || ! this.canPay) {
                                 return;
                             }
 
@@ -549,14 +599,12 @@
                                     Pembeli
                                 </p>
                                 @if ($member_id)
-                                    @php
-                                        $checkoutMember = $members->firstWhere('id', (int) $member_id);
-                                    @endphp
+
                                     <p class="mt-1 text-sm font-semibold text-gray-900 dark:text-white">
-                                        {{ $checkoutMember?->full_name ?? 'Anggota' }}
-                                        @if ($checkoutMember)
+                                        {{ $selectedMember['name'] ?? 'Anggota' }}
+                                        @if ($selectedMember)
                                             <span class="font-normal text-gray-600 dark:text-gray-300">—
-                                                {{ $checkoutMember->member_number }}</span>
+                                                {{ $selectedMember['number'] }}</span>
                                         @endif
                                     </p>
                                     <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Harga mengikuti pengaturan anggota.
@@ -595,7 +643,7 @@
                                     required>
                                     <option value="">Pilih metode pembayaran</option>
                                     @foreach ($payment_methods as $method)
-                                    <option value="{{ $method->id }}">{{ $method->name }}</option>
+                                    <option value="{{ $method['id'] }}">{{ $method['name'] }}</option>
                                     @endforeach
                                 </select>
                                 @error('payment_method_id')
@@ -633,7 +681,8 @@
                                         x-bind:value="cashInput"
                                         x-on:input="onCashInput($event)"
                                         x-on:blur="syncToLivewire()"
-                                        x-on:keydown.enter.prevent="syncToLivewire()"
+                                        x-on:keydown.enter.prevent="handleSubmit()"
+                                        x-init="$nextTick(() => { $el.focus(); $el.select(); })"
                                         class="app-pos-input app-pos-input-money"
                                         placeholder="0" required autocomplete="off" inputmode="numeric">
                                     @error('cash_received')
@@ -650,11 +699,8 @@
                                         Uang pas (Rp {{ number_format($grand_total, 0, ',', '.') }})
                                     </button>
                                     @endif
-                                    @php
-                                    $quickAmounts = [50000, 100000, 150000, 200000, 500000, 1000000];
-                                    @endphp
-                                    @foreach ($quickAmounts as $amount)
-                                    <button type="button"
+                                    @foreach ($this->quickCashAmounts() as $amount)
+                                    <button type="button" wire:key="pos-quick-{{ $amount }}"
                                         x-on:click="setQuickAmount({{ $amount }})"
                                         class="app-pos-quick">
                                         {{ number_format($amount, 0, ',', '.') }}
@@ -691,6 +737,7 @@
                             @else
                             wire:loading.attr="disabled"
                             wire:target="checkout"
+                            x-init="$nextTick(() => $el.focus())"
                             @endif
                             class="app-pos-btn app-pos-btn-primary flex-1">
                             @if ($is_cash)
@@ -709,7 +756,24 @@
     @endif
     <!-- Payment Confirmation Modal -->
     @if ($showConfirmationModal)
+    {{-- Mulai mengetik atau memindai langsung menutup layar ini: karakternya masuk ke kolom pencarian. --}}
     <div wire:ignore.self
+        x-data="{
+            next() {
+                document.getElementById('pos-search')?.focus();
+                this.$wire.finishTransaction();
+            },
+            onKey(event) {
+                if (event.key === 'Escape') {
+                    this.next();
+                    return;
+                }
+                if (event.key.length === 1 && event.key !== ' ' && ! event.ctrlKey && ! event.metaKey && ! event.altKey) {
+                    this.next();
+                }
+            },
+        }"
+        x-on:keydown.window="onKey($event)"
         class="app-pos-overlay">
         <div
             class="app-pos-dialog max-w-md">
@@ -726,13 +790,20 @@
                     Transaksi telah berhasil diproses
                 </p>
 
+                @php
+                $order = $orderToPrint ? \App\Models\PosTransaction::find($orderToPrint) : null;
+                @endphp
+
+                @if ($order)
+                <div class="app-pos-stat mb-4">
+                    <div class="app-pos-stat-label">Kembalian</div>
+                    <div class="app-pos-stat-value">Rp {{ number_format($order->change_amount, 0, ',', '.') }}</div>
+                </div>
+                @endif
+
                 <!-- Transaction Summary -->
                 <div class="app-pos-box mb-4">
                     <div class="space-y-2 text-sm">
-                        @if ($orderToPrint)
-                        @php
-                        $order = \App\Models\PosTransaction::find($orderToPrint);
-                        @endphp
                         @if ($order)
                         <div class="flex justify-between">
                             <span class="text-gray-600 dark:text-gray-400">No. Transaksi</span>
@@ -761,54 +832,29 @@
                             <span class="font-medium text-gray-800 dark:text-white">Rp
                                 {{ number_format($order->cash_received, 0, ',', '.') }}</span>
                         </div>
-                        @if (($order->change_amount ?? 0) > 0)
-                        <div class="flex justify-between">
-                            <span class="text-gray-600 dark:text-gray-400">Kembalian</span>
-                            <span class="font-medium text-primary-600 dark:text-primary-400">Rp
-                                {{ number_format($order->change_amount, 0, ',', '.') }}</span>
-                        </div>
                         @endif
-                        @endif
-                        @endif
+
                     </div>
                 </div>
 
-                <!-- Print Options -->
-                <div class="space-y-3">
-                    <h4 class="text-sm font-medium text-gray-700 dark:text-white mb-2">
-                        Cetak Struk?
-                    </h4>
+                <div class="grid grid-cols-2 gap-3">
+                    <button type="button" wire:click="{{ $print_via_bluetooth ? 'printBluetooth' : 'printLocalKabel' }}"
+                        x-on:click="$refs.newTransaction.focus()"
+                        x-on:keydown.window.f9.prevent="$el.click()"
+                        wire:loading.attr="disabled" wire:target="printBluetooth, printLocalKabel"
+                        class="app-pos-btn app-pos-btn-gray">
+                        <x-filament::icon icon="heroicon-m-printer" class="h-5 w-5" />
+                        <span>Cetak struk (F9)</span>
+                    </button>
 
-                    <div class="grid grid-cols-2 gap-3">
-                        @if (!$print_via_bluetooth)
-                        <button wire:click="printLocalKabel"
-                            class="app-pos-btn app-pos-btn-primary">
-                            <x-filament::icon icon="heroicon-m-printer" class="h-5 w-5" />
-                            <span>Cetak Struk</span>
-                        </button>
-                        @else
-                        <button wire:click="printBluetooth"
-                            class="app-pos-btn app-pos-btn-primary">
-                            <x-filament::icon icon="heroicon-m-printer" class="h-5 w-5" />
-                            <span>Cetak Struk</span>
-                        </button>
-                        @endif
-
-                        <button wire:click="$set('showConfirmationModal', false)"
-                            class="app-pos-btn app-pos-btn-gray">
-                            <x-filament::icon icon="heroicon-m-x-mark" class="h-5 w-5" />
-                            <span>Lewati</span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Auto-close countdown -->
-                <div class="mt-4 text-center text-xs text-gray-500 dark:text-gray-400" x-data="paymentSuccessTimer()">
-                    Modal akan tertutup dalam <span x-text="seconds"></span> detik
+                    <button type="button" x-ref="newTransaction" x-on:click="next()" x-init="$nextTick(() => $el.focus())"
+                        class="app-pos-btn app-pos-btn-primary">
+                        <x-filament::icon icon="heroicon-m-plus" class="h-5 w-5" />
+                        <span>Transaksi baru (Enter)</span>
+                    </button>
                 </div>
             </div>
         </div>
     </div>
-
     @endif
 </div>

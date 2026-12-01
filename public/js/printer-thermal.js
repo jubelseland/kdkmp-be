@@ -3,17 +3,42 @@ const connectButton = document.getElementById("connect-button");
 if (connectButton) {
     connectButton.addEventListener("click", async () => {
         window.connectedPrinter = await getPrinter();
-
-        if (window.connectedPrinter) {
-            console.log("Berhasil menyambungkan ke printer.");
-        } else {
-            console.error("Gagal menyambungkan ke printer.");
-        }
     });
+}
+
+// Pesan untuk kasir tanpa dialog browser, yang menghentikan alur sampai ditutup.
+function notifyPrinter(status, title, body = "") {
+    if (!window.FilamentNotification) {
+        console.warn(title, body);
+        return;
+    }
+
+    const notification = new window.FilamentNotification()
+        .title(title)
+        .body(body);
+
+    notification[status]();
+    notification.send();
+}
+
+// Status di bar atas kasir.
+function announcePrinter(connected) {
+    window.dispatchEvent(
+        new CustomEvent("pos-printer", { detail: { connected } }),
+    );
 }
 
 // fungsi ini untuk mencari jaringan printer bluetooth
 async function getPrinter() {
+    if (!navigator.bluetooth) {
+        notifyPrinter(
+            "danger",
+            "Browser tidak mendukung printer Bluetooth",
+            "Gunakan Chrome atau Edge lewat HTTPS atau localhost.",
+        );
+        return null;
+    }
+
     try {
         const device = await navigator.bluetooth.requestDevice({
             filters: [
@@ -34,19 +59,20 @@ async function getPrinter() {
             ],
         });
 
-        // Status di bar atas kasir.
-        const announce = (connected) =>
-            window.dispatchEvent(
-                new CustomEvent("pos-printer", { detail: { connected } }),
-            );
-        device.addEventListener?.("gattserverdisconnected", () => announce(false));
-        announce(true);
+        device.addEventListener?.("gattserverdisconnected", () =>
+            announcePrinter(false),
+        );
+        announcePrinter(true);
 
-        alert("Perangkat berhasil tersambung: " + device.name);
+        notifyPrinter("success", "Printer tersambung", device.name ?? "");
         return device;
     } catch (e) {
-        alert("Perangkat gagal tersambung");
-        console.error("Perangkat gagal tersambung, Erorr :", e);
+        notifyPrinter(
+            "danger",
+            "Printer belum tersambung",
+            "Nyalakan printer, lalu tekan tombol Printer dan pilih perangkatnya.",
+        );
+        console.error("Perangkat gagal tersambung:", e);
         return null;
     }
 }
@@ -63,6 +89,11 @@ async function printThermalReceipt(data) {
     try {
         if (!window.connectedPrinter) {
             window.connectedPrinter = await getPrinter();
+        }
+
+        // getPrinter() sudah menampilkan alasannya.
+        if (!window.connectedPrinter) {
+            return false;
         }
 
         console.log("Menyambungkan ke printer...");
@@ -174,9 +205,18 @@ async function printThermalReceipt(data) {
         receipt += "\x1D\x56\x00"; // ESC/POS cut paper
         await sendChunks(characteristic, encoder.encode(receipt));
 
-        console.log("Sukses mencetak struk");
+        announcePrinter(true);
+        notifyPrinter("success", "Struk dikirim ke printer");
+        return true;
     } catch (e) {
         console.error("Failed to print thermal", e);
+        announcePrinter(false);
+        notifyPrinter(
+            "danger",
+            "Struk gagal dicetak",
+            "Pastikan printer menyala dan dekat, lalu cetak ulang.",
+        );
+        return false;
     }
 }
 
@@ -203,7 +243,7 @@ function formatRow(name, qty, price) {
     const nameWidth = 16,
         qtyWidth = 6,
         priceWidth = 10;
-    let nameLines = name.match(new RegExp(".{1," + nameWidth + "}", "g")) || [];
+    let nameLines = name.match(new RegExp(".{1," + nameWidth + "}", "g")) || [""];
     let output = "";
 
     for (let i = 0; i < nameLines.length - 1; i++) {

@@ -2,21 +2,6 @@
     @livewire('pos')
 
     <script>
-        function paymentSuccessTimer() {
-            return {
-                seconds: 10,
-                init() {
-                    const interval = setInterval(() => {
-                        this.seconds--;
-                        if (this.seconds <= 0) {
-                            clearInterval(interval);
-                            this.$wire.set('showConfirmationModal', false);
-                        }
-                    }, 1000);
-                }
-            }
-        }
-
         function posCartPricing(initial) {
             return {
                 discountOpen: initial.discountOpen ?? false,
@@ -25,6 +10,12 @@
                 discountAmountInput: initial.discountAmountInput ?? '',
                 defaultImageUrl: initial.defaultImageUrl ?? '',
                 checkoutLoading: false,
+                unhookCommit: null,
+
+                // Tanpa ini hook menumpuk setiap kali keranjang kosong lalu terisi lagi.
+                destroy() {
+                    this.unhookCommit?.();
+                },
 
                 bootstrap(wire) {
                     const syncFromServer = () => {
@@ -39,7 +30,7 @@
                     });
 
                     if (typeof Livewire !== 'undefined') {
-                        Livewire.hook('commit', ({ component, succeed }) => {
+                        this.unhookCommit = Livewire.hook('commit', ({ component, succeed }) => {
                             succeed(() => {
                                 if (component.name === 'pos') {
                                     syncFromServer();
@@ -288,7 +279,8 @@
     </script>
 
     {{-- Script untuk handle printer --}}
-    <script src="{{ asset('js/printer-thermal.js') }}"></script>
+    {{-- Versi di URL agar kasir tidak memakai skrip lama dari cache browser. --}}
+    <script src="{{ asset('js/printer-thermal.js') }}?v={{ filemtime(public_path('js/printer-thermal.js')) }}"></script>
 
     {{-- Script untuk Layar Fullscreen --}}
     <script src="{{ asset('js/full-screen.js') }}"></script>

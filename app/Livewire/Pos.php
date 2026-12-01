@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Filament\Pages\Pos as PosPage;
 use App\Filament\Resources\Products\ProductResource;
+use App\Helpers\NumberGenerator;
 use App\Models\Member;
 use App\Models\PaymentMethod;
 use App\Models\PosTransaction;
@@ -23,6 +24,9 @@ use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\Renderless;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -30,9 +34,13 @@ class Pos extends Component
 {
     use WithPagination;
 
+    /** Jumlah anggota yang ditampilkan per pencarian di pemilih pembeli. */
+    public const MEMBER_SEARCH_LIMIT = 20;
+
     public int|string $perPage = 10;
 
-    public $categories;
+    /** @var array<int, array{id: int|null, name: string}> Array biasa agar tidak di-query ulang tiap request. */
+    public array $categories = [];
 
     public $selectedCategory;
 
@@ -47,12 +55,17 @@ class Pos extends Component
 
     public $member_id = null;
 
-    public $members = [];
+    /** @var array{id: int, name: string, number: string, phone: string}|null Anggota terpilih; daftar anggota dicari di server. */
+    #[Locked]
+    public ?array $selectedMember = null;
 
     public $payment_method_id;
 
-    public $payment_methods;
+    /** @var array<int, array{id: int, name: string, is_cash: bool}> */
+    public array $payment_methods = [];
 
+    /** Dikunci: isi keranjang (termasuk harga) hanya boleh diubah lewat method di server. */
+    #[Locked]
     public $order_items = [];
 
     /** Subtotal keranjang (sebelum diskon). */
@@ -82,14 +95,7 @@ class Pos extends Component
 
     public $is_cash = true;
 
-    public $selected_payment_method = null;
-
     public ?int $pendingUnitProductId = null;
-
-    public function updatedOrderItems(): void
-    {
-        $this->refreshTotalsFromCart();
-    }
 
     public function mount()
     {
@@ -111,8 +117,14 @@ class Pos extends Component
         $this->productsUrl = $this->resolveProductsUrl();
 
         // Mengambil data kategori dan menambahkan data 'Semua' sebagai pilihan pertama
-        $this->categories = collect([['id' => null, 'name' => 'Semua']])
-            ->merge(ProductCategory::select('id', 'name')->get());
+        $this->categories = [
+            ['id' => null, 'name' => 'Semua'],
+            ...ProductCategory::query()
+                ->where('cooperative_id', $user->cooperative_id)
+                ->get(['id', 'name'])
+                ->map(fn (ProductCategory $category): array => ['id' => $category->id, 'name' => $category->name])
+                ->all(),
+        ];
 
         // Jika session 'orderItems' ada, maka ambil data nya dan simpan ke dalam property $order_items
         if (session()->has('orderItems')) {
@@ -127,16 +139,11 @@ class Pos extends Component
         }
 
         if (session()->has('pos_member_id')) {
-            $mid = (int) session('pos_member_id');
-            $member = Member::query()
-                ->select('id', 'full_name', 'member_number')
-                ->where('id', $mid)
-                ->where('cooperative_id', $user->cooperative_id)
-                ->where('membership_status', 'active')
-                ->first();
+            $member = $this->findActiveMember((int) session('pos_member_id'));
             if ($member) {
                 $this->member_id = $member->id;
                 $this->name = $member->full_name;
+                $this->selectedMember = $this->memberOption($member);
             } else {
                 session()->forget('pos_member_id');
             }
@@ -145,15 +152,75 @@ class Pos extends Component
         $this->syncCartPricesToMemberContext();
         $this->calculateTotal();
 
-        $this->payment_methods = PaymentMethod::query()->where('is_active', true)->get();
+        $this->payment_methods = $this->availablePaymentMethodsQuery()
+            ->get()
+            ->map(fn (PaymentMethod $method): array => [
+                'id' => $method->id,
+                'name' => $method->name,
+                'is_cash' => $this->isCashMethod($method),
+            ])
+            ->all();
 
-        // Muat daftar anggota aktif berdasarkan koperasi user
-        $this->members = Member::query()
-            ->select('id', 'full_name', 'member_number', 'phone')
-            ->where('cooperative_id', $user->cooperative_id)
-            ->where('membership_status', 'active')
+        $this->payment_method_id = $this->defaultPaymentMethodId();
+    }
+
+    /** Metode tunai dipilih otomatis karena dipakai di sebagian besar transaksi. */
+    protected function defaultPaymentMethodId(): ?int
+    {
+        return collect($this->payment_methods)->firstWhere('is_cash', true)['id'] ?? null;
+    }
+
+    /**
+     * Pilihan nominal cepat: total belanja dibulatkan ke atas ke pecahan uang yang lazim.
+     *
+     * @return array<int, int>
+     */
+    public function quickCashAmounts(): array
+    {
+        $total = (int) ceil($this->grand_total);
+
+        if ($total <= 0) {
+            return [];
+        }
+
+        return collect([5000, 10000, 20000, 50000, 100000])
+            ->map(fn (int $step): int => (int) (ceil($total / $step) * $step))
+            ->filter(fn (int $amount): bool => $amount > $total)
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+    }
+
+    /** Tutup layar sukses dan lanjut ke pembeli berikutnya. */
+    public function finishTransaction(): void
+    {
+        $this->showConfirmationModal = false;
+        $this->orderToPrint = null;
+    }
+
+    /**
+     * Cari anggota aktif untuk pemilih pembeli (nama, nomor anggota, atau telepon).
+     *
+     * @return array<int, array{id: int, name: string, number: string, phone: string}>
+     */
+    #[Renderless]
+    public function searchMembers(string $term = ''): array
+    {
+        $term = trim($term);
+        $like = '%'.addcslashes($term, '%_\\').'%';
+
+        return $this->activeMembersQuery()
+            ->when($term !== '', fn (Builder $query) => $query->where(
+                fn (Builder $query) => $query->where('full_name', 'like', $like)
+                    ->orWhere('member_number', 'like', $like)
+                    ->orWhere('phone', 'like', $like)
+            ))
             ->orderBy('full_name')
-            ->get();
+            ->limit(self::MEMBER_SEARCH_LIMIT)
+            ->get()
+            ->map(fn (Member $member): array => $this->memberOption($member))
+            ->all();
     }
 
     public function render()
@@ -224,11 +291,8 @@ class Pos extends Component
             return;
         }
 
-        $paymentMethod = PaymentMethod::find($value);
-        $this->selected_payment_method = $paymentMethod;
-        $this->is_cash = $paymentMethod
-            ? (($paymentMethod->type === 'cash') || (strtoupper($paymentMethod->code ?? '') === 'CASH'))
-            : false;
+        $paymentMethod = $this->availablePaymentMethodsQuery()->find($value);
+        $this->is_cash = $paymentMethod !== null && $this->isCashMethod($paymentMethod);
 
         if (! $this->is_cash) {
             $this->cash_received = $this->grand_total > 0
@@ -265,13 +329,16 @@ class Pos extends Component
 
     public function updatedMemberId($value): void
     {
-        if ($value) {
-            session()->put('pos_member_id', (int) $value);
-            $member = Member::select('id', 'full_name', 'member_number')->find($value);
-            if ($member) {
-                $this->name = $member->full_name;
-            }
+        $member = $value ? $this->findActiveMember((int) $value) : null;
+
+        if ($member) {
+            session()->put('pos_member_id', (int) $member->id);
+            $this->name = $member->full_name;
+            $this->selectedMember = $this->memberOption($member);
         } else {
+            // Anggota koperasi lain atau nonaktif diperlakukan sebagai pembeli umum.
+            $this->member_id = null;
+            $this->selectedMember = null;
             session()->forget('pos_member_id');
             $this->name = 'Umum';
         }
@@ -311,21 +378,30 @@ class Pos extends Component
     protected function syncCartPricesToMemberContext(): void
     {
         $memberId = $this->member_id ? (int) $this->member_id : null;
+        $items = collect($this->order_items);
+
+        // Dimuat sekaligus agar jumlah query tidak bertambah per barang di keranjang.
+        $products = $items->isEmpty() ? collect() : Product::query()
+            ->whereIn('id', $items->pluck('product_id')->filter()->unique())
+            ->get()
+            ->keyBy('id');
+
+        $units = $items->isEmpty() ? collect() : ProductUnit::query()
+            ->whereIn('id', $items->pluck('product_unit_id')->filter()->unique())
+            ->where('is_active', true)
+            ->with('tiers')
+            ->get()
+            ->keyBy('id');
 
         foreach ($this->order_items as $i => $item) {
-            $product = Product::find($item['product_id'] ?? null);
+            $product = $products->get((int) ($item['product_id'] ?? 0));
             if (! $product) {
                 continue;
             }
 
-            $productUnit = null;
-            if (! empty($item['product_unit_id'])) {
-                $productUnit = ProductUnit::query()
-                    ->whereKey((int) $item['product_unit_id'])
-                    ->where('product_id', $product->id)
-                    ->where('is_active', true)
-                    ->with('tiers')
-                    ->first();
+            $productUnit = $units->get((int) ($item['product_unit_id'] ?? 0));
+            if ($productUnit?->product_id !== $product->id) {
+                $productUnit = null;
             }
 
             $effective = $productUnit
@@ -660,22 +736,134 @@ class Pos extends Component
                     $cq->where('product_categories.id', $this->selectedCategory);
                 });
             })
-            ->where(function ($query) {
+            ->when(filled($this->search), fn ($query) => $query->where(function ($query) {
                 return $query->where('name', 'LIKE', '%'.$this->search.'%')
                     ->orWhere('sku', 'LIKE', '%'.$this->search.'%')
                     ->orWhere('barcode', 'LIKE', '%'.$this->search.'%');
-            });
+            }));
     }
 
     protected function scopeToOfficialStore(Builder $query): Builder
     {
-        $user = Auth::user();
         $officialStore = $this->getOfficialStore();
 
-        return $query->when($officialStore, function ($query) use ($officialStore, $user) {
-            return $query->where('store_id', $officialStore->id)
-                ->where('cooperative_id', $user->cooperative_id);
-        });
+        return $query->where('cooperative_id', Auth::user()?->cooperative_id)
+            ->when($officialStore, fn (Builder $query) => $query->where('store_id', $officialStore->id));
+    }
+
+    protected function findActiveMember(int $memberId): ?Member
+    {
+        return $this->activeMembersQuery()->find($memberId);
+    }
+
+    /** Anggota aktif milik koperasi kasir. */
+    protected function activeMembersQuery(): Builder
+    {
+        return Member::query()
+            ->select('id', 'full_name', 'member_number', 'phone')
+            ->where('cooperative_id', Auth::user()?->cooperative_id)
+            ->where('membership_status', 'active');
+    }
+
+    /**
+     * @return array{id: int, name: string, number: string, phone: string}
+     */
+    protected function memberOption(Member $member): array
+    {
+        return [
+            'id' => (int) $member->id,
+            'name' => (string) $member->full_name,
+            'number' => (string) $member->member_number,
+            'phone' => (string) $member->phone,
+        ];
+    }
+
+    /** Metode pembayaran aktif milik koperasi kasir. */
+    protected function availablePaymentMethodsQuery(): Builder
+    {
+        return PaymentMethod::query()
+            ->where('cooperative_id', Auth::user()?->cooperative_id)
+            ->where('is_active', true);
+    }
+
+    protected function isCashMethod(PaymentMethod $paymentMethod): bool
+    {
+        return $paymentMethod->type === 'cash' || strtoupper($paymentMethod->code ?? '') === 'CASH';
+    }
+
+    /**
+     * Cocokkan keranjang dengan data master sebelum disimpan. Nama, SKU, satuan, konversi, dan harga
+     * diambil ulang dari database, sehingga isi keranjang yang sudah usang tidak ikut tersimpan.
+     *
+     * @return string|null Alasan checkout ditolak, atau null bila keranjang sesuai.
+     */
+    protected function verifyCartAgainstCatalog(): ?string
+    {
+        $memberId = $this->member_id ? (int) $this->member_id : null;
+        $requestedBaseQty = [];
+        $repricedNames = [];
+
+        foreach ($this->order_items as $index => $item) {
+            $name = (string) ($item['name'] ?? 'Barang');
+            $quantity = filter_var($item['quantity'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+
+            if ($quantity === false) {
+                return "Jumlah «{$name}» tidak valid. Hapus barang tersebut lalu tambahkan kembali.";
+            }
+
+            $product = $this->scopeToOfficialStore(Product::query())
+                ->where('is_active', true)
+                ->find((int) ($item['product_id'] ?? 0));
+
+            if (! $product) {
+                return "«{$name}» sudah tidak dijual. Hapus dari keranjang.";
+            }
+
+            $productUnit = null;
+            if (! empty($item['product_unit_id'])) {
+                $productUnit = ProductUnit::query()
+                    ->where('product_id', $product->id)
+                    ->where('is_active', true)
+                    ->with('tiers')
+                    ->find((int) $item['product_unit_id']);
+
+                if (! $productUnit) {
+                    return "Satuan «{$product->name}» sudah tidak tersedia. Hapus dari keranjang lalu tambahkan kembali.";
+                }
+            }
+
+            $conversionFactor = max(1, (int) ($productUnit?->conversion_factor ?? 1));
+            $requestedBaseQty[$product->id] = ($requestedBaseQty[$product->id] ?? 0) + ($quantity * $conversionFactor);
+
+            if ($requestedBaseQty[$product->id] > $product->stock_quantity) {
+                return "Stok «{$product->name}» tidak mencukupi. Tersisa {$product->stock_quantity}.";
+            }
+
+            $price = $productUnit
+                ? $productUnit->effectivePrice($quantity, $memberId)
+                : $product->effectiveSellingPriceForMember($memberId);
+
+            if (abs((float) ($item['price'] ?? 0) - $price) >= 0.01) {
+                $repricedNames[] = $product->name;
+            }
+
+            $this->order_items[$index] = array_merge($item, [
+                'name' => $product->name,
+                'sku' => $product->sku,
+                'unit_label' => $productUnit?->label ?? $product->unit,
+                'conversion_factor' => $conversionFactor,
+                'quantity' => $quantity,
+                'price' => $price,
+            ]);
+        }
+
+        if ($repricedNames === []) {
+            return null;
+        }
+
+        $this->recalculateCartTotals();
+
+        return 'Harga berubah: '.implode(', ', $repricedNames).'. Periksa total baru lalu bayar kembali.';
     }
 
     protected function notifyProductNotFound(string $term): void
@@ -714,7 +902,8 @@ class Pos extends Component
 
     public function addToOrder($productId, ?int $productUnitId = null)
     {
-        $product = Product::query()
+        $product = $this->scopeToOfficialStore(Product::query())
+            ->where('is_active', true)
             ->with(['units' => fn ($query) => $query->where('is_active', true)->orderBy('sort_order')->with('tiers')])
             ->find($productId);
 
@@ -733,6 +922,8 @@ class Pos extends Component
             $conversionFactor = max(1, (int) $productUnit->conversion_factor);
 
             // Cari apakah item sudah ada di dalam order
+            $wasInCart = collect($this->order_items)->contains('product_id', $product->id);
+
             $existingItemKey = collect($this->order_items)->search(
                 fn (array $item): bool => (int) ($item['product_id'] ?? 0) === (int) $productId
                     && (int) ($item['product_unit_id'] ?? 0) === (int) $productUnit->id
@@ -805,7 +996,10 @@ class Pos extends Component
             $remainingStock = $product->stock_quantity - $baseQtyInCart;
             $threshold = Product::lowStockThreshold();
 
-            if ($remainingStock > 0 && $remainingStock <= $threshold) {
+            // Cukup sekali: saat produk pertama masuk keranjang atau saat sisanya baru menyentuh batas.
+            $justReachedThreshold = ! $wasInCart || $remainingStock + $conversionFactor > $threshold;
+
+            if ($justReachedThreshold && $remainingStock > 0 && $remainingStock <= $threshold) {
                 Notification::make()
                     ->title('Stok hampir habis')
                     ->body("{$product->name}: sisa {$remainingStock} unit di gudang.")
@@ -813,14 +1007,6 @@ class Pos extends Component
                     ->send();
             }
         }
-    }
-
-    public function loadOrderItems($orderItems)
-    {
-        $this->order_items = $this->normalizeOrderItemsFromSession($orderItems);
-        session()->put('orderItems', $this->order_items);
-        $this->syncCartPricesToMemberContext();
-        $this->calculateTotal();
     }
 
     public function updateQuantity($product_id, $index)
@@ -966,7 +1152,7 @@ class Pos extends Component
         ]);
 
         $this->order_items = [];
-        $this->payment_method_id = null;
+        $this->payment_method_id = $this->defaultPaymentMethodId();
         $this->total_price = 0;
         $this->discount_percent_input = '';
         $this->discount_amount_input = '';
@@ -976,8 +1162,8 @@ class Pos extends Component
         $this->cash_received = '';
         $this->change = 0;
         $this->is_cash = true;
-        $this->selected_payment_method = null;
         $this->member_id = null;
+        $this->selectedMember = null;
         $this->name = 'Umum';
     }
 
@@ -995,12 +1181,74 @@ class Pos extends Component
 
         $this->assertCanOperatePos($user);
 
+        $cooperativeId = (int) $user->cooperative_id;
+
+        // Tunai atau tidak ditentukan dari data metode pembayaran, bukan dari state yang dikirim browser.
+        $paymentMethod = $this->payment_method_id
+            ? $this->availablePaymentMethodsQuery()->find($this->payment_method_id)
+            : null;
+
+        if ($paymentMethod) {
+            $this->is_cash = $this->isCashMethod($paymentMethod);
+        }
+
         if ($this->is_cash && $formattedCashReceived !== null) {
             $this->cash_received = $formattedCashReceived;
             $this->calculateChange();
         }
 
         $this->calculateTotal();
+
+        // Custom validation messages
+        $messages = [
+            'payment_method_id.required' => 'Metode pembayaran harus dipilih',
+            'payment_method_id.exists' => 'Metode pembayaran tidak tersedia',
+            'member_id.exists' => 'Anggota tidak ditemukan atau tidak aktif',
+        ];
+
+        // Base validation
+        $this->validate([
+            'name' => 'string|max:255',
+            'member_id' => [
+                'nullable',
+                Rule::exists('members', 'id')
+                    ->where('cooperative_id', $cooperativeId)
+                    ->where('membership_status', 'active')
+                    ->whereNull('deleted_at'),
+            ],
+            'payment_method_id' => [
+                'required',
+                Rule::exists('payment_methods', 'id')
+                    ->where('cooperative_id', $cooperativeId)
+                    ->where('is_active', true)
+                    ->whereNull('deleted_at'),
+            ],
+        ], $messages);
+
+        if ($this->order_items === []) {
+            $this->rejectCheckout('Keranjang kosong');
+
+            return;
+        }
+
+        $officialStore = $this->getOfficialStore();
+
+        if (! $officialStore) {
+            $this->rejectCheckout(
+                'Toko official koperasi belum diset',
+                'Silakan set toko resmi (is_official) untuk koperasi Anda sebelum melakukan transaksi POS.'
+            );
+
+            return;
+        }
+
+        $rejection = $this->verifyCartAgainstCatalog();
+
+        if ($rejection !== null) {
+            $this->rejectCheckout('Checkout dibatalkan', $rejection);
+
+            return;
+        }
 
         $cashReceivedNumeric = $this->getCashReceivedNumeric();
 
@@ -1009,20 +1257,6 @@ class Pos extends Component
             $this->change = 0;
             $cashReceivedNumeric = 0;
         }
-
-        // Custom validation messages
-        $messages = [
-            'payment_method_id.required' => 'Metode pembayaran harus dipilih',
-            'cash_received.required' => 'Nominal bayar harus diisi',
-            'cash_received_numeric.min' => 'Nominal bayar kurang dari total belanja',
-        ];
-
-        // Base validation
-        $this->validate([
-            'name' => 'string|max:255',
-            'member_id' => 'nullable|exists:members,id',
-            'payment_method_id' => 'required',
-        ], $messages);
 
         if ($this->is_cash && $this->grand_total > 0) {
             if (trim((string) $this->cash_received) === '') {
@@ -1036,126 +1270,140 @@ class Pos extends Component
 
                 return;
             }
+
+            // Menahan salah ketik, termasuk barcode yang terpindai ke kolom nominal.
+            if ($cashReceivedNumeric - $this->grand_total > config('pos.max_change_amount')) {
+                $this->addError('cash_received', 'Nominal bayar tidak wajar. Periksa kembali angkanya.');
+
+                return;
+            }
         }
 
         $payment_method_id_temp = $this->payment_method_id;
         $cash_received_value = $this->is_cash ? $cashReceivedNumeric : $this->grand_total;
+        $change_value = $this->is_cash ? max(0, round($this->change, 2)) : 0;
 
-        if (session('orderItems') === null || count(session('orderItems')) == 0) {
-            Notification::make()
-                ->title('Keranjang kosong')
-                ->danger()
-                ->send();
+        try {
+            // Seluruh operasi checkout dalam satu DB transaction untuk atomicity.
+            // Kunci nomor transaksi dipegang sampai commit agar dua kasir tidak mendapat nomor sama.
+            $order = NumberGenerator::withPosTransactionLock($cooperativeId, fn (): PosTransaction => DB::transaction(function () use (
+                $payment_method_id_temp,
+                $cash_received_value,
+                $change_value,
+                $cooperativeId,
+                $user,
+                $officialStore,
+            ) {
+                $transactionNumber = PosTransaction::generateTransactionNumber($cooperativeId);
 
-            $this->showCheckoutModal = false;
-        } else {
-            $user = Auth::user();
-            $officialStore = $this->getOfficialStore();
+                $txn = PosTransaction::create([
+                    'payment_method_id' => $payment_method_id_temp,
+                    'transaction_number' => $transactionNumber,
+                    'member_id' => $this->member_id,
+                    'customer_name' => $this->name,
+                    'subtotal' => round($this->total_price, 2),
+                    'discount_percentage' => $this->applied_discount_percentage,
+                    'discount_amount' => round($this->applied_discount_amount, 2),
+                    'tax_amount' => 0,
+                    'total_amount' => round($this->grand_total, 2),
+                    'cash_received' => $cash_received_value,
+                    'change_amount' => $change_value,
+                    'status' => 'completed',
+                    'cashier_id' => $user->id,
+                    'transaction_date' => now(),
+                    'store_id' => $officialStore->id,
+                    'cooperative_id' => $cooperativeId,
+                ]);
 
-            if (! $officialStore) {
-                Notification::make()
-                    ->title('Toko official koperasi belum diset')
-                    ->body('Silakan set toko resmi (is_official) untuk koperasi Anda sebelum melakukan transaksi POS.')
-                    ->danger()
-                    ->send();
-                $this->showCheckoutModal = false;
+                $fifo = app(ProductFifoStockService::class);
 
-                return;
-            }
+                foreach ($this->order_items as $item) {
+                    $item = $this->normalizeSingleOrderItem($item);
+                    $qty = (int) $item['quantity'];
+                    $conversionFactor = max(1, (int) ($item['conversion_factor'] ?? 1));
+                    $baseQty = $qty * $conversionFactor;
+                    $unit = (float) $item['price'];
+                    $discPerItem = (float) ($item['discount_per_item'] ?? 0);
+                    $netUnit = max(0.0, $unit - $discPerItem);
 
-            $cooperativeId = (int) $user->cooperative_id;
+                    $product = Product::query()->whereKey($item['product_id'])->lockForUpdate()->firstOrFail();
+                    $fifoAlloc = $fifo->consumeFifoLayers($product, $baseQty);
+                    $baseUnitCost = (float) $fifoAlloc['weighted_unit_cost'];
+                    $transactionUnitCost = $baseUnitCost * $conversionFactor;
 
-            try {
-                // Seluruh operasi checkout dalam satu DB transaction untuk atomicity.
-                // Nomor transaksi di-generate dengan advisory lock agar tidak race condition.
-                $order = DB::transaction(function () use (
-                    $payment_method_id_temp,
-                    $cash_received_value,
-                    $cooperativeId,
-                    $user,
-                    $officialStore,
-                ) {
-                    $transactionNumber = PosTransaction::generateTransactionNumber($cooperativeId);
-
-                    $txn = PosTransaction::create([
-                        'payment_method_id' => $payment_method_id_temp,
-                        'transaction_number' => $transactionNumber,
-                        'member_id' => $this->member_id,
-                        'customer_name' => $this->name,
-                        'subtotal' => round($this->total_price, 2),
-                        'discount_percentage' => $this->applied_discount_percentage,
-                        'discount_amount' => round($this->applied_discount_amount, 2),
-                        'tax_amount' => 0,
-                        'total_amount' => round($this->grand_total, 2),
-                        'cash_received' => $cash_received_value,
-                        'change_amount' => max(0, round($this->change, 2)),
-                        'status' => 'completed',
-                        'cashier_id' => $user?->id,
-                        'transaction_date' => now(),
-                        'store_id' => $officialStore?->id,
-                        'cooperative_id' => $cooperativeId,
+                    PosTransactionDetail::create([
+                        'pos_transaction_id' => $txn->id,
+                        'product_id' => $item['product_id'],
+                        'product_name' => $item['name'] ?? null,
+                        'sku' => $item['sku'] ?? null,
+                        'product_unit_id' => $item['product_unit_id'] ?? null,
+                        'unit_label' => $item['unit_label'] ?? null,
+                        'conversion_factor' => $conversionFactor,
+                        'quantity' => $qty,
+                        'unit_price' => $unit,
+                        'cost_price' => $transactionUnitCost,
+                        'discount_per_item' => round($discPerItem, 2),
+                        'subtotal' => round($qty * $netUnit, 2),
+                        'profit' => round(($netUnit - $transactionUnitCost) * $qty, 2),
                     ]);
+                }
 
-                    $fifo = app(ProductFifoStockService::class);
+                return $txn;
+            }));
 
-                    foreach ($this->order_items as $item) {
-                        $item = $this->normalizeSingleOrderItem($item);
-                        $qty = (int) $item['quantity'];
-                        $conversionFactor = max(1, (int) ($item['conversion_factor'] ?? 1));
-                        $baseQty = $qty * $conversionFactor;
-                        $unit = (float) $item['price'];
-                        $discPerItem = (float) ($item['discount_per_item'] ?? 0);
-                        $netUnit = max(0.0, $unit - $discPerItem);
+            // Jurnal dibuat di luar DB transaction agar tidak memperpanjang lock
+            $order->refresh();
+            $order->load('details.product');
+            $this->recordSaleJournal($order);
 
-                        $product = Product::query()->whereKey($item['product_id'])->lockForUpdate()->firstOrFail();
-                        $fifoAlloc = $fifo->consumeFifoLayers($product, $baseQty);
-                        $baseUnitCost = (float) $fifoAlloc['weighted_unit_cost'];
-                        $transactionUnitCost = $baseUnitCost * $conversionFactor;
+            // Simpan ID order untuk cetak
+            $this->orderToPrint = $order->id;
 
-                        PosTransactionDetail::create([
-                            'pos_transaction_id' => $txn->id,
-                            'product_id' => $item['product_id'],
-                            'product_name' => $item['name'] ?? null,
-                            'sku' => $item['sku'] ?? null,
-                            'product_unit_id' => $item['product_unit_id'] ?? null,
-                            'unit_label' => $item['unit_label'] ?? null,
-                            'conversion_factor' => $conversionFactor,
-                            'quantity' => $qty,
-                            'unit_price' => $unit,
-                            'cost_price' => $transactionUnitCost,
-                            'discount_per_item' => round($discPerItem, 2),
-                            'subtotal' => round($qty * $netUnit, 2),
-                            'profit' => round(($netUnit - $transactionUnitCost) * $qty, 2),
-                        ]);
-                    }
+            // Tampilkan modal konfirmasi
+            $this->showConfirmationModal = true;
+            $this->showCheckoutModal = false;
 
-                    return $txn;
-                });
-
-                // Jurnal dibuat di luar DB transaction agar tidak memperpanjang lock
-                $order->refresh();
-                $order->load('details.product');
-                AutoJournalService::createFromPosTransaction($order);
-
-                // Simpan ID order untuk cetak
-                $this->orderToPrint = $order->id;
-
-                // Tampilkan modal konfirmasi
-                $this->showConfirmationModal = true;
-                $this->showCheckoutModal = false;
-
-                Notification::make()
-                    ->title('Order berhasil disimpan')
-                    ->success()
-                    ->send();
-
-                $this->resetOrder();
-            } catch (\RuntimeException $e) {
-                $this->handleCheckoutException($e);
-            } catch (\Throwable $e) {
-                $this->handleCheckoutException($e);
-            }
+            $this->resetOrder();
+        } catch (\Throwable $e) {
+            $this->handleCheckoutException($e);
         }
+    }
+
+    /** Tutup modal pembayaran dan beri tahu kasir kenapa transaksi tidak disimpan. */
+    protected function rejectCheckout(string $title, ?string $body = null): void
+    {
+        $this->showCheckoutModal = false;
+
+        Notification::make()
+            ->title($title)
+            ->body($body)
+            ->danger()
+            ->send();
+    }
+
+    /**
+     * Buat jurnal penjualan. Penjualan sudah tersimpan, jadi kegagalan jurnal tidak boleh tampil
+     * sebagai checkout gagal (kasir bisa menagih ulang); cukup diberi peringatan.
+     */
+    protected function recordSaleJournal(PosTransaction $order): void
+    {
+        try {
+            $journal = AutoJournalService::createFromPosTransaction($order);
+        } catch (\Throwable $e) {
+            report($e);
+            $journal = null;
+        }
+
+        if ($journal) {
+            return;
+        }
+
+        Notification::make()
+            ->title('Jurnal penjualan belum terbentuk')
+            ->body("Transaksi {$order->transaction_number} sudah tersimpan, jangan diulang. Beri tahu bagian pembukuan.")
+            ->warning()
+            ->persistent()
+            ->send();
     }
 
     /**
@@ -1163,9 +1411,14 @@ class Pos extends Component
      */
     protected function handleCheckoutException(\Throwable $e): void
     {
+        report($e);
+
+        // Pesan RuntimeException ditulis untuk kasir; galat database atau lainnya berisi detail teknis.
+        $isReadable = $e instanceof \RuntimeException && ! $e instanceof \PDOException;
+
         Notification::make()
             ->title('Checkout gagal')
-            ->body($e->getMessage())
+            ->body($isReadable ? $e->getMessage() : 'Transaksi tidak disimpan. Coba lagi; bila berulang, hubungi admin.')
             ->danger()
             ->send();
     }
@@ -1175,9 +1428,6 @@ class Pos extends Component
         $directPrint = app(DirectPrintService::class);
 
         $directPrint->print($this->orderToPrint);
-
-        $this->showConfirmationModal = false;
-        $this->orderToPrint = null;
     }
 
     public function printBluetooth()
@@ -1193,9 +1443,6 @@ class Pos extends Component
             items: $items,
             date: $order->created_at->format('d-m-Y H:i:s')
         );
-
-        $this->showConfirmationModal = false;
-        $this->orderToPrint = null;
     }
 
     protected function getOfficialStore(): ?Store
@@ -1205,9 +1452,10 @@ class Pos extends Component
             return null;
         }
 
-        return Store::official()
+        // Dipakai beberapa kali dalam satu request (tambah barang, grid, checkout).
+        return once(fn (): ?Store => Store::official()
             ->where('cooperative_id', $user->cooperative_id)
-            ->first();
+            ->first());
     }
 
     protected function resolveProductUnit(Product $product, ?int $productUnitId = null): ?ProductUnit

@@ -12,7 +12,7 @@
                     if (typeof window.printPosThermalReceipt !== 'function') {
                         await new Promise((resolve, reject) => {
                             const s = document.createElement('script');
-                            s.src = {{ \Illuminate\Support\Js::from(asset('js/printer-thermal.js')) }};
+                            s.src = {{ \Illuminate\Support\Js::from(asset('js/printer-thermal.js').'?v='.filemtime(public_path('js/printer-thermal.js'))) }};
                             s.onload = resolve;
                             s.onerror = () => reject(new Error('Gagal memuat skrip printer'));
                             document.head.appendChild(s);
@@ -21,7 +21,13 @@
                     await window.printPosThermalReceipt(this.payload);
                 } catch (e) {
                     console.error(e);
-                    alert('Gagal mencetak: ' + (e.message || String(e)));
+                    if (window.FilamentNotification) {
+                        new window.FilamentNotification()
+                            .title('Gagal mencetak')
+                            .body(e.message || String(e))
+                            .danger()
+                            .send();
+                    }
                 } finally {
                     this.loading = false;
                 }

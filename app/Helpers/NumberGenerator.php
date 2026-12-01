@@ -22,6 +22,7 @@ use App\Models\SavingWithdrawal;
 use App\Support\MemberNumberGenerator;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
+use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -60,16 +61,9 @@ class NumberGenerator
      */
     public static function generatePosTransactionNumber(int $cooperativeId): string
     {
-        $today = now()->toDateString();
-        $lockName = "pos_txn_{$cooperativeId}_{$today}";
+        return self::withPosTransactionLock($cooperativeId, function () use ($cooperativeId): string {
+            $today = now()->toDateString();
 
-        $locked = DB::selectOne('SELECT GET_LOCK(?, 10) AS acquired', [$lockName]);
-
-        if (! $locked || ! $locked->acquired) {
-            throw new RuntimeException('Gagal mengunci nomor transaksi. Coba lagi sebentar.');
-        }
-
-        try {
             $last = PosTransaction::withTrashed()
                 ->where('cooperative_id', $cooperativeId)
                 ->whereOnDate('transaction_date', $today)
@@ -83,6 +77,35 @@ class NumberGenerator
             }
 
             return 'TRX'.now()->format('Ymd').str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT);
+        });
+    }
+
+    /**
+     * Jalankan callback sambil memegang kunci nomor transaksi POS milik koperasi.
+     *
+     * Bungkus seluruh DB transaction checkout dengan method ini: kunci baru boleh dilepas setelah
+     * transaksi tersimpan (commit), agar kasir lain tidak membaca nomor terakhir yang sama.
+     * Kunci MySQL boleh diambil berulang oleh koneksi yang sama, jadi pemanggilan bersarang aman.
+     *
+     * @template TReturn
+     *
+     * @param  Closure(): TReturn  $callback
+     * @return TReturn
+     *
+     * @throws RuntimeException jika gagal acquire lock dalam 10 detik
+     */
+    public static function withPosTransactionLock(int $cooperativeId, Closure $callback): mixed
+    {
+        $lockName = "pos_txn_{$cooperativeId}";
+
+        $locked = DB::selectOne('SELECT GET_LOCK(?, 10) AS acquired', [$lockName]);
+
+        if (! $locked || ! $locked->acquired) {
+            throw new RuntimeException('Gagal mengunci nomor transaksi. Coba lagi sebentar.');
+        }
+
+        try {
+            return $callback();
         } finally {
             DB::statement('SELECT RELEASE_LOCK(?)', [$lockName]);
         }

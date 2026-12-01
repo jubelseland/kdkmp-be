@@ -1,13 +1,15 @@
 <?php
 
+use App\Filament\Ops\Resources\SimkopdesOutboxes\SimkopdesOutboxResource;
 use App\Filament\Resources\CashFlowReports\CashFlowReportResource;
-use App\Filament\Superadmin\Resources\SimkopdesOutboxes\SimkopdesOutboxResource;
 use MrAdder\FilamentLogger\Loggers\AccessLogger;
 use MrAdder\FilamentLogger\Loggers\ModelLogger;
 use MrAdder\FilamentLogger\Loggers\NotificationLogger;
 use MrAdder\FilamentLogger\Loggers\ResourceLogger;
 use MrAdder\FilamentLogger\Resources\ActivityResource;
 use MrAdder\FilamentLogger\Support\ActivityEvents;
+use Wallacemartinss\FilamentOnboarding\Resources\OnboardingConditions\OnboardingConditionResource;
+use Wallacemartinss\FilamentOnboarding\Resources\OnboardingFlows\OnboardingFlowResource;
 
 return [
     'datetime_format' => 'd/m/Y H:i:s',
@@ -239,6 +241,9 @@ return [
             CashFlowReportResource::class,
             // Antrean teknis: tiap retry/status memicu "Updated" (~59 ribu baris/hari), membengkakkan activity_log.
             SimkopdesOutboxResource::class,
+            // Model onboarding memakai UUID, sedangkan activity_log.subject_id berupa integer.
+            OnboardingFlowResource::class,
+            OnboardingConditionResource::class,
         ],
         'ignore' => [
             'updated_at',

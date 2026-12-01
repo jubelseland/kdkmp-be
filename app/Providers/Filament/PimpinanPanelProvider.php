@@ -18,7 +18,9 @@ use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Panel;
 use Filament\PanelProvider;
+use Filament\Resources\Pages\ListRecords;
 use Filament\Support\Colors\Color;
+use Filament\Tables\Table;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -103,7 +105,11 @@ class PimpinanPanelProvider extends PanelProvider
                     ->url(fn (): string => MyProfilePage::getUrl())
                     ->icon('heroicon-o-cog-6-tooth'),
             ])
-            ->plugin(SkeletonLoadingPlugin::make())
+            ->plugin(
+                SkeletonLoadingPlugin::make()
+                    ->deferTables(fn (Table $table): bool => $table->getLivewire() instanceof ListRecords)
+                    ->showSkeletonsOnTableUpdate()
+            )
             ->databaseNotifications()
             ->databaseNotificationsPolling('120s')
             ->defaultAvatarProvider(InitialsAvatarProvider::class)

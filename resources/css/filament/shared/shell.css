@@ -248,7 +248,7 @@
     @apply shadow-none ring-gray-200;
 }
 
-/* Tanpa ini kolom section melebar mengikuti isi terlebar (kartu statistik di dasbor
+/* Tanpa ini kolom section melebar mengikuti isi terlebar (kartu statistik di dashboard
  * pimpinan terpotong di kanan). */
 .fi-body-has-topbar .fi-section.fi-section-not-contained {
     grid-template-columns: minmax(0, 1fr);

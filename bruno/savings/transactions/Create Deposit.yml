@@ -19,7 +19,7 @@ http:
         value: "20"
       - name: amount
         type: text
-        value: "10000"
+        value: "25000"
       - name: payment_method_id
         type: text
         value: "3"

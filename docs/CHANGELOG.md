@@ -7,8 +7,23 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
-### Added
-
+-   **Login abaikan intended URL aset** — `SafeIntendedUrl` mencegah redirect ke `/admin/sw.js` (service worker) setelah login.
+-   **Laporan ringkas portal pimpinan** — menu `/pimpinan/laporan` (filter periode + kecamatan); `LaporanRingkasService` menggabungkan profil, monitoring, 4 warna, pembinaan/TL, indikator kinerja, tren, antrian prioritas + **unduh Excel**.
+-   **Matching pengurus SIMKOPDES ↔ anggota (slice E)** — `OfficialLinkStatus` + `OfficialMatchingService` (join NIK); badge & filter di tab Pengurus; tanpa FK persist.
+-   **Upload bukti tindak lanjut (dinas/pembina)** — kolom `evidence_*` di `cooperative_monitoring_findings`; PDF wajib saat status Selesai di form monitoring; kolom/filter/kartu bukti di `/pimpinan/pembinaan`.
+-   **Snapshot klasifikasi 4 warna + ekspor Excel kecamatan** — `condition_classification` / `condition_dimensions` di `cooperative_period_snapshots`; capture via `pimpinan:capture-period-snapshots`; dashboard Ringkasan baca snapshot saat periode locked; tombol **Ekspor Excel kecamatan**.
+-   **Pemetaan 4 warna KDKMP (fase 5)** — `ConditionClassification` + `ConditionClassificationService` (worst-wins: pemakaian sistem, kinerja 6 indikator, tindak lanjut, dokumen wajib); kartu & alert di dashboard pimpinan; filter drill-down daftar KDKMP.
+-   **Drill-down daftar rekomendasi Pembinaan** — kartu ringkasan memfilter tabel temuan/rekomendasi (open/done/overdue/due soon + aspek); link ke profil KDKMP di `/pimpinan/pembinaan`.
+-   **6 indikator kinerja KDKMP** — skoring ROA/ROE/kemandirian/BOPO/kas-bank/current ratio (ambang KKHP); input dinas di tab **Kinerja**; agregat di `/pimpinan/kkpkk` (bukan KKPKK 55 komponen penuh).
+-   **Status tindak lanjut rekomendasi** — tabel `cooperative_monitoring_findings` + `FollowUpStatus` (open/done); overdue dihitung dari open + lewat `follow_up_due_at`; menu Pembinaan menampilkan open/done/overdue.
+-   **Skeleton menu Pembinaan & KKPKK** — `/pimpinan/pembinaan` (agregat temuan/overdue dari BA LHP) dan `/pimpinan/kkpkk` (referensi bobot & predikat tanpa skor palsu).
+-   **Form BA LHP monitoring** — field berita acara (No. SP, hadir, tim monev), identitas kunjungan, SHU, temuan/rekomendasi per 4 aspek KKPKK, batas tindak lanjut LHP+90 hari (`MonitoringAspect`, perluasan `CooperativeMonitoring` + halaman create/edit nested). Prefill omset/aset/modal/SHU/anggota dari sistem saat periode dipilih.
+-   **Snapshot triwulan + tren Monitoring** — `CooperativePeriodSnapshot` / `PeriodSnapshotService`; dashboard periode locked baca snapshot; menu Monitoring menampilkan tren anggota/volume/aset/modal vs triwulan sebelumnya; command `pimpinan:capture-period-snapshots`.
+-   **Menu Monitoring portal pimpinan** — halaman coverage kunjungan/monev per triwulan (`MonitoringOverview` + `MonitoringOverviewService`).
+-   **Role pembina + user demo portal** — `PembinaRoleSeeder` (input monitoring/dokumen di `/dinas`); seeder `pimpinan@kdkmp.co.id` & `pembina@kdkmp.co.id`; `CooperativePolicy` mengizinkan dinas melihat lintas KDKMP.
+-   **Drill-down dashboard pimpinan** — kartu KPI, pemakaian sistem, alert, dan sebaran kecamatan mengarah ke daftar KDKMP terfilter (`CooperativeDrilldownUrl` + filter status/kecamatan/pemakaian/monitoring).
+-   **Filter triwulan dashboard pimpinan** — `reporting_period_id` di `/pimpinan`; volume usaha scoped ke rentang periode; kartu + alert coverage monitoring belum lapor (lihat [`product/portal-pimpinan.md`](./product/portal-pimpinan.md)).
+-   **Portal pimpinan KDKMP** — backlog & kontrak kerja di [`product/portal-pimpinan.md`](./product/portal-pimpinan.md); roadmap terpusat di [`product/roadmap.md`](./product/roadmap.md) (dashboard eksekutif, monitoring triwulan, KKPKK, pembinaan, pemetaan 4 warna).
 -   **Refresh code structure** — [`guides/code-structure.md`](./guides/code-structure.md) diselaraskan ke codebase (domain baru, services, middleware, `routes/api_v1.php`); stack PHP 8.2+ / Laravel 12 di [`CONTRIBUTING.md`](./CONTRIBUTING.md).
 -   **Struktur docs luar API** — folder `guides/`, `integrations/simkopdes/`, `uat/`, `security/`; hub di [`docs/README.md`](./README.md). Hapus `API_CHANGELOG_MULTI_SATUAN.md` & `DELIVERY_FEE_CALCULATION.md` (ringkas di marketplace).
 

@@ -1,6 +1,6 @@
 <?php
 
-use App\Filament\Superadmin\Resources\SimkopdesOutboxes\SimkopdesOutboxResource;
+use App\Filament\Ops\Resources\SimkopdesOutboxes\SimkopdesOutboxResource;
 use App\Models\Cooperative;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;

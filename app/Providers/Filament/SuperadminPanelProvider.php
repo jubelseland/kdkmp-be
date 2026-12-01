@@ -31,7 +31,9 @@ use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
+use Filament\Resources\Pages\ListRecords;
 use Filament\Support\Colors\Color;
+use Filament\Tables\Table;
 use Filament\Widgets\AccountWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -67,9 +69,6 @@ class SuperadminPanelProvider extends PanelProvider
             ])
             ->navigationGroups([
                 NavigationGroup::make()->label('Manajemen Pengguna'),
-                NavigationGroup::make()
-                    ->label('Integrasi SIMKOPDES')
-                    ->icon('heroicon-o-cloud-arrow-up'),
                 NavigationGroup::make()->label('Master Data'),
                 NavigationGroup::make()->label('Sisa Hasil Usaha'),
                 NavigationGroup::make()->label('Manajemen Koperasi'),
@@ -151,7 +150,11 @@ class SuperadminPanelProvider extends PanelProvider
                     ->url(fn (): string => MyProfilePage::getUrl())
                     ->icon('heroicon-o-cog-6-tooth'),
             ])
-            ->plugin(SkeletonLoadingPlugin::make())
+            ->plugin(
+                SkeletonLoadingPlugin::make()
+                    ->deferTables(fn (Table $table): bool => $table->getLivewire() instanceof ListRecords)
+                    ->showSkeletonsOnTableUpdate()
+            )
             ->databaseNotifications()
             ->databaseNotificationsPolling('120s')
             ->defaultAvatarProvider(InitialsAvatarProvider::class)

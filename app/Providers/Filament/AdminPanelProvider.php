@@ -64,6 +64,7 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->navigationGroups(CooperativeMenu::groups())
             ->navigationItems([CooperativeOnboarding::progressNavigationItem()])
+            ->discoverClusters(in: app_path('Filament/Clusters'), for: 'App\Filament\Clusters')
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->resources([
                 config('filament-logger.activity_resource'),

@@ -2,36 +2,53 @@
 
 namespace App\Filament\Navigation;
 
+use App\Filament\Clusters\Pengaturan\PengaturanCluster;
 use App\Filament\Resources;
-use Filament\Facades\Filament;
 use Filament\Panel;
-use Filament\Resources\Pages\ListRecords;
 
 /**
- * Menu Pengaturan panel pengelola koperasi: satu menu di sidebar, isinya berupa tab di atas
- * halaman. Ubah tab, urutan, dan nama di sini.
+ * Menu Pengaturan panel pengelola koperasi: satu menu di sidebar yang membuka
+ * {@see PengaturanCluster}. Ubah kelompok, urutan, dan nama
+ * menu sampingnya di sini.
  */
 final class CooperativeSettings
 {
     public const MENU_LABEL = 'Pengaturan';
 
     /**
-     * Tab berurutan: kelas resource => nama tab. Hanya setelan; menu kerja dan laporan
-     * tetap di sidebar (lihat CooperativeMenu).
+     * Kelompok berurutan: judul kelompok => [kelas resource => nama menu]. Hanya setelan; menu
+     * kerja dan laporan tetap di sidebar (lihat CooperativeMenu). Resource yang ditambahkan di
+     * sini juga perlu memakai trait InSettingsCluster.
+     *
+     * @return array<string, array<class-string, string>>
+     */
+    public static function groups(): array
+    {
+        return [
+            'Simpan Pinjam' => [
+                Resources\SavingTypes\SavingTypeResource::class => 'Jenis Simpanan',
+                Resources\LoanTypes\LoanTypeResource::class => 'Jenis Pinjaman',
+            ],
+            'Keuangan' => [
+                Resources\PaymentMethods\PaymentMethodResource::class => 'Metode Pembayaran',
+                Resources\ChartOfAccounts\ChartOfAccountResource::class => 'Kode Akun',
+                Resources\ShuAllocationTypes\ShuAllocationTypeResource::class => 'Alokasi SHU',
+                Resources\ShuAllocationSettings\ShuAllocationSettingResource::class => 'Aturan SHU',
+            ],
+            'Toko' => [
+                Resources\DeliverySettings\DeliverySettingResource::class => 'Ongkos Kirim',
+            ],
+        ];
+    }
+
+    /**
+     * Semua menu pengaturan tanpa kelompok, dalam urutan tampil.
      *
      * @return array<class-string, string>
      */
-    public static function tabs(): array
+    public static function items(): array
     {
-        return [
-            Resources\SavingTypes\SavingTypeResource::class => 'Jenis Simpanan',
-            Resources\LoanTypes\LoanTypeResource::class => 'Jenis Pinjaman',
-            Resources\ChartOfAccounts\ChartOfAccountResource::class => 'Kode Akun',
-            Resources\PaymentMethods\PaymentMethodResource::class => 'Pembayaran',
-            Resources\ShuAllocationTypes\ShuAllocationTypeResource::class => 'Alokasi SHU',
-            Resources\ShuAllocationSettings\ShuAllocationSettingResource::class => 'Aturan SHU',
-            Resources\DeliverySettings\DeliverySettingResource::class => 'Ongkos Kirim',
-        ];
+        return array_merge(...array_values(self::groups()));
     }
 
     /**
@@ -39,51 +56,42 @@ final class CooperativeSettings
      */
     public static function classes(): array
     {
-        return array_keys(self::tabs());
+        return array_keys(self::items());
     }
 
     /**
-     * Bar tab untuk halaman yang sedang dibuka; kosong bila bukan halaman pengaturan.
+     * Nama, kelompok, dan urutan sebuah resource di menu samping.
      *
-     * @param  array<int, string>  $scopes  kelas halaman dan resource dari render hook
+     * @return array{label: string, group: string, sort: int}|null
      */
-    public static function renderTabs(array $scopes): string
+    public static function find(string $class): ?array
     {
-        $panel = Filament::getCurrentPanel();
+        $sort = 0;
 
-        if (! $panel || ! in_array($panel->getId(), CooperativeMenu::PANELS, true)) {
-            return '';
+        foreach (self::groups() as $group => $items) {
+            foreach ($items as $resource => $label) {
+                $sort++;
+
+                if ($resource === $class) {
+                    return ['label' => $label, 'group' => $group, 'sort' => $sort];
+                }
+            }
         }
 
-        $current = array_values(array_intersect($scopes, self::classes()))[0] ?? null;
-
-        if ($current === null) {
-            return '';
-        }
-
-        $tabs = self::availableTabs($panel);
-
-        if (! isset($tabs[$current])) {
-            return '';
-        }
-
-        // Di halaman daftar, tab dan tabel disatukan; halaman buat/ubah tetap dengan judulnya.
-        $isList = array_filter($scopes, fn (string $scope): bool => is_subclass_of($scope, ListRecords::class)) !== [];
-
-        return view('filament.settings.tabs', ['tabs' => $tabs, 'current' => $current, 'isList' => $isList])->render();
+        return null;
     }
 
     /**
-     * Tab yang terdaftar di panel dan boleh diakses pengguna.
+     * Menu pengaturan yang terdaftar di panel dan boleh diakses pengguna.
      *
      * @return array<class-string, string>
      */
-    public static function availableTabs(Panel $panel): array
+    public static function availableItems(Panel $panel): array
     {
         $registered = array_flip($panel->getResources());
 
         return array_filter(
-            self::tabs(),
+            self::items(),
             fn (string $class): bool => isset($registered[$class]) && $class::canAccess(),
             ARRAY_FILTER_USE_KEY,
         );

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ChartOfAccounts;
 
+use App\Filament\Concerns\InSettingsCluster;
 use App\Filament\Resources\ChartOfAccounts\Pages\CreateChartOfAccount;
 use App\Filament\Resources\ChartOfAccounts\Pages\EditChartOfAccount;
 use App\Filament\Resources\ChartOfAccounts\Pages\ListChartOfAccounts;
@@ -20,6 +21,8 @@ use UnitEnum;
 
 class ChartOfAccountResource extends Resource
 {
+    use InSettingsCluster;
+
     protected static ?string $model = ChartOfAccount::class;
 
     protected static bool $isScopedToTenant = false;

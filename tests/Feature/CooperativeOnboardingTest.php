@@ -148,7 +148,7 @@ it('mengarahkan tombol langkah ke halaman panel koperasi yang benar', function (
     $flow = onboardingFlowFor($this->user, $this->cooperative);
 
     expect($flow->step('jenis-simpanan')->url())
-        ->toBe(route('filament.koperasi.resources.saving-types.index', ['tenant' => $this->cooperative->slug]));
+        ->toBe(route('filament.koperasi.configuration.resources.saving-types.index', ['tenant' => $this->cooperative->slug]));
 });
 
 it('memberi setiap tahap panduan selektor yang bisa disorot', function (): void {
@@ -161,7 +161,7 @@ it('memberi setiap tahap panduan selektor yang bisa disorot', function (): void 
     expect($stops)->toHaveCount(2)
         ->and(array_column($stops, 'selector'))->each->not->toBeEmpty()
         ->and(array_column($stops, 'url'))->each->toBe(
-            route('filament.koperasi.resources.chart-of-accounts.index', ['tenant' => $this->cooperative->slug]),
+            route('filament.koperasi.configuration.resources.chart-of-accounts.index', ['tenant' => $this->cooperative->slug]),
         );
 });
 

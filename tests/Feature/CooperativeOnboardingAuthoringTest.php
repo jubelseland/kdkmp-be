@@ -15,7 +15,39 @@ use Wallacemartinss\FilamentOnboarding\Facades\Onboarding;
 use Wallacemartinss\FilamentOnboarding\Models\OnboardingCondition;
 use Wallacemartinss\FilamentOnboarding\Models\OnboardingFlow;
 use Wallacemartinss\FilamentOnboarding\Models\OnboardingStep;
+use Wallacemartinss\FilamentOnboarding\Resources\OnboardingFlows\OnboardingFlowResource;
+use Wallacemartinss\FilamentOnboarding\Resources\OnboardingFlows\Pages\EditOnboardingFlow;
 use Wallacemartinss\FilamentOnboarding\Resources\OnboardingFlows\Pages\ListOnboardingFlows;
+use Wallacemartinss\FilamentOnboarding\Resources\OnboardingFlows\RelationManagers\StepsRelationManager;
+
+it('menamai tabel langkah dalam Bahasa Indonesia tanpa mengubah label tabel lain', function (): void {
+    $this->actingAs(User::factory()->ops()->create());
+    Filament::setCurrentPanel(Filament::getPanel('ops'));
+
+    $flow = OnboardingFlow::query()->where('key', CooperativeOnboardingSeeder::flowKey('koperasi'))->firstOrFail();
+
+    $stepsTable = Livewire::test(StepsRelationManager::class, [
+        'ownerRecord' => $flow,
+        'pageClass' => EditOnboardingFlow::class,
+    ])->instance()->getTable();
+
+    $flowsTable = Livewire::test(ListOnboardingFlows::class)->instance()->getTable();
+
+    expect($stepsTable->getModelLabel())->toBe('langkah')
+        ->and($stepsTable->getPluralModelLabel())->toBe('langkah')
+        ->and($flowsTable->getModelLabel())->toBe(OnboardingFlowResource::getModelLabel());
+});
+
+it('menyorot kepala tabel, bukan seluruh tabel, di setiap tur halaman daftar', function (): void {
+    $tableStops = OnboardingFlow::query()->with('steps')->get()
+        ->flatMap(fn (OnboardingFlow $flow) => $flow->steps)
+        ->flatMap(fn (OnboardingStep $step): array => $step->tour_steps ?? [])
+        ->filter(fn (array $stop): bool => ! str_ends_with((string) ($stop['target'] ?? ''), 'search'));
+
+    expect($tableStops)->toHaveCount(6)
+        ->and($tableStops->pluck('target')->unique()->all())->toBe(['custom'])
+        ->and($tableStops->pluck('selector')->unique()->all())->toBe(['.fi-ta-header-ctn']);
+});
 
 it('memasang panduan persiapan untuk tiap panel koperasi lewat migrasi', function (): void {
     $flows = OnboardingFlow::query()->withCount('steps')->get()->keyBy('key');
@@ -29,14 +61,27 @@ it('memasang panduan persiapan untuk tiap panel koperasi lewat migrasi', functio
     }
 });
 
-it('mengizinkan operator platform dan super admin menulis panduan', function (User $user): void {
+it('mengizinkan operator platform menulis panduan', function (): void {
+    $ops = User::factory()->ops()->create();
+
     foreach ([OnboardingFlow::class, OnboardingStep::class, OnboardingCondition::class] as $model) {
-        expect($user->can('viewAny', $model))->toBeTrue()
-            ->and($user->can('create', $model))->toBeTrue();
+        expect($ops->can('viewAny', $model))->toBeTrue()
+            ->and($ops->can('create', $model))->toBeTrue();
     }
+});
+
+it('menolak pengguna dinas menulis panduan, termasuk yang berperan super admin', function (User $dinas): void {
+    foreach ([OnboardingFlow::class, OnboardingStep::class, OnboardingCondition::class] as $model) {
+        expect($dinas->can('viewAny', $model))->toBeFalse()
+            ->and($dinas->can('create', $model))->toBeFalse();
+    }
+
+    $this->actingAs($dinas)
+        ->get(route('filament.ops.resources.onboarding-flows.index'))
+        ->assertForbidden();
 })->with([
-    'operator platform' => fn (): User => User::factory()->ops()->create(),
-    'super admin' => function (): User {
+    'staf dinas' => fn (): User => User::factory()->dinas()->create(),
+    'dinas berperan super admin' => function (): User {
         PermissionTeam::activate(PermissionTeam::GLOBAL_ID);
         $user = User::factory()->dinas()->create();
         $user->assignRole(Role::findOrCreate((string) config('filament-shield.super_admin.name'), 'web'));
@@ -45,22 +90,9 @@ it('mengizinkan operator platform dan super admin menulis panduan', function (Us
     },
 ]);
 
-it('menolak staf dinas biasa menulis panduan', function (): void {
-    $dinas = User::factory()->dinas()->create();
-
-    foreach ([OnboardingFlow::class, OnboardingStep::class, OnboardingCondition::class] as $model) {
-        expect($dinas->can('viewAny', $model))->toBeFalse()
-            ->and($dinas->can('create', $model))->toBeFalse();
-    }
-
-    $this->actingAs($dinas)
-        ->get(route('filament.superadmin.resources.onboarding-flows.index'))
-        ->assertForbidden();
-});
-
-it('menampilkan daftar panduan di panel dinas untuk operator platform', function (): void {
+it('menampilkan daftar panduan di panel ops untuk operator platform', function (): void {
     $this->actingAs(User::factory()->ops()->create());
-    Filament::setCurrentPanel(Filament::getPanel('superadmin'));
+    Filament::setCurrentPanel(Filament::getPanel('ops'));
 
     Livewire::test(ListOnboardingFlows::class)
         ->assertSuccessful()

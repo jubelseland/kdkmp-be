@@ -1,8 +1,8 @@
 <?php
 
 use App\Enums\CooperativeType;
-use App\Filament\Superadmin\Resources\SimkopdesOutboxes\Pages\ListSimkopdesOutboxes;
-use App\Filament\Superadmin\Resources\SimkopdesOutboxes\SimkopdesOutboxResource;
+use App\Filament\Ops\Resources\SimkopdesOutboxes\Pages\ListSimkopdesOutboxes;
+use App\Filament\Ops\Resources\SimkopdesOutboxes\SimkopdesOutboxResource;
 use App\Models\Cooperative;
 use App\Models\SimkopdesOutbox;
 use App\Models\User;
@@ -44,7 +44,7 @@ it('menampilkan list antrian simkopdes tanpa LazyLoadingViolationException', fun
         'cooperative_id' => null,
     ]);
 
-    Filament::setCurrentPanel(Filament::getPanel('superadmin'));
+    Filament::setCurrentPanel(Filament::getPanel('ops'));
     $this->actingAs($user);
 
     Livewire::test(ListSimkopdesOutboxes::class)

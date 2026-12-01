@@ -165,12 +165,52 @@ it('memberi setiap tahap panduan selektor yang bisa disorot', function (): void 
         );
 });
 
-it('mendaftarkan halaman persiapan di kedua panel pengelola koperasi', function (string $panelId): void {
-    expect(Route::has("filament.{$panelId}.pages.persiapan"))->toBeTrue();
+it('mendaftarkan halaman persiapan berslug bahasa Inggris di kedua panel pengelola koperasi', function (string $panelId): void {
+    expect(Route::has("filament.{$panelId}.pages.getting-started"))->toBeTrue()
+        ->and(Route::getRoutes()->getByName("filament.{$panelId}.pages.getting-started")->uri())
+        ->toBe("{$panelId}/{tenant}/getting-started");
 })->with(['admin', 'koperasi']);
 
-it('mendaftarkan pengelolaan panduan hanya di panel dinas', function (): void {
-    expect(Route::has('filament.superadmin.resources.onboarding-flows.index'))->toBeTrue()
+/**
+ * Label menu tanpa grup di panel koperasi, berurutan seperti di sidebar.
+ *
+ * @return array<int, string>
+ */
+function ungroupedMenuLabels(User $user, Cooperative $cooperative): array
+{
+    test()->actingAs($user);
+    Filament::setCurrentPanel(Filament::getPanel('koperasi'));
+    Filament::setTenant($cooperative, isQuiet: true);
+
+    return collect(Filament::getNavigation())
+        ->filter(fn ($group): bool => blank($group->getLabel()))
+        ->flatMap(fn ($group) => $group->getItems())
+        ->map(fn ($item): string => $item->getLabel())
+        ->values()
+        ->all();
+}
+
+it('menaruh menu persiapan tepat di bawah dashboard selama masih ada panduan', function (): void {
+    $labels = ungroupedMenuLabels($this->user, $this->cooperative);
+
+    expect(array_slice($labels, 0, 2))->toBe(['Dashboard', 'Persiapan Koperasi']);
+});
+
+it('menyembunyikan menu persiapan setelah semua panduan disembunyikan pengguna', function (): void {
+    $onboarding = Onboarding::for($this->user, $this->cooperative);
+
+    foreach ($onboarding->flows('koperasi') as $flow) {
+        $onboarding->dismiss($flow->key());
+    }
+
+    expect(ungroupedMenuLabels($this->user, $this->cooperative))
+        ->toContain('Dashboard')
+        ->not->toContain('Persiapan Koperasi');
+});
+
+it('mendaftarkan pengelolaan panduan hanya di panel ops', function (): void {
+    expect(Route::has('filament.ops.resources.onboarding-flows.index'))->toBeTrue()
+        ->and(Route::has('filament.superadmin.resources.onboarding-flows.index'))->toBeFalse()
         ->and(Route::has('filament.koperasi.resources.onboarding-flows.index'))->toBeFalse()
         ->and(Route::has('filament.admin.resources.onboarding-flows.index'))->toBeFalse();
 });

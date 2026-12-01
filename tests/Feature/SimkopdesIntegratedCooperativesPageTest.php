@@ -1,7 +1,7 @@
 <?php
 
 use App\Enums\CooperativeType;
-use App\Filament\Superadmin\Pages\SimkopdesIntegratedCooperatives;
+use App\Filament\Ops\Pages\SimkopdesIntegratedCooperatives;
 use App\Models\Cooperative;
 use App\Models\User;
 use Filament\Facades\Filament;
@@ -73,7 +73,7 @@ it('menampilkan hanya koperasi yang sudah terverifikasi partnership', function (
 
     $user = User::factory()->create(['cooperative_id' => null]);
 
-    Filament::setCurrentPanel(Filament::getPanel('superadmin'));
+    Filament::setCurrentPanel(Filament::getPanel('ops'));
     $this->actingAs($user);
 
     Livewire::test(SimkopdesIntegratedCooperatives::class)

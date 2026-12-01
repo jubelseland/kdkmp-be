@@ -55,6 +55,7 @@ use App\Observers\ProductObserver;
 use App\Observers\ProgramTransactionObserver;
 use App\Observers\SavingTransactionObserver;
 use App\Observers\SavingWithdrawalObserver;
+use App\Onboarding\CooperativeOnboarding;
 use App\Policies\ActivityPolicy;
 use App\Support\DateRangeQueryMacros;
 use App\Support\Health\ActivityLogGrowthCheck;
@@ -153,6 +154,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Activity::class, ActivityPolicy::class);
 
         ActivityDisplay::widgetsUsing(IndonesianActivityWidgets::replace(...));
+
+        CooperativeOnboarding::configureAuthoringLabels();
 
         Event::listen(EnterImpersonation::class, [LogImpersonationActivity::class, 'handleEnter']);
         Event::listen(LeaveImpersonation::class, [LogImpersonationActivity::class, 'handleLeave']);

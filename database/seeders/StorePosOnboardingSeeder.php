@@ -105,13 +105,11 @@ class StorePosOnboardingSeeder extends CooperativeJourneySeeder
                 'completion_mode' => 'manual',
                 'is_required' => false,
                 'tour_steps' => [
-                    [
-                        'route' => $route('orders'),
-                        'target' => 'part:table',
-                        'title' => ['id' => 'Pesanan online'],
-                        'body' => ['id' => 'Pesanan dari aplikasi anggota muncul di sini. Proses, kirim, lalu selesaikan.'],
-                        'placement' => 'auto',
-                    ],
+                    $this->tableTourStop(
+                        $route('orders'),
+                        ['id' => 'Pesanan online'],
+                        ['id' => 'Pesanan dari aplikasi anggota muncul di sini. Proses, kirim, lalu selesaikan.'],
+                    ),
                     [
                         'route' => $route('orders'),
                         'target' => 'part:search',

@@ -11,6 +11,7 @@ use App\Filament\Resources\Users\UserResource;
 use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\UpdatePassword;
 use App\Models\User;
+use App\Onboarding\CooperativeOnboarding;
 use App\Support\PanelSpaExceptions;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
@@ -64,6 +65,11 @@ class OpsPanelProvider extends PanelProvider
             ])
             ->navigationGroups([
                 NavigationGroup::make()->label('Manajemen Pengguna'),
+                NavigationGroup::make()->label('Pembayaran VA'),
+                NavigationGroup::make()
+                    ->label('Integrasi SIMKOPDES')
+                    ->icon('heroicon-o-cloud-arrow-up'),
+                NavigationGroup::make()->label(CooperativeOnboarding::AUTHORING_NAVIGATION_GROUP),
                 NavigationGroup::make()
                     ->label('Log & Aktivitas')
                     ->icon('heroicon-o-clipboard-document-list'),
@@ -72,6 +78,8 @@ class OpsPanelProvider extends PanelProvider
             ->pages([
                 Dashboard::class,
             ])
+            // Menu teknis platform (pembayaran VA, integrasi SIMKOPDES) yang hanya untuk Ops.
+            ->discoverResources(in: app_path('Filament/Ops/Resources'), for: 'App\\Filament\\Ops\\Resources')
             ->resources([
                 UserResource::class,
                 RoleResource::class,
@@ -98,6 +106,7 @@ class OpsPanelProvider extends PanelProvider
             ], isPersistent: true)
             ->plugins([
                 GlobalSearchModalPlugin::make(),
+                CooperativeOnboarding::forAuthoringPanel(),
                 FilamentShieldPlugin::make()
                     ->scopeToTenant(false)
                     ->navigationGroup('Manajemen Pengguna'),

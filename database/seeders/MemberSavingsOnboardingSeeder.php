@@ -84,13 +84,11 @@ class MemberSavingsOnboardingSeeder extends CooperativeJourneySeeder
                 'completion_mode' => 'manual',
                 'is_required' => false,
                 'tour_steps' => [
-                    [
-                        'route' => $route('saving-withdrawals'),
-                        'target' => 'part:table',
-                        'title' => ['id' => 'Permintaan penarikan'],
-                        'body' => ['id' => 'Anggota mengajukan penarikan dari aplikasi. Periksa saldo, lalu setujui atau tolak di sini.'],
-                        'placement' => 'auto',
-                    ],
+                    $this->tableTourStop(
+                        $route('saving-withdrawals'),
+                        ['id' => 'Permintaan penarikan'],
+                        ['id' => 'Anggota mengajukan penarikan dari aplikasi. Periksa saldo, lalu setujui atau tolak di sini.'],
+                    ),
                     [
                         'route' => $route('saving-withdrawals'),
                         'target' => 'part:search',

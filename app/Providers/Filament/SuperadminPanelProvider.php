@@ -20,7 +20,6 @@ use App\Filament\Resources\Villages\VillageResource;
 use App\Filament\Superadmin\Pages\Dashboard;
 use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\UpdatePassword;
-use App\Onboarding\CooperativeOnboarding;
 use App\Support\PanelSpaExceptions;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
@@ -70,9 +69,6 @@ class SuperadminPanelProvider extends PanelProvider
             ])
             ->navigationGroups([
                 NavigationGroup::make()->label('Manajemen Pengguna'),
-                NavigationGroup::make()
-                    ->label('Integrasi SIMKOPDES')
-                    ->icon('heroicon-o-cloud-arrow-up'),
                 NavigationGroup::make()->label('Master Data'),
                 NavigationGroup::make()->label('Sisa Hasil Usaha'),
                 NavigationGroup::make()->label('Manajemen Koperasi'),
@@ -129,7 +125,6 @@ class SuperadminPanelProvider extends PanelProvider
             ], isPersistent: true)
             ->plugins([
                 GlobalSearchModalPlugin::make(),
-                CooperativeOnboarding::forAuthoringPanel(),
                 BreezyCore::make()
                     ->myProfile(
                         shouldRegisterUserMenu: true,

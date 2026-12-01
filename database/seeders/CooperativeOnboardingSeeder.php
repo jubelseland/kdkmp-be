@@ -69,13 +69,11 @@ class CooperativeOnboardingSeeder extends CooperativeJourneySeeder
                 'completion_mode' => 'manual',
                 'is_required' => false,
                 'tour_steps' => [
-                    [
-                        'route' => $route('chart-of-accounts'),
-                        'target' => 'part:table',
-                        'title' => ['id' => 'Daftar kode akun'],
-                        'body' => ['id' => 'Setiap transaksi simpanan, pinjaman, dan penjualan dicatat ke akun-akun ini secara otomatis.'],
-                        'placement' => 'auto',
-                    ],
+                    $this->tableTourStop(
+                        $route('chart-of-accounts'),
+                        ['id' => 'Daftar kode akun'],
+                        ['id' => 'Setiap transaksi simpanan, pinjaman, dan penjualan dicatat ke akun-akun ini secara otomatis.'],
+                    ),
                     [
                         'route' => $route('chart-of-accounts'),
                         'target' => 'part:search',

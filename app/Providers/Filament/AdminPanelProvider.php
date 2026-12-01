@@ -63,6 +63,7 @@ class AdminPanelProvider extends PanelProvider
                 'primary' => Color::Red,
             ])
             ->navigationGroups(CooperativeMenu::groups())
+            ->navigationItems([CooperativeOnboarding::progressNavigationItem()])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->resources([
                 config('filament-logger.activity_resource'),

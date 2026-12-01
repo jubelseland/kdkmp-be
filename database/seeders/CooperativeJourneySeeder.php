@@ -59,6 +59,30 @@ abstract class CooperativeJourneySeeder extends Seeder
         return "filament.{$panelId}.resources.{$resource}.index";
     }
 
+    /**
+     * Tahap tur yang memperkenalkan tabel sebuah halaman daftar.
+     *
+     * Yang disorot kepala tabel (judul dan toolbar), bukan seluruh tabel: tabel panjang lebih
+     * tinggi dari layar, sehingga popover tidak muat di atas, bawah, atau samping dan terdorong
+     * ke pojok menutupi sidebar. Baris judul kolom juga tidak dipakai karena di layar sempit
+     * lebih lebar dari wadahnya, dan tur akan menggeser tabel ke samping untuk memusatkannya.
+     *
+     * @param  array<string, string>  $title
+     * @param  array<string, string>  $body
+     * @return array<string, mixed>
+     */
+    protected function tableTourStop(string $route, array $title, array $body): array
+    {
+        return [
+            'route' => $route,
+            'target' => 'custom',
+            'selector' => '.fi-ta-header-ctn',
+            'title' => $title,
+            'body' => $body,
+            'placement' => 'bottom',
+        ];
+    }
+
     private function seedFlow(string $panelId): void
     {
         $flow = OnboardingFlow::query()->updateOrCreate(

@@ -60,6 +60,7 @@ class KoperasiPanelProvider extends PanelProvider
                 'primary' => Color::Violet,
             ])
             ->navigationGroups(CooperativeMenu::groups())
+            ->navigationItems([CooperativeOnboarding::progressNavigationItem()])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->resources([
                 config('filament-logger.activity_resource'),

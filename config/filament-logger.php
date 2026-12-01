@@ -1,7 +1,7 @@
 <?php
 
+use App\Filament\Ops\Resources\SimkopdesOutboxes\SimkopdesOutboxResource;
 use App\Filament\Resources\CashFlowReports\CashFlowReportResource;
-use App\Filament\Superadmin\Resources\SimkopdesOutboxes\SimkopdesOutboxResource;
 use MrAdder\FilamentLogger\Loggers\AccessLogger;
 use MrAdder\FilamentLogger\Loggers\ModelLogger;
 use MrAdder\FilamentLogger\Loggers\NotificationLogger;

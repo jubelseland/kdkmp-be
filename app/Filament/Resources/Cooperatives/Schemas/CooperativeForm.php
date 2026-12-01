@@ -19,6 +19,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 
@@ -30,12 +31,13 @@ class CooperativeForm
             ->components([
                 Section::make()
                     ->schema([
-                        ...self::regionFields(),
-                        ...self::registrationFields(),
-                        ...self::mapFields(),
-                        ...self::contactFields(),
-                        ...self::establishedDateFields(),
                         ...self::logoFields(),
+                        ...self::registrationFields(),
+                        ...self::establishedDateFields(),
+                        ...self::contactFields(),
+                        ...self::regionFields(),
+                        ...self::addressFields(),
+                        ...self::mapFields(),
                         ...self::documentFields(),
                     ]),
             ])->columns(1);
@@ -131,13 +133,18 @@ class CooperativeForm
     }
 
     /**
-     * Nomor induk, badan hukum, dan nama.
+     * Nama, nomor induk, dan badan hukum.
      *
      * @return array<int, Component>
      */
     public static function registrationFields(): array
     {
         return [
+            TextInput::make('name')
+                ->label('Nama Koperasi')
+                ->placeholder('KOPERASI DESA MERAH PUTIH KOSAMBI SUKADIRI')
+                ->required()
+                ->maxLength(255),
             TextInput::make('nik')
                 ->label('Nomor Induk Koperasi')
                 ->placeholder('3201234567890123')
@@ -148,16 +155,52 @@ class CooperativeForm
                 ->placeholder('AHU-0033698.AH.01.29.TAHUN 2025')
                 ->maxLength(255)
                 ->unique(ignoreRecord: true),
-            TextInput::make('name')
-                ->label('Nama Koperasi')
-                ->placeholder('KOPERASI DESA MERAH PUTIH KOSAMBI SUKADIRI')
-                ->required()
-                ->maxLength(255),
         ];
     }
 
     /**
-     * Pencarian lokasi, titik peta, dan alamat.
+     * Alamat tertulis beserta RT, RW, dan kode pos.
+     *
+     * @return array<int, Component>
+     */
+    public static function addressFields(): array
+    {
+        return [
+            Textarea::make('address')
+                ->label('Alamat Koperasi')
+                ->placeholder('Jl. Raya Kosambi No. 123, Desa Kosambi, Kecamatan Sukadiri, Kabupaten Tangerang')
+                ->columnSpanFull()
+                ->live()
+                ->afterStateUpdated(function ($state, callable $set): void {
+                    if (filled($state)) {
+                        $set('address_is_manual', true);
+                    }
+                }),
+            Grid::make(3)
+                ->schema([
+                    TextInput::make('rt')
+                        ->label('RT')
+                        ->placeholder('001')
+                        ->inputMode('numeric')
+                        ->maxLength(10),
+                    TextInput::make('rw')
+                        ->label('RW')
+                        ->placeholder('002')
+                        ->inputMode('numeric')
+                        ->maxLength(10),
+                    TextInput::make('postal_code')
+                        ->label('Kode Pos')
+                        ->placeholder('15560')
+                        ->inputMode('numeric')
+                        ->rule('digits:5')
+                        ->validationMessages(['digits' => 'Kode pos harus 5 angka.']),
+                ])
+                ->columnSpanFull(),
+        ];
+    }
+
+    /**
+     * Pencarian lokasi dan titik peta.
      *
      * @return array<int, Component>
      */
@@ -171,7 +214,7 @@ class CooperativeForm
             TextInput::make('geocomplete_query')
                 ->label('Cari lokasi di Google')
                 ->placeholder('Ketik nama jalan, kelurahan, atau kota lalu pilih dari daftar')
-                ->helperText('Hanya untuk menemukan titik di peta. Alamat resmi koperasi tetap di kolom "Alamat koperasi" di atas.')
+                ->helperText('Hanya untuk menemukan titik di peta. Alamat resmi koperasi diisi di kolom "Alamat Koperasi" di atas.')
                 ->dehydrated(false)
                 ->maxLength(255)
                 ->columnSpanFull()
@@ -228,17 +271,6 @@ class CooperativeForm
 
             Hidden::make('latitude')->dehydrated(),
             Hidden::make('longitude')->dehydrated(),
-
-            Textarea::make('address')
-                ->label('Alamat Koperasi')
-                ->placeholder('Jl. Raya Kosambi No. 123, Desa Kosambi, Kecamatan Sukadiri, Kabupaten Tangerang')
-                ->columnSpanFull()
-                ->live()
-                ->afterStateUpdated(function ($state, callable $set): void {
-                    if (filled($state)) {
-                        $set('address_is_manual', true);
-                    }
-                }),
         ];
     }
 

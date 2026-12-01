@@ -61,7 +61,7 @@ class CooperativeProfileInfolist
                         : url('/assets/logos/logo-kdkmp.png'))
                     ->columnSpanFull(),
                 TextEntry::make('name')
-                    ->label('Nama Koperasi')
+                    ->hiddenLabel()
                     ->size(TextSize::Large)
                     ->weight('bold')
                     ->columnSpanFull(),
@@ -138,8 +138,9 @@ class CooperativeProfileInfolist
             ->headerActions([
                 self::editAction('editLocation', 'Ubah lokasi', fn (): array => [
                     ...CooperativeForm::regionFields(),
+                    ...CooperativeForm::addressFields(),
                     ...CooperativeForm::mapFields(),
-                ], ['village_id', 'address', 'latitude', 'longitude'])
+                ], ['village_id', 'address', 'rt', 'rw', 'postal_code', 'latitude', 'longitude'])
                     ->modalWidth(Width::ThreeExtraLarge),
             ])
             ->schema([

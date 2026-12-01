@@ -137,6 +137,36 @@ it('mempertahankan koordinat saat alamat diubah', function () {
         ->and((float) $this->cooperative->longitude)->toBe(106.8);
 });
 
+it('mengisi RT, RW, dan kode pos dari kartu Lokasi', function () {
+    openProfilePanel(profileUser($this->cooperative, PROFILE_EDITOR), $this->cooperative);
+
+    Livewire::test(ViewCooperative::class, ['record' => $this->cooperative->getKey()])
+        ->callAction(cardAction('location', 'editLocation'), ['postal_code' => '155'])
+        ->assertHasFormErrors(['postal_code' => 'digits']);
+
+    Livewire::test(ViewCooperative::class, ['record' => $this->cooperative->getKey()])
+        ->callAction(cardAction('location', 'editLocation'), ['rt' => '001', 'rw' => '002', 'postal_code' => '15560'])
+        ->assertHasNoFormErrors();
+
+    $this->cooperative->refresh();
+
+    expect($this->cooperative->rt)->toBe('001')
+        ->and($this->cooperative->rw)->toBe('002')
+        ->and($this->cooperative->postal_code)->toBe('15560')
+        ->and($this->cooperative->address)->toBe('Jalan Lama 1');
+});
+
+it('mengarahkan menu Data Koperasi langsung ke profil hanya untuk pengelola', function () {
+    $viewUrl = CooperativeResource::getUrl('view', ['record' => $this->cooperative], panel: 'koperasi', tenant: $this->cooperative);
+
+    openProfilePanel(profileUser($this->cooperative, PROFILE_EDITOR), $this->cooperative);
+    expect(CooperativeResource::getNavigationUrl())->toBe($viewUrl);
+
+    openProfilePanel(User::factory()->ops()->create(), $this->cooperative);
+    expect(CooperativeResource::getNavigationUrl())
+        ->toBe(CooperativeResource::getUrl('index', panel: 'koperasi', tenant: $this->cooperative));
+});
+
 it('menyembunyikan ikon pensil dari pengguna tanpa izin ubah', function () {
     openProfilePanel(profileUser($this->cooperative, ['ViewAny:Cooperative', 'View:Cooperative']), $this->cooperative);
 

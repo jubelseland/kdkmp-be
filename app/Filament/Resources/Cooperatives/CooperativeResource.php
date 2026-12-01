@@ -18,6 +18,7 @@ use App\Filament\Resources\Cooperatives\Schemas\CooperativeInfolist;
 use App\Filament\Resources\Cooperatives\Schemas\CooperativeProfileInfolist;
 use App\Filament\Resources\Cooperatives\Tables\CooperativesTable;
 use App\Models\Cooperative;
+use App\Models\User;
 use BackedEnum;
 use Filament\Facades\Filament;
 use Filament\Resources\Resource;
@@ -26,6 +27,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Facades\Auth;
 use UnitEnum;
 
 class CooperativeResource extends Resource
@@ -43,6 +45,41 @@ class CooperativeResource extends Resource
     protected static ?string $pluralModelLabel = 'Data Koperasi';
 
     protected static string|UnitEnum|null $navigationGroup = 'Master Data';
+
+    /**
+     * Di panel koperasi, menu Data Koperasi langsung membuka profil tanpa singgah di daftar.
+     */
+    public static function getNavigationUrl(): string
+    {
+        $profile = static::ownProfileForCurrentUser();
+
+        return $profile
+            ? static::getUrl('view', ['record' => $profile])
+            : parent::getNavigationUrl();
+    }
+
+    /**
+     * Koperasi milik pengelola yang sedang masuk, bila halaman Data Koperasi cukup menampilkan
+     * profilnya. Superadmin tetap melihat daftar karena mengelola banyak koperasi.
+     */
+    public static function ownProfileForCurrentUser(): ?Cooperative
+    {
+        $tenant = Filament::getTenant();
+        $user = Auth::user();
+
+        if (
+            ! CooperativeMenu::isCooperativePanel()
+            || ! $tenant instanceof Cooperative
+            || ! $user instanceof User
+            || $user->isSuperAdmin()
+            || $user->hasRole('super_admin')
+            || ! static::canView($tenant)
+        ) {
+            return null;
+        }
+
+        return $tenant;
+    }
 
     public static function form(Schema $schema): Schema
     {

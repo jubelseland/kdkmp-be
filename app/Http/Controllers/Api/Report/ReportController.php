@@ -82,7 +82,7 @@ class ReportController extends Controller
     {
         return $this->downloadCooperativeDocument(
             $request,
-            'ad_file',
+            'ad',
             'AD',
             'File AD tidak tersedia',
             'report.ad_unavailable',
@@ -95,7 +95,7 @@ class ReportController extends Controller
     {
         return $this->downloadCooperativeDocument(
             $request,
-            'art_file',
+            'art',
             'ART',
             'File ART tidak tersedia',
             'report.art_unavailable',
@@ -114,7 +114,7 @@ class ReportController extends Controller
 
     private function downloadCooperativeDocument(
         Request $request,
-        string $attribute,
+        string $code,
         string $prefix,
         string $unavailableMessage,
         string $unavailableCode,
@@ -139,7 +139,7 @@ class ReportController extends Controller
                 );
             }
 
-            $key = $cooperative->{$attribute};
+            $key = $cooperative->legalDocumentPath($code);
             if (! $key) {
                 return $this->notFoundResponse($unavailableMessage, $unavailableCode);
             }

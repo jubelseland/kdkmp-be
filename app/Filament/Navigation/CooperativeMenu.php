@@ -4,6 +4,7 @@ namespace App\Filament\Navigation;
 
 use App\Filament\Pages;
 use App\Filament\Resources;
+use Filament\Facades\Filament;
 use Filament\Navigation\NavigationGroup;
 
 /**
@@ -24,6 +25,12 @@ final class CooperativeMenu
      * @var array<int, string>
      */
     public const PANELS = ['admin', 'koperasi'];
+
+    /** Apakah panel yang sedang dibuka adalah panel pengelola koperasi. */
+    public static function isCooperativePanel(): bool
+    {
+        return in_array(Filament::getCurrentPanel()?->getId(), self::PANELS, true);
+    }
 
     /**
      * Grup berurutan sesuai tampilan. Ikon ada di grup, bukan di menu di dalamnya.

@@ -15,6 +15,8 @@ Fondasi: [overview](../_conventions/overview.md) · [error handling](../_convent
 Semua endpoint: Sanctum + `member.exists` + `throttle:api`.  
 Tidak ada mutasi / idempotency di modul ini.
 
+Sumber berkas AD/ART (ringkasan dan unduh): dokumen koperasi berjenis `ad` / `art` (tab **Dokumen** di panel). Bila belum ada, dipakai berkas lama pada data koperasi.
+
 ## Daftar endpoint
 
 | Method | Path | Keterangan |

@@ -5,8 +5,10 @@ namespace App\Filament\Resources\Cooperatives\Pages;
 use App\Enums\CooperativeType;
 use App\Exports\CooperativeExport;
 use App\Exports\CooperativeTemplateExport;
+use App\Filament\Navigation\CooperativeMenu;
 use App\Filament\Resources\Cooperatives\CooperativeResource;
 use App\Imports\CooperativeImport;
+use App\Models\Cooperative;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
@@ -24,6 +26,29 @@ use Maatwebsite\Excel\Facades\Excel;
 class ListCooperatives extends ListRecords
 {
     protected static string $resource = CooperativeResource::class;
+
+    /**
+     * Pengelola koperasi hanya punya satu data, jadi langsung dibukakan profilnya.
+     * Superadmin tetap melihat daftar karena mengelola banyak koperasi.
+     */
+    public function mount(): void
+    {
+        parent::mount();
+
+        $tenant = Filament::getTenant();
+        $user = Auth::user();
+
+        if (
+            CooperativeMenu::isCooperativePanel()
+            && $tenant instanceof Cooperative
+            && $user instanceof User
+            && ! $user->isSuperAdmin()
+            && ! $user->hasRole('super_admin')
+            && CooperativeResource::canView($tenant)
+        ) {
+            $this->redirect(CooperativeResource::getUrl('view', ['record' => $tenant]));
+        }
+    }
 
     protected function getHeaderActions(): array
     {

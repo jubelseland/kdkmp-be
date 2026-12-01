@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Cooperatives;
 
 use App\Enums\CooperativeType;
+use App\Filament\Navigation\CooperativeMenu;
 use App\Filament\Resources\Cooperatives\Pages\CreateCooperative;
 use App\Filament\Resources\Cooperatives\Pages\EditCooperative;
 use App\Filament\Resources\Cooperatives\Pages\ListCooperatives;
@@ -14,6 +15,7 @@ use App\Filament\Resources\Cooperatives\RelationManagers\OfficialsRelationManage
 use App\Filament\Resources\Cooperatives\RelationManagers\PerformanceAssessmentsRelationManager;
 use App\Filament\Resources\Cooperatives\Schemas\CooperativeForm;
 use App\Filament\Resources\Cooperatives\Schemas\CooperativeInfolist;
+use App\Filament\Resources\Cooperatives\Schemas\CooperativeProfileInfolist;
 use App\Filament\Resources\Cooperatives\Tables\CooperativesTable;
 use App\Models\Cooperative;
 use BackedEnum;
@@ -49,7 +51,10 @@ class CooperativeResource extends Resource
 
     public static function infolist(Schema $schema): Schema
     {
-        return CooperativeInfolist::configure($schema);
+        // Panel pengelola koperasi menampilkan profil berupa kartu yang bisa diubah satu per satu.
+        return CooperativeMenu::isCooperativePanel()
+            ? CooperativeProfileInfolist::configure($schema)
+            : CooperativeInfolist::configure($schema);
     }
 
     public static function table(Table $table): Table
@@ -59,13 +64,23 @@ class CooperativeResource extends Resource
 
     public static function getRelations(): array
     {
-        return [
+        $relations = [
             OfficialsRelationManager::class,
             BusinessActivitiesRelationManager::class,
             DocumentsRelationManager::class,
             'monitorings' => MonitoringsRelationManager::class,
             PerformanceAssessmentsRelationManager::class,
         ];
+
+        // Di panel pengelola koperasi, Dokumen berada tepat di sebelah tab Profil.
+        if (CooperativeMenu::isCooperativePanel()) {
+            return [
+                DocumentsRelationManager::class,
+                ...array_filter($relations, fn (string $manager): bool => $manager !== DocumentsRelationManager::class),
+            ];
+        }
+
+        return $relations;
     }
 
     public static function getPages(): array

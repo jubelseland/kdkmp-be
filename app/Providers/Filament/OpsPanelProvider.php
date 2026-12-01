@@ -11,6 +11,7 @@ use App\Filament\Resources\Users\UserResource;
 use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\UpdatePassword;
 use App\Models\User;
+use App\Onboarding\CooperativeOnboarding;
 use App\Support\PanelSpaExceptions;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
@@ -23,7 +24,9 @@ use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
+use Filament\Resources\Pages\ListRecords;
 use Filament\Support\Colors\Color;
+use Filament\Tables\Table;
 use Filament\Widgets\AccountWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -62,6 +65,11 @@ class OpsPanelProvider extends PanelProvider
             ])
             ->navigationGroups([
                 NavigationGroup::make()->label('Manajemen Pengguna'),
+                NavigationGroup::make()->label('Pembayaran VA'),
+                NavigationGroup::make()
+                    ->label('Integrasi SIMKOPDES')
+                    ->icon('heroicon-o-cloud-arrow-up'),
+                NavigationGroup::make()->label(CooperativeOnboarding::AUTHORING_NAVIGATION_GROUP),
                 NavigationGroup::make()
                     ->label('Log & Aktivitas')
                     ->icon('heroicon-o-clipboard-document-list'),
@@ -70,6 +78,8 @@ class OpsPanelProvider extends PanelProvider
             ->pages([
                 Dashboard::class,
             ])
+            // Menu teknis platform (pembayaran VA, integrasi SIMKOPDES) yang hanya untuk Ops.
+            ->discoverResources(in: app_path('Filament/Ops/Resources'), for: 'App\\Filament\\Ops\\Resources')
             ->resources([
                 UserResource::class,
                 RoleResource::class,
@@ -96,6 +106,7 @@ class OpsPanelProvider extends PanelProvider
             ], isPersistent: true)
             ->plugins([
                 GlobalSearchModalPlugin::make(),
+                CooperativeOnboarding::forAuthoringPanel(),
                 FilamentShieldPlugin::make()
                     ->scopeToTenant(false)
                     ->navigationGroup('Manajemen Pengguna'),
@@ -143,7 +154,11 @@ class OpsPanelProvider extends PanelProvider
                     ->url(fn (): string => MyProfilePage::getUrl())
                     ->icon('heroicon-o-cog-6-tooth'),
             ])
-            ->plugin(SkeletonLoadingPlugin::make())
+            ->plugin(
+                SkeletonLoadingPlugin::make()
+                    ->deferTables(fn (Table $table): bool => $table->getLivewire() instanceof ListRecords)
+                    ->showSkeletonsOnTableUpdate()
+            )
             ->databaseNotifications()
             ->databaseNotificationsPolling('120s')
             ->defaultAvatarProvider(InitialsAvatarProvider::class)

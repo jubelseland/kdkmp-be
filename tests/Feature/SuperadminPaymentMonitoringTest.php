@@ -2,11 +2,11 @@
 
 use App\Enums\Affiliation;
 use App\Enums\CooperativeType;
-use App\Filament\Superadmin\Resources\PaymentReconciliations\Pages\ListPaymentReconciliations;
-use App\Filament\Superadmin\Resources\PaymentReconciliations\Pages\ViewPaymentReconciliation;
-use App\Filament\Superadmin\Resources\PaymentReconciliations\PaymentReconciliationResource;
-use App\Filament\Superadmin\Resources\PaymentReviews\Pages\ListPaymentReviews;
-use App\Filament\Superadmin\Resources\PaymentReviews\PaymentReviewResource;
+use App\Filament\Ops\Resources\PaymentReconciliations\Pages\ListPaymentReconciliations;
+use App\Filament\Ops\Resources\PaymentReconciliations\Pages\ViewPaymentReconciliation;
+use App\Filament\Ops\Resources\PaymentReconciliations\PaymentReconciliationResource;
+use App\Filament\Ops\Resources\PaymentReviews\Pages\ListPaymentReviews;
+use App\Filament\Ops\Resources\PaymentReviews\PaymentReviewResource;
 use App\Models\Cooperative;
 use App\Models\PaymentGatewayCallbackEvent;
 use App\Models\PaymentGatewayReconciliation;
@@ -21,7 +21,7 @@ use Livewire\Livewire;
 
 beforeEach(function (): void {
     Schema::disableForeignKeyConstraints();
-    Filament::setCurrentPanel(Filament::getPanel('superadmin'));
+    Filament::setCurrentPanel(Filament::getPanel('ops'));
 });
 
 afterEach(function (): void {

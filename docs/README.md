@@ -15,6 +15,11 @@ Konvensi terkait:
 
 Uji manual (Bruno): [bruno/README.md](./bruno/README.md)
 
+## Produk
+
+- [Roadmap produk](./product/roadmap.md) — urutan pengerjaan terpusat (portal, pimpinan, identitas, API)
+- [Portal pimpinan KDKMP](./product/portal-pimpinan.md) — spesifikasi detail portal eksekutif (monitoring, KKPKK, pembinaan, pemetaan)
+
 ## Panduan pengembangan
 
 - [Contributing](./CONTRIBUTING.md) — konvensi kontribusi & struktur
@@ -29,6 +34,7 @@ Uji manual (Bruno): [bruno/README.md](./bruno/README.md)
 
 ## UAT & security
 
+- [UAT portal pimpinan](./uat/portal-pimpinan.md) — checklist berurutan: input dinas → menu pimpinan → laporan
 - [UAT multi satuan POS](./uat/multi-satuan-pos.md)
 - [Security headers](./security/headers.md)
 - [Security file upload](./security/file-upload.md)
@@ -40,4 +46,4 @@ Perubahan penting pada docs: [CHANGELOG.md](./CHANGELOG.md)
 ---
 
 **API kanonik:** `/api/v1`  
-**Last updated:** 22 Juli 2026
+**Last updated:** 2 September 2026

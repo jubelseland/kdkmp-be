@@ -7,6 +7,7 @@ use App\Filament\Navigation\CooperativeMenu;
 use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\UpdatePassword;
 use App\Models\Cooperative;
+use App\Onboarding\CooperativeOnboarding;
 use App\Support\PanelSpaExceptions;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
@@ -17,7 +18,9 @@ use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Panel;
 use Filament\PanelProvider;
+use Filament\Resources\Pages\ListRecords;
 use Filament\Support\Colors\Color;
+use Filament\Tables\Table;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -57,6 +60,7 @@ class KoperasiPanelProvider extends PanelProvider
                 'primary' => Color::Violet,
             ])
             ->navigationGroups(CooperativeMenu::groups())
+            ->navigationItems([CooperativeOnboarding::progressNavigationItem()])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->resources([
                 config('filament-logger.activity_resource'),
@@ -82,13 +86,18 @@ class KoperasiPanelProvider extends PanelProvider
             ->tenantMiddleware([
                 SetPermissionTeam::class,
             ], isPersistent: true)
-            ->plugin(SkeletonLoadingPlugin::make())
+            ->plugin(
+                SkeletonLoadingPlugin::make()
+                    ->deferTables(fn (Table $table): bool => $table->getLivewire() instanceof ListRecords)
+                    ->showSkeletonsOnTableUpdate()
+            )
             ->databaseNotifications()
             ->databaseNotificationsPolling('120s')
             ->defaultAvatarProvider(InitialsAvatarProvider::class)
             ->databaseTransactions()
             ->plugins([
                 GlobalSearchModalPlugin::make(),
+                CooperativeOnboarding::forCooperativePanel(),
                 BreezyCore::make()
                     ->myProfile(
                         shouldRegisterUserMenu: true,

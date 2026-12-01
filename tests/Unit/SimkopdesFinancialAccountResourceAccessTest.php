@@ -1,6 +1,6 @@
 <?php
 
-use App\Filament\Superadmin\Resources\SimkopdesFinancialAccounts\SimkopdesFinancialAccountResource;
+use App\Filament\Ops\Resources\SimkopdesFinancialAccounts\SimkopdesFinancialAccountResource;
 use App\Models\Cooperative;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;

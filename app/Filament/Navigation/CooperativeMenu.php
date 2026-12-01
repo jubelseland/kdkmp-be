@@ -54,7 +54,7 @@ final class CooperativeMenu
     public static function pinned(): array
     {
         return [
-            Pages\Dashboard::class => ['label' => 'Dasbor', 'sort' => -40],
+            Pages\Dashboard::class => ['label' => 'Dashboard', 'sort' => -40],
             Pages\Pos::class => ['label' => 'Kasir', 'sort' => -30],
             Resources\PaymentGatewayCallbackEvents\PaymentGatewayCallbackEventResource::class => ['label' => 'Pembayaran Perlu Ditinjau', 'sort' => -20],
             Pages\HomePage::class => ['label' => 'Halaman Beranda', 'sort' => -10],

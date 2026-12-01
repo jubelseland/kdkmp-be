@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "1d7298bee54bd418e3eab31131b8590b",
+    "content-hash": "feaf8e382e94b5e6f70d8ba2653b818d",
     "packages": [
         {
             "name": "achyutn/filament-log-viewer",
@@ -13848,6 +13848,78 @@
                 }
             ],
             "time": "2026-04-26T05:33:54+00:00"
+        },
+        {
+            "name": "wallacemartinss/filament-onboarding",
+            "version": "v2.7.2",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/wallacemartinss/filament-onboarding.git",
+                "reference": "2a8256a91d1abe99553bfa256c0e926be5e0be2a"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/wallacemartinss/filament-onboarding/zipball/2a8256a91d1abe99553bfa256c0e926be5e0be2a",
+                "reference": "2a8256a91d1abe99553bfa256c0e926be5e0be2a",
+                "shasum": ""
+            },
+            "require": {
+                "filament/filament": "^5.0",
+                "php": "^8.2",
+                "spatie/laravel-package-tools": "^1.16"
+            },
+            "require-dev": {
+                "laravel/pint": "^1.26",
+                "orchestra/testbench": "^10.0",
+                "phpunit/phpunit": "^11.0",
+                "wallacemartinss/filament-icon-picker": "^2.0"
+            },
+            "suggest": {
+                "wallacemartinss/filament-icon-picker": "Turns the icon field of flows and steps into a visual picker over every installed icon set (^2.0)."
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "aliases": {
+                        "Onboarding": "Wallacemartinss\\FilamentOnboarding\\Facades\\Onboarding"
+                    },
+                    "providers": [
+                        "Wallacemartinss\\FilamentOnboarding\\FilamentOnboardingServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Wallacemartinss\\FilamentOnboarding\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Wallace Martins",
+                    "email": "wallacemartinss@gmail.com",
+                    "role": "Developer"
+                }
+            ],
+            "description": "Database-driven onboarding for Filament: progress checklists and guided spotlight tours, translatable to any locale.",
+            "homepage": "https://github.com/wallacemartinss/filament-onboarding",
+            "keywords": [
+                "checklist",
+                "filament",
+                "filament-plugin",
+                "laravel",
+                "onboarding",
+                "product-tour",
+                "walkthrough"
+            ],
+            "support": {
+                "issues": "https://github.com/wallacemartinss/filament-onboarding/issues",
+                "source": "https://github.com/wallacemartinss/filament-onboarding/tree/v2.7.2"
+            },
+            "time": "2026-11-01T21:20:19+00:00"
         },
         {
             "name": "web-auth/cose-lib",

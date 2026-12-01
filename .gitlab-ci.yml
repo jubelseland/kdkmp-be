@@ -23,6 +23,7 @@ before_script:
 
 stages:
   - build
+  - migrate
   - deploy
 
 ### BUILD STAGE STARTS HERE ###
@@ -56,6 +57,19 @@ build-prod:
 
 ### BUILD STAGE ENDS HERE ###
 
+### MIGRATE STAGE STARTS HERE ###
+migrate-dev:
+  stage: migrate
+  environment: development
+  resource_group: development
+  script:
+    - echo "$DOCKER_REGISTRY_PASSWORD" | docker login "$DOCKER_REGISTRY_ADDR" --username "$DOCKER_REGISTRY_USERNAME" --password-stdin
+    - DOCKER_HOST="ssh://$INSTANCE_DEV_USER@$INSTANCE_DEV_IP" docker run --rm "$CACHE_IMAGE:dev-${CI_COMMIT_SHORT_SHA}" php artisan migrate --force --isolated
+  only:
+    - dev
+
+### MIGRATE STAGE ENDS HERE ###
+
 ### DEPLOY STAGE STARTS HERE ###
 deploy-dev:
   stage: deploy
@@ -67,7 +81,6 @@ deploy-dev:
     - echo "Application successfully deployed."
   only:
     - dev
-
 
 deploy-production:
   stage: deploy

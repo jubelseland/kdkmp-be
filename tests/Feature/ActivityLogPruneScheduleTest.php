@@ -1,6 +1,6 @@
 <?php
 
-use App\Filament\Superadmin\Resources\SimkopdesOutboxes\SimkopdesOutboxResource;
+use App\Filament\Ops\Resources\SimkopdesOutboxes\SimkopdesOutboxResource;
 use App\Models\Activity;
 use Filament\Facades\Filament;
 use Illuminate\Console\Scheduling\Schedule;

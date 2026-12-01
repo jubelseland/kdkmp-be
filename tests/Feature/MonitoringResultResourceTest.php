@@ -127,6 +127,9 @@ it('catatan monitoring yang belum dikunjungi tidak ditampilkan ke koperasi', fun
 });
 
 it('koperasi membuka detail lengkap monitoringnya', function (): void {
+    // Masih di dalam tenggat 90 hari sejak kunjungan 10 Agustus, agar temuan terbuka tidak berstatus Terlambat.
+    $this->travelTo('2026-08-15 08:00:00');
+
     $own = monitoringResultCooperative('KDKMP Detail');
     $monitoring = monitoringResultFor($own, $this->period);
 

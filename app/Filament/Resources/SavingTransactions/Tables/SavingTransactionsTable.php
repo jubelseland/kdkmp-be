@@ -8,9 +8,6 @@ use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\ForceDeleteBulkAction;
-use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Textarea;
@@ -34,16 +31,14 @@ class SavingTransactionsTable
                     ->label('Nomor Referensi')
                     ->searchable()
                     ->sortable(),
+                // Nama anggota, nomor rekening, dan jenis simpanan digabung dalam satu kolom.
                 TextColumn::make('savingAccount.member.full_name')
-                    ->label('Nama Anggota')
-                    ->searchable()
-                    ->sortable(),
-                TextColumn::make('savingAccount.account_number')
-                    ->label('Rekening Simpanan')
-                    ->badge()
-                    ->color('info')
-                    ->description(fn ($record) => $record->savingAccount->savingType->name)
-                    ->searchable()
+                    ->label('Anggota')
+                    ->description(fn ($record): string => collect([
+                        $record->savingAccount?->account_number,
+                        $record->savingAccount?->savingType?->name,
+                    ])->filter()->implode(' · '))
+                    ->searchable(['savingAccount.member.full_name', 'savingAccount.account_number'])
                     ->sortable(),
                 TextColumn::make('transaction_type')
                     ->label('Jenis Transaksi')
@@ -79,11 +74,13 @@ class SavingTransactionsTable
                 TextColumn::make('balance_before')
                     ->label('Saldo Sebelum')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('balance_after')
                     ->label('Saldo Sesudah')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('paymentMethod.name')
                     ->label('Metode Pembayaran')
                     ->searchable()
@@ -112,33 +109,27 @@ class SavingTransactionsTable
                         'cancelled' => 'Dibatalkan',
                         default => $state,
                     })
+                    // Alasan penolakan tampil di bawah status, bukan kolom sendiri yang kosong untuk
+                    // hampir semua baris.
+                    ->description(fn ($record): ?string => $record->confirmation_status === 'rejected' && filled($record->rejection_reason)
+                        ? str($record->rejection_reason)->limit(40)->toString()
+                        : null)
+                    ->tooltip(fn ($record): ?string => $record->confirmation_status === 'rejected' ? $record->rejection_reason : null)
                     ->sortable(),
                 TextColumn::make('transaction_date')
                     ->label('Tanggal Transaksi')
                     ->date('d M Y')
-                    ->searchable()
                     ->sortable(),
 
                 TextColumn::make('processedBy.name')
                     ->label('Diproses Oleh')
                     ->placeholder('Belum diproses')
                     ->searchable()
-                    ->sortable(),
-
-                TextColumn::make('rejection_reason')
-                    ->label('Alasan Penolakan')
-                    ->placeholder('-')
-                    ->limit(50)
-                    ->tooltip(function (TextColumn $column): ?string {
-                        $state = $column->getState();
-                        if (strlen($state) <= 50) {
-                            return null;
-                        }
-
-                        return $state;
-                    })
-                    ->visible(fn ($record) => $record && $record->confirmation_status === 'rejected'),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
+            // Rekening dan jenis simpanan dipakai kolom Anggota; tanpa ini tiap baris memicu query tambahan.
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('savingAccount.savingType'))
             ->defaultSort('created_at', 'desc')
             ->filters([
                 // Filter berdasarkan jenis transaksi
@@ -402,9 +393,6 @@ class SavingTransactionsTable
                                     ->send();
                             }
                         }),
-                    DeleteBulkAction::make(),
-                    ForceDeleteBulkAction::make(),
-                    RestoreBulkAction::make(),
                 ]),
             ]);
     }

@@ -2,14 +2,8 @@
 
 namespace App\Filament\Resources\SavingAccounts\Tables;
 
-use App\Models\SavingType;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Actions\ForceDeleteBulkAction;
-use Filament\Actions\RestoreBulkAction;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 
@@ -44,30 +38,13 @@ class SavingAccountsTable
                     ->prefix('Rp ')
                     ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
             ])
+            // Filter jenis simpanan dihapus karena sudah ada sebagai tab di atas tabel. Aksi massal
+            // dibuang: rekening berisi saldo anggota, jadi hapus hanya lewat halaman Ubah per rekening.
             ->filters([
-                // Filter berdasarkan jenis simpanan
-                SelectFilter::make('saving_type_id')
-                    ->label('Jenis Simpanan')
-                    ->multiple()
-                    ->searchable()
-                    ->preload()
-                    ->options(
-                        SavingType::query()
-                            ->orderBy('name')
-                            ->pluck('name', 'id')
-                            ->toArray()
-                    ),
                 TrashedFilter::make(),
             ])
             ->recordActions([
                 // EditAction::make(),
-            ])
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                    ForceDeleteBulkAction::make(),
-                    RestoreBulkAction::make(),
-                ]),
             ]);
     }
 }

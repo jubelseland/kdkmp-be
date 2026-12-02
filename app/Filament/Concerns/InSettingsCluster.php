@@ -38,7 +38,9 @@ trait InSettingsCluster
 
     public static function getNavigationIcon(): string|BackedEnum|Htmlable|null
     {
-        return self::cooperativeSetting() ? null : parent::getNavigationIcon();
+        return self::cooperativeSetting()
+            ? CooperativeSettings::icons()[static::class] ?? null
+            : parent::getNavigationIcon();
     }
 
     /**

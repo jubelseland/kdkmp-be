@@ -5,6 +5,7 @@ namespace App\Filament\Navigation;
 use App\Filament\Clusters\Pengaturan\PengaturanCluster;
 use App\Filament\Resources;
 use Filament\Panel;
+use Filament\Support\Icons\Heroicon;
 
 /**
  * Menu Pengaturan panel pengelola koperasi: satu menu di sidebar yang membuka
@@ -38,6 +39,24 @@ final class CooperativeSettings
             'Toko' => [
                 Resources\DeliverySettings\DeliverySettingResource::class => 'Ongkos Kirim',
             ],
+        ];
+    }
+
+    /**
+     * Ikon tiap menu di menu samping Pengaturan, menggantikan titik bawaan Filament.
+     *
+     * @return array<class-string, Heroicon>
+     */
+    public static function icons(): array
+    {
+        return [
+            Resources\SavingTypes\SavingTypeResource::class => Heroicon::OutlinedBanknotes,
+            Resources\LoanTypes\LoanTypeResource::class => Heroicon::OutlinedCreditCard,
+            Resources\PaymentMethods\PaymentMethodResource::class => Heroicon::OutlinedWallet,
+            Resources\ChartOfAccounts\ChartOfAccountResource::class => Heroicon::OutlinedQueueList,
+            Resources\ShuAllocationTypes\ShuAllocationTypeResource::class => Heroicon::OutlinedChartPie,
+            Resources\ShuAllocationSettings\ShuAllocationSettingResource::class => Heroicon::OutlinedAdjustmentsHorizontal,
+            Resources\DeliverySettings\DeliverySettingResource::class => Heroicon::OutlinedTruck,
         ];
     }
 

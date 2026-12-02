@@ -74,7 +74,10 @@ class MembersTable
                 TextColumn::make('phone')
                     ->label('Kontak')
                     ->description(fn ($record): string => $record->user?->email ?: 'Email tidak diisi')
-                    ->searchable(['phone', 'user.email']),
+                    // Cari telepon atau email akun. Kolom relasi di dalam array tidak didukung Filament.
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query
+                        ->where('phone', 'like', "%{$search}%")
+                        ->orWhereHas('user', fn (Builder $user): Builder => $user->where('email', 'like', "%{$search}%"))),
                 TextColumn::make('membership_status')
                     ->label('Status')
                     ->badge()

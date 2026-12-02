@@ -230,3 +230,66 @@ it('menampilkan daftar transaksi simpanan tanpa query tambahan per baris', funct
 
     $component->assertSee(['Anggota 000001', 'Simpanan Pokok', 'Bukti transfer tidak jelas']);
 });
+
+it('mencari anggota lewat nama, nomor telepon, dan email akun', function () {
+    ['members' => $members, 'cooperative' => $cooperative] = memberSavingListFixture();
+
+    $account = User::factory()->create(['cooperative_id' => $cooperative->id, 'email' => 'ketua.unik@koperasi.test']);
+    $members[2]->update(['user_id' => $account->id]);
+
+    Livewire::test(ListMembers::class)
+        ->searchTable('Anggota 000001')
+        ->assertCanSeeTableRecords([$members[0]])
+        ->assertCanNotSeeTableRecords([$members[1], $members[2]])
+        ->searchTable($members[1]->phone)
+        ->assertCanSeeTableRecords([$members[1]])
+        ->assertCanNotSeeTableRecords([$members[0]])
+        ->searchTable('ketua.unik')
+        ->assertCanSeeTableRecords([$members[2]])
+        ->assertCanNotSeeTableRecords([$members[0], $members[1]]);
+});
+
+it('mencari transaksi simpanan lewat nomor referensi, nama anggota, dan nomor rekening', function () {
+    ['cooperative' => $cooperative, 'members' => $members, 'types' => $types] = memberSavingListFixture();
+
+    $paymentMethod = PaymentMethod::create(['cooperative_id' => $cooperative->id, 'name' => 'Transfer Test', 'type' => 'bank_transfer', 'is_active' => true, 'requires_proof' => false]);
+
+    $transactions = collect([0, 1, 2])->map(function (int $i) use ($cooperative, $members, $types, $paymentMethod): SavingTransaction {
+        $account = $members[$i]->createSavingAccount($types[0]);
+
+        return SavingTransaction::create([
+            'cooperative_id' => $cooperative->id,
+            'saving_account_id' => $account->id,
+            'payment_method_id' => $paymentMethod->id,
+            'transaction_type' => 'pokok',
+            'amount' => 10_000,
+            'balance_before' => 0,
+            'balance_after' => 0,
+            'confirmation_status' => 'confirmed',
+            'reference_number' => "REF-CARI-{$i}",
+            'transaction_date' => now()->toDateString(),
+        ]);
+    });
+
+    $accountNumber = $transactions[1]->savingAccount->account_number;
+
+    Livewire::test(ListSavingTransactions::class)
+        ->searchTable('REF-CARI-0')
+        ->assertCanSeeTableRecords([$transactions[0]])
+        ->assertCanNotSeeTableRecords([$transactions[1], $transactions[2]])
+        ->searchTable('Anggota 000003')
+        ->assertCanSeeTableRecords([$transactions[2]])
+        ->assertCanNotSeeTableRecords([$transactions[0], $transactions[1]])
+        ->searchTable($accountNumber)
+        ->assertCanSeeTableRecords([$transactions[1]])
+        ->assertCanNotSeeTableRecords([$transactions[0], $transactions[2]]);
+});
+
+it('menyediakan indeks untuk urutan terbaru dan agregat daftar transaksi simpanan', function () {
+    $indexes = collect(DB::select('SHOW INDEX FROM saving_transactions'))->groupBy('Key_name');
+
+    expect($indexes['idx_saving_trans_coop_created']->pluck('Column_name')->all())
+        ->toBe(['cooperative_id', 'created_at', 'id'])
+        ->and($indexes['idx_saving_trans_coop_status_cover']->pluck('Column_name')->all())
+        ->toBe(['cooperative_id', 'confirmation_status', 'deleted_at', 'transaction_type', 'amount']);
+});

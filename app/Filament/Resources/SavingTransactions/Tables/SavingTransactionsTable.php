@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\SavingTransactions\Tables;
 
+use App\Models\Member;
+use App\Models\SavingAccount;
 use App\Services\SavingTransactionSettlementService;
 use App\Support\MediaUrl;
 use Filament\Actions\Action;
@@ -38,7 +40,17 @@ class SavingTransactionsTable
                         $record->savingAccount?->account_number,
                         $record->savingAccount?->savingType?->name,
                     ])->filter()->implode(' · '))
-                    ->searchable(['savingAccount.member.full_name', 'savingAccount.account_number'])
+                    // Cari nama anggota atau nomor rekening. Array kolom relasi tidak didukung Filament,
+                    // jadi pencarian ditulis manual. Rekening yang cocok dicari lebih dulu (ratusan
+                    // baris), lalu transaksinya diambil lewat saving_account_id; bentuk whereHas
+                    // bersarang memeriksa setiap transaksi satu per satu dan lambat untuk data besar.
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereIn(
+                        'saving_account_id',
+                        SavingAccount::query()
+                            ->select('id')
+                            ->where('account_number', 'like', "%{$search}%")
+                            ->orWhereIn('member_id', Member::query()->select('id')->where('full_name', 'like', "%{$search}%")),
+                    ))
                     ->sortable(),
                 TextColumn::make('transaction_type')
                     ->label('Jenis Transaksi')
@@ -83,7 +95,6 @@ class SavingTransactionsTable
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('paymentMethod.name')
                     ->label('Metode Pembayaran')
-                    ->searchable()
                     ->sortable(),
                 TextColumn::make('confirmation_status')
                     ->label('Status')
@@ -124,12 +135,9 @@ class SavingTransactionsTable
                 TextColumn::make('processedBy.name')
                     ->label('Diproses Oleh')
                     ->placeholder('Belum diproses')
-                    ->searchable()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
-            // Rekening dan jenis simpanan dipakai kolom Anggota; tanpa ini tiap baris memicu query tambahan.
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('savingAccount.savingType'))
             ->defaultSort('created_at', 'desc')
             ->filters([
                 // Filter berdasarkan jenis transaksi

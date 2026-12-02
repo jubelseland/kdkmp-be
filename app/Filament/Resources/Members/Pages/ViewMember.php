@@ -7,6 +7,7 @@ use App\Filament\Resources\Members\Actions\GrantManagerAccessAction;
 use App\Filament\Resources\Members\Actions\RejectMemberAction;
 use App\Filament\Resources\Members\MemberResource;
 use BackedEnum;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
@@ -17,7 +18,7 @@ class ViewMember extends ViewRecord
 {
     protected static string $resource = MemberResource::class;
 
-    /** Detail menjadi tab pertama, berdampingan dengan tab Alamat Pengiriman (relation manager). */
+    /** Detail menjadi tab pertama, berdampingan dengan tab Dokumen, Rekening Bank, dan Alamat Pengiriman. */
     public function hasCombinedRelationManagerTabsWithContent(): bool
     {
         return true;
@@ -33,14 +34,25 @@ class ViewMember extends ViewRecord
         return Heroicon::OutlinedIdentification;
     }
 
+    /**
+     * Ubah sebagai tombol utama; akses pengelola dan hapus di menu titik tiga.
+     * Setujui dan Tolak hanya muncul untuk anggota yang menunggu persetujuan.
+     */
     protected function getHeaderActions(): array
     {
         return [
-            GrantManagerAccessAction::make(),
             ApproveMemberAction::make(),
             RejectMemberAction::make(),
             EditAction::make(),
-            DeleteAction::make(),
+            ActionGroup::make([
+                GrantManagerAccessAction::make(),
+                DeleteAction::make(),
+            ])
+                ->label('Lainnya')
+                ->icon(Heroicon::EllipsisVertical)
+                ->color('gray')
+                ->button()
+                ->hiddenLabel(),
         ];
     }
 }

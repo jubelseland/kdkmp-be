@@ -282,34 +282,40 @@ class ListMembers extends ListRecords
 
     public function getTabs(): array
     {
+        // Satu query GROUP BY untuk semua badge tab (sebelumnya satu COUNT per tab).
+        $counts = Member::query()
+            ->selectRaw('membership_status, COUNT(*) as total')
+            ->groupBy('membership_status')
+            ->pluck('total', 'membership_status');
+
         return [
             'all' => Tab::make('Semua anggota')
                 ->icon('heroicon-m-user-group')
-                ->badge(Member::query()->count())
+                ->badge((int) $counts->sum())
                 ->badgeColor('info'),
             'pending' => Tab::make('Anggota menunggu persetujuan')
                 ->icon('heroicon-m-clock')
-                ->badge(Member::query()->where('membership_status', 'pending')->count())
+                ->badge((int) ($counts['pending'] ?? 0))
                 ->badgeColor('warning')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('membership_status', 'pending')),
             'active' => Tab::make('Anggota aktif')
                 ->icon('heroicon-m-user-group')
-                ->badge(Member::query()->where('membership_status', 'active')->count())
+                ->badge((int) ($counts['active'] ?? 0))
                 ->badgeColor('success')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('membership_status', 'active')),
             'inactive' => Tab::make('Anggota tidak aktif')
                 ->icon('heroicon-m-user-group')
-                ->badge(Member::query()->where('membership_status', 'inactive')->count())
+                ->badge((int) ($counts['inactive'] ?? 0))
                 ->badgeColor('gray')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('membership_status', 'inactive')),
             'suspended' => Tab::make('Anggota ditangguhkan')
                 ->icon('heroicon-m-user-group')
-                ->badge(Member::query()->where('membership_status', 'suspended')->count())
+                ->badge((int) ($counts['suspended'] ?? 0))
                 ->badgeColor('danger')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('membership_status', 'suspended')),
             'resigned' => Tab::make('Anggota keluar')
                 ->icon('heroicon-m-user-group')
-                ->badge(Member::query()->where('membership_status', 'resigned')->count())
+                ->badge((int) ($counts['resigned'] ?? 0))
                 ->badgeColor('warning')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('membership_status', 'resigned')),
         ];

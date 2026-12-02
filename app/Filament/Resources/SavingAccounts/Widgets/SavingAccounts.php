@@ -17,7 +17,14 @@ class SavingAccounts extends StatsOverviewWidget
 
     protected function getStats(): array
     {
-        $totalBalance = (float) SavingAccount::query()->sum('balance');
+        // Satu query GROUP BY untuk jumlah dan saldo semua jenis (sebelumnya tiga query per jenis).
+        $totals = SavingAccount::query()
+            ->selectRaw('saving_type_id, COUNT(*) as total, SUM(balance) as total_balance')
+            ->groupBy('saving_type_id')
+            ->get()
+            ->keyBy('saving_type_id');
+
+        $totalBalance = (float) $totals->sum('total_balance');
 
         $types = SavingType::query()->pluck('id', 'name');
         $byTypeStats = [];
@@ -26,8 +33,8 @@ class SavingAccounts extends StatsOverviewWidget
         $formatCurrency = fn (float $value): string => 'Rp '.number_format($value, 0, ',', '.');
 
         foreach ($types as $typeName => $typeId) {
-            $count = SavingAccount::query()->where('saving_type_id', $typeId)->count();
-            $balance = (float) SavingAccount::query()->where('saving_type_id', $typeId)->sum('balance');
+            $count = (int) ($totals[$typeId]->total ?? 0);
+            $balance = (float) ($totals[$typeId]->total_balance ?? 0);
             $byTypeStats[] = Stat::make($typeName, $formatCurrency($balance))
                 ->description(Number::format($count).' rekening')
                 ->descriptionIcon('heroicon-m-banknotes')

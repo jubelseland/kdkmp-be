@@ -4,15 +4,28 @@ use App\Enums\CooperativeType;
 use App\Filament\Clusters\Pengaturan\PengaturanCluster;
 use App\Filament\Navigation\CooperativeSettings;
 use App\Filament\Resources\ChartOfAccounts\ChartOfAccountResource;
+use App\Filament\Resources\ChartOfAccounts\Pages\EditChartOfAccount;
+use App\Filament\Resources\ChartOfAccounts\Pages\ListChartOfAccounts;
 use App\Filament\Resources\Cooperatives\CooperativeResource;
+use App\Filament\Resources\Loans\Pages\ListLoans;
+use App\Filament\Resources\LoanTypes\LoanTypeResource;
+use App\Filament\Resources\LoanTypes\Pages\ListLoanTypes;
+use App\Filament\Resources\PaymentMethods\Pages\ListPaymentMethods;
+use App\Filament\Resources\SavingTypes\Pages\ListSavingTypes;
 use App\Filament\Resources\SavingTypes\SavingTypeResource;
+use App\Filament\Resources\ShuAllocationSettings\Pages\ListShuAllocationSettings;
 use App\Filament\Resources\ShuAllocationTypes\ShuAllocationTypeResource;
 use App\Filament\Resources\Users\UserResource;
+use App\Models\ChartOfAccount;
 use App\Models\Cooperative;
+use App\Models\SavingType;
 use App\Models\User;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
+use Livewire\Livewire;
 use Wallacemartinss\FilamentOnboarding\Models\OnboardingStep;
 
 uses(RefreshDatabase::class);
@@ -161,5 +174,94 @@ it('menyimpan hanya nama rute panduan yang terdaftar', function () {
 
     foreach ($routes as $route) {
         expect(Route::has($route))->toBeTrue($route);
+    }
+});
+
+it('menautkan halaman Pengajuan Pinjaman ke pengaturan jenis pinjaman', function (string $panelId, CooperativeType $type) {
+    $cooperative = openSettingsPanel($panelId, $type);
+
+    Livewire::test(ListLoans::class)
+        ->assertActionVisible('manageLoanTypes')
+        ->assertActionHasUrl('manageLoanTypes', LoanTypeResource::getUrl('index', panel: $panelId, tenant: $cooperative));
+})->with('panel pengelola');
+
+it('memberi ikon pada setiap menu Pengaturan, bukan titik', function (string $panelId, CooperativeType $type) {
+    openSettingsPanel($panelId, $type);
+
+    foreach (CooperativeSettings::classes() as $resource) {
+        expect($resource::getNavigationIcon())->toBe(CooperativeSettings::icons()[$resource]);
+    }
+
+    expect(array_keys(CooperativeSettings::icons()))->toEqualCanonicalizing(CooperativeSettings::classes())
+        ->and(array_unique(array_map(fn ($icon): string => $icon->value, CooperativeSettings::icons())))->toHaveCount(count(CooperativeSettings::classes()));
+})->with('panel pengelola');
+
+it('tidak menyediakan aksi massal pada tabel pengaturan', function (string $panelId, CooperativeType $type) {
+    openSettingsPanel($panelId, $type);
+
+    $pages = [
+        ListSavingTypes::class,
+        ListLoanTypes::class,
+        ListPaymentMethods::class,
+        ListChartOfAccounts::class,
+        ListShuAllocationSettings::class,
+    ];
+
+    foreach ($pages as $page) {
+        expect(Livewire::test($page)->instance()->getTable()->getBulkActions())->toBeEmpty($page);
+    }
+})->with('panel pengelola');
+
+it('menggabungkan ketentuan jenis simpanan ke satu kolom agar tabel muat', function (string $panelId, CooperativeType $type) {
+    $cooperative = openSettingsPanel($panelId, $type);
+    $savingType = SavingType::create([
+        'cooperative_id' => $cooperative->id,
+        'name' => 'Simpanan Wajib',
+        'code' => 'simpanan-wajib',
+        'minimum_amount' => 25000,
+        'is_mandatory' => true,
+        'is_withdrawable' => false,
+        'is_auto_generate_monthly' => true,
+        'monthly_due_date' => 10,
+        'is_active' => true,
+    ]);
+
+    Livewire::test(ListSavingTypes::class)
+        ->assertCanSeeTableRecords([$savingType])
+        ->assertTableColumnExists('rules')
+        ->assertTableColumnStateSet('rules', ['Wajib', 'Tidak bisa ditarik', 'Tagihan otomatis tgl 10'], $savingType)
+        ->assertTableColumnDoesNotExist('is_mandatory')
+        ->assertTableColumnDoesNotExist('is_withdrawable')
+        ->assertTableColumnDoesNotExist('is_auto_generate_monthly');
+})->with('panel pengelola');
+
+it('hanya mengizinkan hapus akun yang tidak terkunci, bukan global, dan tanpa sub-akun', function () {
+    $cooperative = openSettingsPanel('admin', CooperativeType::KDKMP);
+
+    $make = fn (string $code, array $extra = []): ChartOfAccount => ChartOfAccount::create([
+        'cooperative_id' => $cooperative->id,
+        'code' => $code,
+        'name' => "Akun {$code}",
+        'account_type' => 'asset',
+        'category' => 'Aset Lancar',
+        'normal_balance' => 'debit',
+        'is_active' => true,
+        ...$extra,
+    ]);
+
+    $free = $make('9101');
+    $locked = $make('9102', ['is_locked' => true]);
+    $parent = $make('9103');
+    $make('9104', ['parent_id' => $parent->id]);
+    $global = $make('9105', ['cooperative_id' => null]);
+
+    Gate::before(fn (): bool => true);
+
+    foreach ([[$free, true], [$locked, false], [$parent, false], [$global, false]] as [$account, $visible]) {
+        $component = Livewire::test(EditChartOfAccount::class, ['record' => $account->getKey()]);
+
+        $visible
+            ? $component->assertActionVisible(TestAction::make('delete'))
+            : $component->assertActionHidden(TestAction::make('delete'));
     }
 });

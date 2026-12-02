@@ -51,6 +51,8 @@ class AdminPanelProvider extends PanelProvider
             ->darkMode()
             ->defaultThemeMode(ThemeMode::Light)
             ->spa()
+            // Peringatkan bila halaman formulir ditutup saat ada perubahan yang belum disimpan.
+            ->unsavedChangesAlerts()
             ->spaUrlExceptions(fn (): array => [
                 '*/pos',
                 ...PanelSpaExceptions::for('admin'),

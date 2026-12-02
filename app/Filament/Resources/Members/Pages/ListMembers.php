@@ -246,26 +246,32 @@ class ListMembers extends ListRecords
 
             CreateAction::make()
                 ->label('Tambah Anggota')
-                ->icon(Heroicon::OutlinedPlus)
+                ->icon(Heroicon::OutlinedPlusCircle)
                 ->modalHeading('Tambah Anggota')
+                ->modalSubmitActionLabel('Simpan')
+                ->createAnother()
+                ->createAnotherAction(fn (Action $action): Action => $action->label('Simpan & tambah lagi'))
                 ->using(function (array $data): Member {
                     $cooperativeId = Filament::getTenant()?->id
                         ?? Auth::user()?->cooperative_id;
 
-                    $result = app(MemberAdminCreateService::class)->createOrRestore($data, (int) $cooperativeId);
+                    // Anggota yang ditambahkan pengelola langsung aktif (nomor anggota dan rekening simpanan dibuat).
+                    $result = app(MemberAdminCreateService::class)->createOrRestore($data, (int) $cooperativeId, activate: true, activatedBy: Auth::id());
 
-                    if ($result->restored) {
-                        Notification::make()
-                            ->title('Anggota dipulihkan')
-                            ->body("NIK \"{$result->member->nik}\" pernah dipakai sebelumnya. Data lama telah dipulihkan.")
-                            ->success()
-                            ->send();
-                    } else {
-                        Notification::make()
-                            ->title('Anggota ditambahkan')
-                            ->success()
-                            ->send();
-                    }
+                    $notification = Notification::make()
+                        ->title($result->restored ? 'Anggota dipulihkan' : 'Anggota ditambahkan');
+
+                    match (true) {
+                        $result->activated => $notification
+                            ->body("Anggota aktif dengan nomor {$result->member->member_number}. Rekening simpanan sudah dibuat otomatis.")
+                            ->success(),
+                        default => $notification
+                            ->body("Belum diaktifkan: {$result->activationIssue} Anggota menunggu persetujuan.")
+                            ->warning()
+                            ->persistent(),
+                    };
+
+                    $notification->send();
 
                     return $result->member;
                 })

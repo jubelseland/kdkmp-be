@@ -4,11 +4,14 @@ namespace App\Filament\Resources\Members\Pages;
 
 use App\Filament\Resources\Members\MemberResource;
 use App\Services\MemberUserAccountService;
+use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\ViewAction;
 use Filament\Resources\Pages\EditRecord;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
 
 class EditMember extends EditRecord
@@ -18,9 +21,26 @@ class EditMember extends EditRecord
     /** @var array<string, mixed>|null */
     protected ?array $pendingUserFormData = null;
 
+    /** Setelah disimpan, tampilkan halaman Lihat anggota yang baru diubah. */
     public function getRedirectUrl(): string
     {
-        return $this->getResource()::getUrl('index');
+        return $this->getResource()::getUrl('view', ['record' => $this->record]);
+    }
+
+    /** Form menjadi tab pertama, berdampingan dengan tab Alamat Pengiriman (relation manager). */
+    public function hasCombinedRelationManagerTabsWithContent(): bool
+    {
+        return true;
+    }
+
+    public function getContentTabLabel(): ?string
+    {
+        return 'Data Anggota';
+    }
+
+    public function getContentTabIcon(): string|BackedEnum|Htmlable|null
+    {
+        return Heroicon::OutlinedIdentification;
     }
 
     protected function getHeaderActions(): array

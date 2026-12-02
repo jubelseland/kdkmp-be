@@ -20,6 +20,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
@@ -36,6 +37,8 @@ class AddressesRelationManager extends RelationManager
     protected static string $relationship = 'addresses';
 
     protected static bool $isLazy = false;
+
+    protected static string|\BackedEnum|null $icon = 'heroicon-o-map-pin';
 
     public static function getTitle(Model $ownerRecord, string $pageClass): string
     {
@@ -211,7 +214,7 @@ class AddressesRelationManager extends RelationManager
             ->headerActions([
                 CreateAction::make()
                     ->label('Tambah Alamat')
-                    ->icon('heroicon-o-plus')
+                    ->icon(Heroicon::OutlinedPlusCircle)
                     ->modalHeading('Tambah Alamat')
                     ->using(function (array $data): Model {
                         try {
@@ -279,6 +282,9 @@ class AddressesRelationManager extends RelationManager
                 ]),
             ])
             ->defaultSort('is_primary', 'desc')
+            ->emptyStateHeading('Belum ada alamat pengiriman')
+            ->emptyStateDescription('Tambahkan alamat untuk pengiriman pesanan anggota ini.')
+            ->emptyStateIcon(Heroicon::OutlinedMapPin)
             ->modifyQueryUsing(fn (Builder $query) => $query
                 ->withoutGlobalScopes([
                     SoftDeletingScope::class,

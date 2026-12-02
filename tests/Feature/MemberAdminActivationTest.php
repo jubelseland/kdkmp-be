@@ -9,6 +9,7 @@ use App\Filament\Resources\Members\Pages\ViewMember;
 use App\Filament\Resources\Members\RelationManagers\AddressesRelationManager;
 use App\Filament\Resources\Members\RelationManagers\MemberBankAccountsRelationManager;
 use App\Filament\Resources\Members\RelationManagers\MemberDocumentsRelationManager;
+use App\Filament\Resources\Members\Support\MemberProfile;
 use App\Models\Cooperative;
 use App\Models\Member;
 use App\Models\SavingAccount;
@@ -346,4 +347,33 @@ it('menampilkan keadaan kosong yang jelas pada tab Dokumen, Rekening Bank, dan A
             ->assertSee($heading)
             ->assertDontSee('Tidak ada data yang ditemukan');
     }
+});
+
+it('menampilkan profil anggota dengan banner, informasi pribadi, dan kartu anggota di halaman Lihat', function () {
+    [$member, $cooperative] = memberForTabs('015');
+    $member->update(['occupation' => 'pns', 'education' => 's1', 'member_number' => 'AGT-0015']);
+    $cooperative->update(['legal_number' => 'AHU-0015.AH.01.29']);
+
+    $pokok = SavingType::query()->where('cooperative_id', $cooperative->id)->where('name', 'Simpanan Pokok')->firstOrFail();
+    $member->createSavingAccount($pokok)->update(['balance' => 150000]);
+
+    Livewire::test(ViewMember::class, ['record' => $member->getKey()])
+        // Banner identitas lalu kartu informasi, lalu kartu anggota di kolom kanan.
+        ->assertSeeInOrder(['Anggota Baru 015', 'Anggota Aktif', 'Lama Keanggotaan', 'Informasi Pribadi', 'Alamat &amp; Kontak Darurat', 'Kartu Anggota'], escape: false)
+        ->assertSee(['3201**********15', 'Pegawai Negeri Sipil (PNS)', 'Sarjana (S1/D4)'])
+        ->assertSee(['AHU-0015.AH.01.29', 'AGT-0015', 'Total Simpanan', 'Rp 150.000', 'Sisa Pinjaman', 'Tidak ada angsuran yang menunggu'])
+        ->assertSee('https://wa.me/6281234567015', escape: false)
+        // Kartu anggota: tampak depan dengan tombol Kode QR, tampak belakang berisi QR (SVG).
+        ->assertSee(['Kode QR', 'Pindai untuk memeriksa keanggotaan'])
+        ->assertSee('xmlns="http://www.w3.org/2000/svg"', escape: false)
+        ->assertDontSee('Status Keanggotaan')
+        ->assertActionVisible('edit')
+        ->assertActionVisible('delete');
+});
+
+it('membuat kode QR kartu anggota yang berisi nomor anggota', function () {
+    $svg = MemberProfile::qrSvg('102004760001');
+
+    expect($svg)->toStartWith('<svg')
+        ->and($svg)->not->toContain('<?xml');
 });

@@ -26,6 +26,9 @@ final class CooperativeMenu
      */
     public const PANELS = ['admin', 'koperasi'];
 
+    /** Grup terakhir sebelum Pengaturan; menu Pembukuan dan Laporan Keuangan disisipkan tepat di atasnya. */
+    public const ADMINISTRATION_GROUP = 'Administrasi';
+
     /** Apakah panel yang sedang dibuka adalah panel pengelola koperasi. */
     public static function isCooperativePanel(): bool
     {
@@ -46,7 +49,7 @@ final class CooperativeMenu
             'Toko & Penjualan' => 'heroicon-o-building-storefront',
             'Kurir' => 'heroicon-o-truck',
             'Program Tabungan' => 'heroicon-o-gift',
-            'Administrasi' => 'heroicon-o-building-office-2',
+            self::ADMINISTRATION_GROUP => 'heroicon-o-building-office-2',
         ])
             ->map(fn (string $icon, string $label): NavigationGroup => NavigationGroup::make()->label($label)->icon($icon))
             ->values()
@@ -113,7 +116,7 @@ final class CooperativeMenu
                 Resources\ProgramObligations\ProgramObligationResource::class => 'Jadwal Cicilan',
                 Resources\ProgramTransactions\ProgramTransactionResource::class => 'Transaksi Tabungan',
             ],
-            'Administrasi' => [
+            self::ADMINISTRATION_GROUP => [
                 Resources\Cooperatives\CooperativeResource::class => 'Data Koperasi',
                 Resources\Users\UserResource::class => 'Pengguna',
                 Resources\MonitoringResults\MonitoringResultResource::class => 'Hasil Monitoring',

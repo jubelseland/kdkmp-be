@@ -34,7 +34,7 @@ class PanelNavigationManager extends NavigationManager
             $position = count($groups);
 
             foreach ($groups as $index => $group) {
-                if ($group->getLabel() === 'Koperasi') {
+                if ($group->getLabel() === CooperativeMenu::ADMINISTRATION_GROUP) {
                     $position = $index;
                 }
             }

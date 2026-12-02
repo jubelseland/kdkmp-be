@@ -46,7 +46,7 @@ final class CooperativeMenu
             'Toko & Penjualan' => 'heroicon-o-building-storefront',
             'Kurir' => 'heroicon-o-truck',
             'Program Tabungan' => 'heroicon-o-gift',
-            'Koperasi' => 'heroicon-o-building-office-2',
+            'Administrasi' => 'heroicon-o-building-office-2',
         ])
             ->map(fn (string $icon, string $label): NavigationGroup => NavigationGroup::make()->label($label)->icon($icon))
             ->values()
@@ -113,7 +113,7 @@ final class CooperativeMenu
                 Resources\ProgramObligations\ProgramObligationResource::class => 'Jadwal Cicilan',
                 Resources\ProgramTransactions\ProgramTransactionResource::class => 'Transaksi Tabungan',
             ],
-            'Koperasi' => [
+            'Administrasi' => [
                 Resources\Cooperatives\CooperativeResource::class => 'Data Koperasi',
                 Resources\Users\UserResource::class => 'Pengguna',
                 Resources\MonitoringResults\MonitoringResultResource::class => 'Hasil Monitoring',

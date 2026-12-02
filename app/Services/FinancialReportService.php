@@ -541,6 +541,44 @@ class FinancialReportService
     }
 
     /**
+     * Ringkasan arus kas untuk kartu statistik: angka yang sama dengan {@see getCashFlowStatement()}
+     * tanpa memuat rincian per transaksi, sehingga tetap ringan untuk jurnal yang sangat banyak.
+     *
+     * @param  string|Carbon  $startDate
+     * @param  string|Carbon  $endDate
+     * @return array{beginning_cash_balance: float, operating_total: float, net_cash_flow: float, ending_cash_balance: float, is_balanced: bool}
+     */
+    public function getCashFlowSummary(int $cooperativeId, $startDate, $endDate): array
+    {
+        $startDate = Carbon::parse($startDate);
+        $endDate = Carbon::parse($endDate);
+
+        if ($this->resolveCashEquivalentAccountIds($cooperativeId) === []) {
+            throw new \Exception('Tidak ada akun Kas/Bank aktif. Pastikan ada akun dengan kategori arus kas "Kas / Setara Kas".');
+        }
+
+        $beginningCashBalance = $this->getTotalCashEquivalentBalance($cooperativeId, $startDate->copy()->subDay());
+
+        $totals = $this->queryCashFlowJournalDetailLines($cooperativeId, $startDate, $endDate)
+            ->whereIn('other_detail_coa.cash_flow_category', ['operating', 'investing', 'financing'])
+            ->selectRaw('other_detail_coa.cash_flow_category as category, SUM(jed.debit_amount - jed.credit_amount) as total')
+            ->groupBy('other_detail_coa.cash_flow_category')
+            ->pluck('total', 'category');
+
+        $netCashFlow = (float) $totals->sum();
+        $endingCashBalance = $beginningCashBalance + $netCashFlow;
+        $endingCashFromBalanceSheet = $this->getTotalCashEquivalentBalance($cooperativeId, $endDate);
+
+        return [
+            'beginning_cash_balance' => $beginningCashBalance,
+            'operating_total' => (float) ($totals['operating'] ?? 0),
+            'net_cash_flow' => $netCashFlow,
+            'ending_cash_balance' => $endingCashBalance,
+            'is_balanced' => abs($endingCashBalance - $endingCashFromBalanceSheet) < 0.01,
+        ];
+    }
+
+    /**
      * Get Equity Statement (Laporan Perubahan Ekuitas)
      *
      * @param  string|Carbon  $startDate
@@ -961,21 +999,31 @@ class FinancialReportService
         // kolomnya; whereIn dengan daftar kosong sudah menghasilkan nol baris.
         $idsSql = $cashEquivalentIds === [] ? '0' : implode(',', $cashEquivalentIds);
 
+        // Akun lawan representatif dipilih lewat anti-join (NOT EXISTS baris yang lebih besar dalam
+        // jurnal yang sama), bukan "other_detail.id = (subquery berkorelasi)". Bentuk lama tidak bisa
+        // memakai indeks sehingga setiap baris dibandingkan dengan seluruh tabel detail (kuadratik).
         return DB::table('journal_entry_details as jed')
             ->join('journal_entries', 'jed.journal_entry_id', '=', 'journal_entries.id')
             ->join('journal_entry_details as other_detail', function ($join) use ($idsSql) {
-                $join->whereRaw("other_detail.id = (
-                    SELECT od.id
-                    FROM journal_entry_details od
-                    INNER JOIN chart_of_accounts coa ON od.chart_of_account_id = coa.id
-                    WHERE od.journal_entry_id = jed.journal_entry_id
-                      AND od.chart_of_account_id NOT IN ({$idsSql})
-                      AND coa.cash_flow_category IS NOT NULL
-                    ORDER BY (COALESCE(od.debit_amount, 0) + COALESCE(od.credit_amount, 0)) DESC, od.id ASC
-                    LIMIT 1
-                )");
+                $join->on('other_detail.journal_entry_id', '=', 'jed.journal_entry_id')
+                    ->whereRaw("other_detail.chart_of_account_id NOT IN ({$idsSql})");
             })
             ->join('chart_of_accounts as other_detail_coa', 'other_detail.chart_of_account_id', '=', 'other_detail_coa.id')
+            ->whereNotExists(function ($query) use ($idsSql) {
+                $query->select(DB::raw(1))
+                    ->from('journal_entry_details as better')
+                    ->join('chart_of_accounts as better_coa', 'better.chart_of_account_id', '=', 'better_coa.id')
+                    ->whereColumn('better.journal_entry_id', 'other_detail.journal_entry_id')
+                    ->whereRaw("better.chart_of_account_id NOT IN ({$idsSql})")
+                    ->whereNotNull('better_coa.cash_flow_category')
+                    ->whereRaw('(
+                        (COALESCE(better.debit_amount, 0) + COALESCE(better.credit_amount, 0)) > (COALESCE(other_detail.debit_amount, 0) + COALESCE(other_detail.credit_amount, 0))
+                        OR (
+                            (COALESCE(better.debit_amount, 0) + COALESCE(better.credit_amount, 0)) = (COALESCE(other_detail.debit_amount, 0) + COALESCE(other_detail.credit_amount, 0))
+                            AND better.id < other_detail.id
+                        )
+                    )');
+            })
             ->whereIn('jed.chart_of_account_id', $cashEquivalentIds)
             ->where('journal_entries.cooperative_id', $cooperativeId)
             ->where('journal_entries.status', 'posted')
@@ -1002,18 +1050,22 @@ class FinancialReportService
      */
     protected function getTotalCashEquivalentBalance(int $cooperativeId, Carbon $date): float
     {
-        $total = 0.0;
+        $accountIds = $this->resolveCashEquivalentAccountIds($cooperativeId);
 
-        $accounts = $this->chartOfAccountsForCooperative($cooperativeId)
-            ->cashEquivalent()
-            ->orderBy('code')
-            ->get();
-
-        foreach ($accounts as $account) {
-            $balance = $this->getAccountBalance($cooperativeId, $account->id, $date);
-            $total += $balance['debit'] - $balance['credit'];
+        if ($accountIds === []) {
+            return 0.0;
         }
 
-        return $total;
+        // Satu query untuk semua akun kas/bank (sebelumnya satu query per akun).
+        $balance = JournalEntryDetail::whereHas('journalEntry', function ($query) use ($cooperativeId, $date) {
+            $query->where('cooperative_id', $cooperativeId)
+                ->where('status', 'posted')
+                ->where('journal_date', '<=', $date);
+        })
+            ->whereIn('chart_of_account_id', $accountIds)
+            ->selectRaw('SUM(debit_amount) as total_debit, SUM(credit_amount) as total_credit')
+            ->first();
+
+        return (float) ($balance->total_debit ?? 0) - (float) ($balance->total_credit ?? 0);
     }
 }

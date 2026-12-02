@@ -75,10 +75,15 @@ class ListCashFlowReports extends ListRecords
                     END as category
                 "),
                 DB::raw('(jed.debit_amount - jed.credit_amount) as cash_amount'),
-            ])
-            ->orderByRaw("FIELD(other_detail_coa.cash_flow_category, 'operating', 'investing', 'financing')")
-            ->orderBy('journal_entries.journal_date')
-            ->orderBy('journal_entries.journal_number');
+                DB::raw("
+                    CASE other_detail_coa.cash_flow_category
+                        WHEN 'operating' THEN 1
+                        WHEN 'investing' THEN 2
+                        WHEN 'financing' THEN 3
+                        ELSE 4
+                    END as category_order
+                "),
+            ]);
 
         $model = new class extends Model
         {
@@ -87,7 +92,13 @@ class ListCashFlowReports extends ListRecords
             public $timestamps = false;
         };
 
-        return $model->newQuery()->fromSub($subQuery, 'cash_flow_data');
+        // Urutan dipasang di query luar (bukan di subquery) agar bisa dipaginasi dan tetap stabil.
+        return $model->newQuery()
+            ->fromSub($subQuery, 'cash_flow_data')
+            ->orderBy('category_order')
+            ->orderBy('journal_date')
+            ->orderBy('journal_number')
+            ->orderBy('id');
     }
 
     protected function getHeaderWidgets(): array

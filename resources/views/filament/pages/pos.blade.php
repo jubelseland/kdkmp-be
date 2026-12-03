@@ -282,6 +282,23 @@
     {{-- Versi di URL agar kasir tidak memakai skrip lama dari cache browser. --}}
     <script src="{{ asset('js/printer-thermal.js') }}?v={{ filemtime(public_path('js/printer-thermal.js')) }}"></script>
 
+    {{-- Mode offline: service worker + salinan katalog di perangkat. --}}
+    <script>
+        window.PosOfflineConfig = @js([
+            'catalogUrl' => route('pos.offline-catalog', absolute: false),
+            'swUrl' => asset('pos-sw.js'),
+            'cooperativeId' => (int) auth()->user()?->cooperative_id,
+            'userId' => (int) auth()->id(),
+            'userName' => (string) auth()->user()?->name,
+            'transactionsUrl' => route('pos.offline-transactions.store', absolute: false),
+            'csrf' => csrf_token(),
+        ]);
+    </script>
+    <script src="{{ asset('js/pos-offline.js') }}?v={{ filemtime(public_path('js/pos-offline.js')) }}"></script>
+
+    @include('filament.pos.offline-screen')
+
+
     {{-- Script untuk Layar Fullscreen --}}
     <script src="{{ asset('js/full-screen.js') }}"></script>
 

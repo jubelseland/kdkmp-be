@@ -167,7 +167,7 @@ it('memuat skrip offline dan konfigurasinya di halaman kasir', function () {
         ->assertSee('PosOfflineConfig', escape: false)
         ->assertSee('js/pos-offline.js', escape: false)
         ->assertSee('pos-sw.js', escape: false)
-        ->assertSee('posOfflineScreen()', escape: false)
+        ->assertSee('posOfflineScreen({', escape: false)
         ->assertSee('transactionsUrl', escape: false)
         ->assertSee('Kasir Offline');
 
@@ -186,4 +186,32 @@ it('tetap mengizinkan kasir saat konteks izin belum diaktifkan oleh panel', func
         ->getJson(route('pos.offline-catalog'))
         ->assertOk()
         ->assertJsonCount(1, 'products');
+});
+
+it('layar offline memakai kelas tampilan yang sama dengan kasir online', function () {
+    $offline = File::get(resource_path('views/filament/pos/offline-screen.blade.php'));
+
+    foreach (['app-pos-grid', 'app-pos-card', 'app-pos-line', 'app-pos-qty', 'app-pos-stat', 'app-pos-btn-pay', 'app-pos-ribbon', 'app-pos-dialog'] as $class) {
+        expect($offline)->toContain($class);
+    }
+
+    expect($offline)
+        ->toContain('+ Tambah diskon transaksi')
+        ->toContain('Uang kurang')
+        ->not->toContain('Bayar Tunai');
+});
+
+it('layar offline membayar lewat modal Pembayaran seperti kasir online', function () {
+    $offline = File::get(resource_path('views/filament/pos/offline-screen.blade.php'));
+    $script = File::get(public_path('js/pos-offline-screen.js'));
+
+    expect($offline)
+        ->toContain('Bayar (F4)')
+        ->toContain('x-show="checkoutOpen"')
+        ->toContain('Enter untuk membayar · Esc untuk batal')
+        ->toContain('Mode offline hanya menerima pembayaran tunai.')
+        ->and($script)
+        ->toContain('openCheckout()')
+        ->toContain('closeCheckout()')
+        ->toContain('this.checkoutOpen = false;');
 });

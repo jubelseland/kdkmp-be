@@ -2,10 +2,13 @@
  * Layar kasir offline (komponen Alpine). Tampil menutupi halaman kasir saat koneksi putus, memakai
  * katalog di IndexedDB (lihat pos-offline.js) dan menaruh transaksi tunai ke antrean untuk dikirim nanti.
  */
-function posOfflineScreen() {
+function posOfflineScreen(options = {}) {
     const math = window.PosOfflineMath;
 
     return {
+        lowStockThreshold: options.lowStock ?? 5,
+        discountOpen: false,
+        checkoutOpen: false,
         open: false,
         online: navigator.onLine,
         catalog: null,
@@ -121,6 +124,12 @@ function posOfflineScreen() {
             return product.stock_quantity - (this.reserved[product.id] || 0) - inCart;
         },
 
+        isLowStock(product) {
+            const left = this.stockLeft(product);
+
+            return left > 0 && left <= this.lowStockThreshold;
+        },
+
         defaultUnit(product) {
             return product.units.find((unit) => unit.is_default) ?? product.units[0];
         },
@@ -166,8 +175,41 @@ function posOfflineScreen() {
             line.quantity = quantity;
         },
 
+        adjustQuantity(line, delta) {
+            this.setQuantity(line, line.quantity + delta);
+        },
+
         remove(line) {
             this.cart = this.cart.filter((item) => item !== line);
+        },
+
+        clearCart() {
+            if (this.cart.length > 0 && window.confirm("Kosongkan keranjang?")) {
+                this.cart = [];
+                this.clearDiscount();
+            }
+        },
+
+        // Persen dan nominal saling menggantikan: mengisi satu mengosongkan yang lain.
+        onPercentInput() {
+            this.percent = this.percent.replace(/[^\d,.]/g, "");
+
+            if (this.percent !== "") {
+                this.amount = "";
+            }
+        },
+
+        onAmountInput() {
+            this.formatInput("amount");
+
+            if (this.amount !== "") {
+                this.percent = "";
+            }
+        },
+
+        clearDiscount() {
+            this.percent = "";
+            this.amount = "";
         },
 
         price(line) {
@@ -194,6 +236,24 @@ function posOfflineScreen() {
             return Math.max(0, this.cashNumeric - this.totals.grandTotal);
         },
 
+        get hasInput() {
+            return this.cash.trim() !== "";
+        },
+
+        get shortfall() {
+            return this.hasInput && this.cashNumeric < this.totals.grandTotal
+                ? this.totals.grandTotal - this.cashNumeric
+                : 0;
+        },
+
+        get canPay() {
+            if (this.cart.length === 0) {
+                return false;
+            }
+
+            return this.totals.grandTotal <= 0 || (this.hasInput && this.shortfall === 0);
+        },
+
         get quickCash() {
             const total = this.totals.grandTotal;
 
@@ -206,6 +266,22 @@ function posOfflineScreen() {
             return [...new Set([total, ...rounded])].slice(0, 4);
         },
 
+        openCheckout() {
+            if (this.cart.length === 0 || this.checkoutOpen) {
+                return;
+            }
+
+            this.error = null;
+            this.cash = "";
+            this.checkoutOpen = true;
+            this.$nextTick(() => this.$refs.cashInput?.focus());
+        },
+
+        closeCheckout() {
+            this.checkoutOpen = false;
+            this.error = null;
+        },
+
         formatInput(field) {
             const digits = String(this[field]).replace(/[^\d]/g, "");
 
@@ -213,7 +289,7 @@ function posOfflineScreen() {
         },
 
         money(value) {
-            return "Rp" + Math.round(value).toLocaleString("id-ID");
+            return "Rp " + Math.round(value).toLocaleString("id-ID");
         },
 
         async pay() {
@@ -262,6 +338,7 @@ function posOfflineScreen() {
                 })),
             });
 
+            this.checkoutOpen = false;
             this.done = record;
             this.cart = [];
             this.percent = "";

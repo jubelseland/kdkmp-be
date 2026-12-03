@@ -154,7 +154,7 @@
 
     // Mengunduh katalog bila ada versi baru. Aman dipanggil berulang dan saat offline.
     async function syncCatalog() {
-        if (state.syncing || !navigator.onLine) {
+        if (state.syncing || !state.online) {
             return state;
         }
 
@@ -263,14 +263,80 @@
         announce();
     }
 
-    window.addEventListener("online", () => {
-        state.online = true;
+    /*
+     * navigator.onLine tidak bisa diandalkan: Wi-Fi diputus tetapi adaptor virtual (WSL/Hyper-V)
+     * masih aktif, atau Wi-Fi tersambung tanpa internet, tetap terbaca "online". Karena itu status
+     * ditentukan dari apakah server benar-benar bisa dijangkau.
+     */
+    const PROBE_ONLINE_MS = 15 * 1000;
+    const PROBE_OFFLINE_MS = 5 * 1000;
+    const PROBE_TIMEOUT_MS = 4 * 1000;
+    const PROBE_FAILURES_TO_OFFLINE = 2;
+    let probeTimer = null;
+    let failedProbes = 0;
+
+    function setOnline(online) {
+        if (state.online === online) {
+            return;
+        }
+
+        state.online = online;
         announce();
-        syncCatalog().then(syncQueue);
-    });
+
+        if (online) {
+            syncCatalog().then(syncQueue);
+        }
+    }
+
+    async function serverReachable() {
+        if (!navigator.onLine) {
+            return false;
+        }
+
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
+
+        try {
+            await fetch(config.healthUrl + "?t=" + Date.now(), {
+                method: "HEAD",
+                cache: "no-store",
+                credentials: "omit",
+                signal: controller.signal,
+            });
+
+            // Respons apa pun (termasuk 5xx) berarti jaringan tersambung; hanya kegagalan jaringan yang dianggap offline.
+            return true;
+        } catch (error) {
+            return false;
+        } finally {
+            clearTimeout(timeout);
+        }
+    }
+
+    async function probe() {
+        clearTimeout(probeTimer);
+
+        if (await serverReachable()) {
+            failedProbes = 0;
+            setOnline(true);
+        } else if (++failedProbes >= PROBE_FAILURES_TO_OFFLINE || !navigator.onLine) {
+            // Satu cek lambat di koneksi lemah belum dianggap offline; tunggu gagal berturut-turut.
+            setOnline(false);
+        }
+
+        // Setelah satu cek gagal, cek ulang lebih cepat agar offline sungguhan tetap cepat terdeteksi.
+        probeTimer = setTimeout(probe, state.online && failedProbes === 0 ? PROBE_ONLINE_MS : PROBE_OFFLINE_MS);
+    }
+
+    window.addEventListener("online", probe);
     window.addEventListener("offline", () => {
-        state.online = false;
-        announce();
+        setOnline(false);
+        probe();
+    });
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+            probe();
+        }
     });
 
     // Nomor sementara unik per perangkat; nomor resmi diberikan server saat transaksi dikirim.
@@ -379,7 +445,7 @@
     // Mengirim transaksi antrean satu per satu, urut waktu. 422 = ditolak permanen (ditandai gagal),
     // 401/419 = sesi berakhir (berhenti sampai kasir masuk lagi), lainnya dicoba lagi nanti.
     async function syncQueue() {
-        if (state.sending || !navigator.onLine) {
+        if (state.sending || !state.online) {
             return state;
         }
 
@@ -458,6 +524,7 @@
         listQueue,
         retryTransaction,
         discardTransaction,
+        checkConnection: serverReachable,
     };
 
     registerWorker();
@@ -467,6 +534,7 @@
         .then(announce)
         .then(syncCatalog)
         .then(syncQueue);
+    probe();
     setInterval(() => {
         if (document.visibilityState === "visible") {
             syncCatalog().then(syncQueue);

@@ -289,3 +289,18 @@ it('pemilih anggota offline hanya menandai satu tipe pembeli dan membuka daftar 
         ->not->toContain('x-on:focus="memberListOpen = true"')
         ->and($script)->not->toContain('this.$refs.memberSearch?.focus()');
 });
+
+it('mendeteksi offline dari jangkauan server, bukan hanya status jaringan browser', function () {
+    $this->get('/up')->assertOk();
+
+    $this->actingAs($this->cashier)
+        ->get(PosPage::getUrl(panel: 'admin', tenant: $this->cooperative))
+        ->assertSee('healthUrl', escape: false);
+
+    expect(File::get(public_path('js/pos-offline.js')))
+        ->toContain('async function serverReachable()')
+        ->toContain('fetch(config.healthUrl')
+        ->toContain('const PROBE_FAILURES_TO_OFFLINE = 2;')
+        ->toContain('++failedProbes >= PROBE_FAILURES_TO_OFFLINE')
+        ->toContain('if (state.syncing || !state.online)');
+});

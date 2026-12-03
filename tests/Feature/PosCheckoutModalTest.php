@@ -1,0 +1,143 @@
+<?php
+
+use App\Enums\CooperativeType;
+use App\Filament\Pages\Pos as PosPage;
+use App\Livewire\Pos;
+use App\Models\Cooperative;
+use App\Models\PaymentMethod;
+use App\Models\Permission;
+use App\Models\Product;
+use App\Models\ProductStockLayer;
+use App\Models\Role;
+use App\Models\Store;
+use App\Models\User;
+use App\Support\PermissionTeam;
+use Filament\Facades\Filament;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    $cooperative = Cooperative::create([
+        'name' => 'Koperasi Bayar',
+        'slug' => 'koperasi-bayar',
+        'status' => 'active',
+        'type' => CooperativeType::KDKMP,
+    ]);
+    $store = Store::create([
+        'cooperative_id' => $cooperative->id,
+        'name' => 'Toko Bayar',
+        'slug' => 'toko-bayar',
+        'is_active' => true,
+        'is_official' => true,
+    ]);
+    $this->product = Product::create([
+        'cooperative_id' => $cooperative->id,
+        'store_id' => $store->id,
+        'sku' => 'BYR-1',
+        'name' => 'Beras',
+        'slug' => 'beras-byr',
+        'purchase_price' => 10000,
+        'selling_price' => 15000,
+        'unit' => 'pcs',
+        'stock_quantity' => 10,
+        'is_active' => true,
+    ]);
+    ProductStockLayer::create([
+        'product_id' => $this->product->id,
+        'cooperative_id' => $cooperative->id,
+        'quantity_remaining' => 10,
+        'unit_cost' => 10000,
+        'opened_at' => now(),
+    ]);
+    PaymentMethod::create(['cooperative_id' => $cooperative->id, 'name' => 'Cash', 'type' => 'cash', 'is_active' => true]);
+    PaymentMethod::create(['cooperative_id' => $cooperative->id, 'name' => 'Transfer Bank', 'type' => 'bank_transfer', 'is_active' => true]);
+
+    $user = User::factory()->create(['cooperative_id' => $cooperative->id]);
+    PermissionTeam::activate(PermissionTeam::GLOBAL_ID);
+    Permission::firstOrCreate(['name' => PosPage::SHIELD_PERMISSION, 'guard_name' => 'web']);
+    $role = Role::findOrCreate('kasir-bayar', 'web');
+    $role->givePermissionTo(PosPage::SHIELD_PERMISSION);
+    PermissionTeam::syncUserRoles($user, [$role->id]);
+    PermissionTeam::activate((int) $cooperative->id);
+    $user->unsetRelation('roles');
+
+    $this->actingAs($user);
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+});
+
+it('menampilkan ringkasan pembeli, metode sebagai tombol pilihan, dan tombol bayar bernominal', function () {
+    Livewire::test(Pos::class)
+        ->call('addToOrder', $this->product->id)
+        ->call('openCheckoutModal')
+        ->assertSee('Pembeli:')
+        ->assertSee('Ubah')
+        ->assertSee('role="radiogroup"', escape: false)
+        ->assertSee('Transfer Bank')
+        ->assertSee('Nama pelanggan')
+        ->assertSee('Bayar Rp 15.000')
+        ->assertSee('Enter untuk membayar');
+});
+
+it('menyembunyikan subtotal bila tidak ada diskon dan tidak pernah menampilkan kembalian minus', function () {
+    $component = Livewire::test(Pos::class)
+        ->call('addToOrder', $this->product->id)
+        ->call('openCheckoutModal')
+        ->assertDontSee('Kembalian Rp -')
+        ->assertSee('shortfall', escape: false);
+
+    $kartuTotal = fn (string $html): string => (string) str($html)
+        ->after('app-pos-stat app-pos-stat-primary')
+        ->before('Total bayar');
+
+    expect($kartuTotal($component->html()))->not->toContain('Subtotal');
+});
+
+it('menampilkan subtotal dan diskon hanya saat ada diskon', function () {
+    $component = Livewire::test(Pos::class)
+        ->call('addToOrder', $this->product->id)
+        ->set('discount_amount_input', '5.000')
+        ->call('openCheckoutModal')
+        ->assertSee('Bayar Rp 10.000');
+
+    $kartuTotal = (string) str($component->html())
+        ->after('app-pos-stat app-pos-stat-primary')
+        ->before('Total bayar');
+
+    expect($kartuTotal)->toContain('Subtotal')->toContain('Diskon');
+});
+
+it('memilih metode lewat tombol mengganti tampilan tunai dan non-tunai', function () {
+    $transferId = PaymentMethod::query()->where('type', 'bank_transfer')->value('id');
+
+    Livewire::test(Pos::class)
+        ->call('addToOrder', $this->product->id)
+        ->call('openCheckoutModal')
+        ->assertSee('Nominal Bayar')
+        ->set('payment_method_id', $transferId)
+        ->assertDontSee('Nominal Bayar')
+        ->assertSee('Pembayaran non-tunai');
+});
+
+it('menampilkan pita hampir habis pada kartu produk bila stok menipis', function () {
+    Livewire::test(Pos::class)->assertDontSee('app-pos-ribbon', escape: false);
+
+    $this->product->update(['stock_quantity' => 1]);
+
+    Livewire::test(Pos::class)->assertSee('app-pos-ribbon', escape: false);
+});
+
+it('merapikan panel diskon transaksi: label jelas, bantuan singkat, persen dan nominal saling menggantikan', function () {
+    $view = File::get(resource_path('views/livewire/pos.blade.php'));
+    $script = File::get(resource_path('views/filament/pages/pos.blade.php'));
+
+    expect($view)
+        ->toContain('+ Tambah diskon transaksi')
+        ->toContain('Diskon item')
+        ->toContain('Isi salah satu: persen atau nominal')
+        ->not->toContain('Subtotal di bawah sudah')
+        ->and($script)
+        ->toContain("model === 'discountAmountInput' && raw !== ''")
+        ->toContain("this.discountAmountInput = '';");
+});

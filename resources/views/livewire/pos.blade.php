@@ -82,7 +82,7 @@
                             <span class="app-pos-card-stock" title="Stok">stok {{ $item->stock_quantity }}</span>
                         </div>
                         @if ($isLowStock)
-                        <x-filament::badge color="warning" class="w-fit">Hampir habis</x-filament::badge>
+                        <span class="app-pos-ribbon" aria-label="Stok hampir habis"><span>Hampir habis</span></span>
                         @endif
                         @if ($member_id && $item->member_selling_price !== null)
                         <x-filament::badge color="success" class="w-fit">Harga anggota</x-filament::badge>
@@ -147,25 +147,7 @@
                         @endif
                     </h2>
                     @if (count($order_items) > 0)
-                    {{-- Dua kali klik: tanpa dialog browser, dan batal sendiri setelah 3 detik. --}}
-                    <span wire:key="pos-clear-cart" x-data="{
-                            confirming: false,
-                            timer: null,
-                            clear() {
-                                clearTimeout(this.timer);
-                                if (! this.confirming) {
-                                    this.confirming = true;
-                                    this.timer = setTimeout(() => (this.confirming = false), 3000);
-                                    return;
-                                }
-                                this.confirming = false;
-                                this.$wire.resetOrder();
-                            },
-                        }">
-                        <x-filament::link tag="button" color="danger" icon="heroicon-m-trash" x-on:click="clear()">
-                            <span x-text="confirming ? 'Klik lagi untuk mengosongkan' : 'Kosongkan'">Kosongkan</span>
-                        </x-filament::link>
-                    </span>
+                    <span wire:key="pos-clear-cart">{{ $this->clearCartAction }}</span>
                     @endif
                 </div>
 
@@ -285,7 +267,7 @@
                                     <button type="button" role="option" x-on:click="pick(m)"
                                         x-bind:aria-selected="m.id === Number(memberId)">
                                         <span class="app-pos-member-name" x-text="m.name"></span>
-                                        <span class="app-pos-member-contact" x-text="m.phone || m.number"></span>
+                                        <span class="app-pos-member-contact" x-text="m.number"></span>
                                     </button>
                                 </li>
                             </template>
@@ -325,6 +307,7 @@
                                     ?? ($item['image_url']
                                         ? \App\Support\MediaUrl::fromKey($item['image_url'])
                                         : asset('assets/icons/ic-cube.png')),
+                                'unitLabel' => $item['unit_label'] ?? null,
                                 'price' => (float) ($item['price'] ?? 0),
                                 'qty' => (int) ($item['quantity'] ?? 0),
                                 'discountInput' => $disc > 0 ? number_format($disc, 0, '', '.') : '',
@@ -344,42 +327,46 @@
                     >
                 <div class="app-pos-lines">
                     <template x-for="(line, index) in lines" :key="line.lineKey">
-                        <div class="app-pos-line" x-data="{ showDiscount: false }">
-                            <div class="app-pos-line-image app-pos-placeholder">
-                                <x-filament::icon icon="heroicon-o-cube" class="h-5 w-5" x-show="line.imageUrl === defaultImageUrl" />
-                                <img x-bind:src="line.imageUrl" x-bind:alt="line.name" x-show="line.imageUrl !== defaultImageUrl"
-                                    class="h-full w-full rounded-lg object-cover">
+                        <div class="app-pos-line" x-data="{ showDiscount: false, imageBroken: false }">
+                            <div class="app-pos-line-image">
+                                <x-filament::icon icon="heroicon-o-cube" class="app-pos-line-icon"
+                                    x-show="line.imageUrl === defaultImageUrl || imageBroken" />
+                                <img x-bind:src="line.imageUrl" x-bind:alt="line.name" loading="lazy"
+                                    x-show="line.imageUrl !== defaultImageUrl && ! imageBroken"
+                                    x-on:error="imageBroken = true">
                             </div>
                             <div class="min-w-0">
                                 <h4 class="app-pos-line-name" x-text="line.name"></h4>
                                 <p class="app-pos-line-meta">
-                                    Rp <span x-text="formatDisplay(line.price)"></span>
+                                    <span>Rp <span x-text="formatDisplay(line.price)"></span><template x-if="line.unitLabel"><span> / <span x-text="line.unitLabel"></span></span></template></span>
                                     <button type="button" class="app-pos-link" x-on:click="showDiscount = ! showDiscount"
-                                        x-show="! line.discountInput">Diskon</button>
+                                        x-show="! line.discountInput">Diskon item</button>
                                 </p>
                             </div>
                             <div class="app-pos-line-total">
                                 Rp <span x-text="formatDisplay(lineSubtotal(line))"></span>
                             </div>
-                            <div class="app-pos-line-discount" x-show="showDiscount || line.discountInput" x-cloak>
-                                <label>Diskon / unit (Rp)</label>
-                                <input type="text" inputmode="numeric"
-                                    x-bind:value="line.discountInput"
-                                    x-on:input="onLineDiscountInput(line, $event)"
-                                    x-on:blur="syncLineDiscount($wire, index)"
-                                    x-on:keydown.enter.prevent="syncLineDiscount($wire, index)"
-                                    placeholder="0">
-                            </div>
-                            <div class="app-pos-qty">
-                                <button type="button" aria-label="Kurangi jumlah"
-                                    x-on:click="adjustLineQty($wire, index, -1)">−</button>
-                                <input type="number" min="1" inputmode="numeric" aria-label="Jumlah"
-                                    x-bind:value="line.qty"
-                                    x-on:input="onLineQtyInput(index, $event)"
-                                    x-on:blur="syncLineQty($wire, index)"
-                                    x-on:keydown.enter.prevent="syncLineQty($wire, index)">
-                                <button type="button" aria-label="Tambah jumlah" class="app-pos-qty-plus"
-                                    x-on:click="adjustLineQty($wire, index, 1)">+</button>
+                            <div class="app-pos-line-controls">
+                                <div class="app-pos-qty">
+                                    <button type="button" aria-label="Kurangi jumlah"
+                                        x-on:click="adjustLineQty($wire, index, -1)">−</button>
+                                    <input type="number" min="1" inputmode="numeric" aria-label="Jumlah"
+                                        x-bind:value="line.qty"
+                                        x-on:input="onLineQtyInput(index, $event)"
+                                        x-on:blur="syncLineQty($wire, index)"
+                                        x-on:keydown.enter.prevent="syncLineQty($wire, index)">
+                                    <button type="button" aria-label="Tambah jumlah" class="app-pos-qty-plus"
+                                        x-on:click="adjustLineQty($wire, index, 1)">+</button>
+                                </div>
+                                <label class="app-pos-line-discount" x-show="showDiscount || line.discountInput" x-cloak>
+                                    <span>Diskon/unit Rp</span>
+                                    <input type="text" inputmode="numeric" aria-label="Diskon per unit (Rp)"
+                                        x-bind:value="line.discountInput"
+                                        x-on:input="onLineDiscountInput(line, $event)"
+                                        x-on:blur="syncLineDiscount($wire, index)"
+                                        x-on:keydown.enter.prevent="syncLineDiscount($wire, index)"
+                                        placeholder="0">
+                                </label>
                             </div>
                         </div>
                     </template>
@@ -390,7 +377,10 @@
                     <div
                         class="space-y-3"
                     >
-                        <div class="rounded-xl border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-900/30">
+                        <div class="rounded-xl px-3 py-2 transition"
+                            :class="discountOpen || appliedDiscountAmount > 0
+                                ? 'border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-900/30'
+                                : 'border border-dashed border-gray-300 dark:border-gray-600'">
                             <div class="flex items-center justify-between gap-3">
                                 <button
                                     type="button"
@@ -400,7 +390,8 @@
                                     :aria-expanded="discountOpen"
                                 >
                                     <span class="flex items-center gap-2 min-w-0">
-                                        <span class="text-sm font-semibold text-gray-800 dark:text-gray-200">Diskon</span>
+                                        <span class="text-sm font-semibold text-gray-800 dark:text-gray-200"
+                                            x-text="discountOpen || appliedDiscountAmount > 0 ? 'Diskon transaksi' : '+ Tambah diskon transaksi'">Diskon transaksi</span>
                                         <span
                                             x-show="appliedDiscountAmount > 0"
                                             x-cloak
@@ -458,10 +449,7 @@
                                     </div>
                                 </div>
                                 <p class="text-xs text-gray-500 dark:text-gray-400 mt-2">
-                                    Jika diisi keduanya, <strong>nominal</strong> yang dipakai.
-                                </p>
-                                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                                    Subtotal di bawah sudah <strong>setelah diskon per item</strong> (jika ada).
+                                    Isi salah satu: persen atau nominal. Dihitung setelah diskon item.
                                 </p>
                             </div>
                         </div>
@@ -538,9 +526,15 @@
                         get changeAmount() {
                             return this.cashNumeric - this.grandTotal;
                         },
+                        get hasInput() {
+                            return String(this.cashInput).trim() !== '';
+                        },
+                        get shortfall() {
+                            return this.hasInput && this.changeAmount < 0 ? -this.changeAmount : 0;
+                        },
                         get canPay() {
                             if (this.grandTotal <= 0) return true;
-                            return String(this.cashInput).trim() !== '' && this.changeAmount >= 0;
+                            return this.hasInput && this.changeAmount >= 0;
                         },
                         onCashInput(event) {
                             const raw = event.target.value.replace(/\./g, '').replace(/\D/g, '');
@@ -573,19 +567,43 @@
                     @endif
                 >
                     <h2 class="app-pos-dialog-title">Pembayaran</h2>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div class="col-span-1">
-                            <!-- Total Belanja Display -->
-                            <div class="app-pos-stat app-pos-stat-primary mb-4">
-                                <div class="text-xs opacity-90 flex justify-between">
-                                    <span>Subtotal</span>
-                                    <span>Rp {{ number_format($total_price, 0, ',', '.') }}</span>
-                                </div>
+
+                    {{-- Pembeli diatur di panel Keranjang; di sini cukup ringkasan dengan jalan pintas "Ubah". --}}
+                    <div class="app-pos-buyer-line">
+                        <x-filament::icon icon="heroicon-o-user-circle" class="h-5 w-5 shrink-0 text-gray-400" />
+                        <p class="min-w-0 flex-1 truncate text-sm">
+                            <span class="text-gray-500 dark:text-gray-400">Pembeli:</span>
+                            @if ($member_id)
+                                <strong>{{ $selectedMember['name'] ?? 'Anggota' }}</strong>
+                                @if ($selectedMember)
+                                    <span class="text-gray-500 dark:text-gray-400">· {{ $selectedMember['number'] }}</span>
+                                @endif
+                                <span class="text-gray-500 dark:text-gray-400">· harga anggota</span>
+                            @else
+                                <strong>Umum</strong> <span class="text-gray-500 dark:text-gray-400">(non-anggota)</span>
+                            @endif
+                        </p>
+                        <button type="button" wire:click="$set('showCheckoutModal', false)" class="app-pos-link shrink-0">
+                            Ubah
+                        </button>
+                    </div>
+                    @error('member_id')
+                        <span class="app-pos-error mb-2">{{ $message }}</span>
+                    @enderror
+
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        <div class="col-span-1 space-y-4">
+                            <!-- Total belanja -->
+                            <div class="app-pos-stat app-pos-stat-primary">
                                 @if ($applied_discount_amount > 0)
-                                <div class="text-xs opacity-90 flex justify-between">
-                                    <span>Diskon</span>
-                                    <span>− Rp {{ number_format($applied_discount_amount, 0, ',', '.') }}</span>
-                                </div>
+                                    <div class="flex justify-between text-xs opacity-90">
+                                        <span>Subtotal</span>
+                                        <span>Rp {{ number_format($total_price, 0, ',', '.') }}</span>
+                                    </div>
+                                    <div class="flex justify-between text-xs opacity-90">
+                                        <span>Diskon</span>
+                                        <span>− Rp {{ number_format($applied_discount_amount, 0, ',', '.') }}</span>
+                                    </div>
                                 @endif
                                 <div class="app-pos-stat-label">Total bayar</div>
                                 <div class="app-pos-stat-value">
@@ -593,133 +611,108 @@
                                 </div>
                             </div>
 
-                            <!-- Pembeli: satu sumber di panel Keranjang -->
-                            <div class="app-pos-box mb-4">
-                                <p class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                                    Pembeli
-                                </p>
-                                @if ($member_id)
-
-                                    <p class="mt-1 text-sm font-semibold text-gray-900 dark:text-white">
-                                        {{ $selectedMember['name'] ?? 'Anggota' }}
-                                        @if ($selectedMember)
-                                            <span class="font-normal text-gray-600 dark:text-gray-300">—
-                                                {{ $selectedMember['number'] }}</span>
-                                        @endif
-                                    </p>
-                                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Harga mengikuti pengaturan anggota.
-                                        Ubah pembeli di panel <strong>Keranjang</strong>.</p>
+                            <!-- Metode pembayaran: pilihan sedikit tampil sebagai tombol, banyak sebagai daftar -->
+                            <div>
+                                <label class="app-pos-label">Metode Pembayaran</label>
+                                @if (count($payment_methods) <= 4)
+                                    <div class="app-pos-methods" role="radiogroup" aria-label="Metode pembayaran">
+                                        @foreach ($payment_methods as $method)
+                                            <button type="button" role="radio" wire:key="pos-method-{{ $method['id'] }}"
+                                                aria-checked="{{ (int) $payment_method_id === (int) $method['id'] ? 'true' : 'false' }}"
+                                                wire:click="$set('payment_method_id', {{ $method['id'] }})"
+                                                class="app-pos-method">
+                                                <x-filament::icon
+                                                    :icon="$method['is_cash'] ? 'heroicon-o-banknotes' : 'heroicon-o-credit-card'"
+                                                    class="h-5 w-5" />
+                                                <span>{{ $method['name'] }}</span>
+                                            </button>
+                                        @endforeach
+                                    </div>
                                 @else
-                                    <p class="mt-1 text-sm text-gray-800 dark:text-gray-200">Umum (non-anggota)</p>
-                                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Pilih <strong>Anggota Koperasi</strong>
-                                        di panel Keranjang bila perlu harga khusus.</p>
+                                    <select wire:model.live="payment_method_id" class="app-pos-input" required>
+                                        <option value="">Pilih metode pembayaran</option>
+                                        @foreach ($payment_methods as $method)
+                                            <option value="{{ $method['id'] }}">{{ $method['name'] }}</option>
+                                        @endforeach
+                                    </select>
                                 @endif
-                                <button type="button" wire:click="$set('showCheckoutModal', false)"
-                                    class="app-pos-link mt-3">
-                                    ← Kembali ke keranjang untuk ubah pembeli
-                                </button>
-                                @error('member_id')
+                                @error('payment_method_id')
                                     <span class="app-pos-error">{{ $message }}</span>
                                 @enderror
                             </div>
 
-                            <!-- Customer Name -->
-                            <div class="mb-4 {{ $member_id ? 'hidden' : '' }}">
-                                <label class="app-pos-label">
-                                    Nama Customer
-                                </label>
-                                <input type="text" wire:model="name"
-                                    class="app-pos-input"
-                                    placeholder="Masukkan nama customer">
-                            </div>
-
-                            <!-- Payment Method -->
-                            <div class="mb-4">
-                                <label class="app-pos-label">
-                                    Metode Pembayaran
-                                </label>
-                                <select wire:model.live="payment_method_id"
-                                    class="app-pos-input"
-                                    required>
-                                    <option value="">Pilih metode pembayaran</option>
-                                    @foreach ($payment_methods as $method)
-                                    <option value="{{ $method['id'] }}">{{ $method['name'] }}</option>
-                                    @endforeach
-                                </select>
-                                @error('payment_method_id')
-                                <span class="app-pos-error">{{ $message }}</span>
-                                @enderror
-                            </div>
+                            <!-- Nama pelanggan: hanya untuk pembeli umum, boleh dikosongkan -->
+                            @unless ($member_id)
+                                <div>
+                                    <label class="app-pos-label">
+                                        Nama pelanggan <span class="font-normal text-gray-500 dark:text-gray-400">(opsional)</span>
+                                    </label>
+                                    <input type="text" wire:model="name" class="app-pos-input" placeholder="Umum">
+                                </div>
+                            @endunless
                         </div>
-                        <div class="col-span-1">
-                            <!-- Change Display -->
-                            <div class="mb-4">
-                                <div class="app-pos-stat">
-                                    <div class="app-pos-stat-label">Kembalian</div>
-                                    <div class="app-pos-stat-value">
-                                        @if ($is_cash)
-                                            <span x-text="'Rp ' + formatDisplayAmount(changeAmount)"></span>
-                                        @else
-                                            Rp {{ number_format($change, 0, ',', '.') }}
+
+                        <div class="col-span-1 space-y-4">
+                            @if ($is_cash)
+                                <!-- Nominal bayar, pecahan cepat, lalu kembalian -->
+                                <div>
+                                    <label class="app-pos-label">Nominal Bayar</label>
+                                    <div class="relative">
+                                        <span
+                                            class="absolute left-4 top-1/2 -translate-y-1/2 transform font-medium text-gray-500 dark:text-gray-400">
+                                            Rp
+                                        </span>
+                                        <input type="text"
+                                            x-bind:value="cashInput"
+                                            x-on:input="onCashInput($event)"
+                                            x-on:blur="syncToLivewire()"
+                                            x-on:keydown.enter.prevent="handleSubmit()"
+                                            x-init="$nextTick(() => { $el.focus(); $el.select(); })"
+                                            class="app-pos-input app-pos-input-money"
+                                            placeholder="0" required autocomplete="off" inputmode="numeric">
+                                        @error('cash_received')
+                                            <span class="app-pos-error">{{ $message }}</span>
+                                        @enderror
+                                    </div>
+
+                                    <div class="mt-3 grid grid-cols-3 gap-2">
+                                        @if ($grand_total > 0)
+                                            <button type="button"
+                                                x-on:click="setQuickAmount({{ (int) $grand_total }})"
+                                                class="app-pos-quick app-pos-quick-exact col-span-3">
+                                                Uang pas (Rp {{ number_format($grand_total, 0, ',', '.') }})
+                                            </button>
                                         @endif
+                                        @foreach ($this->quickCashAmounts() as $amount)
+                                            <button type="button" wire:key="pos-quick-{{ $amount }}"
+                                                x-on:click="setQuickAmount({{ $amount }})"
+                                                class="app-pos-quick">
+                                                {{ number_format($amount, 0, ',', '.') }}
+                                            </button>
+                                        @endforeach
                                     </div>
                                 </div>
-                            </div>
 
-                            <!-- Cash Received (Only for Cash Payment) -->
-                            @if ($is_cash)
-                            <div class="mb-4">
-                                <label class="app-pos-label">
-                                    Nominal Bayar
-                                </label>
-                                <div class="relative">
-                                    <span
-                                        class="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-500 dark:text-gray-400 font-medium">
-                                        Rp
-                                    </span>
-                                    <input type="text"
-                                        x-bind:value="cashInput"
-                                        x-on:input="onCashInput($event)"
-                                        x-on:blur="syncToLivewire()"
-                                        x-on:keydown.enter.prevent="handleSubmit()"
-                                        x-init="$nextTick(() => { $el.focus(); $el.select(); })"
-                                        class="app-pos-input app-pos-input-money"
-                                        placeholder="0" required autocomplete="off" inputmode="numeric">
-                                    @error('cash_received')
-                                    <span class="app-pos-error">{{ $message }}</span>
-                                    @enderror
+                                <!-- Kembalian tidak pernah minus: kurang ditampilkan sebagai peringatan -->
+                                <div class="app-pos-stat"
+                                    x-bind:class="{ 'app-pos-stat-ok': hasInput && shortfall === 0, 'app-pos-stat-warn': shortfall > 0 }">
+                                    <div class="app-pos-stat-label" x-text="shortfall > 0 ? 'Uang kurang' : 'Kembalian'">Kembalian</div>
+                                    <div class="app-pos-stat-value"
+                                        x-text="'Rp ' + formatDisplayAmount(! hasInput ? 0 : (shortfall > 0 ? shortfall : changeAmount))">
+                                        Rp 0
+                                    </div>
                                 </div>
-
-                                <!-- Quick Cash Buttons -->
-                                <div class="grid grid-cols-3 gap-2 mt-3">
-                                    @if ($grand_total > 0)
-                                    <button type="button"
-                                        x-on:click="setQuickAmount({{ (int) $grand_total }})"
-                                        class="app-pos-quick app-pos-quick-exact col-span-3">
-                                        Uang pas (Rp {{ number_format($grand_total, 0, ',', '.') }})
-                                    </button>
-                                    @endif
-                                    @foreach ($this->quickCashAmounts() as $amount)
-                                    <button type="button" wire:key="pos-quick-{{ $amount }}"
-                                        x-on:click="setQuickAmount({{ $amount }})"
-                                        class="app-pos-quick">
-                                        {{ number_format($amount, 0, ',', '.') }}
-                                    </button>
-                                    @endforeach
-                                </div>
-                            </div>
                             @else
-                            <!-- Non-Cash Payment Info -->
-                            <div class="app-pos-box mb-4 flex items-center gap-3">
-                                <x-filament::icon icon="heroicon-o-information-circle" class="h-6 w-6 shrink-0" />
-                                <span class="text-sm">Pembayaran non-tunai akan diproses sesuai nominal total belanja</span>
-                            </div>
+                                <div class="app-pos-box flex items-center gap-3">
+                                    <x-filament::icon icon="heroicon-o-information-circle" class="h-6 w-6 shrink-0" />
+                                    <span class="text-sm">Pembayaran non-tunai akan diproses sesuai nominal total belanja</span>
+                                </div>
                             @endif
                         </div>
                     </div>
 
-                    <!-- Action Buttons -->
-                    <div class="flex gap-3">
+                    <!-- Tombol aksi -->
+                    <div class="mt-5 flex gap-3">
                         <button type="button"
                             wire:click="closeCheckoutModal"
                             @if ($is_cash)
@@ -739,16 +732,17 @@
                             wire:target="checkout"
                             x-init="$nextTick(() => $el.focus())"
                             @endif
-                            class="app-pos-btn app-pos-btn-primary flex-1">
+                            class="app-pos-btn app-pos-btn-primary app-pos-btn-pay flex-[2]">
                             @if ($is_cash)
-                            <span x-show="!payLoading">Bayar</span>
-                            <span x-show="payLoading" x-cloak>Memproses...</span>
+                                <span x-show="!payLoading">Bayar Rp {{ number_format($grand_total, 0, ',', '.') }}</span>
+                                <span x-show="payLoading" x-cloak>Memproses...</span>
                             @else
-                            <span wire:loading.remove wire:target="checkout">Bayar</span>
-                            <span wire:loading wire:target="checkout">Memproses...</span>
+                                <span wire:loading.remove wire:target="checkout">Bayar Rp {{ number_format($grand_total, 0, ',', '.') }}</span>
+                                <span wire:loading wire:target="checkout">Memproses...</span>
                             @endif
                         </button>
                     </div>
+                    <p class="mt-2 text-center text-xs text-gray-400">Enter untuk membayar · Esc untuk batal</p>
                 </form>
             </div>
         </div>
@@ -857,4 +851,6 @@
         </div>
     </div>
     @endif
+
+    <x-filament-actions::modals />
 </div>

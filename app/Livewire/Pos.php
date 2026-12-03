@@ -20,8 +20,14 @@ use App\Services\DirectPrintService;
 use App\Services\ProductFifoStockService;
 use App\Support\MediaUrl;
 use App\Support\SafePermission;
+use Filament\Actions\Action;
+use Filament\Actions\Concerns\InteractsWithActions;
+use Filament\Actions\Contracts\HasActions;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Concerns\InteractsWithSchemas;
+use Filament\Schemas\Contracts\HasSchemas;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -31,8 +37,10 @@ use Livewire\Attributes\Renderless;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-class Pos extends Component
+class Pos extends Component implements HasActions, HasSchemas
 {
+    use InteractsWithActions;
+    use InteractsWithSchemas;
     use WithPagination;
 
     /** Jumlah anggota yang ditampilkan per pencarian di pemilih pembeli. */
@@ -1138,6 +1146,23 @@ class Pos extends Component
         if ($this->is_cash && $this->cash_received !== '' && $this->cash_received !== null) {
             $this->calculateChange();
         }
+    }
+
+    /** Tombol Kosongkan di kepala keranjang, dengan konfirmasi berupa modal Filament. */
+    public function clearCartAction(): Action
+    {
+        return Action::make('clearCart')
+            ->label('Kosongkan')
+            ->icon(Heroicon::Trash)
+            ->color('danger')
+            ->link()
+            ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedTrash)
+            ->modalHeading('Kosongkan keranjang?')
+            ->modalDescription('Semua barang di keranjang akan dihapus. Tindakan ini tidak bisa dibatalkan.')
+            ->modalSubmitActionLabel('Ya, kosongkan')
+            ->modalCancelActionLabel('Batal')
+            ->action(fn () => $this->resetOrder());
     }
 
     public function resetOrder()

@@ -174,3 +174,16 @@ it('memuat skrip offline dan konfigurasinya di halaman kasir', function () {
     expect(public_path('pos-sw.js'))->toBeFile()
         ->and(public_path('js/pos-offline.js'))->toBeFile();
 });
+
+it('tetap mengizinkan kasir saat konteks izin belum diaktifkan oleh panel', function () {
+    offlineCatalogProduct($this->cooperative, $this->store);
+
+    // Rute ini di luar panel Filament: tidak ada tenant, sehingga team izin awalnya global.
+    PermissionTeam::activate(PermissionTeam::GLOBAL_ID);
+    $this->cashier->unsetRelation('roles');
+
+    $this->actingAs($this->cashier)
+        ->getJson(route('pos.offline-catalog'))
+        ->assertOk()
+        ->assertJsonCount(1, 'products');
+});

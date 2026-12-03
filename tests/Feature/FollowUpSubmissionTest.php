@@ -162,6 +162,9 @@ it('pengajuan tersimpan menunggu verifikasi dan status rekomendasi tetap belum s
 });
 
 it('koperasi mengunggah bukti lewat tabel temuan di halaman hasil monitoring', function (): void {
+    // Masih di dalam tenggat 90 hari sejak kunjungan 10 Agustus, agar rekomendasi terbuka tidak berstatus Terlambat.
+    $this->travelTo('2026-08-15 08:00:00');
+
     Storage::fake('s3-proxy');
     ['cooperative' => $cooperative, 'monitoring' => $monitoring, 'finding' => $finding] = submissionFixture();
     $this->actingAs(submissionUser($cooperative));
@@ -185,7 +188,8 @@ it('koperasi mengunggah bukti lewat tabel temuan di halaman hasil monitoring', f
 
     expect($submission)->not->toBeNull()
         ->and($submission->file_paths)->toHaveCount(2)
-        ->and(collect($submission->file_names)->values()->all())->toBe(['notulen.pdf', 'foto-rat.jpg']);
+        // Lewat files(), karena MySQL tidak menjaga urutan kunci objek JSON di kolom file_names.
+        ->and(array_column($submission->files(), 'name'))->toBe(['notulen.pdf', 'foto-rat.jpg']);
 
     foreach ($submission->file_paths as $path) {
         Storage::disk('s3-proxy')->assertExists($path);

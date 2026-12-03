@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ShuAllocationTypes;
 
+use App\Filament\Concerns\InSettingsCluster;
 use App\Filament\Resources\ShuAllocationTypes\Pages\ManageShuAllocationTypes;
 use App\Models\ChartOfAccount;
 use App\Models\ShuAllocationType;
@@ -31,6 +32,8 @@ use UnitEnum;
 
 class ShuAllocationTypeResource extends Resource
 {
+    use InSettingsCluster;
+
     protected static bool $isScopedToTenant = false;
 
     protected static ?string $model = ShuAllocationType::class;

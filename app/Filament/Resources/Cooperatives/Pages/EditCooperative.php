@@ -4,7 +4,7 @@ namespace App\Filament\Resources\Cooperatives\Pages;
 
 use App\Filament\Resources\Cooperatives\Concerns\NormalizesCooperativeCoordinatesForSave;
 use App\Filament\Resources\Cooperatives\CooperativeResource;
-use App\Models\Village;
+use App\Filament\Resources\Cooperatives\Schemas\CooperativeForm;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
@@ -34,26 +34,7 @@ class EditCooperative extends EditRecord
 
     protected function mutateFormDataBeforeFill(array $data): array
     {
-        // Pre-fill cascade values based on village_id
-        if (isset($data['village_id']) && $data['village_id']) {
-            $village = Village::with(['district.regency.province'])->find($data['village_id']);
-
-            if ($village) {
-                $data['province_id'] = $village->district->regency->province_id;
-                $data['regency_id'] = $village->district->regency_id;
-                $data['district_id'] = $village->district_id;
-            }
-        }
-
-        // Hydrasi field peta dari kolom koordinat
-        if (! empty($this->record->latitude) && ! empty($this->record->longitude)) {
-            $data['location'] = [
-                'lat' => (float) $this->record->latitude,
-                'lng' => (float) $this->record->longitude,
-            ];
-        }
-
-        return $data;
+        return CooperativeForm::fillLocationState($data, $this->record);
     }
 
     protected function mutateFormDataBeforeSave(array $data): array

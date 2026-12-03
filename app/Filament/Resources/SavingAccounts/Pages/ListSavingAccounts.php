@@ -62,10 +62,16 @@ class ListSavingAccounts extends ListRecords
 
     public function getTabs(): array
     {
+        // Satu query GROUP BY untuk badge semua tab (sebelumnya satu COUNT per jenis simpanan).
+        $counts = SavingAccount::query()
+            ->selectRaw('saving_type_id, COUNT(*) as total')
+            ->groupBy('saving_type_id')
+            ->pluck('total', 'saving_type_id');
+
         $tabs = [
             'all' => Tab::make('Semua Rekening')
                 ->icon('heroicon-m-rectangle-stack')
-                ->badge(SavingAccount::query()->count())
+                ->badge((int) $counts->sum())
                 ->badgeColor('info')
                 ->modifyQueryUsing(fn (Builder $query) => $query),
         ];
@@ -74,7 +80,7 @@ class ListSavingAccounts extends ListRecords
 
         foreach ($types as $type) {
             $tabs['type_'.$type->id] = Tab::make($type->name)
-                ->badge(SavingAccount::query()->where('saving_type_id', $type->id)->count())
+                ->badge((int) ($counts[$type->id] ?? 0))
                 ->badgeColor('primary')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('saving_type_id', $type->id));
         }

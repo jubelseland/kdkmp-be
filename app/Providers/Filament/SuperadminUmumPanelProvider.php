@@ -94,6 +94,7 @@ class SuperadminUmumPanelProvider extends PanelProvider
                 DistrictResource::class,
                 VillageResource::class,
             ])
+            ->discoverClusters(in: app_path('Filament/Clusters'), for: 'App\Filament\Clusters')
             ->discoverResources(in: app_path('Filament/SuperadminUmum/Resources'), for: 'App\Filament\SuperadminUmum\Resources')
             ->discoverPages(in: app_path('Filament/SuperadminUmum/Pages'), for: 'App\Filament\SuperadminUmum\Pages')
             ->pages([

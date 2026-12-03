@@ -48,6 +48,8 @@ class KoperasiPanelProvider extends PanelProvider
             ->darkMode()
             ->defaultThemeMode(ThemeMode::Light)
             ->spa()
+            // Peringatkan bila halaman formulir ditutup saat ada perubahan yang belum disimpan.
+            ->unsavedChangesAlerts()
             ->spaUrlExceptions(fn (): array => [
                 '*/pos',
                 ...PanelSpaExceptions::for('koperasi'),
@@ -61,6 +63,7 @@ class KoperasiPanelProvider extends PanelProvider
             ])
             ->navigationGroups(CooperativeMenu::groups())
             ->navigationItems([CooperativeOnboarding::progressNavigationItem()])
+            ->discoverClusters(in: app_path('Filament/Clusters'), for: 'App\Filament\Clusters')
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->resources([
                 config('filament-logger.activity_resource'),

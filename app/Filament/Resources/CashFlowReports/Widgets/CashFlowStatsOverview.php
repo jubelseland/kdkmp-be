@@ -46,7 +46,8 @@ class CashFlowStatsOverview extends StatsOverviewWidget
         [$startDate, $endDate] = $this->resolvePeriodDates();
 
         try {
-            $cashFlow = app(FinancialReportService::class)->getCashFlowStatement(
+            // Ringkasan saja; rincian per transaksi tidak dibutuhkan kartu statistik.
+            $cashFlow = app(FinancialReportService::class)->getCashFlowSummary(
                 $cooperativeId,
                 $startDate,
                 $endDate
@@ -58,7 +59,7 @@ class CashFlowStatsOverview extends StatsOverviewWidget
         $beginningCash = (float) ($cashFlow['beginning_cash_balance'] ?? 0);
         $endingCash = (float) ($cashFlow['ending_cash_balance'] ?? 0);
         $netCashFlow = (float) ($cashFlow['net_cash_flow'] ?? 0);
-        $totalOperating = (float) ($cashFlow['operating_activities']['total'] ?? 0);
+        $totalOperating = (float) ($cashFlow['operating_total'] ?? 0);
         $isBalanced = (bool) ($cashFlow['is_balanced'] ?? false);
 
         $periodLabel = Carbon::parse($startDate)->format('d/m/Y')

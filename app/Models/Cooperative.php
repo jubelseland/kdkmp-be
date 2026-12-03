@@ -189,6 +189,23 @@ class Cooperative extends Model implements HasAvatar
         return $this->hasMany(CooperativeDocument::class);
     }
 
+    /**
+     * Berkas AD atau ART: diambil dari tab Dokumen, dengan kolom lama (`ad_file` / `art_file`)
+     * sebagai cadangan untuk koperasi yang belum mengunggahnya di sana.
+     *
+     * @param  'ad'|'art'  $code
+     */
+    public function legalDocumentPath(string $code): ?string
+    {
+        $path = $this->documents()
+            ->whereHas('documentType', fn (Builder $query) => $query->where('code', $code))
+            ->latest('uploaded_at')
+            ->latest('id')
+            ->value('file_path');
+
+        return $path ?: $this->getAttribute("{$code}_file");
+    }
+
     public function monitorings(): HasMany
     {
         return $this->hasMany(CooperativeMonitoring::class);

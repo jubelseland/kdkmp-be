@@ -11,6 +11,7 @@ use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use UnitEnum;
 
@@ -77,11 +78,15 @@ class CashFlowReportResource extends Resource
                 Group::make('category')
                     ->label('Kategori')
                     ->collapsible()
-                    ->titlePrefixedWithLabel(false),
+                    ->titlePrefixedWithLabel(false)
+                    // Urut Operasi, Investasi, Pendanaan; bukan abjad.
+                    ->orderQueryUsing(fn (Builder $query, string $direction): Builder => $query->orderBy('category_order', $direction)),
             ])
             ->filters([])
             ->defaultSort(null)
-            ->paginated(false);
+            // Jurnal bisa puluhan ribu baris; memuat semuanya sekaligus membuat halaman berat.
+            ->paginated([25, 50, 100])
+            ->defaultPaginationPageOption(50);
     }
 
     public static function getPages(): array

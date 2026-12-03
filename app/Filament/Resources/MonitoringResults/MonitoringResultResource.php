@@ -3,12 +3,15 @@
 namespace App\Filament\Resources\MonitoringResults;
 
 use App\Enums\MonitoringStatus;
+use App\Filament\Resources\Cooperatives\CooperativeResource;
+use App\Filament\Resources\Cooperatives\RelationManagers\MonitoringResultsRelationManager;
 use App\Filament\Resources\Cooperatives\Resources\Monitorings\Schemas\MonitoringInfolist;
 use App\Filament\Resources\MonitoringResults\Pages\ListMonitoringResults;
 use App\Filament\Resources\MonitoringResults\Pages\ViewMonitoringResult;
 use App\Filament\Resources\MonitoringResults\RelationManagers\FindingsRelationManager;
 use App\Filament\Resources\MonitoringResults\Tables\MonitoringResultsTable;
 use App\Models\CooperativeMonitoring;
+use App\Models\User;
 use BackedEnum;
 use Filament\Facades\Filament;
 use Filament\Resources\Resource;
@@ -17,6 +20,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 use UnitEnum;
 
 /**
@@ -48,6 +52,33 @@ class MonitoringResultResource extends Resource
     public static function canAccess(): bool
     {
         return Filament::getCurrentPanel()?->getId() === 'admin' && parent::canAccess();
+    }
+
+    /**
+     * Akun koperasi membuka hasil monitoring lewat tab di profil Data Koperasi. Menu tersendiri
+     * hanya muncul bila tab itu tidak tersedia, misalnya tanpa izin melihat profil koperasi.
+     */
+    public static function shouldRegisterNavigation(): bool
+    {
+        return static::profileTabUrl() === null && parent::shouldRegisterNavigation();
+    }
+
+    public static function profileTabUrl(): ?string
+    {
+        $user = Auth::user();
+
+        if (! $user instanceof User || ! $user->isCooperativeUser() || ! static::canAccess()) {
+            return null;
+        }
+
+        $profile = CooperativeResource::ownProfileForCurrentUser();
+
+        return $profile
+            ? CooperativeResource::getUrl('view', [
+                'record' => $profile,
+                'relation' => MonitoringResultsRelationManager::KEY,
+            ])
+            : null;
     }
 
     public static function canCreate(): bool

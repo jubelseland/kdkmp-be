@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\SavingTypes;
 
+use App\Filament\Concerns\InSettingsCluster;
 use App\Filament\Resources\SavingTypes\Pages\CreateSavingType;
 use App\Filament\Resources\SavingTypes\Pages\EditSavingType;
 use App\Filament\Resources\SavingTypes\Pages\ListSavingTypes;
@@ -19,6 +20,8 @@ use UnitEnum;
 
 class SavingTypeResource extends Resource
 {
+    use InSettingsCluster;
+
     protected static ?string $model = SavingType::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
@@ -29,7 +32,7 @@ class SavingTypeResource extends Resource
 
     protected static ?string $navigationLabel = 'Data Jenis Simpanan';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Master Data';
+    protected static string|UnitEnum|null $navigationGroup = 'Master Data';
 
     protected static ?int $navigationSort = 2;
 

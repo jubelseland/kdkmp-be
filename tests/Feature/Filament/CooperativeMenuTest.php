@@ -100,3 +100,15 @@ test('dinas panels keep their own group names', function () {
     expect($labels)->toContain('Master Data', 'Manajemen Pengguna')
         ->not->toContain('Pengaturan', 'Anggota');
 });
+
+it('menamai grup pengelolaan data koperasi Administrasi, bukan Koperasi', function (string $panelId, CooperativeType $type) {
+    $groups = collect(menuFor($panelId, $type));
+    $administrasi = $groups->first(fn (NavigationGroup $group): bool => $group->getLabel() === 'Administrasi');
+
+    expect($groups->map(fn (NavigationGroup $group): ?string => $group->getLabel())->all())->not->toContain('Koperasi')
+        ->and(collect($administrasi->getItems())->map(fn ($item): string => $item->getLabel())->all())
+        ->toContain('Data Koperasi', 'Pengguna', 'Catatan Aktivitas');
+})->with([
+    'admin KDKMP' => ['admin', CooperativeType::KDKMP],
+    'koperasi umum' => ['koperasi', CooperativeType::Umum],
+]);

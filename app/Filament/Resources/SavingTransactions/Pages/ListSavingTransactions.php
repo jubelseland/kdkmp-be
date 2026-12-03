@@ -219,34 +219,40 @@ class ListSavingTransactions extends ListRecords
 
     public function getTabs(): array
     {
+        // Satu query GROUP BY untuk semua badge tab (sebelumnya satu COUNT per tab).
+        $counts = SavingTransaction::query()
+            ->selectRaw('confirmation_status, COUNT(*) as total')
+            ->groupBy('confirmation_status')
+            ->pluck('total', 'confirmation_status');
+
         return [
             'all' => Tab::make('Semua transaksi')
                 ->icon('heroicon-m-credit-card')
-                ->badge(SavingTransaction::query()->count())
+                ->badge((int) $counts->sum())
                 ->badgeColor('info')
                 ->modifyQueryUsing(fn (Builder $query) => $query),
 
             'pending' => Tab::make('Pending')
                 ->icon('heroicon-m-clock')
-                ->badge(SavingTransaction::query()->where('confirmation_status', 'pending')->count())
+                ->badge((int) ($counts['pending'] ?? 0))
                 ->badgeColor('warning')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('confirmation_status', 'pending')),
 
             'confirmed' => Tab::make('Dikonfirmasi')
                 ->icon('heroicon-m-check-circle')
-                ->badge(SavingTransaction::query()->where('confirmation_status', 'confirmed')->count())
+                ->badge((int) ($counts['confirmed'] ?? 0))
                 ->badgeColor('success')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('confirmation_status', 'confirmed')),
 
             'rejected' => Tab::make('Ditolak')
                 ->icon('heroicon-m-x-circle')
-                ->badge(SavingTransaction::query()->where('confirmation_status', 'rejected')->count())
+                ->badge((int) ($counts['rejected'] ?? 0))
                 ->badgeColor('danger')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('confirmation_status', 'rejected')),
 
             'cancelled' => Tab::make('Dibatalkan')
                 ->icon('heroicon-m-arrow-uturn-left')
-                ->badge(SavingTransaction::query()->where('confirmation_status', 'cancelled')->count())
+                ->badge((int) ($counts['cancelled'] ?? 0))
                 ->badgeColor('gray')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('confirmation_status', 'cancelled')),
         ];

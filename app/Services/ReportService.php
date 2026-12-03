@@ -33,8 +33,8 @@ class ReportService
                 'established_date' => $cooperative->established_date?->format('Y-m-d'),
                 'logo' => MediaUrl::fromKey($cooperative->logo),
             ],
-            'ad' => $this->fileMetadata($cooperative->ad_file),
-            'art' => $this->fileMetadata($cooperative->art_file),
+            'ad' => $this->fileMetadata($cooperative->legalDocumentPath('ad')),
+            'art' => $this->fileMetadata($cooperative->legalDocumentPath('art')),
         ];
     }
 

@@ -3,13 +3,8 @@
 namespace App\Filament\Resources\ChartOfAccounts\Tables;
 
 use App\Models\ChartOfAccount;
-use Filament\Actions\BulkAction;
-use Filament\Actions\BulkActionGroup;
 use Filament\Actions\EditAction;
-use Filament\Actions\ForceDeleteBulkAction;
-use Filament\Actions\RestoreBulkAction;
 use Filament\Facades\Filament;
-use Filament\Notifications\Notification;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -22,7 +17,6 @@ class ChartOfAccountsTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->checkIfRecordIsSelectableUsing(fn (ChartOfAccount $record): bool => Filament::getTenant() === null || ! $record->isGlobal())
             ->columns([
                 TextColumn::make('code')
                     ->label('Kode')
@@ -230,84 +224,6 @@ class ChartOfAccountsTable
             ->recordActions([
                 EditAction::make()
                     ->visible(fn (ChartOfAccount $record): bool => Filament::getTenant() === null || ! $record->isGlobal()),
-            ])
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    BulkAction::make('delete')
-                        ->label('Hapus')
-                        ->icon('heroicon-o-trash')
-                        ->color('danger')
-                        ->requiresConfirmation()
-                        ->modalHeading('Hapus Akun')
-                        ->modalDescription('Apakah Anda yakin ingin menghapus akun yang dipilih?')
-                        ->action(function ($records) {
-                            $cannotDelete = [];
-                            $canDelete = [];
-
-                            // Pisahkan records yang bisa dan tidak bisa dihapus
-                            foreach ($records as $record) {
-                                if (Filament::getTenant() && $record->isGlobal()) {
-                                    $cannotDelete[] = [
-                                        'name' => $record->name,
-                                        'code' => $record->code,
-                                        'reason' => 'akun global tidak dapat dihapus dari panel koperasi',
-                                    ];
-
-                                    continue;
-                                }
-
-                                if (! $record->canBeDeleted()) {
-                                    $reason = $record->is_locked
-                                        ? 'sudah terkunci (memiliki transaksi)'
-                                        : 'memiliki sub-akun';
-                                    $cannotDelete[] = [
-                                        'name' => $record->name,
-                                        'code' => $record->code,
-                                        'reason' => $reason,
-                                    ];
-                                } else {
-                                    $canDelete[] = $record;
-                                }
-                            }
-
-                            // Tampilkan notifikasi jika ada yang tidak bisa dihapus
-                            if (! empty($cannotDelete)) {
-                                $details = collect($cannotDelete)->map(function ($item) {
-                                    return "• {$item['name']} ({$item['code']}) - {$item['reason']}";
-                                })->implode("\n");
-
-                                $message = count($cannotDelete) === 1
-                                    ? "Akun berikut tidak dapat dihapus:\n\n{$details}"
-                                    : "Beberapa akun tidak dapat dihapus:\n\n{$details}";
-
-                                Notification::make()
-                                    ->title('Gagal Menghapus Akun')
-                                    ->body($message)
-                                    ->danger()
-                                    ->send();
-                            }
-
-                            // Hapus hanya records yang bisa dihapus
-                            if (! empty($canDelete)) {
-                                foreach ($canDelete as $record) {
-                                    $record->delete();
-                                }
-
-                                $successMessage = count($canDelete) === 1
-                                    ? '1 akun berhasil dihapus'
-                                    : count($canDelete).' akun berhasil dihapus';
-
-                                Notification::make()
-                                    ->title('Berhasil')
-                                    ->body($successMessage)
-                                    ->success()
-                                    ->send();
-                            }
-                        })
-                        ->deselectRecordsAfterCompletion(),
-                    ForceDeleteBulkAction::make(),
-                    RestoreBulkAction::make(),
-                ]),
             ]);
     }
 }

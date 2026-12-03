@@ -2,6 +2,7 @@
 
 namespace App\Filament\Navigation;
 
+use App\Filament\Clusters\Pengaturan\PengaturanCluster;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
 use Filament\Navigation\NavigationManager;
@@ -33,7 +34,7 @@ class PanelNavigationManager extends NavigationManager
             $position = count($groups);
 
             foreach ($groups as $index => $group) {
-                if ($group->getLabel() === 'Koperasi') {
+                if ($group->getLabel() === CooperativeMenu::ADMINISTRATION_GROUP) {
                     $position = $index;
                 }
             }
@@ -77,10 +78,11 @@ class PanelNavigationManager extends NavigationManager
             }
         }
 
-        // Isi Pengaturan dan halaman kartu tidak tampil sendiri-sendiri di sidebar.
+        // Halaman kartu tidak tampil sendiri-sendiri di sidebar. Menu bawaan cluster Pengaturan
+        // disembunyikan karena dipasang ulang di posisi paling bawah.
         $hiddenUrls = [];
 
-        foreach ([...CooperativeSettings::classes(), ...CooperativeHubs::cardClasses()] as $class) {
+        foreach ([...CooperativeHubs::cardClasses(), PengaturanCluster::class] as $class) {
             if (isset($registered[$class])) {
                 $hiddenUrls[$class::getNavigationUrl()] = true;
             }
@@ -133,24 +135,24 @@ class PanelNavigationManager extends NavigationManager
 
     private function makeSettingsItem(): ?NavigationItem
     {
-        $tabs = CooperativeSettings::availableTabs($this->panel);
+        $items = CooperativeSettings::availableItems($this->panel);
 
-        if ($tabs === []) {
+        if ($items === []) {
             return null;
         }
 
-        $classes = array_keys($tabs);
+        $classes = array_keys($items);
         $panel = $this->panel;
 
         return NavigationItem::make(CooperativeSettings::MENU_LABEL)
             ->icon('heroicon-o-cog-6-tooth')
-            ->url($classes[0]::getNavigationUrl())
+            ->url(PengaturanCluster::getUrl())
             ->isActiveWhen(fn (): bool => request()->routeIs(...array_map(
                 fn (string $class): string => $class::getRouteBaseName($panel).'.*',
                 $classes,
             )))
-            // Agar pencarian menu di bawah sidebar tetap menemukan isi tab.
-            ->extraAttributes(['data-keywords' => implode(' ', $tabs)]);
+            // Agar pencarian menu di bawah sidebar tetap menemukan isi pengaturan.
+            ->extraAttributes(['data-keywords' => implode(' ', $items)]);
     }
 
     /**

@@ -2,7 +2,6 @@
 
 namespace App\Providers;
 
-use App\Filament\Navigation\CooperativeSettings;
 use App\Filament\Navigation\PanelNavigationManager;
 use App\Listeners\LogImpersonationActivity;
 use App\Livewire\UpdatePassword;
@@ -193,7 +192,6 @@ class AppServiceProvider extends ServiceProvider
         $this->registerCollapsedSidebarGroups();
         $this->registerSidebarFooter();
         $this->registerScrollbarAutohide();
-        $this->registerCooperativeSettingsTabs();
 
         // Override Breezy UpdatePassword component dengan komponen custom kita
         // Menggunakan event ServingFilament untuk override setelah plugin boot
@@ -448,17 +446,6 @@ class AppServiceProvider extends ServiceProvider
         FilamentView::registerRenderHook(
             PanelsRenderHook::SIDEBAR_FOOTER,
             fn (): string => view('filament.sidebar.footer')->render(),
-        );
-    }
-
-    /**
-     * Bar tab di atas halaman pengaturan panel pengelola koperasi.
-     */
-    protected function registerCooperativeSettingsTabs(): void
-    {
-        FilamentView::registerRenderHook(
-            PanelsRenderHook::PAGE_START,
-            fn (array $scopes): string => CooperativeSettings::renderTabs($scopes),
         );
     }
 

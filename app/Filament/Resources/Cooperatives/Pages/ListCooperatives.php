@@ -25,6 +25,21 @@ class ListCooperatives extends ListRecords
 {
     protected static string $resource = CooperativeResource::class;
 
+    /**
+     * Menu sudah langsung menuju profil (lihat CooperativeResource::getNavigationUrl); ini untuk
+     * pengelola yang membuka URL daftar secara langsung.
+     */
+    public function mount(): void
+    {
+        parent::mount();
+
+        $profile = CooperativeResource::ownProfileForCurrentUser();
+
+        if ($profile) {
+            $this->redirect(CooperativeResource::getUrl('view', ['record' => $profile]), navigate: true);
+        }
+    }
+
     protected function getHeaderActions(): array
     {
         return [

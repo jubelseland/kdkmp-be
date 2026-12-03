@@ -14,7 +14,24 @@ class MemberAdminCreateService
      *
      * @param  array<string, mixed>  $data
      */
-    public function createOrRestore(array $data, int $cooperativeId): MemberStoreResult
+    public function createOrRestore(array $data, int $cooperativeId, bool $activate = false, ?int $activatedBy = null): MemberStoreResult
+    {
+        $result = $this->store($data, $cooperativeId);
+
+        if (! $activate) {
+            return $result;
+        }
+
+        // Anggota yang ditambahkan pengelola langsung aktif, dengan efek yang sama seperti Setujui.
+        $issue = app(MemberActivationService::class)->activate($result->member, $activatedBy);
+
+        return new MemberStoreResult($result->member->fresh(), $result->restored, $issue === null, $issue);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function store(array $data, int $cooperativeId): MemberStoreResult
     {
         $data['cooperative_id'] = $cooperativeId;
         $data['membership_status'] = $data['membership_status'] ?? 'pending';

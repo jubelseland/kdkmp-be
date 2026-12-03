@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Cooperatives\Pages;
 
+use App\Filament\Navigation\CooperativeMenu;
 use App\Filament\Resources\Cooperatives\CooperativeResource;
 use App\Models\User;
 use App\Services\Simkopdes\SimkopdesOutboxService;
@@ -146,7 +147,9 @@ class ViewCooperative extends ViewRecord
                         ->success()
                         ->send();
                 }),
-            EditAction::make(),
+            // Di panel koperasi, perubahan dilakukan lewat ikon pensil di tiap kartu.
+            EditAction::make()
+                ->visible(fn (): bool => ! CooperativeMenu::isCooperativePanel()),
         ];
     }
 

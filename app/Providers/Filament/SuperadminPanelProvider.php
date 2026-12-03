@@ -96,6 +96,7 @@ class SuperadminPanelProvider extends PanelProvider
                 ReportingPeriodResource::class,
                 CooperativeDocumentTypeResource::class,
             ])
+            ->discoverClusters(in: app_path('Filament/Clusters'), for: 'App\Filament\Clusters')
             ->discoverResources(in: app_path('Filament/Superadmin/Resources'), for: 'App\Filament\Superadmin\Resources')
             ->discoverPages(in: app_path('Filament/Superadmin/Pages'), for: 'App\Filament\Superadmin\Pages')
             ->pages([

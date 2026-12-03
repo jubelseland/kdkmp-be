@@ -1,0 +1,176 @@
+<?php
+
+use App\Enums\CooperativeType;
+use App\Filament\Pages\Pos as PosPage;
+use App\Models\Cooperative;
+use App\Models\PaymentMethod;
+use App\Models\Permission;
+use App\Models\Product;
+use App\Models\ProductUnit;
+use App\Models\ProductUnitTier;
+use App\Models\Role;
+use App\Models\Store;
+use App\Models\User;
+use App\Support\PermissionTeam;
+use Filament\Facades\Filament;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
+function offlineCatalogCooperative(string $slug): Cooperative
+{
+    return Cooperative::create([
+        'name' => "Koperasi {$slug}",
+        'slug' => $slug,
+        'status' => 'active',
+        'type' => CooperativeType::KDKMP,
+    ]);
+}
+
+function offlineCatalogCashier(Cooperative $cooperative): User
+{
+    $user = User::factory()->create(['cooperative_id' => $cooperative->id]);
+
+    PermissionTeam::activate(PermissionTeam::GLOBAL_ID);
+    Permission::firstOrCreate(['name' => PosPage::SHIELD_PERMISSION, 'guard_name' => 'web']);
+    $role = Role::findOrCreate('kasir-offline-test', 'web');
+    $role->givePermissionTo(PosPage::SHIELD_PERMISSION);
+    PermissionTeam::syncUserRoles($user, [$role->id]);
+    PermissionTeam::activate((int) $cooperative->id);
+    $user->unsetRelation('roles');
+
+    return $user;
+}
+
+function offlineCatalogStore(Cooperative $cooperative): Store
+{
+    return Store::create([
+        'cooperative_id' => $cooperative->id,
+        'name' => 'Toko '.$cooperative->slug,
+        'slug' => 'toko-'.$cooperative->slug,
+        'is_active' => true,
+        'is_official' => true,
+    ]);
+}
+
+function offlineCatalogProduct(Cooperative $cooperative, Store $store, array $overrides = []): Product
+{
+    return Product::create([
+        'cooperative_id' => $cooperative->id,
+        'store_id' => $store->id,
+        'sku' => 'SKU-'.uniqid(),
+        'name' => 'Beras 5kg',
+        'slug' => 'beras-'.uniqid(),
+        'purchase_price' => 50000,
+        'selling_price' => 60000,
+        'unit' => 'pcs',
+        'stock_quantity' => 10,
+        'is_active' => true,
+        ...$overrides,
+    ]);
+}
+
+beforeEach(function () {
+    $this->cooperative = offlineCatalogCooperative('koperasi-offline');
+    $this->store = offlineCatalogStore($this->cooperative);
+    $this->cashier = offlineCatalogCashier($this->cooperative);
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+});
+
+it('menolak tamu dan pengguna tanpa izin kasir', function () {
+    $this->getJson(route('pos.offline-catalog'))->assertUnauthorized();
+
+    $this->actingAs(User::factory()->create(['cooperative_id' => $this->cooperative->id]))
+        ->getJson(route('pos.offline-catalog'))
+        ->assertForbidden();
+});
+
+it('memuat produk, satuan, harga bertingkat, dan metode tunai milik koperasi kasir', function () {
+    $product = offlineCatalogProduct($this->cooperative, $this->store);
+    $unit = ProductUnit::create([
+        'product_id' => $product->id,
+        'cooperative_id' => $this->cooperative->id,
+        'label' => 'Pcs',
+        'unit' => 'pcs',
+        'conversion_factor' => 1,
+        'selling_price' => 60000,
+        'is_default' => true,
+        'is_active' => true,
+        'sort_order' => 1,
+    ]);
+    ProductUnitTier::create(['product_unit_id' => $unit->id, 'min_quantity' => 5, 'price' => 55000]);
+
+    PaymentMethod::create([
+        'cooperative_id' => $this->cooperative->id,
+        'name' => 'Tunai',
+        'type' => 'cash',
+        'is_active' => true,
+    ]);
+    PaymentMethod::create([
+        'cooperative_id' => $this->cooperative->id,
+        'name' => 'Transfer',
+        'type' => 'bank_transfer',
+        'is_active' => true,
+    ]);
+
+    $other = offlineCatalogCooperative('koperasi-lain');
+    offlineCatalogProduct($other, offlineCatalogStore($other), ['name' => 'Milik Orang Lain']);
+
+    $response = $this->actingAs($this->cashier)
+        ->getJson(route('pos.offline-catalog'))
+        ->assertOk()
+        ->assertHeader('Cache-Control')
+        ->assertJsonPath('cooperative_id', $this->cooperative->id)
+        ->assertJsonCount(1, 'products')
+        ->assertJsonPath('products.0.name', 'Beras 5kg')
+        ->assertJsonPath('products.0.units.0.tiers.0.min_quantity', 5)
+        ->assertJsonPath('products.0.units.0.tiers.0.price', 55000)
+        ->assertJsonCount(1, 'payment_methods')
+        ->assertJsonPath('payment_methods.0.type', 'cash');
+
+    expect($response->getContent())->not->toContain('purchase_price')->not->toContain('Milik Orang Lain');
+});
+
+it('memberi satuan bawaan untuk produk lama tanpa satuan dan melewati produk nonaktif', function () {
+    offlineCatalogProduct($this->cooperative, $this->store, ['name' => 'Gula', 'selling_price' => 15000]);
+    offlineCatalogProduct($this->cooperative, $this->store, ['name' => 'Nonaktif', 'is_active' => false]);
+
+    $this->actingAs($this->cashier)
+        ->getJson(route('pos.offline-catalog'))
+        ->assertOk()
+        ->assertJsonCount(1, 'products')
+        ->assertJsonPath('products.0.units.0.id', null)
+        ->assertJsonPath('products.0.units.0.selling_price', 15000)
+        ->assertJsonPath('products.0.units.0.conversion_factor', 1);
+});
+
+it('tidak mengirim ulang isi katalog bila versi klien masih sama', function () {
+    offlineCatalogProduct($this->cooperative, $this->store);
+
+    $version = $this->actingAs($this->cashier)->getJson(route('pos.offline-catalog'))->json('version');
+
+    $this->getJson(route('pos.offline-catalog', ['version' => $version]))
+        ->assertOk()
+        ->assertJsonPath('unchanged', true)
+        ->assertJsonMissingPath('products');
+
+    offlineCatalogProduct($this->cooperative, $this->store, ['name' => 'Barang Baru']);
+
+    $this->getJson(route('pos.offline-catalog', ['version' => $version]))
+        ->assertJsonCount(2, 'products');
+});
+
+it('memuat skrip offline dan konfigurasinya di halaman kasir', function () {
+    $this->actingAs($this->cashier)->withoutVite()
+        ->get(PosPage::getUrl(panel: 'admin', tenant: $this->cooperative))
+        ->assertOk()
+        ->assertSee('PosOfflineConfig', escape: false)
+        ->assertSee('js/pos-offline.js', escape: false)
+        ->assertSee('pos-sw.js', escape: false)
+        ->assertSee('posOfflineScreen()', escape: false)
+        ->assertSee('transactionsUrl', escape: false)
+        ->assertSee('Kasir Offline');
+
+    expect(public_path('pos-sw.js'))->toBeFile()
+        ->and(public_path('js/pos-offline.js'))->toBeFile();
+});

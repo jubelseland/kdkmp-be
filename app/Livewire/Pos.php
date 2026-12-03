@@ -9,6 +9,7 @@ use App\Models\Member;
 use App\Models\PaymentMethod;
 use App\Models\PosTransaction;
 use App\Models\PosTransactionDetail;
+use App\Models\PrinterSetting;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductUnit;
@@ -111,8 +112,7 @@ class Pos extends Component
 
         $this->assertCanOperatePos($user);
 
-        // Default: cetak via bluetooth dimatikan jika tidak ada konfigurasi
-        $this->print_via_bluetooth = true;
+        $this->print_via_bluetooth = PrinterSetting::forCooperative($user->cooperative_id)->usesBluetoothByDefault();
 
         $this->productsUrl = $this->resolveProductsUrl();
 

@@ -36,12 +36,12 @@ class PosTransactionInfolist
                     ->label('Diskon')
                     ->money('IDR', decimalPlaces: 0)
                     ->placeholder('-')
-                    ->visible(fn($record) => (float) ($record->discount_amount ?? 0) > 0),
+                    ->visible(fn ($record) => (float) ($record->discount_amount ?? 0) > 0),
                 TextEntry::make('discount_percentage')
                     ->label('Diskon %')
                     ->suffix('%')
                     ->placeholder('-')
-                    ->visible(fn($record) => (float) ($record->discount_amount ?? 0) > 0),
+                    ->visible(fn ($record) => (float) ($record->discount_amount ?? 0) > 0),
                 TextEntry::make('total_amount')
                     ->label('Total bayar')
                     ->money('IDR', decimalPlaces: 0)
@@ -54,6 +54,24 @@ class PosTransactionInfolist
                     ->label('Tanggal Transaksi')
                     ->dateTime('d M Y H:i:s')
                     ->badge(),
+                TextEntry::make('offline_number')
+                    ->label('No. Sementara (Offline)')
+                    ->badge()
+                    ->color('warning')
+                    ->icon('heroicon-o-signal-slash')
+                    ->visible(fn ($record): bool => filled($record->offline_uuid)),
+                TextEntry::make('offline_created_at')
+                    ->label('Dijual (waktu kasir offline)')
+                    ->dateTime('d M Y H:i:s')
+                    ->badge()
+                    ->color('warning')
+                    ->visible(fn ($record): bool => filled($record->offline_uuid)),
+                TextEntry::make('review_note')
+                    ->label('Catatan tinjauan')
+                    ->color('danger')
+                    ->icon('heroicon-o-exclamation-triangle')
+                    ->columnSpanFull()
+                    ->visible(fn ($record): bool => filled($record->review_note)),
             ])->columns(6);
     }
 }

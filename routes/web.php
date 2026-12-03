@@ -4,6 +4,8 @@ use App\Enums\CooperativeType;
 use App\Http\Controllers\JournalEntryPdfController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\NewsController;
+use App\Http\Controllers\PosOfflineCatalogController;
+use App\Http\Controllers\PosOfflineTransactionController;
 use App\Models\Article;
 use App\Models\User;
 use Filament\Facades\Filament;
@@ -88,6 +90,12 @@ Route::get('dashboard', function () {
 Route::middleware(['auth'])->group(function () {
     Route::get('/journal-entries/{journalEntry}/pdf', [JournalEntryPdfController::class, 'show'])
         ->name('journal-entries.pdf');
+
+    Route::get('/pos/offline-catalog', PosOfflineCatalogController::class)
+        ->name('pos.offline-catalog');
+    Route::post('/pos/offline-transactions', PosOfflineTransactionController::class)
+        ->middleware('throttle:120,1')
+        ->name('pos.offline-transactions.store');
 
     Route::redirect('settings', 'settings/profile');
 

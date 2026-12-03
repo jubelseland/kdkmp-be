@@ -35,6 +35,19 @@
         <span x-text="connected ? 'Printer Online' : 'Printer Offline'">Printer Offline</span>
     </div>
 
+    <div class="app-pos-printer-status" wire:ignore
+        x-data="{ online: navigator.onLine, products: window.PosOffline?.state.products ?? 0, syncing: false, pending: window.PosOffline?.state.pending ?? 0, failed: window.PosOffline?.state.failed ?? 0, sending: false, authError: false }"
+        x-on:pos-offline.window="online = $event.detail.online; products = $event.detail.products; syncing = $event.detail.syncing; pending = $event.detail.pending; failed = $event.detail.failed; sending = $event.detail.sending; authError = $event.detail.authError"
+        x-on:click="products > 0 && window.dispatchEvent(new CustomEvent('pos-offline-open'))"
+        x-bind:style="products > 0 ? 'cursor: pointer' : ''"
+        x-bind:title="products > 0 ? 'Klik untuk membuka kasir offline (' + products + ' produk tersimpan)' : 'Katalog offline belum diunduh'">
+        <span class="app-pos-dot" x-bind:class="{ 'app-pos-dot-on': online }"></span>
+        <span x-text="online ? (syncing ? 'Menyinkronkan…' : (sending ? 'Mengirim transaksi…' : 'Online')) : 'Offline'">Online</span>
+        <span x-show="pending > 0" x-text="'· ' + pending + ' antre'"></span>
+        <span x-show="failed > 0" class="text-danger-600" x-text="'· ' + failed + ' gagal'"></span>
+        <span x-show="authError" class="text-danger-600">· sesi berakhir, masuk lagi</span>
+    </div>
+
     <button type="button" id="connect-button" class="app-pos-bar-btn" title="Sambungkan printer Bluetooth">
         <x-filament::icon icon="heroicon-m-printer" class="h-5 w-5" />
         <span>Printer</span>

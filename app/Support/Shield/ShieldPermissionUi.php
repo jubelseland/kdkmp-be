@@ -225,6 +225,7 @@ final class ShieldPermissionUi
                 'Order',
                 'Store',
                 'DeliverySetting',
+                'PrinterSetting',
                 'PaymentMethod',
             ], true) => self::DOMAIN_STORE,
             in_array($modelName, [

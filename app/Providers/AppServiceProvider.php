@@ -117,6 +117,12 @@ class AppServiceProvider extends ServiceProvider
     {
         Model::preventLazyLoading(! $this->app->isProduction());
 
+        // Saat keluar, hapus salinan halaman kasir dan katalog offline dari perangkat (lihat pos-offline-logout.js).
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::BODY_END,
+            fn (): string => view('filament.pos.offline-logout-script')->render(),
+        );
+
         DateRangeQueryMacros::register();
 
         FilamentAsset::register([

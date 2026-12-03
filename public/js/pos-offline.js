@@ -93,6 +93,35 @@
         });
     }
 
+    // Gambar QRIS disimpan di perangkat (data URL) agar tetap tampil saat internet mati.
+    async function embedQrImages(catalog) {
+        await Promise.all(
+            catalog.payment_methods
+                .filter((method) => method.qr_url)
+                .map(async (method) => {
+                    try {
+                        const response = await fetch(method.qr_url);
+
+                        if (!response.ok) {
+                            return;
+                        }
+
+                        const blob = await response.blob();
+
+                        method.qr_data = await new Promise((resolve, reject) => {
+                            const reader = new FileReader();
+
+                            reader.onload = () => resolve(reader.result);
+                            reader.onerror = () => reject(reader.error);
+                            reader.readAsDataURL(blob);
+                        });
+                    } catch (error) {
+                        console.warn("Gambar QRIS tidak dapat disimpan untuk mode offline", error);
+                    }
+                }),
+        );
+    }
+
     async function writeCatalog(db, catalog) {
         await transact(db, ["meta", "products", "categories", "payment_methods"], "readwrite", (tx) => {
             ["products", "categories", "payment_methods"].forEach((name) => tx.objectStore(name).clear());
@@ -166,6 +195,7 @@
                     tx.objectStore("meta").put({ ...meta, syncedAt: Date.now() });
                 });
             } else {
+                await embedQrImages(catalog);
                 await writeCatalog(db, catalog);
             }
 

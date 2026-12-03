@@ -707,8 +707,21 @@
                                     <x-filament::icon icon="heroicon-o-information-circle" class="h-6 w-6 shrink-0" />
                                     <span class="text-sm">Pembayaran non-tunai akan diproses sesuai nominal total belanja</span>
                                 </div>
+                                @php $selectedMethod = collect($payment_methods)->firstWhere('id', (int) $payment_method_id); @endphp
+                                @if (filled($selectedMethod['qr_url'] ?? null))
+                                    {{-- QRIS ditampilkan agar pembeli bisa memindai langsung dari layar kasir. --}}
+                                    <div class="app-pos-qris">
+                                        <img src="{{ $selectedMethod['qr_url'] }}" alt="QRIS {{ $selectedMethod['name'] }}">
+                                        @if (filled($selectedMethod['merchant_name'] ?? null))
+                                            <p class="app-pos-qris-name">{{ $selectedMethod['merchant_name'] }}</p>
+                                        @endif
+                                        <p class="app-pos-qris-hint">Pindai untuk membayar Rp {{ number_format($grand_total, 0, ',', '.') }}</p>
+                                    </div>
+                                @endif
                             @endif
                         </div>
+                    </div>
+
                     </div>
 
                     <!-- Tombol aksi -->

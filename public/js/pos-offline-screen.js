@@ -9,6 +9,7 @@ function posOfflineScreen(options = {}) {
         lowStockThreshold: options.lowStock ?? 5,
         discountOpen: false,
         checkoutOpen: false,
+        methodId: null,
         open: false,
         online: navigator.onLine,
         catalog: null,
@@ -251,7 +252,21 @@ function posOfflineScreen(options = {}) {
                 return false;
             }
 
-            return this.totals.grandTotal <= 0 || (this.hasInput && this.shortfall === 0);
+            // Non-tunai dibayar pas, jadi tidak ada nominal yang perlu diisi.
+            return this.totals.grandTotal <= 0 || ! this.isCash || (this.hasInput && this.shortfall === 0);
+        },
+
+        // Tunai dan metode manual saja; metode otomatis (gateway) tidak dikirim ke layar ini oleh server.
+        get methods() {
+            return this.catalog?.paymentMethods ?? [];
+        },
+
+        get method() {
+            return this.methods.find((item) => item.id === this.methodId) ?? this.methods[0] ?? null;
+        },
+
+        get isCash() {
+            return this.method ? (this.method.is_cash ?? this.method.type === "cash") : true;
         },
 
         get quickCash() {
@@ -273,6 +288,7 @@ function posOfflineScreen(options = {}) {
 
             this.error = null;
             this.cash = "";
+            this.methodId = this.methods[0]?.id ?? null;
             this.checkoutOpen = true;
             this.$nextTick(() => this.$refs.cashInput?.focus());
         },
@@ -294,19 +310,20 @@ function posOfflineScreen(options = {}) {
 
         async pay() {
             const totals = this.totals;
-            const method = this.catalog.paymentMethods[0];
+            const method = this.method;
+            const isCash = this.isCash;
 
             this.error = null;
 
             if (this.cart.length === 0) {
                 this.error = "Keranjang kosong";
             } else if (!method) {
-                this.error = "Metode pembayaran tunai belum diatur";
-            } else if (totals.grandTotal > 0 && this.cash === "") {
+                this.error = "Metode pembayaran belum diatur";
+            } else if (isCash && totals.grandTotal > 0 && this.cash === "") {
                 this.error = "Nominal bayar harus diisi";
-            } else if (this.cashNumeric < totals.grandTotal) {
+            } else if (isCash && this.cashNumeric < totals.grandTotal) {
                 this.error = "Nominal bayar kurang dari total belanja";
-            } else if (this.cashNumeric - totals.grandTotal > (this.catalog.meta.maxChangeAmount ?? 10000000)) {
+            } else if (isCash && this.cashNumeric - totals.grandTotal > (this.catalog.meta.maxChangeAmount ?? 10000000)) {
                 this.error = "Nominal bayar tidak wajar. Periksa kembali angkanya.";
             }
 
@@ -322,8 +339,8 @@ function posOfflineScreen(options = {}) {
                 discount_percentage: totals.discountPercentage,
                 discount_amount: totals.discountAmount,
                 total_amount: totals.grandTotal,
-                cash_received: totals.grandTotal > 0 ? this.cashNumeric : 0,
-                change_amount: totals.grandTotal > 0 ? this.change : 0,
+                cash_received: totals.grandTotal > 0 ? (isCash ? this.cashNumeric : totals.grandTotal) : 0,
+                change_amount: totals.grandTotal > 0 && isCash ? this.change : 0,
                 cashier_name: window.PosOfflineConfig.userName,
                 store: this.catalog.meta.store,
                 items: this.cart.map((line) => ({

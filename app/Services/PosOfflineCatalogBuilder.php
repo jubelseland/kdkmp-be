@@ -57,8 +57,16 @@ class PosOfflineCatalogBuilder
                 ->where('cooperative_id', $cooperativeId)
                 ->where('is_active', true)
                 ->get()
-                ->filter(fn (PaymentMethod $method): bool => $method->type === 'cash' || strtoupper($method->code ?? '') === 'CASH')
-                ->map(fn (PaymentMethod $method): array => ['id' => $method->id, 'name' => $method->name, 'type' => $method->type])
+                ->filter(fn (PaymentMethod $method): bool => $method->isManual())
+                ->sortByDesc(fn (PaymentMethod $method): bool => $this->isCash($method))
+                ->map(fn (PaymentMethod $method): array => [
+                    'id' => $method->id,
+                    'name' => $method->name,
+                    'type' => $method->type,
+                    'is_cash' => $this->isCash($method),
+                    'qr_url' => $method->type === 'qris' ? MediaUrl::fromKey($method->account_details['qr_image'] ?? null) : null,
+                    'merchant_name' => $method->type === 'qris' ? ($method->account_details['merchant_name'] ?? null) : null,
+                ])
                 ->values()
                 ->all(),
             'max_change_amount' => (int) config('pos.max_change_amount'),
@@ -71,6 +79,11 @@ class PosOfflineCatalogBuilder
             'generated_at' => now()->toIso8601String(),
             ...$payload,
         ];
+    }
+
+    private function isCash(PaymentMethod $method): bool
+    {
+        return $method->type === 'cash' || strtoupper((string) ($method->code ?? '')) === 'CASH';
     }
 
     /**

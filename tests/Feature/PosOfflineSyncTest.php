@@ -193,17 +193,18 @@ it('menerapkan diskon persen seperti kasir online', function () {
 it('menolak transaksi yang tidak sah', function (string $case) {
     $other = syncCooperative('koperasi-lain');
     $otherProduct = syncProduct($other, syncStore($other), 5, 'Milik Lain');
-    $transfer = PaymentMethod::create([
+    $gateway = PaymentMethod::create([
         'cooperative_id' => $this->cooperative->id,
-        'name' => 'Transfer',
+        'name' => 'Gateway',
         'type' => 'bank_transfer',
+        'payment_mode' => 'automatic',
         'is_active' => true,
     ]);
 
     $payload = match ($case) {
         'uang kurang' => syncPayload($this->product, $this->cash, ['cash_received' => 1000]),
         'produk koperasi lain' => syncPayload($otherProduct, $this->cash),
-        'bukan tunai' => syncPayload($this->product, $transfer),
+        'metode otomatis' => syncPayload($this->product, $gateway),
     };
 
     $this->actingAs($this->cashier)
@@ -213,7 +214,27 @@ it('menolak transaksi yang tidak sah', function (string $case) {
 
     expect(PosTransaction::count())->toBe(0)
         ->and($this->product->fresh()->stock_quantity)->toBe(10);
-})->with(['uang kurang', 'produk koperasi lain', 'bukan tunai']);
+})->with(['uang kurang', 'produk koperasi lain', 'metode otomatis']);
+
+it('menerima metode manual non-tunai dengan bayar pas tanpa kembalian', function () {
+    $transfer = PaymentMethod::create([
+        'cooperative_id' => $this->cooperative->id,
+        'name' => 'Transfer Manual',
+        'type' => 'bank_transfer',
+        'payment_mode' => 'manual',
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($this->cashier)
+        ->postJson(route('pos.offline-transactions.store'), syncPayload($this->product, $transfer, ['cash_received' => 0]))
+        ->assertCreated();
+
+    $transaction = PosTransaction::query()->firstOrFail();
+
+    expect($transaction->payment_method_id)->toBe($transfer->id)
+        ->and((float) $transaction->cash_received)->toBe(30000.0)
+        ->and((float) $transaction->change_amount)->toBe(0.0);
+});
 
 it('memvalidasi bentuk permintaan', function () {
     $this->actingAs($this->cashier)

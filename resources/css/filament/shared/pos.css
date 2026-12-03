@@ -469,6 +469,23 @@
     @apply mb-4 flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 dark:bg-white/5;
 }
 
+/* Gambar QRIS di jendela pembayaran: latar putih agar mudah dipindai. */
+.app-pos-qris {
+    @apply flex flex-col items-center gap-1 rounded-xl bg-white p-4 text-center ring-1 ring-gray-950/10 dark:ring-white/20;
+
+    & img {
+        @apply h-auto max-h-72 w-full max-w-64 object-contain;
+    }
+}
+
+.app-pos-qris-name {
+    @apply text-sm font-semibold text-gray-900 uppercase;
+}
+
+.app-pos-qris-hint {
+    @apply text-xs text-gray-600;
+}
+
 /* Metode pembayaran sebagai tombol pilihan. */
 .app-pos-methods {
     @apply grid grid-cols-2 gap-2;

@@ -262,18 +262,40 @@
 
                             <div>
                                 <label class="app-pos-label">Metode Pembayaran</label>
-                                <div class="app-pos-methods" role="radiogroup" aria-label="Metode pembayaran">
-                                    <button type="button" role="radio" aria-checked="true" class="app-pos-method">
-                                        <x-filament::icon icon="heroicon-m-banknotes" class="h-5 w-5" />
-                                        <span x-text="catalog?.paymentMethods?.[0]?.name ?? 'Tunai'">Tunai</span>
-                                    </button>
+                                {{-- Sedikit metode tampil sebagai tombol pilihan, banyak sebagai daftar (sama seperti online). --}}
+                                <div class="app-pos-methods" role="radiogroup" aria-label="Metode pembayaran" x-show="methods.length <= 4">
+                                    <template x-for="item in methods" :key="item.id">
+                                        <button type="button" role="radio" class="app-pos-method"
+                                            x-bind:aria-checked="item.id === method?.id" x-on:click="methodId = item.id">
+                                            <span x-text="item.name"></span>
+                                        </button>
+                                    </template>
                                 </div>
-                                <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">Mode offline hanya menerima pembayaran tunai.</p>
+                                <select class="app-pos-input" x-show="methods.length > 4" x-cloak x-model.number="methodId">
+                                    <template x-for="item in methods" :key="item.id">
+                                        <option x-bind:value="item.id" x-text="item.name"></option>
+                                    </template>
+                                </select>
+                                <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                                    Mode offline menerima tunai dan metode manual. Metode otomatis tidak tersedia.
+                                </p>
                             </div>
                         </div>
 
                         <div class="col-span-1 space-y-4">
-                            <div>
+                            <div class="app-pos-box flex items-center gap-3" x-show="! isCash" x-cloak>
+                                <x-filament::icon icon="heroicon-o-information-circle" class="h-6 w-6 shrink-0" />
+                                <span class="text-sm">Pembayaran non-tunai diproses sesuai nominal total belanja. Pastikan pembayaran sudah diterima.</span>
+                            </div>
+
+                            {{-- QRIS ditampilkan agar pembeli bisa memindai langsung dari layar kasir. --}}
+                            <div class="app-pos-qris" x-show="! isCash && (method?.qr_data || method?.qr_url)" x-cloak>
+                                <img x-bind:src="method?.qr_data || method?.qr_url" x-bind:alt="'QRIS ' + (method?.name ?? '')">
+                                <p class="app-pos-qris-name" x-show="method?.merchant_name" x-text="method?.merchant_name"></p>
+                                <p class="app-pos-qris-hint" x-text="'Pindai untuk membayar ' + money(totals.grandTotal)"></p>
+                            </div>
+
+                            <div x-show="isCash">
                                 <label class="app-pos-label">Nominal Bayar</label>
                                 <div class="relative">
                                     <span class="absolute left-4 top-1/2 -translate-y-1/2 transform font-medium text-gray-500 dark:text-gray-400">Rp</span>
@@ -291,7 +313,7 @@
                                 </div>
                             </div>
 
-                            <div class="app-pos-stat"
+                            <div class="app-pos-stat" x-show="isCash"
                                 x-bind:class="{ 'app-pos-stat-ok': hasInput && shortfall === 0, 'app-pos-stat-warn': shortfall > 0 }">
                                 <div class="app-pos-stat-label" x-text="shortfall > 0 ? 'Uang kurang' : 'Kembalian'">Kembalian</div>
                                 <div class="app-pos-stat-value" x-text="money(! hasInput ? 0 : (shortfall > 0 ? shortfall : change))">Rp 0</div>

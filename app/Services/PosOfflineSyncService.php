@@ -68,10 +68,12 @@ class PosOfflineSyncService
             ->where('is_active', true)
             ->find($data['payment_method_id']);
 
-        if (! $paymentMethod || ($paymentMethod->type !== 'cash' && strtoupper((string) ($paymentMethod->code ?? '')) !== 'CASH')) {
-            throw new RuntimeException('Metode pembayaran tunai tidak tersedia.');
+        // Metode otomatis (gateway) butuh server saat bayar, jadi hanya tunai dan metode manual yang diterima.
+        if (! $paymentMethod || ! $paymentMethod->isManual()) {
+            throw new RuntimeException('Metode pembayaran tidak tersedia untuk kasir offline.');
         }
 
+        $isCash = $paymentMethod->type === 'cash' || strtoupper((string) ($paymentMethod->code ?? '')) === 'CASH';
         $products = Product::query()
             ->where('cooperative_id', $cooperativeId)
             ->where('store_id', $store->id)
@@ -115,7 +117,10 @@ class PosOfflineSyncService
         [$discountAmount, $discountPercentage] = $this->discount($subtotal, $data);
         $total = max(0.0, $subtotal - $discountAmount);
 
-        $cashReceived = $total > 0 ? round((float) $data['cash_received'], 2) : 0.0;
+        // Non-tunai dibayar pas sesuai total, sama seperti di kasir online.
+        $cashReceived = $total > 0
+            ? ($isCash ? round((float) $data['cash_received'], 2) : $total)
+            : 0.0;
 
         if ($total > 0 && $cashReceived < $total) {
             throw new RuntimeException('Nominal bayar kurang dari total belanja.');

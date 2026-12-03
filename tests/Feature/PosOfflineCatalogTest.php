@@ -110,6 +110,14 @@ it('memuat produk, satuan, harga bertingkat, dan metode tunai milik koperasi kas
         'cooperative_id' => $this->cooperative->id,
         'name' => 'Transfer',
         'type' => 'bank_transfer',
+        'payment_mode' => 'manual',
+        'is_active' => true,
+    ]);
+    PaymentMethod::create([
+        'cooperative_id' => $this->cooperative->id,
+        'name' => 'Gateway',
+        'type' => 'bank_transfer',
+        'payment_mode' => 'automatic',
         'is_active' => true,
     ]);
 
@@ -125,8 +133,11 @@ it('memuat produk, satuan, harga bertingkat, dan metode tunai milik koperasi kas
         ->assertJsonPath('products.0.name', 'Beras 5kg')
         ->assertJsonPath('products.0.units.0.tiers.0.min_quantity', 5)
         ->assertJsonPath('products.0.units.0.tiers.0.price', 55000)
-        ->assertJsonCount(1, 'payment_methods')
-        ->assertJsonPath('payment_methods.0.type', 'cash');
+        ->assertJsonCount(2, 'payment_methods')
+        ->assertJsonPath('payment_methods.0.type', 'cash')
+        ->assertJsonPath('payment_methods.0.is_cash', true)
+        ->assertJsonPath('payment_methods.1.name', 'Transfer')
+        ->assertJsonPath('payment_methods.1.is_cash', false);
 
     expect($response->getContent())->not->toContain('purchase_price')->not->toContain('Milik Orang Lain');
 });
@@ -209,9 +220,31 @@ it('layar offline membayar lewat modal Pembayaran seperti kasir online', functio
         ->toContain('Bayar (F4)')
         ->toContain('x-show="checkoutOpen"')
         ->toContain('Enter untuk membayar · Esc untuk batal')
-        ->toContain('Mode offline hanya menerima pembayaran tunai.')
+        ->toContain('Mode offline menerima tunai dan metode manual.')
         ->and($script)
         ->toContain('openCheckout()')
         ->toContain('closeCheckout()')
         ->toContain('this.checkoutOpen = false;');
+});
+
+it('menyertakan gambar QRIS metode manual di katalog offline', function () {
+    PaymentMethod::create([
+        'cooperative_id' => $this->cooperative->id,
+        'name' => 'QRIS Toko',
+        'type' => 'qris',
+        'payment_mode' => 'manual',
+        'account_details' => ['qr_image' => 'https://example.test/qris/toko.png', 'merchant_name' => 'Koperasi Offline'],
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($this->cashier)
+        ->getJson(route('pos.offline-catalog'))
+        ->assertOk()
+        ->assertJsonPath('payment_methods.0.qr_url', 'https://example.test/qris/toko.png')
+        ->assertJsonPath('payment_methods.0.merchant_name', 'Koperasi Offline');
+
+    expect(File::get(resource_path('views/filament/pos/offline-screen.blade.php')))
+        ->toContain('app-pos-qris')
+        ->and(File::get(public_path('js/pos-offline.js')))
+        ->toContain('embedQrImages');
 });

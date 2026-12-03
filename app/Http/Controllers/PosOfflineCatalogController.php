@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Filament\Pages\Pos as PosPage;
 use App\Models\User;
 use App\Services\PosOfflineCatalogBuilder;
+use App\Support\PermissionTeam;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -17,6 +18,11 @@ class PosOfflineCatalogController extends Controller
     public function __invoke(Request $request, PosOfflineCatalogBuilder $builder): JsonResponse
     {
         $user = $request->user();
+
+        // Rute ini di luar panel Filament, jadi konteks koperasi untuk izin harus diaktifkan sendiri.
+        if ($user instanceof User) {
+            PermissionTeam::activate(PermissionTeam::forUser($user));
+        }
 
         abort_unless($user instanceof User && $user->cooperative_id && PosPage::canAccess(), 403);
 

@@ -6,6 +6,7 @@ use App\Filament\Pages\Pos as PosPage;
 use App\Http\Requests\StorePosOfflineTransactionRequest;
 use App\Models\User;
 use App\Services\PosOfflineSyncService;
+use App\Support\PermissionTeam;
 use Illuminate\Http\JsonResponse;
 use RuntimeException;
 
@@ -18,6 +19,11 @@ class PosOfflineTransactionController extends Controller
     public function __invoke(StorePosOfflineTransactionRequest $request, PosOfflineSyncService $service): JsonResponse
     {
         $user = $request->user();
+
+        // Rute ini di luar panel Filament, jadi konteks koperasi untuk izin harus diaktifkan sendiri.
+        if ($user instanceof User) {
+            PermissionTeam::activate(PermissionTeam::forUser($user));
+        }
 
         abort_unless($user instanceof User && $user->cooperative_id && PosPage::canAccess(), 403);
 

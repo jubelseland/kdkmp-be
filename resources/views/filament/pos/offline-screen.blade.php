@@ -123,6 +123,13 @@
                         Kosongkan
                     </button>
                 </div>
+                <div x-show="onlineSale" x-cloak class="app-pos-takeover" role="status">
+                    <p>Keranjang kasir online masih berisi <strong x-text="(onlineSale?.items.length ?? 0) + ' barang'"></strong> yang belum dibayar.</p>
+                    <div class="flex gap-2">
+                        <button type="button" class="app-pos-btn app-pos-btn-primary flex-1" x-on:click="importOnlineSale()">Pindahkan ke sini</button>
+                        <button type="button" class="app-pos-btn app-pos-btn-gray" x-on:click="onlineSale = null">Abaikan</button>
+                    </div>
+                </div>
                 {{-- Tipe pembeli: Umum atau Anggota (daftar anggota aktif disimpan di perangkat saat online). --}}
                 <div class="app-pos-buyer" x-on:click.outside="memberListOpen = false">
                     <div class="app-pos-segment" role="group" aria-label="Tipe pembeli">

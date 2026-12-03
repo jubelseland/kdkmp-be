@@ -302,6 +302,7 @@
             'userName' => (string) auth()->user()?->name,
             'transactionsUrl' => route('pos.offline-transactions.store', absolute: false),
             'csrf' => csrf_token(),
+            'healthUrl' => '/up',
         ]);
     </script>
     <script src="{{ asset('js/pos-offline.js') }}?v={{ filemtime(public_path('js/pos-offline.js')) }}"></script>

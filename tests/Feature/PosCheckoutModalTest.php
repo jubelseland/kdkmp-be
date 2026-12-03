@@ -4,6 +4,7 @@ use App\Enums\CooperativeType;
 use App\Filament\Pages\Pos as PosPage;
 use App\Livewire\Pos;
 use App\Models\Cooperative;
+use App\Models\Member;
 use App\Models\PaymentMethod;
 use App\Models\Permission;
 use App\Models\Product;
@@ -174,4 +175,27 @@ it('membuat judul dan tombol aksi modal Pembayaran menempel dengan isi yang bisa
     expect(File::get(resource_path('css/filament/shared/pos.css')))
         ->toContain('.app-pos-dialog-body')
         ->toContain('scrollbar-color: transparent transparent');
+});
+
+it('menampilkan pita Stok Menipis dan pita Harga Anggota di pojok kartu produk', function () {
+    $this->product->update(['stock_quantity' => 1, 'member_selling_price' => 14000]);
+    $member = Member::create([
+        'cooperative_id' => $this->product->cooperative_id,
+        'full_name' => 'Siti Pita',
+        'member_number' => 'P-001',
+        'membership_status' => 'active',
+    ]);
+
+    Livewire::test(Pos::class)
+        ->assertSee('Stok Menipis')
+        ->assertDontSee('Hampir habis')
+        ->assertDontSee('app-pos-ribbon-member', escape: false)
+        ->set('member_id', $member->id)
+        ->assertSee('app-pos-ribbon-member', escape: false)
+        ->assertSee('Harga Anggota');
+
+    expect(File::get(resource_path('views/filament/pos/offline-screen.blade.php')))
+        ->toContain('Stok Menipis')
+        ->toContain('hasMemberPrice(product)')
+        ->not->toContain('Hampir habis');
 });

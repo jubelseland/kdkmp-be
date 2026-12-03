@@ -95,8 +95,12 @@
                                 <span class="app-pos-card-stock" x-text="'stok ' + stockLeft(product)"
                                     x-bind:class="stockLeft(product) <= 0 ? 'text-danger-600' : ''"></span>
                             </div>
-                            <span x-show="isLowStock(product)" x-cloak class="app-pos-ribbon" aria-label="Stok hampir habis">
-                                <span>Hampir habis</span>
+                            <span x-show="isLowStock(product)" x-cloak class="app-pos-ribbon" aria-label="Stok menipis">
+                                <span>Stok Menipis</span>
+                            </span>
+                            <span x-show="hasMemberPrice(product)" x-cloak class="app-pos-ribbon app-pos-ribbon-left app-pos-ribbon-member"
+                                aria-label="Harga anggota">
+                                <span>Harga Anggota</span>
                             </span>
                         </div>
                     </template>

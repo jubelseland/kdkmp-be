@@ -361,8 +361,10 @@
 
     async function enqueueTransaction(transaction) {
         const db = await openDb();
+        // Data dari layar kasir bisa berupa proxy reaktif Alpine yang tidak bisa disimpan IndexedDB
+        // (DataCloneError); salin menjadi objek biasa dulu.
         const record = {
-            ...transaction,
+            ...JSON.parse(JSON.stringify(transaction)),
             uuid: crypto.randomUUID(),
             status: "pending",
             createdAt: Date.now(),

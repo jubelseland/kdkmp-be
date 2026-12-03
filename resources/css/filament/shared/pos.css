@@ -424,6 +424,44 @@
     background: linear-gradient(90deg, #c8102e 0%, #ff4b2b 55%, #ffb400 100%);
 }
 
+/* Jendela dengan judul dan tombol aksi menempel; hanya bagian tengah yang bisa di-scroll. */
+.app-pos-dialog:has(.app-pos-dialog-form) {
+    @apply flex flex-col overflow-hidden;
+}
+
+.app-pos-dialog-inner {
+    @apply flex min-h-0 flex-1 flex-col;
+}
+
+.app-pos-dialog-form {
+    @apply flex min-h-0 flex-1 flex-col;
+}
+
+.app-pos-dialog-head {
+    @apply shrink-0 bg-white px-6 pt-5 pb-3 dark:bg-gray-900;
+
+    & .app-pos-dialog-title {
+        @apply mb-0;
+    }
+}
+
+.app-pos-dialog-body {
+    @apply min-h-0 flex-1 overflow-y-auto px-6 py-1;
+
+    /* Scrollbar tipis dan tersembunyi; baru terlihat saat kursor berada di area isi (seperti sidebar). */
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+    transition: scrollbar-color 0.2s;
+
+    &:hover {
+        scrollbar-color: rgb(156 163 175 / 0.7) transparent;
+    }
+}
+
+.app-pos-dialog-foot {
+    @apply shrink-0 border-t border-gray-200 bg-white px-6 pt-3 pb-4 dark:border-white/10 dark:bg-gray-900;
+}
+
 .app-pos-dialog-title {
     @apply mb-4 text-lg font-semibold;
 }

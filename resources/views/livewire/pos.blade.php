@@ -501,8 +501,8 @@
         class="app-pos-overlay">
         <div
             class="app-pos-dialog max-w-2xl">
-            <div class="p-6">
-                <form wire:key="pos-payment-{{ $is_cash ? 'cash' : 'non-cash' }}"
+            <div class="app-pos-dialog-inner">
+                <form wire:key="pos-payment-{{ $is_cash ? 'cash' : 'non-cash' }}" class="app-pos-dialog-form"
                     @if ($is_cash)
                     x-data="{
                         grandTotal: {{ (float) $grand_total }},
@@ -566,8 +566,12 @@
                     wire:submit="checkout"
                     @endif
                 >
-                    <h2 class="app-pos-dialog-title">Pembayaran</h2>
+                    {{-- Judul dan tombol aksi menempel (sticky); hanya isi di tengah yang di-scroll. --}}
+                    <div class="app-pos-dialog-head">
+                        <h2 class="app-pos-dialog-title">Pembayaran</h2>
+                    </div>
 
+                    <div class="app-pos-dialog-body">
                     {{-- Pembeli diatur di panel Keranjang; di sini cukup ringkasan dengan jalan pintas "Ubah". --}}
                     <div class="app-pos-buyer-line">
                         <x-filament::icon icon="heroicon-o-user-circle" class="h-5 w-5 shrink-0 text-gray-400" />
@@ -725,7 +729,8 @@
                     </div>
 
                     <!-- Tombol aksi -->
-                    <div class="mt-5 flex gap-3">
+                    <div class="app-pos-dialog-foot">
+                    <div class="flex gap-3">
                         <button type="button"
                             wire:click="closeCheckoutModal"
                             @if ($is_cash)
@@ -756,6 +761,7 @@
                         </button>
                     </div>
                     <p class="mt-2 text-center text-xs text-gray-400">Enter untuk membayar · Esc untuk batal</p>
+                    </div>
                 </form>
             </div>
         </div>

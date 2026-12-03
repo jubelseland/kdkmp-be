@@ -162,3 +162,16 @@ it('menampilkan gambar QRIS di modal saat metode QRIS dipilih', function () {
         ->assertSee('Koperasi Bayar')
         ->assertSee('Pindai untuk membayar Rp 15.000');
 });
+
+it('membuat judul dan tombol aksi modal Pembayaran menempel dengan isi yang bisa di-scroll', function () {
+    foreach (['views/livewire/pos.blade.php', 'views/filament/pos/offline-screen.blade.php'] as $view) {
+        expect(File::get(resource_path($view)))
+            ->toContain('app-pos-dialog-head')
+            ->toContain('app-pos-dialog-body')
+            ->toContain('app-pos-dialog-foot');
+    }
+
+    expect(File::get(resource_path('css/filament/shared/pos.css')))
+        ->toContain('.app-pos-dialog-body')
+        ->toContain('scrollbar-color: transparent transparent');
+});

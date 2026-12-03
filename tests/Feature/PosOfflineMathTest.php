@@ -52,3 +52,21 @@ it('menghitung diskon transaksi seperti Pos::resolveDiscountFromInputs', functio
     'nominal melebihi subtotal' => ['', '99.999.999', 40833.0, 100.0, 0.0],
     'persen lebih dari 100' => ['150', '', 40833.0, 100.0, 0.0],
 ]);
+
+it('memakai harga anggota sama dengan ProductUnit::effectivePrice', function (int $quantity, bool $isMember) {
+    $unit = new ProductUnit(['selling_price' => 10000, 'member_selling_price' => 9500]);
+    $unit->setRelation('tiers', collect([
+        new ProductUnitTier(['min_quantity' => 5, 'price' => 9000, 'member_price' => 8500]),
+        new ProductUnitTier(['min_quantity' => 10, 'price' => 8000]),
+    ]));
+
+    $js = offlineMath('m.effectivePrice({selling_price: 10000, member_selling_price: 9500, tiers: [{min_quantity: 5, price: 9000, member_price: 8500}, {min_quantity: 10, price: 8000, member_price: null}]}, '.$quantity.', '.($isMember ? 'true' : 'false').')');
+
+    expect((float) $js)->toBe($unit->effectivePrice($quantity, $isMember ? 1 : null));
+})->with([
+    'satuan umum' => [1, false],
+    'satuan anggota' => [1, true],
+    'tier anggota' => [6, true],
+    'tier umum' => [6, false],
+    'tier tanpa harga anggota' => [12, true],
+]);

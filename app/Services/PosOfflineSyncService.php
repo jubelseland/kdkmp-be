@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Helpers\NumberGenerator;
+use App\Models\Member;
 use App\Models\PaymentMethod;
 use App\Models\PosTransaction;
 use App\Models\PosTransactionDetail;
@@ -68,9 +69,28 @@ class PosOfflineSyncService
             ->where('is_active', true)
             ->find($data['payment_method_id']);
 
-        if (! $paymentMethod || ($paymentMethod->type !== 'cash' && strtoupper((string) ($paymentMethod->code ?? '')) !== 'CASH')) {
-            throw new RuntimeException('Metode pembayaran tunai tidak tersedia.');
+        // Metode otomatis (gateway) butuh server saat bayar, jadi hanya tunai dan metode manual yang diterima.
+        if (! $paymentMethod || ! $paymentMethod->isManual()) {
+            throw new RuntimeException('Metode pembayaran tidak tersedia untuk kasir offline.');
         }
+
+        $isCash = $paymentMethod->type === 'cash' || strtoupper((string) ($paymentMethod->code ?? '')) === 'CASH';
+
+        $notes = [];
+
+        // Anggota dicek ulang di server. Bila sudah tidak aktif, transaksi tetap diterima sebagai pembeli umum.
+        $member = filled($data['member_id'] ?? null)
+            ? Member::query()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('membership_status', 'active')
+                ->find($data['member_id'])
+            : null;
+
+        if (filled($data['member_id'] ?? null) && ! $member) {
+            $notes[] = 'Anggota yang dipilih di kasir offline tidak ditemukan atau tidak aktif saat transaksi dikirim; dicatat sebagai pembeli umum.';
+        }
+
+        $memberId = $member?->id;
 
         $products = Product::query()
             ->where('cooperative_id', $cooperativeId)
@@ -80,7 +100,6 @@ class PosOfflineSyncService
             ->get()
             ->keyBy('id');
 
-        $notes = [];
         $lines = [];
 
         foreach ($data['items'] as $item) {
@@ -96,7 +115,7 @@ class PosOfflineSyncService
 
             $quantity = (int) $item['quantity'];
             $chargedPrice = round((float) $item['unit_price'], 2);
-            $masterPrice = $unit ? $unit->effectivePrice($quantity, null) : $product->effectiveSellingPriceForMember(null);
+            $masterPrice = $unit ? $unit->effectivePrice($quantity, $memberId) : $product->effectiveSellingPriceForMember($memberId);
 
             if (abs($chargedPrice - $masterPrice) > 0.01) {
                 $notes[] = "Harga «{$product->name}» saat dijual Rp".number_format($chargedPrice, 0, ',', '.').', harga master Rp'.number_format($masterPrice, 0, ',', '.').'.';
@@ -115,7 +134,10 @@ class PosOfflineSyncService
         [$discountAmount, $discountPercentage] = $this->discount($subtotal, $data);
         $total = max(0.0, $subtotal - $discountAmount);
 
-        $cashReceived = $total > 0 ? round((float) $data['cash_received'], 2) : 0.0;
+        // Non-tunai dibayar pas sesuai total, sama seperti di kasir online.
+        $cashReceived = $total > 0
+            ? ($isCash ? round((float) $data['cash_received'], 2) : $total)
+            : 0.0;
 
         if ($total > 0 && $cashReceived < $total) {
             throw new RuntimeException('Nominal bayar kurang dari total belanja.');
@@ -133,10 +155,12 @@ class PosOfflineSyncService
             $soldAt = now();
         }
 
-        return DB::transaction(function () use ($user, $data, $cooperativeId, $store, $paymentMethod, $lines, $subtotal, $discountAmount, $discountPercentage, $total, $cashReceived, $change, $soldAt, &$notes): PosTransaction {
+        return DB::transaction(function () use ($user, $data, $cooperativeId, $store, $member, $paymentMethod, $lines, $subtotal, $discountAmount, $discountPercentage, $total, $cashReceived, $change, $soldAt, &$notes): PosTransaction {
             $transaction = PosTransaction::create([
                 'payment_method_id' => $paymentMethod->id,
                 'transaction_number' => PosTransaction::generateTransactionNumber($cooperativeId),
+                'member_id' => $member?->id,
+                'customer_name' => $member?->full_name,
                 'subtotal' => $subtotal,
                 'discount_percentage' => $discountPercentage,
                 'discount_amount' => $discountAmount,

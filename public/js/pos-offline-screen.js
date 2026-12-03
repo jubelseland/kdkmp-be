@@ -2,10 +2,18 @@
  * Layar kasir offline (komponen Alpine). Tampil menutupi halaman kasir saat koneksi putus, memakai
  * katalog di IndexedDB (lihat pos-offline.js) dan menaruh transaksi tunai ke antrean untuk dikirim nanti.
  */
-function posOfflineScreen() {
+function posOfflineScreen(options = {}) {
     const math = window.PosOfflineMath;
 
     return {
+        lowStockThreshold: options.lowStock ?? 5,
+        discountOpen: false,
+        checkoutOpen: false,
+        methodId: null,
+        member: null,
+        memberMode: false,
+        memberQuery: "",
+        memberListOpen: false,
         open: false,
         online: navigator.onLine,
         catalog: null,
@@ -121,6 +129,12 @@ function posOfflineScreen() {
             return product.stock_quantity - (this.reserved[product.id] || 0) - inCart;
         },
 
+        isLowStock(product) {
+            const left = this.stockLeft(product);
+
+            return left > 0 && left <= this.lowStockThreshold;
+        },
+
         defaultUnit(product) {
             return product.units.find((unit) => unit.is_default) ?? product.units[0];
         },
@@ -166,12 +180,86 @@ function posOfflineScreen() {
             line.quantity = quantity;
         },
 
+        adjustQuantity(line, delta) {
+            this.setQuantity(line, line.quantity + delta);
+        },
+
         remove(line) {
             this.cart = this.cart.filter((item) => item !== line);
         },
 
+        clearCart() {
+            if (this.cart.length > 0 && window.confirm("Kosongkan keranjang?")) {
+                this.cart = [];
+                this.clearDiscount();
+            }
+        },
+
+        // Persen dan nominal saling menggantikan: mengisi satu mengosongkan yang lain.
+        onPercentInput() {
+            this.percent = this.percent.replace(/[^\d,.]/g, "");
+
+            if (this.percent !== "") {
+                this.amount = "";
+            }
+        },
+
+        onAmountInput() {
+            this.formatInput("amount");
+
+            if (this.amount !== "") {
+                this.percent = "";
+            }
+        },
+
+        clearDiscount() {
+            this.percent = "";
+            this.amount = "";
+        },
+
         price(line) {
-            return math.effectivePrice(line.unit, line.quantity);
+            return math.effectivePrice(line.unit, line.quantity, this.member !== null);
+        },
+
+        // Harga satuan bawaan di kartu produk; memakai harga anggota bila anggota dipilih.
+        unitPrice(product) {
+            return math.effectivePrice(this.defaultUnit(product), 1, this.member !== null);
+        },
+
+        // Anggota aktif yang tersimpan di perangkat; dicari lewat nama atau nomor anggota.
+        get memberResults() {
+            const term = this.memberQuery.trim().toLowerCase();
+
+            return (this.catalog?.members ?? [])
+                .filter((item) => term === "" || item.name.toLowerCase().includes(term) || item.number.toLowerCase().includes(term))
+                .slice(0, 8);
+        },
+
+        get syncedLabel() {
+            const at = this.catalog?.meta?.syncedAt;
+
+            return at
+                ? new Date(at).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+                : "-";
+        },
+
+        useGeneral() {
+            this.member = null;
+            this.memberMode = false;
+            this.memberQuery = "";
+            this.memberListOpen = false;
+        },
+
+        // Hanya menampilkan kolom cari; daftar baru terbuka saat kolomnya diklik atau diketik (sama seperti online).
+        useMember() {
+            this.memberMode = true;
+            this.memberListOpen = false;
+        },
+
+        pickMember(item) {
+            this.member = item;
+            this.memberQuery = "";
+            this.memberListOpen = false;
         },
 
         lineTotal(line) {
@@ -194,6 +282,38 @@ function posOfflineScreen() {
             return Math.max(0, this.cashNumeric - this.totals.grandTotal);
         },
 
+        get hasInput() {
+            return this.cash.trim() !== "";
+        },
+
+        get shortfall() {
+            return this.hasInput && this.cashNumeric < this.totals.grandTotal
+                ? this.totals.grandTotal - this.cashNumeric
+                : 0;
+        },
+
+        get canPay() {
+            if (this.cart.length === 0) {
+                return false;
+            }
+
+            // Non-tunai dibayar pas, jadi tidak ada nominal yang perlu diisi.
+            return this.totals.grandTotal <= 0 || ! this.isCash || (this.hasInput && this.shortfall === 0);
+        },
+
+        // Tunai dan metode manual saja; metode otomatis (gateway) tidak dikirim ke layar ini oleh server.
+        get methods() {
+            return this.catalog?.paymentMethods ?? [];
+        },
+
+        get method() {
+            return this.methods.find((item) => item.id === this.methodId) ?? this.methods[0] ?? null;
+        },
+
+        get isCash() {
+            return this.method ? (this.method.is_cash ?? this.method.type === "cash") : true;
+        },
+
         get quickCash() {
             const total = this.totals.grandTotal;
 
@@ -206,6 +326,23 @@ function posOfflineScreen() {
             return [...new Set([total, ...rounded])].slice(0, 4);
         },
 
+        openCheckout() {
+            if (this.cart.length === 0 || this.checkoutOpen) {
+                return;
+            }
+
+            this.error = null;
+            this.cash = "";
+            this.methodId = this.methods[0]?.id ?? null;
+            this.checkoutOpen = true;
+            this.$nextTick(() => this.$refs.cashInput?.focus());
+        },
+
+        closeCheckout() {
+            this.checkoutOpen = false;
+            this.error = null;
+        },
+
         formatInput(field) {
             const digits = String(this[field]).replace(/[^\d]/g, "");
 
@@ -213,24 +350,25 @@ function posOfflineScreen() {
         },
 
         money(value) {
-            return "Rp" + Math.round(value).toLocaleString("id-ID");
+            return "Rp " + Math.round(value).toLocaleString("id-ID");
         },
 
         async pay() {
             const totals = this.totals;
-            const method = this.catalog.paymentMethods[0];
+            const method = this.method;
+            const isCash = this.isCash;
 
             this.error = null;
 
             if (this.cart.length === 0) {
                 this.error = "Keranjang kosong";
             } else if (!method) {
-                this.error = "Metode pembayaran tunai belum diatur";
-            } else if (totals.grandTotal > 0 && this.cash === "") {
+                this.error = "Metode pembayaran belum diatur";
+            } else if (isCash && totals.grandTotal > 0 && this.cash === "") {
                 this.error = "Nominal bayar harus diisi";
-            } else if (this.cashNumeric < totals.grandTotal) {
+            } else if (isCash && this.cashNumeric < totals.grandTotal) {
                 this.error = "Nominal bayar kurang dari total belanja";
-            } else if (this.cashNumeric - totals.grandTotal > (this.catalog.meta.maxChangeAmount ?? 10000000)) {
+            } else if (isCash && this.cashNumeric - totals.grandTotal > (this.catalog.meta.maxChangeAmount ?? 10000000)) {
                 this.error = "Nominal bayar tidak wajar. Periksa kembali angkanya.";
             }
 
@@ -242,12 +380,15 @@ function posOfflineScreen() {
                 number: await window.PosOffline.nextTransactionNumber(),
                 payment_method_id: method.id,
                 payment_method_name: method.name,
+                member_id: this.member?.id ?? null,
+                member_name: this.member?.name ?? null,
+                member_number: this.member?.number ?? null,
                 subtotal: totals.subtotal,
                 discount_percentage: totals.discountPercentage,
                 discount_amount: totals.discountAmount,
                 total_amount: totals.grandTotal,
-                cash_received: totals.grandTotal > 0 ? this.cashNumeric : 0,
-                change_amount: totals.grandTotal > 0 ? this.change : 0,
+                cash_received: totals.grandTotal > 0 ? (isCash ? this.cashNumeric : totals.grandTotal) : 0,
+                change_amount: totals.grandTotal > 0 && isCash ? this.change : 0,
                 cashier_name: window.PosOfflineConfig.userName,
                 store: this.catalog.meta.store,
                 items: this.cart.map((line) => ({
@@ -262,8 +403,10 @@ function posOfflineScreen() {
                 })),
             });
 
+            this.checkoutOpen = false;
             this.done = record;
             this.cart = [];
+            this.useGeneral();
             this.percent = "";
             this.amount = "";
             this.cash = "";

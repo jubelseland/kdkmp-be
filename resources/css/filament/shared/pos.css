@@ -424,6 +424,44 @@
     background: linear-gradient(90deg, #c8102e 0%, #ff4b2b 55%, #ffb400 100%);
 }
 
+/* Jendela dengan judul dan tombol aksi menempel; hanya bagian tengah yang bisa di-scroll. */
+.app-pos-dialog:has(.app-pos-dialog-form) {
+    @apply flex flex-col overflow-hidden;
+}
+
+.app-pos-dialog-inner {
+    @apply flex min-h-0 flex-1 flex-col;
+}
+
+.app-pos-dialog-form {
+    @apply flex min-h-0 flex-1 flex-col;
+}
+
+.app-pos-dialog-head {
+    @apply shrink-0 bg-white px-6 pt-5 pb-3 dark:bg-gray-900;
+
+    & .app-pos-dialog-title {
+        @apply mb-0;
+    }
+}
+
+.app-pos-dialog-body {
+    @apply min-h-0 flex-1 overflow-y-auto px-6 py-1;
+
+    /* Scrollbar tipis dan tersembunyi; baru terlihat saat kursor berada di area isi (seperti sidebar). */
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+    transition: scrollbar-color 0.2s;
+
+    &:hover {
+        scrollbar-color: rgb(156 163 175 / 0.7) transparent;
+    }
+}
+
+.app-pos-dialog-foot {
+    @apply shrink-0 border-t border-gray-200 bg-white px-6 pt-3 pb-4 dark:border-white/10 dark:bg-gray-900;
+}
+
 .app-pos-dialog-title {
     @apply mb-4 text-lg font-semibold;
 }
@@ -467,6 +505,23 @@
 /* Ringkasan pembeli satu baris di atas jendela pembayaran. */
 .app-pos-buyer-line {
     @apply mb-4 flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 dark:bg-white/5;
+}
+
+/* Gambar QRIS di jendela pembayaran: latar putih agar mudah dipindai. */
+.app-pos-qris {
+    @apply flex flex-col items-center gap-1 rounded-xl bg-white p-4 text-center ring-1 ring-gray-950/10 dark:ring-white/20;
+
+    & img {
+        @apply h-auto max-h-72 w-full max-w-64 object-contain;
+    }
+}
+
+.app-pos-qris-name {
+    @apply text-sm font-semibold text-gray-900 uppercase;
+}
+
+.app-pos-qris-hint {
+    @apply text-xs text-gray-600;
 }
 
 /* Metode pembayaran sebagai tombol pilihan. */
@@ -533,6 +588,28 @@
 
 .app-pos-success-icon {
     @apply mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-success-100 text-success-600 dark:bg-success-500/20 dark:text-success-400;
+}
+
+/* ----- Layar kasir offline: kerangka sewarna kasir online ----- */
+.app-pos-offline {
+    @apply fixed inset-0 z-[70] flex flex-col overflow-y-auto px-2.5 pb-2.5 text-gray-950 dark:text-white;
+    background-color: var(--app-shell-color);
+}
+
+.app-pos-offline .app-pos-grid {
+    @apply min-h-0 flex-1;
+}
+
+.app-pos-offline-chip {
+    @apply inline-flex items-center gap-1.5 rounded-lg bg-amber-400/20 px-3 py-2 text-sm font-medium text-amber-200;
+}
+
+.app-pos-offline-chip-ok {
+    @apply bg-emerald-400/20 text-emerald-200;
+}
+
+.app-pos-offline-queue {
+    @apply mb-2 max-h-48 space-y-2 overflow-y-auto rounded-xl bg-white px-4 py-3 text-sm dark:bg-gray-900;
 }
 
 /* ----- Layar lebar: tinggi dikunci ----- */

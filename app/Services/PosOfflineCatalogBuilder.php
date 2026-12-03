@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Member;
 use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\ProductCategory;
@@ -12,14 +13,14 @@ use App\Support\MediaUrl;
 
 /**
  * Salinan katalog kasir untuk mode offline: produk toko resmi beserta satuan dan harga bertingkat,
- * kategori, serta metode tunai. Harga modal sengaja tidak ikut, karena dihitung server saat sinkron.
+ * kategori, metode bayar manual, dan anggota aktif. Harga modal sengaja tidak ikut, karena dihitung server saat sinkron.
  */
 class PosOfflineCatalogBuilder
 {
     public const SCHEMA = 1;
 
     /**
-     * @return array{schema: int, version: string, generated_at: string, cooperative_id: int, store: array<string, mixed>|null, categories: array<int, array<string, mixed>>, payment_methods: array<int, array<string, mixed>>, products: array<int, array<string, mixed>>}
+     * @return array{schema: int, version: string, generated_at: string, cooperative_id: int, store: array<string, mixed>|null, categories: array<int, array<string, mixed>>, payment_methods: array<int, array<string, mixed>>, members: array<int, array<string, mixed>>, products: array<int, array<string, mixed>>}
      */
     public function build(int $cooperativeId): array
     {
@@ -57,9 +58,29 @@ class PosOfflineCatalogBuilder
                 ->where('cooperative_id', $cooperativeId)
                 ->where('is_active', true)
                 ->get()
-                ->filter(fn (PaymentMethod $method): bool => $method->type === 'cash' || strtoupper($method->code ?? '') === 'CASH')
-                ->map(fn (PaymentMethod $method): array => ['id' => $method->id, 'name' => $method->name, 'type' => $method->type])
+                ->filter(fn (PaymentMethod $method): bool => $method->isManual())
+                ->sortByDesc(fn (PaymentMethod $method): bool => $this->isCash($method))
+                ->map(fn (PaymentMethod $method): array => [
+                    'id' => $method->id,
+                    'name' => $method->name,
+                    'type' => $method->type,
+                    'is_cash' => $this->isCash($method),
+                    'qr_url' => $method->type === 'qris' ? MediaUrl::fromKey($method->account_details['qr_image'] ?? null) : null,
+                    'merchant_name' => $method->type === 'qris' ? ($method->account_details['merchant_name'] ?? null) : null,
+                ])
                 ->values()
+                ->all(),
+            // Hanya nama dan nomor anggota aktif (tanpa kontak) agar data pribadi di perangkat seminimal mungkin.
+            'members' => Member::query()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('membership_status', 'active')
+                ->orderBy('full_name')
+                ->get(['id', 'full_name', 'member_number'])
+                ->map(fn (Member $member): array => [
+                    'id' => $member->id,
+                    'name' => (string) $member->full_name,
+                    'number' => (string) $member->member_number,
+                ])
                 ->all(),
             'max_change_amount' => (int) config('pos.max_change_amount'),
             'products' => $products,
@@ -71,6 +92,11 @@ class PosOfflineCatalogBuilder
             'generated_at' => now()->toIso8601String(),
             ...$payload,
         ];
+    }
+
+    private function isCash(PaymentMethod $method): bool
+    {
+        return $method->type === 'cash' || strtoupper((string) ($method->code ?? '')) === 'CASH';
     }
 
     /**

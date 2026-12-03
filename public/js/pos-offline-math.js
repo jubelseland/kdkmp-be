@@ -11,12 +11,17 @@
     }
 
     // Tier grosir dengan min_quantity tertinggi yang masih <= qty, selain itu harga tetap satuan.
-    function effectivePrice(unit, quantity) {
+    // Harga anggota dipakai bila anggota dipilih dan harga anggotanya diisi (sama dengan ProductUnit::effectivePrice).
+    function effectivePrice(unit, quantity, isMember = false) {
         const tier = (unit.tiers || [])
             .filter((item) => item.min_quantity <= quantity)
             .sort((a, b) => b.min_quantity - a.min_quantity)[0];
 
-        return Math.max(0, Number(tier ? tier.price : unit.selling_price));
+        if (tier) {
+            return Math.max(0, Number(isMember && tier.member_price != null ? tier.member_price : tier.price));
+        }
+
+        return Math.max(0, Number(isMember && unit.member_selling_price != null ? unit.member_selling_price : unit.selling_price));
     }
 
     function parseRupiah(value) {

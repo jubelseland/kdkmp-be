@@ -26,6 +26,7 @@ class StorePosOfflineTransactionRequest extends FormRequest
             'number' => ['nullable', 'string', 'max:40'],
             'created_at' => ['required', 'integer', 'min:1'],
             'payment_method_id' => ['required', 'integer'],
+            'member_id' => ['nullable', 'integer'],
             'discount_percentage' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'discount_amount' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
             'cash_received' => ['required', 'numeric', 'min:0', 'max:999999999999'],

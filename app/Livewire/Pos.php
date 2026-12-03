@@ -70,7 +70,7 @@ class Pos extends Component implements HasActions, HasSchemas
 
     public $payment_method_id;
 
-    /** @var array<int, array{id: int, name: string, is_cash: bool}> */
+    /** @var array<int, array{id: int, name: string, is_cash: bool, qr_url: string|null, merchant_name: string|null}> */
     public array $payment_methods = [];
 
     /** Dikunci: isi keranjang (termasuk harga) hanya boleh diubah lewat method di server. */
@@ -166,6 +166,8 @@ class Pos extends Component implements HasActions, HasSchemas
                 'id' => $method->id,
                 'name' => $method->name,
                 'is_cash' => $this->isCashMethod($method),
+                'qr_url' => $method->type === 'qris' ? MediaUrl::fromKey($method->account_details['qr_image'] ?? null) : null,
+                'merchant_name' => $method->type === 'qris' ? ($method->account_details['merchant_name'] ?? null) : null,
             ])
             ->all();
 

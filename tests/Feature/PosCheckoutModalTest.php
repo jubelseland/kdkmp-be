@@ -199,3 +199,39 @@ it('menampilkan pita Stok Menipis dan pita Harga Anggota di pojok kartu produk',
         ->toContain('hasMemberPrice(product)')
         ->not->toContain('Hampir habis');
 });
+
+it('mengosongkan keranjang online yang sudah dibayar di kasir offline', function () {
+    Livewire::test(Pos::class)
+        ->call('addToOrder', $this->product->id)
+        ->call('openCheckoutModal')
+        ->call('discardCartMovedOffline')
+        ->assertSet('order_items', [])
+        ->assertSet('showCheckoutModal', false)
+        ->assertSet('member_id', null);
+
+    expect(session('orderItems'))->toBeNull();
+});
+
+it('menawarkan simpan offline saat server tak terjangkau ketika membayar', function () {
+    $component = Livewire::test(Pos::class)
+        ->call('addToOrder', $this->product->id)
+        ->call('openCheckoutModal')
+        ->assertSee('posGuardPayment(() => $wire.checkout(this.cashInput))', escape: false)
+        ->assertSee('Simpan sebagai transaksi offline')
+        ->assertSee('pos-offline-takeover', escape: false);
+
+    $transferId = PaymentMethod::query()->where('type', 'bank_transfer')->value('id');
+    $component->set('payment_method_id', $transferId)
+        ->assertSee('posGuardPayment(() => $wire.checkout())', escape: false)
+        ->assertDontSee('wire:submit="checkout"', escape: false);
+
+    expect(File::get(public_path('js/pos-offline-screen.js')))
+        ->toContain('async function posGuardPayment(call)')
+        ->toContain('function posReadOnlineSale()')
+        ->toContain('importOnlineSale()')
+        ->toContain('wire.discardCartMovedOffline()')
+        ->and(File::get(resource_path('views/filament/pos/offline-screen.blade.php')))
+        ->toContain('Pindahkan ke sini')
+        ->and(File::get(public_path('js/pos-offline.js')))
+        ->toContain('checkConnection: serverReachable');
+});

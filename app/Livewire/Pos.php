@@ -1194,6 +1194,16 @@ class Pos extends Component implements HasActions, HasSchemas
         $this->name = 'Umum';
     }
 
+    /**
+     * Keranjang ini sudah dibayar di kasir offline (koneksi putus saat membayar); kosongkan agar tidak ditagih dua kali.
+     */
+    public function discardCartMovedOffline(): void
+    {
+        $this->resetOrder();
+        $this->showCheckoutModal = false;
+        $this->showConfirmationModal = false;
+    }
+
     public function formatNumber($value)
     {
         return number_format($value, 0, ',', '.');

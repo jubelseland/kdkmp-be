@@ -496,7 +496,8 @@
     <!-- Checkout Modal -->
     @if ($showCheckoutModal)
     <div wire:ignore.self
-        x-data
+        x-data="{ connectionLost: false, hasOfflineCatalog: (window.PosOffline?.state.products ?? 0) > 0 }"
+        x-on:pos-payment-connection-lost.window="connectionLost = true; hasOfflineCatalog = (window.PosOffline?.state.products ?? 0) > 0"
         x-on:keydown.escape.window="$wire.closeCheckoutModal()"
         class="app-pos-overlay">
         <div
@@ -555,7 +556,7 @@
                             this.payLoading = true;
 
                             try {
-                                await $wire.checkout(this.cashInput);
+                                await posGuardPayment(() => $wire.checkout(this.cashInput));
                             } finally {
                                 this.payLoading = false;
                             }
@@ -563,7 +564,7 @@
                     }"
                     x-on:submit.prevent="handleSubmit()"
                     @else
-                    wire:submit="checkout"
+                    x-on:submit.prevent="posGuardPayment(() => $wire.checkout())"
                     @endif
                 >
                     {{-- Judul dan tombol aksi menempel (sticky); hanya isi di tengah yang di-scroll. --}}
@@ -730,6 +731,19 @@
 
                     <!-- Tombol aksi -->
                     <div class="app-pos-dialog-foot">
+                    {{-- Server tak terjangkau saat membayar: tawarkan lanjut di kasir offline agar pelanggan tidak menunggu. --}}
+                    <div x-show="connectionLost" x-cloak class="app-pos-connection-lost" role="alert">
+                        <p>
+                            <strong>Koneksi ke server terputus.</strong>
+                            <span x-show="hasOfflineCatalog">Simpan transaksi ini di perangkat, nanti dikirim otomatis saat online. Bila ternyata sudah tercatat di server, cek riwayat agar tidak ganda.</span>
+                            <span x-show="! hasOfflineCatalog">Katalog offline belum tersedia di perangkat ini, jadi transaksi belum bisa disimpan offline.</span>
+                        </p>
+                        <button type="button" x-show="hasOfflineCatalog"
+                            x-on:click="connectionLost = false; window.dispatchEvent(new CustomEvent('pos-offline-takeover'))"
+                            class="app-pos-btn app-pos-btn-primary">
+                            Simpan sebagai transaksi offline
+                        </button>
+                    </div>
                     <div class="flex gap-3">
                         <button type="button"
                             wire:click="closeCheckoutModal"

@@ -2,6 +2,65 @@
  * Layar kasir offline (komponen Alpine). Tampil menutupi halaman kasir saat koneksi putus, memakai
  * katalog di IndexedDB (lihat pos-offline.js) dan menaruh transaksi tunai ke antrean untuk dikirim nanti.
  */
+const POS_MOVED_CART_KEY = "pos-online-cart-moved";
+
+/**
+ * Menjalankan pembayaran kasir online. Bila server tak terjangkau (permintaan gagal karena jaringan atau
+ * tidak menjawab 8 detik), modal Pembayaran diberi tahu lewat event agar menawarkan simpan offline.
+ */
+async function posGuardPayment(call) {
+    let reported = false;
+    const report = async () => {
+        if (reported || (await window.PosOffline?.checkConnection?.()) !== false) {
+            return;
+        }
+
+        reported = true;
+        window.dispatchEvent(new CustomEvent("pos-payment-connection-lost"));
+    };
+    const watchdog = setTimeout(report, 8000);
+
+    try {
+        return await call();
+    } catch (error) {
+        // Livewire menolak dengan status null untuk kegagalan jaringan; status lain (mis. 422) dibiarkan apa adanya.
+        if (error?.status != null) {
+            throw error;
+        }
+
+        await report();
+    } finally {
+        clearTimeout(watchdog);
+    }
+}
+
+/** Salinan keranjang kasir online (komponen Livewire "pos") yang belum dibayar, atau null bila kosong. */
+function posReadOnlineSale() {
+    const wire = window.Livewire?.getByName?.("pos")?.[0];
+    const items = Array.isArray(wire?.order_items) ? wire.order_items : [];
+
+    if (items.length === 0) {
+        return null;
+    }
+
+    const toId = (value) => (value === null || value === undefined || value === "" ? null : Number(value));
+
+    return {
+        items: items.map((item) => ({
+            productId: Number(item.product_id),
+            unitId: toId(item.product_unit_id),
+            name: item.name ?? "",
+            quantity: Number(item.quantity) || 0,
+            discountPerItem: Number(item.discount_per_item) || 0,
+        })),
+        memberId: toId(wire.member_id),
+        paymentMethodId: toId(wire.payment_method_id),
+        discountPercentage: wire.applied_discount_percentage === null ? null : Number(wire.applied_discount_percentage),
+        discountAmount: Number(wire.applied_discount_amount) || 0,
+        cash: String(wire.cash_received ?? ""),
+    };
+}
+
 function posOfflineScreen(options = {}) {
     const math = window.PosOfflineMath;
 
@@ -28,6 +87,8 @@ function posOfflineScreen(options = {}) {
         pending: [],
         failed: [],
         showQueue: false,
+        onlineSale: null,
+        fromOnline: false,
         reserved: {},
 
         init() {
@@ -44,6 +105,9 @@ function posOfflineScreen(options = {}) {
                 }
             });
             window.addEventListener("pos-offline-open", () => this.show());
+            window.addEventListener("pos-offline-takeover", () => this.takeover());
+            document.addEventListener("livewire:initialized", () => this.clearMovedOnlineCart());
+            setTimeout(() => this.clearMovedOnlineCart(), 0);
 
             if (!navigator.onLine) {
                 this.show();
@@ -59,6 +123,8 @@ function posOfflineScreen(options = {}) {
             }
 
             await this.refreshQueue();
+            // Keranjang online yang belum dibayar ditawarkan untuk dipindah (mis. koneksi putus saat melayani).
+            this.onlineSale = this.cart.length === 0 ? posReadOnlineSale() : null;
             this.open = true;
             this.$nextTick(() => this.$refs.search?.focus());
         },
@@ -66,7 +132,94 @@ function posOfflineScreen(options = {}) {
         close() {
             if (this.online) {
                 this.open = false;
+                this.clearMovedOnlineCart();
             }
+        },
+
+        // Dipanggil modal Pembayaran online saat server tak terjangkau: pindahkan keranjang lalu langsung bayar.
+        async takeover() {
+            await this.show();
+
+            if (!this.open || !this.onlineSale) {
+                return;
+            }
+
+            this.importOnlineSale();
+
+            if (this.cart.length > 0) {
+                const cash = this.cash;
+                const methodId = this.methodId;
+
+                this.openCheckout();
+                this.cash = cash;
+                this.methodId = methodId ?? this.methodId;
+            }
+        },
+
+        importOnlineSale() {
+            const sale = this.onlineSale;
+
+            if (!sale) {
+                return;
+            }
+
+            const products = this.catalog?.products ?? [];
+            const missing = [];
+            let itemDiscount = 0;
+
+            this.cart = [];
+
+            for (const item of sale.items) {
+                const product = products.find((candidate) => candidate.id === item.productId);
+                const unit = product
+                    ? (product.units.find((candidate) => (candidate.id ?? null) === item.unitId) ??
+                      (item.unitId === null ? this.defaultUnit(product) : null))
+                    : null;
+
+                if (!product || !unit || item.quantity <= 0) {
+                    missing.push(item.name || "#" + item.productId);
+                    continue;
+                }
+
+                this.cart.push({ product, unit, quantity: item.quantity });
+                itemDiscount += item.discountPerItem * item.quantity;
+            }
+
+            const member = (this.catalog?.members ?? []).find((candidate) => candidate.id === sale.memberId);
+
+            if (member) {
+                this.pickMember(member);
+                this.memberMode = true;
+            } else {
+                this.useGeneral();
+            }
+
+            // Diskon per barang tidak ada di kasir offline, jadi digabung ke diskon transaksi (nominal).
+            this.clearDiscount();
+
+            if (itemDiscount === 0 && sale.discountPercentage) {
+                this.percent = String(sale.discountPercentage).replace(".", ",");
+            } else if (itemDiscount + sale.discountAmount > 0) {
+                this.amount = String(Math.round(itemDiscount + sale.discountAmount));
+                this.formatInput("amount");
+            }
+
+            this.methodId = this.methods.some((method) => method.id === sale.paymentMethodId) ? sale.paymentMethodId : null;
+            this.cash = sale.cash;
+            this.fromOnline = this.cart.length > 0;
+            this.onlineSale = null;
+            this.error = missing.length > 0 ? "Tidak ada di katalog offline: " + missing.join(", ") : null;
+        },
+
+        // Setelah keranjang online dibayar di kasir offline, kosongkan keranjang online begitu server terjangkau.
+        clearMovedOnlineCart() {
+            const wire = window.Livewire?.getByName?.("pos")?.[0];
+
+            if (!wire || localStorage.getItem(POS_MOVED_CART_KEY) !== String(window.PosOfflineConfig?.userId)) {
+                return;
+            }
+
+            wire.discardCartMovedOffline().then(() => localStorage.removeItem(POS_MOVED_CART_KEY), () => {});
         },
 
         async refreshQueue() {
@@ -198,6 +351,7 @@ function posOfflineScreen(options = {}) {
         clearCart() {
             if (this.cart.length > 0 && window.confirm("Kosongkan keranjang?")) {
                 this.cart = [];
+                this.fromOnline = false;
                 this.clearDiscount();
             }
         },
@@ -409,6 +563,11 @@ function posOfflineScreen(options = {}) {
                     unit_price: this.price(line),
                 })),
             });
+
+            if (this.fromOnline) {
+                localStorage.setItem(POS_MOVED_CART_KEY, String(window.PosOfflineConfig?.userId));
+                this.fromOnline = false;
+            }
 
             this.checkoutOpen = false;
             this.done = record;

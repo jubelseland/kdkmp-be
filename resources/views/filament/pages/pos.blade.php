@@ -52,6 +52,7 @@
                             index,
                             name: item.name ?? existing?.name ?? '',
                             imageUrl: item.image_display_url ?? existing?.imageUrl ?? this.defaultImageUrl,
+                            unitLabel: item.unit_label ?? existing?.unitLabel ?? null,
                             price: parseFloat(item.price ?? 0) || 0,
                             qty: parseInt(item.quantity ?? 0, 10) || 0,
                             discountInput: existing?.discountInput ?? (disc > 0
@@ -216,6 +217,11 @@
                     const raw = event.target.value.replace(/\./g, '').replace(/\D/g, '');
                     this[model] = raw === '' ? '' : this.formatCurrency(raw);
                     event.target.value = this[model];
+
+                    // Persen dan nominal saling menggantikan: mengisi satu mengosongkan yang lain.
+                    if (model === 'discountAmountInput' && raw !== '') {
+                        this.discountPercentInput = '';
+                    }
                 },
 
                 onLineDiscountInput(line, event) {
@@ -228,6 +234,10 @@
                     const value = event.target.value.replace(/[^\d,.]/g, '');
                     this.discountPercentInput = value;
                     event.target.value = value;
+
+                    if (value !== '') {
+                        this.discountAmountInput = '';
+                    }
                 },
 
                 async syncLineDiscount(wire, index) {

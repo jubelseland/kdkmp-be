@@ -402,7 +402,7 @@ it('halaman kasir terbuka lengkap dengan bar atas dan menu pengguna', function (
         ->assertOk()
         ->assertSee('POS Kasir')
         ->assertDontSee('app-pos-integration', escape: false)
-        ->assertSee('Printer Offline')
+        ->assertSee('Printer terputus')
         ->assertSee('fi-user-menu-trigger', escape: false)
         ->assertSee('id="pos-search"', escape: false);
 });

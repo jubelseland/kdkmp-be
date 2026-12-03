@@ -44,7 +44,9 @@ test('cashier uses the panel theme instead of its own fonts and stylesheets', fu
 test('cashier header shows clock, printer status, back button and user menu', function () {
     expect(File::get(resource_path('views/filament/layouts/layout.blade.php')))
         ->toContain('app-pos-clock')
-        ->toContain('Printer Offline')
+        ->toContain('Printer terputus')
+        ->toContain('Printer siap')
+        ->not->toContain('Printer Online')
         ->toContain('<x-filament-panels::user-menu :position="\Filament\Enums\UserMenuPosition::Topbar" />')
         ->not->toContain('<x-filament-panels::logo />')
         ->not->toContain('app-pos-bar-logo')
@@ -77,7 +79,8 @@ test('cashier picks the buyer type with a switch and a searchable member list', 
         ->toContain('x-on:click="useGeneral()"')
         ->toContain('x-on:click="useMember()"')
         ->toContain('Cari & pilih anggota koperasi...')
-        ->toContain('m.phone || m.number')
+        ->toContain('x-text="m.number"')
+        ->not->toContain('m.phone')
         ->not->toContain('Pembeli / anggota');
 });
 

@@ -38,6 +38,7 @@ final class CooperativeSettings
             ],
             'Toko' => [
                 Resources\DeliverySettings\DeliverySettingResource::class => 'Ongkos Kirim',
+                Resources\PrinterSettings\PrinterSettingResource::class => 'Printer',
             ],
         ];
     }
@@ -57,6 +58,7 @@ final class CooperativeSettings
             Resources\ShuAllocationTypes\ShuAllocationTypeResource::class => Heroicon::OutlinedChartPie,
             Resources\ShuAllocationSettings\ShuAllocationSettingResource::class => Heroicon::OutlinedAdjustmentsHorizontal,
             Resources\DeliverySettings\DeliverySettingResource::class => Heroicon::OutlinedTruck,
+            Resources\PrinterSettings\PrinterSettingResource::class => Heroicon::OutlinedPrinter,
         ];
     }
 

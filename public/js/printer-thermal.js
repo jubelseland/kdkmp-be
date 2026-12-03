@@ -64,6 +64,7 @@ async function getPrinter() {
         );
         announcePrinter(true);
 
+        rememberPrinter(device);
         notifyPrinter("success", "Printer tersambung", device.name ?? "");
         return device;
     } catch (e) {
@@ -283,4 +284,138 @@ async function getPrinterCharacteristic(server) {
         } catch (e) {}
     }
     throw new Error("Characteristic not found for known services");
+}
+
+const PRINTER_NAME_KEY = "pos-bluetooth-printer";
+const PRINTER_ID_KEY = "pos-bluetooth-printer-id";
+
+function rememberPrinter(device) {
+    try {
+        localStorage.setItem(PRINTER_NAME_KEY, device.name ?? "Printer Bluetooth");
+        localStorage.setItem(PRINTER_ID_KEY, device.id ?? "");
+    } catch (e) {}
+}
+
+function forgetPrinter() {
+    try {
+        localStorage.removeItem(PRINTER_NAME_KEY);
+        localStorage.removeItem(PRINTER_ID_KEY);
+    } catch (e) {}
+    window.connectedPrinter = null;
+    announcePrinter(false);
+}
+
+// Menyambung ulang printer yang pernah diizinkan tanpa dialog pemilihan (setelah halaman dimuat ulang).
+// Hanya jalan di browser yang mendukung navigator.bluetooth.getDevices(); bila gagal, kasir cukup
+// menekan tombol Printer. Mengembalikan perangkat yang tersambung, atau null.
+let restoreInFlight = null;
+
+// Pemanggilan bersamaan (skrip dan halaman) berbagi satu proses agar watchAdvertisements tidak ganda.
+function restorePrinter() {
+    restoreInFlight ??= restorePrinterOnce().finally(() => {
+        restoreInFlight = null;
+    });
+
+    return restoreInFlight;
+}
+
+async function restorePrinterOnce() {
+    if (window.connectedPrinter?.gatt?.connected) {
+        return window.connectedPrinter;
+    }
+
+    if (!navigator.bluetooth || typeof navigator.bluetooth.getDevices !== "function") {
+        console.info("Browser belum mendukung sambung ulang otomatis (getDevices).");
+        return null;
+    }
+
+    const savedId = localStorage.getItem(PRINTER_ID_KEY);
+    const savedName = localStorage.getItem(PRINTER_NAME_KEY);
+
+    if (!savedId && !savedName) {
+        return null;
+    }
+
+    try {
+        const devices = await navigator.bluetooth.getDevices();
+        const device =
+            devices.find((item) => savedId && item.id === savedId) ??
+            devices.find((item) => savedName && item.name === savedName);
+
+        if (!device) {
+            console.info("Printer tersimpan belum diizinkan ulang oleh browser.", devices.length);
+            return null;
+        }
+
+        const connected =
+            (await connectQuietly(device)) ?? (await connectWhenAdvertising(device));
+
+        if (!connected) {
+            return null;
+        }
+
+        device.addEventListener?.("gattserverdisconnected", () =>
+            announcePrinter(false),
+        );
+        window.connectedPrinter = device;
+        announcePrinter(true);
+
+        return device;
+    } catch (e) {
+        console.warn("Printer belum bisa disambung ulang otomatis", e);
+        return null;
+    }
+}
+
+// Langsung menyambung ke GATT; gagal bila printer belum terdeteksi browser.
+async function connectQuietly(device) {
+    try {
+        await Promise.race([
+            device.gatt.connect(),
+            new Promise((_, reject) =>
+                setTimeout(() => reject(new Error("timeout")), 6000),
+            ),
+        ]);
+
+        return device;
+    } catch (e) {
+        return null;
+    }
+}
+
+// Cadangan: tunggu printer memancarkan sinyal (advertisement), baru menyambung.
+async function connectWhenAdvertising(device) {
+    if (typeof device.watchAdvertisements !== "function") {
+        return null;
+    }
+
+    const abort = new AbortController();
+
+    try {
+        const seen = new Promise((resolve, reject) => {
+            device.addEventListener("advertisementreceived", resolve, { once: true });
+            setTimeout(() => reject(new Error("tidak terdeteksi")), 15000);
+        });
+
+        await device.watchAdvertisements({ signal: abort.signal });
+        await seen;
+        abort.abort();
+
+        return await connectQuietly(device);
+    } catch (e) {
+        abort.abort();
+        console.info("Printer tidak memancarkan sinyal:", e.message);
+
+        return null;
+    }
+}
+
+window.restorePrinter = restorePrinter;
+window.forgetPrinter = forgetPrinter;
+window.getPrinter = getPrinter;
+
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", restorePrinter);
+} else {
+    restorePrinter();
 }

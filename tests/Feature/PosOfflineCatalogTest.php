@@ -304,3 +304,8 @@ it('mendeteksi offline dari jangkauan server, bukan hanya status jaringan browse
         ->toContain('++failedProbes >= PROBE_FAILURES_TO_OFFLINE')
         ->toContain('if (state.syncing || !state.online)');
 });
+
+it('menyalin transaksi offline menjadi objek biasa sebelum disimpan agar proxy Alpine tidak gagal disimpan', function () {
+    expect(File::get(public_path('js/pos-offline.js')))
+        ->toContain('...JSON.parse(JSON.stringify(transaction)),');
+});

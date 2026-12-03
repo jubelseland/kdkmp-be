@@ -135,6 +135,13 @@ function posOfflineScreen(options = {}) {
             return left > 0 && left <= this.lowStockThreshold;
         },
 
+        // Pita "Harga Anggota": anggota dipilih dan satuan bawaan punya harga anggota.
+        hasMemberPrice(product) {
+            const unit = this.defaultUnit(product);
+
+            return this.member !== null && unit?.member_selling_price != null;
+        },
+
         defaultUnit(product) {
             return product.units.find((unit) => unit.is_default) ?? product.units[0];
         },

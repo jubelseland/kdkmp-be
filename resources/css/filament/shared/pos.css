@@ -186,6 +186,11 @@
     pointer-events: none;
 }
 
+.app-pos-ribbon-left {
+    right: auto;
+    left: 0;
+}
+
 .app-pos-ribbon > span {
     position: absolute;
     top: 0.9rem;
@@ -201,6 +206,18 @@
     text-transform: uppercase;
     letter-spacing: 0.02em;
     box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+}
+
+/* Pita di pojok kiri atas: dicerminkan dari pita kanan. */
+.app-pos-ribbon-left > span {
+    right: auto;
+    left: -1.9rem;
+    transform: rotate(-45deg);
+}
+
+/* Harga anggota berwarna hijau agar beda dari peringatan stok. */
+.app-pos-ribbon-member > span {
+    background: linear-gradient(90deg, #059669, #10b981);
 }
 
 .app-pos-card-image {

@@ -82,10 +82,10 @@
                             <span class="app-pos-card-stock" title="Stok">stok {{ $item->stock_quantity }}</span>
                         </div>
                         @if ($isLowStock)
-                        <span class="app-pos-ribbon" aria-label="Stok hampir habis"><span>Hampir habis</span></span>
+                        <span class="app-pos-ribbon" aria-label="Stok menipis"><span>Stok Menipis</span></span>
                         @endif
                         @if ($member_id && $item->member_selling_price !== null)
-                        <x-filament::badge color="success" class="w-fit">Harga anggota</x-filament::badge>
+                        <span class="app-pos-ribbon app-pos-ribbon-left app-pos-ribbon-member" aria-label="Harga anggota"><span>Harga Anggota</span></span>
                         @endif
                         @if ($item->relationLoaded('units') && $item->units->count() > 0)
                         <div class="app-pos-units">

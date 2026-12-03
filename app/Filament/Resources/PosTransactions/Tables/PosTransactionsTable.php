@@ -15,10 +15,12 @@ use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 
 class PosTransactionsTable
@@ -52,21 +54,21 @@ class PosTransactionsTable
 
                 TextColumn::make('subtotal')
                     ->label('Subtotal')
-                    ->formatStateUsing(fn($state) => 'Rp ' . number_format((float) $state, 0, ',', '.'))
+                    ->formatStateUsing(fn ($state) => 'Rp '.number_format((float) $state, 0, ',', '.'))
                     ->sortable()
                     ->alignEnd()
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('discount_amount')
                     ->label('Diskon')
-                    ->formatStateUsing(fn($state) => 'Rp ' . number_format((float) $state, 0, ',', '.'))
+                    ->formatStateUsing(fn ($state) => 'Rp '.number_format((float) $state, 0, ',', '.'))
                     ->sortable()
                     ->alignEnd()
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('total_amount')
                     ->label('Total')
-                    ->formatStateUsing(fn($state) => 'Rp ' . number_format((float) $state, 0, ',', '.'))
+                    ->formatStateUsing(fn ($state) => 'Rp '.number_format((float) $state, 0, ',', '.'))
                     ->sortable()
                     ->alignEnd()
                     ->weight('bold'),
@@ -84,24 +86,44 @@ class PosTransactionsTable
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
-                    ->formatStateUsing(fn($state) => match ($state) {
+                    ->formatStateUsing(fn ($state) => match ($state) {
                         'completed' => 'Selesai',
                         'cancelled' => 'Dibatalkan',
                         'refunded' => 'Dikembalikan',
                         default => $state,
                     })
-                    ->icon(fn($state) => match ($state) {
+                    ->icon(fn ($state) => match ($state) {
                         'completed' => 'heroicon-o-check-badge',
                         'cancelled' => 'heroicon-o-x-circle',
                         'refunded' => 'heroicon-o-arrow-uturn-left',
                         default => null,
                     })
-                    ->color(fn($state) => match ($state) {
+                    ->color(fn ($state) => match ($state) {
                         'completed' => 'success',
                         'cancelled' => 'danger',
                         'refunded' => 'warning',
                         default => 'gray',
                     }),
+
+                TextColumn::make('offline_uuid')
+                    ->label('Asal')
+                    ->badge()
+                    ->state(fn (PosTransaction $record): ?string => $record->offline_uuid ? 'Offline' : null)
+                    ->icon('heroicon-o-signal-slash')
+                    ->color('warning')
+                    ->tooltip(fn (PosTransaction $record): ?string => $record->offline_uuid
+                        ? 'Dibuat di kasir offline'.($record->offline_number ? ' ('.$record->offline_number.')' : '')
+                        : null)
+                    ->placeholder('-'),
+
+                TextColumn::make('review_note')
+                    ->label('Tinjauan')
+                    ->badge()
+                    ->state(fn (PosTransaction $record): ?string => filled($record->review_note) ? 'Perlu ditinjau' : null)
+                    ->icon('heroicon-o-exclamation-triangle')
+                    ->color('danger')
+                    ->tooltip(fn (PosTransaction $record): ?string => $record->review_note)
+                    ->placeholder('-'),
 
                 TextColumn::make('created_at')
                     ->label('Tanggal Transaksi')
@@ -123,6 +145,14 @@ class PosTransactionsTable
                         'refunded' => 'Dikembalikan',
                     ]),
 
+                Filter::make('offline')
+                    ->label('Dibuat offline')
+                    ->query(fn (Builder $query): Builder => $query->whereNotNull('offline_uuid')),
+
+                Filter::make('needs_review')
+                    ->label('Perlu ditinjau')
+                    ->query(fn (Builder $query): Builder => $query->whereNotNull('review_note')),
+
                 TrashedFilter::make(),
             ])
             ->recordActions([
@@ -140,7 +170,7 @@ class PosTransactionsTable
                             ->icon('heroicon-o-signal')
                             ->modalHeading('Cetak ulang struk (Bluetooth)')
                             ->modalWidth('md')
-                            ->modalContent(fn(PosTransaction $record): View => view('filament.pos.reprint-bluetooth-modal', [
+                            ->modalContent(fn (PosTransaction $record): View => view('filament.pos.reprint-bluetooth-modal', [
                                 'payload' => PosReceiptPayloadBuilder::forBluetooth(
                                     $record->loadMissing(['paymentMethod', 'details.product', 'store', 'cashier']),
                                     Auth::user()?->name
@@ -151,12 +181,12 @@ class PosTransactionsTable
                         ->label('Cetak ulang')
                         ->icon('heroicon-o-printer')
                         ->size('sm')
-                        ->visible(fn(PosTransaction $record): bool => $record->details()->exists()),
+                        ->visible(fn (PosTransaction $record): bool => $record->details()->exists()),
                     Action::make('mark_as_refunded')
                         ->label('Return')
                         ->icon('heroicon-o-arrow-uturn-left')
                         ->color('warning')
-                        ->visible(fn($record) => $record->status === 'completed')
+                        ->visible(fn ($record) => $record->status === 'completed')
                         ->form([
                             Textarea::make('refund_reason')
                                 ->label('Alasan Return')
@@ -184,7 +214,7 @@ class PosTransactionsTable
                             $refundNote = "[RETURN {$timestamp} oleh {$actor}] {$reason}";
 
                             $currentNotes = trim((string) ($record->notes ?? ''));
-                            $newNotes = $currentNotes !== '' ? $currentNotes . PHP_EOL . $refundNote : $refundNote;
+                            $newNotes = $currentNotes !== '' ? $currentNotes.PHP_EOL.$refundNote : $refundNote;
 
                             $record->update([
                                 'status' => 'refunded',
@@ -197,7 +227,7 @@ class PosTransactionsTable
                                 ->success()
                                 ->send();
                         }),
-                ])
+                ]),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

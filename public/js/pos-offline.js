@@ -10,7 +10,7 @@
     }
 
     const DB_NAME = "kdmp-pos-offline";
-    const DB_VERSION = 2;
+    const DB_VERSION = 3;
     const REFRESH_MS = 10 * 60 * 1000;
     const state = {
         online: navigator.onLine,
@@ -52,6 +52,10 @@
                 }
                 if (!has("payment_methods")) {
                     db.createObjectStore("payment_methods", { keyPath: "id" });
+                }
+                // Anggota aktif (nama dan nomor saja) untuk transaksi anggota saat offline.
+                if (!has("members")) {
+                    db.createObjectStore("members", { keyPath: "id" });
                 }
                 // Transaksi yang dibuat saat offline, menunggu dikirim ke server.
                 if (!has("queue")) {
@@ -123,11 +127,12 @@
     }
 
     async function writeCatalog(db, catalog) {
-        await transact(db, ["meta", "products", "categories", "payment_methods"], "readwrite", (tx) => {
-            ["products", "categories", "payment_methods"].forEach((name) => tx.objectStore(name).clear());
+        await transact(db, ["meta", "products", "categories", "payment_methods", "members"], "readwrite", (tx) => {
+            ["products", "categories", "payment_methods", "members"].forEach((name) => tx.objectStore(name).clear());
             catalog.products.forEach((item) => tx.objectStore("products").put(item));
             catalog.categories.forEach((item) => tx.objectStore("categories").put(item));
             catalog.payment_methods.forEach((item) => tx.objectStore("payment_methods").put(item));
+            (catalog.members ?? []).forEach((item) => tx.objectStore("members").put(item));
             tx.objectStore("meta").put({
                 key: "catalog",
                 version: catalog.version,
@@ -142,8 +147,8 @@
     }
 
     async function clearCatalog(db) {
-        await transact(db, ["meta", "products", "categories", "payment_methods"], "readwrite", (tx) => {
-            ["meta", "products", "categories", "payment_methods"].forEach((name) => tx.objectStore(name).clear());
+        await transact(db, ["meta", "products", "categories", "payment_methods", "members"], "readwrite", (tx) => {
+            ["meta", "products", "categories", "payment_methods", "members"].forEach((name) => tx.objectStore(name).clear());
         });
     }
 
@@ -231,6 +236,7 @@
             products: await readAll(db, "products"),
             categories: await readAll(db, "categories"),
             paymentMethods: await readAll(db, "payment_methods"),
+            members: await readAll(db, "members"),
         };
     }
 
@@ -357,6 +363,7 @@
             number: record.number,
             created_at: record.createdAt,
             payment_method_id: record.payment_method_id,
+            member_id: record.member_id ?? null,
             discount_percentage: record.discount_percentage,
             discount_amount: record.discount_amount,
             cash_received: record.cash_received,

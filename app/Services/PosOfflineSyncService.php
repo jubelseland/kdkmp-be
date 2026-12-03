@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Helpers\NumberGenerator;
+use App\Models\Member;
 use App\Models\PaymentMethod;
 use App\Models\PosTransaction;
 use App\Models\PosTransactionDetail;
@@ -74,6 +75,23 @@ class PosOfflineSyncService
         }
 
         $isCash = $paymentMethod->type === 'cash' || strtoupper((string) ($paymentMethod->code ?? '')) === 'CASH';
+
+        $notes = [];
+
+        // Anggota dicek ulang di server. Bila sudah tidak aktif, transaksi tetap diterima sebagai pembeli umum.
+        $member = filled($data['member_id'] ?? null)
+            ? Member::query()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('membership_status', 'active')
+                ->find($data['member_id'])
+            : null;
+
+        if (filled($data['member_id'] ?? null) && ! $member) {
+            $notes[] = 'Anggota yang dipilih di kasir offline tidak ditemukan atau tidak aktif saat transaksi dikirim; dicatat sebagai pembeli umum.';
+        }
+
+        $memberId = $member?->id;
+
         $products = Product::query()
             ->where('cooperative_id', $cooperativeId)
             ->where('store_id', $store->id)
@@ -82,7 +100,6 @@ class PosOfflineSyncService
             ->get()
             ->keyBy('id');
 
-        $notes = [];
         $lines = [];
 
         foreach ($data['items'] as $item) {
@@ -98,7 +115,7 @@ class PosOfflineSyncService
 
             $quantity = (int) $item['quantity'];
             $chargedPrice = round((float) $item['unit_price'], 2);
-            $masterPrice = $unit ? $unit->effectivePrice($quantity, null) : $product->effectiveSellingPriceForMember(null);
+            $masterPrice = $unit ? $unit->effectivePrice($quantity, $memberId) : $product->effectiveSellingPriceForMember($memberId);
 
             if (abs($chargedPrice - $masterPrice) > 0.01) {
                 $notes[] = "Harga «{$product->name}» saat dijual Rp".number_format($chargedPrice, 0, ',', '.').', harga master Rp'.number_format($masterPrice, 0, ',', '.').'.';
@@ -138,10 +155,12 @@ class PosOfflineSyncService
             $soldAt = now();
         }
 
-        return DB::transaction(function () use ($user, $data, $cooperativeId, $store, $paymentMethod, $lines, $subtotal, $discountAmount, $discountPercentage, $total, $cashReceived, $change, $soldAt, &$notes): PosTransaction {
+        return DB::transaction(function () use ($user, $data, $cooperativeId, $store, $member, $paymentMethod, $lines, $subtotal, $discountAmount, $discountPercentage, $total, $cashReceived, $change, $soldAt, &$notes): PosTransaction {
             $transaction = PosTransaction::create([
                 'payment_method_id' => $paymentMethod->id,
                 'transaction_number' => PosTransaction::generateTransactionNumber($cooperativeId),
+                'member_id' => $member?->id,
+                'customer_name' => $member?->full_name,
                 'subtotal' => $subtotal,
                 'discount_percentage' => $discountPercentage,
                 'discount_amount' => $discountAmount,

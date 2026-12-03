@@ -91,7 +91,7 @@
                             </div>
                             <h3 class="app-pos-card-name" x-text="product.name"></h3>
                             <div class="app-pos-card-row">
-                                <p class="app-pos-card-price" x-text="money(defaultUnit(product).selling_price)"></p>
+                                <p class="app-pos-card-price" x-text="money(unitPrice(product))"></p>
                                 <span class="app-pos-card-stock" x-text="'stok ' + stockLeft(product)"
                                     x-bind:class="stockLeft(product) <= 0 ? 'text-danger-600' : ''"></span>
                             </div>
@@ -119,7 +119,43 @@
                         Kosongkan
                     </button>
                 </div>
-                <p class="app-pos-buyer-hint">Mode offline: pembeli umum, harga reguler, bayar tunai.</p>
+                {{-- Tipe pembeli: Umum atau Anggota (daftar anggota aktif disimpan di perangkat saat online). --}}
+                <div class="app-pos-buyer" x-on:click.outside="memberListOpen = false">
+                    <div class="app-pos-segment" role="group" aria-label="Tipe pembeli">
+                        <button type="button" x-bind:aria-pressed="! member && ! memberMode" x-on:click="useGeneral()">Umum</button>
+                        <button type="button" x-bind:aria-pressed="!! member || memberMode" x-on:click="useMember()">Anggota</button>
+                    </div>
+
+                    <div class="app-pos-member" x-show="memberMode || member" x-cloak>
+                        <div class="app-pos-buyer-general" x-show="member" x-cloak>
+                            <span class="uppercase" x-text="member?.name"></span>
+                            <span class="ms-1 font-mono text-xs text-gray-400" x-text="member?.number"></span>
+                        </div>
+                        <x-filament::input.wrapper prefix-icon="heroicon-m-magnifying-glass" x-show="! member">
+                            <input type="text" x-ref="memberSearch" x-model="memberQuery" autocomplete="off"
+                                x-on:click="memberListOpen = true" x-on:input="memberListOpen = true"
+                                x-on:keydown.escape.prevent="memberListOpen = false"
+                                placeholder="Cari & pilih anggota koperasi..." class="fi-input">
+                        </x-filament::input.wrapper>
+                        <ul class="app-pos-member-list" role="listbox" x-show="memberListOpen && ! member" x-cloak>
+                            <template x-for="item in memberResults" :key="item.id">
+                                <li>
+                                    <button type="button" role="option" x-on:click="pickMember(item)">
+                                        <span class="app-pos-member-name" x-text="item.name"></span>
+                                        <span class="app-pos-member-contact" x-text="item.number"></span>
+                                    </button>
+                                </li>
+                            </template>
+                            <li class="app-pos-member-none" x-show="memberResults.length === 0"
+                                x-text="(catalog?.members ?? []).length === 0 ? 'Belum ada anggota tersimpan di perangkat.' : 'Anggota tidak ditemukan.'"></li>
+                        </ul>
+                    </div>
+
+                    <p class="app-pos-buyer-hint"
+                        x-text="member ? 'Memakai harga anggota bila diisi di master produk.' : 'Mode offline: harga reguler, tanpa anggota.'"></p>
+                    <p class="app-pos-buyer-hint" x-show="memberMode || member" x-cloak
+                        x-text="'Daftar anggota disalin ' + syncedLabel + '. Anggota baru muncul setelah perangkat online.'"></p>
+                </div>
             </div>
 
             <div class="app-pos-cart-empty" x-show="cart.length === 0">
@@ -241,7 +277,15 @@
                         <x-filament::icon icon="heroicon-o-user-circle" class="h-5 w-5 shrink-0 text-gray-400" />
                         <p class="min-w-0 flex-1 truncate text-sm">
                             <span class="text-gray-500 dark:text-gray-400">Pembeli:</span>
-                            <span class="font-semibold">Umum</span>
+                            <template x-if="member">
+                                <span>
+                                    <strong x-text="member.name"></strong>
+                                    <span class="text-gray-500 dark:text-gray-400" x-text="'· ' + member.number + ' · harga anggota'"></span>
+                                </span>
+                            </template>
+                            <template x-if="! member">
+                                <span><strong>Umum</strong> <span class="text-gray-500 dark:text-gray-400">(non-anggota)</span></span>
+                            </template>
                         </p>
                         <button type="button" class="app-pos-link shrink-0" x-on:click="closeCheckout()">Ubah</button>
                     </div>

@@ -3,6 +3,7 @@
 use App\Enums\CooperativeType;
 use App\Filament\Pages\Pos as PosPage;
 use App\Models\Cooperative;
+use App\Models\Member;
 use App\Models\PaymentMethod;
 use App\Models\Permission;
 use App\Models\PosTransaction;
@@ -252,4 +253,36 @@ it('menolak tamu dan pengguna tanpa izin kasir', function () {
         ->assertForbidden();
 
     expect(PosTransaction::count())->toBe(0);
+});
+
+it('memakai harga anggota dan mengaitkan anggota pada transaksi offline', function () {
+    $member = Member::create(['cooperative_id' => $this->cooperative->id, 'full_name' => 'Siti Anggota', 'member_number' => 'M-001', 'membership_status' => 'active']);
+    $this->product->update(['member_selling_price' => 14000]);
+
+    $this->actingAs($this->cashier)
+        ->postJson(route('pos.offline-transactions.store'), syncPayload($this->product, $this->cash, [
+            'member_id' => $member->id,
+            'items' => [['product_id' => $this->product->id, 'product_unit_id' => null, 'quantity' => 2, 'unit_price' => 14000]],
+        ]))
+        ->assertCreated();
+
+    $transaction = PosTransaction::query()->firstOrFail();
+
+    expect($transaction->member_id)->toBe($member->id)
+        ->and($transaction->customer_name)->toBe('Siti Anggota')
+        // Tanpa bagan akun, catatan jurnal tetap muncul; yang penting tidak ada catatan selisih harga.
+        ->and((string) $transaction->review_note)->not->toContain('harga master');
+});
+
+it('menerima transaksi anggota yang sudah nonaktif sebagai pembeli umum dengan catatan tinjauan', function () {
+    $member = Member::create(['cooperative_id' => $this->cooperative->id, 'full_name' => 'Budi Keluar', 'member_number' => 'M-002', 'membership_status' => 'resigned']);
+
+    $this->actingAs($this->cashier)
+        ->postJson(route('pos.offline-transactions.store'), syncPayload($this->product, $this->cash, ['member_id' => $member->id]))
+        ->assertCreated();
+
+    $transaction = PosTransaction::query()->firstOrFail();
+
+    expect($transaction->member_id)->toBeNull()
+        ->and($transaction->review_note)->toContain('tidak aktif');
 });

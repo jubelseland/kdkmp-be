@@ -10,6 +10,10 @@ function posOfflineScreen(options = {}) {
         discountOpen: false,
         checkoutOpen: false,
         methodId: null,
+        member: null,
+        memberMode: false,
+        memberQuery: "",
+        memberListOpen: false,
         open: false,
         online: navigator.onLine,
         catalog: null,
@@ -214,7 +218,48 @@ function posOfflineScreen(options = {}) {
         },
 
         price(line) {
-            return math.effectivePrice(line.unit, line.quantity);
+            return math.effectivePrice(line.unit, line.quantity, this.member !== null);
+        },
+
+        // Harga satuan bawaan di kartu produk; memakai harga anggota bila anggota dipilih.
+        unitPrice(product) {
+            return math.effectivePrice(this.defaultUnit(product), 1, this.member !== null);
+        },
+
+        // Anggota aktif yang tersimpan di perangkat; dicari lewat nama atau nomor anggota.
+        get memberResults() {
+            const term = this.memberQuery.trim().toLowerCase();
+
+            return (this.catalog?.members ?? [])
+                .filter((item) => term === "" || item.name.toLowerCase().includes(term) || item.number.toLowerCase().includes(term))
+                .slice(0, 8);
+        },
+
+        get syncedLabel() {
+            const at = this.catalog?.meta?.syncedAt;
+
+            return at
+                ? new Date(at).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+                : "-";
+        },
+
+        useGeneral() {
+            this.member = null;
+            this.memberMode = false;
+            this.memberQuery = "";
+            this.memberListOpen = false;
+        },
+
+        // Hanya menampilkan kolom cari; daftar baru terbuka saat kolomnya diklik atau diketik (sama seperti online).
+        useMember() {
+            this.memberMode = true;
+            this.memberListOpen = false;
+        },
+
+        pickMember(item) {
+            this.member = item;
+            this.memberQuery = "";
+            this.memberListOpen = false;
         },
 
         lineTotal(line) {
@@ -335,6 +380,9 @@ function posOfflineScreen(options = {}) {
                 number: await window.PosOffline.nextTransactionNumber(),
                 payment_method_id: method.id,
                 payment_method_name: method.name,
+                member_id: this.member?.id ?? null,
+                member_name: this.member?.name ?? null,
+                member_number: this.member?.number ?? null,
                 subtotal: totals.subtotal,
                 discount_percentage: totals.discountPercentage,
                 discount_amount: totals.discountAmount,
@@ -358,6 +406,7 @@ function posOfflineScreen(options = {}) {
             this.checkoutOpen = false;
             this.done = record;
             this.cart = [];
+            this.useGeneral();
             this.percent = "";
             this.amount = "";
             this.cash = "";

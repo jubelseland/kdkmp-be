@@ -3,6 +3,7 @@
 use App\Enums\CooperativeType;
 use App\Filament\Pages\Pos as PosPage;
 use App\Models\Cooperative;
+use App\Models\Member;
 use App\Models\PaymentMethod;
 use App\Models\Permission;
 use App\Models\Product;
@@ -247,4 +248,44 @@ it('menyertakan gambar QRIS metode manual di katalog offline', function () {
         ->toContain('app-pos-qris')
         ->and(File::get(public_path('js/pos-offline.js')))
         ->toContain('embedQrImages');
+});
+
+it('memuat anggota aktif milik koperasi kasir saja, tanpa kontak', function () {
+    Member::create(['cooperative_id' => $this->cooperative->id, 'full_name' => 'Siti Aktif', 'member_number' => 'A-001', 'membership_status' => 'active', 'phone' => '0811111']);
+    Member::create(['cooperative_id' => $this->cooperative->id, 'full_name' => 'Budi Keluar', 'member_number' => 'A-002', 'membership_status' => 'resigned', 'phone' => '0822222']);
+    $other = offlineCatalogCooperative('koperasi-lain-anggota');
+    Member::create(['cooperative_id' => $other->id, 'full_name' => 'Anggota Lain', 'member_number' => 'B-001', 'membership_status' => 'active', 'phone' => '0833333']);
+
+    $response = $this->actingAs($this->cashier)
+        ->getJson(route('pos.offline-catalog'))
+        ->assertOk()
+        ->assertJsonCount(1, 'members')
+        ->assertJsonPath('members.0.name', 'Siti Aktif')
+        ->assertJsonPath('members.0.number', 'A-001');
+
+    expect($response->getContent())->not->toContain('0811111')->not->toContain('Anggota Lain')->not->toContain('Budi Keluar');
+});
+
+it('layar offline punya pemilih anggota dan menyimpan anggota di perangkat', function () {
+    expect(File::get(resource_path('views/filament/pos/offline-screen.blade.php')))
+        ->toContain('Cari & pilih anggota koperasi...')
+        ->toContain('useMember()')
+        ->toContain('harga anggota')
+        ->and(File::get(public_path('js/pos-offline-screen.js')))
+        ->toContain('pickMember(item)')
+        ->toContain('member_id: this.member?.id ?? null')
+        ->and(File::get(public_path('js/pos-offline.js')))
+        ->toContain('createObjectStore("members"')
+        ->toContain('member_id: record.member_id ?? null');
+});
+
+it('pemilih anggota offline hanya menandai satu tipe pembeli dan membuka daftar saat kolomnya dipakai', function () {
+    $view = File::get(resource_path('views/filament/pos/offline-screen.blade.php'));
+    $script = File::get(public_path('js/pos-offline-screen.js'));
+
+    expect($view)
+        ->toContain('x-bind:aria-pressed="! member && ! memberMode"')
+        ->toContain('x-on:click="memberListOpen = true"')
+        ->not->toContain('x-on:focus="memberListOpen = true"')
+        ->and($script)->not->toContain('this.$refs.memberSearch?.focus()');
 });

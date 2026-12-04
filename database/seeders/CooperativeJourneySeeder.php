@@ -3,6 +3,8 @@
 namespace Database\Seeders;
 
 use App\Filament\Navigation\CooperativeMenu;
+use App\Filament\Navigation\CooperativeSettings;
+use Filament\Facades\Filament;
 use Illuminate\Database\Seeder;
 use Wallacemartinss\FilamentOnboarding\Models\OnboardingFlow;
 
@@ -56,6 +58,14 @@ abstract class CooperativeJourneySeeder extends Seeder
 
     protected function resourceRoute(string $panelId, string $resource): string
     {
+        // Halaman setelan berada di dalam cluster Pengaturan, yang menambah awalan nama rute.
+        $setting = collect(CooperativeSettings::classes())
+            ->first(fn (string $class): bool => $class::getSlug() === $resource);
+
+        if ($setting) {
+            return $setting::getRouteBaseName(Filament::getPanel($panelId)).'.index';
+        }
+
         return "filament.{$panelId}.resources.{$resource}.index";
     }
 

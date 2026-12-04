@@ -16,11 +16,15 @@ class StatsMember extends StatsOverviewWidget
 
     protected function getStats(): array
     {
-        $activeMembers = $this->activeMembersQuery();
+        // Satu query GROUP BY untuk total dan jenis kelamin (sebelumnya tiga COUNT).
+        $byGender = $this->activeMembersQuery()
+            ->selectRaw('gender, COUNT(*) as total')
+            ->groupBy('gender')
+            ->pluck('total', 'gender');
 
-        $totalMembers = (clone $activeMembers)->count();
-        $totalMale = (clone $activeMembers)->where('gender', 'male')->count();
-        $totalFemale = (clone $activeMembers)->where('gender', 'female')->count();
+        $totalMembers = (int) $byGender->sum();
+        $totalMale = (int) ($byGender['male'] ?? 0);
+        $totalFemale = (int) ($byGender['female'] ?? 0);
 
         return [
             Stat::make('Total Anggota Aktif', (string) $totalMembers)

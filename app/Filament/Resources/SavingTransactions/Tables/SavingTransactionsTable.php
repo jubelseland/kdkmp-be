@@ -2,15 +2,14 @@
 
 namespace App\Filament\Resources\SavingTransactions\Tables;
 
+use App\Models\Member;
+use App\Models\SavingAccount;
 use App\Services\SavingTransactionSettlementService;
 use App\Support\MediaUrl;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\ForceDeleteBulkAction;
-use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Textarea;
@@ -34,16 +33,24 @@ class SavingTransactionsTable
                     ->label('Nomor Referensi')
                     ->searchable()
                     ->sortable(),
+                // Nama anggota, nomor rekening, dan jenis simpanan digabung dalam satu kolom.
                 TextColumn::make('savingAccount.member.full_name')
-                    ->label('Nama Anggota')
-                    ->searchable()
-                    ->sortable(),
-                TextColumn::make('savingAccount.account_number')
-                    ->label('Rekening Simpanan')
-                    ->badge()
-                    ->color('info')
-                    ->description(fn ($record) => $record->savingAccount->savingType->name)
-                    ->searchable()
+                    ->label('Anggota')
+                    ->description(fn ($record): string => collect([
+                        $record->savingAccount?->account_number,
+                        $record->savingAccount?->savingType?->name,
+                    ])->filter()->implode(' · '))
+                    // Cari nama anggota atau nomor rekening. Array kolom relasi tidak didukung Filament,
+                    // jadi pencarian ditulis manual. Rekening yang cocok dicari lebih dulu (ratusan
+                    // baris), lalu transaksinya diambil lewat saving_account_id; bentuk whereHas
+                    // bersarang memeriksa setiap transaksi satu per satu dan lambat untuk data besar.
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereIn(
+                        'saving_account_id',
+                        SavingAccount::query()
+                            ->select('id')
+                            ->where('account_number', 'like', "%{$search}%")
+                            ->orWhereIn('member_id', Member::query()->select('id')->where('full_name', 'like', "%{$search}%")),
+                    ))
                     ->sortable(),
                 TextColumn::make('transaction_type')
                     ->label('Jenis Transaksi')
@@ -79,14 +86,15 @@ class SavingTransactionsTable
                 TextColumn::make('balance_before')
                     ->label('Saldo Sebelum')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('balance_after')
                     ->label('Saldo Sesudah')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('paymentMethod.name')
                     ->label('Metode Pembayaran')
-                    ->searchable()
                     ->sortable(),
                 TextColumn::make('confirmation_status')
                     ->label('Status')
@@ -112,32 +120,23 @@ class SavingTransactionsTable
                         'cancelled' => 'Dibatalkan',
                         default => $state,
                     })
+                    // Alasan penolakan tampil di bawah status, bukan kolom sendiri yang kosong untuk
+                    // hampir semua baris.
+                    ->description(fn ($record): ?string => $record->confirmation_status === 'rejected' && filled($record->rejection_reason)
+                        ? str($record->rejection_reason)->limit(40)->toString()
+                        : null)
+                    ->tooltip(fn ($record): ?string => $record->confirmation_status === 'rejected' ? $record->rejection_reason : null)
                     ->sortable(),
                 TextColumn::make('transaction_date')
                     ->label('Tanggal Transaksi')
                     ->date('d M Y')
-                    ->searchable()
                     ->sortable(),
 
                 TextColumn::make('processedBy.name')
                     ->label('Diproses Oleh')
                     ->placeholder('Belum diproses')
-                    ->searchable()
-                    ->sortable(),
-
-                TextColumn::make('rejection_reason')
-                    ->label('Alasan Penolakan')
-                    ->placeholder('-')
-                    ->limit(50)
-                    ->tooltip(function (TextColumn $column): ?string {
-                        $state = $column->getState();
-                        if (strlen($state) <= 50) {
-                            return null;
-                        }
-
-                        return $state;
-                    })
-                    ->visible(fn ($record) => $record && $record->confirmation_status === 'rejected'),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([
@@ -402,9 +401,6 @@ class SavingTransactionsTable
                                     ->send();
                             }
                         }),
-                    DeleteBulkAction::make(),
-                    ForceDeleteBulkAction::make(),
-                    RestoreBulkAction::make(),
                 ]),
             ]);
     }

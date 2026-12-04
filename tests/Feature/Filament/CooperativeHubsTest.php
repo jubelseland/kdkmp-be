@@ -34,13 +34,13 @@ function openHubPanel(string $panelId, CooperativeType $type): Cooperative
     return $cooperative;
 }
 
-it('mengganti dua grup dengan dua menu sebelum grup Koperasi', function (string $panelId, CooperativeType $type) {
+it('mengganti dua grup dengan dua menu sebelum grup Administrasi', function (string $panelId, CooperativeType $type) {
     openHubPanel($panelId, $type);
 
     $groups = collect(Filament::getNavigation())->values();
     $groupLabels = $groups->map(fn ($group) => $group->getLabel());
-    $koperasi = $groupLabels->search('Koperasi');
-    $hubs = collect($groups[$koperasi - 1]->getItems())->values();
+    $administrasi = $groupLabels->search('Administrasi');
+    $hubs = collect($groups[$administrasi - 1]->getItems())->values();
     $allItems = $groups->flatMap(fn ($group) => $group->getItems())->map(fn ($item): string => $item->getLabel());
 
     expect($groupLabels)->not->toContain('Pembukuan', 'Laporan Keuangan')

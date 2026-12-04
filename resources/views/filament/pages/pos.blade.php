@@ -2,21 +2,6 @@
     @livewire('pos')
 
     <script>
-        function paymentSuccessTimer() {
-            return {
-                seconds: 10,
-                init() {
-                    const interval = setInterval(() => {
-                        this.seconds--;
-                        if (this.seconds <= 0) {
-                            clearInterval(interval);
-                            this.$wire.set('showConfirmationModal', false);
-                        }
-                    }, 1000);
-                }
-            }
-        }
-
         function posCartPricing(initial) {
             return {
                 discountOpen: initial.discountOpen ?? false,
@@ -25,6 +10,12 @@
                 discountAmountInput: initial.discountAmountInput ?? '',
                 defaultImageUrl: initial.defaultImageUrl ?? '',
                 checkoutLoading: false,
+                unhookCommit: null,
+
+                // Tanpa ini hook menumpuk setiap kali keranjang kosong lalu terisi lagi.
+                destroy() {
+                    this.unhookCommit?.();
+                },
 
                 bootstrap(wire) {
                     const syncFromServer = () => {
@@ -39,7 +30,7 @@
                     });
 
                     if (typeof Livewire !== 'undefined') {
-                        Livewire.hook('commit', ({ component, succeed }) => {
+                        this.unhookCommit = Livewire.hook('commit', ({ component, succeed }) => {
                             succeed(() => {
                                 if (component.name === 'pos') {
                                     syncFromServer();
@@ -61,6 +52,7 @@
                             index,
                             name: item.name ?? existing?.name ?? '',
                             imageUrl: item.image_display_url ?? existing?.imageUrl ?? this.defaultImageUrl,
+                            unitLabel: item.unit_label ?? existing?.unitLabel ?? null,
                             price: parseFloat(item.price ?? 0) || 0,
                             qty: parseInt(item.quantity ?? 0, 10) || 0,
                             discountInput: existing?.discountInput ?? (disc > 0
@@ -225,6 +217,11 @@
                     const raw = event.target.value.replace(/\./g, '').replace(/\D/g, '');
                     this[model] = raw === '' ? '' : this.formatCurrency(raw);
                     event.target.value = this[model];
+
+                    // Persen dan nominal saling menggantikan: mengisi satu mengosongkan yang lain.
+                    if (model === 'discountAmountInput' && raw !== '') {
+                        this.discountPercentInput = '';
+                    }
                 },
 
                 onLineDiscountInput(line, event) {
@@ -237,6 +234,10 @@
                     const value = event.target.value.replace(/[^\d,.]/g, '');
                     this.discountPercentInput = value;
                     event.target.value = value;
+
+                    if (value !== '') {
+                        this.discountAmountInput = '';
+                    }
                 },
 
                 async syncLineDiscount(wire, index) {
@@ -288,7 +289,26 @@
     </script>
 
     {{-- Script untuk handle printer --}}
-    <script src="{{ asset('js/printer-thermal.js') }}"></script>
+    {{-- Versi di URL agar kasir tidak memakai skrip lama dari cache browser. --}}
+    <script src="{{ asset('js/printer-thermal.js') }}?v={{ filemtime(public_path('js/printer-thermal.js')) }}"></script>
+
+    {{-- Mode offline: service worker + salinan katalog di perangkat. --}}
+    <script>
+        window.PosOfflineConfig = @js([
+            'catalogUrl' => route('pos.offline-catalog', absolute: false),
+            'swUrl' => asset('pos-sw.js'),
+            'cooperativeId' => (int) auth()->user()?->cooperative_id,
+            'userId' => (int) auth()->id(),
+            'userName' => (string) auth()->user()?->name,
+            'transactionsUrl' => route('pos.offline-transactions.store', absolute: false),
+            'csrf' => csrf_token(),
+            'healthUrl' => '/up',
+        ]);
+    </script>
+    <script src="{{ asset('js/pos-offline.js') }}?v={{ filemtime(public_path('js/pos-offline.js')) }}"></script>
+
+    @include('filament.pos.offline-screen')
+
 
     {{-- Script untuk Layar Fullscreen --}}
     <script src="{{ asset('js/full-screen.js') }}"></script>

@@ -402,7 +402,7 @@ it('halaman kasir terbuka lengkap dengan bar atas dan menu pengguna', function (
         ->assertOk()
         ->assertSee('POS Kasir')
         ->assertDontSee('app-pos-integration', escape: false)
-        ->assertSee('Printer Offline')
+        ->assertSee('Printer terputus')
         ->assertSee('fi-user-menu-trigger', escape: false)
         ->assertSee('id="pos-search"', escape: false);
 });
@@ -441,7 +441,13 @@ it('daftar anggota di kasir membawa nomor telepon untuk dicari', function () {
     ]);
     $this->actingAs($this->user);
 
-    $component = Livewire::test(Pos::class)->assertSee('6281200000001');
-
-    expect($component->get('members')->firstWhere('id', $member->id)->phone)->toBe('6281200000001');
+    Livewire::test(Pos::class)
+        ->assertDontSee('6281200000001')
+        ->call('searchMembers', '6281200000001')
+        ->assertReturned([[
+            'id' => $member->id,
+            'name' => 'Ari Wibowo',
+            'number' => 'AG-001',
+            'phone' => '6281200000001',
+        ]]);
 });

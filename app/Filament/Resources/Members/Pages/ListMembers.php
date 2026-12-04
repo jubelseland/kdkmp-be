@@ -246,26 +246,32 @@ class ListMembers extends ListRecords
 
             CreateAction::make()
                 ->label('Tambah Anggota')
-                ->icon(Heroicon::OutlinedPlus)
+                ->icon(Heroicon::OutlinedPlusCircle)
                 ->modalHeading('Tambah Anggota')
+                ->modalSubmitActionLabel('Simpan')
+                ->createAnother()
+                ->createAnotherAction(fn (Action $action): Action => $action->label('Simpan & tambah lagi'))
                 ->using(function (array $data): Member {
                     $cooperativeId = Filament::getTenant()?->id
                         ?? Auth::user()?->cooperative_id;
 
-                    $result = app(MemberAdminCreateService::class)->createOrRestore($data, (int) $cooperativeId);
+                    // Anggota yang ditambahkan pengelola langsung aktif (nomor anggota dan rekening simpanan dibuat).
+                    $result = app(MemberAdminCreateService::class)->createOrRestore($data, (int) $cooperativeId, activate: true, activatedBy: Auth::id());
 
-                    if ($result->restored) {
-                        Notification::make()
-                            ->title('Anggota dipulihkan')
-                            ->body("NIK \"{$result->member->nik}\" pernah dipakai sebelumnya. Data lama telah dipulihkan.")
-                            ->success()
-                            ->send();
-                    } else {
-                        Notification::make()
-                            ->title('Anggota ditambahkan')
-                            ->success()
-                            ->send();
-                    }
+                    $notification = Notification::make()
+                        ->title($result->restored ? 'Anggota dipulihkan' : 'Anggota ditambahkan');
+
+                    match (true) {
+                        $result->activated => $notification
+                            ->body("Anggota aktif dengan nomor {$result->member->member_number}. Rekening simpanan sudah dibuat otomatis.")
+                            ->success(),
+                        default => $notification
+                            ->body("Belum diaktifkan: {$result->activationIssue} Anggota menunggu persetujuan.")
+                            ->warning()
+                            ->persistent(),
+                    };
+
+                    $notification->send();
 
                     return $result->member;
                 })
@@ -282,34 +288,40 @@ class ListMembers extends ListRecords
 
     public function getTabs(): array
     {
+        // Satu query GROUP BY untuk semua badge tab (sebelumnya satu COUNT per tab).
+        $counts = Member::query()
+            ->selectRaw('membership_status, COUNT(*) as total')
+            ->groupBy('membership_status')
+            ->pluck('total', 'membership_status');
+
         return [
-            'all' => Tab::make('Semua anggota')
+            'all' => Tab::make('Semua')
                 ->icon('heroicon-m-user-group')
-                ->badge(Member::query()->count())
+                ->badge((int) $counts->sum())
                 ->badgeColor('info'),
-            'pending' => Tab::make('Anggota menunggu persetujuan')
+            'pending' => Tab::make('Menunggu')
                 ->icon('heroicon-m-clock')
-                ->badge(Member::query()->where('membership_status', 'pending')->count())
+                ->badge((int) ($counts['pending'] ?? 0))
                 ->badgeColor('warning')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('membership_status', 'pending')),
-            'active' => Tab::make('Anggota aktif')
-                ->icon('heroicon-m-user-group')
-                ->badge(Member::query()->where('membership_status', 'active')->count())
+            'active' => Tab::make('Aktif')
+                ->icon('heroicon-m-check-badge')
+                ->badge((int) ($counts['active'] ?? 0))
                 ->badgeColor('success')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('membership_status', 'active')),
-            'inactive' => Tab::make('Anggota tidak aktif')
-                ->icon('heroicon-m-user-group')
-                ->badge(Member::query()->where('membership_status', 'inactive')->count())
+            'inactive' => Tab::make('Tidak aktif')
+                ->icon('heroicon-m-minus-circle')
+                ->badge((int) ($counts['inactive'] ?? 0))
                 ->badgeColor('gray')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('membership_status', 'inactive')),
-            'suspended' => Tab::make('Anggota ditangguhkan')
-                ->icon('heroicon-m-user-group')
-                ->badge(Member::query()->where('membership_status', 'suspended')->count())
+            'suspended' => Tab::make('Ditangguhkan')
+                ->icon('heroicon-m-exclamation-triangle')
+                ->badge((int) ($counts['suspended'] ?? 0))
                 ->badgeColor('danger')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('membership_status', 'suspended')),
-            'resigned' => Tab::make('Anggota keluar')
-                ->icon('heroicon-m-user-group')
-                ->badge(Member::query()->where('membership_status', 'resigned')->count())
+            'resigned' => Tab::make('Keluar')
+                ->icon('heroicon-m-arrow-left-on-rectangle')
+                ->badge((int) ($counts['resigned'] ?? 0))
                 ->badgeColor('warning')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('membership_status', 'resigned')),
         ];

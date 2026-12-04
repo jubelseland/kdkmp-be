@@ -257,7 +257,9 @@ it('pembina memverifikasi lewat antrian verifikasi tindak lanjut', function (): 
         ->assertNotified('Bukti diterima')
         ->callTableAction('reject', $toReject, data: ['review_notes' => ''])
         ->assertHasTableActionErrors(['review_notes' => 'required'])
-        ->callTableAction('reject', $toReject, data: ['review_notes' => 'Lampirkan rekonsiliasi bulan Maret.'])
+        // Modal masih terbuka setelah validasi gagal, jadi lengkapi lalu kirim ulang modal yang sama.
+        ->setTableActionData(['review_notes' => 'Lampirkan rekonsiliasi bulan Maret.'])
+        ->callMountedTableAction()
         ->assertHasNoTableActionErrors()
         ->assertNotified('Bukti ditolak');
 

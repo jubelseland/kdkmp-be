@@ -8,7 +8,7 @@ trait NormalizesCooperativeCoordinatesForSave
      * Field peta Filament Google Maps mengirim state `location` (bukan kolom DB).
      * Pastikan `latitude` / `longitude` terisi sebelum create/update.
      */
-    protected function normalizeCooperativeCoordinatesForSave(array $data): array
+    protected static function normalizeCooperativeCoordinatesForSave(array $data): array
     {
         if (isset($data['location']) && is_array($data['location'])) {
             $lat = $data['location']['lat'] ?? null;

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\LoanTypes;
 
+use App\Filament\Concerns\InSettingsCluster;
 use App\Filament\Resources\LoanTypes\Pages\ListLoanTypes;
 use App\Filament\Resources\LoanTypes\Schemas\LoanTypeForm;
 use App\Filament\Resources\LoanTypes\Tables\LoanTypesTable;
@@ -9,7 +10,6 @@ use App\Models\LoanType;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
@@ -17,6 +17,8 @@ use UnitEnum;
 
 class LoanTypeResource extends Resource
 {
+    use InSettingsCluster;
+
     protected static ?string $model = LoanType::class;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-credit-card';
@@ -27,7 +29,7 @@ class LoanTypeResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Jenis Pinjaman';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Pinjaman';
+    protected static string|UnitEnum|null $navigationGroup = 'Pinjaman';
 
     protected static ?int $navigationSort = 0;
 

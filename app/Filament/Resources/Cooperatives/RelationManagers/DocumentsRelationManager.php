@@ -5,25 +5,27 @@ namespace App\Filament\Resources\Cooperatives\RelationManagers;
 use App\Models\Cooperative;
 use App\Models\CooperativeDocument;
 use App\Models\CooperativeDocumentType;
+use App\Models\User;
 use App\Rules\SecurePdfUpload;
 use App\Support\MediaUrl;
 use App\Support\UploadHelper;
 use Filament\Actions\Action;
-use Filament\Actions\CreateAction;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\EditAction;
 use Filament\Forms\Components\FileUpload;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Tabs\Tab;
-use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
+/**
+ * Tab Dokumen: daftar semua jenis dokumen beserta berkas milik koperasi, sehingga pengguna
+ * tinggal mengunggah yang belum ada tanpa memilih jenisnya dulu.
+ */
 class DocumentsRelationManager extends RelationManager
 {
     protected static string $relationship = 'documents';
@@ -56,27 +58,110 @@ class DocumentsRelationManager extends RelationManager
         return false;
     }
 
-    public function form(Schema $schema): Schema
+    public function table(Table $table): Table
     {
-        return $schema->components([
-            Select::make('cooperative_document_type_id')
-                ->label('Jenis Dokumen')
-                ->relationship('documentType', 'name')
-                ->options(function (string $operation): array {
-                    $query = CooperativeDocumentType::query()->orderBy('sort_order');
+        return $table
+            // Barisnya adalah jenis dokumen, bukan relasi, agar yang belum diunggah ikut tampil.
+            ->query(fn (): Builder => CooperativeDocumentType::query()
+                ->with([
+                    'documents' => fn ($query) => $query
+                        ->where('cooperative_id', $this->getOwnerRecord()->getKey())
+                        ->with('uploadedBy:id,name'),
+                ])
+                ->orderBy('sort_order')
+                ->orderBy('id'))
+            ->recordTitleAttribute('name')
+            ->heading('Dokumen')
+            ->description($this->getSummaryDescription(...))
+            ->paginated(false)
+            ->emptyStateHeading('Belum ada jenis dokumen')
+            ->emptyStateIcon(Heroicon::OutlinedDocumentText)
+            ->columns([
+                TextColumn::make('name')
+                    ->label('Dokumen')
+                    ->weight('medium')
+                    ->wrap()
+                    ->description(fn (CooperativeDocumentType $record): string => $record->is_required ? 'Wajib' : 'Opsional'),
+                TextColumn::make('status')
+                    ->label('Status')
+                    ->badge()
+                    ->state(fn (CooperativeDocumentType $record): string => match (true) {
+                        $this->documentFor($record) !== null => 'Sudah diunggah',
+                        $this->legacyPath($record) !== null => 'Berkas lama',
+                        default => 'Belum diunggah',
+                    })
+                    ->color(fn (string $state): string => match ($state) {
+                        'Sudah diunggah' => 'success',
+                        'Berkas lama' => 'warning',
+                        default => 'gray',
+                    }),
+                TextColumn::make('uploaded_at')
+                    ->label('Tanggal Unggah')
+                    ->state(fn (CooperativeDocumentType $record) => $this->documentFor($record)?->uploaded_at)
+                    ->dateTime('d M Y H:i')
+                    ->placeholder('-'),
+                TextColumn::make('uploaded_by')
+                    ->label('Diunggah Oleh')
+                    ->state(fn (CooperativeDocumentType $record): ?string => $this->documentFor($record)?->uploadedBy?->name)
+                    ->placeholder('-'),
+                TextColumn::make('notes')
+                    ->label('Catatan')
+                    ->state(fn (CooperativeDocumentType $record): ?string => $this->documentFor($record)?->notes)
+                    ->limit(50)
+                    ->placeholder('-'),
+            ])
+            ->recordActions([
+                Action::make('lihat')
+                    ->label('Lihat')
+                    ->icon(Heroicon::OutlinedEye)
+                    ->color('gray')
+                    ->url(fn (CooperativeDocumentType $record): ?string => MediaUrl::fromKey($this->filePath($record)))
+                    ->openUrlInNewTab()
+                    ->visible(fn (CooperativeDocumentType $record): bool => $this->filePath($record) !== null),
+                Action::make('upload')
+                    ->label('Unggah')
+                    ->icon(Heroicon::OutlinedArrowUpTray)
+                    ->button()
+                    ->visible(fn (CooperativeDocumentType $record): bool => $this->documentFor($record) === null
+                        && $this->userCan('create', CooperativeDocument::class))
+                    ->modalHeading(fn (CooperativeDocumentType $record): string => "Unggah {$record->name}")
+                    ->modalSubmitActionLabel('Unggah')
+                    ->schema($this->documentFields())
+                    ->action(fn (CooperativeDocumentType $record, array $data) => $this->saveDocument($record, $data))
+                    ->successNotificationTitle('Dokumen terunggah'),
+                Action::make('ganti')
+                    ->label('Ganti')
+                    ->icon(Heroicon::OutlinedArrowPath)
+                    ->visible(fn (CooperativeDocumentType $record): bool => $this->documentFor($record) !== null
+                        && $this->userCan('update', $this->documentFor($record)))
+                    ->modalHeading(fn (CooperativeDocumentType $record): string => "Ganti {$record->name}")
+                    ->modalSubmitActionLabel('Simpan')
+                    ->schema($this->documentFields())
+                    ->fillForm(fn (CooperativeDocumentType $record): array => [
+                        'file_path' => $this->documentFor($record)?->file_path,
+                        'notes' => $this->documentFor($record)?->notes,
+                    ])
+                    ->action(fn (CooperativeDocumentType $record, array $data) => $this->saveDocument($record, $data))
+                    ->successNotificationTitle('Dokumen tersimpan'),
+                Action::make('hapus')
+                    ->label('Hapus')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->color('danger')
+                    ->visible(fn (CooperativeDocumentType $record): bool => $this->documentFor($record) !== null
+                        && $this->userCan('delete', $this->documentFor($record)))
+                    ->requiresConfirmation()
+                    ->modalHeading(fn (CooperativeDocumentType $record): string => "Hapus {$record->name}")
+                    ->action(fn (CooperativeDocumentType $record) => $this->documentFor($record)?->delete())
+                    ->successNotificationTitle('Dokumen dihapus'),
+            ]);
+    }
 
-                    if ($operation === 'create') {
-                        /** @var Cooperative $owner */
-                        $owner = $this->getOwnerRecord();
-                        $query->whereNotIn('id', $owner->documents()->pluck('cooperative_document_type_id'));
-                    }
-
-                    return $query->pluck('name', 'id')->all();
-                })
-                ->required()
-                ->searchable()
-                ->disabled(fn (string $operation): bool => $operation === 'edit')
-                ->dehydrated(),
+    /**
+     * @return array<int, Component>
+     */
+    private function documentFields(): array
+    {
+        return [
             FileUpload::make('file_path')
                 ->label('File (PDF)')
                 ->directory('cooperatives/documents')
@@ -89,68 +174,62 @@ class DocumentsRelationManager extends RelationManager
                     'mimetypes' => 'File harus berupa PDF yang valid.',
                 ])
                 ->maxSize(5120)
+                ->helperText('Format PDF, maksimal 5MB')
                 ->downloadable()
                 ->openable()
                 ->required(),
             Textarea::make('notes')
                 ->label('Catatan')
                 ->maxLength(500),
-        ]);
+        ];
     }
 
-    public function table(Table $table): Table
+    private function documentFor(CooperativeDocumentType $type): ?CooperativeDocument
     {
-        return $table
-            ->recordTitleAttribute('id')
-            ->heading('Dokumen')
-            ->description($this->getSummaryDescription())
-            ->emptyStateHeading('Belum ada dokumen diunggah')
-            ->emptyStateIcon(Heroicon::OutlinedDocumentText)
-            ->columns([
-                TextColumn::make('documentType.name')
-                    ->label('Jenis Dokumen')
-                    ->searchable()
-                    ->sortable(),
-                TextColumn::make('uploaded_at')
-                    ->label('Tanggal Unggah')
-                    ->dateTime('d M Y H:i')
-                    ->sortable(),
-                TextColumn::make('uploadedBy.name')
-                    ->label('Diunggah Oleh')
-                    ->placeholder('-'),
-                TextColumn::make('notes')
-                    ->label('Catatan')
-                    ->limit(50)
-                    ->placeholder('-'),
-            ])
-            ->headerActions([
-                CreateAction::make()
-                    ->label('Unggah Dokumen')
-                    ->modalHeading('Unggah Dokumen')
-                    ->mutateFormDataUsing(function (array $data): array {
-                        $data['uploaded_by'] = Auth::id();
-                        $data['uploaded_at'] = now();
+        return $type->documents->first();
+    }
 
-                        return $data;
-                    }),
-            ])
-            ->recordActions([
-                Action::make('lihat')
-                    ->label('Lihat')
-                    ->icon(Heroicon::OutlinedEye)
-                    ->color('gray')
-                    ->url(fn (CooperativeDocument $record): ?string => MediaUrl::fromKey($record->file_path))
-                    ->openUrlInNewTab()
-                    ->visible(fn (CooperativeDocument $record): bool => filled($record->file_path)),
-                EditAction::make()
-                    ->mutateFormDataUsing(function (array $data): array {
-                        $data['uploaded_by'] = Auth::id();
-                        $data['uploaded_at'] = now();
+    /** Berkas AD/ART dari kolom lama koperasi yang belum diunggah ulang di tab ini. */
+    private function legacyPath(CooperativeDocumentType $type): ?string
+    {
+        if (! in_array($type->code, ['ad', 'art'], true)) {
+            return null;
+        }
 
-                        return $data;
-                    }),
-                DeleteAction::make(),
-            ]);
+        return $this->getOwnerRecord()->getAttribute("{$type->code}_file") ?: null;
+    }
+
+    private function filePath(CooperativeDocumentType $type): ?string
+    {
+        return ($this->documentFor($type)?->file_path ?: null) ?? $this->legacyPath($type);
+    }
+
+    private function userCan(string $ability, CooperativeDocument|string|null $subject): bool
+    {
+        $user = Auth::user();
+
+        return $user instanceof User && $user->can($ability, $subject);
+    }
+
+    /**
+     * @param  array{file_path: string, notes?: ?string}  $data
+     */
+    private function saveDocument(CooperativeDocumentType $type, array $data): void
+    {
+        CooperativeDocument::updateOrCreate(
+            [
+                'cooperative_id' => $this->getOwnerRecord()->getKey(),
+                'cooperative_document_type_id' => $type->getKey(),
+            ],
+            [
+                'file_path' => $data['file_path'],
+                'notes' => $data['notes'] ?? null,
+                'uploaded_by' => Auth::id(),
+                'uploaded_at' => now(),
+            ],
+        );
+
+        $type->unsetRelation('documents');
     }
 
     private function getSummaryDescription(): string

@@ -8,6 +8,8 @@ use App\Filament\Resources\Members\Pages\EditMember;
 use App\Filament\Resources\Members\Pages\ListMembers;
 use App\Filament\Resources\Members\Pages\ViewMember;
 use App\Filament\Resources\Members\RelationManagers\AddressesRelationManager;
+use App\Filament\Resources\Members\RelationManagers\MemberBankAccountsRelationManager;
+use App\Filament\Resources\Members\RelationManagers\MemberDocumentsRelationManager;
 use App\Filament\Resources\Members\Schemas\MemberForm;
 use App\Filament\Resources\Members\Schemas\MemberInfolist;
 use App\Filament\Resources\Members\Tables\MembersTable;
@@ -72,7 +74,10 @@ class MemberResource extends Resource
 
     public static function getRelations(): array
     {
+        // Tab halaman Ubah dan Lihat, setelah tab Data Anggota.
         return [
+            MemberDocumentsRelationManager::class,
+            MemberBankAccountsRelationManager::class,
             AddressesRelationManager::class,
         ];
     }

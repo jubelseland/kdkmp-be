@@ -29,15 +29,36 @@
         <span x-text="now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })"></span>
     </div>
 
-    <div class="app-pos-printer-status" wire:ignore x-data="{ connected: Boolean(window.connectedPrinter) }"
-        x-on:pos-printer.window="connected = $event.detail.connected">
-        <span class="app-pos-dot" x-bind:class="{ 'app-pos-dot-on': connected }"></span>
-        <span x-text="connected ? 'Printer Online' : 'Printer Offline'">Printer Offline</span>
+    {{-- Status internet: saat normal cukup ikon hijau; teks lengkap hanya muncul bila ada yang perlu diperhatikan. --}}
+    <div class="app-pos-printer-status" wire:ignore
+        x-data="{ online: navigator.onLine, products: window.PosOffline?.state.products ?? 0, syncing: false, pending: window.PosOffline?.state.pending ?? 0, failed: window.PosOffline?.state.failed ?? 0, sending: false, authError: false,
+            get needsAttention() { return ! this.online || this.syncing || this.sending || this.pending > 0 || this.failed > 0 || this.authError; } }"
+        x-on:pos-offline.window="online = $event.detail.online; products = $event.detail.products; syncing = $event.detail.syncing; pending = $event.detail.pending; failed = $event.detail.failed; sending = $event.detail.sending; authError = $event.detail.authError"
+        x-on:click="products > 0 && window.dispatchEvent(new CustomEvent('pos-offline-open'))"
+        x-bind:class="{ 'app-pos-status-warn': ! online }"
+        x-bind:style="products > 0 ? 'cursor: pointer' : ''"
+        x-bind:title="! online ? 'Tidak ada internet' : (needsAttention ? 'Sinkronisasi transaksi offline' : 'Terhubung ke internet')
+            + (products > 0 ? ' · klik untuk membuka kasir offline (' + products + ' produk tersimpan)' : ' · katalog offline belum diunduh')">
+        <span x-show="online" class="app-pos-status-icon app-pos-status-ok"><x-filament::icon icon="heroicon-m-signal" class="h-5 w-5" /></span>
+        <span x-show="! online" x-cloak class="app-pos-status-icon"><x-filament::icon icon="heroicon-m-signal-slash" class="h-5 w-5" /></span>
+        <span x-show="needsAttention" x-cloak
+            x-text="! online ? 'Offline' : (syncing ? 'Menyinkronkan…' : (sending ? 'Mengirim transaksi…' : 'Internet'))"></span>
+        <span x-show="pending > 0" x-cloak x-text="'· ' + pending + ' antre'"></span>
+        <span x-show="failed > 0" x-cloak class="text-danger-600" x-text="'· ' + failed + ' gagal'"></span>
+        <span x-show="authError" x-cloak class="text-danger-600">· sesi berakhir, masuk lagi</span>
     </div>
 
-    <button type="button" id="connect-button" class="app-pos-bar-btn" title="Sambungkan printer Bluetooth">
-        <x-filament::icon icon="heroicon-m-printer" class="h-5 w-5" />
-        <span>Printer</span>
+    {{-- Status printer sekaligus tombol sambung: saat tersambung cukup ikon hijau, saat putus tampil "Printer terputus". --}}
+    <button type="button" id="connect-button" class="app-pos-bar-btn" wire:ignore
+        x-data="{ connected: Boolean(window.connectedPrinter) }"
+        x-on:pos-printer.window="connected = $event.detail.connected"
+        x-bind:class="{ 'app-pos-status-warn': ! connected }"
+        x-bind:title="connected ? 'Printer siap · klik untuk mengganti printer' : 'Printer terputus · klik untuk menyambungkan'"
+        x-bind:aria-label="connected ? 'Printer siap' : 'Printer terputus, klik untuk menyambungkan'">
+        <span class="app-pos-status-icon" x-bind:class="{ 'app-pos-status-ok': connected }">
+            <x-filament::icon icon="heroicon-m-printer" class="h-5 w-5" />
+        </span>
+        <span x-show="! connected" x-cloak>Printer terputus</span>
     </button>
 
     <button type="button" id="full-screen" class="app-pos-bar-btn" title="Layar penuh" aria-label="Layar penuh">

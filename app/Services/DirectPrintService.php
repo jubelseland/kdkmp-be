@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\PosTransaction;
+use App\Models\PrinterSetting;
+use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Storage;
 use Mike42\Escpos\EscposImage;
@@ -11,13 +13,49 @@ use Mike42\Escpos\Printer;
 
 class DirectPrintService
 {
+    /**
+     * Mencetak struk percobaan; nama printer kosong berarti memakai setelan koperasi aktif.
+     */
+    public function printTest(?string $printerName = null): bool
+    {
+        try {
+            $printerName ??= PrinterSetting::forCooperative(Filament::getTenant()?->getKey())->cablePrinterName();
+
+            $printer = new Printer(new WindowsPrintConnector($printerName));
+            $printer->setJustification(Printer::JUSTIFY_CENTER);
+            $printer->setEmphasis(true);
+            $printer->text("TEST CETAK\n");
+            $printer->setEmphasis(false);
+            $printer->text("Printer: {$printerName}\n");
+            $printer->text(now()->format('d-m-Y H:i:s')."\n");
+            $printer->text("================================\n");
+            $printer->text("Printer siap digunakan\n");
+            $printer->feed(3);
+            $printer->cut();
+            $printer->close();
+
+            Notification::make()->title('Struk percobaan dicetak')->success()->send();
+
+            return true;
+        } catch (\Throwable $e) {
+            Notification::make()
+                ->title('Struk percobaan gagal dicetak')
+                ->body('Periksa printer menyala dan dibagikan di Windows dengan nama yang sama.')
+                ->icon('heroicon-o-printer')
+                ->danger()
+                ->send();
+
+            return false;
+        }
+    }
+
     public function print($orderToPrint)
     {
         try {
             $order = PosTransaction::with(['paymentMethod', 'details.product', 'store'])->findOrFail($orderToPrint);
             $order_items = $order->details;
 
-            $printerName = (string) config('pos.printer_name', 'POS-PRINTER');
+            $printerName = PrinterSetting::forCooperative($order->cooperative_id)->cablePrinterName();
             $connector = new WindowsPrintConnector($printerName);
             $printer = new Printer($connector);
 
@@ -122,7 +160,8 @@ class DirectPrintService
                 ->send();
         } catch (\Exception $e) {
             Notification::make()
-                ->title('Printer tidak terdaftar')
+                ->title('Struk gagal dicetak')
+                ->body('Periksa printer menyala dan terdaftar dengan nama yang benar, lalu cetak ulang.')
                 ->icon('heroicon-o-printer')
                 ->danger()
                 ->send();

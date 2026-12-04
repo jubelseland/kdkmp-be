@@ -67,6 +67,18 @@
     @apply hidden items-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-sm font-medium lg:flex;
 }
 
+.app-pos-status-icon {
+    @apply flex items-center text-white/80;
+}
+
+.app-pos-status-ok {
+    @apply text-emerald-400;
+}
+
+.app-pos-status-warn {
+    @apply bg-amber-400/20 text-amber-200;
+}
+
 .app-pos-dot {
     @apply h-2 w-2 rounded-full bg-gray-400;
 }
@@ -88,7 +100,7 @@
 }
 
 @media (width < 40rem) {
-    .app-pos-bar-btn span {
+    .app-pos-bar-btn span:not(.app-pos-status-icon) {
         @apply sr-only;
     }
 
@@ -154,8 +166,58 @@
     @apply flex cursor-pointer flex-col gap-1.5 rounded-xl bg-white p-3 shadow-sm ring-1 ring-gray-950/5 transition hover:ring-2 hover:ring-primary-600 dark:bg-gray-900 dark:ring-white/10;
 }
 
+.app-pos-card {
+    position: relative;
+    overflow: hidden;
+}
+
 .app-pos-card-low {
     @apply ring-amber-400 dark:ring-amber-500;
+}
+
+/* Pita diagonal di pojok kanan atas, seperti spanduk yang menggantung. */
+.app-pos-ribbon {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 5.5rem;
+    height: 5.5rem;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.app-pos-ribbon-left {
+    right: auto;
+    left: 0;
+}
+
+.app-pos-ribbon > span {
+    position: absolute;
+    top: 0.9rem;
+    right: -1.9rem;
+    width: 7.5rem;
+    transform: rotate(45deg);
+    background: linear-gradient(90deg, #f59e0b, #ea580c);
+    color: #fff;
+    font-size: 0.625rem;
+    font-weight: 700;
+    line-height: 1.1rem;
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+}
+
+/* Pita di pojok kiri atas: dicerminkan dari pita kanan. */
+.app-pos-ribbon-left > span {
+    right: auto;
+    left: -1.9rem;
+    transform: rotate(-45deg);
+}
+
+/* Harga anggota berwarna hijau agar beda dari peringatan stok. */
+.app-pos-ribbon-member > span {
+    background: linear-gradient(90deg, #059669, #10b981);
 }
 
 .app-pos-card-image {
@@ -167,11 +229,11 @@
 }
 
 .app-pos-card-name {
-    @apply line-clamp-2 min-h-[2.5rem] text-sm font-semibold text-gray-800 dark:text-white;
+    @apply line-clamp-2 text-sm font-semibold text-gray-800 dark:text-white;
 }
 
 .app-pos-card-row {
-    @apply flex items-center justify-between gap-2;
+    @apply mt-auto flex items-center justify-between gap-2;
 }
 
 .app-pos-card-price {
@@ -290,54 +352,71 @@
 
 .app-pos-line {
     display: grid;
-    grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+    grid-template-columns: 3rem minmax(0, 1fr) auto;
     column-gap: 0.75rem;
-    row-gap: 0.375rem;
-    @apply border-b border-gray-100 py-2.5 dark:border-white/10;
+    row-gap: 0.5rem;
+    align-items: start;
+    @apply border-b border-gray-100 py-3 dark:border-white/10;
 }
 
+/* Gambar mengisi kotak persegi dengan sudut halus; ikon kubus bila tidak ada foto. */
 .app-pos-line-image {
-    @apply h-11 w-11 rounded-lg object-cover;
+    grid-row: 1 / span 2;
+    @apply relative flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-gray-50 text-gray-400 ring-1 ring-gray-950/5 dark:bg-white/5 dark:text-gray-500 dark:ring-white/10;
+
+    & img {
+        @apply absolute inset-0 h-full w-full object-cover;
+    }
+}
+
+.app-pos-line-icon {
+    @apply h-5 w-5;
 }
 
 .app-pos-line-name {
-    @apply truncate text-sm font-semibold text-gray-800 dark:text-white;
+    @apply line-clamp-2 text-sm leading-snug font-semibold text-gray-800 dark:text-white;
 }
 
 .app-pos-line-meta {
-    @apply flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400;
+    @apply mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-gray-500 dark:text-gray-400;
 }
 
 .app-pos-line-total {
     @apply text-right text-sm font-bold whitespace-nowrap text-gray-900 tabular-nums dark:text-white;
 }
 
-.app-pos-line-discount {
-    grid-column: 2 / 3;
+/* Jumlah di kiri, diskon per unit (bila dibuka) di kanan, satu baris di bawah nama. */
+.app-pos-line-controls {
+    grid-column: 2 / -1;
+    @apply flex flex-wrap items-center justify-between gap-2;
+}
 
-    & label {
-        @apply mb-0.5 block text-[11px] text-gray-500 dark:text-gray-400;
+.app-pos-line-discount {
+    @apply flex min-w-0 items-center gap-2 text-[11px] text-gray-500 dark:text-gray-400;
+
+    & > span {
+        @apply whitespace-nowrap;
     }
 
     & input {
-        @apply w-full rounded-lg border border-gray-200 px-2 py-1 text-sm dark:border-white/10 dark:bg-gray-800 dark:text-white;
+        @apply h-8 w-24 rounded-lg border border-gray-200 px-2 text-right text-sm text-gray-900 dark:border-white/10 dark:bg-gray-800 dark:text-white;
     }
 }
 
+/* Pengatur jumlah satu kapsul: tombol netral, tambah berwarna utama. */
 .app-pos-qty {
-    grid-column: 3;
-    @apply flex items-center justify-end gap-1.5;
+    @apply inline-flex items-center overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-white/10 dark:bg-gray-800;
 
     & button {
-        @apply h-8 w-8 cursor-pointer rounded-lg bg-gray-100 font-bold text-gray-800 hover:bg-gray-200 dark:bg-white/10 dark:text-white;
+        @apply flex h-8 w-8 cursor-pointer items-center justify-center bg-transparent text-base font-semibold text-gray-600 transition hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/10;
     }
 
     & button.app-pos-qty-plus {
-        @apply bg-primary-600 text-white hover:bg-primary-700 dark:bg-primary-600;
+        @apply text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-500/10;
     }
 
     & input {
-        @apply w-14 rounded-lg border border-gray-200 px-1 py-1 text-center text-sm dark:border-white/10 dark:bg-gray-800 dark:text-white;
+        @apply h-8 w-12 [appearance:textfield] border-0 border-x border-gray-200 bg-transparent px-1 text-center text-sm text-gray-900 focus:ring-0 dark:border-white/10 dark:text-white [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none;
     }
 }
 
@@ -352,6 +431,52 @@
 
 .app-pos-dialog {
     @apply max-h-[95dvh] w-full overflow-y-auto rounded-xl bg-white text-gray-950 shadow-xl ring-1 ring-gray-950/5 dark:bg-gray-900 dark:text-white dark:ring-white/10;
+}
+
+/* Aksen gradasi merah → oranye di atas dialog agar header tidak polos. */
+.app-pos-dialog::before {
+    content: '';
+    display: block;
+    height: 0.375rem;
+    background: linear-gradient(90deg, #c8102e 0%, #ff4b2b 55%, #ffb400 100%);
+}
+
+/* Jendela dengan judul dan tombol aksi menempel; hanya bagian tengah yang bisa di-scroll. */
+.app-pos-dialog:has(.app-pos-dialog-form) {
+    @apply flex flex-col overflow-hidden;
+}
+
+.app-pos-dialog-inner {
+    @apply flex min-h-0 flex-1 flex-col;
+}
+
+.app-pos-dialog-form {
+    @apply flex min-h-0 flex-1 flex-col;
+}
+
+.app-pos-dialog-head {
+    @apply shrink-0 bg-white px-6 pt-5 pb-3 dark:bg-gray-900;
+
+    & .app-pos-dialog-title {
+        @apply mb-0;
+    }
+}
+
+.app-pos-dialog-body {
+    @apply min-h-0 flex-1 overflow-y-auto px-6 py-1;
+
+    /* Scrollbar tipis dan tersembunyi; baru terlihat saat kursor berada di area isi (seperti sidebar). */
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+    transition: scrollbar-color 0.2s;
+
+    &:hover {
+        scrollbar-color: rgb(156 163 175 / 0.7) transparent;
+    }
+}
+
+.app-pos-dialog-foot {
+    @apply shrink-0 border-t border-gray-200 bg-white px-6 pt-3 pb-4 dark:border-white/10 dark:bg-gray-900;
 }
 
 .app-pos-dialog-title {
@@ -374,8 +499,59 @@
     @apply text-2xl font-semibold tabular-nums;
 }
 
+.app-pos-stat-ok {
+    @apply bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-500/10 dark:text-success-400;
+
+    & .app-pos-stat-label {
+        @apply text-success-700/80 dark:text-success-400/80;
+    }
+}
+
+.app-pos-stat-warn {
+    @apply bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-500/10 dark:text-warning-400;
+
+    & .app-pos-stat-label {
+        @apply text-warning-700/80 dark:text-warning-400/80;
+    }
+}
+
 .app-pos-box {
     @apply rounded-xl bg-gray-50 p-4 dark:bg-white/5;
+}
+
+/* Ringkasan pembeli satu baris di atas jendela pembayaran. */
+.app-pos-buyer-line {
+    @apply mb-4 flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 dark:bg-white/5;
+}
+
+/* Gambar QRIS di jendela pembayaran: latar putih agar mudah dipindai. */
+.app-pos-qris {
+    @apply flex flex-col items-center gap-1 rounded-xl bg-white p-4 text-center ring-1 ring-gray-950/10 dark:ring-white/20;
+
+    & img {
+        @apply h-auto max-h-72 w-full max-w-64 object-contain;
+    }
+}
+
+.app-pos-qris-name {
+    @apply text-sm font-semibold text-gray-900 uppercase;
+}
+
+.app-pos-qris-hint {
+    @apply text-xs text-gray-600;
+}
+
+/* Metode pembayaran sebagai tombol pilihan. */
+.app-pos-methods {
+    @apply grid grid-cols-2 gap-2;
+}
+
+.app-pos-method {
+    @apply flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-white px-3 py-2.5 text-sm font-medium text-gray-700 shadow-sm ring-1 ring-gray-950/10 transition hover:bg-gray-50 dark:bg-white/5 dark:text-gray-200 dark:ring-white/20 dark:hover:bg-white/10;
+
+    &[aria-checked='true'] {
+        @apply bg-primary-50 font-semibold text-primary-700 ring-2 ring-primary-600 dark:bg-primary-500/10 dark:text-primary-400;
+    }
 }
 
 .app-pos-label {
@@ -412,6 +588,15 @@
 
 .app-pos-btn-primary {
     @apply bg-primary-600 text-white hover:bg-primary-500;
+
+    /* Nonaktif harus jelas berbeda dari aktif, bukan sekadar memudar. */
+    &:disabled {
+        @apply bg-gray-200 text-gray-500 opacity-100 shadow-none hover:bg-gray-200 dark:bg-white/10 dark:text-gray-500;
+    }
+}
+
+.app-pos-btn-pay {
+    @apply py-3 text-base;
 }
 
 .app-pos-btn-gray {
@@ -420,6 +605,28 @@
 
 .app-pos-success-icon {
     @apply mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-success-100 text-success-600 dark:bg-success-500/20 dark:text-success-400;
+}
+
+/* ----- Layar kasir offline: kerangka sewarna kasir online ----- */
+.app-pos-offline {
+    @apply fixed inset-0 z-[70] flex flex-col overflow-y-auto px-2.5 pb-2.5 text-gray-950 dark:text-white;
+    background-color: var(--app-shell-color);
+}
+
+.app-pos-offline .app-pos-grid {
+    @apply min-h-0 flex-1;
+}
+
+.app-pos-offline-chip {
+    @apply inline-flex items-center gap-1.5 rounded-lg bg-amber-400/20 px-3 py-2 text-sm font-medium text-amber-200;
+}
+
+.app-pos-offline-chip-ok {
+    @apply bg-emerald-400/20 text-emerald-200;
+}
+
+.app-pos-offline-queue {
+    @apply mb-2 max-h-48 space-y-2 overflow-y-auto rounded-xl bg-white px-4 py-3 text-sm dark:bg-gray-900;
 }
 
 /* ----- Layar lebar: tinggi dikunci ----- */
@@ -481,4 +688,25 @@
         max-height: 65%;
         overflow-y: auto;
     }
+
+    /* Scrollbar disembunyikan (tetap bisa di-scroll) agar kartu diskon simetris kiri-kanan dan sejajar dengan bagian atas. */
+    .app-pos-lines,
+    .app-pos-summary {
+        scrollbar-width: none;
+    }
+
+    .app-pos-lines::-webkit-scrollbar,
+    .app-pos-summary::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+/* Tawaran simpan offline di modal Pembayaran saat server tak terjangkau. */
+.app-pos-connection-lost {
+    @apply mb-3 flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100;
+}
+
+/* Banner di kasir offline: keranjang online yang belum dibayar bisa dipindah ke sini. */
+.app-pos-takeover {
+    @apply mx-3 mt-2 flex flex-col gap-2 rounded-xl border border-primary-200 bg-primary-50 p-3 text-sm text-primary-900 dark:border-primary-500/40 dark:bg-primary-500/10 dark:text-primary-100;
 }

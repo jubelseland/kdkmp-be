@@ -172,12 +172,14 @@ it('pembina dapat membuka profil koperasi di panel dinas', function (): void {
         ->assertSuccessful()
         ->assertTableActionVisible('create');
 
+    $documentType = CooperativeDocumentType::create(['code' => 'pembina-'.uniqid(), 'name' => 'NIB', 'is_required' => true, 'sort_order' => 1]);
+
     Livewire::test(DocumentsRelationManager::class, [
         'ownerRecord' => $cooperative,
         'pageClass' => CooperativeResource\Pages\ViewCooperative::class,
     ])
         ->assertSuccessful()
-        ->assertTableActionVisible('create');
+        ->assertTableActionVisible('upload', $documentType);
 
     Livewire::test(PerformanceAssessmentsRelationManager::class, [
         'ownerRecord' => $cooperative,
@@ -204,10 +206,12 @@ it('pimpinan tidak melihat aksi unggah di tab halaman lihat', function (): void 
     Filament::setCurrentPanel(Filament::getPanel('pimpinan'));
     $this->actingAs($pimpinan);
 
+    $documentType = CooperativeDocumentType::create(['code' => 'pimpinan-'.uniqid(), 'name' => 'NIB', 'is_required' => true, 'sort_order' => 1]);
+
     Livewire::test(DocumentsRelationManager::class, [
         'ownerRecord' => $cooperative,
         'pageClass' => CooperativeResource\Pages\ViewCooperative::class,
-    ])->assertTableActionHidden('create');
+    ])->assertTableActionHidden('upload', $documentType);
 
     Livewire::test(MonitoringsRelationManager::class, [
         'ownerRecord' => $cooperative,

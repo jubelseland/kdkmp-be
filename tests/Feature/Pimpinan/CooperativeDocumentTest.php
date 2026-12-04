@@ -16,6 +16,8 @@ use Database\Seeders\PimpinanRoleSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
@@ -172,5 +174,49 @@ it('menampilkan aksi lihat dokumen di tabel dengan url file', function (): void 
     ])
         ->assertSuccessful()
         ->assertSee('Lihat')
-        ->assertTableActionVisible('lihat', $document);
+        ->assertTableActionVisible('lihat', $type);
+});
+
+it('menampilkan semua jenis dokumen dan mengunggah yang belum ada langsung dari barisnya', function (): void {
+    Storage::fake('s3-proxy');
+    setPermissionsTeamId(0);
+    (new PembinaRoleSeeder)->run();
+
+    $cooperative = makeDocumentCooperative('doc-daftar-'.uniqid('', true));
+    $cooperative->update(['art_file' => 'cooperatives/art/lama.pdf']);
+    $existing = CooperativeDocumentType::create(['code' => 'ada-'.uniqid(), 'name' => 'Sudah Ada', 'is_required' => true, 'sort_order' => 1]);
+    $missing = CooperativeDocumentType::create(['code' => 'belum-'.uniqid(), 'name' => 'Belum Ada', 'is_required' => true, 'sort_order' => 2]);
+    $legacy = CooperativeDocumentType::query()->firstOrCreate(['code' => 'art'], ['name' => 'ART', 'is_required' => false, 'sort_order' => 3]);
+    CooperativeDocument::create(['cooperative_id' => $cooperative->id, 'cooperative_document_type_id' => $existing->id, 'file_path' => 'cooperatives/documents/a.pdf', 'uploaded_at' => now()]);
+
+    $pembina = User::factory()->dinas()->create();
+    $pembina->assignRole('pembina');
+
+    Filament::setCurrentPanel(Filament::getPanel('superadmin'));
+    $this->actingAs($pembina);
+
+    Livewire::test(DocumentsRelationManager::class, [
+        'ownerRecord' => $cooperative,
+        'pageClass' => CooperativeResource\Pages\ViewCooperative::class,
+    ])
+        ->assertCanSeeTableRecords([$existing, $missing, $legacy])
+        ->assertTableActionDoesNotExist('create')
+        ->assertTableActionHidden('upload', $existing)
+        ->assertTableActionVisible('ganti', $existing)
+        ->assertTableActionHidden('ganti', $missing)
+        ->assertTableActionHidden('lihat', $missing)
+        ->assertTableColumnStateSet('status', 'Berkas lama', $legacy)
+        ->assertTableActionVisible('lihat', $legacy)
+        ->assertTableActionVisible('upload', $legacy)
+        ->callTableAction('upload', $missing, data: [
+            'file_path' => UploadedFile::fake()->createWithContent('baru.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF"),
+        ])
+        ->assertHasNoTableActionErrors()
+        ->assertNotified('Dokumen terunggah')
+        ->assertTableColumnStateSet('status', 'Sudah diunggah', $missing);
+
+    $uploaded = $cooperative->documents()->where('cooperative_document_type_id', $missing->id)->sole();
+
+    expect($uploaded->uploaded_by)->toBe($pembina->id);
+    Storage::disk('s3-proxy')->assertExists($uploaded->file_path);
 });

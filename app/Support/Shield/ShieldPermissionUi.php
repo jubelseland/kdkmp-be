@@ -230,7 +230,6 @@ final class ShieldPermissionUi
             ], true) => self::DOMAIN_STORE,
             in_array($modelName, [
                 'Courier',
-                'CourierEducationContent',
                 'CourierWallet',
                 'CourierWithdrawal',
             ], true) => self::DOMAIN_COURIER,
@@ -244,6 +243,7 @@ final class ShieldPermissionUi
                 'CooperativeDocumentType',
                 'ReportingPeriod',
                 'Article',
+                'CourierEducationContent',
                 'ChartOfAccount',
                 'Activity',
             ], true),

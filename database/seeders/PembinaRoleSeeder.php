@@ -10,7 +10,7 @@ use Illuminate\Database\Seeder;
 class PembinaRoleSeeder extends Seeder
 {
     /**
-     * Role tim monev/pembina di panel dinas: input monitoring & arsip KDKMP.
+     * Role tim monev/pembina di panel dinas: input monitoring & arsip KDKMP, serta Pusat Edukasi Kurir.
      * Pimpinan tetap read-only di /pimpinan. Lihat docs/product/portal-pimpinan.md Prinsip #1.
      */
     public function run(): void
@@ -46,6 +46,13 @@ class PembinaRoleSeeder extends Seeder
             // Pilih periode (master CRUD tetap ops/dinas senior)
             'ViewAny:ReportingPeriod',
             'View:ReportingPeriod',
+
+            // Pusat Edukasi Kurir (konten global untuk semua koperasi)
+            'ViewAny:CourierEducationContent',
+            'View:CourierEducationContent',
+            'Create:CourierEducationContent',
+            'Update:CourierEducationContent',
+            'Delete:CourierEducationContent',
         ];
 
         foreach ($permissions as $permission) {

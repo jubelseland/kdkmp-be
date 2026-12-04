@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\CourierEducationContents;
 
 use App\Filament\Concerns\CachesNavigationBadgeCount;
+use App\Filament\Concerns\HiddenFromCooperativePanels;
 use App\Filament\Resources\CourierEducationContents\Pages\CreateCourierEducationContent;
 use App\Filament\Resources\CourierEducationContents\Pages\EditCourierEducationContent;
 use App\Filament\Resources\CourierEducationContents\Pages\ListCourierEducationContents;
@@ -13,15 +14,18 @@ use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 class CourierEducationContentResource extends Resource
 {
     use CachesNavigationBadgeCount;
+    use HiddenFromCooperativePanels;
 
     protected static ?string $model = CourierEducationContent::class;
 
-    protected static bool $isScopedToTenant = true;
+    // Konten edukasi bersifat global: dikelola pembina di panel dinas, berlaku untuk semua kurir.
+    protected static bool $isScopedToTenant = false;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-book-open';
 
@@ -33,22 +37,13 @@ class CourierEducationContentResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Pusat Edukasi Kurir';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Manajemen Kurir';
+    protected static string|UnitEnum|null $navigationGroup = 'Manajemen Koperasi';
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 6;
 
     public static function getNavigationBadge(): ?string
     {
-        // Show count of draft contents
-        $tenant = filament()->getTenant();
-        if (! $tenant) {
-            return null;
-        }
-
-        return static::cachedNavigationBadgeCount(
-            fn () => static::getModel()::where('cooperative_id', $tenant->id)
-                ->where('status', CourierEducationContent::STATUS_DRAFT),
-        ) ?: null;
+        return static::cachedNavigationBadgeCount(static::draftContentsQuery(...)) ?: null;
     }
 
     public static function getNavigationBadgeColor(): ?string
@@ -58,16 +53,17 @@ class CourierEducationContentResource extends Resource
 
     public static function getNavigationBadgeTooltip(): ?string
     {
-        $tenant = filament()->getTenant();
-        if (! $tenant) {
-            return null;
-        }
-        $count = static::cachedNavigationBadgeCount(
-            fn () => static::getModel()::where('cooperative_id', $tenant->id)
-                ->where('status', CourierEducationContent::STATUS_DRAFT),
-        );
+        $count = static::cachedNavigationBadgeCount(static::draftContentsQuery(...));
 
         return $count > 0 ? "{$count} konten draft" : null;
+    }
+
+    /**
+     * @return Builder<CourierEducationContent>
+     */
+    protected static function draftContentsQuery(): Builder
+    {
+        return CourierEducationContent::query()->where('status', CourierEducationContent::STATUS_DRAFT);
     }
 
     public static function form(Schema $schema): Schema

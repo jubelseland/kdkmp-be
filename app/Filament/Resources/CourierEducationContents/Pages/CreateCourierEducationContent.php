@@ -18,9 +18,6 @@ class CreateCourierEducationContent extends CreateRecord
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        // Set cooperative_id dari Filament tenant
-        $data['cooperative_id'] = Filament::getTenant()?->id;
-
         // Set author_id dari user yang sedang login
         $data['author_id'] = Filament::auth()->user()?->id;
 

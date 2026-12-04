@@ -101,10 +101,9 @@ class CourierProfileController extends Controller
     public function getEducationContents(IndexCourierEducationContentRequest $request): JsonResponse
     {
         try {
-            $courier = $this->requireCourier();
+            $this->requireCourier();
             $filters = $request->filters();
             $contents = $this->courierRepository->getPaginatedEducationContents(
-                (int) $courier->cooperative_id,
                 $filters,
                 $filters['per_page'],
             );
@@ -126,11 +125,8 @@ class CourierProfileController extends Controller
     public function getEducationContentDetail(string $id): JsonResponse
     {
         try {
-            $courier = $this->requireCourier();
-            $content = $this->courierRepository->findPublishedEducationContent(
-                (int) $id,
-                (int) $courier->cooperative_id,
-            );
+            $this->requireCourier();
+            $content = $this->courierRepository->findPublishedEducationContent((int) $id);
 
             if (! $content) {
                 throw CourierOperationException::educationNotFound();

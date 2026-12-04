@@ -64,6 +64,7 @@ beforeEach(function () {
     PermissionTeam::activate((int) $cooperative->id);
     $user->unsetRelation('roles');
 
+    openPosShift($user);
     $this->actingAs($user);
     Filament::setCurrentPanel(Filament::getPanel('admin'));
 });

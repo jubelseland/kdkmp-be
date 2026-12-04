@@ -223,6 +223,60 @@ async function printThermalReceipt(data) {
 
 window.printPosThermalReceipt = printThermalReceipt;
 
+// Cetak laporan teks yang sudah disusun server (mis. rekap tutup kasir): judul di tengah, baris rata kiri.
+async function printThermalReport(data) {
+    try {
+        if (!window.connectedPrinter) {
+            window.connectedPrinter = await getPrinter();
+        }
+
+        if (!window.connectedPrinter) {
+            return false;
+        }
+
+        const server = await window.connectedPrinter.gatt.connect();
+        const characteristic = await getPrinterCharacteristic(server);
+
+        let text = "\x1B\x40"; // Reset printer
+        text += "\x1B\x61\x01"; // Perataan Tengah
+        text += "\x1B\x21\x08"; // Tebal
+        text += (data.title || "") + "\n";
+        text += "\x1B\x21\x00"; // Normal
+        text += (data.store || "") + "\n";
+        text += "================================\n";
+        text += "\x1B\x61\x00"; // Rata kiri
+        (data.lines || []).forEach((line) => {
+            text += line + "\n";
+        });
+        text += "\n\n\n";
+        text += "\x1D\x56\x00"; // Potong kertas
+
+        await sendChunks(characteristic, new TextEncoder().encode(text));
+
+        announcePrinter(true);
+        notifyPrinter("success", "Rekap dikirim ke printer");
+        return true;
+    } catch (e) {
+        console.error("Failed to print report", e);
+        announcePrinter(false);
+        notifyPrinter(
+            "danger",
+            "Rekap gagal dicetak",
+            "Pastikan printer menyala dan dekat, lalu cetak ulang.",
+        );
+        return false;
+    }
+}
+
+window.printPosThermalReport = printThermalReport;
+
+document.addEventListener("livewire:init", () => {
+    Livewire.on("doPrintReport", async (...payload) => {
+        const data = payload && payload.length === 1 ? payload[0] : payload;
+        await printThermalReport(data.report ?? data);
+    });
+});
+
 //  Fungsi untuk Mengirim Data dalam Potongan Kecil agar tidak ada batasan print
 async function sendChunks(characteristic, data) {
     const chunkSize = 180; // BLE limit

@@ -80,6 +80,7 @@ beforeEach(function () {
         'is_active' => true,
     ]);
 
+    openPosShift($this->user);
     $this->actingAs($this->user);
 });
 

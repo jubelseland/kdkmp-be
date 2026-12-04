@@ -1,4 +1,9 @@
 <div class="app-pos">
+    @if ($closedShift)
+    @include('filament.pos.shift-closed')
+    @elseif (! $activeShift)
+    @include('filament.pos.open-shift')
+    @else
     <div class="app-pos-grid">
         {{-- Produk --}}
         <div class="app-pos-products">
@@ -149,6 +154,12 @@
                     @if (count($order_items) > 0)
                     <span wire:key="pos-clear-cart">{{ $this->clearCartAction }}</span>
                     @endif
+                </div>
+
+                <div class="app-pos-shift-info">
+                    <x-filament::icon icon="heroicon-m-clock" class="h-4 w-4" />
+                    <span>Shift sejak {{ $activeShift['opened_at'] }} · Modal Rp {{ $this->formatNumber($activeShift['opening_cash']) }}</span>
+                    <span class="ml-auto" wire:key="pos-close-shift">{{ $this->closeShiftAction }}</span>
                 </div>
 
                 <div class="app-pos-buyer"
@@ -492,6 +503,7 @@
             @endif
         </div>
     </div>
+    @endif
 
     <!-- Checkout Modal -->
     @if ($showCheckoutModal)

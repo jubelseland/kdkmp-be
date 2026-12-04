@@ -1,5 +1,8 @@
 <?php
 
+use App\Models\PosShift;
+use App\Models\Store;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\ApiContractAssertions;
 use Tests\TestCase;
@@ -63,4 +66,17 @@ function assertApiValidationFailure($response, array $fields = [])
 function assertApiPagination($response)
 {
     return ApiContractAssertions::assertApiPagination($response);
+}
+
+/**
+ * Buka shift kasir untuk pengguna di toko official koperasinya; layar kasir dan checkout butuh shift terbuka.
+ */
+function openPosShift(User $user, float $openingCash = 0): PosShift
+{
+    return PosShift::factory()->create([
+        'cooperative_id' => $user->cooperative_id,
+        'store_id' => Store::official()->where('cooperative_id', $user->cooperative_id)->value('id'),
+        'cashier_id' => $user->id,
+        'opening_cash' => $openingCash,
+    ]);
 }

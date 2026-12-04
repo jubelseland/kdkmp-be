@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\PosShift;
 use App\Models\PosTransaction;
 use App\Models\PrinterSetting;
 use Filament\Facades\Filament;
@@ -41,6 +42,47 @@ class DirectPrintService
             Notification::make()
                 ->title('Struk percobaan gagal dicetak')
                 ->body('Periksa printer menyala dan dibagikan di Windows dengan nama yang sama.')
+                ->icon('heroicon-o-printer')
+                ->danger()
+                ->send();
+
+            return false;
+        }
+    }
+
+    /**
+     * Mencetak rekap tutup kasir ke printer kabel koperasi.
+     */
+    public function printShiftReport(PosShift $shift): bool
+    {
+        try {
+            $report = app(PosShiftReportBuilder::class)->build($shift);
+            $printerName = PrinterSetting::forCooperative($shift->cooperative_id)->cablePrinterName();
+
+            $printer = new Printer(new WindowsPrintConnector($printerName));
+            $printer->setJustification(Printer::JUSTIFY_CENTER);
+            $printer->setEmphasis(true);
+            $printer->text($report['title']."\n");
+            $printer->setEmphasis(false);
+            $printer->text($report['store']."\n");
+            $printer->text(str_repeat('=', PosShiftReportBuilder::LINE_WIDTH)."\n");
+            $printer->setJustification(Printer::JUSTIFY_LEFT);
+
+            foreach ($report['lines'] as $line) {
+                $printer->text($line."\n");
+            }
+
+            $printer->feed(3);
+            $printer->cut();
+            $printer->close();
+
+            Notification::make()->title('Rekap tutup kasir dicetak')->success()->send();
+
+            return true;
+        } catch (\Throwable $e) {
+            Notification::make()
+                ->title('Rekap gagal dicetak')
+                ->body('Periksa printer menyala dan terdaftar dengan nama yang benar, lalu cetak ulang.')
                 ->icon('heroicon-o-printer')
                 ->danger()
                 ->send();

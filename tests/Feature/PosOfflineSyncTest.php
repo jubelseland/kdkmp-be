@@ -6,6 +6,7 @@ use App\Models\Cooperative;
 use App\Models\Member;
 use App\Models\PaymentMethod;
 use App\Models\Permission;
+use App\Models\PosShift;
 use App\Models\PosTransaction;
 use App\Models\Product;
 use App\Models\ProductStockLayer;
@@ -285,4 +286,60 @@ it('menerima transaksi anggota yang sudah nonaktif sebagai pembeli umum dengan c
 
     expect($transaction->member_id)->toBeNull()
         ->and($transaction->review_note)->toContain('tidak aktif');
+});
+
+it('memasukkan transaksi offline ke shift yang terbuka saat penjualan terjadi', function () {
+    $shift = PosShift::factory()->create([
+        'cooperative_id' => $this->cooperative->id,
+        'store_id' => $this->store->id,
+        'cashier_id' => $this->cashier->id,
+        'opened_at' => now()->subHours(3),
+    ]);
+
+    $this->actingAs($this->cashier)
+        ->postJson(route('pos.offline-transactions.store'), syncPayload($this->product, $this->cash))
+        ->assertCreated();
+
+    $transaction = PosTransaction::sole();
+
+    expect($transaction->pos_shift_id)->toBe($shift->id)
+        ->and((string) $transaction->review_note)->not->toContain('shift');
+});
+
+it('memberi catatan bila transaksi offline terjadi di luar shift mana pun', function () {
+    // Shift dibuka setelah penjualan offline (payload satu jam lalu), jadi tidak mencakupnya.
+    PosShift::factory()->create([
+        'cooperative_id' => $this->cooperative->id,
+        'store_id' => $this->store->id,
+        'cashier_id' => $this->cashier->id,
+        'opened_at' => now()->subMinutes(10),
+    ]);
+
+    $this->actingAs($this->cashier)
+        ->postJson(route('pos.offline-transactions.store'), syncPayload($this->product, $this->cash))
+        ->assertCreated();
+
+    $transaction = PosTransaction::sole();
+
+    expect($transaction->pos_shift_id)->toBeNull()
+        ->and($transaction->review_note)->toContain('Tidak ada shift kasir');
+});
+
+it('memberi catatan bila transaksi offline terkirim setelah shift-nya ditutup', function () {
+    $shift = PosShift::factory()->closed()->create([
+        'cooperative_id' => $this->cooperative->id,
+        'store_id' => $this->store->id,
+        'cashier_id' => $this->cashier->id,
+        'opened_at' => now()->subHours(3),
+        'closed_at' => now()->subMinutes(5),
+    ]);
+
+    $this->actingAs($this->cashier)
+        ->postJson(route('pos.offline-transactions.store'), syncPayload($this->product, $this->cash))
+        ->assertCreated();
+
+    $transaction = PosTransaction::sole();
+
+    expect($transaction->pos_shift_id)->toBe($shift->id)
+        ->and($transaction->review_note)->toContain('setelah shift ditutup');
 });

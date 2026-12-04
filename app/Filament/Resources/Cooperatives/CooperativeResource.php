@@ -45,7 +45,9 @@ class CooperativeResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Data Koperasi';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Master Data';
+    protected static string|UnitEnum|null $navigationGroup = 'Manajemen Koperasi';
+
+    protected static ?int $navigationSort = 1;
 
     /**
      * Di panel koperasi, menu Data Koperasi langsung membuka profil tanpa singgah di daftar.

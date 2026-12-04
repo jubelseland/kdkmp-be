@@ -25,6 +25,9 @@ class PengaturanCluster extends Cluster
     /** "settings" sudah dipakai halaman profil pengguna. */
     protected static ?string $slug = 'configuration';
 
+    /** Paling bawah di grup Master Data panel dinas. */
+    protected static ?int $navigationSort = 9;
+
     /** Di panel dinas menunya masuk grup Master Data; panel koperasi menaruhnya sendiri paling bawah. */
     public static function getNavigationGroup(): string|UnitEnum|null
     {

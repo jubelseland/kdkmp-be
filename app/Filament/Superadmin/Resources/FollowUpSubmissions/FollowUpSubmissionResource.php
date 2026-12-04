@@ -41,6 +41,8 @@ class FollowUpSubmissionResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Manajemen Koperasi';
 
+    protected static ?int $navigationSort = 2;
+
     public static function canAccess(): bool
     {
         $user = Auth::user();

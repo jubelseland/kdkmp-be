@@ -37,9 +37,9 @@ class CourierEducationContentResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Pusat Edukasi Kurir';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Manajemen Koperasi';
+    protected static string|UnitEnum|null $navigationGroup = 'Konten & Edukasi';
 
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 2;
 
     public static function getNavigationBadge(): ?string
     {

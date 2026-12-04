@@ -1,6 +1,6 @@
 /*
- * Service worker kasir. Dilayani dari akar situs (/pos-sw.js) agar cakupannya meliputi halaman
- * kasir di bawah /admin/{koperasi}/pos. Tugasnya hanya menyimpan salinan halaman kasir dan aset
+ * Service worker kasir. Dilayani dari akar aplikasi (/pos-sw.js, atau /kdkmp-cms/pos-sw.js bila
+ * aplikasi di subpath) agar cakupannya meliputi halaman kasir di bawah /admin/{koperasi}/pos. Tugasnya hanya menyimpan salinan halaman kasir dan aset
  * statisnya supaya tetap terbuka saat koneksi putus; data transaksi tidak pernah lewat sini.
  */
 const CACHE_PAGES = "pos-pages-v1";
@@ -10,15 +10,18 @@ const KEEP = [CACHE_PAGES, CACHE_ASSETS, CACHE_MEDIA];
 const PAGE_TIMEOUT_MS = 4000;
 const MEDIA_LIMIT = 300;
 
+// Akar aplikasi: "/" atau "/kdkmp-cms/". Semua path di bawah ini relatif terhadapnya.
+const BASE = new URL("./", self.location.href).pathname;
+
 const STATIC_PREFIXES = [
-    "/build/",
-    "/js/",
-    "/css/",
-    "/fonts/",
-    "/assets/",
-    "/vendor/",
-    "/livewire/livewire",
-];
+    "build/",
+    "js/",
+    "css/",
+    "fonts/",
+    "assets/",
+    "vendor/",
+    "livewire/livewire",
+].map((path) => BASE + path);
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -122,7 +125,7 @@ self.addEventListener("fetch", (event) => {
         return;
     }
 
-    if (url.pathname.startsWith("/pos/offline-catalog")) {
+    if (url.pathname.startsWith(BASE + "pos/offline-catalog")) {
         return;
     }
 
@@ -138,7 +141,7 @@ self.addEventListener("fetch", (event) => {
         return;
     }
 
-    if (url.pathname.startsWith("/media/")) {
+    if (url.pathname.startsWith(BASE + "media/")) {
         event.respondWith(
             staleWhileRevalidate(request, CACHE_MEDIA).finally(() => trimCache(CACHE_MEDIA, MEDIA_LIMIT)),
         );

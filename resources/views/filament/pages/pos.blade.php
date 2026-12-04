@@ -293,16 +293,17 @@
     <script src="{{ asset('js/printer-thermal.js') }}?v={{ filemtime(public_path('js/printer-thermal.js')) }}"></script>
 
     {{-- Mode offline: service worker + salinan katalog di perangkat. --}}
+    {{-- URL lengkap (bukan path) agar subpath APP_URL, mis. /kdkmp-cms, tetap ikut. --}}
     <script>
         window.PosOfflineConfig = @js([
-            'catalogUrl' => route('pos.offline-catalog', absolute: false),
+            'catalogUrl' => route('pos.offline-catalog'),
             'swUrl' => asset('pos-sw.js'),
             'cooperativeId' => (int) auth()->user()?->cooperative_id,
             'userId' => (int) auth()->id(),
             'userName' => (string) auth()->user()?->name,
-            'transactionsUrl' => route('pos.offline-transactions.store', absolute: false),
+            'transactionsUrl' => route('pos.offline-transactions.store'),
             'csrf' => csrf_token(),
-            'healthUrl' => '/up',
+            'healthUrl' => url('/up'),
         ]);
     </script>
     <script src="{{ asset('js/pos-offline.js') }}?v={{ filemtime(public_path('js/pos-offline.js')) }}"></script>

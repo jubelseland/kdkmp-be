@@ -3,6 +3,7 @@
 use App\Enums\CooperativeType;
 use App\Filament\Resources\Articles\ArticleResource;
 use App\Filament\Resources\CooperativeDocumentTypes\CooperativeDocumentTypeResource;
+use App\Filament\Resources\CourierEducationContents\CourierEducationContentResource;
 use App\Filament\Resources\Districts\DistrictResource;
 use App\Filament\Resources\ProgramTypes\ProgramTypeResource;
 use App\Filament\Resources\Provinces\ProvinceResource;
@@ -24,6 +25,7 @@ dataset('platform resources', [
     ReportingPeriodResource::class,
     CooperativeDocumentTypeResource::class,
     ArticleResource::class,
+    CourierEducationContentResource::class,
     ProgramTypeResource::class,
 ]);
 
@@ -76,6 +78,6 @@ it('tidak menampilkan menu platform dan log aplikasi di panel koperasi', functio
         ->map(fn ($item): string => $item->getLabel());
 
     expect($labels)->toContain('Data Anggota', 'Mitra Tabungan', 'Pengaturan')
-        ->not->toContain('Provinsi', 'Kota/Kabupaten', 'Kecamatan', 'Desa/Kelurahan', 'Periode Pelaporan', 'Jenis Dokumen', 'Artikel & Berita', 'Jenis Tabungan', 'Log Aplikasi')
+        ->not->toContain('Provinsi', 'Kota/Kabupaten', 'Kecamatan', 'Desa/Kelurahan', 'Periode Pelaporan', 'Jenis Dokumen', 'Artikel & Berita', 'Pusat Edukasi Kurir', 'Edukasi Kurir', 'Jenis Tabungan', 'Log Aplikasi')
         ->and(Filament::getPanel($panelId)->hasPlugin('filament-log-viewer'))->toBeFalse();
 })->with('cooperative panels');

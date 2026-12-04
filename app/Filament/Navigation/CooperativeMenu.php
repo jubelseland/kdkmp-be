@@ -107,7 +107,6 @@ final class CooperativeMenu
                 Resources\Couriers\CourierResource::class => 'Mitra Kurir',
                 Resources\CourierWallets\CourierWalletResource::class => 'Dompet Kurir',
                 Resources\CourierWithdrawals\CourierWithdrawalResource::class => 'Penarikan Saldo Kurir',
-                Resources\CourierEducationContents\CourierEducationContentResource::class => 'Edukasi Kurir',
             ],
             'Program Tabungan' => [
                 Resources\Partners\PartnerResource::class => 'Mitra Tabungan',

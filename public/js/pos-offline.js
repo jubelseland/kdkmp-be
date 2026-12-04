@@ -240,13 +240,18 @@
         };
     }
 
+    // Folder tempat pos-sw.js dilayani: "/" di akar situs, "/kdkmp-cms/" bila aplikasi di subpath.
+    function workerScope() {
+        return new URL("./", config.swUrl).pathname;
+    }
+
     async function registerWorker() {
         if (!("serviceWorker" in navigator)) {
             return;
         }
 
         try {
-            await navigator.serviceWorker.register(config.swUrl, { scope: "/" });
+            await navigator.serviceWorker.register(config.swUrl, { scope: workerScope() });
         } catch (error) {
             console.warn("Service worker kasir gagal didaftarkan", error);
         }
@@ -254,7 +259,7 @@
 
     // Dipanggil saat logout agar salinan halaman dan katalog tidak tertinggal di perangkat bersama.
     async function wipe() {
-        const registration = await navigator.serviceWorker?.getRegistration("/");
+        const registration = await navigator.serviceWorker?.getRegistration(workerScope());
 
         registration?.active?.postMessage("clear-pos-cache");
         await clearCatalog(await openDb());

@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Support\PermissionTeam;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\URL;
 
 uses(RefreshDatabase::class);
 
@@ -308,4 +309,28 @@ it('mendeteksi offline dari jangkauan server, bukan hanya status jaringan browse
 it('menyalin transaksi offline menjadi objek biasa sebelum disimpan agar proxy Alpine tidak gagal disimpan', function () {
     expect(File::get(public_path('js/pos-offline.js')))
         ->toContain('...JSON.parse(JSON.stringify(transaction)),');
+});
+
+it('menyertakan subpath APP_URL di semua URL mode offline kasir', function () {
+    $pageUrl = PosPage::getUrl(panel: 'admin', tenant: $this->cooperative);
+
+    // Di server GitLab aplikasi berada di /kdkmp-cms; proxy membuang prefiks sebelum sampai ke Laravel.
+    URL::forceRootUrl('http://example.test/kdkmp-cms');
+
+    $html = $this->actingAs($this->cashier)->withoutVite()->get($pageUrl)->assertOk()->getContent();
+
+    preg_match("/window\.PosOfflineConfig = JSON\.parse\('(.*?)'\)/", $html, $matches);
+    $config = json_decode(json_decode('"'.$matches[1].'"'), true);
+
+    expect($config)
+        ->catalogUrl->toBe('http://example.test/kdkmp-cms/pos/offline-catalog')
+        ->transactionsUrl->toBe('http://example.test/kdkmp-cms/pos/offline-transactions')
+        ->healthUrl->toBe('http://example.test/kdkmp-cms/up')
+        ->swUrl->toBe('http://example.test/kdkmp-cms/pos-sw.js');
+
+    expect(File::get(public_path('js/pos-offline.js')))
+        ->toContain('scope: workerScope()')
+        ->not->toContain('scope: "/"')
+        ->and(File::get(public_path('pos-sw.js')))
+        ->toContain('const BASE = new URL("./", self.location.href).pathname;');
 });

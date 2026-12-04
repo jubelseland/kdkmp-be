@@ -157,10 +157,9 @@ class CourierRepository implements CourierRepositoryInterface
         return $query->first();
     }
 
-    public function getPaginatedEducationContents(int $cooperativeId, array $filters = [], int $perPage = 15): LengthAwarePaginator
+    public function getPaginatedEducationContents(array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
         $query = CourierEducationContent::query()
-            ->where('cooperative_id', $cooperativeId)
             ->where('status', CourierEducationContent::STATUS_PUBLISHED)
             ->with('author:id,name')
             ->orderByDesc('published_at');
@@ -176,11 +175,10 @@ class CourierRepository implements CourierRepositoryInterface
         return $query->paginate($perPage);
     }
 
-    public function findPublishedEducationContent(int $contentId, int $cooperativeId): ?CourierEducationContent
+    public function findPublishedEducationContent(int $contentId): ?CourierEducationContent
     {
         return CourierEducationContent::query()
             ->whereKey($contentId)
-            ->where('cooperative_id', $cooperativeId)
             ->where('status', CourierEducationContent::STATUS_PUBLISHED)
             ->with('author:id,name')
             ->first();

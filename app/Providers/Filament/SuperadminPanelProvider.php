@@ -9,6 +9,7 @@ use App\Filament\Resources\ChartOfAccounts\ChartOfAccountResource;
 use App\Filament\Resources\CooperativeDocumentTypes\CooperativeDocumentTypeResource;
 use App\Filament\Resources\Cooperatives\CooperativeResource;
 use App\Filament\Resources\Cooperatives\Resources\Monitorings\MonitoringResource;
+use App\Filament\Resources\CourierEducationContents\CourierEducationContentResource;
 use App\Filament\Resources\Districts\DistrictResource;
 use App\Filament\Resources\ProgramTypes\ProgramTypeResource;
 use App\Filament\Resources\Provinces\ProvinceResource;
@@ -86,6 +87,7 @@ class SuperadminPanelProvider extends PanelProvider
                 CooperativeResource::class,
                 MonitoringResource::class,
                 ArticleResource::class,
+                CourierEducationContentResource::class,
                 ProgramTypeResource::class,
                 ChartOfAccountResource::class,
                 ShuAllocationTypeResource::class,

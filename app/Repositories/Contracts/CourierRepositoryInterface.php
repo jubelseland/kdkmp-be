@@ -47,11 +47,13 @@ interface CourierRepositoryInterface
     ): ?CourierBankAccount;
 
     /**
+     * Konten edukasi bersifat global (dikelola pembina di panel dinas), berlaku untuk semua kurir.
+     *
      * @param  array{search?: string|null}  $filters
      */
-    public function getPaginatedEducationContents(int $cooperativeId, array $filters = [], int $perPage = 15): LengthAwarePaginator;
+    public function getPaginatedEducationContents(array $filters = [], int $perPage = 15): LengthAwarePaginator;
 
-    public function findPublishedEducationContent(int $contentId, int $cooperativeId): ?CourierEducationContent;
+    public function findPublishedEducationContent(int $contentId): ?CourierEducationContent;
 
     /**
      * @return array<string, mixed>

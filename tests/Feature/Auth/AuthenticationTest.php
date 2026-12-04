@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Actions\Logout;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Laravel\Fortify\Features;
@@ -101,7 +102,8 @@ test('users can logout', function () {
 
     $response = $this->actingAs($user)->post(route('logout'));
 
-    $response->assertRedirect(route('home'));
+    expect($response->headers->get('Location'))->toEndWith('/');
+    $response->assertRedirect(Logout::homeUrlWithTrailingSlash());
 
     $this->assertGuest();
 });

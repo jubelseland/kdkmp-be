@@ -17,6 +17,16 @@ class Logout
         Session::invalidate();
         Session::regenerateToken();
 
-        return redirect('/');
+        return redirect(self::homeUrlWithTrailingSlash());
+    }
+
+    /**
+     * Beranda dengan garis miring di akhir. Pada server dengan subpath, proxy mengalihkan
+     * "/kdkmp-cms" ke "http://.../kdkmp-cms/" (skema turun ke http), dan CSP form-action
+     * memblokir lompatan itu sehingga logout gagal.
+     */
+    public static function homeUrlWithTrailingSlash(): string
+    {
+        return rtrim(route('home'), '/').'/';
     }
 }

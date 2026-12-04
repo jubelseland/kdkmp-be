@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Navigation\CooperativeMenu;
 use Filament\Pages\Page;
 
 class HomePage extends Page
@@ -17,6 +18,12 @@ class HomePage extends Page
     public static function getNavigationIcon(): ?string
     {
         return 'heroicon-o-home';
+    }
+
+    /** Di panel dinas tautan ini ada di menu pengguna (lihat DinasMenu). */
+    public static function shouldRegisterNavigation(): bool
+    {
+        return CooperativeMenu::isCooperativePanel();
     }
 
     public static function getNavigationUrl(): string

@@ -222,6 +222,7 @@ final class ShieldPermissionUi
                 'ProductCategory',
                 'Inventory',
                 'PosTransaction',
+                'PosShift',
                 'Order',
                 'Store',
                 'DeliverySetting',

@@ -111,6 +111,8 @@ beforeEach(function () {
         'type' => 'cash',
         'is_active' => true,
     ]);
+
+    openPosShift($this->user);
 });
 
 it('menampilkan tombol satuan di grid produk POS jika produk punya multi satuan', function () {

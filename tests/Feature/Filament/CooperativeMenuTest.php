@@ -101,6 +101,27 @@ test('dinas panels keep their own group names', function () {
         ->not->toContain('Pengaturan', 'Anggota');
 });
 
+test('dinas panel orders its menu by daily work', function () {
+    $menu = collect(menuFor('superadmin'))->mapWithKeys(fn (NavigationGroup $group): array => [
+        $group->getLabel() ?? '' => collect($group->getItems())->map(fn ($item): string => $item->getLabel())->values()->all(),
+    ]);
+
+    expect($menu->keys()->all())->toBe(['', 'Manajemen Koperasi', 'Manajemen Pengguna', 'Konten & Edukasi', 'Master Data', 'Data Wilayah', 'Log & Aktivitas'])
+        ->and($menu[''])->toBe(['Dashboard', 'Koperasi Teraktif', 'Peta Lokasi'])
+        ->and($menu['Manajemen Koperasi'])->toBe(['Data Koperasi', 'Verifikasi Tindak Lanjut'])
+        ->and($menu['Manajemen Pengguna'])->toBe(['Data Pengguna', 'Verifikasi Admin Koperasi'])
+        ->and($menu['Konten & Edukasi'])->toBe(['Artikel & Berita', 'Pusat Edukasi Kurir'])
+        ->and($menu['Master Data'])->toBe(['Periode Pelaporan', 'Jenis Dokumen KDKMP', 'Jenis Tabungan', 'Pengaturan']);
+});
+
+test('dinas panels link the public home page from the user menu', function (string $panelId) {
+    menuFor($panelId);
+
+    expect(collect(Filament::getNavigation())->flatMap(fn (NavigationGroup $group) => $group->getItems())->map(fn ($item): string => $item->getLabel()))
+        ->not->toContain('Halaman Beranda')
+        ->and(Filament::getPanel($panelId)->getUserMenuItems())->toHaveKey('home');
+})->with(['superadmin', 'superadmin-umum']);
+
 it('menamai grup pengelolaan data koperasi Administrasi, bukan Koperasi', function (string $panelId, CooperativeType $type) {
     $groups = collect(menuFor($panelId, $type));
     $administrasi = $groups->first(fn (NavigationGroup $group): bool => $group->getLabel() === 'Administrasi');

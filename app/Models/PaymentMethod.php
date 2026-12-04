@@ -46,6 +46,12 @@ class PaymentMethod extends Model
         return $this->payment_mode === PaymentMode::Manual || $this->payment_mode === null;
     }
 
+    /** Uang tunai yang masuk ke laci kasir. */
+    public function isCash(): bool
+    {
+        return $this->type === 'cash' || strtoupper((string) ($this->code ?? '')) === 'CASH';
+    }
+
     /**
      * Get the cooperative that owns the payment method.
      */

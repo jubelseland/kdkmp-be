@@ -240,6 +240,9 @@ class SavingRepository implements SavingRepositoryInterface
         return SavingWithdrawal::query()->create($data);
     }
 
+    /**
+     * @return list<array{saving_type_id: int, saving_type_name: string, total_balance: float, account_count: int}>
+     */
     public function getBalanceByType(int $memberId, int $cooperativeId): array
     {
         return SavingAccount::with('savingType')
@@ -261,6 +264,9 @@ class SavingRepository implements SavingRepositoryInterface
             ->toArray();
     }
 
+    /**
+     * @return array{total_accounts: int, total_balance: float, total_deposits: float, total_withdrawals: float}
+     */
     public function getMemberStatistics(int $memberId, int $cooperativeId): array
     {
         $accounts = SavingAccount::where('member_id', $memberId)

@@ -47,7 +47,18 @@ final class PaymentGatewayApiHelper
     }
 
     /**
-     * @return array<string, mixed>|null
+     * @return array{
+     *     mode: string,
+     *     provider: string,
+     *     channel: string,
+     *     session_id: int,
+     *     virtual_account_no: string|null,
+     *     amount: float,
+     *     expired_at: string|null,
+     *     status: string,
+     *     va_strategy: string|null,
+     *     is_primary_va: bool
+     * }|null
      */
     public static function paymentPayload(?PaymentGatewaySession $session): ?array
     {

@@ -8,6 +8,9 @@ use App\Http\Resources\ApiJsonResource;
 use App\Models\Order;
 use Illuminate\Http\Request;
 
+/**
+ * @mixin Order
+ */
 class OrderMutationResource extends ApiJsonResource
 {
     /**

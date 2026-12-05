@@ -34,6 +34,7 @@ class LoanListResource extends ApiJsonResource
             'approval_date' => $this->approval_date?->format('Y-m-d'),
             'disbursement_date' => $this->disbursement_date?->format('Y-m-d'),
             'collateral_description' => $this->collateral_description,
+            /** @var list<string>|null */
             'collateral_file' => $this->collateral_file,
             'purpose' => $this->purpose,
             'notes' => $this->notes,

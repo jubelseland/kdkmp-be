@@ -4,10 +4,8 @@ namespace App\Filament\Resources\PosTransactions\Pages;
 
 use App\Filament\Resources\PosTransactions\PosTransactionResource;
 use App\Filament\Resources\PosTransactions\Schemas\PosTransactionInfolist;
-use App\Services\DirectPrintService;
 use App\Services\PosReceiptPayloadBuilder;
 use Filament\Actions\Action;
-use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
@@ -22,36 +20,25 @@ class ViewPosTransaction extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
-            ActionGroup::make([
-                Action::make('reprint_usb')
-                    ->label('Printer kabel (Windows)')
-                    ->icon('heroicon-o-computer-desktop')
-                    ->action(function (): void {
-                        app(DirectPrintService::class)->print($this->record->id);
-                    }),
-                Action::make('reprint_bluetooth')
-                    ->label('Printer Bluetooth')
-                    ->icon('heroicon-o-signal')
-                    ->modalHeading('Cetak ulang struk (Bluetooth)')
-                    ->modalWidth('md')
-                    ->modalContent(fn(): View => view('filament.pos.reprint-bluetooth-modal', [
-                        'payload' => PosReceiptPayloadBuilder::forBluetooth(
-                            $this->record->loadMissing(['paymentMethod', 'details.product', 'store', 'cashier']),
-                            Auth::user()?->name
-                        ),
-                    ]))
-                    ->modalSubmitAction(false),
-            ])
+            Action::make('reprint_bluetooth')
                 ->label('Cetak ulang struk')
                 ->icon('heroicon-o-printer')
-                ->button()
                 ->color('gray')
-                ->visible(fn(): bool => $this->record !== null && $this->record->details()->exists()),
+                ->modalHeading('Cetak ulang struk (Bluetooth)')
+                ->modalWidth('md')
+                ->modalContent(fn (): View => view('filament.pos.reprint-bluetooth-modal', [
+                    'payload' => PosReceiptPayloadBuilder::forBluetooth(
+                        $this->record->loadMissing(['paymentMethod', 'details.product', 'store', 'cashier']),
+                        Auth::user()?->name
+                    ),
+                ]))
+                ->modalSubmitAction(false)
+                ->visible(fn (): bool => $this->record !== null && $this->record->details()->exists()),
             Action::make('mark_as_refunded')
                 ->label('Proses Return')
                 ->icon('heroicon-o-arrow-uturn-left')
                 ->color('warning')
-                ->visible(fn() => $this->record?->status === 'completed')
+                ->visible(fn () => $this->record?->status === 'completed')
                 ->form([
                     Textarea::make('refund_reason')
                         ->label('Alasan Return')
@@ -79,7 +66,7 @@ class ViewPosTransaction extends ViewRecord
                     $refundNote = "[RETURN {$timestamp} oleh {$actor}] {$reason}";
 
                     $currentNotes = trim((string) ($this->record->notes ?? ''));
-                    $newNotes = $currentNotes !== '' ? $currentNotes . PHP_EOL . $refundNote : $refundNote;
+                    $newNotes = $currentNotes !== '' ? $currentNotes.PHP_EOL.$refundNote : $refundNote;
 
                     $this->record->update([
                         'status' => 'refunded',

@@ -10,14 +10,12 @@ use App\Models\PaymentMethod;
 use App\Models\PosShift;
 use App\Models\PosTransaction;
 use App\Models\PosTransactionDetail;
-use App\Models\PrinterSetting;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductUnit;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\AutoJournalService;
-use App\Services\DirectPrintService;
 use App\Services\PosShiftReportBuilder;
 use App\Services\PosShiftService;
 use App\Services\ProductFifoStockService;
@@ -63,8 +61,6 @@ class Pos extends Component implements HasActions, HasSchemas
 
     /** Tautan ke daftar produk untuk keadaan kosong; diisi saat halaman dibuka. */
     public ?string $productsUrl = null;
-
-    public $print_via_bluetooth = true;
 
     public $name = 'Umum';
 
@@ -144,8 +140,6 @@ class Pos extends Component implements HasActions, HasSchemas
         $this->assertCanOperatePos($user);
 
         $this->refreshActiveShift();
-
-        $this->print_via_bluetooth = PrinterSetting::forCooperative($user->cooperative_id)->usesBluetoothByDefault();
 
         $this->productsUrl = $this->resolveProductsUrl();
 
@@ -300,6 +294,7 @@ class Pos extends Component implements HasActions, HasSchemas
                 TextInput::make('counted_cash')
                     ->label('Uang tunai di laci (hasil hitung)')
                     ->prefix('Rp')
+                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                     ->numeric()
                     ->minValue(0)
                     ->required()
@@ -396,7 +391,7 @@ class Pos extends Component implements HasActions, HasSchemas
         return round((float) $countedCash - $expected, 2);
     }
 
-    /** Cetak rekap shift yang baru ditutup, lewat Bluetooth (browser) atau printer kabel. */
+    /** Cetak rekap shift yang baru ditutup ke printer Bluetooth (dikirim lewat browser). */
     public function printShiftReport(): void
     {
         $shift = $this->closedShiftId ? $this->findOwnShift($this->closedShiftId) : null;
@@ -405,13 +400,7 @@ class Pos extends Component implements HasActions, HasSchemas
             return;
         }
 
-        if ($this->print_via_bluetooth) {
-            $this->dispatch('doPrintReport', report: app(PosShiftReportBuilder::class)->build($shift));
-
-            return;
-        }
-
-        app(DirectPrintService::class)->printShiftReport($shift);
+        $this->dispatch('doPrintReport', report: app(PosShiftReportBuilder::class)->build($shift));
     }
 
     /** Tutup layar rekap dan kembali ke form buka shift. */
@@ -1716,13 +1705,6 @@ class Pos extends Component implements HasActions, HasSchemas
             ->body($isReadable ? $e->getMessage() : 'Transaksi tidak disimpan. Coba lagi; bila berulang, hubungi admin.')
             ->danger()
             ->send();
-    }
-
-    public function printLocalKabel()
-    {
-        $directPrint = app(DirectPrintService::class);
-
-        $directPrint->print($this->orderToPrint);
     }
 
     public function printBluetooth()

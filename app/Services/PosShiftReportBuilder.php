@@ -6,7 +6,7 @@ use App\Models\PosShift;
 
 /**
  * Menyusun rekap tutup kasir sebagai baris teks untuk printer thermal 58 mm (32 karakter).
- * Dipakai cetak Bluetooth (dikirim ke browser) dan cetak kabel (DirectPrintService).
+ * Dipakai cetak Bluetooth: dikirim ke browser lalu diteruskan ke printer.
  */
 class PosShiftReportBuilder
 {

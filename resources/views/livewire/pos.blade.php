@@ -877,10 +877,10 @@
                 </div>
 
                 <div class="grid grid-cols-2 gap-3">
-                    <button type="button" wire:click="{{ $print_via_bluetooth ? 'printBluetooth' : 'printLocalKabel' }}"
+                    <button type="button" wire:click="printBluetooth"
                         x-on:click="$refs.newTransaction.focus()"
                         x-on:keydown.window.f9.prevent="$el.click()"
-                        wire:loading.attr="disabled" wire:target="printBluetooth, printLocalKabel"
+                        wire:loading.attr="disabled" wire:target="printBluetooth"
                         class="app-pos-btn app-pos-btn-gray">
                         <x-filament::icon icon="heroicon-m-printer" class="h-5 w-5" />
                         <span>Cetak struk (F9)</span>

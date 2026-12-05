@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\PosTransactions\Tables;
 
 use App\Models\PosTransaction;
-use App\Services\DirectPrintService;
 use App\Services\PosReceiptPayloadBuilder;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -158,29 +157,18 @@ class PosTransactionsTable
             ->recordActions([
                 ActionGroup::make([
                     ViewAction::make(),
-                    ActionGroup::make([
-                        Action::make('reprint_usb')
-                            ->label('Printer kabel')
-                            ->icon('heroicon-o-computer-desktop')
-                            ->action(function (PosTransaction $record): void {
-                                app(DirectPrintService::class)->print($record->id);
-                            }),
-                        Action::make('reprint_bluetooth')
-                            ->label('Bluetooth')
-                            ->icon('heroicon-o-signal')
-                            ->modalHeading('Cetak ulang struk (Bluetooth)')
-                            ->modalWidth('md')
-                            ->modalContent(fn (PosTransaction $record): View => view('filament.pos.reprint-bluetooth-modal', [
-                                'payload' => PosReceiptPayloadBuilder::forBluetooth(
-                                    $record->loadMissing(['paymentMethod', 'details.product', 'store', 'cashier']),
-                                    Auth::user()?->name
-                                ),
-                            ]))
-                            ->modalSubmitAction(false),
-                    ])
+                    Action::make('reprint_bluetooth')
                         ->label('Cetak ulang')
                         ->icon('heroicon-o-printer')
-                        ->size('sm')
+                        ->modalHeading('Cetak ulang struk (Bluetooth)')
+                        ->modalWidth('md')
+                        ->modalContent(fn (PosTransaction $record): View => view('filament.pos.reprint-bluetooth-modal', [
+                            'payload' => PosReceiptPayloadBuilder::forBluetooth(
+                                $record->loadMissing(['paymentMethod', 'details.product', 'store', 'cashier']),
+                                Auth::user()?->name
+                            ),
+                        ]))
+                        ->modalSubmitAction(false)
                         ->visible(fn (PosTransaction $record): bool => $record->details()->exists()),
                     Action::make('mark_as_refunded')
                         ->label('Return')

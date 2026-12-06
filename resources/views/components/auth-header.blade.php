@@ -4,17 +4,22 @@
 'titleClass' => 'text-zinc-900',
 'descriptionClass' => 'text-zinc-600',
 'kdkmp' => null,
+'asn' => false,
 ])
 
 @php
     // Prop eksplisit dari komponen Livewire — jangan andalkan routeIs saat update AJAX.
     $isKdkmpAuth = $kdkmp ?? \App\Support\AuthPortal::fromRequest() === \App\Support\AuthPortal::KDKMP;
-    $logoSrc = $isKdkmpAuth
-        ? asset('assets/logos/logo-auth-kdkmp.webp')
-        : asset('assets/logos/logo-auth-eksisting.webp');
-    $logoAlt = $isKdkmpAuth
-        ? 'Koperasi Merah Putih Kabupaten Tangerang'
-        : 'Portal Koperasi Umum Kabupaten Tangerang';
+    if ($asn) {
+        $logoSrc = asset('assets/logos/logo-koperasi.png');
+        $logoAlt = 'KPRI KORPRI Banten';
+    } elseif ($isKdkmpAuth) {
+        $logoSrc = asset('assets/logos/logo-auth-kdkmp.webp');
+        $logoAlt = 'Koperasi Merah Putih Kabupaten Tangerang';
+    } else {
+        $logoSrc = asset('assets/logos/logo-auth-eksisting.webp');
+        $logoAlt = 'Portal Koperasi Umum Kabupaten Tangerang';
+    }
 @endphp
 
 <div class="flex w-full flex-col items-center gap-4 text-center">

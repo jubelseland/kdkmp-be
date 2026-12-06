@@ -1,4 +1,13 @@
-/* Landing Page Custom Styles */
+/* Landing Page — KPRI KORPRI Banten */
+:root {
+    --korpri-navy: #0b3a6e;
+    --korpri-blue: #1a5fad;
+    --korpri-navy-deep: #072845;
+    --korpri-gold: #c9a227;
+    --korpri-gold-soft: #e8d48b;
+    --korpri-ink: #0f172a;
+    --korpri-muted: #475569;
+}
 
 /* Marquee Animation */
 @keyframes marquee {
@@ -10,18 +19,16 @@
     }
 }
 
-/* Smooth Scroll + scrollbar selaras brand landing (#A72283, lihat komponen hero/navbar) */
 html {
     scroll-behavior: smooth;
     scrollbar-width: thin;
-    scrollbar-color: #a72283 #f1f1f1;
+    scrollbar-color: var(--korpri-navy) #f1f1f1;
 }
 
 html.dark {
-    scrollbar-color: #a72283 #1f2937;
+    scrollbar-color: var(--korpri-blue) #1f2937;
 }
 
-/* Custom Scrollbar (Chromium / Safari) */
 ::-webkit-scrollbar {
     width: 10px;
 }
@@ -35,36 +42,32 @@ html.dark {
 }
 
 ::-webkit-scrollbar-thumb {
-    background: #a72283;
+    background: var(--korpri-navy);
     border-radius: 5px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: #8e1d6f;
+    background: var(--korpri-blue);
 }
 
-/* Custom Focus Visible Styles */
 *:focus-visible {
-    outline: 2px solid #a72283;
+    outline: 2px solid var(--korpri-gold);
     outline-offset: 2px;
 }
 
-/* Alpine Cloak */
 [x-cloak] {
     display: none !important;
 }
 
-/* Hide scrollbar for horizontal scroll (category pills) */
 .scrollbar-hide {
-    -ms-overflow-style: none; /* IE and Edge */
-    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none;
+    scrollbar-width: none;
 }
 
 .scrollbar-hide::-webkit-scrollbar {
-    display: none; /* Chrome, Safari and Opera */
+    display: none;
 }
 
-/* Animasi muncul saat di-scroll (atribut data-aos), digerakkan resources/js/landing.js */
 [data-aos].reveal {
     transition:
         opacity 0.8s ease-in-out,
@@ -93,4 +96,45 @@ html.dark {
 
 [data-aos-delay="500"].reveal {
     transition-delay: 0.5s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .korpri-hero-wash,
+    [data-aos].reveal {
+        transition: none !important;
+    }
+}
+
+/* Soft navy wash behind hero media (atmosphere, not flat fill) */
+.korpri-hero-wash {
+    background:
+        linear-gradient(180deg, rgba(7, 40, 69, 0.78) 0%, rgba(11, 58, 110, 0.72) 45%, rgba(7, 40, 69, 0.88) 100%),
+        radial-gradient(ellipse 80% 50% at 20% 20%, rgba(201, 162, 39, 0.18), transparent 55%);
+}
+
+/* Animasi masuk dan keluar saat gulir. Keadaan tersembunyi hanya berlaku setelah
+   JavaScript menandai <html class="js-reveal">, jadi tanpa JS semua konten tetap tampil. */
+[data-reveal] {
+    transition:
+        opacity 0.7s cubic-bezier(0.22, 0.7, 0.2, 1),
+        transform 0.7s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+.js-reveal [data-reveal] {
+    transition-delay: 0ms;
+}
+
+.js-reveal [data-reveal]:not(.is-in) {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+}
+
+/* Keluar lewat atas: naik sedikit sambil memudar, tanpa jeda. */
+.js-reveal [data-reveal].is-out:not(.is-in) {
+    transform: translate3d(0, -18px, 0);
+    transition-duration: 0.35s;
+}
+
+.js-reveal [data-reveal].is-in {
+    transition-delay: var(--reveal-delay, 0ms);
 }

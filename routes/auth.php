@@ -9,7 +9,7 @@ Route::middleware('guest')->group(function () {
     Volt::route('login', 'auth.login')
         ->name('login');
 
-    Volt::route('register', 'auth.register')
+    Volt::route('register', 'auth.member-register')
         ->name('register');
 
     // Branded auth — KDKMP (red theme)

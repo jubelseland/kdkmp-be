@@ -4,8 +4,40 @@
 <head>
   @include('partials.head', ['withoutTitle' => true])
 
-  <!-- Page Title -->
-  <title>@yield('title', 'Portal Koperasi Umum Kabupaten Tangerang')</title>
+  @php
+    $seoTitle = trim($__env->yieldContent('title')) ?: 'KPRI KORPRI Banten';
+    $seoDescription = trim($__env->yieldContent('meta_description'))
+      ?: 'KPRI KORPRI Banten — koperasi pegawai ASN Provinsi Banten untuk simpan pinjam, pengadaan, kendaraan, dan layanan anggota.';
+    $seoUrl = url()->current();
+    $seoImage = asset('assets/logos/logo-koperasi.png');
+  @endphp
+
+  <title>{{ $seoTitle }}</title>
+  <meta name="description" content="{{ $seoDescription }}">
+  <link rel="canonical" href="{{ $seoUrl }}">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <meta property="og:locale" content="id_ID">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="KPRI KORPRI Banten">
+  <meta property="og:title" content="{{ $seoTitle }}">
+  <meta property="og:description" content="{{ $seoDescription }}">
+  <meta property="og:url" content="{{ $seoUrl }}">
+  <meta property="og:image" content="{{ $seoImage }}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ $seoTitle }}">
+  <meta name="twitter:description" content="{{ $seoDescription }}">
+  <meta name="twitter:image" content="{{ $seoImage }}">
+  @stack('meta')
+
+  {{-- Keadaan awal animasi muncul dipasang sebelum cat pertama; dilepas bila JS tidak siap dalam 4 detik --}}
+  <script>
+    (function () {
+      var root = document.documentElement;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      root.classList.add('js-reveal');
+      setTimeout(function () { if (!window.__revealReady) root.classList.remove('js-reveal'); }, 4000);
+    })();
+  </script>
 
   <!-- Custom Landing Page Styles & Scripts -->
   @vite(['resources/css/landing.css', 'resources/js/landing.js'])

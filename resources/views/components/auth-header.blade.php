@@ -26,8 +26,8 @@
     <a href="{{ route('home') }}" class="-m-1.5 p-1.5 flex items-center gap-2">
         @if($asn)
         <span class="flex items-center gap-3">
-            <img src="{{ asset('assets/logos/lambang-banten.png') }}" alt="Lambang Provinsi Banten" width="126" height="132" class="h-16 w-auto">
-            <img src="{{ asset('assets/logos/logo-korpri.png') }}" alt="Logo KORPRI" width="130" height="132" class="h-16 w-auto">
+            <img src="{{ asset('assets/logos/lambang-banten-hd.webp') }}" alt="Lambang Provinsi Banten" width="608" height="640" class="h-16 w-auto">
+            <img src="{{ asset('assets/logos/logo-korpri.svg') }}" alt="Logo KORPRI" width="640" height="640" class="h-[4.5rem] w-auto">
         </span>
         @else
         <img src="{{ $logoSrc }}"

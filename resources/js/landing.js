@@ -252,6 +252,8 @@ document.addEventListener("alpine:init", () => {
         available: false,
         pauseFollowUntil: 0,
         timer: null,
+        full: false,
+        slotHeight: 0,
 
         init() {
             this.timer = setInterval(() => this.tick(), 100);
@@ -259,6 +261,29 @@ document.addEventListener("alpine:init", () => {
 
         destroy() {
             clearInterval(this.timer);
+            if (this.full) this.closeFull();
+        },
+
+        // Layar penuh: kartu ditampilkan memenuhi layar, memakai Fullscreen API bila ada (iPhone tidak punya).
+        toggleFull() {
+            if (this.full) return this.closeFull();
+            this.slotHeight = this.$refs.card.offsetHeight;
+            this.full = true;
+            document.documentElement.style.overflow = "hidden";
+            this.$refs.card.requestFullscreen?.().catch(() => {});
+            this.$nextTick(() => this.recenter("auto"));
+        },
+
+        closeFull() {
+            this.full = false;
+            document.documentElement.style.overflow = "";
+            if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+            this.$nextTick(() => this.recenter("auto"));
+        },
+
+        // Pengguna menekan Esc atau keluar dari layar penuh lewat browser.
+        fullscreenChanged() {
+            if (!document.fullscreenElement && this.full) this.closeFull();
         },
 
         // Nomor baris yang sedang tersorot; -1 sebelum lagu dimulai.
@@ -295,12 +320,17 @@ document.addEventListener("alpine:init", () => {
         // Baris aktif dibawa ke tengah kotak lirik. Yang bergulir hanya kotak, bukan halaman.
         follow() {
             if (!this.playing || this.cue < 0 || Date.now() < this.pauseFollowUntil) return;
+            this.recenter();
+        },
+
+        recenter(behavior) {
+            if (this.cue < 0) return;
             const box = this.$refs.list;
             const el = box.querySelector(`[data-i="${this.active}"]`);
             if (!el) return;
             const top = el.offsetTop - (box.clientHeight - el.offsetHeight) / 2;
             const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-            box.scrollTo({ top, behavior: reduce ? "auto" : "smooth" });
+            box.scrollTo({ top, behavior: behavior ?? (reduce ? "auto" : "smooth") });
         },
 
         scrub(seconds) {
@@ -309,19 +339,6 @@ document.addEventListener("alpine:init", () => {
             this.time = Number(seconds);
             if (this.playing) bgm.seek(this.time);
             else bgm.startPlayback(this.time);
-        },
-
-        // Baris sebelumnya; bila baris ini baru jalan lebih dari 2 detik, ulangi baris ini dulu.
-        previousLine() {
-            if (!this.sync) return;
-            const current = Math.max(this.cue, 0);
-            const again = this.cue >= 0 && this.time - this.starts[current] > 2;
-            this.jumpToCue(again ? current : Math.max(current - 1, 0));
-        },
-
-        nextLine() {
-            if (!this.sync) return;
-            this.jumpToCue(Math.min(this.cue + 1, this.starts.length - 1));
         },
 
         toggle() {
@@ -334,14 +351,11 @@ document.addEventListener("alpine:init", () => {
         // Klik baris: lompat ke baris itu pada putaran yang sedang berjalan.
         jump(index) {
             const round = Math.floor(Math.max(this.cue, 0) / this.lines.length);
-            this.jumpToCue(round * this.lines.length + index);
-        },
-
-        jumpToCue(cue) {
             const bgm = window.kpriBgm;
-            if (!bgm || !this.sync || this.starts[cue] === undefined) return;
+            const start = this.starts[round * this.lines.length + index];
+            if (!bgm || !this.sync || start === undefined) return;
             this.pauseFollowUntil = 0;
-            bgm.startPlayback(this.starts[cue]);
+            bgm.startPlayback(start);
         },
 
         clock(seconds) {

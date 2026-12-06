@@ -497,3 +497,23 @@ html.dark {
         transform: scaleY(0.7);
     }
 }
+
+.mars-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    height: 1.25rem;
+    width: 1.25rem;
+    border-radius: 9999px;
+    background: #fff;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
+}
+.mars-range::-moz-range-thumb {
+    height: 1.25rem;
+    width: 1.25rem;
+    border: 0;
+    border-radius: 9999px;
+    background: #fff;
+}
+.mars-range:focus-visible {
+    outline: 2px solid #c9a227;
+    outline-offset: 4px;
+}

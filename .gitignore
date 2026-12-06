@@ -32,3 +32,6 @@ yarn-error.log
 /AGENTS.md
 /CLAUDE.md
 /boost.json
+
+# Handoff lirik (hanya untuk pengembang)
+/docs/implementation-liryc.md

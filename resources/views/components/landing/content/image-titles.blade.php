@@ -65,18 +65,20 @@ $misi = [
       </figure>
 
       {{-- Legalitas dan tautan ke struktur organisasi --}}
-      <div data-reveal data-reveal-delay="100" class="flex flex-col justify-between gap-6 rounded-2xl bg-[#d6e5f6] p-8 ring-1 ring-[#b9cfea] sm:p-10 lg:col-span-8">
+      <div data-reveal data-reveal-delay="100" class="relative isolate flex flex-col justify-between gap-6 overflow-hidden rounded-2xl bg-[#0b3a6e] p-8 text-white sm:p-10 lg:col-span-8">
+        <img src="{{ asset('assets/images/ornamen-korpri.webp') }}" alt="" width="1000" height="989" loading="lazy"
+          class="pointer-events-none absolute -bottom-24 -right-20 -z-10 w-[22rem] max-w-none opacity-60">
         <div>
-          <h3 class="text-2xl font-bold tracking-tight text-[#0b3a6e]">Legalitas & struktur</h3>
-          <p class="mt-3 text-lg leading-8 text-slate-800">
+          <h3 class="text-2xl font-bold tracking-tight">Legalitas & struktur</h3>
+          <p class="mt-3 max-w-3xl text-lg leading-8 text-slate-100">
             Koperasi berbadan hukum dan menjalankan Rapat Anggota Tahunan (RAT). Ringkasan struktur pengurus (ketua, sekretaris, bendahara) serta pengawas diumumkan melalui kanal resmi koperasi. Dokumen legalitas lengkap dapat diminta di sekretariat.
           </p>
-          <p class="mt-3 text-base leading-7 text-slate-600">
+          <p class="mt-3 max-w-3xl text-base leading-7 text-slate-300">
             Nomor badan hukum dan daftar pengurus aktif akan ditampilkan di sini setelah dokumen resmi disediakan.
           </p>
         </div>
         <a href="{{ route('tentang.struktur') }}"
-          class="inline-flex h-12 w-fit items-center justify-center rounded-md bg-[#0b3a6e] px-6 text-base font-semibold text-white transition hover:bg-[#072845]">
+          class="inline-flex h-12 w-fit items-center justify-center rounded-md bg-[#c9a227] px-6 text-base font-semibold text-[#072845] transition hover:bg-[#e8d48b]">
           Lihat struktur organisasi
         </a>
       </div>

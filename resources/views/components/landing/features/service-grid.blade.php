@@ -11,10 +11,10 @@ $icons = [
     'cleaning-service' => '<path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16"/><path d="M14 9h5a1 1 0 0 1 1 1v11"/><path d="M3 21h18"/><path d="M8 8h2M8 12h2M8 16h2"/>',
 ];
 
-// Warna kotak pendukung: putih dan biru muda bergantian; layanan utama navy.
+// Kotak pendukung putih agar layanan utama (navy) tetap menjadi pusat perhatian.
 $tones = [
     'bg-white ring-[#cfdced]',
-    'bg-[#d6e5f6] ring-[#b9cfea]',
+    'bg-white ring-[#cfdced]',
     'bg-white ring-[#cfdced]',
 ];
 @endphp

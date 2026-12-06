@@ -14,6 +14,7 @@ class SitemapController extends Controller
             ['route' => 'layanan', 'priority' => '0.9'],
             ['route' => 'tentang', 'priority' => '0.8'],
             ['route' => 'tentang.struktur', 'priority' => '0.6'],
+            ['route' => 'tentang.mars', 'priority' => '0.5'],
             ['route' => 'kontak', 'priority' => '0.8'],
             ['route' => 'news.index', 'priority' => '0.7'],
             ['route' => 'register', 'priority' => '0.8'],

@@ -23,6 +23,11 @@ final class LandingAbout
                 'summary' => 'Pengawas, pengurus, dan pengelola unit usaha.',
                 'route' => 'tentang.struktur',
             ],
+            [
+                'title' => 'Mars KORPRI',
+                'summary' => 'Putar lagunya dan ikuti liriknya.',
+                'route' => 'tentang.mars',
+            ],
         ];
     }
 }

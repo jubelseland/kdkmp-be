@@ -44,6 +44,7 @@ $watermark = parse_url(asset('assets/logos/logo-korpri.svg'), PHP_URL_PATH);
                         <li><a href="{{ route('layanan') }}" class="text-sm text-slate-300 hover:text-white">Layanan</a></li>
                         <li><a href="{{ route('tentang') }}" class="text-sm text-slate-300 hover:text-white">Tentang Kami</a></li>
                         <li><a href="{{ route('tentang.struktur') }}" class="text-sm text-slate-300 hover:text-white">Struktur Organisasi</a></li>
+                        <li><a href="{{ route('tentang.mars') }}" class="text-sm text-slate-300 hover:text-white">Mars KORPRI</a></li>
                         <li><a href="{{ route('kontak') }}" class="text-sm text-slate-300 hover:text-white">Kontak</a></li>
                         <li><a href="{{ route('news.index') }}" class="text-sm text-slate-300 hover:text-white">Artikel & Berita</a></li>
                     </ul>

@@ -2,6 +2,7 @@
 
 use App\Enums\CooperativeType;
 use App\Http\Controllers\JournalEntryPdfController;
+use App\Http\Controllers\MarsController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\NewsController;
 use App\Http\Controllers\PosOfflineCatalogController;
@@ -58,6 +59,8 @@ Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
 Route::view('/layanan', 'pages.layanan')->name('layanan');
 Route::view('/tentang', 'pages.tentang')->name('tentang');
 Route::view('/tentang/struktur-organisasi', 'pages.struktur')->name('tentang.struktur');
+Route::get('/tentang/mars-korpri', [MarsController::class, 'show'])->name('tentang.mars');
+Route::post('/tentang/mars-korpri/waktu', [MarsController::class, 'store'])->name('tentang.mars.waktu');
 Route::view('/kontak', 'pages.kontak')->name('kontak');
 
 Route::get('/news', [NewsController::class, 'index'])->name('news.index');

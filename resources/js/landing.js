@@ -239,6 +239,131 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
+    // Halaman Mars KORPRI: menyorot baris lirik sesuai posisi lagu di pemutar musik latar.
+    Alpine.data("marsLyrics", (config) => ({
+        lines: config.lines,
+        sync: config.sync,
+        calibrated: config.calibrated,
+        active: -1,
+        time: 0,
+        duration: 0,
+        playing: false,
+        available: false,
+        auto: true,
+        timer: null,
+        rec: { on: false, idx: 0, times: [], saved: false },
+        key: null,
+
+        init() {
+            this.timer = setInterval(() => this.tick(), 150);
+            this.key = (event) => {
+                if (event.code !== "Space" || !this.rec.on || this.rec.idx >= this.lines.length) return;
+                event.preventDefault();
+                this.mark();
+            };
+            window.addEventListener("keydown", this.key);
+        },
+
+        destroy() {
+            clearInterval(this.timer);
+            window.removeEventListener("keydown", this.key);
+        },
+
+        // Tanpa rekaman, waktu diperkirakan dari panjang teks; hanya dipakai untuk uji coba di lokal.
+        starts() {
+            if (this.calibrated) return this.lines.map((line) => line.t);
+            const total = this.lines.reduce((sum, line) => sum + line.text.length, 0);
+            const from = Math.min(8, this.duration * 0.04);
+            const span = Math.max(this.duration - from - 10, 1);
+            let acc = 0;
+            return this.lines.map((line) => {
+                const t = from + (span * acc) / total;
+                acc += line.text.length;
+                return t;
+            });
+        },
+
+        tick() {
+            const bgm = window.kpriBgm;
+            this.available = !!bgm;
+            if (!bgm) return;
+            this.playing = bgm.playing;
+            this.time = bgm.currentTime();
+            this.duration = bgm.duration();
+            if (!this.sync || !this.duration && !this.calibrated) return;
+            const starts = this.starts();
+            let next = -1;
+            for (let i = 0; i < starts.length; i++) if (this.time >= starts[i]) next = i;
+            if (!this.playing && this.time === 0) next = -1;
+            if (next !== this.active) {
+                this.active = next;
+                this.follow();
+            }
+        },
+
+        follow() {
+            if (!this.auto || !this.playing || this.active < 0) return;
+            const el = this.$refs.list.querySelector(`[data-i="${this.active}"]`);
+            if (!el) return;
+            const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+        },
+
+        toggle() {
+            const bgm = window.kpriBgm;
+            if (!bgm) return;
+            if (this.playing) bgm.pause();
+            else bgm.startPlayback();
+        },
+
+        jump(index) {
+            const bgm = window.kpriBgm;
+            if (!bgm || !this.sync) return;
+            bgm.startPlayback(this.starts()[index]);
+        },
+
+        clock(seconds) {
+            const s = Math.max(0, Math.floor(seconds || 0));
+            return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+        },
+
+        // Perekam waktu (hanya lokal): tandai saat tiap baris mulai dinyanyikan.
+        startRecording() {
+            this.rec = { on: true, idx: 0, times: [], saved: false };
+            this.calibrated = false;
+            window.kpriBgm?.startPlayback(0);
+        },
+
+        mark() {
+            const bgm = window.kpriBgm;
+            if (!bgm || this.rec.idx >= this.lines.length) return;
+            this.rec.times.push(Math.round(bgm.currentTime() * 10) / 10);
+            this.rec.idx++;
+        },
+
+        undo() {
+            if (this.rec.idx === 0) return;
+            this.rec.times.pop();
+            this.rec.idx--;
+        },
+
+        async save() {
+            const response = await fetch(config.saveUrl, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Accept: "application/json",
+                    "X-CSRF-TOKEN": config.token,
+                },
+                body: JSON.stringify({ times: this.rec.times }),
+            });
+            if (response.ok) {
+                this.rec.saved = true;
+                window.location.href = window.location.pathname;
+            }
+        },
+    }));
+
     Alpine.data("orgFit", () => ({
         scale: 1,
         w: 0,
@@ -357,9 +482,12 @@ document.addEventListener("alpine:init", () => {
         audio: null,
         saveTimer: null,
         gesture: null,
+        pending: null,
         volume: 35,
 
         init() {
+            // Halaman Mars KORPRI membaca posisi lagu dari sini untuk menyorot lirik.
+            window.kpriBgm = this;
             this.on = localStorage.getItem("kpri-bgm") !== "off";
             if (!this.on) return;
             if (!config.file) return this.loadOnFirstGesture();
@@ -392,7 +520,34 @@ document.addEventListener("alpine:init", () => {
 
         load() {
             if (this.player || this.audio) return Promise.resolve();
-            return config.file ? this.loadFile() : this.loadYouTube();
+            // Satu permintaan saja, meski dipanggil dari sentuhan pertama dan tombol putar sekaligus.
+            this.pending ??= config.file ? this.loadFile() : this.loadYouTube();
+            return this.pending;
+        },
+
+        currentTime() {
+            if (this.audio) return this.audio.currentTime || 0;
+            return this.player && this.player.getCurrentTime ? this.player.getCurrentTime() : 0;
+        },
+
+        duration() {
+            if (this.audio) return this.audio.duration || 0;
+            return this.player && this.player.getDuration ? this.player.getDuration() : 0;
+        },
+
+        // Dipakai halaman lirik: nyalakan musik, atau lompat ke detik tertentu.
+        async startPlayback(from = null) {
+            this.on = true;
+            localStorage.setItem("kpri-bgm", "on");
+            this.disarmGesture();
+            await this.load();
+            if (from !== null) this.seek(from);
+            if (this.ready) this.play();
+        },
+
+        seek(seconds) {
+            if (this.audio) this.audio.currentTime = seconds;
+            else if (this.player && this.player.seekTo) this.player.seekTo(seconds, true);
         },
 
         loadFile() {

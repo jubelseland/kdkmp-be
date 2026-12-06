@@ -36,10 +36,12 @@
             </div>
 
             <div class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-6 px-10 text-center">
-                <img src="{{ asset('assets/logos/logo-koperasi.png') }}"
-                    alt="Logo KPRI KORPRI Banten"
-                    width="200" height="200"
-                    class="h-36 w-auto drop-shadow-2xl sm:h-44">
+                <div class="flex items-center gap-6">
+                    <img src="{{ asset('assets/logos/lambang-banten.png') }}" alt="Lambang Provinsi Banten"
+                        width="126" height="132" class="h-32 w-auto drop-shadow-2xl xl:h-40">
+                    <img src="{{ asset('assets/logos/logo-korpri.png') }}" alt="Logo KORPRI"
+                        width="130" height="132" class="h-32 w-auto drop-shadow-2xl xl:h-40">
+                </div>
                 <div>
                     <p class="text-sm font-semibold tracking-wide text-[#e8d48b]">KPRI KORPRI Banten</p>
                     <h1 class="mt-2 text-3xl font-bold text-white xl:text-4xl">

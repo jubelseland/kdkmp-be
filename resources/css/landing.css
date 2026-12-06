@@ -453,3 +453,47 @@ html.dark {
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
 }
+
+/* Halaman Mars KORPRI: kotak lirik ala pemutar musik */
+.mars-lyrics {
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 20%, #000 80%, transparent);
+    mask-image: linear-gradient(to bottom, transparent, #000 20%, #000 80%, transparent);
+}
+.mars-lyrics::-webkit-scrollbar {
+    display: none;
+}
+
+.mars-eq {
+    display: flex;
+    height: 1.75rem;
+    align-items: center;
+    gap: 3px;
+}
+.mars-eq span {
+    display: block;
+    height: 100%;
+    width: 3px;
+    border-radius: 2px;
+    background: #fff;
+    transform: scaleY(0.3);
+}
+.mars-eq[data-playing="true"] span {
+    animation: mars-eq 900ms ease-in-out infinite alternate;
+}
+.mars-eq span:nth-child(2) { animation-delay: -0.2s; }
+.mars-eq span:nth-child(3) { animation-delay: -0.55s; }
+.mars-eq span:nth-child(4) { animation-delay: -0.35s; }
+.mars-eq span:nth-child(5) { animation-delay: -0.7s; }
+.mars-eq span:nth-child(6) { animation-delay: -0.1s; }
+.mars-eq span:nth-child(7) { animation-delay: -0.45s; }
+@keyframes mars-eq {
+    from { transform: scaleY(0.25); }
+    to { transform: scaleY(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .mars-eq[data-playing="true"] span {
+        animation: none;
+        transform: scaleY(0.7);
+    }
+}

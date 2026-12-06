@@ -22,44 +22,75 @@ $btn = 'inline-flex h-12 items-center justify-center rounded-md px-6 text-base f
   <img src="{{ asset('assets/images/ornamen-korpri.webp') }}" alt="" width="1000" height="989" loading="lazy"
     class="pointer-events-none absolute -z-10 max-w-none -left-36 bottom-10 w-[30rem] rotate-180 opacity-[0.13]" aria-hidden="true">
 
-  <div class="mx-auto max-w-3xl px-4 sm:px-6">
-    <div class="rounded-2xl bg-white ring-1 ring-[#cfdced]">
-      {{-- Kontrol: menempel di bawah navbar saat lirik digulir --}}
-      <div class="sticky top-24 z-10 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-t-2xl border-b border-[#cfdced] bg-white p-4 sm:px-8">
-        <button type="button" @click="toggle()" :disabled="!available" class="{{ $btn }} min-w-36 bg-[#c9a227] text-[#072845] hover:bg-[#e8d48b] disabled:cursor-not-allowed disabled:opacity-60">
-          <span x-text="playing ? 'Jeda' : 'Putar mars'">Putar mars</span>
-        </button>
-        <p class="text-lg font-semibold tabular-nums text-[#0b3a6e]" aria-live="off">
-          <span x-text="clock(time)">0:00</span> <span class="font-normal text-slate-600">/</span> <span x-text="clock(duration)">0:00</span>
-        </p>
-        <label x-show="sync" class="ml-auto flex cursor-pointer items-center gap-3 text-base font-semibold text-slate-800">
-          <input type="checkbox" x-model="auto" class="size-5 accent-[#0b3a6e]">
-          Ikuti lirik
-        </label>
+  <div class="mx-auto max-w-2xl px-4 sm:px-6">
+    {{-- Pemutar: kartu gelap, lirik bergulir di dalam kotaknya sendiri --}}
+    <div class="relative isolate overflow-hidden rounded-[2rem] bg-[#06182b] p-6 text-white shadow-xl ring-1 ring-[#0b3a6e] sm:p-9">
+      <img src="{{ asset('assets/images/ornamen-korpri.webp') }}" alt="" width="1000" height="989" loading="lazy"
+        class="pointer-events-none absolute -bottom-24 -right-24 -z-10 w-[26rem] max-w-none opacity-[0.08]" aria-hidden="true">
+
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <p class="text-base text-slate-400">KPRI KORPRI Banten</p>
+          <h2 class="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">Mars KORPRI</h2>
+        </div>
+        <div class="mars-eq mt-2" :data-playing="playing" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
       </div>
 
-      <p x-show="!available" x-cloak class="border-b border-[#cfdced] bg-[#eaf1f9] px-4 py-3 text-base text-slate-800 sm:px-8">
+      <p x-show="!available" x-cloak class="mt-5 rounded-lg bg-white/10 px-4 py-3 text-base text-slate-100">
         Pemutar musik belum tersedia di halaman ini.
       </p>
 
-      <div x-ref="list" class="space-y-12 px-4 pb-32 pt-12 text-center sm:px-8 sm:pt-16">
-        @php $i = 0; @endphp
-        @foreach($stanzas as $stanza)
-        <ul class="space-y-2">
-          @foreach($stanza as $text)
-          <li>
-            <button type="button" data-i="{{ $i }}" @click="jump({{ $i }})"
-              :aria-current="active === {{ $i }} ? 'true' : null"
-              :class="active === {{ $i }}
-                ? 'bg-[#d6e5f6] font-bold text-[#0b3a6e]'
-                : (active > {{ $i }} ? 'text-slate-600' : 'text-slate-900')"
-              class="w-full rounded-xl px-4 py-2 text-2xl font-medium leading-9 transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0b3a6e] sm:text-3xl sm:leading-10"
-              :disabled="!sync">{{ $text }}</button>
-          </li>
-          @php $i++; @endphp
+      <div x-ref="list" @wheel.passive="holdFollow()" @touchstart.passive="holdFollow()" @pointerdown="holdFollow()"
+        class="mars-lyrics relative mt-6 h-[24rem] overflow-y-auto overscroll-contain sm:h-[27rem]">
+        <div class="space-y-9 py-[10.5rem]">
+          @php $i = 0; @endphp
+          @foreach($stanzas as $stanza)
+          <ul class="space-y-3">
+            @foreach($stanza as $text)
+            <li>
+              <button type="button" data-i="{{ $i }}" @click="jump({{ $i }})"
+                :aria-current="active === {{ $i }} ? 'true' : null"
+                :class="active === {{ $i }}
+                  ? 'text-white'
+                  : (active > {{ $i }} ? 'text-slate-500 hover:text-slate-300' : 'text-slate-400 hover:text-white')"
+                class="block w-full text-left text-2xl font-semibold leading-snug transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c9a227] sm:text-3xl"
+                :disabled="!sync">{{ $text }}</button>
+            </li>
+            @php $i++; @endphp
+            @endforeach
+          </ul>
           @endforeach
-        </ul>
-        @endforeach
+        </div>
+      </div>
+
+      <div class="mt-6">
+        <input type="range" min="0" step="0.1" :max="duration || 1" :value="time" :disabled="!available"
+          @input="scrub($event.target.value)" aria-label="Posisi lagu"
+          :style="`--p:${percent}%`"
+          class="h-2 w-full cursor-pointer appearance-none rounded-full bg-[linear-gradient(to_right,#c9a227_var(--p),rgba(255,255,255,.25)_var(--p))] accent-[#c9a227] disabled:cursor-not-allowed disabled:opacity-60">
+        <div class="mt-2 flex justify-between text-base tabular-nums text-slate-300" aria-live="off">
+          <span x-text="clock(time)">0:00</span>
+          <span x-text="clock(duration)">0:00</span>
+        </div>
+      </div>
+
+      <div class="mt-5 flex items-center justify-center gap-5">
+        <button type="button" @click="previousLine()" :disabled="!sync" aria-label="Baris sebelumnya"
+          class="grid size-12 place-items-center rounded-full text-white transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c9a227] disabled:opacity-40">
+          <svg class="size-7" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg>
+        </button>
+        <button type="button" @click="toggle()" :disabled="!available"
+          class="inline-flex h-14 min-w-40 items-center justify-center gap-2 rounded-full bg-[#c9a227] px-8 text-lg font-bold text-[#072845] transition hover:bg-[#e8d48b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-60">
+          <svg x-show="!playing" class="size-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>
+          <svg x-show="playing" x-cloak class="size-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+          <span x-text="playing ? 'Jeda' : 'Putar mars'">Putar mars</span>
+        </button>
+        <button type="button" @click="nextLine()" :disabled="!sync" aria-label="Baris berikutnya"
+          class="grid size-12 place-items-center rounded-full text-white transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c9a227] disabled:opacity-40">
+          <svg class="size-7" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg>
+        </button>
       </div>
     </div>
 

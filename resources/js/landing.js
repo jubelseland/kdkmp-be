@@ -249,13 +249,13 @@ document.addEventListener("alpine:init", () => {
         duration: 0,
         playing: false,
         available: false,
-        auto: true,
+        pauseFollowUntil: 0,
         timer: null,
         rec: { on: false, idx: 0, times: [], saved: false },
         key: null,
 
         init() {
-            this.timer = setInterval(() => this.tick(), 150);
+            this.timer = setInterval(() => this.tick(), 100);
             this.key = (event) => {
                 if (event.code !== "Space" || !this.rec.on || this.rec.idx >= this.lines.length) return;
                 event.preventDefault();
@@ -301,12 +301,46 @@ document.addEventListener("alpine:init", () => {
             }
         },
 
+        // Pembaca menggulir sendiri: jangan ditarik balik selama beberapa detik.
+        holdFollow() {
+            this.pauseFollowUntil = Date.now() + 3500;
+        },
+
+        // Baris aktif dibawa ke tengah kotak lirik. Yang bergulir hanya kotak, bukan halaman.
         follow() {
-            if (!this.auto || !this.playing || this.active < 0) return;
-            const el = this.$refs.list.querySelector(`[data-i="${this.active}"]`);
+            if (!this.playing || this.active < 0 || Date.now() < this.pauseFollowUntil) return;
+            const box = this.$refs.list;
+            const el = box.querySelector(`[data-i="${this.active}"]`);
             if (!el) return;
+            const top = el.offsetTop - (box.clientHeight - el.offsetHeight) / 2;
             const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-            el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+            box.scrollTo({ top, behavior: reduce ? "auto" : "smooth" });
+        },
+
+        get percent() {
+            return this.duration ? Math.min(100, (this.time / this.duration) * 100) : 0;
+        },
+
+        scrub(seconds) {
+            const bgm = window.kpriBgm;
+            if (!bgm) return;
+            this.time = Number(seconds);
+            if (this.playing) bgm.seek(this.time);
+            else bgm.startPlayback(this.time);
+        },
+
+        // Baris sebelumnya; bila baris ini baru jalan lebih dari 2 detik, ulangi baris ini dulu.
+        previousLine() {
+            if (!this.sync) return;
+            const starts = this.starts();
+            const current = Math.max(this.active, 0);
+            const again = this.active >= 0 && this.time - starts[current] > 2;
+            this.jump(again ? current : Math.max(current - 1, 0));
+        },
+
+        nextLine() {
+            if (!this.sync) return;
+            this.jump(Math.min(this.active + 1, this.lines.length - 1));
         },
 
         toggle() {
@@ -319,6 +353,7 @@ document.addEventListener("alpine:init", () => {
         jump(index) {
             const bgm = window.kpriBgm;
             if (!bgm || !this.sync) return;
+            this.pauseFollowUntil = 0;
             bgm.startPlayback(this.starts()[index]);
         },
 
@@ -337,7 +372,8 @@ document.addEventListener("alpine:init", () => {
         mark() {
             const bgm = window.kpriBgm;
             if (!bgm || this.rec.idx >= this.lines.length) return;
-            this.rec.times.push(Math.round(bgm.currentTime() * 10) / 10);
+            // Jari selalu telat sekitar seperempat detik dari suara; dikoreksi supaya sorotan tidak terlambat.
+            this.rec.times.push(Math.max(0, Math.round((bgm.currentTime() - 0.25) * 10) / 10));
             this.rec.idx++;
         },
 

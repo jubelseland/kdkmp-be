@@ -10,7 +10,7 @@
 <section
   data-nav-hero
   class="relative isolate overflow-hidden bg-[#072845]"
-  style="padding-top: calc(var(--banner-height, 0px) + var(--navbar-height, 72px));">
+  style="padding-top: calc(var(--banner-height, 0px) + var(--navbar-height, 88px));">
   <img
     src="{{ asset($image) }}"
     alt=""

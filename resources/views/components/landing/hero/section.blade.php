@@ -16,7 +16,7 @@
   id="beranda"
   data-nav-hero
   x-data="heroSlides({{ count($slides) }})"
-  style="padding-top: calc(var(--banner-height, 0px) + var(--navbar-height, 50px));">
+  style="padding-top: calc(var(--banner-height, 0px) + var(--navbar-height, 88px));">
   <div class="absolute inset-0 -z-20" aria-hidden="true">
     @foreach($slides as $slide)
     <img

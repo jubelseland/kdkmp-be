@@ -2,7 +2,7 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 
 <head>
-  @include('partials.head', ['withoutTitle' => true, 'korpriIcons' => true])
+  @include('partials.head', ['withoutTitle' => true, 'korpriIcons' => true, 'forceLightMode' => true])
 
   @php
     $seoTitle = trim($__env->yieldContent('title')) ?: 'KPRI KORPRI Banten';
@@ -98,7 +98,6 @@
   <x-landing.audio.background />
 
   <!-- Scripts -->
-  @fluxScripts
   {{-- Alpine sudah dibawa Livewire; jangan memuatnya lagi dari CDN --}}
   @livewireScripts
 

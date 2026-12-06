@@ -5,13 +5,20 @@
     <title>{{ filled($title ?? null) ? $title.' – '.config('app.name') : config('app.name') }}</title>
 @endunless
 
-<link rel="icon" href="{{ asset('favicon.ico') }}" sizes="48x48">
-<link rel="icon" href="{{ asset('assets/icons/favicon-maskot-32.png') }}" type="image/png" sizes="32x32">
-<link rel="icon" href="{{ asset('assets/icons/favicon-maskot-192.png') }}" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="{{ asset('assets/icons/apple-touch-icon-maskot.png') }}">
+@if ($korpriIcons ?? false)
+    {{-- Situs publik KPRI KORPRI memakai logo KORPRI sebagai ikon tab --}}
+    <link rel="icon" href="{{ asset('assets/icons/favicon-korpri-32.png') }}" type="image/png" sizes="32x32">
+    <link rel="icon" href="{{ asset('assets/icons/favicon-korpri-192.png') }}" type="image/png" sizes="192x192">
+    <link rel="apple-touch-icon" href="{{ asset('assets/icons/apple-touch-icon-korpri.png') }}">
+@else
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="48x48">
+    <link rel="icon" href="{{ asset('assets/icons/favicon-maskot-32.png') }}" type="image/png" sizes="32x32">
+    <link rel="icon" href="{{ asset('assets/icons/favicon-maskot-192.png') }}" type="image/png" sizes="192x192">
+    <link rel="apple-touch-icon" href="{{ asset('assets/icons/apple-touch-icon-maskot.png') }}">
+@endif
 
-<link rel="preconnect" href="https://fonts.bunny.net">
-<link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600" rel="stylesheet" />
+<link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
+<link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600&display=swap" rel="stylesheet" />
 
 @vite(['resources/css/app.css', 'resources/js/app.js'])
 @if ($forceLightMode ?? false)

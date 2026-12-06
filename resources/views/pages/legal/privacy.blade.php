@@ -1,5 +1,6 @@
 @extends('layouts.app')
 
+@section('robots', 'noindex,follow')
 @section('title', 'Kebijakan Privasi - SIMERAHPUTIH Diskum Kabupaten Tangerang')
 
 @section('breadcrumb')

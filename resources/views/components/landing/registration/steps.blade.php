@@ -25,10 +25,19 @@ $total = count($steps);
 @endphp
 
 <section
-  class="bg-[#0b3a6e] text-white"
+  class="relative isolate overflow-x-clip bg-[#0b3a6e] text-white"
   id="alur"
   x-data="registrationStickySteps({{ $total }})"
   x-init="init()">
+  {{-- Ornamen KORPRI satu tone di sudut layar. Holder menempel mengikuti gulir; overflow-clip (bukan hidden) agar sticky panggung tidak putus. --}}
+  <div class="pointer-events-none absolute inset-0 -z-10 overflow-clip" aria-hidden="true">
+    <div class="sticky top-0 h-screen overflow-clip">
+      <img src="{{ asset('assets/images/ornamen-korpri.webp') }}" alt="" width="1000" height="989" loading="lazy"
+        class="absolute -bottom-24 -right-24 w-[26rem] max-w-none opacity-50 sm:w-[34rem] lg:-bottom-40 lg:-right-24 lg:w-[44rem]">
+      <img src="{{ asset('assets/images/ornamen-korpri.webp') }}" alt="" width="1000" height="989" loading="lazy"
+        class="absolute -left-28 -top-28 hidden w-[28rem] max-w-none rotate-180 opacity-40 lg:block">
+    </div>
+  </div>
   <div class="mx-auto max-w-7xl px-6 pt-16 lg:px-8 lg:pt-24">
     <div data-reveal class="mx-auto max-w-3xl text-center">
       <h2 class="text-lg font-semibold leading-7 text-[#e8d48b]">Alur Pendaftaran</h2>

@@ -2,21 +2,33 @@
 
 @php
     $stats = is_array($stats) && count($stats) ? $stats : \App\Support\LandingStats::forHero();
+
+    // Foto kegiatan. Tambah foto baru cukup dengan menambah baris di sini (disarankan lebar 1600px ke atas).
+    $slides = [
+        ['src' => 'assets/images/img-gallery-1.jpeg', 'label' => 'Kegiatan anggota KPRI KORPRI Banten'],
+        ['src' => 'assets/images/img-gallery-2.jpeg', 'label' => 'Pertemuan dengan anggota koperasi'],
+        ['src' => 'assets/images/img-gallery-3.jpeg', 'label' => 'Sosialisasi layanan koperasi'],
+    ];
 @endphp
 
 <section
   class="relative isolate flex min-h-[100svh] flex-col overflow-hidden bg-[#072845]"
   id="beranda"
   data-nav-hero
+  x-data="heroSlides({{ count($slides) }})"
   style="padding-top: calc(var(--banner-height, 0px) + var(--navbar-height, 50px));">
-  <img
-    src="{{ asset('assets/images/img-gallery-1.jpeg') }}"
-    alt="Kegiatan layanan KPRI KORPRI Banten"
-    width="1920"
-    height="1080"
-    class="absolute inset-0 -z-20 h-full w-full object-cover"
-    fetchpriority="high"
-    decoding="async" />
+  <div class="absolute inset-0 -z-20" aria-hidden="true">
+    @foreach($slides as $slide)
+    <img
+      src="{{ asset($slide['src']) }}"
+      alt=""
+      width="1920"
+      height="1080"
+      class="absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ease-in-out motion-reduce:transition-none {{ $loop->first ? '' : 'opacity-0' }}"
+      :class="current === {{ $loop->index }} ? 'opacity-100' : 'opacity-0'"
+      @if($loop->first) fetchpriority="high" decoding="async" @else loading="lazy" decoding="async" @endif />
+    @endforeach
+  </div>
 
   <div class="korpri-hero-wash absolute inset-0 -z-10"></div>
   {{-- Black backshadow — pola Simkopdes, bukan kotak stats --}}
@@ -24,7 +36,7 @@
     class="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[70%] bg-gradient-to-t from-black via-black/70 to-transparent"
     aria-hidden="true"></div>
 
-  <div class="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-end px-6 pb-12 pt-10 sm:pb-16 lg:px-8 lg:pb-20">
+  <div class="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-end px-6 pb-14 pt-10 lg:px-8">
     <div class="grid items-end gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-12">
       <div class="max-w-2xl">
         <p class="text-sm font-medium tracking-wide text-white/90" data-reveal>

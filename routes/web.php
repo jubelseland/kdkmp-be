@@ -6,6 +6,7 @@ use App\Http\Controllers\MediaController;
 use App\Http\Controllers\NewsController;
 use App\Http\Controllers\PosOfflineCatalogController;
 use App\Http\Controllers\PosOfflineTransactionController;
+use App\Http\Controllers\SitemapController;
 use App\Models\Article;
 use App\Models\User;
 use App\Support\LandingStats;
@@ -23,8 +24,8 @@ Route::get('/media/{path}', [MediaController::class, 'show'])
 
 Route::get('/', function () {
     $articles = Article::published()
-        ->featured()
         ->with('author:id,name')
+        ->orderByDesc('is_featured')
         ->latest('published_at')
         ->take(6)
         ->get()
@@ -51,8 +52,12 @@ Route::get('/', function () {
     return view('pages.home', compact('articles', 'stats'));
 })->name('home');
 
+Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
+Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
+
 Route::view('/layanan', 'pages.layanan')->name('layanan');
 Route::view('/tentang', 'pages.tentang')->name('tentang');
+Route::view('/tentang/struktur-organisasi', 'pages.struktur')->name('tentang.struktur');
 Route::view('/kontak', 'pages.kontak')->name('kontak');
 
 Route::get('/news', [NewsController::class, 'index'])->name('news.index');

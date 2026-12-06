@@ -18,11 +18,11 @@
 
     <div class="flex items-center justify-between">
       <a href="{{ route('home') }}" class="-m-1.5 flex items-center gap-2 p-1.5">
-        <img src="{{ asset('assets/logos/logo-koperasi.png') }}"
-          alt="Logo KPRI KORPRI Banten"
-          width="160" height="160"
-          class="h-11 w-auto">
-        <span class="text-sm font-bold leading-tight text-[#0b3a6e]">KPRI KORPRI Banten</span>
+        <img src="{{ asset('assets/logos/lambang-banten.png') }}" alt="Lambang Provinsi Banten"
+          width="126" height="132" class="h-10 w-auto">
+        <img src="{{ asset('assets/logos/logo-korpri.png') }}" alt="Logo KORPRI"
+          width="130" height="132" class="h-10 w-auto">
+        <span class="ml-1 text-sm font-bold leading-tight text-[#0b3a6e]">KPRI KORPRI Banten</span>
       </a>
       <button type="button"
         class="-m-2.5 rounded-md p-2.5 text-slate-700"
@@ -47,11 +47,28 @@
             @click="mobileMenuOpen = false">
             Layanan
           </a>
-          <a href="{{ route('tentang') }}"
-            class="-mx-3 block rounded-lg px-3 py-2 text-base font-semibold leading-7 {{ request()->routeIs('tentang') ? 'border-l-4 border-[#c9a227] bg-slate-50 text-[#0b3a6e]' : 'text-slate-900 hover:bg-slate-50' }}"
-            @click="mobileMenuOpen = false">
-            Tentang Kami
-          </a>
+          <div x-data="{ sub: {{ request()->routeIs('tentang', 'tentang.*') ? 'true' : 'false' }} }">
+            <button type="button"
+              class="-mx-3 flex w-[calc(100%+1.5rem)] items-center justify-between rounded-lg px-3 py-2 text-left text-base font-semibold leading-7 {{ request()->routeIs('tentang', 'tentang.*') ? 'border-l-4 border-[#c9a227] bg-slate-50 text-[#0b3a6e]' : 'text-slate-900 hover:bg-slate-50' }}"
+              :aria-expanded="sub"
+              aria-controls="mobile-tentang"
+              @click="sub = !sub">
+              Tentang Kami
+              <svg class="h-4 w-4 transition-transform duration-200" :class="sub && 'rotate-180'" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+            </button>
+            <ul id="mobile-tentang" x-show="sub" x-collapse x-cloak role="list" class="mt-1 space-y-1 border-l border-slate-200 pl-4">
+              @foreach(\App\Support\LandingAbout::pages() as $page)
+              <li>
+                <a href="{{ route($page['route']) }}"
+                  @if(request()->routeIs($page['route'])) aria-current="page" @endif
+                  class="-ml-1 block rounded-lg px-3 py-2 text-base leading-7 hover:bg-slate-50 hover:text-[#0b3a6e] {{ request()->routeIs($page['route']) ? 'font-semibold text-[#0b3a6e]' : 'text-slate-700' }}"
+                  @click="mobileMenuOpen = false">
+                  {{ $page['title'] }}
+                </a>
+              </li>
+              @endforeach
+            </ul>
+          </div>
           <a href="{{ route('kontak') }}"
             class="-mx-3 block rounded-lg px-3 py-2 text-base font-semibold leading-7 {{ request()->routeIs('kontak') ? 'border-l-4 border-[#c9a227] bg-slate-50 text-[#0b3a6e]' : 'text-slate-900 hover:bg-slate-50' }}"
             @click="mobileMenuOpen = false">

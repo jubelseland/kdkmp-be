@@ -144,9 +144,10 @@ class Article extends Model
      */
     public function getExcerptAttribute(): string
     {
-        $text = strip_tags($this->content ?? '');
+        // Spasi ditambahkan sebelum tiap tag agar judul dan paragraf tidak menempel.
+        $text = preg_replace('/\s+/', ' ', strip_tags(str_replace('<', ' <', $this->content ?? '')));
 
-        return (string) str($text)->limit(200);
+        return (string) str(trim($text))->limit(200);
     }
 
     /**

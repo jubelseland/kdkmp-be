@@ -138,3 +138,318 @@ html.dark {
 .js-reveal [data-reveal].is-in {
     transition-delay: var(--reveal-delay, 0ms);
 }
+
+/*
+ * CTA unduh: tiga HP berdiri di tepi bawah kartu, yang memotongnya. --fan (-1 kiri, 0 tengah, 1 kanan)
+ * menggeser dan memiringkan tiap HP dari titik bawah-tengahnya.
+ */
+.kpri-fan {
+    --phone-w: 9.5rem;
+    transform-origin: 50% 100%;
+}
+
+.kpri-phone {
+    position: absolute;
+    left: 50%;
+    bottom: calc(var(--phone-w) * -0.45);
+    z-index: 1;
+    width: var(--phone-w);
+    transform: translateX(calc(-50% + var(--fan) * 60%)) rotate(calc(var(--fan) * 9deg));
+    transform-origin: 50% 100%;
+}
+
+.kpri-phone[data-fan="0"] {
+    bottom: calc(var(--phone-w) * -0.3);
+    z-index: 2;
+}
+
+@media (min-width: 40rem) {
+    .kpri-fan { --phone-w: 11.5rem; }
+}
+
+@media (min-width: 64rem) {
+    .kpri-fan { --phone-w: 11.5rem; }
+    .kpri-phone { left: calc(50% + 1rem); }
+}
+
+@media (min-width: 80rem) {
+    .kpri-fan { --phone-w: 14rem; }
+    .kpri-phone { left: 50%; }
+}
+
+/* Kartu di-hover atau fokus: kipas naik sedikit dan terbuka lebih lebar. */
+@media (prefers-reduced-motion: no-preference) {
+    .kpri-fan,
+    .kpri-phone {
+        transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .kpri-cta:focus-within .kpri-fan {
+        transform: scale(1.08);
+    }
+
+    .kpri-cta:focus-within .kpri-phone {
+        transform: translateX(calc(-50% + var(--fan) * 68%)) rotate(calc(var(--fan) * 12deg));
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+    .kpri-cta:hover .kpri-fan {
+        transform: scale(1.08);
+    }
+
+    .kpri-cta:hover .kpri-phone {
+        transform: translateX(calc(-50% + var(--fan) * 68%)) rotate(calc(var(--fan) * 12deg));
+    }
+}
+
+/*
+ * Tombol musik: kaca mengilap ala Apple. Gradasi biru dengan pantulan di atas dan rim terang,
+ * jadi tetap terbaca di latar putih maupun navy. Mati = abu-abu baja, bukan hanya beda ikon.
+ */
+.bgm-button {
+    background:
+        radial-gradient(140% 100% at 30% 0%, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 55%),
+        linear-gradient(180deg, #2a72c4 0%, #0b3a6e 100%);
+    box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.42),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
+        inset 0 -10px 16px -8px rgba(2, 16, 34, 0.55),
+        0 12px 24px -8px rgba(7, 40, 69, 0.6),
+        0 2px 6px rgba(7, 40, 69, 0.35);
+    transition:
+        transform 120ms ease-out,
+        filter 200ms ease-out;
+}
+
+.bgm-button[data-on="false"] {
+    background:
+        radial-gradient(140% 100% at 30% 0%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 55%),
+        linear-gradient(180deg, #7b8aa0 0%, #475569 100%);
+}
+
+.bgm-button:hover {
+    filter: brightness(1.1);
+}
+
+.bgm-button:active {
+    transform: scale(0.94);
+}
+
+/*
+ * Tooltip tombol musik. Muncul dengan pegas (kekakuan 260, redaman 10) dari kiri, lalu
+ * --tip-x / --tip-r diisi springTip di landing.js agar mengikuti kursor.
+ */
+.bgm-tip {
+    --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    opacity: 0;
+    transform: translateX(-1.25rem) scale(0.6);
+    transform-origin: left center;
+    transition:
+        opacity 120ms ease-in,
+        transform 160ms ease-in;
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+    .bgm-tip {
+        --spring: linear(0, 0.104, 0.359, 0.675, 0.973, 1.2, 1.328, 1.358, 1.309, 1.212, 1.098, 0.994, 0.918, 0.878, 0.873, 0.894, 0.931, 0.972, 1.008, 1.033, 1.045, 1.045, 1.036, 1.022, 1.008, 0.995, 0.987, 0.984, 0.984, 0.988, 1);
+    }
+}
+
+.bgm-tip[data-open="true"] {
+    opacity: 1;
+    transform: none;
+    transition:
+        opacity 200ms ease-out,
+        transform 900ms var(--spring);
+}
+
+.bgm-tip-tilt {
+    translate: var(--tip-x, 0) 0;
+    rotate: var(--tip-r, 0deg);
+}
+
+@media (hover: none) {
+    .bgm-tip {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bgm-tip,
+    .bgm-tip[data-open="true"] {
+        transform: none;
+        transition: opacity 150ms ease-out;
+    }
+
+    .bgm-button,
+    .bgm-button:active {
+        transition: none;
+        transform: none;
+    }
+}
+
+/*
+ * Bagan organisasi. Di bawah lg berupa pohon vertikal (garis di kiri, foto di samping teks).
+ * Di lg ke atas menjadi bagan bercabang dengan garis penghubung dari ::before / ::after.
+ */
+.org {
+    --org-line: #64748b;
+}
+
+.org ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.org li {
+    position: relative;
+}
+
+.org-card {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.org-avatar {
+    display: block;
+    flex-shrink: 0;
+    width: 4rem;
+    height: 4rem;
+    overflow: hidden;
+    border-radius: 9999px;
+}
+
+.org-text {
+    min-width: 0;
+}
+
+.org li > ul {
+    margin-left: 2rem;
+    padding-left: 1rem;
+}
+
+.org li > ul > li {
+    padding-top: 0.75rem;
+}
+
+.org li > ul > li::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -1rem;
+    border-left: 2px solid var(--org-line);
+}
+
+.org li > ul > li:last-child::before {
+    bottom: auto;
+    height: 2.75rem;
+}
+
+.org li > ul > li::after {
+    content: "";
+    position: absolute;
+    top: 2.75rem;
+    left: -1rem;
+    width: 1rem;
+    border-top: 2px solid var(--org-line);
+}
+
+@media (min-width: 64rem) {
+    .org-card {
+        flex-direction: column;
+        gap: 0.75rem;
+        max-width: 9rem;
+        text-align: center;
+    }
+
+    .org-avatar {
+        width: var(--avatar);
+        height: var(--avatar);
+    }
+
+    .org ul {
+        display: flex;
+        justify-content: center;
+    }
+
+    .org li {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 0 0.5rem;
+    }
+
+    .org li > ul {
+        position: relative;
+        margin: 0;
+        padding: 2rem 0 0;
+    }
+
+    .org li > ul::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 50%;
+        height: 2rem;
+        border-left: 2px solid var(--org-line);
+    }
+
+    .org li > ul > li {
+        padding: 2rem 0.5rem 0;
+    }
+
+    .org li > ul > li::before,
+    .org li > ul > li:last-child::before,
+    .org li > ul > li::after {
+        top: 0;
+        bottom: auto;
+        width: 50%;
+        height: 2rem;
+        border: 0;
+        border-top: 2px solid var(--org-line);
+    }
+
+    .org li > ul > li::before,
+    .org li > ul > li:last-child::before {
+        left: auto;
+        right: 50%;
+    }
+
+    .org li > ul > li::after {
+        left: 50%;
+        border-left: 2px solid var(--org-line);
+    }
+
+    .org li > ul > li:first-child::before,
+    .org li > ul > li:last-child::after {
+        border: 0;
+    }
+
+    .org li > ul > li:last-child::before {
+        border-right: 2px solid var(--org-line);
+        border-top: 2px solid var(--org-line);
+    }
+
+    .org li > ul > li:only-child::before,
+    .org li > ul > li:only-child::after {
+        display: none;
+    }
+}
+
+/*
+ * Coretan kuas emas di bawah teks. Gambar SVG diregangkan selebar teks dan diulang
+ * per baris (box-decoration-break: clone) bila kalimat turun ke baris berikutnya.
+ */
+.scribble {
+    padding-bottom: 0.2em;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 24' preserveAspectRatio='none'%3E%3Cpath fill='%23c9a227' d='M2 13c22-7 52 2 94-3 40-5 70 2 101-3 2 3 1 6-2 7-34 5-62-1-98 3-34 4-64 0-92 2-3-2-4-5-3-6Z'/%3E%3Cpath fill='%23c9a227' d='M16 21c44-3 92 1 150-4l1 3c-52 6-102 2-150 4Z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: 0 100%;
+    background-size: 100% 0.5em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+}

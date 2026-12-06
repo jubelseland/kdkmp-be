@@ -19,14 +19,17 @@ $benefits = [
 ];
 @endphp
 
-<section class="bg-slate-50 py-20 sm:py-28" id="ringkasan">
+<section class="relative isolate overflow-hidden bg-[#eaf1f9] py-20 sm:py-28" id="ringkasan">
+  <img src="{{ asset('assets/images/ornamen-korpri.webp') }}" alt="" width="1000" height="989" loading="lazy"
+    class="pointer-events-none absolute -z-10 max-w-none -right-24 -top-20 w-[28rem] opacity-[0.13] sm:w-[36rem]" aria-hidden="true">
+
   <div class="mx-auto max-w-7xl px-6 lg:px-8">
     <div class="grid items-end gap-x-16 gap-y-10 lg:grid-cols-12">
       <div class="lg:col-span-7">
         <h2 data-reveal class="text-lg font-semibold leading-7 text-[#1a5fad]">Untuk ASN Pemprov Banten</h2>
         <p data-reveal data-reveal-delay="80" class="mt-3 text-balance text-4xl font-bold tracking-tight text-[#0b3a6e] sm:text-5xl lg:text-6xl lg:leading-[1.05]">
           Satu koperasi, layanan yang menopang
-          <span class="underline decoration-[#c9a227] decoration-4 underline-offset-[0.22em]">kebutuhan harian</span>
+          <span class="scribble">kebutuhan harian</span>
           anggota
         </p>
       </div>
@@ -51,7 +54,7 @@ $benefits = [
     <dl class="mt-16 border-t-2 border-[#0b3a6e] sm:mt-20">
       @foreach($benefits as $benefit)
       <div data-reveal data-reveal-delay="{{ $loop->index * 100 }}"
-        class="grid gap-x-12 gap-y-3 border-b border-slate-300 py-8 sm:py-10 md:grid-cols-12">
+        class="grid gap-x-12 gap-y-3 border-b border-[#b9cfea] py-8 sm:py-10 md:grid-cols-12">
         <dt class="text-2xl font-bold tracking-tight text-[#0b3a6e] sm:text-3xl md:col-span-4">{{ $benefit['title'] }}</dt>
         <dd class="md:col-span-8">
           <p class="max-w-2xl text-lg leading-8 text-slate-600 sm:text-xl sm:leading-9">{{ $benefit['body'] }}</p>

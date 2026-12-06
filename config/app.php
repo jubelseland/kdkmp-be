@@ -129,6 +129,23 @@ return [
     |--------------------------------------------------------------------------
     */
 
+    /*
+    |--------------------------------------------------------------------------
+    | Musik Latar Landing Page
+    |--------------------------------------------------------------------------
+    |
+    | Jika "file" diisi (path di folder public, mis. assets/audio/mars-korpri.mp3)
+    | audio diputar dari file itu. Jika kosong, dipakai YouTube lewat youtube_id.
+    | Kosongkan keduanya untuk menonaktifkan tombol musik.
+    |
+    */
+
+    'landing_bgm' => [
+        'title' => env('LANDING_BGM_TITLE', 'Mars KORPRI'),
+        'file' => env('LANDING_BGM_FILE'),
+        'youtube_id' => env('LANDING_BGM_YOUTUBE_ID', 'AJqEg1ohKT0'),
+    ],
+
     'mobile_apps' => [
         'member' => env(
             'MOBILE_APP_MEMBER_URL',

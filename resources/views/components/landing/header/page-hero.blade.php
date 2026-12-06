@@ -3,6 +3,8 @@
     'description' => null,
     'image',
     'crumb' => null,
+    'parent' => null,
+    'parentUrl' => null,
 ])
 
 <section
@@ -24,6 +26,10 @@
     <nav aria-label="Jejak halaman" data-reveal>
       <ol class="flex items-center gap-2 text-sm font-medium text-white/80">
         <li><a href="{{ route('home') }}" class="underline-offset-4 hover:text-white hover:underline">Beranda</a></li>
+        @if($parent)
+        <li aria-hidden="true">/</li>
+        <li><a href="{{ $parentUrl }}" class="underline-offset-4 hover:text-white hover:underline">{{ $parent }}</a></li>
+        @endif
         <li aria-hidden="true">/</li>
         <li class="text-[#e8d48b]" aria-current="page">{{ $crumb ?? $title }}</li>
       </ol>

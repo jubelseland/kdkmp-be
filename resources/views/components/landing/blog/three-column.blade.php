@@ -20,7 +20,7 @@ $articles = is_array($articles) ? $articles : [];
         </p>
       </div>
       <a href="{{ $viewAllLink }}"
-        class="inline-flex items-center gap-2 text-sm font-semibold text-[#1a5fad] hover:text-[#0b3a6e]">
+        class="inline-flex items-center gap-2 text-base font-semibold text-[#1a5fad] hover:text-[#0b3a6e]">
         Lihat semua
         <span aria-hidden="true">→</span>
       </a>
@@ -51,26 +51,26 @@ $articles = is_array($articles) ? $articles : [];
                 class="aspect-[16/9] w-full object-cover">
             </div>
             <div class="mt-5 flex flex-1 flex-col">
-              <div class="flex items-center gap-3 text-xs text-slate-500">
+              <div class="flex flex-wrap items-center gap-3 text-sm text-slate-600">
                 @if(!empty($article['date_display']))
                   <time datetime="{{ $article['date'] ?? '' }}">{{ $article['date_display'] }}</time>
                 @endif
                 @if(!empty($article['category']))
-                  <span class="rounded-full bg-slate-100 px-2.5 py-1 font-medium text-slate-600">{{ $article['category'] }}</span>
+                  <span class="rounded-md bg-[#d6e5f6] px-2.5 py-1 font-semibold text-[#0b3a6e]">{{ $article['category'] }}</span>
                 @endif
               </div>
-              <h3 class="mt-3 text-lg font-semibold leading-6 text-[#0b3a6e]">
+              <h3 class="mt-3 text-xl font-bold leading-7 text-[#0b3a6e]">
                 <a href="{{ $article['link'] }}" class="hover:text-[#1a5fad]">
                   {{ $article['title'] }}
                 </a>
               </h3>
               @if(!empty($article['excerpt']))
-                <p class="mt-3 line-clamp-3 flex-1 text-sm leading-6 text-slate-600">
+                <p class="mt-3 line-clamp-3 flex-1 text-base leading-7 text-slate-700">
                   {{ $article['excerpt'] }}
                 </p>
               @endif
               <a href="{{ $article['link'] }}"
-                class="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-[#1a5fad] hover:text-[#0b3a6e]">
+                class="mt-5 inline-flex items-center gap-1 text-base font-semibold text-[#1a5fad] hover:text-[#0b3a6e]">
                 Baca
                 <span aria-hidden="true">→</span>
               </a>

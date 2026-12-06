@@ -4,10 +4,6 @@
 @section('meta_description', 'Mars KORPRI lengkap dengan liriknya. Putar lagunya dan ikuti lirik yang tersorot baris demi baris.')
 
 @section('content')
-@php
-$btn = 'inline-flex h-12 items-center justify-center rounded-md px-6 text-base font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0b3a6e]';
-@endphp
-
 <x-landing.header.page-hero
     crumb="Mars KORPRI"
     parent="Tentang Kami"
@@ -94,40 +90,6 @@ $btn = 'inline-flex h-12 items-center justify-center rounded-md px-6 text-base f
       </div>
     </div>
 
-    {{-- Perekam waktu lirik: hanya muncul di lokal dengan ?rekam=1 --}}
-    @if($config['record'])
-    <div class="mt-8 rounded-2xl bg-[#0b3a6e] p-6 text-white sm:p-8">
-      <h2 class="text-2xl font-bold">Rekam waktu lirik</h2>
-      <p class="mt-2 text-lg leading-8 text-slate-100">Tekan tombol (atau spasi) tepat saat setiap baris mulai dinyanyikan. Kalau terlewat, pakai Ulangi baris.</p>
-
-      <template x-if="!rec.on">
-        <button type="button" @click="startRecording()" class="{{ $btn }} mt-6 bg-[#c9a227] text-[#072845] hover:bg-[#e8d48b]">Mulai rekam dari awal</button>
-      </template>
-
-      <template x-if="rec.on && rec.idx < lines.length">
-        <div class="mt-6">
-          <p class="text-base text-[#e8d48b]">Baris <span x-text="rec.idx + 1"></span> dari <span x-text="lines.length"></span></p>
-          <p class="mt-2 text-3xl font-bold leading-9" x-text="lines[rec.idx].text"></p>
-          <div class="mt-6 flex flex-wrap gap-3">
-            <button type="button" @click="mark()" class="{{ $btn }} h-14 bg-[#c9a227] px-8 text-lg text-[#072845] hover:bg-[#e8d48b]">Baris ini dimulai sekarang</button>
-            <button type="button" @click="undo()" :disabled="rec.idx === 0" class="{{ $btn }} bg-white/10 text-white ring-1 ring-white/40 hover:bg-white/20 disabled:opacity-50">Ulangi baris sebelumnya</button>
-          </div>
-        </div>
-      </template>
-
-      <template x-if="rec.on && rec.idx >= lines.length">
-        <div class="mt-6">
-          <p class="text-xl font-semibold">Semua baris sudah ditandai.</p>
-          <button type="button" @click="save()" class="{{ $btn }} mt-4 bg-[#c9a227] text-[#072845] hover:bg-[#e8d48b]">Simpan waktu</button>
-        </div>
-      </template>
-    </div>
-    @elseif($config['local'] && ! $config['calibrated'])
-    <p class="mt-6 text-center text-base text-slate-700">
-      Waktu lirik belum direkam, sorotan memakai perkiraan (hanya terlihat di lokal).
-      <a href="{{ route('tentang.mars', ['rekam' => 1]) }}" class="font-semibold text-[#1a5fad] underline underline-offset-4">Rekam sekarang</a>
-    </p>
-    @endif
   </div>
 </section>
 @endsection

@@ -4,8 +4,7 @@ namespace App\Support;
 
 /**
  * Lirik Mars KORPRI dan waktu mulai tiap baris untuk halaman karaoke.
- * Waktu direkam lewat halaman /tentang/mars-korpri?rekam=1 (hanya lokal) dan disimpan di
- * resources/data/mars-korpri-waktu.json.
+ * Waktu diambil dari teks yang tampil di video YouTube-nya dan disimpan di resources/data/mars-korpri-waktu.json.
  */
 final class LandingMars
 {
@@ -30,7 +29,7 @@ final class LandingMars
             [
                 'Berdasar Pancasila',
                 'Dan Undang-Undang Dasar Empat Lima',
-                'Serta dipadukan oleh haluan negara',
+                'Serta dipandukan oleh haluan negara',
                 'Kita maju terus',
             ],
             [
@@ -48,7 +47,12 @@ final class LandingMars
     }
 
     /**
-     * Waktu (detik) tiap baris, urut dari baris pertama. Null bila belum direkam atau jumlahnya tidak cocok.
+     * Lagu dinyanyikan dua putaran, jadi waktunya ada dua kali jumlah baris.
+     */
+    public const ROUNDS = 2;
+
+    /**
+     * Waktu mulai (detik) tiap baris pada putaran 1 lalu putaran 2. Null bila belum ada atau jumlahnya tidak cocok.
      *
      * @return array<int, float>|null
      */
@@ -61,15 +65,7 @@ final class LandingMars
 
         $times = json_decode((string) file_get_contents($path), true);
 
-        return is_array($times) && count($times) === self::lineCount() ? array_map('floatval', $times) : null;
-    }
-
-    /**
-     * @param  array<int, float|int>  $times
-     */
-    public static function save(array $times): void
-    {
-        file_put_contents(self::path(), json_encode(array_values($times), JSON_PRETTY_PRINT)."\n");
+        return is_array($times) && count($times) === self::lineCount() * self::ROUNDS ? array_map('floatval', $times) : null;
     }
 
     public static function path(): string

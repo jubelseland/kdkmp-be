@@ -240,47 +240,34 @@ document.addEventListener("alpine:init", () => {
     }));
 
     // Halaman Mars KORPRI: menyorot baris lirik sesuai posisi lagu di pemutar musik latar.
+    // `starts` berisi waktu mulai tiap baris untuk setiap putaran lagu (lagunya dinyanyikan dua kali).
     Alpine.data("marsLyrics", (config) => ({
         lines: config.lines,
-        sync: config.sync,
-        calibrated: config.calibrated,
-        active: -1,
+        starts: config.starts ?? [],
+        sync: Array.isArray(config.starts),
+        cue: -1,
         time: 0,
         duration: 0,
         playing: false,
         available: false,
         pauseFollowUntil: 0,
         timer: null,
-        rec: { on: false, idx: 0, times: [], saved: false },
-        key: null,
 
         init() {
             this.timer = setInterval(() => this.tick(), 100);
-            this.key = (event) => {
-                if (event.code !== "Space" || !this.rec.on || this.rec.idx >= this.lines.length) return;
-                event.preventDefault();
-                this.mark();
-            };
-            window.addEventListener("keydown", this.key);
         },
 
         destroy() {
             clearInterval(this.timer);
-            window.removeEventListener("keydown", this.key);
         },
 
-        // Tanpa rekaman, waktu diperkirakan dari panjang teks; hanya dipakai untuk uji coba di lokal.
-        starts() {
-            if (this.calibrated) return this.lines.map((line) => line.t);
-            const total = this.lines.reduce((sum, line) => sum + line.text.length, 0);
-            const from = Math.min(8, this.duration * 0.04);
-            const span = Math.max(this.duration - from - 10, 1);
-            let acc = 0;
-            return this.lines.map((line) => {
-                const t = from + (span * acc) / total;
-                acc += line.text.length;
-                return t;
-            });
+        // Nomor baris yang sedang tersorot; -1 sebelum lagu dimulai.
+        get active() {
+            return this.cue < 0 ? -1 : this.cue % this.lines.length;
+        },
+
+        get percent() {
+            return this.duration ? Math.min(100, (this.time / this.duration) * 100) : 0;
         },
 
         tick() {
@@ -290,13 +277,12 @@ document.addEventListener("alpine:init", () => {
             this.playing = bgm.playing;
             this.time = bgm.currentTime();
             this.duration = bgm.duration();
-            if (!this.sync || !this.duration && !this.calibrated) return;
-            const starts = this.starts();
+            if (!this.sync) return;
             let next = -1;
-            for (let i = 0; i < starts.length; i++) if (this.time >= starts[i]) next = i;
+            for (let i = 0; i < this.starts.length; i++) if (this.time >= this.starts[i]) next = i;
             if (!this.playing && this.time === 0) next = -1;
-            if (next !== this.active) {
-                this.active = next;
+            if (next !== this.cue) {
+                this.cue = next;
                 this.follow();
             }
         },
@@ -308,17 +294,13 @@ document.addEventListener("alpine:init", () => {
 
         // Baris aktif dibawa ke tengah kotak lirik. Yang bergulir hanya kotak, bukan halaman.
         follow() {
-            if (!this.playing || this.active < 0 || Date.now() < this.pauseFollowUntil) return;
+            if (!this.playing || this.cue < 0 || Date.now() < this.pauseFollowUntil) return;
             const box = this.$refs.list;
             const el = box.querySelector(`[data-i="${this.active}"]`);
             if (!el) return;
             const top = el.offsetTop - (box.clientHeight - el.offsetHeight) / 2;
             const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
             box.scrollTo({ top, behavior: reduce ? "auto" : "smooth" });
-        },
-
-        get percent() {
-            return this.duration ? Math.min(100, (this.time / this.duration) * 100) : 0;
         },
 
         scrub(seconds) {
@@ -332,15 +314,14 @@ document.addEventListener("alpine:init", () => {
         // Baris sebelumnya; bila baris ini baru jalan lebih dari 2 detik, ulangi baris ini dulu.
         previousLine() {
             if (!this.sync) return;
-            const starts = this.starts();
-            const current = Math.max(this.active, 0);
-            const again = this.active >= 0 && this.time - starts[current] > 2;
-            this.jump(again ? current : Math.max(current - 1, 0));
+            const current = Math.max(this.cue, 0);
+            const again = this.cue >= 0 && this.time - this.starts[current] > 2;
+            this.jumpToCue(again ? current : Math.max(current - 1, 0));
         },
 
         nextLine() {
             if (!this.sync) return;
-            this.jump(Math.min(this.active + 1, this.lines.length - 1));
+            this.jumpToCue(Math.min(this.cue + 1, this.starts.length - 1));
         },
 
         toggle() {
@@ -350,53 +331,22 @@ document.addEventListener("alpine:init", () => {
             else bgm.startPlayback();
         },
 
+        // Klik baris: lompat ke baris itu pada putaran yang sedang berjalan.
         jump(index) {
+            const round = Math.floor(Math.max(this.cue, 0) / this.lines.length);
+            this.jumpToCue(round * this.lines.length + index);
+        },
+
+        jumpToCue(cue) {
             const bgm = window.kpriBgm;
-            if (!bgm || !this.sync) return;
+            if (!bgm || !this.sync || this.starts[cue] === undefined) return;
             this.pauseFollowUntil = 0;
-            bgm.startPlayback(this.starts()[index]);
+            bgm.startPlayback(this.starts[cue]);
         },
 
         clock(seconds) {
             const s = Math.max(0, Math.floor(seconds || 0));
             return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-        },
-
-        // Perekam waktu (hanya lokal): tandai saat tiap baris mulai dinyanyikan.
-        startRecording() {
-            this.rec = { on: true, idx: 0, times: [], saved: false };
-            this.calibrated = false;
-            window.kpriBgm?.startPlayback(0);
-        },
-
-        mark() {
-            const bgm = window.kpriBgm;
-            if (!bgm || this.rec.idx >= this.lines.length) return;
-            // Jari selalu telat sekitar seperempat detik dari suara; dikoreksi supaya sorotan tidak terlambat.
-            this.rec.times.push(Math.max(0, Math.round((bgm.currentTime() - 0.25) * 10) / 10));
-            this.rec.idx++;
-        },
-
-        undo() {
-            if (this.rec.idx === 0) return;
-            this.rec.times.pop();
-            this.rec.idx--;
-        },
-
-        async save() {
-            const response = await fetch(config.saveUrl, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    Accept: "application/json",
-                    "X-CSRF-TOKEN": config.token,
-                },
-                body: JSON.stringify({ times: this.rec.times }),
-            });
-            if (response.ok) {
-                this.rec.saved = true;
-                window.location.href = window.location.pathname;
-            }
         },
     }));
 

@@ -16,8 +16,7 @@
 
             <a href="{{ route('home') }}"
                 class="relative z-20 inline-flex items-center gap-x-2 rounded-full bg-white/10 px-3 py-2 transition-colors hover:bg-white/20"
-                aria-label="Kembali ke beranda"
-                wire:navigate>
+                aria-label="Kembali ke beranda">
                 <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round"
                         d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75V19.5A1.5 1.5 0 006 21h3.75v-4.5A1.5 1.5 0 0111.25 15h1.5A1.5 1.5 0 0114.25 16.5V21H18a1.5 1.5 0 001.5-1.5V9.75" />
@@ -59,8 +58,7 @@
             <div class="flex flex-1 flex-col justify-center p-5 sm:p-8 lg:p-10">
                 <div class="mb-4 flex items-center justify-between lg:hidden">
                     <a href="{{ route('home') }}"
-                        class="inline-flex items-center gap-2 text-sm font-semibold text-[#0b3a6e]"
-                        wire:navigate>
+                        class="inline-flex items-center gap-2 text-sm font-semibold text-[#0b3a6e]">
                         ← Beranda
                     </a>
                     <span class="text-sm font-bold text-[#0b3a6e]">KPRI KORPRI Banten</span>

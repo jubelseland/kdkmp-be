@@ -35,3 +35,8 @@ yarn-error.log
 
 # Handoff lirik (hanya untuk pengembang)
 /docs/implementation-liryc.md
+
+# Master batik mentah, situs memakai batik-*.webp
+/public/assets/images/1.png
+/public/assets/images/2.png
+/public/assets/images/3.png

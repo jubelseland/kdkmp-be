@@ -17,6 +17,7 @@
     </x-landing.header.page-hero>
 
     <x-landing.features.service-grid />
+    <x-landing.ornament.section-divider variant="3" from="#dde8f5" to="#ffffff" />
     <x-landing.download.cta bg="bg-white" />
 </div>
 @endsection

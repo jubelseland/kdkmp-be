@@ -69,7 +69,7 @@
                     {{ $slot }}
                 </div>
             </div>
-            <x-landing.ornament.batik-band variant="1" :fade="false" class="h-12 shrink-0 sm:h-16" />
+            <x-landing.ornament.batik-band variant="1" :fade="false" flush class="h-12 shrink-0 sm:h-16" />
         </div>
     </div>
     @fluxScripts

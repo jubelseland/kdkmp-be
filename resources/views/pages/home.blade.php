@@ -27,13 +27,21 @@
 
         <x-landing.features.main-feature />
 
+        <x-landing.ornament.section-divider variant="3" from="#eaf1f9" to="#dde8f5" />
+
         <x-landing.features.service-grid />
 
+        <x-landing.ornament.section-divider variant="1" from="#dde8f5" to="#0b3a6e" />
+
         <x-landing.registration.steps />
+
+        <x-landing.ornament.section-divider variant="3" from="#0b3a6e" to="#eaf1f9" />
 
         <x-landing.content.image-titles />
 
         <x-landing.blog.three-column :articles="$articles ?? null" :viewAllLink="route('news.index')" />
+
+        <x-landing.ornament.section-divider variant="1" from="#ffffff" to="#f8fafc" />
 
         <x-landing.download.cta />
     </main>

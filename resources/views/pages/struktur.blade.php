@@ -13,7 +13,7 @@
         description="Rapat Anggota, pengawas, pengurus, dan pengelola unit usaha yang menjalankan koperasi."
         image="assets/images/pengukuhan-barisan-pengurus.webp" />
 
-    <section class="bg-slate-100 pb-16 pt-10 sm:pb-24" aria-labelledby="bagan-title">
+    <section class="bg-white pb-16 pt-10 sm:pb-24" aria-labelledby="bagan-title">
         <div class="mx-auto max-w-7xl px-6 lg:px-8">
             <div data-reveal class="mx-auto max-w-3xl text-center">
                 <h2 id="bagan-title" class="text-3xl font-bold tracking-tight text-[#0b3a6e] sm:text-4xl">Bagan organisasi</h2>

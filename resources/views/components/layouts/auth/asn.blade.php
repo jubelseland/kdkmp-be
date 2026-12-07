@@ -55,8 +55,8 @@
         </div>
 
         {{-- Right: form --}}
-        <div class="h-full w-full overflow-y-auto bg-neutral-50 lg:w-1/2">
-            <div class="flex min-h-full flex-col justify-center p-5 sm:p-8 lg:p-10">
+        <div class="flex h-full w-full flex-col overflow-y-auto bg-neutral-50 lg:w-1/2">
+            <div class="flex flex-1 flex-col justify-center p-5 sm:p-8 lg:p-10">
                 <div class="mb-4 flex items-center justify-between lg:hidden">
                     <a href="{{ route('home') }}"
                         class="inline-flex items-center gap-2 text-sm font-semibold text-[#0b3a6e]"
@@ -69,6 +69,7 @@
                     {{ $slot }}
                 </div>
             </div>
+            <x-landing.ornament.batik-band variant="1" :fade="false" class="h-12 shrink-0 sm:h-16" />
         </div>
     </div>
     @fluxScripts

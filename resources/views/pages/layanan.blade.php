@@ -17,6 +17,6 @@
     </x-landing.header.page-hero>
 
     <x-landing.features.service-grid />
-    <x-landing.download.cta />
+    <x-landing.download.cta bg="bg-white" />
 </div>
 @endsection

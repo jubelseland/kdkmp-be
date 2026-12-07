@@ -1,4 +1,5 @@
-<section class="bg-slate-50" id="unduh">
+@props(['bg' => 'bg-slate-50'])
+<section class="{{ $bg }}" id="unduh">
   <div class="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
     <div class="kpri-cta relative overflow-hidden rounded-[1.75rem] bg-[#072845] shadow-xl sm:rounded-[2rem]">
       <div

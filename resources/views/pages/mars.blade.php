@@ -12,7 +12,7 @@
     description="Putar lagunya dan ikuti liriknya baris demi baris."
     image="assets/images/pengukuhan-sambutan.webp" />
 
-<section x-data="marsLyrics(@js($config))" :class="full && 'z-[60]'" class="relative isolate overflow-clip bg-[#eaf1f9] py-12 sm:py-20">
+<section x-data="marsLyrics(@js($config))" :class="full && 'z-[60]'" class="relative isolate overflow-clip bg-white py-12 sm:py-20">
   <img src="{{ asset('assets/images/ornamen-korpri.webp') }}" alt="" width="1000" height="989" loading="lazy"
     class="pointer-events-none absolute -z-10 max-w-none -right-32 top-16 w-[30rem] opacity-[0.13]" aria-hidden="true">
   <img src="{{ asset('assets/images/ornamen-korpri.webp') }}" alt="" width="1000" height="989" loading="lazy"

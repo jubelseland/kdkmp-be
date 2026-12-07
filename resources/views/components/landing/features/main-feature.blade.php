@@ -1,4 +1,5 @@
 {{-- Summary: manfaat bergabung untuk calon anggota ASN --}}
+@props(['bg' => 'bg-[#eaf1f9]'])
 @php
 $benefits = [
     [
@@ -19,7 +20,7 @@ $benefits = [
 ];
 @endphp
 
-<section class="relative isolate overflow-hidden bg-[#eaf1f9] py-20 sm:py-28" id="ringkasan">
+<section class="relative isolate overflow-hidden {{ $bg }} py-20 sm:py-28" id="ringkasan">
   <img src="{{ asset('assets/images/ornamen-korpri.webp') }}" alt="" width="1000" height="989" loading="lazy"
     class="pointer-events-none absolute -z-10 max-w-none -right-24 -top-20 w-[28rem] opacity-[0.13] sm:w-[36rem]" aria-hidden="true">
 

@@ -12,6 +12,6 @@
         image="assets/images/pengukuhan-penandatanganan.webp" />
 
     <x-landing.content.image-titles />
-    <x-landing.features.main-feature />
+    <x-landing.features.main-feature bg="bg-white" />
 </div>
 @endsection

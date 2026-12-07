@@ -90,7 +90,7 @@ $cover = $article->featured_image ? $article->featured_image_url : asset('assets
 </article>
 
 @if($relatedArticles->isNotEmpty())
-<section class="relative isolate overflow-hidden bg-[#eaf1f9] py-16 sm:py-24" aria-labelledby="lainnya">
+<section class="relative isolate overflow-hidden bg-white py-16 sm:py-24" aria-labelledby="lainnya">
   <img src="{{ asset('assets/images/ornamen-korpri.webp') }}" alt="" width="1000" height="989" loading="lazy"
     class="pointer-events-none absolute -z-10 max-w-none -right-28 top-6 w-[30rem] opacity-[0.13]" aria-hidden="true">
 

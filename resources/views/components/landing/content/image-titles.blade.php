@@ -6,7 +6,7 @@ $misi = [
 ];
 @endphp
 
-<section id="tentang" class="relative isolate overflow-hidden bg-[#eaf1f9] py-16 sm:py-24">
+<section id="tentang" class="relative isolate overflow-hidden bg-[#eaf1f9] pb-0 pt-16 sm:pt-24">
   <img src="{{ asset('assets/images/ornamen-korpri.webp') }}" alt="" width="1000" height="989" loading="lazy"
     class="pointer-events-none absolute -z-10 max-w-none -right-28 top-10 w-[30rem] opacity-[0.13]" aria-hidden="true">
 
@@ -83,7 +83,10 @@ $misi = [
         </a>
       </div>
     </div>
+  </div>
 
-    <x-landing.ornament.batik-band variant="2" data-reveal class="mt-10 h-16 sm:mt-14 sm:h-24" />
+  {{-- Pita batik penuh lebar sebagai transisi ke bagian putih di bawahnya: separuh atas biru muda, separuh bawah putih --}}
+  <div class="mt-12 bg-gradient-to-b from-[#eaf1f9] from-50% to-white to-50% sm:mt-16">
+    <x-landing.ornament.batik-band variant="2" :fade="false" class="h-16 sm:h-24" />
   </div>
 </section>

@@ -23,7 +23,7 @@ test('images visible on first paint are not lazy loaded', function (string $file
     expect(imageTagsFor($html, $file))->toHaveCount(1)
         ->and(imageTagsFor($html, $file)[0])->not->toContain('loading="lazy"');
 })->with([
-    'img-gallery-1.jpeg',
+    'pengukuhan-penyerahan-panji.webp',
     'logo-simkopdes-light.webp',
     'img-google-play.svg',
 ]);

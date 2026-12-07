@@ -10,7 +10,7 @@
     :parent-url="route('tentang')"
     title="Mars KORPRI"
     description="Putar lagunya dan ikuti liriknya baris demi baris."
-    image="assets/images/img-gallery-3.jpeg" />
+    image="assets/images/pengukuhan-sambutan.webp" />
 
 <section x-data="marsLyrics(@js($config))" :class="full && 'z-[60]'" class="relative isolate overflow-clip bg-[#eaf1f9] py-12 sm:py-20">
   <img src="{{ asset('assets/images/ornamen-korpri.webp') }}" alt="" width="1000" height="989" loading="lazy"

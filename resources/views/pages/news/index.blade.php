@@ -15,7 +15,7 @@ $chip = fn (bool $on) => $on
     crumb="Berita"
     title="Artikel & Berita"
     description="Informasi kegiatan, pengumuman, dan catatan layanan KPRI KORPRI Banten."
-    image="assets/images/img-gallery-1.jpeg" />
+    image="assets/images/pengukuhan-penyerahan-panji.webp" />
 
 <section class="relative isolate overflow-hidden bg-[#eaf1f9] py-14 sm:py-20">
   <img src="{{ asset('assets/images/ornamen-korpri.webp') }}" alt="" width="1000" height="989" loading="lazy"

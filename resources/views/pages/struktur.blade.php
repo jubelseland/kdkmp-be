@@ -11,7 +11,7 @@
         :parent-url="route('tentang')"
         title="Struktur organisasi KPRI KORPRI Banten"
         description="Rapat Anggota, pengawas, pengurus, dan pengelola unit usaha yang menjalankan koperasi."
-        image="assets/images/img-gallery-1.jpeg" />
+        image="assets/images/pengukuhan-barisan-pengurus.webp" />
 
     <section class="bg-slate-100 pb-16 pt-10 sm:pb-24" aria-labelledby="bagan-title">
         <div class="mx-auto max-w-7xl px-6 lg:px-8">

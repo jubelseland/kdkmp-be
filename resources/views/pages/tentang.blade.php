@@ -9,7 +9,7 @@
         crumb="Tentang Kami"
         title="Mengenal KPRI KORPRI Banten"
         description="Profil, visi dan misi, serta legalitas koperasi pegawai di lingkungan Pemerintah Provinsi Banten."
-        image="assets/images/img-gallery-3.jpeg" />
+        image="assets/images/pengukuhan-penandatanganan.webp" />
 
     <x-landing.content.image-titles />
     <x-landing.features.main-feature />

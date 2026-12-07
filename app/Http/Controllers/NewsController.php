@@ -38,7 +38,7 @@ class NewsController extends Controller
         // Transform for view compatibility
         $articles->getCollection()->transform(function ($article) {
             return [
-                'image' => $article->featured_image_url ?? asset('assets/images/img-gallery-1.jpeg'),
+                'image' => $article->featured_image_url ?? asset('assets/images/pengukuhan-penyerahan-panji.webp'),
                 'date' => $article->published_at?->format('Y-m-d'),
                 'date_display' => $article->formatted_published_date,
                 'category' => $article->category,
@@ -103,7 +103,7 @@ class NewsController extends Controller
 
         $relatedArticles = $relatedArticles->map(function ($related) {
                 return [
-                    'image' => $related->featured_image_url ?? asset('assets/images/img-gallery-1.jpeg'),
+                    'image' => $related->featured_image_url ?? asset('assets/images/pengukuhan-penyerahan-panji.webp'),
                     'date' => $related->published_at?->format('Y-m-d'),
                     'date_display' => $related->formatted_published_date,
                     'category' => $related->category,

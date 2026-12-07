@@ -33,7 +33,7 @@ Route::get('/', function () {
         ->map(function (Article $article) {
             return [
                 'image' => $article->featured_image_url
-                    ?? asset('assets/images/img-gallery-1.jpeg'),
+                    ?? asset('assets/images/pengukuhan-penyerahan-panji.webp'),
                 'date' => $article->published_at?->format('Y-m-d'),
                 'date_display' => $article->formatted_published_date,
                 'category' => $article->category,

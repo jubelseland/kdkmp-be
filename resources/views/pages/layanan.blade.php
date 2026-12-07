@@ -9,7 +9,7 @@
         crumb="Layanan"
         title="Layanan koperasi untuk ASN Provinsi Banten"
         description="Simpan pinjam, pengadaan barang dan jasa, kepemilikan kendaraan, dan cleaning service. Semua diajukan lewat satu keanggotaan."
-        image="assets/images/img-gallery-4.jpg">
+        image="assets/images/pengukuhan-barisan-pelantikan.webp">
         <x-slot:actions>
             <a href="{{ route('register') }}" class="inline-flex h-12 items-center justify-center rounded-md bg-[#c9a227] px-6 text-base font-semibold text-[#072845] transition hover:bg-[#e8d48b]">Daftar Anggota</a>
             <a href="https://wa.me/6281188092890" target="_blank" rel="noopener noreferrer" class="inline-flex h-12 items-center justify-center rounded-md border border-white/50 px-6 text-base font-semibold text-white transition hover:border-white hover:bg-white/10">Tanya via WhatsApp</a>

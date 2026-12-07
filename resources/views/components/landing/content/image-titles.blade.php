@@ -35,8 +35,8 @@ $misi = [
       {{-- Foto kegiatan: tinggi penuh di sisi kanan dua kotak teks --}}
       <figure data-reveal data-reveal-delay="100" class="overflow-hidden rounded-2xl bg-slate-100 lg:col-span-5 lg:row-span-2">
         <img
-          alt="Dokumentasi kegiatan koperasi (placeholder hingga foto RAT resmi tersedia)"
-          src="{{ asset('assets/images/img-gallery-1.jpeg') }}"
+          alt="Pembacaan naskah pada pengukuhan pengurus KORPRI"
+          src="{{ asset('assets/images/pengukuhan-pembacaan-naskah.webp') }}"
           width="900" height="1000"
           class="aspect-[4/3] size-full object-cover lg:aspect-auto"
           loading="lazy">
@@ -57,8 +57,8 @@ $misi = [
 
       <figure data-reveal class="overflow-hidden rounded-2xl bg-slate-100 lg:col-span-4">
         <img
-          alt="Dokumentasi operasional koperasi (placeholder)"
-          src="{{ asset('assets/images/img-gallery-2.jpeg') }}"
+          alt="Pengurus KORPRI berfoto bersama usai pengukuhan"
+          src="{{ asset('assets/images/pengukuhan-pengurus-berfoto.webp') }}"
           width="900" height="700"
           class="aspect-[4/3] size-full object-cover lg:aspect-auto"
           loading="lazy">

@@ -30,7 +30,7 @@ $share = [
     'wa' => 'https://wa.me/?text='.urlencode($article->title.' - '.$shareUrl),
     'fb' => 'https://www.facebook.com/sharer/sharer.php?u='.urlencode($shareUrl),
 ];
-$cover = $article->featured_image ? $article->featured_image_url : asset('assets/images/img-gallery-1.jpeg');
+$cover = $article->featured_image ? $article->featured_image_url : asset('assets/images/pengukuhan-penyerahan-panji.webp');
 @endphp
 
 <article class="bg-white pb-16 pt-28 sm:pb-24 sm:pt-32">

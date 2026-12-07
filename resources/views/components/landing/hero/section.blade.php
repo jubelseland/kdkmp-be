@@ -3,11 +3,11 @@
 @php
     $stats = is_array($stats) && count($stats) ? $stats : \App\Support\LandingStats::forHero();
 
-    // Foto kegiatan. Tambah foto baru cukup dengan menambah baris di sini (disarankan lebar 1600px ke atas).
+    // Foto kegiatan. Tambah foto baru cukup dengan menambah baris di sini (sumber saat ini 800px; makin lebar makin tajam, disarankan 1600px ke atas).
     $slides = [
-        ['src' => 'assets/images/img-gallery-1.jpeg', 'label' => 'Kegiatan anggota KPRI KORPRI Banten'],
-        ['src' => 'assets/images/img-gallery-2.jpeg', 'label' => 'Pertemuan dengan anggota koperasi'],
-        ['src' => 'assets/images/img-gallery-3.jpeg', 'label' => 'Sosialisasi layanan koperasi'],
+        ['src' => 'assets/images/pengukuhan-penyerahan-panji.webp', 'label' => 'Penyerahan panji pada pengukuhan pengurus KORPRI'],
+        ['src' => 'assets/images/pengukuhan-sambutan.webp', 'label' => 'Sambutan pada pengukuhan pengurus KORPRI'],
+        ['src' => 'assets/images/pengukuhan-barisan-pengurus.webp', 'label' => 'Pengurus KORPRI usai pengukuhan'],
     ];
 @endphp
 

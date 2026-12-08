@@ -34,7 +34,7 @@
         $backUrl = \App\Support\SafeIntendedUrl::isSafe($previousUrl) ? $previousUrl : route('home');
     @endphp
 
-    <div class="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-red-600 via-red-700 to-rose-900"
+    <div class="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-[#0b3a6e] via-[#0b3a6e] to-[#072845]"
          style="min-height: 100vh">
 
         <div class="pointer-events-none absolute -top-16 -left-16 h-56 w-56 rounded-full bg-white/10 blur-3xl"></div>
@@ -71,7 +71,7 @@
             </div>
 
             <div class="order-3 space-y-1">
-                <p class="text-sm text-red-100/90 sm:text-base">
+                <p class="text-sm text-blue-100/90 sm:text-base">
                     @if ($detailMessage)
                         {{ $detailMessage }}
                     @else
@@ -85,7 +85,7 @@
                    class="inline-flex items-center justify-center gap-1.5 rounded-xl
                           border-2 border-white/60 bg-white/10 px-6 py-2.5 text-sm font-bold text-white
                           backdrop-blur-sm transition hover:bg-white/20
-                          focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-red-700
+                          focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-[#0b3a6e]
                           sm:px-7 sm:py-3">
                     <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round"

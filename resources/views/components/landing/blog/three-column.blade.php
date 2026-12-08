@@ -30,11 +30,11 @@ $articles = is_array($articles) ? $articles : [];
       <div data-reveal class="mt-12 border border-dashed border-slate-300 bg-slate-50 px-6 py-12 text-center">
         <p class="text-base font-semibold text-[#0b3a6e]">Belum ada artikel yang dipublikasikan</p>
         <p class="mt-2 text-sm text-slate-600">
-          Pengurus dapat menambahkan berita dari panel admin. Sementara itu, lanjutkan ke pendaftaran anggota.
+          Pengurus dapat menambahkan berita dari panel admin. Sementara itu, unduh aplikasinya untuk mulai menjadi anggota.
         </p>
-        <a href="{{ route('register') }}"
+        <a href="#"
           class="mt-6 inline-flex rounded-md bg-[#c9a227] px-5 py-2.5 text-sm font-semibold text-[#072845] hover:bg-[#e8d48b]">
-          Daftar Anggota
+          Download Aplikasi
         </a>
       </div>
     @else

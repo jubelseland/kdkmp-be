@@ -52,9 +52,9 @@ $watermark = parse_url(asset('assets/logos/logo-korpri.svg'), PHP_URL_PATH);
                 <div>
                     <h3 class="text-sm font-semibold leading-6 text-white">Anggota</h3>
                     <ul role="list" class="mt-6 space-y-4">
-                        <li><a href="{{ route('register') }}" class="text-sm text-slate-300 hover:text-white">Daftar Anggota</a></li>
+                        <li><a href="#" class="text-sm text-slate-300 hover:text-white">Download Aplikasi</a></li>
                         <li><a href="{{ route('login') }}" class="text-sm text-slate-300 hover:text-white">Masuk</a></li>
-                        <li><a href="{{ route('home') }}#alur" class="text-sm text-slate-300 hover:text-white">Alur Pendaftaran</a></li>
+                        <li><a href="{{ route('home') }}#alur" class="text-sm text-slate-300 hover:text-white">Cara Memulai</a></li>
                         <li><a href="{{ route('privacy.policy') }}" class="text-sm text-slate-300 hover:text-white">Privasi</a></li>
                         <li><a href="{{ route('terms.of.service') }}" class="text-sm text-slate-300 hover:text-white">Syarat & Ketentuan</a></li>
                     </ul>

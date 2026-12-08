@@ -13,9 +13,9 @@ $benefits = [
         'link' => ['Lihat layanan', route('layanan')],
     ],
     [
-        'title' => 'Pendaftaran digital',
-        'body' => 'Calon anggota dapat memulai pendaftaran dari tombol di situs ini, lalu melengkapi berkas sesuai panduan pengurus.',
-        'link' => ['Mulai daftar', route('register')],
+        'title' => 'Pendaftaran lewat aplikasi',
+        'body' => 'Calon anggota mengunduh aplikasi, mendaftar di dalamnya, lalu melengkapi berkas sesuai panduan pengurus.',
+        'link' => ['Download aplikasi', '#'],
     ],
 ];
 @endphp
@@ -40,9 +40,9 @@ $benefits = [
           KPRI KORPRI Banten melayani pegawai di lingkungan Pemerintah Provinsi Banten: simpan pinjam, pengadaan, kendaraan, dan layanan pendukung seperti cleaning service.
         </p>
         <div data-reveal data-reveal-delay="240" class="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <a href="{{ route('register') }}"
+          <a href="#"
             class="inline-flex h-12 items-center justify-center rounded-md bg-[#c9a227] px-6 text-base font-semibold text-[#072845] transition hover:bg-[#e8d48b]">
-            Daftar Anggota
+            Download Aplikasi
           </a>
           <a href="{{ route('layanan') }}"
             class="inline-flex h-12 items-center justify-center rounded-md border border-[#0b3a6e]/30 px-6 text-base font-semibold text-[#0b3a6e] transition hover:border-[#0b3a6e] hover:bg-white">

@@ -66,8 +66,8 @@ $statuses = [
             Kirim lewat WhatsApp
           </button>
           <p class="text-center text-base text-slate-700">
-            Atau daftar langsung:
-            <a href="{{ route('register') }}" class="font-semibold text-[#1a5fad] underline underline-offset-4 hover:text-[#0b3a6e]">Daftar Anggota</a>
+            Atau unduh aplikasinya:
+            <a href="#" class="font-semibold text-[#1a5fad] underline underline-offset-4 hover:text-[#0b3a6e]">Download Aplikasi</a>
           </p>
         </form>
       </div>

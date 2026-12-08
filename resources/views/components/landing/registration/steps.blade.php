@@ -1,19 +1,19 @@
 @php
 $steps = [
     [
-        'title' => 'Daftar akun',
-        'body' => 'Mulai dari tombol Daftar Anggota. Siapkan NIP/NIK dan data kepegawaian di lingkungan Pemprov Banten.',
+        'title' => 'Unduh aplikasi',
+        'body' => 'Unduh aplikasi KPRI Mobile dari Google Play, lalu buka aplikasinya di ponsel Anda.',
+        'prep' => ['Ponsel Android', 'Koneksi internet', 'Akun Google Play'],
+    ],
+    [
+        'title' => 'Daftar di aplikasi',
+        'body' => 'Pilih daftar anggota di aplikasi. Siapkan NIP/NIK dan data kepegawaian di lingkungan Pemprov Banten.',
         'prep' => ['NIP atau NIK Anda', 'Data kepegawaian & unit kerja', 'Nomor HP yang aktif'],
     ],
     [
         'title' => 'Lengkapi berkas',
-        'body' => 'Unggah dokumen yang diminta pengurus (identitas, surat keterangan, dan kelengkapan lain sesuai ketentuan).',
-        'prep' => ['Foto atau scan identitas', 'Surat keterangan', 'Kelengkapan lain sesuai ketentuan'],
-    ],
-    [
-        'title' => 'Verifikasi pengurus',
-        'body' => 'Tim koperasi meninjau data. Status pendaftaran dapat dipantau setelah akun aktif.',
-        'prep' => ['Data diperiksa pengurus', 'Status dapat dipantau di akun Anda', 'Anda cukup menunggu hasilnya'],
+        'body' => 'Unggah dokumen yang diminta pengurus. Tim koperasi meninjau data dan status dapat dipantau di aplikasi.',
+        'prep' => ['Foto atau scan identitas', 'Surat keterangan', 'Status dipantau di aplikasi'],
     ],
     [
         'title' => 'Aktif & ajukan layanan',
@@ -40,9 +40,9 @@ $total = count($steps);
   </div>
   <div class="mx-auto max-w-7xl px-6 pt-16 lg:px-8 lg:pt-24">
     <div data-reveal class="mx-auto max-w-3xl text-center">
-      <h2 class="text-lg font-semibold leading-7 text-[#e8d48b]">Alur Pendaftaran</h2>
+      <h2 class="text-lg font-semibold leading-7 text-[#e8d48b]">Cara Memulai</h2>
       <p class="mt-2 text-3xl font-bold tracking-tight sm:text-5xl">
-        Empat langkah menjadi anggota
+        Empat langkah memakai aplikasi
       </p>
       <p class="mt-6 text-lg leading-8 text-slate-200 sm:text-xl">
         Gulir pelan ke bawah. Tiap langkah muncul satu per satu, lengkap dengan apa yang perlu Anda siapkan.
@@ -74,9 +74,9 @@ $total = count($steps);
     </ol>
 
     <div data-reveal class="mt-10 pb-16 text-center lg:hidden">
-      <a href="{{ route('register') }}"
+      <a href="#"
         class="inline-flex min-h-12 items-center justify-center rounded-lg bg-[#c9a227] px-8 py-3 text-lg font-semibold text-[#072845] transition hover:bg-[#e8d48b]">
-        Mulai Daftar
+        Download Aplikasi
       </a>
     </div>
   </div>
@@ -128,9 +128,9 @@ $total = count($steps);
           </div>
 
           <div class="mt-10">
-            <a href="{{ route('register') }}"
+            <a href="#"
               class="inline-flex min-h-12 items-center justify-center rounded-lg bg-[#c9a227] px-8 py-3 text-lg font-semibold text-[#072845] transition hover:bg-[#e8d48b]">
-              Mulai Daftar
+              Download Aplikasi
             </a>
           </div>
         </div>

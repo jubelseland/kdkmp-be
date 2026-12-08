@@ -28,14 +28,10 @@
             Pusat layanan digital untuk anggota KPRI
           </h2>
           <p class="mx-auto mt-5 max-w-xl text-base leading-7 text-slate-200 sm:text-lg sm:leading-8 lg:mx-0 lg:max-w-[26rem]">
-            Pantau simpanan, cek status keanggotaan, dan akses pengumuman koperasi dari aplikasi mobile. Daftar dulu di web, lalu lanjut kelola lewat app.
+            Pantau simpanan, cek status keanggotaan, dan akses pengumuman koperasi dari aplikasi mobile. Unduh aplikasinya, daftar di dalamnya, lalu kelola keanggotaan dari ponsel.
           </p>
 
           <div class="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
-            <a href="{{ route('register') }}"
-              class="inline-flex h-12 items-center justify-center rounded-md bg-[#c9a227] px-6 text-base font-semibold text-[#072845] transition hover:bg-[#e8d48b]">
-              Daftar Anggota
-            </a>
             <x-landing.download.play-store-badge
               :href="config('app.mobile_apps.member')"
               size="md"
@@ -188,7 +184,7 @@
       <div class="space-y-[3cqw] px-[4.5cqw] pt-[4cqw]">
         @foreach([
           ['Terbaru', 'Rapat Anggota Tahunan', 'Undangan dan bahan rapat untuk seluruh anggota.'],
-          [null, 'Pendaftaran anggota baru', 'Daftar lewat web, pantau statusnya di aplikasi.'],
+          [null, 'Pendaftaran anggota baru', 'Daftar lewat aplikasi, pantau statusnya di sana.'],
           [null, 'Layanan pengadaan', 'Pengajuan pengadaan barang dan jasa melalui koperasi.'],
           [null, 'Info simpan pinjam', 'Ketentuan terbaru dari pengurus koperasi.'],
           [null, 'Kepemilikan kendaraan', 'Skema kepemilikan kendaraan melalui koperasi.'],

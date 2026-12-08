@@ -58,9 +58,9 @@ $tones = [
         </ul>
 
         <div class="mt-auto pt-10">
-          <a href="{{ route('register') }}"
+          <a href="#"
             class="inline-flex h-12 w-fit items-center justify-center rounded-md bg-[#c9a227] px-6 text-base font-semibold text-[#072845] transition hover:bg-[#e8d48b]">
-            Daftar untuk mengajukan
+            Download untuk mengajukan
           </a>
         </div>
       </article>

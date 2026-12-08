@@ -64,7 +64,7 @@ class SuperadminUmumPanelProvider extends PanelProvider
             ->brandLogoHeight('3rem')
             ->favicon(asset('assets/icons/favicon-maskot-32.png'))
             ->colors([
-                'primary' => Color::Violet,
+                'primary' => Color::hex('#0b3a6e'),
             ])
             ->navigationGroups(DinasMenu::groups())
             ->resources([

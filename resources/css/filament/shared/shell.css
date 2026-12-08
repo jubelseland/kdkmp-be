@@ -17,14 +17,6 @@
     --app-scrollbar-thumb-hover: color-mix(in oklab, var(--gray-500) 70%, transparent);
 }
 
-/* Warna bingkai ditentukan panel yang sedang dibuka (kelas di body), bukan oleh tema:
- * saat pindah panel tanpa muat ulang, kedua file tema tetap termuat, sehingga nilai
- * global akan menang mengikuti file yang terakhir dimuat. Bawaan navy (sama dengan landing). */
-.fi-body.fi-panel-koperasi,
-.fi-body.fi-panel-superadmin-umum {
-    --app-shell-color: #2e1065;
-}
-
 .fi-body.fi-body-has-topbar {
     background-color: var(--app-shell-bg);
 }

@@ -181,7 +181,7 @@ class OrdersRelationManager extends RelationManager
                     ->color(fn($state) => match ($state) {
                         'pending' => 'warning',
                         'processed' => 'primary',
-                        'on_delivery' => 'purple',
+                        'on_delivery' => 'info',
                         'delivered' => 'success',
                         'completed' => 'success',
                         'cancelled' => 'danger',

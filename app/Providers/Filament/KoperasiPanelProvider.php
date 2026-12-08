@@ -59,7 +59,7 @@ class KoperasiPanelProvider extends PanelProvider
             ->brandLogoHeight('3rem')
             ->favicon(asset('assets/icons/favicon-maskot-32.png'))
             ->colors([
-                'primary' => Color::Violet,
+                'primary' => Color::hex('#0b3a6e'),
             ])
             ->navigationGroups(CooperativeMenu::groups())
             ->navigationItems([CooperativeOnboarding::progressNavigationItem()])

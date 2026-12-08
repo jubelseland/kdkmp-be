@@ -8,7 +8,7 @@
   <div class="mx-auto max-w-7xl px-6 lg:px-8 py-4">
     <ol class="flex items-center gap-x-2 text-sm">
       <li class="flex items-center gap-x-2">
-        <a href="{{ route('home') }}" class="flex items-center gap-x-2 text-gray-500 dark:text-gray-400 hover:text-[#A72283] dark:hover:text-purple-300 transition-colors">
+        <a href="{{ route('home') }}" class="flex items-center gap-x-2 text-gray-500 dark:text-gray-400 hover:text-[#0b3a6e] dark:hover:text-blue-300 transition-colors">
           <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
           </svg>
@@ -19,7 +19,7 @@
         </svg>
       </li>
       <li class="flex items-center gap-x-2">
-        <span class="flex items-center gap-x-2 text-[#A72283] dark:text-purple-300 font-medium">
+        <span class="flex items-center gap-x-2 text-[#0b3a6e] dark:text-blue-300 font-medium">
           <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125v-9M12 9v6m3-3H9" />
           </svg>
@@ -32,7 +32,7 @@
 @endsection
 
 @section('hero')
-<section class="relative bg-gradient-to-br from-[#A72283] to-[#400D31] dark:from-[#A72283] dark:to-[#400D31] py-16 sm:py-20 lg:py-24 overflow-hidden">
+<section class="relative bg-gradient-to-br from-[#0b3a6e] to-[#072845] dark:from-[#0b3a6e] dark:to-[#072845] py-16 sm:py-20 lg:py-24 overflow-hidden">
   <div class="absolute inset-0">
     <div class="absolute top-0 right-0 w-96 h-96 bg-white opacity-20 rounded-full blur-3xl transform translate-x-1/2 -translate-y-1/2"></div>
     <div class="absolute bottom-0 left-0 w-96 h-96 bg-white opacity-20 rounded-full blur-3xl transform -translate-x-1/2 translate-y-1/2"></div>
@@ -55,10 +55,10 @@
         data-aos="fade-up"
         data-aos-delay="300">
         Syarat &amp; Ketentuan
-        <span class="absolute bottom-0 left-0 w-full h-1 bg-purple-300 dark:bg-purple-400 scale-x-0 group-hover:scale-x-100 transition-transform duration-500 origin-left"></span>
+        <span class="absolute bottom-0 left-0 w-full h-1 bg-blue-300 dark:bg-blue-400 scale-x-0 group-hover:scale-x-100 transition-transform duration-500 origin-left"></span>
       </h1>
 
-      <p class="text-lg leading-8 text-purple-50 sm:text-xl"
+      <p class="text-lg leading-8 text-blue-50 sm:text-xl"
         data-aos="fade-up"
         data-aos-delay="500">
         Ketentuan penggunaan situs web dan aplikasi mobile portal koperasi
@@ -83,7 +83,7 @@
           <p class="text-sm text-gray-500 dark:text-gray-400">Terakhir diperbarui: 14 April 2026</p>
         </div>
         <div class="px-6 sm:px-8 pb-10">
-          <div class="prose prose-lg dark:prose-invert max-w-none prose-headings:text-gray-900 dark:prose-headings:text-white prose-a:text-[#A72283] dark:prose-a:text-purple-300">
+          <div class="prose prose-lg dark:prose-invert max-w-none prose-headings:text-gray-900 dark:prose-headings:text-white prose-a:text-[#0b3a6e] dark:prose-a:text-blue-300">
             <p>
               Syarat &amp; Ketentuan (&quot;S&amp;K&quot;) ini mengatur penggunaan situs web dan aplikasi mobile <strong>SIMERAHPUTIH Diskum Kabupaten Tangerang</strong> (selanjutnya &quot;Layanan&quot;) yang diselenggarakan oleh Dinas Koperasi &amp; UMKM Kabupaten Tangerang dan/atau pihak yang ditunjuk (selanjutnya &quot;Kami&quot;).
             </p>
@@ -157,7 +157,7 @@
             </p>
 
             <p class="pt-4 border-t border-gray-200 dark:border-gray-700 not-prose">
-              <a href="{{ route('privacy.policy') }}" class="font-semibold text-[#A72283] dark:text-purple-300 hover:underline">Lihat Kebijakan Privasi</a>
+              <a href="{{ route('privacy.policy') }}" class="font-semibold text-[#0b3a6e] dark:text-blue-300 hover:underline">Lihat Kebijakan Privasi</a>
             </p>
           </div>
         </div>

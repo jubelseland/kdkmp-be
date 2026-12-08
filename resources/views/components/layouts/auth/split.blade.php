@@ -12,8 +12,8 @@
             $isKdkmp = \App\Support\AuthPortal::fromRequest() === \App\Support\AuthPortal::KDKMP;
             $gradientClass = $isKdkmp
                 ? 'bg-gradient-to-br from-red-600 via-red-700 to-rose-900'
-                : 'bg-gradient-to-br from-[#A72283] to-blue-800';
-            $accentColor = $isKdkmp ? '#e20e1a' : '#A72283';
+                : 'bg-gradient-to-br from-[#0b3a6e] to-blue-800';
+            $accentColor = $isKdkmp ? '#e20e1a' : '#0b3a6e';
         @endphp
         <div class="bg-muted relative hidden w-1/2 h-full flex-col p-10 text-white lg:flex overflow-hidden shrink-0">
             <!-- Dynamic Gradient Background -->

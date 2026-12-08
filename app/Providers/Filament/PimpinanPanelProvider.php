@@ -51,7 +51,7 @@ class PimpinanPanelProvider extends PanelProvider
             ->brandLogoHeight('3rem')
             ->favicon(asset('assets/icons/favicon-maskot-32.png'))
             ->colors([
-                'primary' => Color::Red,
+                'primary' => Color::hex('#0b3a6e'),
             ])
             ->discoverPages(in: app_path('Filament/Pimpinan/Pages'), for: 'App\\Filament\\Pimpinan\\Pages')
             ->pages([

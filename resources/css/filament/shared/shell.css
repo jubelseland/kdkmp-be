@@ -5,7 +5,7 @@
  * tidak terkena karena semua aturan dibatasi ke .fi-body-has-topbar.
  */
 .fi-body {
-    --app-shell-color: #450a0a;
+    --app-shell-color: #072845;
     --topbar-height: 4rem;
     --app-shell-gap: 0.625rem;
     --app-shell-radius: 1.5rem;
@@ -19,7 +19,7 @@
 
 /* Warna bingkai ditentukan panel yang sedang dibuka (kelas di body), bukan oleh tema:
  * saat pindah panel tanpa muat ulang, kedua file tema tetap termuat, sehingga nilai
- * global akan menang mengikuti file yang terakhir dimuat. Bawaan merah tua (KDKMP). */
+ * global akan menang mengikuti file yang terakhir dimuat. Bawaan navy (sama dengan landing). */
 .fi-body.fi-panel-koperasi,
 .fi-body.fi-panel-superadmin-umum {
     --app-shell-color: #2e1065;

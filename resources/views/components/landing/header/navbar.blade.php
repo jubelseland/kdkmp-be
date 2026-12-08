@@ -135,10 +135,6 @@ $active = fn (string ...$routes) => request()->routeIs(...$routes);
       <a href="{{ route('dashboard') }}" class="{{ $item }} {{ $base }}" :class="{{ $whenScrolled }}">Dashboard</a>
       @else
       <a href="{{ route('login') }}" class="{{ $item }} {{ $base }}" :class="{{ $whenScrolled }}">Masuk</a>
-      <a href="{{ route('register') }}"
-        class="rounded-full bg-[#c9a227] px-5 py-2.5 text-base font-semibold text-[#072845] shadow-sm transition-colors hover:bg-[#e8d48b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c9a227]">
-        Daftar
-      </a>
       @endauth
     </div>
   </nav>

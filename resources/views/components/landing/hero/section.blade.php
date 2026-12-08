@@ -48,15 +48,14 @@
         </h1>
 
         <p data-reveal data-reveal-delay="160" class="mt-5 max-w-xl text-base leading-7 text-white/90 sm:text-lg sm:leading-8">
-          Simpan pinjam, pengadaan barang dan jasa, kepemilikan kendaraan, dan cleaning service untuk pegawai di lingkungan Pemprov Banten. Daftar jadi anggota langsung dari situs ini.
+          Simpan pinjam, pengadaan barang dan jasa, kepemilikan kendaraan, dan cleaning service untuk pegawai di lingkungan Pemprov Banten. Unduh aplikasinya untuk mulai menjadi anggota.
         </p>
 
         <div data-reveal data-reveal-delay="240" class="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
           <a
-            href="{{ route('register') }}"
+            href="#"
             class="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#c9a227] px-6 text-base font-semibold text-[#072845] shadow-sm transition hover:bg-[#e8d48b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c9a227]">
-            Daftar Keanggotaan Koperasi
-            <span aria-hidden="true">›</span>
+            Download Aplikasi
           </a>
           <a
             href="#layanan"

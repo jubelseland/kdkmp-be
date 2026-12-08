@@ -94,11 +94,6 @@
             @click="mobileMenuOpen = false">
             Masuk
           </a>
-          <a href="{{ route('register') }}"
-            class="-mx-3 mt-2 block rounded-md bg-[#c9a227] px-3 py-2.5 text-center text-base font-semibold text-[#072845] hover:bg-[#e8d48b]"
-            @click="mobileMenuOpen = false">
-            Daftar Anggota
-          </a>
           @endauth
         </div>
       </div>

@@ -38,7 +38,7 @@ new #[Layout('components.layouts.auth')] #[Title('Lupa Kata Sandi')] class exten
     $kdkmpAuth = $authPortal === 'kdkmp';
     $accentLink = $kdkmpAuth
         ? '!text-red-600 hover:!text-red-700'
-        : '!text-[#0b3a6e] hover:!text-[#072845]';
+        : '!text-[#2872c8] hover:!text-[#1d54a0]';
 @endphp
 
 <div class="flex flex-col gap-6 text-zinc-900">
@@ -61,7 +61,7 @@ new #[Layout('components.layouts.auth')] #[Title('Lupa Kata Sandi')] class exten
         <flux:button
             variant="primary"
             type="submit"
-            class="w-full text-white shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 {{ $kdkmpAuth ? '!bg-red-600 hover:!bg-red-700 focus-visible:outline-red-600' : '!bg-[#0b3a6e] hover:!bg-[#072845] focus-visible:outline-[#0b3a6e]' }}"
+            class="w-full text-white shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 {{ $kdkmpAuth ? '!bg-red-600 hover:!bg-red-700 focus-visible:outline-red-600' : '!bg-[#2872c8] hover:!bg-[#1d54a0] focus-visible:outline-[#2872c8]' }}"
             data-test="email-password-reset-link-button">
             {{ __('Kirim link reset kata sandi') }}
         </flux:button>

@@ -33,7 +33,7 @@ Route::get('/', function () {
         ->map(function (Article $article) {
             return [
                 'image' => $article->featured_image_url
-                    ?? asset('assets/images/pengukuhan-penyerahan-panji.webp'),
+                    ?? asset('assets/images/og-hub.jpg'),
                 'date' => $article->published_at?->format('Y-m-d'),
                 'date_display' => $article->formatted_published_date,
                 'category' => $article->category,
@@ -48,16 +48,58 @@ Route::get('/', function () {
         })
         ->toArray();
 
-    $stats = LandingStats::forHero();
+    $stats = \App\Support\HubLanding::stats();
+    $tenants = \App\Support\HubLanding::tenants();
 
-    return view('pages.home', compact('articles', 'stats'));
+    return view('pages.hub.home', compact('articles', 'stats', 'tenants'));
 })->name('home');
+
+Route::get('/daftar-koperasi', function () {
+    return view('pages.hub.koperasi', ['tenants' => \App\Support\HubLanding::tenants(60), 'stats' => \App\Support\HubLanding::stats()]);
+})->name('koperasi.index');
+
+Route::view('/tentang', 'pages.hub.tentang')->name('tentang');
+
+Route::get('/portal/{slug}', function (string $slug) {
+    $portal = \App\Models\Cooperative::query()
+        ->where('status', 'active')
+        ->where('slug', $slug)
+        ->with('village.district')
+        ->firstOrFail();
+
+    $byGender = $portal->members()->where('membership_status', 'active')
+        ->selectRaw('gender, COUNT(*) as total')->groupBy('gender')->pluck('total', 'gender');
+    $male = (int) ($byGender['male'] ?? 0);
+    $female = (int) ($byGender['female'] ?? 0);
+
+    $articles = Article::published()->latest('published_at')->take(3)->get()->map(fn (Article $a) => [
+        'image' => $a->featured_image_url ?? asset('assets/images/og-hub.jpg'),
+        'date_display' => $a->formatted_published_date,
+        'category' => $a->category,
+        'title' => $a->title,
+        'excerpt' => $a->excerpt,
+        'link' => route('news.show', $a->slug),
+    ])->all();
+
+    return view('pages.hub.portal', [
+        'portal' => $portal,
+        'location' => collect([$portal->village?->name, $portal->village?->district?->name])->filter()->implode(', '),
+        'members' => $male + $female,
+        'male' => $male,
+        'female' => $female,
+        'units' => $portal->businessActivities()->get(),
+        'pengurus' => $portal->pengurus()->get(),
+        'pengawas' => $portal->pengawas()->get(),
+        'monthly' => \App\Support\HubLanding::memberMonthly($portal),
+        'gallery' => $portal->galleryPhotos()->take(5)->get(),
+        'articles' => $articles,
+    ]);
+})->name('portal');
 
 Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
 Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
 
 Route::view('/layanan', 'pages.layanan')->name('layanan');
-Route::view('/tentang', 'pages.tentang')->name('tentang');
 Route::view('/tentang/struktur-organisasi', 'pages.struktur')->name('tentang.struktur');
 Route::get('/tentang/mars-korpri', [MarsController::class, 'show'])->name('tentang.mars');
 Route::view('/kontak', 'pages.kontak')->name('kontak');

@@ -204,14 +204,14 @@ new #[Layout('components.layouts.auth.asn')] #[Title('Daftar Anggota')] class ex
                         wire:click="goToStep({{ $num }})"
                         @class([
                             'flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition duration-200',
-                            'bg-white text-[#0b3a6e] shadow-sm' => $step === $num,
+                            'bg-white text-[#2872c8] shadow-sm' => $step === $num,
                             'text-zinc-500 hover:text-zinc-700' => $step !== $num,
                         ])
                         @if ($step === $num) aria-current="step" @endif>
                         <span @class([
                             'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold transition',
-                            'bg-[#0b3a6e] text-white' => $step === $num,
-                            'bg-[#c9a227] text-[#072845]' => $step !== $num && $step > $num,
+                            'bg-[#2872c8] text-white' => $step === $num,
+                            'bg-[#c9a227] text-[#1d54a0]' => $step !== $num && $step > $num,
                             'bg-zinc-200 text-zinc-500' => $step !== $num && $step < $num,
                         ])>
                             @if ($step > $num)
@@ -293,7 +293,7 @@ new #[Layout('components.layouts.auth.asn')] #[Title('Daftar Anggota')] class ex
             @if ($step === 1)
                 <button
                     type="submit"
-                    class="inline-flex items-center justify-center rounded-lg bg-[#0b3a6e] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#072845] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c9a227]"
+                    class="inline-flex items-center justify-center rounded-lg bg-[#2872c8] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1f62b4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c9a227]"
                     wire:loading.attr="disabled"
                     wire:target="nextStep">
                     <span wire:loading.remove wire:target="nextStep">Lanjut →</span>
@@ -302,7 +302,7 @@ new #[Layout('components.layouts.auth.asn')] #[Title('Daftar Anggota')] class ex
             @else
                 <button
                     type="submit"
-                    class="inline-flex items-center justify-center rounded-lg bg-[#0b3a6e] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#072845] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c9a227]"
+                    class="inline-flex items-center justify-center rounded-lg bg-[#2872c8] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1f62b4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c9a227]"
                     wire:loading.attr="disabled"
                     wire:target="register">
                     <span wire:loading.remove wire:target="register">Kirim pendaftaran</span>
@@ -314,6 +314,6 @@ new #[Layout('components.layouts.auth.asn')] #[Title('Daftar Anggota')] class ex
 
     <p class="text-center text-sm text-zinc-600">
         Sudah punya akun?
-        <a href="{{ route('login') }}" class="font-semibold text-[#0b3a6e] hover:text-[#1a5fad]" wire:navigate>Masuk</a>
+        <a href="{{ route('login') }}" class="font-semibold text-[#2872c8] hover:text-[#1f62b4]" wire:navigate>Masuk</a>
     </p>
 </div>

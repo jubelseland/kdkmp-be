@@ -1,7 +1,7 @@
-@props(['side' => 'left'])
+@props(['side' => 'left', 'plain' => false])
 
 <div {{ $attributes->class(['aspect-[9/18.5] [container-type:inline-size]']) }} aria-hidden="true">
-  <div class="relative h-full rounded-[15cqw] bg-gradient-to-b from-slate-200 via-slate-500 to-slate-400 p-[0.9cqw] shadow-[0_30px_46px_rgba(0,0,0,0.5)]">
+  <div class="relative h-full rounded-[15cqw] bg-gradient-to-b from-slate-200 via-slate-500 to-slate-400 p-[0.9cqw] {{ $plain ? 'shadow-[0_0_0_1px_rgba(40,114,200,0.18)]' : 'shadow-[0_30px_46px_rgba(0,0,0,0.5)]' }}">
     @if($side === 'left')
     <span class="absolute -left-[0.7cqw] top-[22cqw] h-[8cqw] w-[1cqw] rounded-l bg-slate-400"></span>
     <span class="absolute -left-[0.7cqw] top-[33cqw] h-[14cqw] w-[1cqw] rounded-l bg-slate-400"></span>

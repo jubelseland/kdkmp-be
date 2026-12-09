@@ -144,13 +144,13 @@ new #[Layout('components.layouts.auth')] #[Title('Masuk')] class extends Compone
     $asnAuth = $authPortal === '';
     $accentLink = $kdkmpAuth
         ? '!text-red-600 hover:!text-red-700'
-        : ($asnAuth ? '!text-[#0b3a6e] hover:!text-[#1a5fad]' : '!text-[#0b3a6e] hover:!text-[#072845]');
+        : ($asnAuth ? '!text-[#2872c8] hover:!text-[#1f62b4]' : '!text-[#2872c8] hover:!text-[#1f62b4]');
     $secondaryLink = $kdkmpAuth
         ? 'text-red-600 hover:text-red-700 font-semibold'
-        : ($asnAuth ? 'text-[#0b3a6e] hover:text-[#1a5fad] font-semibold' : 'text-[#0b3a6e] hover:text-[#072845] font-semibold');
+        : ($asnAuth ? 'text-[#2872c8] hover:text-[#1f62b4] font-semibold' : 'text-[#2872c8] hover:text-[#1f62b4] font-semibold');
     $submitBtn = $kdkmpAuth
         ? 'bg-red-600 hover:bg-red-700 focus-visible:outline-red-600'
-        : ($asnAuth ? 'bg-[#0b3a6e] hover:bg-[#072845] focus-visible:outline-[#c9a227]' : 'bg-[#0b3a6e] hover:bg-[#072845] focus-visible:outline-[#0b3a6e]');
+        : ($asnAuth ? 'bg-[#2872c8] hover:bg-[#1f62b4] focus-visible:outline-[#c9a227]' : 'bg-[#2872c8] hover:bg-[#1f62b4] focus-visible:outline-[#2872c8]');
 @endphp
 
 <div class="flex flex-col gap-6 text-zinc-900">

@@ -210,10 +210,10 @@ new #[Layout('components.layouts.auth.split')] #[Title('Daftar')] class extends 
     $kdkmpAuth = $authPortal === 'kdkmp';
     $accentLink = $kdkmpAuth
         ? 'text-red-600 hover:text-red-700 font-semibold'
-        : 'text-[#0b3a6e] hover:text-[#072845] font-semibold';
+        : 'text-[#2872c8] hover:text-[#1d54a0] font-semibold';
     $submitBtn = $kdkmpAuth
         ? 'bg-red-600 hover:bg-red-700 focus-visible:outline-red-600'
-        : 'bg-[#0b3a6e] hover:bg-[#072845] focus-visible:outline-[#0b3a6e]';
+        : 'bg-[#2872c8] hover:bg-[#1d54a0] focus-visible:outline-[#2872c8]';
 @endphp
 
 <div
@@ -232,7 +232,7 @@ new #[Layout('components.layouts.auth.split')] #[Title('Daftar')] class extends 
             <button
                 type="button"
                 x-on:click="registrationChoice = 'admin'"
-                class="rounded-2xl border bg-white px-4 py-4 text-left shadow-sm transition hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 {{ $kdkmpAuth ? 'border-red-200 hover:border-red-400 focus-visible:outline-red-600' : 'border-blue-200 hover:border-blue-400 focus-visible:outline-[#0b3a6e]' }}">
+                class="rounded-2xl border bg-white px-4 py-4 text-left shadow-sm transition hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 {{ $kdkmpAuth ? 'border-red-200 hover:border-red-400 focus-visible:outline-red-600' : 'border-blue-200 hover:border-blue-400 focus-visible:outline-[#2872c8]' }}">
                 <p class="text-sm font-semibold {{ $kdkmpAuth ? 'text-red-700' : 'text-blue-700' }}">Admin / Pengurus & Pengawas</p>
                 <p class="mt-1 text-xs text-zinc-500">Mengelola operasional dan laporan koperasi.</p>
             </button>
@@ -240,7 +240,7 @@ new #[Layout('components.layouts.auth.split')] #[Title('Daftar')] class extends 
             <button
                 type="button"
                 x-on:click="window.open(@js(config('app.mobile_apps.member')), '_blank')"
-                class="flex items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-4 text-left shadow-sm transition hover:bg-white hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 {{ $kdkmpAuth ? 'hover:border-red-200 focus-visible:outline-red-600' : 'hover:border-blue-200 focus-visible:outline-[#0b3a6e]' }}">
+                class="flex items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-4 text-left shadow-sm transition hover:bg-white hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 {{ $kdkmpAuth ? 'hover:border-red-200 focus-visible:outline-red-600' : 'hover:border-blue-200 focus-visible:outline-[#2872c8]' }}">
                 <div>
                     <p class="text-sm font-semibold text-zinc-700">Anggota Koperasi</p>
                     <p class="mt-1 text-xs text-zinc-500">Daftar via aplikasi mobile resmi</p>
@@ -256,7 +256,7 @@ new #[Layout('components.layouts.auth.split')] #[Title('Daftar')] class extends 
             <button
                 type="button"
                 x-on:click="window.open(@js(config('app.mobile_apps.courier')), '_blank')"
-                class="flex items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-4 text-left shadow-sm transition hover:bg-white hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 {{ $kdkmpAuth ? 'hover:border-red-200 focus-visible:outline-red-600' : 'hover:border-blue-200 focus-visible:outline-[#0b3a6e]' }}">
+                class="flex items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-4 text-left shadow-sm transition hover:bg-white hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 {{ $kdkmpAuth ? 'hover:border-red-200 focus-visible:outline-red-600' : 'hover:border-blue-200 focus-visible:outline-[#2872c8]' }}">
                 <div>
                     <p class="text-sm font-semibold text-zinc-700">Mitra Kurir</p>
                     <p class="mt-1 text-xs text-zinc-500">Hubungi admin koperasi untuk proses aktivasi.</p>
@@ -297,7 +297,7 @@ new #[Layout('components.layouts.auth.split')] #[Title('Daftar')] class extends 
             <button
                 type="button"
                 x-on:click="registrationChoice = null"
-                class="flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium text-zinc-500 transition focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-zinc-400 {{ $kdkmpAuth ? 'hover:text-red-700 focus-visible:outline-red-600' : 'hover:text-[#072845] focus-visible:outline-[#072845]' }}">
+                class="flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium text-zinc-500 transition focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-zinc-400 {{ $kdkmpAuth ? 'hover:text-red-700 focus-visible:outline-red-600' : 'hover:text-[#1d54a0] focus-visible:outline-[#1d54a0]' }}">
                 <svg xmlns="http://www.w3.org/2000/svg" class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15.75 19.5 8.25 12l7.5-7.5" />
                 </svg>

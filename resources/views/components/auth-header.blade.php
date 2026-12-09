@@ -25,10 +25,7 @@
 <div class="flex w-full flex-col items-center gap-4 text-center">
     <a href="{{ route('home') }}" class="-m-1.5 p-1.5 flex items-center gap-2">
         @if($asn)
-        <span class="flex items-center gap-3">
-            <img src="{{ asset('assets/logos/lambang-banten-hd.webp') }}" alt="Lambang Provinsi Banten" width="608" height="640" class="h-16 w-auto">
-            <img src="{{ asset('assets/logos/logo-korpri.svg') }}" alt="Logo KORPRI" width="640" height="640" class="h-[4.5rem] w-auto">
-        </span>
+        <img src="{{ asset('assets/logos/hub-mark.webp') }}" alt="Koperasi Hub" width="512" height="512" class="h-20 w-auto">
         @else
         <img src="{{ $logoSrc }}"
             alt="{{ $logoAlt }}"

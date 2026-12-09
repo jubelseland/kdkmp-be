@@ -1,83 +1,67 @@
-@extends('layouts.app')
+@extends('layouts.hub')
 
-@section('title', 'Artikel & Berita - KPRI KORPRI Banten')
-@section('meta_description', 'Informasi kegiatan, pengumuman, dan catatan layanan KPRI KORPRI Banten.')
+@section('title', 'Artikel & Berita – Koperasi Hub')
+@section('meta_description', 'Kabar, pengumuman, dan catatan kegiatan koperasi dari Koperasi Hub.')
 
 @section('content')
 @php
 $active = request('category', 'all');
 $chip = fn (bool $on) => $on
-    ? 'bg-[#0b3a6e] text-white'
-    : 'bg-white text-[#0b3a6e] ring-1 ring-[#b9cfea] hover:bg-[#d6e5f6]';
+    ? 'bg-[#2872c8] text-white'
+    : 'bg-white text-[#1d54a0] ring-1 ring-sky-200 hover:bg-sky-50';
 @endphp
+<main>
+  <x-hub.page-hero crumb="Berita" title="Artikel & Berita" lead="Kabar, pengumuman, dan catatan kegiatan koperasi di Koperasi Hub." />
 
-<x-landing.header.page-hero
-    crumb="Berita"
-    title="Artikel & Berita"
-    description="Informasi kegiatan, pengumuman, dan catatan layanan KPRI KORPRI Banten."
-    image="assets/images/pengukuhan-penyerahan-panji.webp" />
+  <section class="bg-white px-4 pb-20 pt-4">
+    <div class="mx-auto max-w-6xl">
+      @if($categories->isNotEmpty())
+      <nav aria-label="Kategori berita" class="flex flex-wrap gap-2">
+        <a href="{{ route('news.index') }}" @class(['inline-flex min-h-11 items-center rounded-full px-5 text-base font-semibold transition', $chip($active === 'all')])>Semua</a>
+        @foreach($categories as $category)
+        <a href="{{ route('news.index', ['category' => $category]) }}" @class(['inline-flex min-h-11 items-center rounded-full px-5 text-base font-semibold transition', $chip($active === $category)])>{{ $category }}</a>
+        @endforeach
+      </nav>
+      @endif
 
-<section class="relative isolate overflow-hidden bg-white py-14 sm:py-20">
-  <img src="{{ asset('assets/images/ornamen-korpri.webp') }}" alt="" width="1000" height="989" loading="lazy"
-    class="pointer-events-none absolute -z-10 max-w-none -right-28 top-10 w-[30rem] opacity-[0.13]" aria-hidden="true">
-
-  <div class="mx-auto max-w-7xl px-6 lg:px-8">
-    @if($categories->isNotEmpty())
-    <nav aria-label="Kategori berita" class="flex flex-wrap gap-3">
-      <a href="{{ route('news.index') }}" @class(['rounded-md px-5 py-2.5 text-base font-semibold transition', $chip($active === 'all')])>Semua</a>
-      @foreach($categories as $category)
-      <a href="{{ route('news.index', ['category' => $category]) }}" @class(['rounded-md px-5 py-2.5 text-base font-semibold transition', $chip($active === $category)])>{{ $category }}</a>
-      @endforeach
-    </nav>
-    @endif
-
-    @if($articles->isEmpty())
-    <div class="mt-10 rounded-2xl bg-white px-6 py-14 text-center ring-1 ring-[#cfdced]">
-      <p class="text-xl font-bold text-[#0b3a6e]">Belum ada artikel pada kategori ini</p>
-      <a href="{{ route('news.index') }}" class="mt-4 inline-flex text-base font-semibold text-[#1a5fad] underline underline-offset-4">Lihat semua berita</a>
-    </div>
-    @else
-    <div class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      @foreach($articles as $article)
-      <article class="flex flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-[#cfdced]">
-        <a href="{{ $article['link'] }}" class="block bg-slate-100" tabindex="-1" aria-hidden="true">
-          <img src="{{ $article['image'] }}" alt="" width="800" height="450" loading="lazy" class="aspect-[16/9] w-full object-cover">
-        </a>
-        <div class="flex flex-1 flex-col p-6">
-          <div class="flex flex-wrap items-center gap-3 text-sm text-slate-600">
-            <time datetime="{{ $article['date'] }}">{{ $article['date_display'] }}</time>
-            @if($article['category'])
-            <span class="rounded-md bg-[#d6e5f6] px-2.5 py-1 font-semibold text-[#0b3a6e]">{{ $article['category'] }}</span>
-            @endif
+      @if($articles->isEmpty())
+      <div class="mt-10 rounded-2xl bg-[#f3f8fe] px-6 py-14 text-center ring-1 ring-sky-100">
+        <p class="text-xl font-bold text-[#1d54a0]">Belum ada artikel pada kategori ini</p>
+        <a href="{{ route('news.index') }}" class="mt-4 inline-flex min-h-11 items-center text-base font-semibold text-[#2872c8] underline underline-offset-4">Lihat semua berita</a>
+      </div>
+      @else
+      <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        @foreach($articles as $article)
+        <a href="{{ $article['link'] }}" class="group flex flex-col overflow-hidden rounded-2xl bg-[#f3f8fe] ring-1 ring-sky-100 transition-shadow hover:shadow-lg hover:shadow-sky-900/10">
+          <img src="{{ $article['image'] }}" alt="" width="800" height="450" loading="lazy" class="aspect-[16/10] w-full object-cover">
+          <div class="flex flex-1 flex-col p-5">
+            <p class="text-sm font-semibold text-[#2872c8]">@if($article['category']){{ $article['category'] }} &middot; @endif<time datetime="{{ $article['date'] }}">{{ $article['date_display'] }}</time></p>
+            <h2 class="mt-2 text-lg font-bold leading-snug text-slate-900 group-hover:text-[#2872c8]">{{ $article['title'] }}</h2>
+            <p class="mt-2 line-clamp-3 flex-1 text-base leading-7 text-slate-600">{{ $article['excerpt'] }}</p>
+            <span class="mt-4 text-base font-semibold text-[#2872c8]">Baca selengkapnya &rarr;</span>
           </div>
-          <h2 class="mt-3 text-xl font-bold leading-7 text-[#0b3a6e]">
-            <a href="{{ $article['link'] }}" class="hover:text-[#1a5fad]">{{ $article['title'] }}</a>
-          </h2>
-          <p class="mt-3 line-clamp-3 flex-1 text-base leading-7 text-slate-700">{{ $article['excerpt'] }}</p>
-          <a href="{{ $article['link'] }}" class="mt-5 inline-flex items-center gap-1 text-base font-semibold text-[#1a5fad] hover:text-[#0b3a6e]">
-            Baca selengkapnya <span aria-hidden="true">→</span>
-          </a>
-        </div>
-      </article>
-      @endforeach
-    </div>
+        </a>
+        @endforeach
+      </div>
 
-    @if($articles->hasPages())
-    <nav aria-label="Halaman berita" class="mt-12 flex items-center justify-between gap-4">
-      @if($articles->onFirstPage())
-      <span class="rounded-md bg-white px-5 py-3 text-base font-semibold text-slate-400 ring-1 ring-[#cfdced]">Sebelumnya</span>
-      @else
-      <a href="{{ $articles->previousPageUrl() }}" class="rounded-md bg-white px-5 py-3 text-base font-semibold text-[#0b3a6e] ring-1 ring-[#b9cfea] hover:bg-[#d6e5f6]">Sebelumnya</a>
+      @if($articles->hasPages())
+      <nav aria-label="Halaman berita" class="mt-12 flex items-center justify-between gap-3">
+        @if($articles->onFirstPage())
+        <span class="inline-flex min-h-11 items-center rounded-full bg-white px-5 text-base font-semibold text-slate-400 ring-1 ring-sky-100">Sebelumnya</span>
+        @else
+        <a href="{{ $articles->previousPageUrl() }}" class="inline-flex min-h-11 items-center rounded-full bg-white px-5 text-base font-semibold text-[#1d54a0] ring-1 ring-sky-200 hover:bg-sky-50">Sebelumnya</a>
+        @endif
+        <p class="text-sm text-slate-600 sm:text-base">Halaman {{ $articles->currentPage() }} dari {{ $articles->lastPage() }}</p>
+        @if($articles->hasMorePages())
+        <a href="{{ $articles->nextPageUrl() }}" class="inline-flex min-h-11 items-center rounded-full bg-[#2872c8] px-5 text-base font-semibold text-white hover:bg-[#1f62b4]">Berikutnya</a>
+        @else
+        <span class="inline-flex min-h-11 items-center rounded-full bg-white px-5 text-base font-semibold text-slate-400 ring-1 ring-sky-100">Berikutnya</span>
+        @endif
+      </nav>
       @endif
-      <p class="text-base text-slate-700">Halaman {{ $articles->currentPage() }} dari {{ $articles->lastPage() }}</p>
-      @if($articles->hasMorePages())
-      <a href="{{ $articles->nextPageUrl() }}" class="rounded-md bg-[#0b3a6e] px-5 py-3 text-base font-semibold text-white hover:bg-[#072845]">Berikutnya</a>
-      @else
-      <span class="rounded-md bg-white px-5 py-3 text-base font-semibold text-slate-400 ring-1 ring-[#cfdced]">Berikutnya</span>
       @endif
-    </nav>
-    @endif
-    @endif
-  </div>
-</section>
+    </div>
+  </section>
+  <x-hub.cta bg="bg-white" />
+</main>
 @endsection

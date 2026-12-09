@@ -5,7 +5,13 @@
     <title>{{ filled($title ?? null) ? $title.' – '.config('app.name') : config('app.name') }}</title>
 @endunless
 
-@if ($korpriIcons ?? false)
+@if ($hubIcons ?? false)
+    {{-- Koperasi Hub memakai lambang K bulir padi sebagai ikon tab --}}
+    <link rel="icon" href="{{ asset('favicon-hub.ico') }}" sizes="48x48">
+    <link rel="icon" href="{{ asset('assets/icons/favicon-hub-32.png') }}" type="image/png" sizes="32x32">
+    <link rel="icon" href="{{ asset('assets/icons/favicon-hub-192.png') }}" type="image/png" sizes="192x192">
+    <link rel="apple-touch-icon" href="{{ asset('assets/icons/apple-touch-icon-hub.png') }}">
+@elseif ($korpriIcons ?? false)
     {{-- Situs publik KPRI KORPRI memakai logo KORPRI sebagai ikon tab --}}
     <link rel="icon" href="{{ asset('assets/icons/favicon-korpri-32.png') }}" type="image/png" sizes="32x32">
     <link rel="icon" href="{{ asset('assets/icons/favicon-korpri-192.png') }}" type="image/png" sizes="192x192">

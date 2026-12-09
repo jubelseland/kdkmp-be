@@ -4,6 +4,7 @@
 @section('meta_description', 'Koperasi Hub menyatukan koperasi desa, kelurahan, dan umum: keanggotaan, simpan pinjam, usaha, dan portal publik tiap koperasi dalam satu aplikasi.')
 
 @section('content')
+<x-hub.splash />
 <main>
   <x-hub.hero :stats="$stats" :tenants="$tenants" />
   <x-hub.dashboard-preview />

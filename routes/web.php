@@ -91,7 +91,7 @@ Route::get('/portal/{slug}', function (string $slug) {
         'pengurus' => $portal->pengurus()->get(),
         'pengawas' => $portal->pengawas()->get(),
         'monthly' => \App\Support\HubLanding::memberMonthly($portal),
-        'gallery' => $portal->galleryPhotos()->take(5)->get(),
+        'gallery' => $portal->galleryPhotos()->take(6)->get(),
         'articles' => $articles,
     ]);
 })->name('portal');

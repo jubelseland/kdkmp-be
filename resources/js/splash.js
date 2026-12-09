@@ -24,12 +24,15 @@ if (root) {
         const radius = () => box.offsetWidth / 2 - 30;
 
         // Tempatkan logo platform di sepanjang lingkaran orbit.
+        const spot = (i) => {
+            const a = (i / chips.length) * Math.PI * 2 - Math.PI / 2;
+            const r = radius();
+            return { x: Math.cos(a) * r, y: Math.sin(a) * r };
+        };
+        let arrived = false;
         const place = () => {
             const r = radius();
-            chips.forEach((c, i) => {
-                const a = (i / chips.length) * Math.PI * 2 - Math.PI / 2;
-                gsap.set(c, { x: Math.cos(a) * r, y: Math.sin(a) * r });
-            });
+            if (arrived) chips.forEach((c, i) => gsap.set(c, spot(i)));
             gsap.set(q("[data-orbit]"), { width: r * 2, height: r * 2 });
         };
         place();
@@ -37,7 +40,8 @@ if (root) {
         gsap.set(q("[data-letter]"), { yPercent: 110 });
         gsap.set(q("[data-fade]"), { autoAlpha: 0, y: 14 });
         gsap.set("[data-mark]", { scale: 0.4, autoAlpha: 0 });
-        gsap.set(chips, { scale: 0, autoAlpha: 0 });
+        // logo platform mulai dari pusat, tersembunyi di balik logo utama
+        gsap.set(chips, { x: 0, y: 0, scale: 0.35, autoAlpha: 0 });
         gsap.set("[data-orbit]", { scale: 0.6, autoAlpha: 0 });
         gsap.set("[data-bar]", { scaleX: 0 });
 
@@ -47,7 +51,8 @@ if (root) {
         const tl = gsap.timeline({ defaults: { ease: "power3.out" }, onComplete: finish });
         tl.to("[data-orbit]", { scale: 1, autoAlpha: 1, duration: 1.1, stagger: 0.12, ease: "expo.out" }, 0)
             .to("[data-mark]", { scale: 1, autoAlpha: 1, duration: 0.9, ease: "back.out(1.7)" }, 0.15)
-            .to(chips, { scale: 1, autoAlpha: 1, duration: 0.6, stagger: 0.07, ease: "back.out(2)" }, 0.45)
+            .set(chips, { autoAlpha: 1 }, 0.5)
+            .to(chips, { x: (i) => spot(i).x, y: (i) => spot(i).y, scale: 1, duration: 1.1, stagger: 0.08, ease: "expo.out", onComplete: () => { arrived = true; } }, 0.55)
             .to(q("[data-letter]"), { yPercent: 0, duration: 0.7, stagger: 0.035, ease: "power4.out" }, 0.7)
             .to(q("[data-fade]"), { autoAlpha: 1, y: 0, duration: 0.6, stagger: 0.1 }, 1.1)
             .to("[data-bar]", { scaleX: 1, duration: 1.5, ease: "power2.inOut" }, 0.4)

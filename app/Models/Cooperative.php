@@ -174,6 +174,11 @@ class Cooperative extends Model implements HasAvatar
         return $this->hasMany(CooperativeOfficial::class);
     }
 
+    public function galleryPhotos(): HasMany
+    {
+        return $this->hasMany(CooperativeGalleryPhoto::class)->orderBy('sort_order');
+    }
+
     public function pengurus(): HasMany
     {
         return $this->officials()->where('board_role', 'PENGURUS');

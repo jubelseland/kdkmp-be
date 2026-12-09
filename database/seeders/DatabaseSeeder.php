@@ -18,6 +18,7 @@ class DatabaseSeeder extends Seeder
             DistrictSeeder::class,
             VillageSeeder::class,
             CooperativeSeeder::class,
+            HubShowcaseSeeder::class,
             ProgramTypeSeeder::class,
             PimpinanRoleSeeder::class,
             PembinaRoleSeeder::class,

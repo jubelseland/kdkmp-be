@@ -10,6 +10,7 @@ export default defineConfig({
                 "resources/js/app.js",
                 "resources/css/landing.css",
                 "resources/js/landing.js",
+                "resources/js/splash.js",
                 "resources/css/filament/admin/theme.css",
                 "resources/css/filament/koperasi/theme.css",
             ],

@@ -12,6 +12,7 @@ class SitemapController extends Controller
         $pages = collect([
             ['route' => 'home', 'priority' => '1.0'],
             ['route' => 'layanan', 'priority' => '0.9'],
+            ['route' => 'koperasi.index', 'priority' => '0.9'],
             ['route' => 'tentang', 'priority' => '0.8'],
             ['route' => 'tentang.struktur', 'priority' => '0.6'],
             ['route' => 'tentang.mars', 'priority' => '0.5'],
@@ -24,6 +25,9 @@ class SitemapController extends Controller
             'priority' => $page['priority'],
         ]);
 
+        $portals = \App\Models\Cooperative::query()->where('status', 'active')->whereNotNull('slug')->limit(500)->get(['slug', 'updated_at'])
+            ->map(fn ($c) => ['loc' => route('portal', $c->slug), 'lastmod' => $c->updated_at?->toAtomString(), 'priority' => '0.7']);
+
         $articles = Article::published()
             ->latest('published_at')
             ->limit(500)
@@ -35,7 +39,7 @@ class SitemapController extends Controller
             ]);
 
         return response()
-            ->view('sitemap', ['urls' => $pages->concat($articles)])
+            ->view('sitemap', ['urls' => $pages->concat($portals)->concat($articles)])
             ->header('Content-Type', 'application/xml; charset=UTF-8');
     }
 

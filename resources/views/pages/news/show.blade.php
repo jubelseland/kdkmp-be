@@ -1,8 +1,7 @@
-@extends('layouts.app')
+@extends('layouts.hub')
 
-@section('title', $article->title . ' - KPRI KORPRI Banten')
+@section('title', $article->title . ' - Koperasi Hub')
 @section('meta_description', \Illuminate\Support\Str::limit($article->excerpt, 160))
-@section('og_type', 'article')
 @if($article->featured_image)
 @section('og_image', $article->featured_image_url)
 @endif
@@ -16,9 +15,9 @@
     'headline' => $article->title,
     'datePublished' => $article->published_at?->toAtomString(),
     'dateModified' => $article->updated_at?->toAtomString(),
-    'image' => [$article->featured_image ? $article->featured_image_url : asset('assets/images/og-kpri.jpg')],
+    'image' => [$article->featured_image ? $article->featured_image_url : asset('assets/images/og-hub.jpg')],
     'author' => ['@type' => 'Person', 'name' => $article->author->name],
-    'publisher' => ['@type' => 'Organization', 'name' => 'KPRI KORPRI Banten', 'logo' => ['@type' => 'ImageObject', 'url' => asset('assets/logos/logo-korpri.png')]],
+    'publisher' => ['@type' => 'Organization', 'name' => 'Koperasi Hub', 'logo' => ['@type' => 'ImageObject', 'url' => asset('assets/logos/hub-mark.png')]],
     'mainEntityOfPage' => route('news.show', $article->slug),
 ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}</script>
 @endpush
@@ -30,30 +29,31 @@ $share = [
     'wa' => 'https://wa.me/?text='.urlencode($article->title.' - '.$shareUrl),
     'fb' => 'https://www.facebook.com/sharer/sharer.php?u='.urlencode($shareUrl),
 ];
-$cover = $article->featured_image ? $article->featured_image_url : asset('assets/images/pengukuhan-penyerahan-panji.webp');
+$cover = $article->featured_image ? $article->featured_image_url : asset('assets/images/og-hub.jpg');
 @endphp
 
-<article class="bg-white pb-16 pt-28 sm:pb-24 sm:pt-32">
+<main>
+<article class="bg-white pb-16 pt-28 sm:pb-24 sm:pt-36">
   {{-- Lebar isi (72rem) sama dengan pill navbar saat di-scroll --}}
   <div class="mx-auto max-w-[75rem] px-6">
     <nav aria-label="Jejak halaman" data-reveal>
       <ol class="flex flex-wrap items-center gap-2 text-base font-medium text-slate-700">
-        <li><a href="{{ route('home') }}" class="underline-offset-4 hover:text-[#0b3a6e] hover:underline">Beranda</a></li>
+        <li><a href="{{ route('home') }}" class="underline-offset-4 hover:text-[#1d54a0] hover:underline">Beranda</a></li>
         <li aria-hidden="true">/</li>
-        <li><a href="{{ route('news.index') }}" class="underline-offset-4 hover:text-[#0b3a6e] hover:underline">Berita</a></li>
+        <li><a href="{{ route('news.index') }}" class="underline-offset-4 hover:text-[#1d54a0] hover:underline">Berita</a></li>
       </ol>
     </nav>
 
     <header data-reveal data-reveal-delay="80" class="mt-6">
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-base text-slate-700">
         @if($article->category)
-        <span class="rounded-md bg-[#d6e5f6] px-3 py-1 text-sm font-semibold text-[#0b3a6e]">{{ $article->category }}</span>
+        <span class="rounded-md bg-[#e3effc] px-3 py-1 text-sm font-semibold text-[#1d54a0]">{{ $article->category }}</span>
         @endif
         <time datetime="{{ $article->published_at?->format('Y-m-d') }}">{{ $article->formatted_published_date }}</time>
         <span aria-hidden="true">·</span>
         <span>{{ $article->reading_time }} menit baca</span>
       </div>
-      <h1 class="mt-5 max-w-4xl text-balance text-4xl font-bold tracking-tight text-[#0b3a6e] sm:text-5xl sm:leading-[1.12]">{{ $article->title }}</h1>
+      <h1 class="mt-5 max-w-4xl text-balance text-4xl font-bold tracking-tight text-[#1d54a0] sm:text-5xl sm:leading-[1.12]">{{ $article->title }}</h1>
       <p class="mt-4 text-lg text-slate-700">Ditulis oleh {{ $article->author->name }}</p>
     </header>
 
@@ -61,16 +61,16 @@ $cover = $article->featured_image ? $article->featured_image_url : asset('assets
 
     {{-- Isi artikel dari panel admin; gaya heading, daftar, dan kutipan dipasang lewat kelas anak --}}
     <div class="mt-10 max-w-4xl text-xl leading-9 text-slate-800
-      [&_p]:mt-5 [&_h2]:mt-12 [&_h2]:text-3xl [&_h2]:font-bold [&_h2]:leading-9 [&_h2]:text-[#0b3a6e]
-      [&_h3]:mt-8 [&_h3]:text-2xl [&_h3]:font-bold [&_h3]:text-[#0b3a6e]
+      [&_p]:mt-5 [&_h2]:mt-12 [&_h2]:text-3xl [&_h2]:font-bold [&_h2]:leading-9 [&_h2]:text-[#1d54a0]
+      [&_h3]:mt-8 [&_h3]:text-2xl [&_h3]:font-bold [&_h3]:text-[#1d54a0]
       [&_ul]:mt-5 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:mt-5 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:mt-2
-      [&_blockquote]:mt-8 [&_blockquote]:rounded-xl [&_blockquote]:border-l-4 [&_blockquote]:border-[#0b3a6e] [&_blockquote]:bg-[#eaf1f9] [&_blockquote]:px-6 [&_blockquote]:py-5 [&_blockquote]:font-medium
-      [&_a]:font-semibold [&_a]:text-[#1a5fad] [&_a]:underline [&_img]:mt-8 [&_img]:rounded-2xl [&_>:first-child]:mt-0">
+      [&_blockquote]:mt-8 [&_blockquote]:rounded-xl [&_blockquote]:border-l-4 [&_blockquote]:border-[#1d54a0] [&_blockquote]:bg-[#eaf3fd] [&_blockquote]:px-6 [&_blockquote]:py-5 [&_blockquote]:font-medium
+      [&_a]:font-semibold [&_a]:text-[#2872c8] [&_a]:underline [&_img]:mt-8 [&_img]:rounded-2xl [&_>:first-child]:mt-0">
       {!! $article->content !!}
     </div>
 
-    <div class="mt-12 flex max-w-4xl items-center gap-3 border-t border-[#cfdced] pt-6">
-      <p class="mr-1 flex items-center gap-2 text-lg font-bold text-[#0b3a6e]">
+    <div class="mt-12 flex max-w-4xl items-center gap-3 border-t border-[#cfe4fa] pt-6">
+      <p class="mr-1 flex items-center gap-2 text-lg font-bold text-[#1d54a0]">
         <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
           <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>
@@ -90,31 +90,31 @@ $cover = $article->featured_image ? $article->featured_image_url : asset('assets
 </article>
 
 @if($relatedArticles->isNotEmpty())
-<section class="relative isolate overflow-hidden bg-white py-16 sm:py-24" aria-labelledby="lainnya">
-  <img src="{{ asset('assets/images/ornamen-korpri.webp') }}" alt="" width="1000" height="989" loading="lazy"
-    class="pointer-events-none absolute -z-10 max-w-none -right-28 top-6 w-[30rem] opacity-[0.13]" aria-hidden="true">
+<section class="bg-[#f3f8fe] py-16 sm:py-24" aria-labelledby="lainnya">
 
   <div class="mx-auto max-w-[75rem] px-6">
     <div class="mx-auto max-w-2xl text-center">
-      <h2 id="lainnya" class="text-3xl font-bold tracking-tight text-[#0b3a6e] sm:text-4xl">Berita lainnya</h2>
-      <p class="mt-3 text-lg leading-8 text-slate-700">Informasi kegiatan dan catatan layanan KPRI KORPRI Banten.</p>
+      <h2 id="lainnya" class="text-3xl font-bold tracking-tight text-[#1d54a0] sm:text-4xl">Berita lainnya</h2>
+      <p class="mt-3 text-lg leading-8 text-slate-700">Kabar dan catatan kegiatan koperasi di Koperasi Hub.</p>
     </div>
 
     <div class="mt-12 grid gap-8 md:grid-cols-3">
       @foreach($relatedArticles as $related)
       <a href="{{ $related['link'] }}" class="group block">
         <img src="{{ $related['image'] }}" alt="" width="800" height="450" loading="lazy" class="aspect-[4/3] w-full rounded-2xl object-cover">
-        <p class="mt-4 text-sm font-semibold text-[#8a6d10]">{{ $related['category'] }}</p>
-        <h3 class="mt-1 text-xl font-bold leading-7 text-[#0b3a6e] group-hover:text-[#1a5fad]">{{ $related['title'] }}</h3>
+        <p class="mt-4 text-sm font-semibold text-[#2872c8]">{{ $related['category'] }}</p>
+        <h3 class="mt-1 text-xl font-bold leading-7 text-[#1d54a0] group-hover:text-[#2872c8]">{{ $related['title'] }}</h3>
         <time class="mt-2 block text-base text-slate-700" datetime="{{ $related['date'] }}">{{ $related['date_display'] }}</time>
       </a>
       @endforeach
     </div>
 
     <div class="mt-12 text-center">
-      <a href="{{ route('news.index') }}" class="inline-flex h-12 items-center rounded-md bg-[#0b3a6e] px-6 text-base font-semibold text-white transition hover:bg-[#072845]">Lihat semua berita</a>
+      <a href="{{ route('news.index') }}" class="inline-flex h-12 items-center rounded-full bg-[#2872c8] px-6 text-base font-semibold text-white transition hover:bg-[#1f62b4]">Lihat semua berita</a>
     </div>
   </div>
 </section>
 @endif
+<x-hub.cta bg="bg-[#f3f8fe]" />
+</main>
 @endsection

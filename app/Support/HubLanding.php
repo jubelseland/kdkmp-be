@@ -222,8 +222,7 @@ final class HubLanding
     }
 
     /**
-     * Sambutan pengelola. Nama, jabatan, dan foto sengaja kosong sampai diisi pengelola;
-     * halaman memakai lambang Hub sebagai pengganti foto.
+     * Sambutan Menteri Koperasi.
      *
      * @return array{quote: string, name: ?string, role: string, photo: ?string, paragraphs: list<string>}
      */
@@ -231,14 +230,12 @@ final class HubLanding
     {
         return [
             'quote' => 'Dari anggota, oleh anggota, untuk anggota.',
-            'name' => null,
-            'role' => 'Pengelola Koperasi Hub',
-            'photo' => null,
+            'name' => 'Ferry Juliantono',
+            'role' => 'Menteri Koperasi Republik Indonesia',
+            'photo' => asset('assets/images/sambutan-menteri.jpg'),
             'paragraphs' => [
-                'Menekankan bahwa peringatan Hari Koperasi bukan sekadar seremoni, melainkan momentum meneguhkan koperasi sebagai sokoguru perekonomian nasional. ',
-                'Insan koperasi didorong membangun tata kelola yang profesional, modern, transparan, inovatif, serta adaptif terhadap teknologi dan kebutuhan masyarakat.
-',
-                'Mari bergabung, unduh aplikasinya, dan jadikan koperasi di sekitar Anda lebih maju bersama.',
+                'Koperasi tidak dibangun untuk segelintir pemilik modal, melainkan dari kepercayaan orang-orang yang berhimpun di dalamnya. Dikelola secara terbuka oleh anggota, dan diukur dari manfaat nyata bagi anggota—usaha lebih ringan, hasil kerja lebih dihargai, keluarga lebih terlindungi.',
+                'Cara kerja boleh makin modern dan digital, tetapi kendali tetap di tangan bersama. Koperasi kuat bukan karena spanduknya, melainkan karena anggotanya ikut hadir, mengawasi, dan merasakan hasilnya.',
             ],
         ];
     }

@@ -26,7 +26,7 @@
     <div class="mt-8 grid gap-8 md:grid-cols-[17rem_1fr]">
       <figure class="mx-auto w-full max-w-[15rem] self-start rounded-3xl md:mx-0 md:max-w-none bg-[#f3f8fe] p-4 ring-1 ring-sky-100">
         @if($g['photo'])
-          <img src="{{ $g['photo'] }}" alt="{{ $g['name'] ?? $g['role'] }}" loading="lazy" class="aspect-[3/4] w-full rounded-2xl object-cover">
+          <img src="{{ $g['photo'] }}" alt="{{ $g['name'] ?? $g['role'] }}" loading="lazy" class="aspect-[3/4] w-full rounded-2xl object-cover object-[62%_center]">
         @else
           <div class="flex aspect-[3/4] w-full items-center justify-center rounded-2xl bg-gradient-to-b from-[#dcebfb] to-white"><img src="{{ asset('assets/logos/hub-mark.webp') }}" alt="" class="w-2/3"></div>
         @endif

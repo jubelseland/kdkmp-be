@@ -235,8 +235,9 @@ final class HubLanding
             'role' => 'Pengelola Koperasi Hub',
             'photo' => null,
             'paragraphs' => [
-                'Koperasi Hub dibangun agar koperasi desa, kelurahan, dan koperasi umum bisa bekerja dengan data yang rapi dan terbuka. Pengurus tidak lagi mencatat di banyak buku, anggota tidak lagi bertanya-tanya soal simpanannya.',
-                'Kami percaya koperasi yang kuat berangkat dari kepercayaan anggota. Karena itu setiap koperasi di Koperasi Hub punya portal sendiri: unit usaha, jumlah anggota, dan susunan pengurusnya bisa dilihat siapa saja.',
+                'Menekankan bahwa peringatan Hari Koperasi bukan sekadar seremoni, melainkan momentum meneguhkan koperasi sebagai sokoguru perekonomian nasional. ',
+                'Insan koperasi didorong membangun tata kelola yang profesional, modern, transparan, inovatif, serta adaptif terhadap teknologi dan kebutuhan masyarakat.
+',
                 'Mari bergabung, unduh aplikasinya, dan jadikan koperasi di sekitar Anda lebih maju bersama.',
             ],
         ];

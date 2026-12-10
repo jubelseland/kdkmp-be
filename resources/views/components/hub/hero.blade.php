@@ -11,14 +11,14 @@
 @once
 @push('styles')
 <style>
-  /* Tiap logo berputar pelan di lingkaran kecil, tetap tegak. Arah, jari-jari, dan durasi berbeda. */
-  @keyframes hub-drift {
-    from { transform: rotate(0deg) translateX(var(--rad, 14px)) rotate(0deg); }
-    to   { transform: rotate(var(--dir, 360deg)) translateX(var(--rad, 14px)) rotate(calc(var(--dir, 360deg) * -1)); }
-  }
-  .hub-chip { animation: hub-drift var(--dur, 11s) linear infinite; animation-delay: var(--delay, 0s); will-change: transform; }
-  .hub-chip:hover, .hub-chip:focus-visible { animation-play-state: paused; }
-  @media (prefers-reduced-motion: reduce) { .hub-chip { animation: none; } }
+  /* Logo platform beredar mengikuti lingkaran putus-putus; tiap logo diputar balik agar tetap tegak. */
+  @keyframes hub-spin { to { transform: rotate(360deg); } }
+  .hub-ring { animation: hub-spin var(--dur) linear infinite; animation-direction: var(--ring-dir, normal); }
+  .hub-chip { animation: hub-spin var(--dur) linear infinite; animation-direction: var(--chip-dir, reverse); }
+  .hub-orbit:has(.hub-chip:hover, .hub-chip:focus-visible) :is(.hub-ring, .hub-chip) { animation-play-state: paused; }
+  /* orbit memudar halus hanya di tepi atas dan bawah hero */
+  .hub-orbit { -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 9%, #000 62%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 9%, #000 62%, transparent 100%); }
+  @media (prefers-reduced-motion: reduce) { .hub-ring, .hub-chip { animation: none; } }
 </style>
 @endpush
 @endonce
@@ -31,21 +31,29 @@
     <span class="absolute left-1/2 top-[22rem] size-[26rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#9ccaf7]/30 blur-3xl"></span>
   </div>
 
-  {{-- Logo platform melayang di tepi kiri dan kanan, berputar pelan; nama tampil saat hover atau fokus --}}
+  {{-- Logo platform beredar di atas dua lingkaran putus-putus, arah berlawanan; nama tampil saat hover atau fokus --}}
   @php
-    $spots = [
-      ['left:3%;top:8rem', 16, '11s', '360deg', '0s'], ['left:11%;top:15rem', 22, '14s', '-360deg', '-3s'], ['left:4%;top:23rem', 18, '12s', '360deg', '-6s'], ['left:11%;top:30rem', 24, '15s', '-360deg', '-2s'],
-      ['right:3%;top:9rem', 20, '13s', '-360deg', '-4s'], ['right:11%;top:16rem', 16, '10s', '360deg', '-7s'], ['right:4%;top:24rem', 24, '16s', '-360deg', '-1s'], ['right:11%;top:31rem', 18, '12s', '360deg', '-5s'],
-    ];
+    $rings = [[72, '110s', 'normal', 'reverse', [0, 45, 90, 135, 180, 225, 270, 315]]];
+    $platforms = \App\Support\HubLanding::platforms();
+    $n = 0;
   @endphp
-  <div class="absolute inset-x-0 top-0 z-0 hidden h-[44rem] xl:block">
-    @foreach(\App\Support\HubLanding::platforms() as $i => $t)
-      <button type="button" style="{{ $spots[$i][0] }}; --rad:{{ $spots[$i][1] }}px; --dur:{{ $spots[$i][2] }}; --dir:{{ $spots[$i][3] }}; --delay:{{ $spots[$i][4] }}"
-        class="hub-chip group absolute flex items-center justify-center rounded-2xl bg-white p-2.5 shadow-md shadow-sky-900/10 ring-1 ring-sky-100 transition-shadow hover:z-20 hover:shadow-lg focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-[#2872c8] {{ ($t['wide'] ?? false) ? 'h-16 w-32 lg:w-36' : 'size-16 lg:size-[4.5rem]' }}"
-        aria-label="{{ $t['name'] }}">
-        <img src="{{ $t['logo'] }}" alt="" width="96" height="96" loading="lazy" class="size-full object-contain">
-        <span role="tooltip" class="pointer-events-none absolute -top-11 left-1/2 z-30 w-max max-w-[15rem] -translate-x-1/2 translate-y-1 rounded-lg bg-[#1d54a0] px-3 py-1.5 text-center text-xs font-semibold leading-snug text-white opacity-0 transition duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100">{{ $t['name'] }}</span>
-      </button>
+  <div class="hub-orbit absolute inset-x-0 top-0 z-0 hidden h-[40rem] overflow-hidden xl:block">
+    @foreach($rings as [$d, $dur, $rdir, $cdir, $angles])
+      <div class="hub-ring absolute left-1/2 top-[22rem]" style="width: {{ $d }}rem; height: {{ $d }}rem; margin: -{{ $d / 2 }}rem 0 0 -{{ $d / 2 }}rem; --dur: {{ $dur }}; --ring-dir: {{ $rdir }}">
+        @foreach($angles as $a)
+          @php $t = $platforms[$n] ?? null; $n++; @endphp
+          @continue(! $t)
+          @php $w = ($t['wide'] ?? false) ? 6 : 4; @endphp
+          <span class="absolute left-1/2 top-1/2" style="width: {{ $w }}rem; height: 4rem; margin: -2rem 0 0 -{{ $w / 2 }}rem; transform: rotate({{ $a }}deg) translateX({{ $d / 2 }}rem) rotate(-{{ $a }}deg)">
+            <button type="button" style="--dur: {{ $dur }}; --chip-dir: {{ $cdir }}"
+              class="hub-chip group relative flex size-full items-center justify-center rounded-2xl bg-white p-2.5 shadow-md shadow-sky-900/10 ring-1 ring-sky-100 focus-visible:outline-2 focus-visible:outline-[#2872c8]"
+              aria-label="{{ $t['name'] }}">
+              <img src="{{ $t['logo'] }}" alt="" width="96" height="96" loading="lazy" class="size-full object-contain">
+              <span role="tooltip" class="pointer-events-none absolute -top-11 left-1/2 z-30 w-max max-w-[15rem] -translate-x-1/2 rounded-lg bg-[#1d54a0] px-3 py-1.5 text-center text-xs font-semibold leading-snug text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">{{ $t['name'] }}</span>
+            </button>
+          </span>
+        @endforeach
+      </div>
     @endforeach
   </div>
 

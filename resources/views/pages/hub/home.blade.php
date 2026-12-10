@@ -14,13 +14,17 @@
   {{-- Card tenant koperasi --}}
   <section id="koperasi" class="scroll-mt-24 bg-white px-4 py-16 sm:py-20" aria-labelledby="koperasi-h">
     <div class="mx-auto max-w-6xl">
-      <h2 id="koperasi-h" class="text-3xl font-extrabold text-[#1d54a0] sm:text-4xl">Koperasi di Koperasi Hub</h2>
-      <p class="mt-3 text-lg text-slate-600">Pilih koperasi untuk melihat portalnya.</p>
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 id="koperasi-h" class="text-3xl font-extrabold text-[#1d54a0] sm:text-4xl">Koperasi di Koperasi Hub</h2>
+          <p class="mt-3 text-lg text-slate-600">Pilih koperasi untuk melihat portalnya.</p>
+        </div>
+        <a href="{{ route('koperasi.index') }}" class="inline-flex h-11 shrink-0 items-center justify-center self-start rounded-full bg-[#2872c8] px-6 font-bold text-white transition-colors hover:bg-[#1f62b4] sm:self-auto">Lihat semua koperasi</a>
+      </div>
       @if(count($tenants))
         <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           @foreach($tenants as $t)<x-hub.tenant-card :t="$t" />@endforeach
         </div>
-        <p class="mt-8 text-center"><a href="{{ route('koperasi.index') }}" class="inline-flex rounded-full bg-[#2872c8] px-6 py-3 font-bold text-white hover:bg-[#1f62b4]">Lihat semua koperasi</a></p>
       @else
         <p class="mt-8 rounded-2xl bg-white p-8 text-center text-slate-600 ring-1 ring-sky-100">Belum ada koperasi yang ditampilkan.</p>
       @endif

@@ -2,8 +2,8 @@
 @php $rows = collect($data)->values()->map(fn ($d) => $d + ['full' => $d['full'] ?? $d['label']])->all(); @endphp
 <div x-data="growthChart(@js($rows))" x-init="start($el)" class="w-full">
   {{-- Ringkasan --}}
-  <div class="flex flex-wrap items-start justify-between gap-4">
-    <div>
+  <div class="flex flex-col gap-4 sm:flex-row sm:flex-nowrap sm:items-start sm:justify-between">
+    <div class="min-w-0 flex-1">
       @if($heading)<p class="text-sm font-semibold text-slate-500">{{ $title }}</p>@endif
       <p class="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1" aria-live="polite">
         <span class="text-3xl font-extrabold tabular-nums text-[#1d54a0]" x-text="fmt(sum)"></span>
@@ -15,7 +15,7 @@
         <span x-show="delta === null && i === rows.length - 1" x-cloak class="inline-flex rounded-full bg-sky-50 px-2.5 py-0.5 text-sm font-semibold text-slate-600">bulan berjalan</span>
       </p>
     </div>
-    <div role="tablist" class="inline-flex h-11 items-center rounded-lg bg-sky-50 p-1 text-sm font-semibold text-slate-600">
+    <div role="tablist" class="inline-flex h-11 shrink-0 items-center self-start rounded-lg bg-sky-50 p-1 text-sm font-semibold text-slate-600">
       <button type="button" role="tab" :aria-selected="mode === 'new'" @click="setMode('new')" class="inline-flex h-9 items-center rounded-md px-3.5 transition" :class="mode === 'new' ? 'bg-white text-[#1d54a0] shadow-sm' : 'hover:text-[#1d54a0]'">Anggota baru</button>
       <button type="button" role="tab" :aria-selected="mode === 'total'" @click="setMode('total')" class="inline-flex h-9 items-center rounded-md px-3.5 transition" :class="mode === 'total' ? 'bg-white text-[#1d54a0] shadow-sm' : 'hover:text-[#1d54a0]'">Total kumulatif</button>
     </div>

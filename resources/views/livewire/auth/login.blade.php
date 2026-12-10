@@ -221,14 +221,4 @@ new #[Layout('components.layouts.auth')] #[Title('Masuk')] class extends Compone
         </div>
     </form>
 
-    <div class="space-x-1 text-sm text-center rtl:space-x-reverse text-zinc-600">
-        <span class="text-zinc-700">Belum punya akun?</span>
-        @if ($authPortal === 'kdkmp')
-            <a href="{{ route('portal.kdkmp.register') }}" class="{{ $secondaryLink }}" wire:navigate>Daftar sekarang</a>
-        @elseif ($authPortal === 'general')
-            <a href="{{ route('portal.general.register') }}" class="{{ $secondaryLink }}" wire:navigate>Daftar sekarang</a>
-        @else
-            <a href="{{ route('register') }}" class="{{ $secondaryLink }}" wire:navigate>Daftar anggota</a>
-        @endif
-    </div>
 </div>

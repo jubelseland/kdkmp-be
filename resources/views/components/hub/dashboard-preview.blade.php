@@ -62,8 +62,8 @@
     </div>
   </div>
   {{-- Transisi di bawah dashboard: dasar biru muda yang memudar ke putih --}}
-  <div class="pointer-events-none relative mx-auto -mt-px h-16 max-w-6xl sm:h-40" aria-hidden="true">
-    <div class="absolute inset-x-0 top-0 h-full bg-gradient-to-b from-[#b9d7f6]/50 via-[#dcebfb]/40 to-transparent blur-2xl"></div>
-    <div class="absolute inset-x-[-50vw] bottom-0 h-24 bg-gradient-to-t from-white to-transparent"></div>
+  <div class="pointer-events-none relative -mt-px h-16 overflow-hidden sm:h-40" aria-hidden="true">
+    <div class="absolute inset-x-0 top-0 mx-auto h-full max-w-6xl bg-gradient-to-b from-[#b9d7f6]/50 via-[#dcebfb]/40 to-transparent blur-2xl"></div>
+    <div class="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-white to-transparent"></div>
   </div>
 </section>

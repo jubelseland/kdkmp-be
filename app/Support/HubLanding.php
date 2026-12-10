@@ -49,9 +49,9 @@ final class HubLanding
                 ->selectRaw('type, COUNT(*) as total')->groupBy('type')->pluck('total', 'type');
 
             $top = Cooperative::query()->where('status', 'active')->whereNotNull('slug')
-                ->withCount(['members as active_members_count' => fn ($q) => $q->where('membership_status', 'active')])
+                ->withCount(['members as active_members_count' => fn($q) => $q->where('membership_status', 'active')])
                 ->orderByDesc('active_members_count')->limit(5)->get()
-                ->map(fn (Cooperative $c): array => ['name' => $c->name, 'slug' => $c->slug, 'members' => (int) $c->active_members_count])
+                ->map(fn(Cooperative $c): array => ['name' => $c->name, 'slug' => $c->slug, 'members' => (int) $c->active_members_count])
                 ->all();
 
             return [
@@ -71,17 +71,17 @@ final class HubLanding
      */
     public static function tenants(int $limit = 8): array
     {
-        return Cache::remember("hub.tenants.v2.$limit", now()->addMinutes(5), function () use ($limit): array {
+        return Cache::remember("hub.tenants.v4.$limit", now()->addMinutes(5), function () use ($limit): array {
             return Cooperative::query()
                 ->where('status', 'active')
                 ->whereNotNull('slug')
-                ->with('village.district')
-                ->withCount(['members as active_members_count' => fn ($q) => $q->where('membership_status', 'active')])
+                ->with(['village.district', 'galleryPhotos'])
+                ->withCount(['members as active_members_count' => fn($q) => $q->where('membership_status', 'active')])
                 ->orderByDesc('active_members_count')
                 ->orderBy('name')
                 ->limit($limit)
                 ->get()
-                ->map(fn (Cooperative $c): array => self::card($c))
+                ->map(fn(Cooperative $c): array => self::card($c))
                 ->all();
         });
     }
@@ -98,9 +98,11 @@ final class HubLanding
             'name' => $c->name,
             'slug' => $c->slug,
             'logo' => self::logo($c),
+            'cover' => $c->relationLoaded('galleryPhotos') ? $c->galleryPhotos->first()?->url : $c->galleryPhotos()->first()?->url,
             'location' => $location !== '' ? $location : 'Indonesia',
             'members' => (int) ($c->active_members_count ?? $c->members()->where('membership_status', 'active')->count()),
             'type' => $c->type?->value === 'kdkmp' ? 'Koperasi Desa/Kelurahan Merah Putih' : 'Koperasi Umum',
+            'verified' => filled($c->legal_number),
         ];
     }
 
@@ -115,7 +117,7 @@ final class HubLanding
             ? ['logo-kdmp.png', 'logo-kdkmp.png']
             : ['logo-koperasi.png'];
 
-        return asset('assets/logos/'.$pool[abs(crc32((string) $c->slug)) % count($pool)]);
+        return asset('assets/logos/' . $pool[abs(crc32((string) $c->slug)) % count($pool)]);
     }
 
     /**
@@ -125,7 +127,7 @@ final class HubLanding
      */
     public static function platforms(): array
     {
-        $l = fn (string $f): string => asset('assets/logos/'.$f);
+        $l = fn(string $f): string => asset('assets/logos/' . $f);
 
         return [
             ['name' => 'Simkopdes', 'logo' => $l('logo-simkopdes.webp'), 'wide' => true],
@@ -150,7 +152,7 @@ final class HubLanding
             $start = now()->startOfMonth()->subMonths($months - 1);
             $before = Member::query()->where('membership_status', 'active')->where('join_date', '<', $start)->count();
             $rows = Member::query()->where('membership_status', 'active')->where('join_date', '>=', $start)
-                ->get(['join_date'])->groupBy(fn ($m) => $m->join_date->format('Y-m'))->map->count();
+                ->get(['join_date'])->groupBy(fn($m) => $m->join_date->format('Y-m'))->map->count();
 
             $out = [];
             $running = $before;
@@ -175,7 +177,7 @@ final class HubLanding
         $start = now()->startOfMonth()->subMonths($months - 1);
         $base = $c->members()->where('membership_status', 'active')->where('join_date', '<', $start)->count();
         $rows = $c->members()->where('membership_status', 'active')->where('join_date', '>=', $start)
-            ->get(['join_date'])->groupBy(fn ($m) => $m->join_date->format('Y-m'))->map->count();
+            ->get(['join_date'])->groupBy(fn($m) => $m->join_date->format('Y-m'))->map->count();
         $out = [];
         $run = $base;
         for ($i = 0; $i < $months; $i++) {
@@ -195,10 +197,10 @@ final class HubLanding
      */
     public static function orgTree(Cooperative $c, $pengurus, $pengawas, $units): array
     {
-        $sort = fn ($list) => $list->sortBy(fn ($o) => stripos((string) $o->position, 'ketua') !== false ? 0 : 1)->values();
+        $sort = fn($list) => $list->sortBy(fn($o) => stripos((string) $o->position, 'ketua') !== false ? 0 : 1)->values();
         $pengurus = $sort($pengurus);
         $pengawas = $sort($pengawas);
-        $node = fn ($o) => ['name' => $o->name, 'role' => $o->position];
+        $node = fn($o) => ['name' => $o->name, 'role' => $o->position];
 
         $children = $pengawas->map($node)->all();
 
@@ -209,7 +211,7 @@ final class HubLanding
                 $kids[] = [
                     'name' => 'Pengelola Usaha',
                     'role' => 'Unit usaha koperasi',
-                    'children' => $units->take(4)->map(fn ($u) => ['name' => $u->title, 'role' => $u->business_type ?: 'Unit usaha'])->all(),
+                    'children' => $units->take(4)->map(fn($u) => ['name' => $u->title, 'role' => $u->business_type ?: 'Unit usaha'])->all(),
                 ];
             }
             $head['children'] = $kids;
@@ -228,7 +230,7 @@ final class HubLanding
     public static function greeting(): array
     {
         return [
-            'quote' => 'Koperasi yang tertata, anggota yang sejahtera.',
+            'quote' => 'Dari anggota, oleh anggota, untuk anggota.',
             'name' => null,
             'role' => 'Pengelola Koperasi Hub',
             'photo' => null,

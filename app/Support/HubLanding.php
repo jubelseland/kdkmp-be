@@ -71,12 +71,16 @@ final class HubLanding
      */
     public static function tenants(int $limit = 8): array
     {
-        return Cache::remember("hub.tenants.v4.$limit", now()->addMinutes(5), function () use ($limit): array {
+        return Cache::remember("hub.tenants.v5.$limit", now()->addMinutes(5), function () use ($limit): array {
             return Cooperative::query()
                 ->where('status', 'active')
                 ->whereNotNull('slug')
                 ->with(['village.district', 'galleryPhotos'])
-                ->withCount(['members as active_members_count' => fn($q) => $q->where('membership_status', 'active')])
+                ->withCount([
+                    'members as active_members_count' => fn($q) => $q->where('membership_status', 'active'),
+                    'members as male_count' => fn($q) => $q->where('membership_status', 'active')->where('gender', 'male'),
+                    'members as female_count' => fn($q) => $q->where('membership_status', 'active')->where('gender', 'female'),
+                ])
                 ->orderByDesc('active_members_count')
                 ->orderBy('name')
                 ->limit($limit)
@@ -84,6 +88,36 @@ final class HubLanding
                 ->map(fn(Cooperative $c): array => self::card($c))
                 ->all();
         });
+    }
+
+    /**
+     * Pencarian koperasi aktif berdasarkan nama, desa/kelurahan, atau kecamatan.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function search(string $q, int $limit = 8): array
+    {
+        $like = '%' . addcslashes(mb_strtolower(trim($q)), '\\%_') . '%';
+
+        return Cooperative::query()
+            ->where('status', 'active')
+            ->whereNotNull('slug')
+            ->where(fn($w) => $w
+                ->whereRaw('LOWER(name) LIKE ?', [$like])
+                ->orWhereHas('village', fn($v) => $v->whereRaw('LOWER(name) LIKE ?', [$like])
+                    ->orWhereHas('district', fn($d) => $d->whereRaw('LOWER(name) LIKE ?', [$like]))))
+            ->with(['village.district', 'galleryPhotos'])
+            ->withCount([
+                'members as active_members_count' => fn($m) => $m->where('membership_status', 'active'),
+                'members as male_count' => fn($m) => $m->where('membership_status', 'active')->where('gender', 'male'),
+                'members as female_count' => fn($m) => $m->where('membership_status', 'active')->where('gender', 'female'),
+            ])
+            ->orderByDesc('active_members_count')
+            ->orderBy('name')
+            ->limit($limit)
+            ->get()
+            ->map(fn(Cooperative $c): array => self::card($c))
+            ->all();
     }
 
     /**
@@ -101,6 +135,8 @@ final class HubLanding
             'cover' => $c->relationLoaded('galleryPhotos') ? $c->galleryPhotos->first()?->url : $c->galleryPhotos()->first()?->url,
             'location' => $location !== '' ? $location : 'Indonesia',
             'members' => (int) ($c->active_members_count ?? $c->members()->where('membership_status', 'active')->count()),
+            'male' => (int) ($c->male_count ?? $c->members()->where('membership_status', 'active')->where('gender', 'male')->count()),
+            'female' => (int) ($c->female_count ?? $c->members()->where('membership_status', 'active')->where('gender', 'female')->count()),
             'type' => $c->type?->value === 'kdkmp' ? 'Koperasi Desa/Kelurahan Merah Putih' : 'Koperasi Umum',
             'verified' => filled($c->legal_number),
         ];
@@ -222,7 +258,7 @@ final class HubLanding
     }
 
     /**
-     * Sambutan Menteri Koperasi.
+     * Teks "Tentang Kami" di landing.
      *
      * @return array{quote: string, name: ?string, role: string, photo: ?string, paragraphs: list<string>}
      */
@@ -230,12 +266,13 @@ final class HubLanding
     {
         return [
             'quote' => 'Dari anggota, oleh anggota, untuk anggota.',
-            'name' => 'Ferry Juliantono',
-            'role' => 'Menteri Koperasi Republik Indonesia',
-            'photo' => asset('assets/images/sambutan-menteri.jpg'),
+            'name' => null,
+            'role' => 'Koperasi Hub',
+            'photo' => null,
             'paragraphs' => [
-                'Koperasi tidak dibangun untuk segelintir pemilik modal, melainkan dari kepercayaan orang-orang yang berhimpun di dalamnya. Dikelola secara terbuka oleh anggota, dan diukur dari manfaat nyata bagi anggota—usaha lebih ringan, hasil kerja lebih dihargai, keluarga lebih terlindungi.',
-                'Cara kerja boleh makin modern dan digital, tetapi kendali tetap di tangan bersama. Koperasi kuat bukan karena spanduknya, melainkan karena anggotanya ikut hadir, mengawasi, dan merasakan hasilnya.',
+                'Koperasi Hub adalah platform digital yang menyatukan koperasi desa, kelurahan, dan umum dalam satu tempat. Pengurus mengelola keanggotaan, simpan pinjam, dan usaha; anggota memantau lewat aplikasi di ponsel; masyarakat bisa melihat profil koperasi di portal publiknya.',
+                'Kami percaya koperasi kuat ketika datanya rapi dan terbuka bagi anggotanya. Karena itu setiap koperasi mendapat portal sendiri yang menampilkan unit usaha, jumlah anggota, dan susunan pengurus.',
+                'Mari bergabung, unduh aplikasinya, dan jadikan koperasi di sekitar Anda lebih maju bersama.',
             ],
         ];
     }

@@ -54,6 +54,13 @@ Route::get('/', function () {
     return view('pages.hub.home', compact('articles', 'stats', 'tenants'));
 })->name('home');
 
+Route::get('/cari-koperasi', function (\Illuminate\Http\Request $request) {
+    $q = trim((string) $request->query('q', ''));
+    $tenants = $q === '' ? \App\Support\HubLanding::tenants() : \App\Support\HubLanding::search(mb_substr($q, 0, 60));
+
+    return view('pages.hub.partials.tenant-grid', compact('tenants'));
+})->middleware('throttle:60,1')->name('koperasi.search');
+
 Route::get('/daftar-koperasi', function () {
     return view('pages.hub.koperasi', ['tenants' => \App\Support\HubLanding::tenants(60), 'stats' => \App\Support\HubLanding::stats()]);
 })->name('koperasi.index');

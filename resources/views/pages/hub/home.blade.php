@@ -8,26 +8,46 @@
 <main>
   <x-hub.hero :stats="$stats" :tenants="$tenants" />
   <x-hub.dashboard-preview />
+  <x-hub.banner :stats="$stats" />
   <x-hub.sambutan />
+  <x-hub.layanan />
   <x-hub.bento />
 
   {{-- Card tenant koperasi --}}
-  <section id="koperasi" class="scroll-mt-24 bg-white px-4 py-16 sm:py-20" aria-labelledby="koperasi-h">
+  <section id="koperasi" class="scroll-mt-24 bg-white px-4 py-16 sm:py-20" aria-labelledby="koperasi-h"
+    x-data="{
+      q: '', busy: false, ctrl: null,
+      async search() {
+        this.ctrl?.abort(); this.ctrl = new AbortController(); this.busy = true;
+        try {
+          const r = await fetch(@js(route('koperasi.search')) + '?q=' + encodeURIComponent(this.q.trim()), { signal: this.ctrl.signal, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+          if (r.ok) this.$refs.grid.innerHTML = await r.text();
+          this.busy = false;
+        } catch (e) { if (e.name !== 'AbortError') this.busy = false; }
+      }
+    }">
     <div class="mx-auto max-w-6xl">
-      <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h2 id="koperasi-h" class="text-3xl font-extrabold text-[#1d54a0] sm:text-4xl">Koperasi di Koperasi Hub</h2>
           <p class="mt-3 text-lg text-slate-600">Pilih koperasi untuk melihat portalnya.</p>
         </div>
-        <a href="{{ route('koperasi.index') }}" class="inline-flex h-11 shrink-0 items-center justify-center self-start rounded-full bg-[#2872c8] px-6 font-bold text-white transition-colors hover:bg-[#1f62b4] sm:self-auto">Lihat semua koperasi</a>
-      </div>
-      @if(count($tenants))
-        <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          @foreach($tenants as $t)<x-hub.tenant-card :t="$t" />@endforeach
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <form role="search" @submit.prevent="search()" class="relative sm:w-80">
+            <label class="sr-only" for="cari-koperasi">Cari koperasi</label>
+            <input id="cari-koperasi" type="search" x-model="q" @input.debounce.350ms="search()" placeholder="Cari nama atau desa koperasi" autocomplete="off"
+              class="h-11 w-full rounded-full border-0 bg-white pl-5 pr-12 text-base ring-1 ring-sky-200 placeholder:text-slate-500 focus:ring-2 focus:ring-[#2872c8]">
+            <button type="submit" aria-label="Cari koperasi" class="absolute right-1 top-1 flex size-9 items-center justify-center rounded-full bg-[#2872c8] text-white transition-colors hover:bg-[#1f62b4]">
+              <svg x-show="!busy" class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg>
+              <svg x-show="busy" x-cloak class="size-4 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/></svg>
+            </button>
+          </form>
+          <a href="{{ route('koperasi.index') }}" class="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-[#2872c8] px-6 font-bold text-white transition-colors hover:bg-[#1f62b4]">Lihat semua koperasi</a>
         </div>
-      @else
-        <p class="mt-8 rounded-2xl bg-white p-8 text-center text-slate-600 ring-1 ring-sky-100">Belum ada koperasi yang ditampilkan.</p>
-      @endif
+      </div>
+      <div class="mt-8" x-ref="grid" aria-live="polite" :class="busy && 'opacity-60 transition-opacity'">
+        @include('pages.hub.partials.tenant-grid', ['tenants' => $tenants])
+      </div>
     </div>
   </section>
 
@@ -61,6 +81,7 @@
     </div>
   </section>
 
+  <x-hub.daftar />
   <x-hub.news :articles="$articles" />
   <x-hub.cta bg="bg-[#f3f8fe]" />
 </main>

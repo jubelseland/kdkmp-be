@@ -24,31 +24,28 @@
           </span>
         @endif
       </span>
-      <h3 class="min-w-0 line-clamp-2 text-base font-bold leading-snug text-slate-900">{{ $t['name'] }}</h3>
+      <div class="min-w-0">
+        <h3 class="line-clamp-2 text-base font-bold leading-snug text-slate-900">{{ $t['name'] }}</h3>
+      </div>
     </div>
-    <div class="mt-auto flex gap-2 pt-4" x-data="{ copied: false, url: @js(route('portal', $t['slug'])), name: @js($t['name']),
-        copy() {
-          const done = () => { this.copied = true; clearTimeout(this.timer); this.timer = setTimeout(() => this.copied = false, 2200); };
-          if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(this.url).then(done, () => this.fallback(done)); } else { this.fallback(done); }
-        },
-        fallback(done) {
-          const el = document.createElement('textarea');
-          el.value = this.url; el.setAttribute('readonly', ''); el.style.cssText = 'position:fixed;opacity:0';
-          document.body.appendChild(el); el.select();
-          try { document.execCommand('copy'); done(); } catch (e) {}
-          el.remove();
-        } }">
-      <a href="{{ route('portal', $t['slug']) }}" class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#2872c8] text-sm font-bold text-white transition-colors hover:bg-[#1f62b4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2872c8]" aria-label="Situs portal {{ $t['name'] }}">
+    <p class="mt-3 flex items-center justify-between gap-2 text-sm font-semibold text-slate-600">
+      <span class="flex items-center gap-1.5">
+        <svg class="size-4 shrink-0 text-[#2872c8]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20"/><circle cx="10" cy="8" r="3.5"/><path d="M20 20v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 4.65a3.5 3.5 0 0 1 0 6.7"/></svg>
+        <span><span class="tabular-nums">{{ \App\Support\HubLanding::number((int) $t['members']) }}</span> anggota</span>
+      </span>
+      @foreach([['male', 'Data laki-laki', '#2872c8', 'M15.5 3H21v5.5M21 3l-6.2 6.2M10 21a6 6 0 1 1 0-12 6 6 0 0 1 0 12Z'], ['female', 'Data perempuan', '#ec4899', 'M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM12 15v7M9 19h6']] as [$k, $label, $color, $path])
+        <span tabindex="0" class="group/g relative flex cursor-default items-center gap-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-sky-300">
+          <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="{{ $color }}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $path }}"/></svg>
+          <span class="tabular-nums">{{ \App\Support\HubLanding::number((int) $t[$k]) }}</span>
+          <span role="tooltip" class="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 w-max -translate-x-1/2 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-[#1d54a0] opacity-0 shadow-md ring-1 ring-sky-200 transition-opacity group-hover/g:opacity-100 group-focus/g:opacity-100">{{ $label }}</span>
+        </span>
+      @endforeach
+    </p>
+    <div class="mt-auto pt-4">
+      <a href="{{ route('portal', $t['slug']) }}" class="flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-[#2872c8] text-sm font-bold text-white transition-colors hover:bg-[#1f62b4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2872c8]" aria-label="Situs portal {{ $t['name'] }}">
         Situs Portal
         <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></svg>
       </a>
-      <button type="button" @click="copy()" class="relative flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#2872c8] ring-1 ring-sky-200 transition-colors hover:bg-sky-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2872c8]" :aria-label="copied ? 'Link tersalin' : 'Salin link ' + name">
-        <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="18" cy="5" r="2.8"/><circle cx="6" cy="12" r="2.8"/><circle cx="18" cy="19" r="2.8"/>
-          <path d="m8.4 10.6 7.2-4.2M8.4 13.4l7.2 4.2"/>
-        </svg>
-        <span x-show="copied" x-transition.opacity x-cloak role="status" class="pointer-events-none absolute bottom-full right-0 mb-2 w-max rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-[#1d54a0] shadow-md ring-1 ring-sky-200">Berhasil disalin</span>
-      </button>
     </div>
   </div>
 </article>

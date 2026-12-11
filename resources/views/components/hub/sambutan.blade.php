@@ -9,10 +9,10 @@
 @endpush
 @endonce
 @php $g = \App\Support\HubLanding::greeting(); @endphp
-<section id="sambutan" class="scroll-mt-24 bg-white px-4 py-16 sm:py-20" aria-labelledby="sambutan-h">
+<section id="tentang-kami" class="scroll-mt-24 bg-white px-4 py-16 sm:py-20" aria-labelledby="sambutan-h">
   <div class="mx-auto max-w-6xl">
     <div class="flex flex-wrap items-center gap-4">
-      <h2 id="sambutan-h" class="rounded-r-3xl rounded-bl-3xl bg-[#2872c8] px-6 py-2 text-xl font-extrabold text-white">Sambutan</h2>
+      <h2 id="sambutan-h" class="rounded-r-3xl rounded-bl-3xl bg-[#2872c8] px-6 py-2 text-xl font-extrabold text-white">Tentang Kami</h2>
       <p x-data="{ on: false }" x-init="'IntersectionObserver' in window ? new IntersectionObserver(([e]) => { if (e.isIntersecting) { on = true } }, { threshold: .8 }).observe($el) : on = true"
         class="relative inline-block pb-4 text-lg font-semibold italic text-[#1d54a0] sm:text-xl">
         &ldquo;{{ $g['quote'] }}&rdquo;
@@ -28,7 +28,7 @@
         @if($g['photo'])
           <img src="{{ $g['photo'] }}" alt="{{ $g['name'] ?? $g['role'] }}" loading="lazy" class="aspect-[3/4] w-full rounded-2xl object-cover object-[62%_center]">
         @else
-          <div class="flex aspect-[3/4] w-full items-center justify-center rounded-2xl bg-gradient-to-b from-[#dcebfb] to-white"><img src="{{ asset('assets/logos/hub-mark.webp') }}" alt="" class="w-2/3"></div>
+          <div class="flex aspect-[3/4] w-full items-center justify-center rounded-2xl bg-gradient-to-b from-[#dcebfb] to-white"><img src="{{ asset('assets/logos/hub-lockup.webp') }}" alt="Koperasi Hub" class="w-4/5"></div>
         @endif
         <figcaption class="mt-3 text-center text-base font-semibold text-slate-700">{{ $g['name'] ?? $g['role'] }}@if($g['name'])<span class="block text-sm font-medium text-slate-500">{{ $g['role'] }}</span>@endif</figcaption>
       </figure>

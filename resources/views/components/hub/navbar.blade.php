@@ -9,14 +9,18 @@
 @endphp
 <header class="fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-4">
   <nav aria-label="Navigasi utama"
-    class="mx-auto flex max-w-6xl items-center justify-between rounded-full bg-white/95 px-4 py-2 ring-1 ring-sky-900/10 backdrop-blur-md transition-shadow"
+    class="mx-auto flex max-w-6xl items-center justify-between rounded-full bg-white/95 px-4 py-1.5 ring-1 ring-sky-900/10 backdrop-blur-md transition-shadow"
     :class="scrolled && 'shadow-lg shadow-sky-900/10'">
-    <a href="{{ $home }}" class="flex items-center gap-2.5" aria-label="Koperasi Hub, ke beranda">
-      <img src="{{ asset('assets/logos/hub-mark.webp') }}" alt="" width="40" height="40" class="h-10 w-10">
+    <a href="{{ $home }}" class="flex items-center gap-0.5" aria-label="Koperasi Hub, ke beranda">
+      @if($portal)
+      <img src="{{ asset('assets/logos/hub-mark.webp') }}" alt="" width="44" height="44" class="h-11 w-11">
       <span class="text-base font-bold leading-tight text-[#2872c8]">
-        {{ $portal ? \Illuminate\Support\Str::limit($portal->name, 52) : 'Koperasi Hub' }}
-        @if($portal)<span class="block text-xs font-medium text-slate-500">di Koperasi Hub</span>@endif
+        {{ \Illuminate\Support\Str::limit($portal->name, 52) }}
+        <span class="block text-xs font-medium text-slate-500">di Koperasi Hub</span>
       </span>
+      @else
+      <img src="{{ asset('assets/logos/hub-lockup.webp') }}" alt="Koperasi Hub" width="720" height="421" class="h-14 w-auto">
+      @endif
     </a>
 
     <ul class="hidden items-center gap-1 lg:flex">

@@ -222,13 +222,15 @@ Termasuk `units[]`. Harga beli (`purchase_price`) **tidak** dikirim ke anggota.
 | `page`, `per_page` | |
 
 **200** — `data.orders[]` + pagination.  
-Field: `id`, `order_number`, `status`, `delivery_type`, `total_amount`, `product_types`, `order_date` (`Y-m-d`), `created_at` (`Z`).
+Field: `id`, `order_number`, `checkout_group`, `status`, `delivery_type`, `total_amount`, `product_types`, `order_date` (`Y-m-d`), `created_at` (`Z`).
 
 ### Detail
 
 `GET /api/v1/orders/{id}`
 
-Termasuk `subtotal`, `stores[]` (grup item per toko), `payment_method`, timestamps.
+Termasuk `checkout_group`, `subtotal`, `stores[]` (grup item per toko), `payment_method`, `cancellation_reason`, timestamps.
+
+Admin dapat menolak pesanan `pending` (mis. bukti transfer tidak valid): status menjadi `cancelled` dan alasannya ada di `cancellation_reason`. Pada pembayaran gabungan non-tunai, seluruh `checkout_group` ikut ditolak. Belum ada notifikasi ke anggota, jadi muat ulang daftar pesanan.
 
 | HTTP | `code` |
 | --- | --- |
@@ -349,6 +351,8 @@ Hanya status `pending` atau `confirmed`; stok dikembalikan.
 
 Dari `delivered` → `completed` dengan `completed_date` = `Y-m-d`.  
 Jika sudah `completed`: **200 idempotent** (tanggal tidak diubah ulang).
+
+Bila anggota tidak mengonfirmasi, pesanan `delivered` selesai otomatis setelah 24 jam sejak sampai (diproses tiap pukul 01.00).
 
 | HTTP | `code` |
 | --- | --- |

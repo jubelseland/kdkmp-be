@@ -7,6 +7,12 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+-   **Checkout marketplace per toko** — satu checkout menjadi satu pesanan per toko (`checkout_group`) dengan ongkir masing-masing dan satu VA; response checkout menambah `orders[]` dan `total_payable`. Jalankan migrasi `add_checkout_group_to_orders_table`. Lihat [`api/marketplace/README.md`](./api/marketplace/README.md).
+-   **Biaya checkout dihitung server** — `delivery_fee`, `admin_fee`, dan `discount` dari client diabaikan; alamat tanpa koordinat dan toko yang belum bisa mengantar ditolak (`order.address_coordinates_missing`, `order.delivery_unavailable`).
+-   **Harga beli tidak dikirim ke anggota** — `purchase_price` dihapus dari detail produk.
+-   **Pembayaran gabungan** — selama belum diverifikasi, pesanan satu checkout dibatalkan, dikonfirmasi, atau ditolak bersama (pembayaran non-tunai).
+-   **Tolak Pesanan di panel admin** — pesanan `pending` dapat ditolak dengan alasan dan stok dikembalikan (tidak untuk pembayaran otomatis).
+-   **Perbaikan auto-selesai pesanan** — `order:auto-complete-delivered` kini berjalan (24 jam sejak sampai). Saat pertama dirilis, pesanan `delivered` yang menumpuk selesai sekaligus; cek dulu dengan `--dry-run`.
 -   **Login abaikan intended URL aset** — `SafeIntendedUrl` mencegah redirect ke `/admin/sw.js` (service worker) setelah login.
 -   **Laporan ringkas portal pimpinan** — menu `/pimpinan/laporan` (filter periode + kecamatan); `LaporanRingkasService` menggabungkan profil, monitoring, 4 warna, pembinaan/TL, indikator kinerja, tren, antrian prioritas + **unduh Excel**.
 -   **Matching pengurus SIMKOPDES ↔ anggota (slice E)** — `OfficialLinkStatus` + `OfficialMatchingService` (join NIK); badge & filter di tab Pengurus; tanpa FK persist.

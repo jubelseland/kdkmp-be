@@ -18,7 +18,17 @@ class ApproveOrderAction
             ->icon('heroicon-o-check-circle')
             ->color('success')
             ->modalHeading('Konfirmasi Pesanan')
-            ->modalDescription('Verifikasi bahwa pembayaran sudah diterima dan valid. Setelah dikonfirmasi, status pesanan akan berubah menjadi "Diproses".')
+            ->modalDescription(function (Order $record): string {
+                $summary = $record->status === 'pending' ? $record->checkoutSummary() : null;
+
+                if ($summary === null) {
+                    return 'Verifikasi bahwa pembayaran sudah diterima dan valid. Setelah dikonfirmasi, status pesanan akan berubah menjadi "Diproses".';
+                }
+
+                return 'Dibayar satu kali untuk '.implode(', ', $summary['order_numbers'])
+                    .'. Verifikasi bahwa dana yang diterima Rp '.number_format($summary['total_amount'], 0, ',', '.')
+                    .'. Semua pesanan tersebut akan berubah menjadi "Diproses".';
+            })
             ->visible(
                 fn (Model $record): bool => $record->status === 'pending' || $record->status === 'confirmed'
             )

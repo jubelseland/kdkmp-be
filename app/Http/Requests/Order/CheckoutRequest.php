@@ -31,9 +31,6 @@ class CheckoutRequest extends FormRequest
             'prescription_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
             'transfer_proof' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
             'order_notes' => ['nullable', 'string', 'max:1000'],
-            'delivery_fee' => ['nullable', 'numeric', 'min:0'],
-            'admin_fee' => ['nullable', 'numeric', 'min:0'],
-            'discount' => ['nullable', 'numeric', 'min:0'],
         ];
     }
 
@@ -58,12 +55,6 @@ class CheckoutRequest extends FormRequest
             'transfer_proof.mimes' => 'Bukti transfer harus berformat jpg, jpeg, png, atau pdf',
             'transfer_proof.max' => 'Bukti transfer maksimal 5MB',
             'order_notes.max' => 'Catatan pesanan maksimal 1000 karakter',
-            'delivery_fee.numeric' => 'Biaya pengiriman harus berupa angka',
-            'delivery_fee.min' => 'Biaya pengiriman tidak boleh negatif',
-            'admin_fee.numeric' => 'Biaya admin harus berupa angka',
-            'admin_fee.min' => 'Biaya admin tidak boleh negatif',
-            'discount.numeric' => 'Diskon harus berupa angka',
-            'discount.min' => 'Diskon tidak boleh negatif',
         ];
     }
 }

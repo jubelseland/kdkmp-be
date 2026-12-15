@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Orders\Schemas;
 
+use App\Models\Order;
 use Filament\Infolists\Components\ImageEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
@@ -124,6 +125,23 @@ class OrderInfolist
                                             ]),
                                     ])
                                     ->collapsible(),
+
+                                Section::make('Pembayaran Gabungan')
+                                    ->description('Pesanan dari satu checkout yang dibayar sekaligus')
+                                    ->icon('heroicon-o-link')
+                                    ->schema([
+                                        TextEntry::make('checkout_order_numbers')
+                                            ->label('Pesanan dalam Checkout')
+                                            ->state(fn (Order $record): array => $record->checkoutSummary()['order_numbers'] ?? [])
+                                            ->badge(),
+                                        TextEntry::make('checkout_total')
+                                            ->label('Total yang Dibayar')
+                                            ->state(fn (Order $record): ?float => $record->checkoutSummary()['total_amount'] ?? null)
+                                            ->money('IDR', decimalPlaces: 0)
+                                            ->weight('bold'),
+                                    ])
+                                    ->columns(2)
+                                    ->visible(fn (Order $record): bool => $record->checkoutSummary() !== null),
 
                                 Section::make('Alamat Pengiriman')
                                     ->description('Alamat tujuan pengiriman')

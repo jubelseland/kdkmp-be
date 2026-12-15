@@ -109,7 +109,7 @@ Field list: `id`, `sku`, `name`, `slug`, `selling_price`, `store`, `categories`,
 
 `GET /api/v1/products/{id|slug}`
 
-Termasuk `purchase_price` dan `units[]`.
+Termasuk `units[]`. Harga beli (`purchase_price`) **tidak** dikirim ke anggota.
 
 | HTTP | `code` |
 | --- | --- |
@@ -275,6 +275,7 @@ Alternatif koordinat (tanpa alamat): `destination_latitude` + `destination_longi
 | --- | --- |
 | 404 | `order.delivery_address_not_found` |
 | 422 | `order.address_coordinates_missing` |
+| 422 | `order.delivery_unavailable` (toko tanpa koordinat / ongkir belum diatur) |
 | 422 | `validation_failed` |
 
 ### Checkout
@@ -289,10 +290,7 @@ Body JSON atau multipart.
   "delivery_type": "delivery",
   "delivery_address_id": 5,
   "payment_method_id": 2,
-  "order_notes": "Tolong packing rapi",
-  "delivery_fee": 6000,
-  "admin_fee": 0,
-  "discount": 0
+  "order_notes": "Tolong packing rapi"
 }
 ```
 
@@ -300,9 +298,15 @@ Body JSON atau multipart.
 | --- | --- |
 | `type` | Opsional — filter item keranjang yang di-checkout |
 | `delivery_type` | `pickup` \| `delivery` |
-| `delivery_address_id` | Wajib jika `delivery` |
+| `delivery_address_id` | Wajib jika `delivery`; alamat harus punya koordinat |
 | `prescription_file` | Opsional; jpg/png/pdf max 5MB (farmasi) |
 | `transfer_proof` | Opsional; jpg/png/pdf max 5MB |
+
+Satu checkout menghasilkan **satu pesanan per toko** (ongkir, status, dan kurir masing-masing). Semua pesanan itu berbagi `checkout_group`. Response berisi `data.orders[]` dan `data.total_payable` (jumlah yang harus dibayar); field pesanan di level `data` adalah pesanan pertama. Panggil `calculate-shipping` sekali per toko.
+
+Pembayaran otomatis memakai **satu VA** senilai `total_payable`. Lunas mengonfirmasi semua pesanan; VA kedaluwarsa membatalkan semuanya. Untuk pembayaran non-tunai (VA, transfer, QRIS), selama pembayaran gabungan belum diverifikasi (semua pesanan masih `pending`), membatalkan satu pesanan lewat `PUT /orders/{id}/cancel` ikut membatalkan seluruh pesanan dalam `checkout_group` itu, jadi beri peringatan sebelum membatalkan dan muat ulang daftar pesanan sesudahnya. Setelah pembayaran terkonfirmasi, atau untuk pembayaran tunai, hanya pesanan yang dipilih yang batal.
+
+Ongkir, biaya admin, dan diskon **dihitung server**. Nilai `delivery_fee`, `admin_fee`, dan `discount` dari client diabaikan.
 
 **201** — body order (mirip detail) + opsional `payment` untuk VA.  
 Pesan VA: “Pesanan berhasil dibuat. Silakan transfer ke nomor Virtual Account berikut.” — lihat [payment/gateway.md](../payment/gateway.md).
@@ -313,6 +317,8 @@ Pesan VA: “Pesanan berhasil dibuat. Silakan transfer ke nomor Virtual Account 
 | 422 | `order.prescription_required` |
 | 422 | `order.checkout_validation_failed` (+ `errors` detail) |
 | 422 | `order.delivery_address_required` |
+| 422 | `order.address_coordinates_missing` |
+| 422 | `order.delivery_unavailable` |
 | 404 | `order.delivery_address_not_found` |
 | 404 | `order.payment_method_not_found` |
 | 422 | `order.operation_failed` |
@@ -371,6 +377,7 @@ Jika sudah `completed`: **200 idempotent** (tanggal tidak diubah ulang).
 | `order.checkout_validation_failed` | 422 | Validasi checkout (lihat `errors`) |
 | `order.delivery_address_required` | 422 | Alamat wajib untuk delivery |
 | `order.address_coordinates_missing` | 422 | Alamat tanpa koordinat |
+| `order.delivery_unavailable` | 422 | Ongkir tidak bisa dihitung; tawarkan ambil di toko |
 | `order.cannot_cancel` | 422 | Status tidak bisa dibatalkan |
 | `order.cannot_confirm_delivery` | 422 | Bukan status `delivered` |
 | `order.operation_failed` | 422 | Gagal bisnis / gateway |
@@ -386,7 +393,7 @@ Jika sudah `completed`: **200 idempotent** (tanggal tidak diubah ulang).
 
 1. Browse `stores` / `products` / `categories`.
 2. Isi `cart` (opsional `product_unit_id` untuk multi-unit).
-3. Jika delivery: `calculate-shipping` → pakai `total_fee` sebagai `delivery_fee` di checkout.
+3. Jika delivery: `calculate-shipping` → tampilkan `total_fee` sebagai perkiraan ongkir (checkout menghitung ulang di server).
 4. `POST /orders/checkout` + `Idempotency-Key`; poll VA bila ada `data.payment`.
 5. Pantau `orders`; batalkan jika masih boleh; konfirmasi saat `delivered`.
 

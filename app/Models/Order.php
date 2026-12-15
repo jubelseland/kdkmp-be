@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Helpers\NumberGenerator;
 use App\Traits\TracksGatewayCancellation;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -19,6 +20,7 @@ class Order extends Model
         'cooperative_id',
         'member_id',
         'order_number',
+        'checkout_group',
         'subtotal',
         'discount',
         'delivery_fee',
@@ -166,6 +168,66 @@ class Order extends Model
     public function orderDetails(): HasMany
     {
         return $this->hasMany(OrderDetail::class);
+    }
+
+    /**
+     * Semua pesanan dari checkout yang sama, termasuk pesanan ini.
+     */
+    public function checkoutOrders(): HasMany
+    {
+        return $this->hasMany(self::class, 'checkout_group', 'checkout_group');
+    }
+
+    /**
+     * Transfer manual dan VA dibayar satu kali untuk seluruh checkout; tunai dibayar per pesanan.
+     */
+    public function isPaidWithCheckoutGroup(): bool
+    {
+        return $this->checkout_group !== null && ! $this->loadMissing('paymentMethod')->paymentMethod?->isCash();
+    }
+
+    /**
+     * Ringkasan pembayaran gabungan, atau null bila pesanan ini dibayar sendiri.
+     *
+     * @return array{order_numbers: list<string>, total_amount: float}|null
+     */
+    public function checkoutSummary(): ?array
+    {
+        if (! $this->isPaidWithCheckoutGroup()) {
+            return null;
+        }
+
+        $orders = $this->checkoutOrders()->where('status', '!=', 'cancelled')->orderBy('id')->get();
+
+        if ($orders->count() < 2) {
+            return null;
+        }
+
+        return [
+            'order_numbers' => $orders->pluck('order_number')->all(),
+            'total_amount' => (float) $orders->sum('total_amount'),
+        ];
+    }
+
+    /**
+     * Pesanan lain yang harus ikut dibatalkan atau dikonfirmasi bersama pesanan ini,
+     * yaitu selama pembayaran gabungannya belum diverifikasi. Panggil di dalam transaksi.
+     *
+     * @return Collection<int, self>
+     */
+    public function unverifiedCheckoutSiblings(): Collection
+    {
+        if ($this->status !== 'pending' || ! $this->isPaidWithCheckoutGroup()) {
+            return new Collection;
+        }
+
+        $orders = $this->checkoutOrders()->lockForUpdate()->get();
+
+        if ($orders->contains(fn (self $order): bool => ! in_array($order->status, ['pending', 'cancelled'], true))) {
+            return new Collection;
+        }
+
+        return $orders->where('status', 'pending')->where('id', '!=', $this->id)->values();
     }
 
     /**

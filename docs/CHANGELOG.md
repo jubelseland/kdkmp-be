@@ -7,6 +7,7 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+-   **Rekening dikunci selama ditunggu transfer** — rekening anggota yang menjadi tujuan penarikan belum ditransfer atau pinjaman belum dicairkan tidak bisa diubah nama bank, nomor, atau pemiliknya, dan tidak bisa dihapus (`422 member_bank_account.in_use`). Rekening kurir yang pernah dipakai penarikan kini mengunci ketiga data itu (`400 courier.bank_account_locked`).
 -   **Persetujuan dan penolakan anggota** — persetujuan kini utuh dalam satu transaksi; pengajuan yang sudah diproses tidak bisa diproses lagi; alasan penolakan disimpan dan dikirim di `member-verification-status` (`rejection_reason`, `rejected_at`) serta data anggota. Butuh `php artisan migrate`.
 -   **Pengajuan keanggotaan diperketat** — anggota ditangguhkan tidak bisa mengajukan ulang (`403 auth.member_suspended`); anggota yang keluar mendaftar lagi memakai data lamanya; NIK wajib 16 digit dan tanggal lahir sebelum hari ini; data anggota terhapus milik akun lain tidak bisa diambil lewat NIK (`422 auth.nik_unavailable`); unggah foto yang gagal tidak meninggalkan pengajuan setengah jadi (`422 auth.upload_failed`).
 -   **Panel /admin dan /koperasi wajib punya peran** — akun pengelola tanpa peran (termasuk akun anggota yang dibuat admin) tidak bisa masuk. Beri peran ke pengurus yang sudah ada.

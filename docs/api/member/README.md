@@ -263,7 +263,7 @@ Sukses tanpa `data`.
 | `member_bank_account.duplicate` | 422 | Bank |
 | `member_bank_account.primary_must_be_active` | 422 | Bank |
 | `member_bank_account.last_active` | 422 | Hapus bank |
-| `member_bank_account.in_use` | 422 | Hapus bank |
+| `member_bank_account.in_use` | 422 | Ubah data transfer atau hapus bank saat penarikan/pencairan masih ditunggu |
 | `resignation.not_found` | 404 | Resign |
 | `resignation.already_resigned` | 400 | Resign |
 | `resignation.pending_exists` | 400 | Resign |

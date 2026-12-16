@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Models\Loan;
 use App\Models\Member;
 use App\Models\MemberBankAccount;
 use App\Models\SavingWithdrawal;
@@ -75,12 +76,17 @@ class MemberBankAccountRepository implements MemberBankAccountRepositoryInterfac
             ->count();
     }
 
-    public function hasActiveWithdrawals(int $bankAccountId): bool
+    public function isAwaitingTransfer(int $bankAccountId): bool
     {
+        // Penarikan yang belum ditransfer, atau pinjaman yang belum dicairkan.
         return SavingWithdrawal::query()
             ->where('member_bank_account_id', $bankAccountId)
             ->whereIn('status', ['requested', 'approved'])
-            ->exists();
+            ->exists()
+            || Loan::query()
+                ->where('member_bank_account_id', $bankAccountId)
+                ->whereIn('status', ['pending', 'approved'])
+                ->exists();
     }
 
     public function createForMember(int $memberId, array $data): MemberBankAccount

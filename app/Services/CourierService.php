@@ -153,10 +153,13 @@ class CourierService
     public function updateBankAccount(Courier $courier, CourierBankAccount $bankAccount, array $data): CourierBankAccount
     {
         return DB::transaction(function () use ($courier, $bankAccount, $data): CourierBankAccount {
-            if (isset($data['account_number']) && $data['account_number'] !== $bankAccount->account_number) {
+            $changesDestination = collect(['bank_name', 'account_number', 'account_holder_name'])
+                ->contains(fn (string $field): bool => isset($data[$field]) && $data[$field] !== $bankAccount->{$field});
+
+            if ($changesDestination) {
                 if ($this->courierRepository->isBankAccountUsedInWithdrawal((int) $bankAccount->id)) {
                     throw CourierOperationException::badRequest(
-                        'Nomor rekening tidak dapat diubah karena rekening sudah digunakan untuk penarikan',
+                        'Data rekening tidak dapat diubah karena rekening sudah digunakan untuk penarikan',
                         'courier.bank_account_locked',
                     );
                 }

@@ -31,11 +31,14 @@ Tanpa prefix HTTP (`GET`/`POST`), tanpa nomor urut (`1.1`, `2.3`), tanpa suffix 
 
 | File | `base_url` | `base_url_inbound` |
 | --- | --- | --- |
-| Environment Local | `http://127.0.0.1:8000/api/v1` | `http://127.0.0.1:8000/api` |
+| Local | `http://127.0.0.1:8000/api/v1` | `http://127.0.0.1:8000/api` |
+| Staging Jubelse | `https://dev-kdkmp.jubelse.com/api/v1` | `.../api` |
+| Staging Kominfo | `.../api/v1` | `.../api` |
+| Production | `.../api/v1` | `.../api` |
 | SIMKOPDES Inbound Local | `/api` | `/api` |
-| Environment Staging Kominfo | `.../api/v1` | `.../api` |
-| Env Production | `.../api/v1` | `.../api` |
-| Simkopdes Dev | API Merah Putih (outbound) | — |
+| SIMKOPDES Dev | API Merah Putih (outbound) | — |
+
+Nilai `user_*` dan `gateway_*` sengaja kosong di file; terisi otomatis saat dipakai.
 
 Variable:
 
@@ -75,7 +78,7 @@ Folder `fixtures/` berisi file contoh untuk request multipart (PNG/PDF minimal).
 
 ## Urutan uji
 
-1. **Environment Local** → **auth/Login** (`login`: email, nomor HP, atau nomor anggota)
+1. **Local** → **auth/Login** (`login`: email, nomor HP, atau nomor anggota)
    - Akun wajib punya nomor HP terverifikasi: **auth/phone-verification/Send Phone OTP** → **Verify Phone**. Tanpa itu semua modul membalas `403 auth.phone_unverified`.
    - Uji lokal tanpa WhatsApp: set `AUTH_PHONE_VERIFICATION=false` di `.env`.
    - Layanan anggota mengikuti status (`403 member.not_active` / `member.suspended`), lihat [auth](../docs/api/auth/README.md).

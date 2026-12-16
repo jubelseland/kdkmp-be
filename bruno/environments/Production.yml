@@ -1,4 +1,4 @@
-name: Env Production
+name: Production
 color: "#CE4F3B"
 variables:
   - name: base_url
@@ -8,12 +8,18 @@ variables:
   - secret: true
     name: token
   - name: user_id
-    value:
-      type: number
-      data: "1300"
+    value: ""
   - name: user_name
-    value: Budi Santoso
+    value: ""
   - name: user_email
-    value: budisantoso@kdkmp.co.id
+    value: ""
+  - name: cooperative_id
+    value: ""
   - name: gateway_session_id
+    value: ""
+  - name: gateway_va_number
+    value: ""
+  - name: gateway_amount
+    value: ""
+  - name: gateway_trx_id
     value: ""

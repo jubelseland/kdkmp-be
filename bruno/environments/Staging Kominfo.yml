@@ -1,10 +1,10 @@
-name: Environment Local
-color: "#2E8A54"
+name: Staging Kominfo
+color: "#C77A0F"
 variables:
   - name: base_url
-    value: http://127.0.0.1:8000/api/v1
+    value: https://dev.tangerangkab.my.id/kdkmp-cms/api/v1
   - name: base_url_inbound
-    value: http://127.0.0.1:8000/api
+    value: https://dev.tangerangkab.my.id/kdkmp-cms/api
   - secret: true
     name: token
   - name: user_id
@@ -12,6 +12,8 @@ variables:
   - name: user_name
     value: ""
   - name: user_email
+    value: ""
+  - name: cooperative_id
     value: ""
   - name: gateway_session_id
     value: ""

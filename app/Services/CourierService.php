@@ -10,6 +10,7 @@ use App\Models\CourierBankAccount;
 use App\Models\CourierWithdrawal;
 use App\Models\DeliveryTracking;
 use App\Models\Order;
+use App\Models\User;
 use App\Repositories\Contracts\CourierRepositoryInterface;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -39,6 +40,13 @@ class CourierService
         ?UploadedFile $photo = null,
     ): DeliveryTracking {
         return DB::transaction(function () use ($courier, $order, $data, $photo): DeliveryTracking {
+            // Dibaca ulang dengan kunci: pesanan bisa saja dibatalkan setelah diambil controller.
+            $order = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if (! in_array($order->status, ['processed', 'on_delivery'], true)) {
+                throw CourierOperationException::orderNotDeliverable();
+            }
+
             $photoPath = $photo?->store('delivery_tracking', 's3');
             $notes = $data['notes'] ?? DeliveryTracking::getDefaultNotesForStatus($data['status']);
 
@@ -52,9 +60,7 @@ class CourierService
                 'photo' => $photoPath,
             ]);
 
-            if ($data['status'] === DeliveryTracking::STATUS_DELIVERED
-                && ! in_array($order->status, ['delivered', 'completed'], true)
-            ) {
+            if ($data['status'] === DeliveryTracking::STATUS_DELIVERED) {
                 $order->update(['status' => 'delivered']);
             }
 
@@ -227,9 +233,18 @@ class CourierService
     /**
      * Kirim notifikasi order baru ke kurir (tidak mengubah assignment order).
      */
-    public function notifyCourierNewOrder(int $orderId, int $courierUserId): void
+    public function notifyCourierNewOrder(User $requester, int $orderId, int $courierUserId): void
     {
         $courier = $this->courierRepository->findByUserId($courierUserId);
+        $order = Order::query()->find($orderId);
+
+        // Hanya kurir yang ditugaskan atau pengurus koperasinya.
+        if (! $order
+            || ($courier && (int) $order->courier_id !== (int) $courier->id)
+            || ! ($requester->id === $courierUserId || $requester->managesCooperative((int) $order->cooperative_id))
+        ) {
+            throw CourierOperationException::orderNotFound();
+        }
 
         if (! $courier || blank($courier->fcm_token)) {
             throw CourierOperationException::fcmTokenNotFound();

@@ -7,6 +7,9 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+-   **Panel /admin dan /koperasi wajib punya peran** — akun pengelola tanpa peran (termasuk akun anggota yang dibuat admin) tidak bisa masuk. Beri peran ke pengurus yang sudah ada.
+-   **Kurir hanya mengubah status pesanan yang berjalan** — pesanan selain `processed` atau `on_delivery` ditolak `422 courier.order_not_deliverable`.
+-   **Notifikasi pesanan baru ke kurir dibatasi** — `assign-courier` hanya untuk kurir yang ditugaskan atau pengurus koperasinya, dan hanya untuk pesanan yang ditugaskan ke kurir itu; selainnya `404 courier.order_not_found`.
 -   **Belanja tanpa harus menjadi anggota** — semua akun yang terdaftar di koperasi bisa memakai toko, produk, keranjang, alamat, dan pesanan. Selain anggota aktif dicatat sebagai pelanggan umum (`member_id` kosong) dengan harga umum. Detail pesanan memuat `customer` (`name`, `phone`, `is_member`); `member` bisa `null`. Akun tanpa koperasi: `403 shopper.no_cooperative`. Butuh `php artisan migrate`.
 -   **Harga anggota hanya untuk anggota aktif** — sebelumnya anggota pending, ditangguhkan, atau keluar ikut mendapatkannya.
 -   **Wajib verifikasi nomor HP lewat WhatsApp** (perubahan API yang memutus kompatibilitas) — semua akun aplikasi, termasuk akun lama dan kurir, mendapat `403 auth.phone_unverified` sampai terverifikasi. Butuh `php artisan migrate` dan `FONTTE_API_TOKEN`. Rilis setelah aplikasi mobile punya layar verifikasi; sementara itu setel `AUTH_PHONE_VERIFICATION=false`. Panel web tidak terpengaruh.

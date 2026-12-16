@@ -205,13 +205,30 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenant
             'superadmin', 'superadmin-umum' => $this->canAccessDinasWorkspace(),
 
             'admin' => $this->isOps()
-                || ($this->isCooperativeUser() && $this->cooperative?->type === CooperativeType::KDKMP),
+                || ($this->cooperative?->type === CooperativeType::KDKMP && $this->managesCooperative((int) $this->cooperative_id)),
 
             'koperasi' => $this->isOps()
-                || ($this->isCooperativeUser() && $this->cooperative?->type === CooperativeType::Umum),
+                || ($this->cooperative?->type === CooperativeType::Umum && $this->managesCooperative((int) $this->cooperative_id)),
 
             default => false,
         };
+    }
+
+    /**
+     * Pengurus koperasi adalah akun pengelola yang sudah diberi peran.
+     * Akun anggota atau kurir tanpa peran bukan pengurus.
+     */
+    public function managesCooperative(int $cooperativeId): bool
+    {
+        if ($this->isOps()) {
+            return true;
+        }
+
+        return $this->isCooperativeUser()
+            && (int) $this->cooperative_id === $cooperativeId
+            && $this->assignedRoles()
+                ->wherePivotIn(config('permission.column_names.team_foreign_key'), [0, $cooperativeId])
+                ->exists();
     }
 
     /**

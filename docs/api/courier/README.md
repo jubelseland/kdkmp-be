@@ -145,13 +145,13 @@ Field item: `id`, `order_number`, `tracking_number`, `status`, `delivery_fee`, `
 | `notes` | max 500 |
 
 **Alur status:** `assigned` → `picked_up` → `on_the_way` → `arrived` → `delivered`.  
-`on_hold` dari `picked_up` / `on_the_way` / `arrived`; resume ke status aktif sebelumnya atau langkah berikutnya yang valid. Status pertama wajib `picked_up`. Saat `delivered`, order di-set `delivered` (jika belum completed).
+`on_hold` dari `picked_up` / `on_the_way` / `arrived`; resume ke status aktif sebelumnya atau langkah berikutnya yang valid. Status pertama wajib `picked_up`. Saat `delivered`, order di-set `delivered` (jika belum completed). Status hanya bisa diubah selama pesanan `processed` atau `on_delivery`; selainnya `422 courier.order_not_deliverable`.
 
 ### Assign courier (FCM)
 
 `POST /api/v1/courier/orders/{orderId}/assign-courier/{courierUserId}`
 
-**Tidak** mengubah assignment di DB — hanya mengirim notifikasi FCM `NEW_ORDER`. Butuh FCM token kurir target.
+**Tidak** mengubah assignment di DB — hanya mengirim notifikasi FCM `NEW_ORDER`. Butuh FCM token kurir target. Hanya untuk kurir yang ditugaskan pada pesanan itu atau pengurus koperasinya; selainnya `404 courier.order_not_found`.
 
 | HTTP | `code` |
 | --- | --- |

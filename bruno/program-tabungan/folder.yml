@@ -1,7 +1,7 @@
 info:
   name: program-tabungan
   type: folder
-  seq: 9
+  seq: 5
 
 request:
   auth: inherit

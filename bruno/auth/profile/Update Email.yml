@@ -8,11 +8,11 @@ http:
   url: "{{base_url}}/auth/email"
   body:
     type: json
-    data: "{\r
-
-      \    \"email\": \"johndoe@gmail.com\"\r
-
-      }"
+    data: |-
+      {
+        "email": "johndoe@gmail.com",
+        "current_password": "password"
+      }
   auth: inherit
 
 settings:
@@ -20,3 +20,6 @@ settings:
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+
+docs: |-
+  `current_password` wajib.

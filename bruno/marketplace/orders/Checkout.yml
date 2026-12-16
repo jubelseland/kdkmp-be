@@ -43,21 +43,6 @@ http:
         value: Tolong diantar pagi hari
         description: string | NULLABLE |  Catatan pesanan (max 1000 karakter)
         disabled: true
-      - name: delivery_fee
-        type: text
-        value: "2000"
-        description: "decimal | NULLABLE |  Biaya pengiriman (default: 10000 untuk delivery, 0 untuk pickup)"
-        disabled: true
-      - name: admin_fee
-        type: text
-        value: "0"
-        description: "decimal | NULLABLE | Biaya admin (default: 0) "
-        disabled: true
-      - name: discount
-        type: text
-        value: "0"
-        description: "decimal | NULLABLE | Diskon (default: 0)"
-        disabled: true
   auth: inherit
 
 runtime:

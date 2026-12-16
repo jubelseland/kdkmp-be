@@ -10,8 +10,7 @@ Fondasi kontrak: [overview](../_conventions/overview.md) · [error handling](../
 /api/v1/auth
 ```
 
-Alias legacy: `/api/auth` (deprecated).  
-Profil juga tersedia di `GET /api/v1/user` (sama dengan `GET /auth/profile`).
+Alias legacy: `/api/auth` (deprecated).
 
 ## Middleware
 
@@ -30,7 +29,6 @@ Profil juga tersedia di `GET /api/v1/user` (sama dengan `GET /auth/profile`).
 | POST | `/auth/register` | ❌ | Daftar user |
 | POST | `/auth/logout` | ✅ | Cabut token saat ini |
 | GET | `/auth/profile` | ✅ | Profil user |
-| GET | `/user` | ✅ | Alias profil |
 | PUT | `/auth/profile` | ✅ | Update data anggota (+ foto) |
 | PUT | `/auth/email` | ✅ | Ganti email |
 | PUT | `/auth/phone` | ✅ | Ganti nomor HP |
@@ -166,7 +164,7 @@ Header: `Authorization: Bearer {token}`
 
 ## 4. Profil
 
-`GET /api/v1/auth/profile` atau `GET /api/v1/user`
+`GET /api/v1/auth/profile`
 
 **200** — `data` = User resource (+ `member` jika ada).
 

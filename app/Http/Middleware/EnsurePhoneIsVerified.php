@@ -16,8 +16,6 @@ class EnsurePhoneIsVerified
      * Yang tetap terbuka: lihat profil, keluar, serta ganti dan verifikasi nomor.
      */
     private const OPEN_PATHS = [
-        'api/user',
-        'api/v1/user',
         'api/*auth/logout',
         'api/*auth/phone',
         'api/*auth/phone/*',

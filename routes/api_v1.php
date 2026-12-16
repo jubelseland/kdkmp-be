@@ -56,8 +56,6 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
 {
     ApiRouteRegistrationContext::$idempotencyMode = $idempotencyMode;
 
-    Route::middleware('auth:sanctum')->get('/user', [AuthController::class, 'profile']);
-
     /*
     |--------------------------------------------------------------------------
     | Authentication Routes

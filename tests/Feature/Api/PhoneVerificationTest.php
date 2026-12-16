@@ -62,7 +62,7 @@ it('menutup API sampai nomor diverifikasi', function (string $method, string $pa
 
 it('tetap membolehkan lihat profil dan keluar', function (): void {
     $this->actingAs($this->user)->getJson('/api/auth/profile')->assertSuccessful();
-    $this->actingAs($this->user)->getJson('/api/v1/user')->assertSuccessful();
+    $this->actingAs($this->user)->getJson('/api/v1/auth/profile')->assertSuccessful();
 });
 
 it('membuka API setelah kode yang benar', function (): void {

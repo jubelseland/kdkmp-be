@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Hash;
 
 class AuthAccountService
 {
+    public function __construct(private readonly PhoneVerificationService $phoneVerificationService) {}
+
     public function updateEmail(?User $user, string $email, string $currentPassword): User
     {
         if (! $user) {
@@ -34,6 +36,9 @@ class AuthAccountService
         return $user->load(['cooperative', 'member', 'roles']);
     }
 
+    /**
+     * Dengan verifikasi aktif, nomor baru hanya dikirimi kode; penyimpanannya di PhoneVerificationService::verify().
+     */
     public function updatePhone(?User $user, string $phone, string $currentPassword): User
     {
         if (! $user) {
@@ -44,8 +49,11 @@ class AuthAccountService
             throw AuthOperationException::currentPasswordInvalid();
         }
 
-        $user->phone = $phone;
-        $user->save();
+        if (config('auth.phone_verification')) {
+            $this->phoneVerificationService->sendForChange($user, $phone);
+        } else {
+            $user->update(['phone' => $phone]);
+        }
 
         return $user->load(['cooperative', 'member', 'roles']);
     }

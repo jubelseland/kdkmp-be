@@ -1,0 +1,23 @@
+info:
+  name: Send Registration OTP
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{base_url}}/auth/register/send-otp"
+  body:
+    type: json
+    data: |-
+      {
+        "phone": "081234567890"
+      }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  Daftar langkah 1. Kirim kode ke WhatsApp calon pendaftar. Jeda 60 detik, paling banyak 5 kali per jam (`429`). `422 auth.phone_registered` bila nomor sudah punya akun.

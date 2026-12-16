@@ -293,6 +293,13 @@ class AppServiceProvider extends ServiceProvider
             return $limits;
         });
 
+        // OTP pendaftaran bersifat publik dan berbiaya. Batas per IP dibuat longgar karena warga
+        // sering mendaftar bersama lewat satu Wi-Fi; batas per nomor ada di PhoneVerificationService.
+        RateLimiter::for('registration-otp', fn (Request $request): array => [
+            Limit::perMinute(15)->by('menit:'.$request->ip()),
+            Limit::perHour(120)->by('jam:'.$request->ip()),
+        ]);
+
         // Transaction endpoints (deposit, withdrawal, loan payment) - 10 per minute
         RateLimiter::for('transactions', function (Request $request) {
             return Limit::perMinute(10)->by($request->user()?->id ?: $request->ip());

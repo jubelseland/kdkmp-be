@@ -155,6 +155,16 @@ class AuthOperationException extends RuntimeException
         return new self('Nomor HP belum diisi.', 422, 'auth.phone_missing');
     }
 
+    public static function phoneRegistered(string $message = 'Nomor HP sudah terdaftar. Silakan masuk atau gunakan lupa kata sandi.'): self
+    {
+        return new self($message, 422, 'auth.phone_registered');
+    }
+
+    public static function registrationTokenInvalid(): self
+    {
+        return new self('Verifikasi nomor HP tidak berlaku. Ulangi verifikasi nomor Anda.', 422, 'auth.registration_token_invalid');
+    }
+
     public static function phoneAlreadyVerified(): self
     {
         return new self('Nomor HP sudah terverifikasi.', 422, 'auth.phone_already_verified');

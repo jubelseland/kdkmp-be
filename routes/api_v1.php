@@ -71,6 +71,12 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
             Route::post('/reset-password', 'resetPassword');
         });
 
+        // Verifikasi nomor HP sebelum akun dibuat
+        Route::middleware('throttle:registration-otp')->group(function () {
+            Route::post('/register/send-otp', 'sendRegistrationOtp');
+            Route::post('/register/verify-otp', 'verifyRegistrationOtp');
+        });
+
         // Location data for registration form
         Route::get('/provinces', 'getProvinces');
         Route::get('/regencies', 'getRegencies');

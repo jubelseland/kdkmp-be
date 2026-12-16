@@ -11,10 +11,14 @@ use Illuminate\Support\Facades\Hash;
 
 class AuthAccountService
 {
-    public function updateEmail(?User $user, string $email): User
+    public function updateEmail(?User $user, string $email, string $currentPassword): User
     {
         if (! $user) {
             throw AuthOperationException::unauthenticated();
+        }
+
+        if (! Hash::check($currentPassword, $user->password)) {
+            throw AuthOperationException::currentPasswordInvalid();
         }
 
         if ($user->email === $email) {

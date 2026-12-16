@@ -48,6 +48,23 @@ Profil juga tersedia di `GET /api/v1/user` (sama dengan `GET /auth/profile`).
 
 ---
 
+## Masa berlaku token
+
+Token berlaku **30 hari** sejak login. Setelah itu response `401`; aplikasi harus mengarahkan ke halaman login.
+
+## Akses menurut status keanggotaan
+
+| `membership_status` | Simpanan, pinjaman, tabungan program, SHU, pengunduran diri | Belanja |
+| --- | --- | --- |
+| `active` | Semua | Bisa |
+| `suspended` | `GET`, dan bayar kewajiban (tagihan wajib, angsuran, setoran program) | Bisa |
+| `resigned` | Hanya `GET` | Bisa |
+| `pending`, `inactive` | Tidak bisa | Bisa |
+
+Ditolak dengan `403`: `member.not_active` atau `member.suspended`.
+
+---
+
 ## Resource: User
 
 ```json
@@ -152,11 +169,14 @@ Field opsional: `full_name`, `birth_place`, `birth_date`, `gender` (`male`\|`fem
 `PUT /api/v1/auth/email`
 
 ```json
-{ "email": "baru@example.com" }
+{ "email": "baru@example.com", "current_password": "PasswordLama123!" }
 ```
+
+`current_password` wajib.
 
 | HTTP | `code` |
 | --- | --- |
+| 422 | `auth.current_password_invalid` |
 | 422 | `auth.email_unchanged` |
 | 422 | `validation_failed` (unique, format, …) |
 
@@ -181,6 +201,8 @@ Email baru mereset `email_verified_at`.
 | 422 | `auth.current_password_invalid` |
 | 422 | `auth.password_unchanged` |
 | 422 | `validation_failed` |
+
+Setelah berhasil, token di perangkat lain dicabut; token yang dipakai untuk request ini tetap berlaku.
 
 ---
 

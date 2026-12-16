@@ -7,6 +7,10 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+-   **Akses menurut status anggota** — simpanan, pinjaman, tabungan program, SHU, dan pengunduran diri dibatasi; belanja tetap terbuka. Kode baru `member.not_active`, `member.suspended`. Lihat [`api/auth/README.md`](./api/auth/README.md).
+-   **Pengunduran diri ditolak bila masih ada pinjaman** — `resignation.has_loan`; persetujuan ganda ditolak (`resignation.already_processed`).
+-   **Ganti email wajib `current_password`** (perubahan API yang memutus kompatibilitas).
+-   **Token login berlaku 30 hari** dan perangkat lain keluar saat password diganti. Saat dirilis, token berumur lebih dari 30 hari langsung tidak berlaku.
 -   **Pesanan lunas tidak bisa dibatalkan anggota** — `PUT /orders/{id}/cancel` hanya untuk `pending`; pesanan `confirmed` dibatalkan admin lewat **Tolak Pesanan**. Admin juga tidak bisa mengonfirmasi atau menolak pesanan selama VA-nya belum dibayar.
 -   **Checkout marketplace per toko** — satu checkout menjadi satu pesanan per toko (`checkout_group`) dengan ongkir masing-masing dan satu VA; response checkout menambah `orders[]` dan `total_payable`. Jalankan migrasi `add_checkout_group_to_orders_table`. Lihat [`api/marketplace/README.md`](./api/marketplace/README.md).
 -   **Biaya checkout dihitung server** — `delivery_fee`, `admin_fee`, dan `discount` dari client diabaikan; alamat tanpa koordinat dan toko yang belum bisa mengantar ditolak (`order.address_coordinates_missing`, `order.delivery_unavailable`).

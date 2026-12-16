@@ -2,15 +2,12 @@
 
 namespace App\Filament\Resources\MemberResignations\Schemas;
 
+use App\Models\Member;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Textarea;
-use Filament\Forms\Components\DatePicker;
-use App\Models\Member;
-use App\Models\User;
-use Filament\Forms\Get;
 
 class MemberResignationForm
 {
@@ -26,14 +23,14 @@ class MemberResignationForm
                                 return Member::where('membership_status', 'active')
                                     ->get()
                                     ->pluck(
-                                        fn($member) => "{$member->full_name} ({$member->member_number})",
+                                        fn ($member) => "{$member->full_name} ({$member->member_number})",
                                         'id'
                                     );
                             })
                             ->searchable()
                             ->preload()
                             ->required()
-                            ->disabled(fn($record) => $record !== null)
+                            ->disabled(fn ($record) => $record !== null)
                             ->dehydrated()
                             ->helperText('Hanya menampilkan anggota yang statusnya aktif'),
                         Textarea::make('reason')
@@ -44,13 +41,13 @@ class MemberResignationForm
                             ->minLength(10)
                             ->maxLength(1000)
                             ->helperText('Minimal 10 karakter, maksimal 1000 karakter')
-                            ->disabled(fn($record) => $record && $record->status !== 'pending')
+                            ->disabled(fn ($record) => $record && $record->status !== 'pending')
                             ->dehydrated(),
                         DatePicker::make('request_date')
                             ->label('Tanggal Pengajuan')
                             ->default(now())
                             ->required()
-                            ->disabled(fn($record) => $record !== null)
+                            ->disabled(fn ($record) => $record !== null)
                             ->dehydrated(),
                     ])
                     ->columns(1),
@@ -66,11 +63,12 @@ class MemberResignationForm
                             ])
                             ->default('pending')
                             ->required()
-                            ->disabled(fn($record) => $record && $record->status !== 'pending')
-                            ->dehydrated(),
+                            // Status hanya berubah lewat tombol Setujui/Tolak agar simpanan dan status anggota ikut diproses.
+                            ->disabled()
+                            ->dehydrated(fn (string $operation): bool => $operation === 'create'),
                         DatePicker::make('approval_date')
                             ->label('Tanggal Persetujuan')
-                            ->visible(fn($record) => $record && $record->status !== 'pending')
+                            ->visible(fn ($record) => $record && $record->status !== 'pending')
                             ->disabled()
                             ->dehydrated(),
                         Select::make('approved_by')
@@ -78,24 +76,24 @@ class MemberResignationForm
                             ->relationship('approvedBy', 'name')
                             ->searchable()
                             ->preload()
-                            ->visible(fn($record) => $record && $record->status !== 'pending')
+                            ->visible(fn ($record) => $record && $record->status !== 'pending')
                             ->disabled()
                             ->dehydrated(),
                         Textarea::make('approval_notes')
                             ->label('Catatan Persetujuan/Penolakan')
                             ->placeholder('Masukkan catatan persetujuan atau penolakan')
                             ->rows(3)
-                            ->visible(fn($record) => $record && $record->status !== 'pending')
-                            ->disabled(fn($record) => $record && $record->status !== 'pending')
+                            ->visible(fn ($record) => $record && $record->status !== 'pending')
+                            ->disabled(fn ($record) => $record && $record->status !== 'pending')
                             ->dehydrated(),
                         DatePicker::make('resign_date')
                             ->label('Tanggal Efektif Pengunduran Diri')
-                            ->visible(fn($record) => $record && $record->status === 'approved')
+                            ->visible(fn ($record) => $record && $record->status === 'approved')
                             ->disabled()
                             ->dehydrated(),
                     ])
                     ->columns(2)
-                    ->visible(fn($record) => $record !== null),
+                    ->visible(fn ($record) => $record !== null),
             ])->columns(1);
     }
 }

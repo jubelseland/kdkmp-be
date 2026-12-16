@@ -124,7 +124,11 @@ class AuthController extends Controller
     public function updateEmail(UpdateEmailRequest $request): JsonResponse
     {
         try {
-            $user = $this->authAccountService->updateEmail($request->user(), $request->validated('email'));
+            $user = $this->authAccountService->updateEmail(
+                $request->user(),
+                $request->validated('email'),
+                $request->validated('current_password'),
+            );
 
             return $this->resourceResponse(new UserResource($user), 'Email berhasil diperbarui. Silakan verifikasi email baru Anda.');
         } catch (AuthOperationException $e) {

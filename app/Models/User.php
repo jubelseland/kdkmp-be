@@ -21,9 +21,11 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Sanctum\HasApiTokens;
+use Laravel\Sanctum\PersonalAccessToken;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenants
@@ -75,6 +77,19 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenant
 
     protected static function booted(): void
     {
+        // Password berubah lewat jalur mana pun: cabut token perangkat lain, sisakan yang sedang dipakai.
+        static::updated(function (User $user): void {
+            if (! $user->wasChanged('password')) {
+                return;
+            }
+
+            $current = Auth::user()?->is($user) ? Auth::user()->currentAccessToken() : null;
+
+            $user->tokens()
+                ->when($current instanceof PersonalAccessToken, fn ($query) => $query->whereKeyNot($current->getKey()))
+                ->delete();
+        });
+
         static::creating(function (User $user): void {
             if ($user->affiliation instanceof Affiliation) {
                 return;

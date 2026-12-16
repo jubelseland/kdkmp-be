@@ -193,6 +193,7 @@ class ProductsRelationManager extends RelationManager
                                         FileUpload::make('images')
                                             ->hiddenLabel()
                                             ->image()
+                                            ->acceptedFileTypes(UploadHelper::IMAGE_TYPES)
                                             ->imageEditor()
                                             ->imageEditorAspectRatios([
                                                 '16:9',

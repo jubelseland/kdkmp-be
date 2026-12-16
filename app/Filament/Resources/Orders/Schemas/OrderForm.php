@@ -284,6 +284,7 @@ class OrderForm
                                         FileUpload::make('transfer_proof')
                                             ->label('Bukti Transfer')
                                             ->image()
+                                            ->acceptedFileTypes(UploadHelper::IMAGE_TYPES)
                                             ->directory('orders/transfer_proof')
                                             ->disk('s3-proxy')
                                             ->visibility('public')

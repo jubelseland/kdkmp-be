@@ -163,7 +163,7 @@ class LoanForm
                                 ->minFiles(1)
                                 ->maxFiles(5)
                                 ->maxSize(5120) // 5MB
-                                ->acceptedFileTypes(['application/pdf', 'image/*'])
+                                ->acceptedFileTypes(UploadHelper::IMAGE_AND_PDF_TYPES)
                                 ->directory('collateral-files')
                                 ->disk('s3-proxy')
                                 ->visibility('public')

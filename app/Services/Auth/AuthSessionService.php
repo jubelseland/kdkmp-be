@@ -27,6 +27,11 @@ class AuthSessionService
 
         /** @var User $user */
         $user = Auth::user();
+
+        if ($user->status === User::STATUS_REJECTED) {
+            throw AuthOperationException::accountRejected();
+        }
+
         $user->load(['cooperative', 'member', 'roles']);
 
         return [

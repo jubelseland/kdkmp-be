@@ -8,6 +8,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use RuntimeException;
 
 class RejectMemberAction
 {
@@ -27,7 +28,17 @@ class RejectMemberAction
                     ->rows(3),
             ])
             ->action(function (Member $record, array $data): void {
-                $record->reject($data['rejection_reason'], Auth::id());
+                try {
+                    $record->reject($data['rejection_reason'], Auth::id());
+                } catch (RuntimeException $e) {
+                    Notification::make()
+                        ->title('Gagal menolak anggota')
+                        ->body($e->getMessage())
+                        ->danger()
+                        ->send();
+
+                    return;
+                }
 
                 Notification::make()
                     ->title('Anggota Ditolak')

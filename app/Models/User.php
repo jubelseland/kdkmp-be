@@ -101,6 +101,12 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenant
                 ->delete();
         });
 
+        static::updated(function (User $user): void {
+            if ($user->wasChanged('status') && $user->status === self::STATUS_REJECTED) {
+                $user->tokens()->delete();
+            }
+        });
+
         static::creating(function (User $user): void {
             if ($user->affiliation instanceof Affiliation) {
                 return;
@@ -152,6 +158,21 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenant
     }
 
     /**
+     * Anggota yang berhak atas harga anggota; selain anggota aktif dicatat sebagai pelanggan umum.
+     */
+    public function buyingMember(): ?Member
+    {
+        return $this->member?->membership_status === 'active' ? $this->member : null;
+    }
+
+    public function shoppingCooperativeId(): ?int
+    {
+        $cooperativeId = $this->member?->cooperative_id ?? $this->cooperative_id;
+
+        return $cooperativeId ? (int) $cooperativeId : null;
+    }
+
+    /**
      * Mengisi nomor HP akun yang masih kosong, selama belum dipakai akun lain.
      */
     public function fillPhoneIfEmpty(?string $phone): void
@@ -190,13 +211,30 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenant
             'superadmin', 'superadmin-umum' => $this->canAccessDinasWorkspace(),
 
             'admin' => $this->isOps()
-                || ($this->isCooperativeUser() && $this->cooperative?->type === CooperativeType::KDKMP),
+                || ($this->cooperative?->type === CooperativeType::KDKMP && $this->managesCooperative((int) $this->cooperative_id)),
 
             'koperasi' => $this->isOps()
-                || ($this->isCooperativeUser() && $this->cooperative?->type === CooperativeType::Umum),
+                || ($this->cooperative?->type === CooperativeType::Umum && $this->managesCooperative((int) $this->cooperative_id)),
 
             default => false,
         };
+    }
+
+    /**
+     * Pengurus koperasi adalah akun pengelola yang sudah diberi peran.
+     * Akun anggota atau kurir tanpa peran bukan pengurus.
+     */
+    public function managesCooperative(int $cooperativeId): bool
+    {
+        if ($this->isOps()) {
+            return true;
+        }
+
+        return $this->isCooperativeUser()
+            && (int) $this->cooperative_id === $cooperativeId
+            && $this->assignedRoles()
+                ->wherePivotIn(config('permission.column_names.team_foreign_key'), [0, $cooperativeId])
+                ->exists();
     }
 
     /**

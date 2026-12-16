@@ -79,7 +79,7 @@ Folder `fixtures/` berisi file contoh untuk request multipart (PNG/PDF minimal).
 ## Urutan uji
 
 1. **Local** → **auth/Login** (`login`: email, nomor HP, atau nomor anggota)
-   - Akun wajib punya nomor HP terverifikasi: **auth/phone-verification/Send Phone OTP** → **Verify Phone**. Tanpa itu semua modul membalas `403 auth.phone_unverified`.
+   - Keanggotaan, keuangan, dan kurir wajib nomor HP terverifikasi: **auth/phone-verification/Send Phone OTP** → **Verify Phone**. Tanpa itu membalas `403 auth.phone_unverified`; belanja tetap terbuka.
    - Uji lokal tanpa WhatsApp: set `AUTH_PHONE_VERIFICATION=false` di `.env`.
    - Layanan anggota mengikuti status (`403 member.not_active` / `member.suspended`), lihat [auth](../docs/api/auth/README.md).
 2. Modul bisnis — query params list endpoint disabled by default (enable saat uji)

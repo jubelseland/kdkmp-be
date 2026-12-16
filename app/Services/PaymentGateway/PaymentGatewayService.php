@@ -12,6 +12,7 @@ use App\Models\PaymentGatewaySession;
 use App\Models\PaymentMethod;
 use App\Models\ProgramTransaction;
 use App\Models\SavingTransaction;
+use App\Models\User;
 use App\Services\PaymentGateway\Providers\Btn\BtnVaProvider;
 use App\Support\BtnExternalId;
 use App\Support\VirtualAccountNumberGenerator;
@@ -40,7 +41,7 @@ class PaymentGatewayService
     public function initiate(
         PaymentMethod $paymentMethod,
         Model $payable,
-        Member $member,
+        Member|User $member,
         float $amount,
         ?string $description = null,
     ): PaymentGatewaySession {
@@ -89,7 +90,7 @@ class PaymentGatewayService
             $provider,
             $idempotencyKey,
         ): PaymentGatewaySession {
-            Member::query()->whereKey($member->id)->lockForUpdate()->firstOrFail();
+            $member->newQuery()->whereKey($member->id)->lockForUpdate()->firstOrFail();
 
             $existingLocked = PaymentGatewaySession::query()
                 ->where('idempotency_key', $idempotencyKey)
@@ -114,7 +115,8 @@ class PaymentGatewayService
             return PaymentGatewaySession::create([
                 'cooperative_id' => $member->cooperative_id,
                 'payment_method_id' => $paymentMethod->id,
-                'member_id' => $member->id,
+                'member_id' => $member instanceof Member ? $member->id : null,
+                'user_id' => $member instanceof Member ? $member->user_id : $member->id,
                 'provider' => $provider->provider(),
                 'channel' => $provider->channel(),
                 'va_strategy' => $allocation['va_strategy'],

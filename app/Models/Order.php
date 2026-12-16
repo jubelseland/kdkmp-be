@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Helpers\NumberGenerator;
+use App\Models\Concerns\BelongsToBuyer;
 use App\Traits\TracksGatewayCancellation;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -14,11 +15,13 @@ use RuntimeException;
 
 class Order extends Model
 {
+    use BelongsToBuyer;
     use SoftDeletes, TracksGatewayCancellation;
 
     protected $fillable = [
         'cooperative_id',
         'member_id',
+        'user_id',
         'order_number',
         'checkout_group',
         'subtotal',
@@ -121,6 +124,33 @@ class Order extends Model
     public function member(): BelongsTo
     {
         return $this->belongsTo(Member::class);
+    }
+
+    /**
+     * Nama pemesan: anggota, atau pemilik akun untuk pelanggan umum.
+     */
+    public function getCustomerNameAttribute(): ?string
+    {
+        $this->loadMissing(['member', 'user']);
+
+        return $this->member?->full_name ?? $this->user?->name;
+    }
+
+    public function getCustomerPhoneAttribute(): ?string
+    {
+        $this->loadMissing(['member', 'user']);
+
+        return $this->member?->phone ?? $this->user?->phone;
+    }
+
+    /**
+     * Akun yang menerima notifikasi pesanan.
+     */
+    public function recipientUser(): ?User
+    {
+        $this->loadMissing(['user', 'member.user']);
+
+        return $this->user ?? $this->member?->user;
     }
 
     /**

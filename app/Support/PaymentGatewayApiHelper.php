@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Member;
 use App\Models\PaymentGatewaySession;
 use App\Models\PaymentMethod;
+use App\Models\User;
 use App\Services\PaymentGateway\PaymentGatewayService;
 use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
@@ -29,7 +30,7 @@ final class PaymentGatewayApiHelper
     public static function initiateIfAutomatic(
         PaymentMethod $paymentMethod,
         Model $payable,
-        Member $member,
+        Member|User $member,
         float $amount,
         ?string $description = null,
     ): ?PaymentGatewaySession {

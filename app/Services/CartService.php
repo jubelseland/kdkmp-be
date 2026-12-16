@@ -6,10 +6,10 @@ namespace App\Services;
 
 use App\Exceptions\OrderOperationException;
 use App\Models\Cart;
-use App\Models\Member;
 use App\Models\Product;
 use App\Models\ProductUnit;
 use App\Models\Store;
+use App\Models\User;
 use App\Repositories\Contracts\CartRepositoryInterface;
 use App\Repositories\Contracts\MarketplaceRepositoryInterface;
 use Illuminate\Support\Collection;
@@ -29,10 +29,10 @@ class CartService
      *     summary: array{total_items: int, total_amount: float, total_stores: int}
      * }
      */
-    public function getGroupedCart(Member $member, array $filters = []): array
+    public function getGroupedCart(User $buyer, array $filters = []): array
     {
-        $cartItems = $this->cartRepository->getByMember(
-            (int) $member->id,
+        $cartItems = $this->cartRepository->getByBuyer(
+            $buyer,
             $filters['type'] ?? null,
             ['product.store', 'product.categories', 'productUnit'],
         );
@@ -50,7 +50,7 @@ class CartService
             $groupItems = [];
 
             foreach ($items as $item) {
-                $effectivePrice = $this->resolveEffectivePrice($item, (int) $member->id);
+                $effectivePrice = $this->resolveEffectivePrice($item, $buyer->buyingMember()?->id);
                 $itemTotal = $item->quantity * $effectivePrice;
                 $storeTotal += $itemTotal;
                 $totalAmount += $itemTotal;
@@ -82,10 +82,10 @@ class CartService
     /**
      * @return array{cart: Cart, effective_price: float}
      */
-    public function addItem(Member $member, int $productId, int $quantity, ?int $productUnitId = null): array
+    public function addItem(User $buyer, int $productId, int $quantity, ?int $productUnitId = null): array
     {
         $product = $this->marketplaceRepository->findActiveProduct(
-            (int) $member->cooperative_id,
+            (int) $buyer->shoppingCooperativeId(),
             (string) $productId,
         );
 
@@ -105,9 +105,12 @@ class CartService
             );
         }
 
-        $cartItem = DB::transaction(function () use ($member, $product, $productUnit, $quantity): Cart {
-            $existingCart = $this->cartRepository->findWithTrashedByMemberProductUnit(
-                (int) $member->id,
+        $cartItem = DB::transaction(function () use ($buyer, $product, $productUnit, $quantity): Cart {
+            // Kunci akun agar dua permintaan bersamaan tidak membuat baris ganda.
+            User::query()->whereKey($buyer->id)->lockForUpdate()->first();
+
+            $existingCart = $this->cartRepository->findWithTrashedByBuyerProductUnit(
+                $buyer,
                 (int) $product->id,
                 (int) $productUnit->id,
             );
@@ -137,7 +140,8 @@ class CartService
             }
 
             $created = $this->cartRepository->create([
-                'member_id' => $member->id,
+                'user_id' => $buyer->id,
+                'member_id' => $buyer->member?->id,
                 'product_id' => $product->id,
                 'product_unit_id' => $productUnit->id,
                 'quantity' => $quantity,
@@ -148,17 +152,17 @@ class CartService
 
         return [
             'cart' => $cartItem,
-            'effective_price' => $this->resolveEffectivePrice($cartItem, (int) $member->id),
+            'effective_price' => $this->resolveEffectivePrice($cartItem, $buyer->buyingMember()?->id),
         ];
     }
 
     /**
      * @return array{cart: Cart, effective_price: float}
      */
-    public function updateItem(Member $member, int $cartItemId, int $quantity): array
+    public function updateItem(User $buyer, int $cartItemId, int $quantity): array
     {
-        $cartItem = $this->cartRepository->findByMember(
-            (int) $member->id,
+        $cartItem = $this->cartRepository->findByBuyer(
+            $buyer,
             $cartItemId,
             ['product', 'productUnit'],
         );
@@ -194,13 +198,13 @@ class CartService
 
         return [
             'cart' => $cartItem,
-            'effective_price' => $this->resolveEffectivePrice($cartItem, (int) $member->id),
+            'effective_price' => $this->resolveEffectivePrice($cartItem, $buyer->buyingMember()?->id),
         ];
     }
 
-    public function removeItem(Member $member, int $cartItemId): void
+    public function removeItem(User $buyer, int $cartItemId): void
     {
-        $cartItem = $this->cartRepository->findByMember((int) $member->id, $cartItemId);
+        $cartItem = $this->cartRepository->findByBuyer($buyer, $cartItemId);
 
         if (! $cartItem) {
             throw OrderOperationException::notFound(
@@ -234,7 +238,7 @@ class CartService
         return $default ?? $product->ensureDefaultUnit();
     }
 
-    private function resolveEffectivePrice(Cart $cartItem, int $memberId): float
+    private function resolveEffectivePrice(Cart $cartItem, ?int $memberId): float
     {
         $productUnit = $cartItem->productUnit;
         if ($productUnit) {

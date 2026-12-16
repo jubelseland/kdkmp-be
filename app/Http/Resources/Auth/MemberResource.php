@@ -36,6 +36,7 @@ class MemberResource extends ApiJsonResource
             'membership_status' => $this->membership_status,
             'join_date' => $this->join_date?->format('Y-m-d'),
             'resign_date' => $this->resign_date?->format('Y-m-d'),
+            'rejection_reason' => $this->rejection_reason,
             'profile_photo' => $this->profile_photo,
             'ktp_photo' => $this->when($this->relationLoaded('documents'), fn (): ?string => $this->documentFilePath('ktp')),
             'selfie_photo' => $this->when($this->relationLoaded('documents'), fn (): ?string => $this->documentFilePath('selfie_photo')),

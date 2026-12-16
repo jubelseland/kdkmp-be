@@ -36,6 +36,11 @@ class OrderResource extends ApiJsonResource
             'confirmation_date' => $this->confirmation_date?->format('Y-m-d'),
             'delivery_date' => $this->delivery_date?->format('Y-m-d'),
             'completed_date' => $this->completed_date?->format('Y-m-d'),
+            'customer' => [
+                'name' => $this->customer_name,
+                'phone' => $this->customer_phone,
+                'is_member' => $this->member_id !== null,
+            ],
             'member' => $this->whenLoaded('member', fn () => [
                 'id' => $this->member->id,
                 'member_number' => $this->member->member_number,

@@ -23,10 +23,9 @@ class ProductCategoryController extends Controller
     public function index(IndexProductCategoryRequest $request): JsonResponse
     {
         try {
-            $member = $request->attributes->get('member');
 
             $categories = $this->marketplaceRepository->listCategories(
-                (int) $member->cooperative_id,
+                (int) $request->user()->shoppingCooperativeId(),
                 $request->filters(),
             );
 
@@ -41,10 +40,9 @@ class ProductCategoryController extends Controller
     public function show(Request $request, string $identifier): JsonResponse
     {
         try {
-            $member = $request->attributes->get('member');
 
             $category = $this->marketplaceRepository->findActiveCategory(
-                (int) $member->cooperative_id,
+                (int) $request->user()->shoppingCooperativeId(),
                 $identifier,
             );
 

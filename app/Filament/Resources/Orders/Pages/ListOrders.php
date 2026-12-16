@@ -62,7 +62,7 @@ class ListOrders extends ListRecords
                 ->modalHeading('Export Pesanan')
                 ->modalDescription('Pilih filter untuk export laporan pesanan')
                 ->action(function (array $data) {
-                    $query = Order::query()->with(['cooperative', 'member', 'courier', 'paymentMethod']);
+                    $query = Order::query()->with(['cooperative', 'member', 'user', 'courier', 'paymentMethod']);
 
                     $user = Auth::user();
                     if ($user && $user->cooperative_id) {

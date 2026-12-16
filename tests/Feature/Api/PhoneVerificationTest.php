@@ -46,23 +46,49 @@ it('mengirim kode saat mendaftar', function (): void {
     expect(sentOtp())->not->toBeNull();
 });
 
-it('menutup API sampai nomor diverifikasi', function (string $method, string $path): void {
+it('meminta verifikasi untuk keanggotaan, keuangan, dan kurir', function (string $method, string $path): void {
     $this->actingAs($this->user)
         ->json($method, $path)
         ->assertForbidden()
         ->assertJsonPath('code', 'auth.phone_unverified');
 })->with([
-    'keranjang' => ['GET', '/api/cart'],
-    'keranjang v1' => ['GET', '/api/v1/cart'],
-    'metode bayar' => ['GET', '/api/payment-methods'],
     'ajukan keanggotaan' => ['POST', '/api/auth/verify-member'],
-    'ubah profil' => ['PUT', '/api/auth/profile'],
+    'ubah profil anggota' => ['PUT', '/api/auth/profile'],
+    'simpanan' => ['GET', '/api/savings/accounts'],
+    'pinjaman v1' => ['GET', '/api/v1/loans'],
+    'rekening bank' => ['GET', '/api/member-bank-accounts'],
+    'pengunduran diri' => ['GET', '/api/resignations'],
+    'program tabungan' => ['GET', '/api/program-accounts'],
     'kurir' => ['GET', '/api/courier/profile'],
 ]);
 
-it('tetap membolehkan lihat profil dan keluar', function (): void {
-    $this->actingAs($this->user)->getJson('/api/auth/profile')->assertSuccessful();
-    $this->actingAs($this->user)->getJson('/api/v1/user')->assertSuccessful();
+it('membiarkan belanja dan melihat profil tanpa verifikasi', function (string $path): void {
+    $this->actingAs($this->user)->getJson($path)->assertSuccessful();
+})->with([
+    'profil' => '/api/auth/profile',
+    'status keanggotaan' => '/api/v1/auth/member-verification-status',
+    'produk' => '/api/products',
+    'keranjang' => '/api/v1/cart',
+    'pesanan' => '/api/orders',
+    'alamat' => '/api/member-addresses',
+    'metode bayar' => '/api/payment-methods',
+]);
+
+it('langsung memberi token setelah mendaftar', function (): void {
+    $token = $this->postJson('/api/auth/register', [
+        'name' => 'Langsung',
+        'phone' => '081300003333',
+        'password' => 'PasswordBaru123!',
+        'password_confirmation' => 'PasswordBaru123!',
+        'cooperative_id' => $this->cooperative->id,
+    ])->assertCreated()
+        ->assertJsonPath('data.token_type', 'Bearer')
+        ->assertJsonPath('data.name', 'Langsung')
+        ->json('data.access_token');
+
+    $this->withToken($token)->getJson('/api/auth/profile')
+        ->assertSuccessful()
+        ->assertJsonPath('data.name', 'Langsung');
 });
 
 it('membuka API setelah kode yang benar', function (): void {
@@ -71,7 +97,7 @@ it('membuka API setelah kode yang benar', function (): void {
         ->assertSuccessful()
         ->assertJsonPath('data.phone_verified', true);
 
-    $this->actingAs($this->user->fresh())->getJson('/api/payment-methods')->assertSuccessful();
+    $this->actingAs($this->user->fresh())->getJson('/api/member-bank-accounts')->assertJsonMissing(['code' => 'auth.phone_unverified']);
 });
 
 it('menahan kirim ulang selama 60 detik', function (): void {

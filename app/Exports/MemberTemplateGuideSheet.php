@@ -32,7 +32,7 @@ class MemberTemplateGuideSheet implements FromArray, WithColumnWidths, WithStyle
             ['NIK *', 'Ya', '3201234567890001', '16 digit angka, unik per koperasi. Awali dengan tanda \' di Excel agar tidak berubah format'],
             ['No. Telepon *', 'Ya', '081234567890', 'Angka saja; jika diawali 8 akan ditambah 0 di depan'],
             ['Email', 'Tidak', 'budi@example.com', 'Kosongkan untuk dibuat otomatis: namatanpaspaasi@kdkmp.co.id'],
-            ['Password', 'Tidak', 'password123', 'Minimal 6 karakter. Kosong = default kdkmp123'],
+            ['Password', 'Tidak', 'password123', 'Minimal 6 karakter. Kosong = sandi acak; anggota membuat sandi lewat lupa kata sandi'],
             ['Tempat Lahir', 'Tidak', 'Jakarta', ''],
             ['Tanggal Lahir', 'Tidak', '1990-05-15', 'Format YYYY-MM-DD'],
             ['Tanggal Bergabung', 'Tidak', '2024-01-15', 'Format tanggal Excel (YYYY-MM-DD) — serial number Excel didukung'],

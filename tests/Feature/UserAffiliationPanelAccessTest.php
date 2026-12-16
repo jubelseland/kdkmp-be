@@ -8,6 +8,7 @@ use App\Models\User;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
 use Livewire\Volt\Volt as LivewireVolt;
+use Spatie\Permission\Models\Role;
 
 function affiliationPanelIds(): array
 {
@@ -96,6 +97,8 @@ it('pengelola kdkmp hanya masuk panel admin', function () {
     $user = User::factory()->create([
         'cooperative_id' => $cooperative->id,
     ]);
+    setPermissionsTeamId($cooperative->id);
+    $user->assignRole(Role::findOrCreate('pengurus_uji', 'web'));
 
     expect($user->canAccessPanel(Filament::getPanel('admin')))->toBeTrue()
         ->and($user->canAccessPanel(Filament::getPanel('koperasi')))->toBeFalse()
@@ -170,3 +173,23 @@ it('mengalihkan bookmark /superadmin ke /dinas', function () {
 it('tetap memakai path /koperasi untuk pengelola koperasi umum', function () {
     expect(Filament::getPanel('koperasi')->getPath())->toBe('koperasi');
 });
+
+it('menolak akun pengelola yang belum diberi peran di panel koperasi', function (CooperativeType $type, string $panelId) {
+    $cooperative = Cooperative::query()->create([
+        'village_id' => null,
+        'name' => 'Koperasi Tanpa Peran',
+        'type' => $type,
+        'status' => 'active',
+    ]);
+    $user = User::factory()->create(['cooperative_id' => $cooperative->id]);
+
+    expect($user->canAccessPanel(Filament::getPanel($panelId)))->toBeFalse();
+
+    setPermissionsTeamId($cooperative->id);
+    $user->assignRole(Role::findOrCreate('pengurus_uji', 'web'));
+
+    expect($user->fresh()->canAccessPanel(Filament::getPanel($panelId)))->toBeTrue();
+})->with([
+    'kdkmp' => [CooperativeType::KDKMP, 'admin'],
+    'umum' => [CooperativeType::Umum, 'koperasi'],
+]);

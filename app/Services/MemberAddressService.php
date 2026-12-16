@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Exceptions\MemberAddressOperationException;
-use App\Models\Member;
 use App\Models\MemberAddress;
+use App\Models\User;
 use App\Repositories\Contracts\MemberAddressRepositoryInterface;
 use Illuminate\Support\Facades\DB;
 
@@ -19,32 +19,32 @@ class MemberAddressService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function store(Member $member, array $data): MemberAddress
+    public function store(User $buyer, array $data): MemberAddress
     {
         $data['is_active'] = $data['is_active'] ?? true;
         $data['is_primary'] = $data['is_primary'] ?? false;
 
         $this->assertPrimaryAddressIsActive($data);
 
-        return DB::transaction(function () use ($member, $data) {
-            $this->memberAddressRepository->lockMember((int) $member->id);
+        return DB::transaction(function () use ($buyer, $data) {
+            $this->memberAddressRepository->lockBuyer($buyer);
 
             if ($data['is_primary']) {
-                $this->memberAddressRepository->unsetPrimary((int) $member->id);
+                $this->memberAddressRepository->unsetPrimary($buyer);
             }
 
-            return $this->memberAddressRepository->createForMember((int) $member->id, $data);
+            return $this->memberAddressRepository->createForBuyer($buyer, $data);
         });
     }
 
     /**
      * @param  array<string, mixed>  $data
      */
-    public function update(Member $member, int $addressId, array $data): MemberAddress
+    public function update(User $buyer, int $addressId, array $data): MemberAddress
     {
-        return DB::transaction(function () use ($member, $addressId, $data) {
-            $this->memberAddressRepository->lockMember((int) $member->id);
-            $address = $this->findOwnedAddress((int) $member->id, $addressId, lockForUpdate: true);
+        return DB::transaction(function () use ($buyer, $addressId, $data) {
+            $this->memberAddressRepository->lockBuyer($buyer);
+            $address = $this->findOwnedAddress($buyer, $addressId, lockForUpdate: true);
 
             $targetIsActive = (bool) ($data['is_active'] ?? $address->is_active);
             $targetIsPrimary = (bool) ($data['is_primary'] ?? $address->is_primary);
@@ -62,18 +62,18 @@ class MemberAddressService
             }
 
             if ($targetIsPrimary) {
-                $this->memberAddressRepository->unsetPrimary((int) $member->id, $addressId);
+                $this->memberAddressRepository->unsetPrimary($buyer, $addressId);
             }
 
             return $this->memberAddressRepository->update($address, $data);
         });
     }
 
-    public function destroy(Member $member, int $addressId): void
+    public function destroy(User $buyer, int $addressId): void
     {
-        DB::transaction(function () use ($member, $addressId) {
-            $this->memberAddressRepository->lockMember((int) $member->id);
-            $address = $this->findOwnedAddress((int) $member->id, $addressId, lockForUpdate: true);
+        DB::transaction(function () use ($buyer, $addressId) {
+            $this->memberAddressRepository->lockBuyer($buyer);
+            $address = $this->findOwnedAddress($buyer, $addressId, lockForUpdate: true);
 
             if ($this->memberAddressRepository->hasActiveOrders($address)) {
                 throw MemberAddressOperationException::unprocessable(
@@ -86,11 +86,11 @@ class MemberAddressService
         });
     }
 
-    public function setPrimary(Member $member, int $addressId): MemberAddress
+    public function setPrimary(User $buyer, int $addressId): MemberAddress
     {
-        return DB::transaction(function () use ($member, $addressId) {
-            $this->memberAddressRepository->lockMember((int) $member->id);
-            $address = $this->findOwnedAddress((int) $member->id, $addressId, lockForUpdate: true);
+        return DB::transaction(function () use ($buyer, $addressId) {
+            $this->memberAddressRepository->lockBuyer($buyer);
+            $address = $this->findOwnedAddress($buyer, $addressId, lockForUpdate: true);
 
             if (! $address->is_active) {
                 throw MemberAddressOperationException::unprocessable(
@@ -99,15 +99,15 @@ class MemberAddressService
                 );
             }
 
-            $this->memberAddressRepository->unsetPrimary((int) $member->id, $addressId);
+            $this->memberAddressRepository->unsetPrimary($buyer, $addressId);
 
             return $this->memberAddressRepository->update($address, ['is_primary' => true]);
         });
     }
 
-    private function findOwnedAddress(int $memberId, int $addressId, bool $lockForUpdate = false): MemberAddress
+    private function findOwnedAddress(User $buyer, int $addressId, bool $lockForUpdate = false): MemberAddress
     {
-        $address = $this->memberAddressRepository->findByMember($memberId, $addressId, $lockForUpdate);
+        $address = $this->memberAddressRepository->findByBuyer($buyer, $addressId, $lockForUpdate);
 
         if (! $address) {
             throw MemberAddressOperationException::notFound();

@@ -25,11 +25,10 @@ class StoreController extends Controller
     public function index(IndexStoreRequest $request): JsonResponse
     {
         try {
-            $member = $request->attributes->get('member');
             $filters = $request->filters();
 
             $stores = $this->marketplaceRepository->paginateStores(
-                (int) $member->cooperative_id,
+                (int) $request->user()->shoppingCooperativeId(),
                 $filters,
                 $filters['per_page'],
             );
@@ -49,10 +48,9 @@ class StoreController extends Controller
     public function show(Request $request, int $id): JsonResponse
     {
         try {
-            $member = $request->attributes->get('member');
 
             $store = $this->marketplaceRepository->findActiveStore(
-                (int) $member->cooperative_id,
+                (int) $request->user()->shoppingCooperativeId(),
                 $id,
             );
 
@@ -69,10 +67,9 @@ class StoreController extends Controller
     public function products(IndexStoreProductRequest $request, int $id): JsonResponse
     {
         try {
-            $member = $request->attributes->get('member');
 
             $store = $this->marketplaceRepository->findActiveStore(
-                (int) $member->cooperative_id,
+                (int) $request->user()->shoppingCooperativeId(),
                 $id,
             );
 

@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Services\Auth;
 
 use App\Exceptions\AuthOperationException;
+use App\Models\Member;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -62,6 +64,8 @@ class MemberProfileService
             }
         }
 
+        $this->assertIdentityUnchanged($member, $updateData);
+
         $oldPhotoPath = $member->profile_photo;
         $newPhotoPath = null;
 
@@ -91,5 +95,30 @@ class MemberProfileService
         $member->refresh();
 
         return $user->load(['cooperative', 'member', 'roles']);
+    }
+
+    /**
+     * Data yang sudah dicocokkan dengan KTP tidak bisa diubah sendiri. Kolom yang masih kosong boleh diisi.
+     *
+     * @param  array<string, mixed>  $updateData
+     */
+    private function assertIdentityUnchanged(Member $member, array &$updateData): void
+    {
+        foreach (['full_name', 'gender', 'birth_date'] as $field) {
+            $current = $field === 'birth_date' ? $member->birth_date?->format('Y-m-d') : $member->{$field};
+
+            if (! array_key_exists($field, $updateData) || blank($current)) {
+                continue;
+            }
+
+            $new = $updateData[$field];
+            $new = $field === 'birth_date' && $new !== null ? Carbon::parse($new)->format('Y-m-d') : $new;
+
+            if ($new !== null && $new !== $current) {
+                throw AuthOperationException::identityLocked();
+            }
+
+            unset($updateData[$field]);
+        }
     }
 }

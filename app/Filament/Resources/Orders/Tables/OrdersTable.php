@@ -46,10 +46,14 @@ class OrdersTable
                     ->copyMessage('Nomor resi disalin!')
                     ->icon('heroicon-o-truck'),
 
-                TextColumn::make('member.full_name')
-                    ->label('Anggota')
-                    ->searchable()
-                    ->sortable(),
+                TextColumn::make('customer_name')
+                    ->label('Pemesan')
+                    ->description(fn ($record): ?string => $record->member_id ? null : 'Pelanggan umum')
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->where(
+                        fn (Builder $match): Builder => $match
+                            ->whereHas('member', fn (Builder $member) => $member->where('full_name', 'like', "%{$search}%"))
+                            ->orWhereHas('user', fn (Builder $user) => $user->where('name', 'like', "%{$search}%")),
+                    )),
 
                 TextColumn::make('delivery_type')
                     ->label('Pengiriman')

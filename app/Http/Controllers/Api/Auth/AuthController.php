@@ -242,7 +242,12 @@ class AuthController extends Controller
 
             $this->sendPhoneOtpQuietly($user);
 
-            return $this->createdResponse(new UserResource($user), 'Pendaftaran berhasil');
+            // Token disertakan agar pengguna tidak perlu mengetik ulang untuk masuk.
+            return $this->createdResponse([
+                ...(new UserResource($user))->resolve($request),
+                'access_token' => $user->createToken('auth_token')->plainTextToken,
+                'token_type' => 'Bearer',
+            ], 'Pendaftaran berhasil');
         } catch (AuthOperationException $e) {
             return $this->authErrorResponse($e);
         }
@@ -424,6 +429,8 @@ class AuthController extends Controller
                 'full_name' => $member->full_name,
                 'membership_status' => $member->membership_status,
                 'join_date' => $member->join_date,
+                'rejection_reason' => $member->rejection_reason,
+                'rejected_at' => $member->rejected_at?->toISOString(),
                 'cooperative' => $member->cooperative ? [
                     'id' => $member->cooperative->id,
                     'name' => $member->cooperative->name,

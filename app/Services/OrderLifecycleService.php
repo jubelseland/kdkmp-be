@@ -6,9 +6,9 @@ namespace App\Services;
 
 use App\Exceptions\OrderOperationException;
 use App\Models\Cart;
-use App\Models\Member;
 use App\Models\MemberAddress;
 use App\Models\Order;
+use App\Models\User;
 use App\Repositories\Contracts\OrderRepositoryInterface;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -25,10 +25,10 @@ class OrderLifecycleService
      * Selama pembayaran gabungan belum diverifikasi, seluruh checkout ikut batal.
      * Stok dikembalikan secara idempotent di dalam transaksi yang sama.
      */
-    public function cancelByMember(Member $member, int $orderId, ?string $reason): Order
+    public function cancelByMember(User $buyer, int $orderId, ?string $reason): Order
     {
-        return DB::transaction(function () use ($member, $orderId, $reason): Order {
-            $order = $this->orderRepository->findByIdAndMemberForUpdate($orderId, (int) $member->id);
+        return DB::transaction(function () use ($buyer, $orderId, $reason): Order {
+            $order = $this->orderRepository->findByIdAndBuyerForUpdate($orderId, $buyer);
 
             if (! $order) {
                 throw OrderOperationException::notFound('Pesanan tidak ditemukan');
@@ -61,10 +61,10 @@ class OrderLifecycleService
      * Konfirmasi pesanan selesai oleh anggota.
      * Idempotent: order yang sudah completed dikembalikan apa adanya.
      */
-    public function confirmDeliveryByMember(Member $member, int $orderId): Order
+    public function confirmDeliveryByMember(User $buyer, int $orderId): Order
     {
-        return DB::transaction(function () use ($member, $orderId): Order {
-            $order = $this->orderRepository->findByIdAndMemberForUpdate($orderId, (int) $member->id);
+        return DB::transaction(function () use ($buyer, $orderId): Order {
+            $order = $this->orderRepository->findByIdAndBuyerForUpdate($orderId, $buyer);
 
             if (! $order) {
                 throw OrderOperationException::notFound('Pesanan tidak ditemukan');
@@ -223,12 +223,12 @@ class OrderLifecycleService
      * @param  array{store_id: int|string, delivery_address_id?: int|string|null, destination_latitude?: float|string|null, destination_longitude?: float|string|null, total_weight?: float|string|null, cart_item_ids?: array<int>|null}  $payload
      * @return array{distance: float, base_fee: float, weight_fee: float, total_fee: float, breakdown: array<string, mixed>}
      */
-    public function quoteShipping(Member $member, array $payload): array
+    public function quoteShipping(User $buyer, array $payload): array
     {
         if (isset($payload['delivery_address_id'])) {
             $deliveryAddress = MemberAddress::query()
                 ->where('id', $payload['delivery_address_id'])
-                ->where('member_id', $member->id)
+                ->ownedBy($buyer)
                 ->first();
 
             if (! $deliveryAddress) {
@@ -252,7 +252,7 @@ class OrderLifecycleService
             $destinationLon = (float) ($payload['destination_longitude'] ?? 0);
         }
 
-        $totalWeight = $this->resolveTotalWeight($member, $payload);
+        $totalWeight = $this->resolveTotalWeight($buyer, $payload);
 
         return (new DeliveryFeeCalculator)->calculateOrFail(
             (int) $payload['store_id'],
@@ -283,7 +283,7 @@ class OrderLifecycleService
     /**
      * @param  array<string, mixed>  $payload
      */
-    private function resolveTotalWeight(Member $member, array $payload): float
+    private function resolveTotalWeight(User $buyer, array $payload): float
     {
         if (isset($payload['total_weight'])) {
             return (float) $payload['total_weight'];
@@ -294,7 +294,7 @@ class OrderLifecycleService
         }
 
         $query = Cart::query()
-            ->where('member_id', $member->id)
+            ->ownedBy($buyer)
             ->whereRelation('product', 'store_id', (int) $payload['store_id'])
             ->with(['product', 'productUnit']);
 

@@ -77,7 +77,7 @@ class UpdateProfileRequest extends FormRequest
         return [
             'full_name' => ['nullable', 'string', 'max:255'],
             'birth_place' => ['nullable', 'string', 'max:255'],
-            'birth_date' => ['nullable', 'date'],
+            'birth_date' => ['nullable', 'date', 'before:today'],
             'gender' => ['nullable', 'in:male,female'],
             'address' => ['nullable', 'string'],
             'phone' => ['nullable', 'string', 'max:20'],

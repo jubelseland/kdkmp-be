@@ -2,14 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Courier;
+use App\Models\MemberDocument;
+use App\Models\User;
 use App\Support\UploadHelper;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use League\Flysystem\FilesystemException;
 use League\Flysystem\WhitespacePathNormalizer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MediaController extends Controller
 {
+    private const IDENTITY_FOLDERS = ['members/documents/', 'couriers/ktp/'];
+
     /**
      * Arsip dan dump database tidak pernah termasuk berkas unggahan.
      */
@@ -25,6 +31,11 @@ class MediaController extends Controller
         $path = $this->normalizeKey($path);
 
         abort_if($this->isBackupOrArchive($path), 404);
+
+        // Dokumen identitas hanya untuk pemilik dan pengurus koperasinya; selain itu dianggap tidak ada.
+        $isPrivate = Str::startsWith($path, self::IDENTITY_FOLDERS);
+
+        abort_if($isPrivate && ! $this->canViewIdentityDocument($path), 404);
 
         $disk = Storage::disk('s3');
 
@@ -57,9 +68,33 @@ class MediaController extends Controller
                 'Content-Type' => $mimeType,
                 'Content-Length' => $size,
                 'Content-Disposition' => "{$disposition}; filename=\"{$filename}\"",
-                'Cache-Control' => 'public, max-age=86400',
+                'Cache-Control' => $isPrivate ? 'private, no-store' : 'public, max-age=86400',
             ]
         );
+    }
+
+    /**
+     * Panel memakai sesi login, aplikasi memakai token Bearer; guard sanctum menerima keduanya.
+     */
+    private function canViewIdentityDocument(string $path): bool
+    {
+        /** @var User|null $user */
+        $user = request()->user('sanctum');
+
+        if (! $user) {
+            return false;
+        }
+
+        $owner = str_starts_with($path, 'couriers/ktp/')
+            ? Courier::withoutGlobalScopes()->where('ktp', $path)->first()
+            : MemberDocument::query()->where('file_path', $path)->first()?->member()->withoutGlobalScopes()->first();
+
+        if (! $owner) {
+            return false;
+        }
+
+        return (int) $owner->user_id === (int) $user->id
+            || ($user->status === User::STATUS_APPROVED && $user->managesCooperative((int) $owner->cooperative_id));
     }
 
     /**

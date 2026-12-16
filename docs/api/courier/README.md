@@ -145,13 +145,13 @@ Field item: `id`, `order_number`, `tracking_number`, `status`, `delivery_fee`, `
 | `notes` | max 500 |
 
 **Alur status:** `assigned` → `picked_up` → `on_the_way` → `arrived` → `delivered`.  
-`on_hold` dari `picked_up` / `on_the_way` / `arrived`; resume ke status aktif sebelumnya atau langkah berikutnya yang valid. Status pertama wajib `picked_up`. Saat `delivered`, order di-set `delivered` (jika belum completed).
+`on_hold` dari `picked_up` / `on_the_way` / `arrived`; resume ke status aktif sebelumnya atau langkah berikutnya yang valid. Status pertama wajib `picked_up`. Saat `delivered`, order di-set `delivered` (jika belum completed). Status hanya bisa diubah selama pesanan `processed` atau `on_delivery`; selainnya `422 courier.order_not_deliverable`.
 
 ### Assign courier (FCM)
 
 `POST /api/v1/courier/orders/{orderId}/assign-courier/{courierUserId}`
 
-**Tidak** mengubah assignment di DB — hanya mengirim notifikasi FCM `NEW_ORDER`. Butuh FCM token kurir target.
+**Tidak** mengubah assignment di DB — hanya mengirim notifikasi FCM `NEW_ORDER`. Butuh FCM token kurir target. Hanya untuk kurir yang ditugaskan pada pesanan itu atau pengurus koperasinya; selainnya `404 courier.order_not_found`.
 
 | HTTP | `code` |
 | --- | --- |
@@ -238,7 +238,7 @@ Header: `Idempotency-Key` (wajib di v1)
 | Aturan | `code` |
 | --- | --- |
 | Duplikat bank + nomor | `courier.bank_account_duplicate` (422) |
-| Ubah nomor yang sudah dipakai withdrawal | `courier.bank_account_locked` (400) |
+| Ubah bank, nomor, atau pemilik rekening yang sudah dipakai withdrawal | `courier.bank_account_locked` (400) |
 | Hapus rekening yang sudah dipakai withdrawal | `courier.bank_account_in_use` (400) |
 | Tidak ditemukan | `courier.bank_account_not_found` (404) |
 
@@ -292,7 +292,7 @@ Rekening pertama / `is_primary=true` menjadi primary. Hapus primary → rekening
 | `courier.fcm_token_not_found` | 404 | Token FCM kurir kosong |
 | `courier.insufficient_balance` | 400 | Saldo penarikan kurang |
 | `courier.bank_account_duplicate` | 422 | Duplikat rekening |
-| `courier.bank_account_locked` | 400 | Nomor terkunci |
+| `courier.bank_account_locked` | 400 | Data rekening terkunci |
 | `courier.bank_account_in_use` | 400 | Tidak bisa dihapus |
 | `courier.operation_failed` | 422 | Gagal bisnis lain |
 | `validation_failed` | 422 | Form Request |

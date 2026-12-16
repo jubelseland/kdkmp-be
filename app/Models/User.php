@@ -101,6 +101,12 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenant
                 ->delete();
         });
 
+        static::updated(function (User $user): void {
+            if ($user->wasChanged('status') && $user->status === self::STATUS_REJECTED) {
+                $user->tokens()->delete();
+            }
+        });
+
         static::creating(function (User $user): void {
             if ($user->affiliation instanceof Affiliation) {
                 return;

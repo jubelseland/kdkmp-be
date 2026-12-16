@@ -242,7 +242,12 @@ class AuthController extends Controller
 
             $this->sendPhoneOtpQuietly($user);
 
-            return $this->createdResponse(new UserResource($user), 'Pendaftaran berhasil');
+            // Token disertakan agar pengguna tidak perlu mengetik ulang untuk masuk.
+            return $this->createdResponse([
+                ...(new UserResource($user))->resolve($request),
+                'access_token' => $user->createToken('auth_token')->plainTextToken,
+                'token_type' => 'Bearer',
+            ], 'Pendaftaran berhasil');
         } catch (AuthOperationException $e) {
             return $this->authErrorResponse($e);
         }

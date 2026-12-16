@@ -12,13 +12,33 @@ Fondasi kontrak: [overview](../_conventions/overview.md) · [error handling](../
 
 Alias legacy: `/api/auth` (deprecated).
 
+## Alur pengguna (untuk frontend)
+
+1. **Daftar** → langsung menerima token. Tidak perlu layar login lagi.
+2. **Belanja** bisa langsung, tanpa OTP, dengan harga umum.
+3. **Ajukan keanggotaan** → bila `phone_verified = false`, tampilkan layar OTP dulu (`phone/send-otp`, lalu `phone/verify`).
+4. **Kirim form keanggotaan** (`verify-member`). Saran tampilan: 3 langkah (data diri, alamat, foto).
+5. **Layar status** (`member-verification-status`):
+
+| `membership_status` | Tampilan |
+| --- | --- |
+| `not_verified` | Ajakan "jadi anggota, dapat harga anggota" |
+| `pending` | Menunggu persetujuan pengurus |
+| `active` | Nomor anggota dan menu simpanan/pinjaman |
+| `inactive` | Ditolak: tampilkan `rejection_reason` dan tombol ajukan ulang |
+| `suspended` | Ditangguhkan: hanya lihat data dan bayar kewajiban |
+| `resigned` | Sudah keluar: lihat riwayat, boleh ajukan ulang |
+
+**Anggota lama** (diimpor pengurus dari Excel) jangan diarahkan ke daftar. Sediakan tombol "Aktifkan akun" yang membuka **lupa password** dengan nomor HP.
+
 ## Middleware
 
 | Grup | Middleware |
 | --- | --- |
 | Login, register, forgot/verify/reset OTP | `throttle:auth` |
-| Update profile/email/password, verify-member | `auth:sanctum` + `throttle:transactions` |
-| Logout, profile, status verifikasi | `auth:sanctum` |
+| Ubah profil, ajukan keanggotaan | `auth:sanctum` + `phone.verified` + `throttle:transactions` |
+| Ganti email, nomor HP, password | `auth:sanctum` + `throttle:transactions` |
+| Kirim dan verifikasi kode HP, logout, profil, status | `auth:sanctum` |
 | Lokasi & koperasi | Publik (tanpa auth) |
 
 ## Daftar endpoint
@@ -29,13 +49,13 @@ Alias legacy: `/api/auth` (deprecated).
 | POST | `/auth/register` | ❌ | Daftar user |
 | POST | `/auth/logout` | ✅ | Cabut token saat ini |
 | GET | `/auth/profile` | ✅ | Profil user |
-| PUT | `/auth/profile` | ✅ | Update data anggota (+ foto) |
+| PUT | `/auth/profile` | ✅ | Ubah data anggota aktif (+ foto) |
 | PUT | `/auth/email` | ✅ | Ganti email |
 | PUT | `/auth/phone` | ✅ | Ganti nomor HP |
 | POST | `/auth/phone/send-otp` | ✅ | Kirim kode verifikasi ke WhatsApp |
 | POST | `/auth/phone/verify` | ✅ | Verifikasi nomor HP |
 | PUT | `/auth/password` | ✅ | Ganti password |
-| POST | `/auth/forgot-password` | ❌ | Kirim OTP email |
+| POST | `/auth/forgot-password` | ❌ | Kirim OTP (email atau WhatsApp) |
 | POST | `/auth/verify-otp` | ❌ | Cek OTP |
 | POST | `/auth/reset-password` | ❌ | Set password baru dengan OTP |
 | POST | `/auth/verify-member` | ✅ | Submit / ulang verifikasi anggota |
@@ -58,18 +78,19 @@ Alias legacy: `/api/auth` (deprecated).
 - **Lupa password** `forgot-password`, `verify-otp`, `reset-password`: kirim `login` (email atau nomor HP). Nomor HP menerima OTP lewat WhatsApp. Balasan `forgot-password` sama untuk akun yang tidak terdaftar, berisi `data.email` atau `data.phone`. OTP hangus setelah 5 kali salah; paling banyak 3 kiriman per 15 menit.
 - Endpoint publik auth dibatasi 5 percobaan per menit, per IP **dan** per identitas (`429`).
 
-## Verifikasi nomor HP (wajib)
+## Verifikasi nomor HP (wajib untuk keanggotaan dan keuangan)
 
 - Profil dan hasil login memuat `phone_verified`. Bila `false`, arahkan ke layar verifikasi.
 - Kode dikirim otomatis setelah daftar dan setelah ganti nomor. Saat login akun yang belum terverifikasi, panggil `send-otp`.
 - `POST /auth/phone/verify`: `{ "token": "123456" }`. Kode berlaku 10 menit, hangus setelah 5 kali salah.
 - Kirim ulang: jeda 60 detik, paling banyak 5 kali per jam (`429 too_many_requests`).
-- Sebelum terverifikasi, hanya lihat profil, logout, ganti nomor, dan verifikasi yang terbuka. Lainnya `403 auth.phone_unverified`.
+- Tanpa verifikasi tetap bisa: belanja (toko, produk, keranjang, alamat, pesanan), notifikasi, dan melihat profil.
+- Wajib terverifikasi (`403 auth.phone_unverified`): ajukan keanggotaan, ubah profil anggota, simpanan, pinjaman, penarikan, rekening bank, SHU, program, laporan, pengunduran diri, dan kurir. Minta OTP saat pengguna masuk ke fitur itu.
 - Akun tanpa nomor (`phone: null`) isi dulu lewat `PUT /auth/phone` (`422 auth.phone_missing` bila langsung minta kode).
 
 ## Masa berlaku token
 
-Token berlaku **30 hari** sejak login. Setelah itu response `401`; aplikasi harus mengarahkan ke halaman login.
+Token berlaku **30 hari** sejak login atau daftar. Setelah itu response `401`; aplikasi harus mengarahkan ke halaman login.
 
 ## Akses menurut status keanggotaan
 
@@ -91,18 +112,20 @@ Belanja juga terbuka bagi akun yang belum mengajukan keanggotaan. Harga anggota 
 ```json
 {
   "id": 1,
-  "name": "John Doe",
-  "email": "john@example.com",
-  "email_verified_at": "2026-07-01T10:00:00.000000Z",
+  "name": "Budi Santoso",
+  "email": null,
+  "phone": "6281234567890",
+  "phone_verified": false,
+  "email_verified_at": null,
   "cooperative": { "id": 1, "name": "Koperasi Sejahtera", "code": null },
-  "roles": [{ "id": 2, "name": "member" }],
+  "roles": [],
   "member": {},
   "created_at": "2026-07-01T10:00:00.000000Z",
   "updated_at": "2026-07-01T10:00:00.000000Z"
 }
 ```
 
-`member` hanya muncul jika relasi di-load (profile/update). Tanggal anggota memakai `Y-m-d`; timestamp ISO UTC `Z`.
+`member` hanya muncul jika relasi di-load (login/profile/update). Tanggal anggota memakai `Y-m-d`; timestamp ISO UTC `Z`.
 
 ---
 
@@ -111,7 +134,7 @@ Belanja juga terbuka bagi akun yang belum mengajukan keanggotaan. Harga anggota 
 `POST /api/v1/auth/login`
 
 ```json
-{ "email": "john@example.com", "password": "PasswordRahasia123!" }
+{ "login": "081234567890", "password": "PasswordRahasia123!" }
 ```
 
 **200**
@@ -131,6 +154,7 @@ Belanja juga terbuka bagi akun yang belum mengajukan keanggotaan. Harga anggota 
 | HTTP | `code` |
 | --- | --- |
 | 401 | `auth.invalid_credentials` |
+| 403 | `auth.account_rejected` |
 | 422 | `validation_failed` |
 
 ---
@@ -142,6 +166,7 @@ Belanja juga terbuka bagi akun yang belum mengajukan keanggotaan. Harga anggota 
 ```json
 {
   "name": "Anggota Baru",
+  "phone": "081234567890",
   "email": "baru@example.com",
   "password": "PasswordBaru123!",
   "password_confirmation": "PasswordBaru123!",
@@ -149,7 +174,13 @@ Belanja juga terbuka bagi akun yang belum mengajukan keanggotaan. Harga anggota 
 }
 ```
 
-**201** — `data` = User resource. Pesan: `Pendaftaran berhasil`.
+`email` boleh dikosongkan. `phone` dan `email` harus belum terdaftar.
+
+**201**, pesan `Pendaftaran berhasil`. `data` = User resource ditambah token, jadi pengguna langsung masuk:
+
+```json
+{ "data": { "id": 1, "name": "Anggota Baru", "phone": "6281234567890", "phone_verified": false, "access_token": "1|...", "token_type": "Bearer" } }
+```
 
 ---
 
@@ -179,9 +210,13 @@ Field opsional: `full_name`, `birth_place`, `birth_date`, `gender` (`male`\|`fem
 
 | HTTP | `code` |
 | --- | --- |
+| 403 | `auth.phone_unverified` |
 | 404 | `auth.member_not_found` |
 | 403 | `auth.member_not_active` |
+| 422 | `auth.identity_locked` |
 | 422 | `validation_failed` |
+
+Hanya untuk anggota `active`. `full_name`, `gender`, dan `birth_date` yang sudah terisi **tidak bisa diubah** (tampilkan sebagai baca saja); mengirim nilai yang sama tidak masalah. Yang masih kosong boleh diisi. `birth_date` harus sebelum hari ini.
 
 ---
 
@@ -229,34 +264,36 @@ Setelah berhasil, token di perangkat lain dicabut; token yang dipakai untuk requ
 
 ## 8. Lupa password (OTP)
 
-Alur: `forgot-password` → cek email OTP → `verify-otp` → `reset-password`.
+Alur: `forgot-password` → terima OTP di email atau WhatsApp → `verify-otp` → `reset-password`.
 
 ### 8a. Request OTP
 
 `POST /api/v1/auth/forgot-password`
 
 ```json
-{ "email": "john@example.com" }
+{ "login": "081234567890" }
 ```
+
+`login` = email atau nomor HP.
 
 **200**
 
 ```json
 {
   "success": true,
-  "message": "Kode OTP telah dikirim ke email Anda. Kode berlaku selama 60 menit.",
-  "data": { "email": "john@example.com" }
+  "message": "Kode OTP telah dikirim ke WhatsApp Anda. Kode berlaku selama 60 menit.",
+  "data": { "phone": "081234567890" }
 }
 ```
 
-Validasi memakai `exists:users,email` → email tidak terdaftar = `validation_failed`.
+Balasannya sama untuk akun yang tidak terdaftar.
 
 ### 8b. Verifikasi OTP
 
 `POST /api/v1/auth/verify-otp`
 
 ```json
-{ "email": "john@example.com", "token": "123456" }
+{ "login": "081234567890", "token": "123456" }
 ```
 
 **200** — pesan `Kode OTP valid` (tanpa `data` wajib).
@@ -274,14 +311,16 @@ Validasi memakai `exists:users,email` → email tidak terdaftar = `validation_fa
 
 ```json
 {
-  "email": "john@example.com",
+  "login": "081234567890",
   "token": "123456",
   "password": "PasswordBaru123!",
   "password_confirmation": "PasswordBaru123!"
 }
 ```
 
-**200** — OTP sekali pakai (token dihapus setelah sukses).  
+Password minimal 8 karakter.
+
+**200** — OTP sekali pakai (token dihapus setelah sukses). Reset lewat WhatsApp sekaligus menandai nomor terverifikasi.  
 Code error sama seperti verify-otp bila token bermasalah.
 
 ---
@@ -297,14 +336,18 @@ Code error sama seperti verify-otp bila token bermasalah.
 | `full_name` | ✅ | |
 | `gender` | ✅ | `male` \| `female` |
 | `address` | ✅ | |
-| `phone` | ✅ | |
+| `phone` | ❌ | Kosong = nomor akun. Isi form dengan `phone` dari profil. Harus nomor HP Indonesia, disimpan `62…` |
+| `birth_place` | ✅ | |
+| `birth_date` | ✅ | sebelum hari ini |
 | `ktp_photo` | ✅ | jpeg/png/jpg max 5MB |
 | `selfie_photo` | ✅ | jpeg/png/jpg max 5MB |
 | `profile_photo` | ❌ | |
-| `birth_place`, `birth_date`, `occupation`, `education`, `monthly_income`, `emergency_contact_*` | ❌ | |
+| `occupation`, `education`, `monthly_income`, `emergency_contact_*` | ❌ | |
 
 **200** — `data` = Member resource. Status menunggu approval admin.  
 Bila ditolak, `GET /auth/member-verification-status` memuat `member.rejection_reason` dan `member.rejected_at`.
+
+Wajib nomor HP terverifikasi (`403 auth.phone_unverified`).
 
 Anggota `inactive` (ditolak) dan `resigned` boleh submit ulang dengan data yang sama. Anggota `suspended` tidak bisa. `birth_date` harus sebelum hari ini.
 
@@ -318,6 +361,10 @@ Anggota `inactive` (ditolak) dan `resigned` boleh submit ulang dengan data yang 
 | 404 | `auth.cooperative_not_found` |
 | 409 | `auth.member_number_conflict` |
 | 422 | `validation_failed` |
+
+### Membuka foto KTP dan selfie
+
+`ktp_photo`, `selfie_photo`, dan `documents[].file_path` dibuka lewat `GET /media/{file_path}` **dengan header** `Authorization: Bearer {token}`. Hanya pemilik dan pengurus koperasinya yang bisa; selainnya `404`.
 
 ### Status verifikasi
 
@@ -376,11 +423,27 @@ Envelope memakai `meta.pagination` + `links` — lihat [pagination](../_conventi
 
 ---
 
+## Di panel admin
+
+- **Pengajuan anggota**: pengurus menyetujui atau menolak; penolakan wajib punya alasan yang terlihat oleh pemohon.
+- **Impor Excel**: kolom password boleh kosong (sandi dibuat acak, anggota membuat sandinya lewat lupa password). Impor ulang hanya memperbarui data, tidak mengubah status. Baris dengan email milik akun lain ditolak.
+- **Menolak akun** (daftar pengguna): akun tidak bisa login dan tokennya dicabut. Aksi Setujui memulihkannya.
+
+---
+
 ## Ringkasan `code` Auth
 
 | `code` | HTTP | Kapan |
 | --- | --- | --- |
 | `auth.invalid_credentials` | 401 | Login gagal |
+| `auth.account_rejected` | 403 | Akun ditolak admin |
+| `auth.identity_locked` | 422 | Ubah profil anggota aktif: nama, jenis kelamin, tanggal lahir terkunci |
+| `auth.phone_unverified` | 403 | Fitur keanggotaan/keuangan butuh verifikasi nomor HP |
+| `auth.phone_missing` | 422 | Akun belum punya nomor HP |
+| `auth.phone_already_verified` | 422 | Minta kode padahal sudah terverifikasi |
+| `auth.member_suspended` | 403 | Anggota ditangguhkan tidak bisa mengajukan ulang |
+| `auth.nik_unavailable` | 422 | NIK sudah dipakai |
+| `auth.upload_failed` | 422 | Unggah foto gagal |
 | `auth.unauthenticated` | 401 | Sesi tidak valid (domain) |
 | `auth.user_not_found` | 404 | User tidak ada |
 | `auth.member_not_found` | 404 | Belum punya data anggota |
@@ -406,5 +469,5 @@ Envelope memakai `meta.pagination` + `links` — lihat [pagination](../_conventi
 1. Simpan `access_token`; kirim di semua endpoint ✅.
 2. Branch error lewat `code`, bukan teks `message`.
 3. Multipart PUT profil: server sudah mengurai field teks dari body mentah.
-4. OTP berlaku 60 menit dan **sekali pakai** setelah reset sukses.
+4. OTP lupa password berlaku 60 menit dan **sekali pakai**; kode verifikasi nomor HP berlaku 10 menit (`auth.reset_token_expired` bila lewat, `auth.otp_invalid` bila salah).
 5. Integrasi baru pakai `/api/v1`; legacy `/api` deprecated.

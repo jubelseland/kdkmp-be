@@ -27,6 +27,7 @@ beforeEach(function (): void {
             'gender' => 'female',
             'address' => 'Jl. Uji 1',
             'phone' => '081200000001',
+            'birth_place' => 'Banjarmasin',
             'birth_date' => '1990-05-17',
             'ktp_photo' => UploadedFile::fake()->image('ktp.jpg'),
             'selfie_photo' => UploadedFile::fake()->image('selfie.jpg'),
@@ -91,6 +92,25 @@ it('memvalidasi NIK dan tanggal lahir', function (array $data, string $field): v
     'NIK bukan angka' => [['nik' => '32010101010100AB'], 'nik'],
     'lahir di masa depan' => [['birth_date' => '2999-01-01'], 'birth_date'],
 ]);
+
+it('mewajibkan tempat dan tanggal lahir', function (string $field): void {
+    ($this->submit)([$field => ''])->assertUnprocessable()->assertJsonValidationErrors($field);
+})->with(['birth_place', 'birth_date']);
+
+it('memakai nomor HP akun bila nomor tidak diisi', function (): void {
+    $this->user->forceFill(['phone' => '6281255550000'])->save();
+
+    ($this->submit)(['phone' => ''])->assertSuccessful();
+
+    expect(Member::query()->where('user_id', $this->user->id)->value('phone'))->toBe('6281255550000');
+});
+
+it('merapikan nomor HP yang diisi dan menolak yang tidak valid', function (): void {
+    ($this->submit)(['phone' => 'abc'])->assertUnprocessable()->assertJsonValidationErrors('phone');
+    ($this->submit)(['phone' => '0812-0000-0009'])->assertSuccessful();
+
+    expect(Member::query()->where('user_id', $this->user->id)->value('phone'))->toBe('6281200000009');
+});
 
 it('tidak membuat pengajuan bila foto gagal diunggah', function (): void {
     $disk = Mockery::mock(Filesystem::class);

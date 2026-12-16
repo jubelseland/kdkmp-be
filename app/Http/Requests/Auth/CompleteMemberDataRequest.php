@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Auth;
 
 use App\Models\Member;
+use App\Support\PhoneNumber;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -15,6 +16,16 @@ class CompleteMemberDataRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    /**
+     * Nomor kosong diisi dari akun; yang diisi dirapikan ke bentuk 62… seperti nomor akun.
+     */
+    protected function prepareForValidation(): void
+    {
+        $phone = $this->string('phone')->trim()->value() ?: (string) $this->user()?->phone;
+
+        $this->merge(['phone' => PhoneNumber::normalize($phone) ?? $phone]);
     }
 
     /**
@@ -39,11 +50,11 @@ class CompleteMemberDataRequest extends FormRequest
                     ->ignore($existingMember?->id), // Abaikan NIK dari member yang sama saat verifikasi ulang
             ],
             'full_name' => ['required', 'string', 'max:255'],
-            'birth_place' => ['nullable', 'string', 'max:255'],
-            'birth_date' => ['nullable', 'date', 'before:today'],
+            'birth_place' => ['required', 'string', 'max:255'],
+            'birth_date' => ['required', 'date', 'before:today'],
             'gender' => ['required', 'in:male,female'],
             'address' => ['required', 'string'],
-            'phone' => ['required', 'string'],
+            'phone' => ['required', 'string', 'regex:/^628\d{7,12}$/'],
             'occupation' => ['nullable', 'string', 'max:255'],
             'education' => ['nullable', 'string', 'max:255'],
             'monthly_income' => ['nullable', 'numeric', 'min:0'],
@@ -71,6 +82,9 @@ class CompleteMemberDataRequest extends FormRequest
             'gender.in' => 'Jenis kelamin tidak valid',
             'address.required' => 'Alamat wajib diisi',
             'phone.required' => 'Nomor telepon wajib diisi',
+            'phone.regex' => 'Format nomor HP tidak valid',
+            'birth_place.required' => 'Tempat lahir wajib diisi',
+            'birth_date.required' => 'Tanggal lahir wajib diisi',
             'monthly_income.numeric' => 'Pendapatan bulanan harus berupa angka',
             'monthly_income.min' => 'Pendapatan bulanan tidak boleh negatif',
             'profile_photo.image' => 'Foto profil harus berupa gambar',

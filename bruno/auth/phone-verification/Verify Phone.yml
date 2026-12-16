@@ -21,4 +21,4 @@ settings:
   maxRedirects: 5
 
 docs: |-
-  Ganti `token` dengan kode dari WhatsApp. Berlaku 10 menit, hangus setelah 5 kali salah. Sebelum terverifikasi, endpoint lain membalas `403 auth.phone_unverified`.
+  Ganti `token` dengan kode dari WhatsApp. Berlaku 10 menit, hangus setelah 5 kali salah. Sebelum terverifikasi, endpoint keanggotaan, keuangan, dan kurir membalas `403 auth.phone_unverified`.

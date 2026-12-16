@@ -7,6 +7,13 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+-   **Pengajuan anggota lebih lengkap** — `birth_place` dan `birth_date` kini wajib di `POST /auth/verify-member`; `phone` boleh dikosongkan (memakai nomor akun) dan divalidasi sebagai nomor HP.
+-   **Foto KTP dan selfie tidak lagi terbuka untuk umum** — `/media/members/documents/*` dan `/media/couriers/ktp/*` hanya untuk pemilik atau pengurus koperasinya (sesi panel atau Bearer token), tanpa cache publik. Aplikasi mobile harus mengirim header `Authorization` saat memuat gambar ini.
+-   **Daftar langsung masuk** — `POST /auth/register` kini menyertakan `access_token` dan `token_type`.
+-   **Verifikasi nomor HP hanya untuk keanggotaan, keuangan, dan kurir** — belanja dan profil terbuka tanpa OTP.
+-   **Impor anggota diamankan** — tidak ada lagi sandi bawaan (acak bila kolom sandi kosong); impor ulang tidak mengubah status, akun, atau menghapus data lama; akun hanya ditautkan bila satu koperasi dan belum dipakai. Akun hasil impor lama yang masih memakai sandi bawaan perlu direset.
+-   **Identitas anggota aktif terkunci** — nama, jenis kelamin, dan tanggal lahir tidak bisa diubah lewat profil (`422 auth.identity_locked`).
+-   **Akun yang ditolak diblokir** — tidak bisa login dan tokennya dicabut; bisa dipulihkan lewat aksi Setujui di daftar pengguna.
 -   **Rekening dikunci selama ditunggu transfer** — rekening anggota yang menjadi tujuan penarikan belum ditransfer atau pinjaman belum dicairkan tidak bisa diubah nama bank, nomor, atau pemiliknya, dan tidak bisa dihapus (`422 member_bank_account.in_use`). Rekening kurir yang pernah dipakai penarikan kini mengunci ketiga data itu (`400 courier.bank_account_locked`).
 -   **Persetujuan dan penolakan anggota** — persetujuan kini utuh dalam satu transaksi; pengajuan yang sudah diproses tidak bisa diproses lagi; alasan penolakan disimpan dan dikirim di `member-verification-status` (`rejection_reason`, `rejected_at`) serta data anggota. Butuh `php artisan migrate`.
 -   **Pengajuan keanggotaan diperketat** — anggota ditangguhkan tidak bisa mengajukan ulang (`403 auth.member_suspended`); anggota yang keluar mendaftar lagi memakai data lamanya; NIK wajib 16 digit dan tanggal lahir sebelum hari ini; data anggota terhapus milik akun lain tidak bisa diambil lewat NIK (`422 auth.nik_unavailable`); unggah foto yang gagal tidak meninggalkan pengajuan setengah jadi (`422 auth.upload_failed`).

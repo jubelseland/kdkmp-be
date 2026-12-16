@@ -159,7 +159,7 @@ class CourierForm
                             ->directory('couriers/ktp')
                             ->acceptedFileTypes(UploadHelper::IMAGE_AND_PDF_TYPES)
                             ->disk('s3-proxy')
-                            ->visibility('public')
+                            ->visibility('private')
                             ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                             ->maxSize(4096)
                             ->required()

@@ -80,19 +80,19 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
         Route::get('/cooperative-location', 'getCooperativeLocation');
 
         // Protected routes (authentication required)
-        Route::middleware(['auth:sanctum', 'phone.verified'])->group(function () {
+        Route::middleware('auth:sanctum')->group(function () {
             Route::post('/logout', 'logout');
             Route::get('/profile', 'profile');
             Route::get('/member-verification-status', 'getMemberVerificationStatus');
 
             Route::middleware('throttle:transactions')->group(function () {
-                Route::put('/profile', 'updateProfile');
+                Route::put('/profile', 'updateProfile')->middleware('phone.verified');
                 Route::put('/email', 'updateEmail');
                 Route::put('/phone', 'updatePhone');
                 Route::post('/phone/send-otp', 'sendPhoneOtp');
                 Route::post('/phone/verify', 'verifyPhone');
                 Route::put('/password', 'updatePassword');
-                Route::post('/verify-member', 'verifyMember');
+                Route::post('/verify-member', 'verifyMember')->middleware('phone.verified');
             });
         });
     });
@@ -102,7 +102,7 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
     | Authenticated Routes
     |--------------------------------------------------------------------------
     */
-    Route::middleware(['auth:sanctum', 'phone.verified', 'throttle:api'])->group(function () {
+    Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
 
         // Routes available to all authenticated users
         Route::apiResource('payment-methods', PaymentMethodController::class)->only(['index', 'show']);
@@ -134,7 +134,8 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
         Route::apiResource('program-types', ProgramTypeController::class)->only(['index', 'show']);
         Route::get('/savings/types', [SavingTypeController::class, 'index']);
 
-        Route::middleware('member.exists')->group(function () {
+        // Keanggotaan dan keuangan mewajibkan nomor HP terverifikasi.
+        Route::middleware(['phone.verified', 'member.exists'])->group(function () {
 
             // Savings
             Route::prefix('savings')->middleware('member.access')->group(function () {
@@ -167,7 +168,7 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
             });
 
             // Belanja: terbuka juga bagi yang belum menjadi anggota.
-            Route::withoutMiddleware('member.exists')->middleware('shopper')->group(function () {
+            Route::withoutMiddleware(['phone.verified', 'member.exists'])->middleware('shopper')->group(function () {
                 // Member Addresses
                 Route::prefix('member-addresses')->group(function () {
                     Route::controller(MemberAddressController::class)->group(function () {
@@ -242,7 +243,7 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
             });
 
             // Belanja: terbuka juga bagi yang belum menjadi anggota.
-            Route::withoutMiddleware('member.exists')->middleware('shopper')->group(function () {
+            Route::withoutMiddleware(['phone.verified', 'member.exists'])->middleware('shopper')->group(function () {
                 // Store, Products, and Categories
                 Route::apiResource('stores', StoreController::class)->only(['index', 'show']);
                 Route::get('stores/{id}/products', [StoreController::class, 'products']);
@@ -320,7 +321,7 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
         | Courier Routes
         |--------------------------------------------------------------------------
         */
-        Route::prefix('courier')->group(function () {
+        Route::prefix('courier')->middleware('phone.verified')->group(function () {
             Route::controller(CourierProfileController::class)->group(function () {
                 Route::get('/profile', 'profile');
                 Route::get('/statistics', 'getStatistics');

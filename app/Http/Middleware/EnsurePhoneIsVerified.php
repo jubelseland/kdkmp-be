@@ -8,25 +8,14 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Menutup API aplikasi sampai nomor HP diverifikasi lewat WhatsApp. Dipasang setelah auth:sanctum.
+ * Menutup keanggotaan, keuangan, dan kurir sampai nomor HP diverifikasi lewat WhatsApp.
+ * Belanja dan profil tetap terbuka. Dipasang setelah auth:sanctum.
  */
 class EnsurePhoneIsVerified
 {
-    /**
-     * Yang tetap terbuka: lihat profil, keluar, serta ganti dan verifikasi nomor.
-     */
-    private const OPEN_PATHS = [
-        'api/*auth/logout',
-        'api/*auth/phone',
-        'api/*auth/phone/*',
-    ];
-
     public function handle(Request $request, Closure $next): Response
     {
-        $isOpen = ! config('auth.phone_verification')
-            || $request->user()?->phone_verified_at
-            || $request->is(self::OPEN_PATHS)
-            || ($request->isMethodSafe() && $request->is('api/*auth/profile'));
+        $isOpen = ! config('auth.phone_verification') || $request->user()?->phone_verified_at;
 
         return $isOpen ? $next($request) : ApiResponder::failure(
             'Verifikasi nomor HP Anda lewat WhatsApp terlebih dahulu.',

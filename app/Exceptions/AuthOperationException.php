@@ -89,6 +89,20 @@ class AuthOperationException extends RuntimeException
         return new self('Anda sudah menjadi anggota aktif.', 400, 'auth.member_already_active');
     }
 
+    public static function identityLocked(): self
+    {
+        return new self(
+            'Nama, jenis kelamin, dan tanggal lahir hanya bisa diubah oleh pengurus koperasi.',
+            422,
+            'auth.identity_locked',
+        );
+    }
+
+    public static function accountRejected(): self
+    {
+        return new self('Akun Anda ditolak. Hubungi pengurus koperasi.', 403, 'auth.account_rejected');
+    }
+
     public static function memberSuspended(): self
     {
         return new self(

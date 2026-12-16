@@ -14,7 +14,9 @@ Fondasi: [overview](../_conventions/overview.md) · [error handling](../_convent
 
 | Area | Middleware |
 | --- | --- |
-| Alamat, bank, resign, SHU | Sanctum + `member.exists` |
+| Alamat | Sanctum + `shopper` (tanpa keanggotaan dan tanpa verifikasi HP) |
+| Bank | Sanctum + `phone.verified` + `member.exists` |
+| Resign, SHU | Sanctum + `phone.verified` + `member.exists` + `member.access` |
 | Notifikasi | Sanctum saja (**tanpa** `member.exists`) |
 | Mutasi alamat/bank/resign + mark-read notifikasi | + `throttle:transactions` |
 | Idempotency | Tidak dipakai di modul ini |

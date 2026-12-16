@@ -75,6 +75,8 @@ it('menghapus alasan penolakan saat pendaftar mengajukan ulang', function (): vo
         'nik' => '3201010101010002',
         'full_name' => 'Calon',
         'gender' => 'male',
+        'birth_place' => 'Banjarmasin',
+        'birth_date' => '1990-01-01',
         'address' => 'Jl. Uji',
         'phone' => '081200000002',
         'ktp_photo' => UploadedFile::fake()->image('ktp.jpg'),

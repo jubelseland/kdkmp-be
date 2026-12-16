@@ -50,7 +50,7 @@ it('tidak pernah menampilkan file berisi skrip secara langsung', function (strin
     expect($response->headers->get('Content-Type'))->toStartWith($type)
         ->and($response->headers->get('Content-Disposition'))->toStartWith('attachment');
 })->with([
-    'html' => ['couriers/ktp/a.html', '<html><script>alert(1)</script></html>', 'application/octet-stream'],
+    'html' => ['lain/a.html', '<html><script>alert(1)</script></html>', 'application/octet-stream'],
     // Tetap image/svg+xml agar logo SVG lama masih tampil lewat <img>.
     'svg' => ['partners/logos/a.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', 'image/svg+xml'],
 ]);

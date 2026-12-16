@@ -73,6 +73,7 @@ it('registrasi sukses mengembalikan 201 dengan resource user', function () {
     $this->postJson('/api/auth/register', [
         'name' => 'Anggota Baru',
         'email' => $email,
+        'phone' => '0812'.random_int(10000000, 99999999),
         'password' => 'PasswordBaru123!',
         'password_confirmation' => 'PasswordBaru123!',
         'cooperative_id' => $this->cooperative->id,

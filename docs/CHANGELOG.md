@@ -7,6 +7,11 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+-   **Wajib verifikasi nomor HP lewat WhatsApp** (perubahan API yang memutus kompatibilitas) — semua akun aplikasi, termasuk akun lama dan kurir, mendapat `403 auth.phone_unverified` sampai terverifikasi. Butuh `php artisan migrate` dan `FONTTE_API_TOKEN`. Rilis setelah aplikasi mobile punya layar verifikasi; sementara itu setel `AUTH_PHONE_VERIFICATION=false`. Panel web tidak terpengaruh.
+-   **Login dengan email, nomor HP, atau nomor anggota** — kolom `login`; `email` lama tetap diterima. Butuh `php artisan migrate` (kolom `users.phone`, diisi dari data anggota; nomor ganda dicatat di log dan dibiarkan kosong).
+-   **Daftar wajib nomor HP, email opsional** (perubahan API yang memutus kompatibilitas).
+-   **Reset password lewat WhatsApp** untuk nomor HP, butuh `FONTTE_API_TOKEN`. `forgot-password` tidak lagi mengungkap akun terdaftar; OTP hangus setelah 5 kali salah.
+-   **Akun yang sama bisa ditautkan ke data kurir** dari panel.
 -   **Akses menurut status anggota** — simpanan, pinjaman, tabungan program, SHU, dan pengunduran diri dibatasi; belanja tetap terbuka. Kode baru `member.not_active`, `member.suspended`. Lihat [`api/auth/README.md`](./api/auth/README.md).
 -   **Pengunduran diri ditolak bila masih ada pinjaman** — `resignation.has_loan`; persetujuan ganda ditolak (`resignation.already_processed`).
 -   **Ganti email wajib `current_password`** (perubahan API yang memutus kompatibilitas).

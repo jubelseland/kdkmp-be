@@ -82,7 +82,7 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
         Route::get('/cooperative-location', 'getCooperativeLocation');
 
         // Protected routes (authentication required)
-        Route::middleware('auth:sanctum')->group(function () {
+        Route::middleware(['auth:sanctum', 'phone.verified'])->group(function () {
             Route::post('/logout', 'logout');
             Route::get('/profile', 'profile');
             Route::get('/member-verification-status', 'getMemberVerificationStatus');
@@ -90,6 +90,9 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
             Route::middleware('throttle:transactions')->group(function () {
                 Route::put('/profile', 'updateProfile');
                 Route::put('/email', 'updateEmail');
+                Route::put('/phone', 'updatePhone');
+                Route::post('/phone/send-otp', 'sendPhoneOtp');
+                Route::post('/phone/verify', 'verifyPhone');
                 Route::put('/password', 'updatePassword');
                 Route::post('/verify-member', 'verifyMember');
             });
@@ -101,7 +104,7 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
     | Authenticated Routes
     |--------------------------------------------------------------------------
     */
-    Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
+    Route::middleware(['auth:sanctum', 'phone.verified', 'throttle:api'])->group(function () {
 
         // Routes available to all authenticated users
         Route::apiResource('payment-methods', PaymentMethodController::class)->only(['index', 'show']);

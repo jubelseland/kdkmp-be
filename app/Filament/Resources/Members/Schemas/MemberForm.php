@@ -344,7 +344,7 @@ class MemberForm
                     ->maxLength(255)
                     ->visible(fn (Get $get, $record): bool => filled($record?->user_id) || $get('user.account_mode') === 'create')
                     ->dehydrated(fn (Get $get, $record): bool => filled($record?->user_id) || $get('user.account_mode') === 'create')
-                    ->required(fn (Get $get, $record): bool => filled($record?->user_id) || $get('user.account_mode') === 'create')
+                    ->required(fn (Get $get): bool => $get('user.account_mode') === 'create')
                     ->rules(fn (Get $get, $record) => [
                         'nullable',
                         'email',

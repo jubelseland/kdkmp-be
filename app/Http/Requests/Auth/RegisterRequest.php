@@ -2,52 +2,63 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Support\PhoneNumber;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Password;
 
 class RegisterRequest extends FormRequest
 {
-  /**
-   * Determine if the user is authorized to make this request.
-   */
-  public function authorize(): bool
-  {
-    return true;
-  }
+    /**
+     * Determine if the user is authorized to make this request.
+     */
+    public function authorize(): bool
+    {
+        return true;
+    }
 
-  /**
-   * Get the validation rules that apply to the request.
-   *
-   * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
-   */
-  public function rules(): array
-  {
-    return [
-      'name' => ['required', 'string', 'max:255'],
-      'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
-      'password' => ['required', 'confirmed', Password::defaults()],
-      'cooperative_id' => ['required', 'integer', 'exists:cooperatives,id'],
-    ];
-  }
+    protected function prepareForValidation(): void
+    {
+        if ($phone = PhoneNumber::normalize($this->string('phone')->value())) {
+            $this->merge(['phone' => $phone]);
+        }
+    }
 
-  /**
-   * Get custom messages for validator errors.
-   *
-   * @return array<string, string>
-   */
-  public function messages(): array
-  {
-    return [
-      'name.required' => 'Nama wajib diisi',
-      'name.max' => 'Nama maksimal 255 karakter',
-      'email.required' => 'Email wajib diisi',
-      'email.email' => 'Format email tidak valid',
-      'email.unique' => 'Email sudah terdaftar',
-      'password.required' => 'Password wajib diisi',
-      'password.confirmed' => 'Konfirmasi password tidak cocok',
-      'cooperative_id.required' => 'Koperasi wajib dipilih',
-      'cooperative_id.exists' => 'Koperasi tidak ditemukan',
-    ];
-  }
+    /**
+     * Get the validation rules that apply to the request.
+     *
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['nullable', 'string', 'email', 'max:255', 'unique:users'],
+            'phone' => ['required', 'string', 'regex:/^628\d{7,12}$/', 'unique:users,phone'],
+            'password' => ['required', 'confirmed', Password::defaults()],
+            'cooperative_id' => ['required', 'integer', 'exists:cooperatives,id'],
+        ];
+    }
+
+    /**
+     * Get custom messages for validator errors.
+     *
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'name.required' => 'Nama wajib diisi',
+            'name.max' => 'Nama maksimal 255 karakter',
+            'phone.required' => 'Nomor HP wajib diisi',
+            'phone.regex' => 'Format nomor HP tidak valid',
+            'phone.unique' => 'Nomor HP sudah terdaftar',
+            'email.email' => 'Format email tidak valid',
+            'email.unique' => 'Email sudah terdaftar',
+            'password.required' => 'Password wajib diisi',
+            'password.confirmed' => 'Konfirmasi password tidak cocok',
+            'cooperative_id.required' => 'Koperasi wajib dipilih',
+            'cooperative_id.exists' => 'Koperasi tidak ditemukan',
+        ];
+    }
 }
-

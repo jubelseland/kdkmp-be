@@ -108,6 +108,26 @@ class AuthOperationException extends RuntimeException
      * Kegagalan kirim email: dipetakan controller ke serverErrorResponse
      * agar kontrak lama (500 + code server_error + debug) tetap terjaga.
      */
+    public static function whatsappDeliveryFailed(): self
+    {
+        return new self('Gagal mengirim pesan WhatsApp. Silakan coba lagi nanti.', 500, 'server_error');
+    }
+
+    public static function phoneMissing(): self
+    {
+        return new self('Nomor HP belum diisi.', 422, 'auth.phone_missing');
+    }
+
+    public static function phoneAlreadyVerified(): self
+    {
+        return new self('Nomor HP sudah terverifikasi.', 422, 'auth.phone_already_verified');
+    }
+
+    public static function otpThrottled(): self
+    {
+        return new self('Tunggu sebentar sebelum meminta kode lagi.', 429, 'too_many_requests');
+    }
+
     public static function mailDeliveryFailed(Throwable $previous): self
     {
         return new self('Gagal mengirim email. Silakan coba lagi nanti.', 500, 'server_error', null, $previous);

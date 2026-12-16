@@ -61,6 +61,13 @@ class Member extends Model
             }
         });
 
+        // Akun yang belum punya nomor HP memakai nomor dari data anggota, agar bisa dipakai login.
+        static::saved(function (Member $member): void {
+            if ($member->wasRecentlyCreated || $member->wasChanged(['user_id', 'phone'])) {
+                $member->user()->first()?->fillPhoneIfEmpty($member->phone);
+            }
+        });
+
         static::created(function ($member) {
             // Send notification to admin saat ada member baru
             NotificationService::notifyAdminsNewMember($member);

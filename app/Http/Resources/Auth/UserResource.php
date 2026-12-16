@@ -22,6 +22,8 @@ class UserResource extends ApiJsonResource
             'id' => $this->id,
             'name' => $this->name,
             'email' => $this->email,
+            'phone' => $this->phone,
+            'phone_verified' => $this->phone_verified_at !== null,
             'email_verified_at' => $this->email_verified_at?->toISOString(),
             'cooperative' => $this->cooperative ? [
                 'id' => $this->cooperative->id,

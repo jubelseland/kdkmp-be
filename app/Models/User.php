@@ -7,11 +7,13 @@ use App\Enums\Affiliation;
 use App\Enums\CooperativeType;
 use App\Support\MediaUrl;
 use App\Support\PermissionTeam;
+use App\Support\PhoneNumber;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasAvatar;
 use Filament\Models\Contracts\HasTenants;
 use Filament\Panel;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -44,6 +46,7 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenant
         'avatar_url',
         'name',
         'email',
+        'phone',
         'password',
         'status',
         'approved_by',
@@ -69,6 +72,7 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenant
     {
         return [
             'email_verified_at' => 'datetime',
+            'phone_verified_at' => 'datetime',
             'password' => 'hashed',
             'approved_at' => 'datetime',
             'affiliation' => Affiliation::class,
@@ -77,6 +81,13 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenant
 
     protected static function booted(): void
     {
+        // Nomor baru belum terbukti milik pengguna.
+        static::updating(function (User $user): void {
+            if ($user->isDirty('phone') && ! $user->isDirty('phone_verified_at')) {
+                $user->phone_verified_at = null;
+            }
+        });
+
         // Password berubah lewat jalur mana pun: cabut token perangkat lain, sisakan yang sedang dipakai.
         static::updated(function (User $user): void {
             if (! $user->wasChanged('password')) {
@@ -130,6 +141,28 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenant
     public function approvedBy(): BelongsTo
     {
         return $this->belongsTo(self::class, 'approved_by');
+    }
+
+    /**
+     * Nomor HP selalu disimpan seragam (62…); yang tidak dikenali disimpan kosong.
+     */
+    protected function phone(): Attribute
+    {
+        return Attribute::set(fn (?string $value): ?string => PhoneNumber::normalize($value));
+    }
+
+    /**
+     * Mengisi nomor HP akun yang masih kosong, selama belum dipakai akun lain.
+     */
+    public function fillPhoneIfEmpty(?string $phone): void
+    {
+        $phone = PhoneNumber::normalize($phone);
+
+        if ($this->phone || ! $phone || static::withTrashed()->where('phone', $phone)->exists()) {
+            return;
+        }
+
+        $this->forceFill(['phone' => $phone])->save();
     }
 
     /**

@@ -34,6 +34,22 @@ class AuthAccountService
         return $user->load(['cooperative', 'member', 'roles']);
     }
 
+    public function updatePhone(?User $user, string $phone, string $currentPassword): User
+    {
+        if (! $user) {
+            throw AuthOperationException::unauthenticated();
+        }
+
+        if (! Hash::check($currentPassword, $user->password)) {
+            throw AuthOperationException::currentPasswordInvalid();
+        }
+
+        $user->phone = $phone;
+        $user->save();
+
+        return $user->load(['cooperative', 'member', 'roles']);
+    }
+
     public function updatePassword(?User $user, string $currentPassword, string $newPassword): void
     {
         if (! $user) {

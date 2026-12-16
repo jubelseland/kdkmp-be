@@ -78,8 +78,9 @@ Folder `fixtures/` berisi file contoh untuk request multipart (PNG/PDF minimal).
 
 ## Urutan uji
 
+0. Akun baru: **auth/registration/Send Registration OTP** → **Verify Registration OTP** → **auth/Register**
 1. **Local** → **auth/Login** (`login`: email, nomor HP, atau nomor anggota)
-   - Keanggotaan, keuangan, dan kurir wajib nomor HP terverifikasi: **auth/phone-verification/Send Phone OTP** → **Verify Phone**. Tanpa itu membalas `403 auth.phone_unverified`; belanja tetap terbuka.
+   - Akun lama wajib verifikasi nomor untuk keanggotaan, keuangan, dan kurir: **auth/phone-verification/Send Phone OTP** → **Verify Phone**. Tanpa itu membalas `403 auth.phone_unverified`; belanja tetap terbuka.
    - Uji lokal tanpa WhatsApp: set `AUTH_PHONE_VERIFICATION=false` di `.env`.
    - Layanan anggota mengikuti status (`403 member.not_active` / `member.suspended`), lihat [auth](../docs/api/auth/README.md).
 2. Modul bisnis — query params list endpoint disabled by default (enable saat uji)

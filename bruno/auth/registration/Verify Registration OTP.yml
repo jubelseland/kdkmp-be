@@ -1,0 +1,32 @@
+info:
+  name: Verify Registration OTP
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{base_url}}/auth/register/verify-otp"
+  body:
+    type: json
+    data: |-
+      {
+        "phone": "081234567890",
+        "token": "123456"
+      }
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          bru.setVar("registration_token", res.getBody().data.registration_token);
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  Daftar langkah 2. Ganti `token` dengan kode dari WhatsApp. `registration_token` tersimpan otomatis dan dipakai oleh **auth/Register** (berlaku 30 menit, nomor harus sama).

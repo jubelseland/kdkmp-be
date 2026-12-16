@@ -14,9 +14,12 @@ Alias legacy: `/api/auth` (deprecated).
 
 ## Alur pengguna (untuk frontend)
 
-1. **Daftar** → langsung menerima token. Tidak perlu layar login lagi.
-2. **Belanja** bisa langsung, tanpa OTP, dengan harga umum.
-3. **Ajukan keanggotaan** → bila `phone_verified = false`, tampilkan layar OTP dulu (`phone/send-otp`, lalu `phone/verify`).
+1. **Daftar, tiga layar:**
+   1. Nomor HP → `register/send-otp`. Bila `auth.phone_registered`, arahkan ke login atau lupa password.
+   2. Kode OTP dari WhatsApp → `register/verify-otp`. Simpan `registration_token`.
+   3. Nama, password, koperasi → `register`. Akun jadi dan langsung masuk.
+2. **Belanja** bisa langsung, dengan harga umum.
+3. **Ajukan keanggotaan** tanpa OTP lagi. Layar OTP (`phone/send-otp`, `phone/verify`) hanya untuk akun lama dengan `phone_verified = false`.
 4. **Kirim form keanggotaan** (`verify-member`). Saran tampilan: 3 langkah (data diri, alamat, foto).
 5. **Layar status** (`member-verification-status`):
 
@@ -36,6 +39,7 @@ Alias legacy: `/api/auth` (deprecated).
 | Grup | Middleware |
 | --- | --- |
 | Login, register, forgot/verify/reset OTP | `throttle:auth` |
+| OTP pendaftaran (`register/send-otp`, `register/verify-otp`) | `throttle:registration-otp` (15/menit dan 120/jam per IP) |
 | Ubah profil, ajukan keanggotaan | `auth:sanctum` + `phone.verified` + `throttle:transactions` |
 | Ganti email, nomor HP, password | `auth:sanctum` + `throttle:transactions` |
 | Kirim dan verifikasi kode HP, logout, profil, status | `auth:sanctum` |
@@ -46,14 +50,16 @@ Alias legacy: `/api/auth` (deprecated).
 | Method | Path | Auth | Keterangan |
 | --- | --- | --- | --- |
 | POST | `/auth/login` | ❌ | Login + Bearer token |
-| POST | `/auth/register` | ❌ | Daftar user |
+| POST | `/auth/register/send-otp` | ❌ | Daftar 1: kirim kode ke WhatsApp |
+| POST | `/auth/register/verify-otp` | ❌ | Daftar 2: tukar kode dengan `registration_token` |
+| POST | `/auth/register` | ❌ | Daftar 3: buat akun + Bearer token |
 | POST | `/auth/logout` | ✅ | Cabut token saat ini |
 | GET | `/auth/profile` | ✅ | Profil user |
 | PUT | `/auth/profile` | ✅ | Ubah data anggota aktif (+ foto) |
 | PUT | `/auth/email` | ✅ | Ganti email |
-| PUT | `/auth/phone` | ✅ | Ganti nomor HP |
+| PUT | `/auth/phone` | ✅ | Ganti nomor HP: kirim kode ke nomor baru |
 | POST | `/auth/phone/send-otp` | ✅ | Kirim kode verifikasi ke WhatsApp |
-| POST | `/auth/phone/verify` | ✅ | Verifikasi nomor HP |
+| POST | `/auth/phone/verify` | ✅ | Verifikasi nomor HP, atau simpan nomor baru |
 | PUT | `/auth/password` | ✅ | Ganti password |
 | POST | `/auth/forgot-password` | ❌ | Kirim OTP (email atau WhatsApp) |
 | POST | `/auth/verify-otp` | ❌ | Cek OTP |
@@ -72,21 +78,26 @@ Alias legacy: `/api/auth` (deprecated).
 ## Nomor HP, email, dan login
 
 - **Login** `POST /auth/login`: `{ "login": "...", "password": "..." }`. `login` berisi email, nomor HP (`08…`, `62…`, `+62…`), atau nomor anggota (hanya anggota yang sudah disetujui). Kolom `email` lama masih diterima.
-- **Daftar** `POST /auth/register`: `phone` wajib dan unik, `email` opsional. Nomor disimpan dalam bentuk `62…`.
+- **Daftar** `POST /auth/register`: `phone` wajib, unik, dan sudah diverifikasi lewat OTP; `email` opsional. Nomor disimpan dalam bentuk `62…`.
 - **Profil** memuat `phone`; `email` bisa `null`.
-- **Ganti nomor** `PUT /auth/phone`: `{ "phone": "...", "current_password": "..." }`.
+- **Ganti nomor**, dua langkah:
+  1. `PUT /auth/phone` `{ "phone": "...", "current_password": "..." }` → kode dikirim ke nomor **baru**. `data.phone` masih nomor lama, `data.pending_phone` nomor baru.
+  2. `POST /auth/phone/verify` `{ "token": "123456" }` → nomor baru tersimpan dan terverifikasi.
+
+  Selama kode belum benar, nomor lama tetap berlaku untuk login. Kirim ulang atau salah ketik nomor: ulangi langkah 1 (jeda 60 detik). `422 auth.phone_registered` bila nomor baru keburu dipakai akun lain.
 - **Lupa password** `forgot-password`, `verify-otp`, `reset-password`: kirim `login` (email atau nomor HP). Nomor HP menerima OTP lewat WhatsApp. Balasan `forgot-password` sama untuk akun yang tidak terdaftar, berisi `data.email` atau `data.phone`. OTP hangus setelah 5 kali salah; paling banyak 3 kiriman per 15 menit.
 - Endpoint publik auth dibatasi 5 percobaan per menit, per IP **dan** per identitas (`429`).
 
 ## Verifikasi nomor HP (wajib untuk keanggotaan dan keuangan)
 
-- Profil dan hasil login memuat `phone_verified`. Bila `false`, arahkan ke layar verifikasi.
-- Kode dikirim otomatis setelah daftar dan setelah ganti nomor. Saat login akun yang belum terverifikasi, panggil `send-otp`.
+- Pendaftar baru sudah terverifikasi sejak akunnya dibuat. Bagian ini untuk akun lama.
+- Profil dan hasil login memuat `phone_verified`.
+- Minta kode ke nomor akun saat ini dengan `POST /auth/phone/send-otp`.
 - `POST /auth/phone/verify`: `{ "token": "123456" }`. Kode berlaku 10 menit, hangus setelah 5 kali salah.
 - Kirim ulang: jeda 60 detik, paling banyak 5 kali per jam (`429 too_many_requests`).
 - Tanpa verifikasi tetap bisa: belanja (toko, produk, keranjang, alamat, pesanan), notifikasi, dan melihat profil.
 - Wajib terverifikasi (`403 auth.phone_unverified`): ajukan keanggotaan, ubah profil anggota, simpanan, pinjaman, penarikan, rekening bank, SHU, program, laporan, pengunduran diri, dan kurir. Minta OTP saat pengguna masuk ke fitur itu.
-- Akun tanpa nomor (`phone: null`) isi dulu lewat `PUT /auth/phone` (`422 auth.phone_missing` bila langsung minta kode).
+- Akun tanpa nomor (`phone: null`) memakai alur ganti nomor (`PUT /auth/phone`) (`422 auth.phone_missing` bila langsung minta kode).
 
 ## Masa berlaku token
 
@@ -161,6 +172,41 @@ Belanja juga terbuka bagi akun yang belum mengajukan keanggotaan. Harga anggota 
 
 ## 2. Register
 
+### 2a. Kirim kode
+
+`POST /api/v1/auth/register/send-otp`
+
+```json
+{ "phone": "081234567890" }
+```
+
+**200** — `data.phone` = nomor dalam bentuk `62…`. Kirim ulang: jeda 60 detik, paling banyak 5 kali per jam.
+
+| HTTP | `code` |
+| --- | --- |
+| 422 | `auth.phone_registered` |
+| 422 | `validation_failed` |
+| 429 | `too_many_requests` |
+| 500 | `server_error` (WhatsApp gagal, boleh langsung coba lagi) |
+
+### 2b. Verifikasi kode
+
+`POST /api/v1/auth/register/verify-otp`
+
+```json
+{ "phone": "081234567890", "token": "123456" }
+```
+
+**200** — `data.registration_token`, berlaku **30 menit** untuk nomor itu. Kode berlaku 10 menit, hangus setelah 5 kali salah.
+
+| HTTP | `code` |
+| --- | --- |
+| 422 | `auth.otp_invalid` |
+| 422 | `auth.reset_token_expired` |
+| 422 | `validation_failed` |
+
+### 2c. Buat akun
+
 `POST /api/v1/auth/register`
 
 ```json
@@ -170,16 +216,19 @@ Belanja juga terbuka bagi akun yang belum mengajukan keanggotaan. Harga anggota 
   "email": "baru@example.com",
   "password": "PasswordBaru123!",
   "password_confirmation": "PasswordBaru123!",
-  "cooperative_id": 1
+  "cooperative_id": 1,
+  "registration_token": "..."
 }
 ```
 
-`email` boleh dikosongkan. `phone` dan `email` harus belum terdaftar.
+`email` boleh dikosongkan. `phone` dan `email` harus belum terdaftar. `phone` harus sama dengan nomor yang diverifikasi; selain itu atau bila sudah lewat 30 menit: `422 auth.registration_token_invalid`, ulangi dari 2a. Isian lain yang salah tidak menghanguskan `registration_token`.
+
+Di server dengan `AUTH_PHONE_VERIFICATION=false`, `registration_token` boleh tidak dikirim.
 
 **201**, pesan `Pendaftaran berhasil`. `data` = User resource ditambah token, jadi pengguna langsung masuk:
 
 ```json
-{ "data": { "id": 1, "name": "Anggota Baru", "phone": "6281234567890", "phone_verified": false, "access_token": "1|...", "token_type": "Bearer" } }
+{ "data": { "id": 1, "name": "Anggota Baru", "phone": "6281234567890", "phone_verified": true, "access_token": "1|...", "token_type": "Bearer" } }
 ```
 
 ---
@@ -439,6 +488,8 @@ Envelope memakai `meta.pagination` + `links` — lihat [pagination](../_conventi
 | `auth.account_rejected` | 403 | Akun ditolak admin |
 | `auth.identity_locked` | 422 | Ubah profil anggota aktif: nama, jenis kelamin, tanggal lahir terkunci |
 | `auth.phone_unverified` | 403 | Fitur keanggotaan/keuangan butuh verifikasi nomor HP |
+| `auth.phone_registered` | 422 | Daftar atau ganti ke nomor yang sudah punya akun |
+| `auth.registration_token_invalid` | 422 | Bukti verifikasi daftar salah, beda nomor, atau lewat 30 menit |
 | `auth.phone_missing` | 422 | Akun belum punya nomor HP |
 | `auth.phone_already_verified` | 422 | Minta kode padahal sudah terverifikasi |
 | `auth.member_suspended` | 403 | Anggota ditangguhkan tidak bisa mengajukan ulang |

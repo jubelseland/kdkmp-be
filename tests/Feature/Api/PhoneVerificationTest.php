@@ -3,6 +3,7 @@
 use App\Enums\CooperativeType;
 use App\Models\Cooperative;
 use App\Models\User;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 
@@ -34,18 +35,6 @@ function sentOtp(): ?string
     return $match[1] ?? null;
 }
 
-it('mengirim kode saat mendaftar', function (): void {
-    $this->postJson('/api/auth/register', [
-        'name' => 'Baru',
-        'phone' => '081300002222',
-        'password' => 'PasswordBaru123!',
-        'password_confirmation' => 'PasswordBaru123!',
-        'cooperative_id' => $this->cooperative->id,
-    ])->assertCreated()->assertJsonPath('data.phone_verified', false);
-
-    expect(sentOtp())->not->toBeNull();
-});
-
 it('meminta verifikasi untuk keanggotaan, keuangan, dan kurir', function (string $method, string $path): void {
     $this->actingAs($this->user)
         ->json($method, $path)
@@ -73,23 +62,6 @@ it('membiarkan belanja dan melihat profil tanpa verifikasi', function (string $p
     'alamat' => '/api/member-addresses',
     'metode bayar' => '/api/payment-methods',
 ]);
-
-it('langsung memberi token setelah mendaftar', function (): void {
-    $token = $this->postJson('/api/auth/register', [
-        'name' => 'Langsung',
-        'phone' => '081300003333',
-        'password' => 'PasswordBaru123!',
-        'password_confirmation' => 'PasswordBaru123!',
-        'cooperative_id' => $this->cooperative->id,
-    ])->assertCreated()
-        ->assertJsonPath('data.token_type', 'Bearer')
-        ->assertJsonPath('data.name', 'Langsung')
-        ->json('data.access_token');
-
-    $this->withToken($token)->getJson('/api/auth/profile')
-        ->assertSuccessful()
-        ->assertJsonPath('data.name', 'Langsung');
-});
 
 it('membuka API setelah kode yang benar', function (): void {
     $this->actingAs($this->user)->postJson('/api/auth/phone/send-otp')->assertSuccessful();
@@ -125,15 +97,73 @@ it('menghanguskan kode setelah lima kali salah atau 10 menit', function (string 
     $this->actingAs($this->user)->postJson('/api/auth/phone/verify', ['token' => $otp])->assertUnprocessable();
 })->with(['salah', 'kedaluwarsa']);
 
-it('meminta verifikasi ulang setelah nomor diganti', function (): void {
-    $this->user->forceFill(['phone_verified_at' => now()])->save();
+describe('ganti nomor', function (): void {
+    beforeEach(function (): void {
+        $this->user->forceFill(['phone_verified_at' => now()->subDay()])->save();
+        $this->change = fn (string $phone = '081399998888') => $this->actingAs($this->user)
+            ->putJson('/api/auth/phone', ['phone' => $phone, 'current_password' => 'PasswordLama123!']);
+        $this->confirm = fn (?string $otp) => $this->actingAs($this->user)->postJson('/api/auth/phone/verify', ['token' => $otp]);
+    });
 
-    $this->actingAs($this->user)
-        ->putJson('/api/auth/phone', ['phone' => '081399998888', 'current_password' => 'PasswordLama123!'])
-        ->assertSuccessful()
-        ->assertJsonPath('data.phone_verified', false);
+    it('baru menyimpan nomor setelah kodenya benar', function (): void {
+        ($this->change)()
+            ->assertSuccessful()
+            ->assertJsonPath('data.phone', '6281234567890')
+            ->assertJsonPath('data.phone_verified', true)
+            ->assertJsonPath('data.pending_phone', '6281399998888');
 
-    expect(Http::recorded()->last()[0]['target'])->toBe('6281399998888');
+        expect(Http::recorded()->last()[0]['target'])->toBe('6281399998888')
+            ->and($this->user->fresh()->phone)->toBe('6281234567890');
+
+        $otp = sentOtp();
+        ($this->confirm)($otp === '000000' ? '111111' : '000000')->assertUnprocessable();
+        expect($this->user->fresh()->phone)->toBe('6281234567890');
+
+        ($this->confirm)($otp)
+            ->assertSuccessful()
+            ->assertJsonPath('data.phone', '6281399998888')
+            ->assertJsonPath('data.phone_verified', true);
+        expect($this->user->fresh()->phone)->toBe('6281399998888');
+    });
+
+    it('menolak nomor yang keburu dipakai akun lain', function (): void {
+        ($this->change)()->assertSuccessful();
+        $otp = sentOtp();
+        User::factory()->create(['phone' => '6281399998888']);
+
+        ($this->confirm)($otp)->assertUnprocessable()->assertJsonPath('code', 'auth.phone_registered');
+        expect($this->user->fresh()->phone)->toBe('6281234567890');
+    });
+
+    it('membatalkan kode bila nomor akun sudah berubah lewat jalur lain', function (): void {
+        ($this->change)()->assertSuccessful();
+        $otp = sentOtp();
+        $this->user->update(['phone' => '6281377776666']);
+
+        ($this->confirm)($otp)->assertUnprocessable();
+        expect($this->user->fresh()->phone)->toBe('6281377776666');
+    });
+
+    it('menolak nomor yang sama dan yang sudah terverifikasi', function (): void {
+        ($this->change)('081234567890')->assertUnprocessable()->assertJsonPath('code', 'auth.phone_already_verified');
+        Http::assertNothingSent();
+    });
+
+    it('tidak mengubah nomor bila WhatsApp gagal', function (): void {
+        Http::clearResolvedInstances();
+        $this->app->forgetInstance(Factory::class);
+        Http::fake(['*fonnte.com/*' => Http::response(['status' => false, 'reason' => 'putus'])]);
+
+        ($this->change)()->assertServerError();
+        expect($this->user->fresh()->phone)->toBe('6281234567890');
+    });
+
+    it('mengisi nomor pertama kali untuk akun tanpa nomor', function (): void {
+        $this->user->forceFill(['phone' => null, 'phone_verified_at' => null])->save();
+
+        ($this->change)()->assertSuccessful()->assertJsonPath('data.phone', null);
+        ($this->confirm)(sentOtp())->assertSuccessful()->assertJsonPath('data.phone', '6281399998888');
+    });
 });
 
 it('menganggap nomor terverifikasi setelah reset password lewat WhatsApp', function (): void {

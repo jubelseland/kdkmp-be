@@ -61,6 +61,8 @@ it('membatasi percobaan per identitas walau IP berganti', function (): void {
 });
 
 it('mendaftar dengan nomor HP tanpa email', function (): void {
+    config()->set('auth.phone_verification', false);
+
     $this->postJson('/api/auth/register', [
         'name' => 'Tanpa Email',
         'phone' => '0813 0000 1111',
@@ -84,6 +86,8 @@ it('menolak daftar tanpa nomor HP atau dengan nomor yang sudah dipakai', functio
 })->with([null, '123', '+62 812 3456 7890']);
 
 it('mengganti nomor HP hanya dengan password', function (): void {
+    config()->set('auth.phone_verification', false);
+
     $this->actingAs($this->user)
         ->putJson('/api/auth/phone', ['phone' => '081399998888', 'current_password' => 'salah'])
         ->assertUnprocessable();

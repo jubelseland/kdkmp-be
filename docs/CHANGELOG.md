@@ -7,6 +7,8 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+-   **Ganti nomor HP diverifikasi sebelum disimpan** (perubahan API yang memutus kompatibilitas) — `PUT /auth/phone` mengirim kode ke nomor baru dan membalas `pending_phone`; nomor baru tersimpan setelah `POST /auth/phone/verify`. Dengan `AUTH_PHONE_VERIFICATION=false`, nomor langsung tersimpan seperti sebelumnya.
+-   **Nomor HP diverifikasi sebelum akun dibuat** (perubahan API yang memutus kompatibilitas) — `POST /auth/register/send-otp` → `POST /auth/register/verify-otp` → `POST /auth/register` dengan `registration_token`. Nomor yang sudah terdaftar mendapat `422 auth.phone_registered`. `AUTH_PHONE_VERIFICATION=false` tetap membolehkan daftar tanpa kode sampai aplikasi mobile siap.
 -   **Pengajuan anggota lebih lengkap** — `birth_place` dan `birth_date` kini wajib di `POST /auth/verify-member`; `phone` boleh dikosongkan (memakai nomor akun) dan divalidasi sebagai nomor HP.
 -   **Foto KTP dan selfie tidak lagi terbuka untuk umum** — `/media/members/documents/*` dan `/media/couriers/ktp/*` hanya untuk pemilik atau pengurus koperasinya (sesi panel atau Bearer token), tanpa cache publik. Aplikasi mobile harus mengirim header `Authorization` saat memuat gambar ini.
 -   **Daftar langsung masuk** — `POST /auth/register` kini menyertakan `access_token` dan `token_type`.

@@ -37,6 +37,7 @@ class RegisterRequest extends FormRequest
             'phone' => ['required', 'string', 'regex:/^628\d{7,12}$/', 'unique:users,phone'],
             'password' => ['required', 'confirmed', Password::defaults()],
             'cooperative_id' => ['required', 'integer', 'exists:cooperatives,id'],
+            'registration_token' => [config('auth.phone_verification') ? 'required' : 'nullable', 'string', 'max:255'],
         ];
     }
 
@@ -59,6 +60,7 @@ class RegisterRequest extends FormRequest
             'password.confirmed' => 'Konfirmasi password tidak cocok',
             'cooperative_id.required' => 'Koperasi wajib dipilih',
             'cooperative_id.exists' => 'Koperasi tidak ditemukan',
+            'registration_token.required' => 'Verifikasi nomor HP Anda lewat WhatsApp terlebih dahulu',
         ];
     }
 }

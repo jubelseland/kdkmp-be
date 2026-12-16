@@ -13,6 +13,7 @@ use App\Http\Requests\Auth\IndexVillageRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
+use App\Http\Requests\Auth\SendRegistrationOtpRequest;
 use App\Http\Requests\Auth\ShowCooperativeLocationRequest;
 use App\Http\Requests\Auth\UpdateEmailRequest;
 use App\Http\Requests\Auth\UpdatePasswordRequest;
@@ -20,10 +21,10 @@ use App\Http\Requests\Auth\UpdatePhoneRequest;
 use App\Http\Requests\Auth\UpdateProfileRequest;
 use App\Http\Requests\Auth\VerifyOtpRequest;
 use App\Http\Requests\Auth\VerifyPhoneRequest;
+use App\Http\Requests\Auth\VerifyRegistrationOtpRequest;
 use App\Http\Resources\Auth\CooperativeListResource;
 use App\Http\Resources\Auth\MemberResource;
 use App\Http\Resources\Auth\UserResource;
-use App\Models\User;
 use App\Repositories\Contracts\CooperativeRepositoryInterface;
 use App\Services\Auth\AuthAccountService;
 use App\Services\Auth\AuthSessionService;
@@ -159,9 +160,14 @@ class AuthController extends Controller
                 $request->validated('current_password'),
             );
 
-            $this->sendPhoneOtpQuietly($user);
+            if (! config('auth.phone_verification')) {
+                return $this->resourceResponse(new UserResource($user), 'Nomor HP berhasil diperbarui');
+            }
 
-            return $this->resourceResponse(new UserResource($user), 'Nomor HP berhasil diperbarui');
+            return $this->successResponse([
+                ...(new UserResource($user))->resolve($request),
+                'pending_phone' => $request->validated('phone'),
+            ], 'Kode verifikasi telah dikirim ke WhatsApp nomor baru Anda.');
         } catch (AuthOperationException $e) {
             return $this->authErrorResponse($e);
         }
@@ -196,18 +202,36 @@ class AuthController extends Controller
     }
 
     /**
-     * Gagal kirim tidak menggagalkan pendaftaran atau ganti nomor: pengguna bisa meminta kirim ulang.
+     * POST /api/auth/register/send-otp
      */
-    private function sendPhoneOtpQuietly(User $user): void
+    public function sendRegistrationOtp(SendRegistrationOtpRequest $request): JsonResponse
     {
-        if (! config('auth.phone_verification') || $user->phone_verified_at) {
-            return;
-        }
-
         try {
-            $this->phoneVerificationService->send($user);
+            $this->phoneVerificationService->sendForRegistration($request->validated('phone'));
+
+            return $this->successResponse(
+                ['phone' => $request->validated('phone')],
+                'Kode verifikasi telah dikirim ke WhatsApp Anda.',
+            );
         } catch (AuthOperationException $e) {
-            Log::warning('Phone verification not sent: '.$e->getMessage());
+            return $this->authErrorResponse($e);
+        }
+    }
+
+    /**
+     * POST /api/auth/register/verify-otp
+     */
+    public function verifyRegistrationOtp(VerifyRegistrationOtpRequest $request): JsonResponse
+    {
+        try {
+            $registrationToken = $this->phoneVerificationService->verifyForRegistration(
+                $request->validated('phone'),
+                $request->validated('token'),
+            );
+
+            return $this->successResponse(['registration_token' => $registrationToken], 'Nomor HP berhasil diverifikasi');
+        } catch (AuthOperationException $e) {
+            return $this->authErrorResponse($e);
         }
     }
 
@@ -239,8 +263,6 @@ class AuthController extends Controller
     {
         try {
             $user = $this->userRegistrationService->register($request->validated());
-
-            $this->sendPhoneOtpQuietly($user);
 
             // Token disertakan agar pengguna tidak perlu mengetik ulang untuk masuk.
             return $this->createdResponse([

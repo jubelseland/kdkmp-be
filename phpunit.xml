@@ -34,5 +34,6 @@
         <env name="SESSION_DRIVER" value="array"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="BTN_CALLBACK_SIGNATURE_VERIFICATION" value="false"/>
+        <env name="AUTH_PHONE_VERIFICATION" value="false"/>
     </php>
 </phpunit>

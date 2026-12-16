@@ -62,6 +62,7 @@ use App\Support\Health\SimkopdesOutboxFailedCheck;
 use App\Support\IndonesianActivityWidgets;
 use App\Support\NavigationBadgeCache;
 use App\Support\PanelSwitchMenu;
+use App\Support\PhoneNumber;
 use BezhanSalleh\PanelSwitch\PanelSwitch;
 use Filament\Events\ServingFilament;
 use Filament\Facades\Filament;
@@ -280,7 +281,16 @@ class AppServiceProvider extends ServiceProvider
 
         // Auth endpoints - 5 login attempts per minute
         RateLimiter::for('auth', function (Request $request) {
-            return Limit::perMinute(5)->by($request->ip());
+            $limits = [Limit::perMinute(5)->by($request->ip())];
+
+            // Batas per akun: nomor anggota berurutan dan OTP pendek, jadi ganti IP tidak cukup untuk lolos.
+            $identifier = $request->input('login') ?? $request->input('email') ?? $request->input('phone');
+
+            if (is_string($identifier) && $identifier !== '') {
+                $limits[] = Limit::perMinute(5)->by('id:'.(PhoneNumber::normalize($identifier) ?? mb_strtolower($identifier)));
+            }
+
+            return $limits;
         });
 
         // Transaction endpoints (deposit, withdrawal, loan payment) - 10 per minute

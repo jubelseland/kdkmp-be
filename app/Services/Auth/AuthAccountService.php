@@ -11,10 +11,14 @@ use Illuminate\Support\Facades\Hash;
 
 class AuthAccountService
 {
-    public function updateEmail(?User $user, string $email): User
+    public function updateEmail(?User $user, string $email, string $currentPassword): User
     {
         if (! $user) {
             throw AuthOperationException::unauthenticated();
+        }
+
+        if (! Hash::check($currentPassword, $user->password)) {
+            throw AuthOperationException::currentPasswordInvalid();
         }
 
         if ($user->email === $email) {
@@ -26,6 +30,22 @@ class AuthAccountService
             $user->email_verified_at = null;
             $user->save();
         });
+
+        return $user->load(['cooperative', 'member', 'roles']);
+    }
+
+    public function updatePhone(?User $user, string $phone, string $currentPassword): User
+    {
+        if (! $user) {
+            throw AuthOperationException::unauthenticated();
+        }
+
+        if (! Hash::check($currentPassword, $user->password)) {
+            throw AuthOperationException::currentPasswordInvalid();
+        }
+
+        $user->phone = $phone;
+        $user->save();
 
         return $user->load(['cooperative', 'member', 'roles']);
     }

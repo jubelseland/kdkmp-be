@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Exceptions\MemberResignationOperationException;
 use App\Helpers\NumberGenerator;
+use App\Models\Loan;
 use App\Models\Member;
 use App\Models\MemberResignation;
 use App\Models\PaymentMethod;
@@ -47,6 +48,8 @@ class MemberResignationService
                             'resignation.pending_exists',
                         );
                     }
+
+                    $this->assertNoOutstandingLoan((int) $lockedMember->id);
 
                     return $this->resignationRepository->createForMember($lockedMember, $data);
                 });
@@ -147,6 +150,17 @@ class MemberResignationService
     public function approve(MemberResignation $resignation, int $approvedBy, ?string $notes = null): void
     {
         DB::transaction(function () use ($resignation, $approvedBy, $notes) {
+            $this->resignationRepository->lockMember((int) $resignation->member_id);
+
+            if (MemberResignation::query()->whereKey($resignation->getKey())->lockForUpdate()->value('status') !== 'pending') {
+                throw MemberResignationOperationException::unprocessable(
+                    'Pengajuan pengunduran diri sudah diproses.',
+                    'resignation.already_processed',
+                );
+            }
+
+            $this->assertNoOutstandingLoan((int) $resignation->member_id);
+
             $resignation->update([
                 'status' => 'approved',
                 'approval_date' => now(),
@@ -226,6 +240,34 @@ class MemberResignationService
     /**
      * @return Collection<int, SavingType>
      */
+    /**
+     * Pinjaman yang masih diproses atau belum lunas harus diselesaikan sebelum anggota keluar.
+     * Pinjaman aktif yang semua angsurannya lunas dianggap selesai.
+     */
+    private function assertNoOutstandingLoan(int $memberId): void
+    {
+        $hasOutstandingLoan = Loan::query()
+            ->where('member_id', $memberId)
+            ->where(function ($query): void {
+                $query->whereIn('status', ['pending', 'approved', 'defaulted'])
+                    ->orWhere(function ($active): void {
+                        $active->where('status', 'active')
+                            ->where(function ($unpaid): void {
+                                $unpaid->whereDoesntHave('loanSchedules')
+                                    ->orWhereHas('loanSchedules', fn ($schedules) => $schedules->where('status', '!=', 'paid'));
+                            });
+                    });
+            })
+            ->exists();
+
+        if ($hasOutstandingLoan) {
+            throw MemberResignationOperationException::unprocessable(
+                'Pengunduran diri belum dapat diproses karena masih ada pengajuan atau pinjaman yang belum lunas.',
+                'resignation.has_loan',
+            );
+        }
+    }
+
     private function pokokWajibSavingTypes(int $cooperativeId)
     {
         return SavingType::where('cooperative_id', $cooperativeId)

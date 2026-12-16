@@ -2,6 +2,8 @@
 
 use App\Http\Middleware\AuthenticateSimkopdesInbound;
 use App\Http\Middleware\EnsureMemberExists;
+use App\Http\Middleware\EnsureMembershipAccess;
+use App\Http\Middleware\EnsurePhoneIsVerified;
 use App\Http\Middleware\LegacyApiDeprecationHeaders;
 use App\Http\Middleware\ProcessIdempotencyKey;
 use App\Http\Middleware\SecurityHeaders;
@@ -41,6 +43,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'member.exists' => EnsureMemberExists::class,
+            'phone.verified' => EnsurePhoneIsVerified::class,
+            'member.access' => EnsureMembershipAccess::class,
             'simkopdes.inbound' => AuthenticateSimkopdesInbound::class,
             'idempotency' => ProcessIdempotencyKey::class,
             'legacy.api' => LegacyApiDeprecationHeaders::class,

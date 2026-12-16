@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Hash;
 class UserRegistrationService
 {
     /**
-     * @param  array{name: string, email: string, password: string, cooperative_id: int|string}  $data
+     * @param  array{name: string, email?: string|null, phone: string, password: string, cooperative_id: int|string}  $data
      */
     public function register(array $data): User
     {
@@ -24,7 +24,8 @@ class UserRegistrationService
 
         $user = User::create([
             'name' => $data['name'],
-            'email' => $data['email'],
+            'email' => $data['email'] ?? null,
+            'phone' => $data['phone'],
             'password' => Hash::make($data['password']),
             'cooperative_id' => $data['cooperative_id'],
         ]);

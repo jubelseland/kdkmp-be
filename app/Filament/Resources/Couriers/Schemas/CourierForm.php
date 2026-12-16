@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Couriers\Schemas;
 
+use App\Services\CourierAdminCreateService;
 use App\Support\UploadHelper;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\FileUpload;
@@ -88,14 +89,27 @@ class CourierForm
                     ->columns(2)
                     ->icon('heroicon-o-key')
                     ->schema([
+                        Select::make('user.link_user_id')
+                            ->label('Tautkan akun yang sudah ada')
+                            ->options(fn ($get, $record): array => app(CourierAdminCreateService::class)->linkableUserOptions(
+                                (int) ($record?->cooperative_id ?? Filament::getTenant()?->id ?? $get('cooperative_id') ?? Auth::user()?->cooperative_id),
+                            ))
+                            ->searchable()
+                            ->preload()
+                            ->live()
+                            ->visible(fn ($record): bool => blank($record?->user_id))
+                            ->helperText('Untuk anggota atau pengurus yang sudah punya akun. Kosongkan bila ingin membuat akun baru.')
+                            ->columnSpanFull(),
                         TextInput::make('user.name')
                             ->label('Nama Pengguna')
+                            ->visible(fn ($get): bool => blank($get('user.link_user_id')))
                             ->placeholder('Contoh: Budi Santoso')
                             ->maxLength(255)
                             ->required(fn ($get) => ! empty($get('user.email')) || ! empty($get('user.password')))
                             ->readOnly(fn ($context, $record) => $context === 'edit' && $record?->user_id),
                         TextInput::make('user.email')
                             ->label('Email')
+                            ->visible(fn ($get): bool => blank($get('user.link_user_id')))
                             ->placeholder('Contoh: budi.santoso@example.com')
                             ->email()
                             ->maxLength(255)
@@ -111,6 +125,7 @@ class CourierForm
                             ]),
                         TextInput::make('user.password')
                             ->label('Kata Sandi')
+                            ->visible(fn ($get): bool => blank($get('user.link_user_id')))
                             ->password()
                             ->revealable()
                             ->maxLength(255)
@@ -129,6 +144,7 @@ class CourierForm
                         FileUpload::make('photo')
                             ->label('Foto Kurir')
                             ->image()
+                            ->acceptedFileTypes(UploadHelper::IMAGE_TYPES)
                             ->directory('couriers/photos')
                             ->imageEditor()
                             ->disk('s3-proxy')
@@ -141,6 +157,7 @@ class CourierForm
                         FileUpload::make('ktp')
                             ->label('Foto KTP')
                             ->directory('couriers/ktp')
+                            ->acceptedFileTypes(UploadHelper::IMAGE_AND_PDF_TYPES)
                             ->disk('s3-proxy')
                             ->visibility('public')
                             ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())

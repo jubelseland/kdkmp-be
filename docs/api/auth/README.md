@@ -33,6 +33,9 @@ Profil juga tersedia di `GET /api/v1/user` (sama dengan `GET /auth/profile`).
 | GET | `/user` | ✅ | Alias profil |
 | PUT | `/auth/profile` | ✅ | Update data anggota (+ foto) |
 | PUT | `/auth/email` | ✅ | Ganti email |
+| PUT | `/auth/phone` | ✅ | Ganti nomor HP |
+| POST | `/auth/phone/send-otp` | ✅ | Kirim kode verifikasi ke WhatsApp |
+| POST | `/auth/phone/verify` | ✅ | Verifikasi nomor HP |
 | PUT | `/auth/password` | ✅ | Ganti password |
 | POST | `/auth/forgot-password` | ❌ | Kirim OTP email |
 | POST | `/auth/verify-otp` | ❌ | Cek OTP |
@@ -45,6 +48,41 @@ Profil juga tersedia di `GET /api/v1/user` (sama dengan `GET /auth/profile`).
 | GET | `/auth/villages` | ❌ | Desa (`district_id`) |
 | GET | `/auth/cooperatives` | ❌ | Daftar koperasi (paginated) |
 | GET | `/auth/cooperative-location` | ❌ | Hierarki lokasi koperasi |
+
+---
+
+## Nomor HP, email, dan login
+
+- **Login** `POST /auth/login`: `{ "login": "...", "password": "..." }`. `login` berisi email, nomor HP (`08…`, `62…`, `+62…`), atau nomor anggota (hanya anggota yang sudah disetujui). Kolom `email` lama masih diterima.
+- **Daftar** `POST /auth/register`: `phone` wajib dan unik, `email` opsional. Nomor disimpan dalam bentuk `62…`.
+- **Profil** memuat `phone`; `email` bisa `null`.
+- **Ganti nomor** `PUT /auth/phone`: `{ "phone": "...", "current_password": "..." }`.
+- **Lupa password** `forgot-password`, `verify-otp`, `reset-password`: kirim `login` (email atau nomor HP). Nomor HP menerima OTP lewat WhatsApp. Balasan `forgot-password` sama untuk akun yang tidak terdaftar, berisi `data.email` atau `data.phone`. OTP hangus setelah 5 kali salah; paling banyak 3 kiriman per 15 menit.
+- Endpoint publik auth dibatasi 5 percobaan per menit, per IP **dan** per identitas (`429`).
+
+## Verifikasi nomor HP (wajib)
+
+- Profil dan hasil login memuat `phone_verified`. Bila `false`, arahkan ke layar verifikasi.
+- Kode dikirim otomatis setelah daftar dan setelah ganti nomor. Saat login akun yang belum terverifikasi, panggil `send-otp`.
+- `POST /auth/phone/verify`: `{ "token": "123456" }`. Kode berlaku 10 menit, hangus setelah 5 kali salah.
+- Kirim ulang: jeda 60 detik, paling banyak 5 kali per jam (`429 too_many_requests`).
+- Sebelum terverifikasi, hanya lihat profil, logout, ganti nomor, dan verifikasi yang terbuka. Lainnya `403 auth.phone_unverified`.
+- Akun tanpa nomor (`phone: null`) isi dulu lewat `PUT /auth/phone` (`422 auth.phone_missing` bila langsung minta kode).
+
+## Masa berlaku token
+
+Token berlaku **30 hari** sejak login. Setelah itu response `401`; aplikasi harus mengarahkan ke halaman login.
+
+## Akses menurut status keanggotaan
+
+| `membership_status` | Simpanan, pinjaman, tabungan program, SHU, pengunduran diri | Belanja |
+| --- | --- | --- |
+| `active` | Semua | Bisa |
+| `suspended` | `GET`, dan bayar kewajiban (tagihan wajib, angsuran, setoran program) | Bisa |
+| `resigned` | Hanya `GET` | Bisa |
+| `pending`, `inactive` | Tidak bisa | Bisa |
+
+Ditolak dengan `403`: `member.not_active` atau `member.suspended`.
 
 ---
 
@@ -152,11 +190,14 @@ Field opsional: `full_name`, `birth_place`, `birth_date`, `gender` (`male`\|`fem
 `PUT /api/v1/auth/email`
 
 ```json
-{ "email": "baru@example.com" }
+{ "email": "baru@example.com", "current_password": "PasswordLama123!" }
 ```
+
+`current_password` wajib.
 
 | HTTP | `code` |
 | --- | --- |
+| 422 | `auth.current_password_invalid` |
 | 422 | `auth.email_unchanged` |
 | 422 | `validation_failed` (unique, format, …) |
 
@@ -181,6 +222,8 @@ Email baru mereset `email_verified_at`.
 | 422 | `auth.current_password_invalid` |
 | 422 | `auth.password_unchanged` |
 | 422 | `validation_failed` |
+
+Setelah berhasil, token di perangkat lain dicabut; token yang dipakai untuk request ini tetap berlaku.
 
 ---
 

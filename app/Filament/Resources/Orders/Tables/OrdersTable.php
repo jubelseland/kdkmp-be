@@ -5,7 +5,9 @@ namespace App\Filament\Resources\Orders\Tables;
 use App\Filament\Resources\Orders\Actions\ApproveOrderAction;
 use App\Filament\Resources\Orders\Actions\AssignCourierAction;
 use App\Filament\Resources\Orders\Actions\ReassignCourierAction;
+use App\Filament\Resources\Orders\Actions\RejectOrderAction;
 use App\Filament\Resources\Orders\Actions\UpdateOrderStatusAction;
+use App\Models\Order;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -16,18 +18,23 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class OrdersTable
 {
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query) => $query->withCount('checkoutOrders'))
             ->columns([
                 TextColumn::make('order_number')
                     ->label('No. Pesanan')
                     ->searchable()
                     ->sortable()
-                    ->weight('bold'),
+                    ->weight('bold')
+                    ->description(fn (Order $record): ?string => $record->checkout_orders_count > 1
+                        ? 'Satu checkout: '.$record->checkout_orders_count.' pesanan'
+                        : null),
 
                 TextColumn::make('tracking_number')
                     ->label('No. Resi')
@@ -162,6 +169,7 @@ class OrdersTable
                 ViewAction::make(),
                 UpdateOrderStatusAction::make(),
                 ApproveOrderAction::make(),
+                RejectOrderAction::make(),
                 AssignCourierAction::make(),
                 ReassignCourierAction::make(),
                 // EditAction::make(),

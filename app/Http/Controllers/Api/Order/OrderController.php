@@ -14,6 +14,7 @@ use App\Http\Resources\Order\OrderListResource;
 use App\Http\Resources\Order\OrderMutationResource;
 use App\Http\Resources\Order\OrderShowResource;
 use App\Http\Resources\Order\ShippingQuoteResource;
+use App\Models\Order;
 use App\Repositories\Contracts\OrderRepositoryInterface;
 use App\Services\OrderCheckoutService;
 use App\Services\OrderLifecycleService;
@@ -46,7 +47,12 @@ class OrderController extends Controller
                 'transfer_proof' => $request->file('transfer_proof'),
             ]);
 
+            // Field di level atas = pesanan pertama; daftar lengkap ada di `orders`.
             $responseData = (new OrderShowResource($result['order'], detailed: false))->resolve();
+            $responseData['total_payable'] = (float) $result['orders']->sum('total_amount');
+            $responseData['orders'] = $result['orders']
+                ->map(fn (Order $order): array => (new OrderShowResource($order, detailed: false))->resolve())
+                ->all();
 
             $paymentPayload = PaymentGatewayApiHelper::paymentPayload($result['gateway_session']);
             if ($paymentPayload) {

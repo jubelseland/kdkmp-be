@@ -1,7 +1,7 @@
 info:
   name: Register
   type: http
-  seq: 3
+  seq: 1
 
 http:
   method: POST
@@ -11,14 +11,17 @@ http:
     data: |-
       {
         "name": "John Doe",
-        "email": "ade@gmail.com",
-        "password": "password",
-        "password_confirmation": "password",
+        "phone": "081234567890",
+        "email": "johndoe.baru@example.com",
+        "password": "password123",
+        "password_confirmation": "password123",
         "cooperative_id": 1
       }
-
 settings:
   encodeUrl: true
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+
+docs: |-
+  `phone` wajib dan unik, `email` opsional (boleh dihapus). Kode verifikasi dikirim otomatis ke WhatsApp. Urutan: Register → Login → Verify Phone.

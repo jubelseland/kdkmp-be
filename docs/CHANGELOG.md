@@ -7,6 +7,22 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+-   **Wajib verifikasi nomor HP lewat WhatsApp** (perubahan API yang memutus kompatibilitas) — semua akun aplikasi, termasuk akun lama dan kurir, mendapat `403 auth.phone_unverified` sampai terverifikasi. Butuh `php artisan migrate` dan `FONTTE_API_TOKEN`. Rilis setelah aplikasi mobile punya layar verifikasi; sementara itu setel `AUTH_PHONE_VERIFICATION=false`. Panel web tidak terpengaruh.
+-   **Login dengan email, nomor HP, atau nomor anggota** — kolom `login`; `email` lama tetap diterima. Butuh `php artisan migrate` (kolom `users.phone`, diisi dari data anggota; nomor ganda dicatat di log dan dibiarkan kosong).
+-   **Daftar wajib nomor HP, email opsional** (perubahan API yang memutus kompatibilitas).
+-   **Reset password lewat WhatsApp** untuk nomor HP, butuh `FONTTE_API_TOKEN`. `forgot-password` tidak lagi mengungkap akun terdaftar; OTP hangus setelah 5 kali salah.
+-   **Akun yang sama bisa ditautkan ke data kurir** dari panel.
+-   **Akses menurut status anggota** — simpanan, pinjaman, tabungan program, SHU, dan pengunduran diri dibatasi; belanja tetap terbuka. Kode baru `member.not_active`, `member.suspended`. Lihat [`api/auth/README.md`](./api/auth/README.md).
+-   **Pengunduran diri ditolak bila masih ada pinjaman** — `resignation.has_loan`; persetujuan ganda ditolak (`resignation.already_processed`).
+-   **Ganti email wajib `current_password`** (perubahan API yang memutus kompatibilitas).
+-   **Token login berlaku 30 hari** dan perangkat lain keluar saat password diganti. Saat dirilis, token berumur lebih dari 30 hari langsung tidak berlaku.
+-   **Pesanan lunas tidak bisa dibatalkan anggota** — `PUT /orders/{id}/cancel` hanya untuk `pending`; pesanan `confirmed` dibatalkan admin lewat **Tolak Pesanan**. Admin juga tidak bisa mengonfirmasi atau menolak pesanan selama VA-nya belum dibayar.
+-   **Checkout marketplace per toko** — satu checkout menjadi satu pesanan per toko (`checkout_group`) dengan ongkir masing-masing dan satu VA; response checkout menambah `orders[]` dan `total_payable`. Jalankan migrasi `add_checkout_group_to_orders_table`. Lihat [`api/marketplace/README.md`](./api/marketplace/README.md).
+-   **Biaya checkout dihitung server** — `delivery_fee`, `admin_fee`, dan `discount` dari client diabaikan; alamat tanpa koordinat dan toko yang belum bisa mengantar ditolak (`order.address_coordinates_missing`, `order.delivery_unavailable`).
+-   **Harga beli tidak dikirim ke anggota** — `purchase_price` dihapus dari detail produk.
+-   **Pembayaran gabungan** — selama belum diverifikasi, pesanan satu checkout dibatalkan, dikonfirmasi, atau ditolak bersama (pembayaran non-tunai).
+-   **Tolak Pesanan di panel admin** — pesanan `pending` dapat ditolak dengan alasan dan stok dikembalikan (tidak untuk pembayaran otomatis).
+-   **Perbaikan auto-selesai pesanan** — `order:auto-complete-delivered` kini berjalan (24 jam sejak sampai). Saat pertama dirilis, pesanan `delivered` yang menumpuk selesai sekaligus; cek dulu dengan `--dry-run`.
 -   **Login abaikan intended URL aset** — `SafeIntendedUrl` mencegah redirect ke `/admin/sw.js` (service worker) setelah login.
 -   **Laporan ringkas portal pimpinan** — menu `/pimpinan/laporan` (filter periode + kecamatan); `LaporanRingkasService` menggabungkan profil, monitoring, 4 warna, pembinaan/TL, indikator kinerja, tren, antrian prioritas + **unduh Excel**.
 -   **Matching pengurus SIMKOPDES ↔ anggota (slice E)** — `OfficialLinkStatus` + `OfficialMatchingService` (join NIK); badge & filter di tab Pengurus; tanpa FK persist.

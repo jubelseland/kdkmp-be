@@ -2,41 +2,44 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Support\PhoneNumber;
 use Illuminate\Foundation\Http\FormRequest;
 
 class ForgotPasswordRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $identifier = $this->input('login') ?? $this->input('email');
+
+        if (is_string($identifier)) {
+            $this->merge(['login' => PhoneNumber::normalize($identifier) ?? trim($identifier)]);
+        }
+    }
+
     /**
-     * Get the validation rules that apply to the request.
+     * "login" berisi email atau nomor HP; "email" lama tetap diterima. Keberadaan akun tidak diungkap.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, array<int, mixed>>
      */
     public function rules(): array
     {
         return [
-            'email' => ['required', 'email', 'exists:users,email'],
+            'login' => ['required', 'string', 'max:255'],
         ];
     }
 
     /**
-     * Get custom messages for validator errors.
-     *
      * @return array<string, string>
      */
     public function messages(): array
     {
         return [
-            'email.required' => 'Email wajib diisi',
-            'email.email' => 'Format email tidak valid',
-            'email.exists' => 'Email tidak terdaftar',
+            'login.required' => 'Email atau nomor HP wajib diisi',
         ];
     }
 }

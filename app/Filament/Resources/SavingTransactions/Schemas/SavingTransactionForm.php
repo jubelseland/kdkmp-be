@@ -164,6 +164,7 @@ class SavingTransactionForm
                             FileUpload::make('transfer_proof')
                                 ->label('Bukti Transfer')
                                 ->image()
+                                ->acceptedFileTypes(UploadHelper::IMAGE_TYPES)
                                 ->maxSize(2048)
                                 ->directory('transfer-proofs')
                                 ->disk('s3-proxy')

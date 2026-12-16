@@ -1,4 +1,5 @@
-name: Simkopdes Dev
+name: SIMKOPDES Dev
+color: "#8A5A9E"
 variables:
   - name: base_url
     value: https://dev.api.merahputih.kop.id

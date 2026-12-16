@@ -20,6 +20,7 @@ use Dedoc\Scramble\Support\RouteInfo;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use ReflectionMethod;
 use ReflectionNamedType;
@@ -143,9 +144,11 @@ class ApiOperationTransformer implements OperationTransformer
                 continue;
             }
 
-            $limit = $resolver(Request::create('/'));
-            $window = $limit->decaySeconds === 60 ? 'menit' : "{$limit->decaySeconds} detik";
-            $limits[] = "{$limit->maxAttempts} permintaan per {$window} (`{$name}`)";
+            // Satu pembatas bisa punya beberapa aturan (misalnya per IP dan per identitas).
+            foreach (Arr::wrap($resolver(Request::create('/'))) as $limit) {
+                $window = $limit->decaySeconds === 60 ? 'menit' : "{$limit->decaySeconds} detik";
+                $limits[] = "{$limit->maxAttempts} permintaan per {$window} (`{$name}`)";
+            }
         }
 
         return $limits;

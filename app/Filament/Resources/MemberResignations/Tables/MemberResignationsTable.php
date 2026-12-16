@@ -133,6 +133,7 @@ class MemberResignationsTable
                     EditAction::make()
                         ->visible(fn ($record) => $record && $record->status === 'pending'),
                     Action::make('approve')
+                        ->authorize(fn (MemberResignation $record): bool => Auth::user()?->can('update', $record) ?? false)
                         ->label('Setujui')
                         ->icon('heroicon-o-check-badge')
                         ->color('success')
@@ -200,6 +201,7 @@ class MemberResignationsTable
                             }
                         }),
                     Action::make('reject')
+                        ->authorize(fn (MemberResignation $record): bool => Auth::user()?->can('update', $record) ?? false)
                         ->label('Tolak')
                         ->icon('heroicon-o-x-circle')
                         ->color('danger')

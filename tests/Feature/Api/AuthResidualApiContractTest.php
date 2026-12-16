@@ -40,6 +40,7 @@ it('mengunci domain code pada update email dan password', function () {
     $this->actingAs($this->user)
         ->putJson('/api/auth/email', [
             'email' => $this->user->email,
+            'current_password' => 'PasswordLama123!',
         ])
         ->assertUnprocessable()
         ->assertJsonPath('code', 'auth.email_unchanged');

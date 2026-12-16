@@ -132,7 +132,7 @@ class MemberUserAccountService
             ->orderBy('name')
             ->get()
             ->mapWithKeys(fn (User $user): array => [
-                $user->id => "{$user->name} ({$user->email})",
+                $user->id => "{$user->name} (".($user->email ?: $user->phone).')',
             ])
             ->all();
     }

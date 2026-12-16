@@ -70,6 +70,7 @@ class ProgramPackageForm
                             ->label('Gambar Paket')
                             ->disk('s3-proxy')
                             ->directory('program-packages/images')
+                            ->acceptedFileTypes(UploadHelper::IMAGE_TYPES)
                             ->visibility('public')
                             ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                             ->image()

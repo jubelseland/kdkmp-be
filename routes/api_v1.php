@@ -82,7 +82,7 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
         Route::get('/cooperative-location', 'getCooperativeLocation');
 
         // Protected routes (authentication required)
-        Route::middleware('auth:sanctum')->group(function () {
+        Route::middleware(['auth:sanctum', 'phone.verified'])->group(function () {
             Route::post('/logout', 'logout');
             Route::get('/profile', 'profile');
             Route::get('/member-verification-status', 'getMemberVerificationStatus');
@@ -90,6 +90,9 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
             Route::middleware('throttle:transactions')->group(function () {
                 Route::put('/profile', 'updateProfile');
                 Route::put('/email', 'updateEmail');
+                Route::put('/phone', 'updatePhone');
+                Route::post('/phone/send-otp', 'sendPhoneOtp');
+                Route::post('/phone/verify', 'verifyPhone');
                 Route::put('/password', 'updatePassword');
                 Route::post('/verify-member', 'verifyMember');
             });
@@ -101,7 +104,7 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
     | Authenticated Routes
     |--------------------------------------------------------------------------
     */
-    Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
+    Route::middleware(['auth:sanctum', 'phone.verified', 'throttle:api'])->group(function () {
 
         // Routes available to all authenticated users
         Route::apiResource('payment-methods', PaymentMethodController::class)->only(['index', 'show']);
@@ -136,7 +139,7 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
         Route::middleware('member.exists')->group(function () {
 
             // Savings
-            Route::prefix('savings')->group(function () {
+            Route::prefix('savings')->middleware('member.access')->group(function () {
                 Route::controller(SavingController::class)->group(function () {
                     Route::get('/accounts', 'getSavingAccounts');
                     Route::get('/accounts/{account_id}', 'getSavingAccountDetail');
@@ -192,7 +195,7 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
             });
 
             // Member Resignations
-            Route::prefix('resignations')->controller(MemberResignationController::class)->group(function () {
+            Route::prefix('resignations')->middleware('member.access')->controller(MemberResignationController::class)->group(function () {
                 Route::get('/', 'index');
                 Route::get('/{id}', 'show');
                 Route::middleware('throttle:transactions')->group(function () {
@@ -202,7 +205,7 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
             });
 
             // SHU (Sisa Hasil Usaha)
-            Route::prefix('member/shu')->controller(ShuController::class)->group(function () {
+            Route::prefix('member/shu')->middleware('member.access')->controller(ShuController::class)->group(function () {
                 Route::get('/', 'index');
                 Route::get('/summary', 'summary');
                 Route::get('/{id}', 'show');
@@ -211,7 +214,7 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
             // Loans
             Route::apiResource('loan-types', LoanTypeController::class)->only(['index', 'show']);
 
-            Route::prefix('loans')->group(function () {
+            Route::prefix('loans')->middleware('member.access')->group(function () {
                 Route::controller(LoanController::class)->group(function () {
                     Route::get('/', 'index');
                     Route::get('/estimate', 'estimate');
@@ -284,7 +287,7 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
             });
 
             // Program Tabungan - Account Management (requires member)
-            Route::controller(ProgramAccountController::class)->prefix('program-accounts')->group(function () {
+            Route::controller(ProgramAccountController::class)->prefix('program-accounts')->middleware('member.access')->group(function () {
                 Route::get('/', 'index');
                 Route::middleware('throttle:transactions')->post('/', 'store');
                 Route::get('/{id}', 'show');
@@ -293,14 +296,14 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
             });
 
             // Program Tabungan - Obligations (requires member)
-            Route::controller(ProgramObligationController::class)->prefix('program-accounts/{account_id}/obligations')->group(function () {
+            Route::controller(ProgramObligationController::class)->prefix('program-accounts/{account_id}/obligations')->middleware('member.access')->group(function () {
                 Route::get('/', 'index'); // List dengan filter (status, period_year, period_month)
                 Route::get('/current', 'current'); // Tagihan bulan ini
                 Route::get('/{id}', 'show'); // Detail tagihan
             });
 
             // Program Tabungan - Transactions (requires member)
-            Route::controller(ProgramTransactionController::class)->prefix('program-accounts/{account_id}/transactions')->group(function () {
+            Route::controller(ProgramTransactionController::class)->prefix('program-accounts/{account_id}/transactions')->middleware('member.access')->group(function () {
                 Route::get('/', 'index'); // List dengan filter (transaction_type, confirmation_status, start_date, end_date)
                 Route::middleware('throttle:transactions')->post('/deposit', 'deposit')
                     ->middleware(ApiRouteRegistrationContext::idempotency('program.transactions.deposit')); // Bayar tagihan

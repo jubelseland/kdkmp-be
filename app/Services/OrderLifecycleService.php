@@ -21,7 +21,8 @@ class OrderLifecycleService
     ) {}
 
     /**
-     * Batalkan order milik anggota (hanya status pending/confirmed).
+     * Batalkan order milik anggota (hanya status pending; pesanan lunas lewat admin).
+     * Selama pembayaran gabungan belum diverifikasi, seluruh checkout ikut batal.
      * Stok dikembalikan secara idempotent di dalam transaksi yang sama.
      */
     public function cancelByMember(Member $member, int $orderId, ?string $reason): Order
@@ -33,15 +34,24 @@ class OrderLifecycleService
                 throw OrderOperationException::notFound('Pesanan tidak ditemukan');
             }
 
-            if (! in_array($order->status, ['pending', 'confirmed'], true)) {
+            if ($order->status !== 'pending') {
                 throw OrderOperationException::unprocessable(
-                    'Pesanan tidak dapat dibatalkan karena sudah diproses',
+                    $order->status === 'confirmed'
+                        ? 'Pesanan sudah dibayar. Hubungi admin koperasi untuk membatalkannya.'
+                        : 'Pesanan tidak dapat dibatalkan karena sudah diproses',
                     'order.cannot_cancel',
                 );
             }
 
+            $reason ??= 'Dibatalkan oleh anggota';
+
+            foreach ($order->unverifiedCheckoutSiblings() as $sibling) {
+                $this->inventoryService->restoreForOrder($sibling);
+                $this->orderRepository->cancel($sibling, $reason);
+            }
+
             $this->inventoryService->restoreForOrder($order);
-            $this->orderRepository->cancel($order, $reason ?? 'Dibatalkan oleh anggota');
+            $this->orderRepository->cancel($order, $reason);
 
             return $order;
         });
@@ -82,6 +92,7 @@ class OrderLifecycleService
 
     /**
      * Admin mengonfirmasi pembayaran & memproses pesanan (pending/confirmed → processed).
+     * Satu transfer gabungan diverifikasi sekali untuk seluruh checkout.
      */
     public function approveByAdmin(Order $order, ?int $processedById = null): Order
     {
@@ -97,16 +108,63 @@ class OrderLifecycleService
                 );
             }
 
-            $order->fill([
-                'status' => 'processed',
-                'processed_by' => $processedById,
-            ]);
-
-            if (empty($order->confirmation_date)) {
-                $order->confirmation_date = now()->toDateString();
+            if ($order->status === 'pending' && $order->hasLiveVirtualAccount()) {
+                throw OrderOperationException::unprocessable(
+                    'Virtual Account pesanan ini belum dibayar. Pesanan terkonfirmasi otomatis setelah pembayaran masuk.',
+                    'order.cannot_approve',
+                );
             }
 
-            $order->save();
+            foreach ($order->unverifiedCheckoutSiblings()->prepend($order) as $approvedOrder) {
+                $approvedOrder->fill([
+                    'status' => 'processed',
+                    'processed_by' => $processedById,
+                ]);
+
+                if (empty($approvedOrder->confirmation_date)) {
+                    $approvedOrder->confirmation_date = now()->toDateString();
+                }
+
+                $approvedOrder->save();
+            }
+
+            return $order->refresh();
+        });
+    }
+
+    /**
+     * Admin menolak pesanan yang belum diproses (mis. bukti transfer tidak valid, atau pesanan lunas yang dibatalkan).
+     * Selama belum diverifikasi, pesanan dengan satu transfer gabungan ditolak bersama.
+     */
+    public function rejectByAdmin(Order $order, string $reason, ?int $processedById = null): Order
+    {
+        $processedById ??= Auth::id();
+
+        return DB::transaction(function () use ($order, $reason, $processedById): Order {
+            $order = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if (! in_array($order->status, ['pending', 'confirmed'], true)) {
+                throw OrderOperationException::unprocessable(
+                    'Hanya pesanan yang belum diproses yang dapat ditolak.',
+                    'order.cannot_reject',
+                );
+            }
+
+            $orders = $order->unverifiedCheckoutSiblings()->prepend($order);
+
+            // VA yang masih aktif tetap bisa dibayar anggota, jadi pesanannya tidak boleh dibatalkan.
+            if ($order->status === 'pending' && $order->hasLiveVirtualAccount()) {
+                throw OrderOperationException::unprocessable(
+                    'Virtual Account pesanan ini masih aktif. Pesanan batal otomatis bila tidak dibayar sampai kedaluwarsa.',
+                    'order.cannot_reject',
+                );
+            }
+
+            foreach ($orders as $rejectedOrder) {
+                $this->inventoryService->restoreForOrder($rejectedOrder);
+                $rejectedOrder->processed_by = $processedById;
+                $this->orderRepository->cancel($rejectedOrder, $reason);
+            }
 
             return $order->refresh();
         });
@@ -196,7 +254,7 @@ class OrderLifecycleService
 
         $totalWeight = $this->resolveTotalWeight($member, $payload);
 
-        return (new DeliveryFeeCalculator)->calculate(
+        return (new DeliveryFeeCalculator)->calculateOrFail(
             (int) $payload['store_id'],
             $destinationLat,
             $destinationLon,
@@ -237,6 +295,7 @@ class OrderLifecycleService
 
         $query = Cart::query()
             ->where('member_id', $member->id)
+            ->whereRelation('product', 'store_id', (int) $payload['store_id'])
             ->with(['product', 'productUnit']);
 
         if (! empty($payload['cart_item_ids'])) {

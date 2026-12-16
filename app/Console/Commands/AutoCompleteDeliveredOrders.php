@@ -6,6 +6,7 @@ use App\Models\DeliveryTracking;
 use App\Models\Order;
 use App\Services\OrderLifecycleService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 
 class AutoCompleteDeliveredOrders extends Command
@@ -49,33 +50,21 @@ class AutoCompleteDeliveredOrders extends Command
             $this->warn('DRY RUN MODE - Tidak ada perubahan yang akan dibuat');
         }
 
-        // Calculate cutoff date
-        $cutoffDate = now()->subDays($days)->startOfDay();
+        $cutoff = now()->subDays($days);
 
-        // Find orders with status 'delivered' that have a delivered tracking older than X days
-        // We use a simpler approach: find all delivered orders and filter by latest tracking date
-        $allDeliveredOrders = Order::where('status', 'delivered')
-            ->with(['courier'])
+        // Waktu sampai diambil dari tracking 'delivered' terakhir; pesanan tanpa tracking dilewati.
+        $deliveredAtByOrder = DeliveryTracking::query()
+            ->where('status', DeliveryTracking::STATUS_DELIVERED)
+            ->whereRelation('order', 'status', 'delivered')
+            ->orderBy('created_at')
+            ->get(['order_id', 'created_at'])
+            ->pluck('created_at', 'order_id')
+            ->filter(fn (Carbon $deliveredAt): bool => $deliveredAt->lte($cutoff));
+
+        $ordersToComplete = Order::query()
+            ->whereKey($deliveredAtByOrder->keys())
+            ->where('status', 'delivered')
             ->get();
-
-        // Filter orders where the latest delivered tracking is older than X days
-        $ordersToComplete = $allDeliveredOrders->filter(function ($order) use ($cutoffDate, $days) {
-            // Get the latest delivered tracking for this order
-            $latestDeliveredTracking = DeliveryTracking::where('order_id', $order->id)
-                ->where('status', DeliveryTracking::STATUS_DELIVERED)
-                ->orderBy('created_at', 'desc')
-                ->first();
-
-            if (! $latestDeliveredTracking) {
-                return false;
-            }
-
-            // Check if delivered more than X days ago
-            $deliveredDate = $latestDeliveredTracking->created_at->startOfDay();
-            $daysSinceDelivered = now()->startOfDay()->diffInDays($deliveredDate);
-
-            return $daysSinceDelivered >= $days && $deliveredDate <= $cutoffDate;
-        });
 
         if ($ordersToComplete->isEmpty()) {
             $this->info('Tidak ada order yang perlu di-auto-complete.');
@@ -90,29 +79,12 @@ class AutoCompleteDeliveredOrders extends Command
 
         foreach ($ordersToComplete as $order) {
             try {
-                // Get the delivery tracking to check when it was delivered
-                $deliveredTracking = DeliveryTracking::where('order_id', $order->id)
-                    ->where('status', DeliveryTracking::STATUS_DELIVERED)
-                    ->orderBy('created_at', 'desc')
-                    ->first();
-
-                if (! $deliveredTracking) {
-                    $this->warn("Order #{$order->id} ({$order->order_number}) tidak memiliki tracking delivered. Skip.");
-
-                    continue;
-                }
-
-                $deliveredDate = $deliveredTracking->created_at->startOfDay();
-                $daysSinceDelivered = now()->startOfDay()->diffInDays($deliveredDate);
-
-                if ($daysSinceDelivered < $days) {
-                    continue; // Skip if not yet X days
-                }
+                $deliveredAt = $deliveredAtByOrder[$order->id]->format('Y-m-d H:i');
 
                 if ($dryRun) {
                     $this->line(
                         "[DRY RUN] Order #{$order->id} ({$order->order_number}) akan di-complete. ".
-                            "Delivered: {$deliveredDate->format('Y-m-d')} ({$daysSinceDelivered} hari lalu)"
+                            "Delivered: {$deliveredAt}"
                     );
                     $count++;
 
@@ -126,12 +98,12 @@ class AutoCompleteDeliveredOrders extends Command
                 $count++;
                 $this->line(
                     "✓ Order #{$order->id} ({$order->order_number}) telah di-auto-complete. ".
-                        "Delivered: {$deliveredDate->format('Y-m-d')} ({$daysSinceDelivered} hari lalu)"
+                        "Delivered: {$deliveredAt}"
                 );
 
                 Log::info(
                     "AutoCompleteDeliveredOrders: Order #{$order->id} ({$order->order_number}) ".
-                        "auto-completed after {$daysSinceDelivered} days in delivered status"
+                        "auto-completed, delivered at {$deliveredAt}"
                 );
             } catch (\Exception $e) {
                 $errors++;

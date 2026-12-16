@@ -77,6 +77,7 @@ class PartnerForm
                             ->label('Logo')
                             ->disk('s3-proxy')
                             ->directory('partners/logos')
+                            ->acceptedFileTypes(UploadHelper::IMAGE_TYPES)
                             ->visibility('public')
                             ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                             ->image()

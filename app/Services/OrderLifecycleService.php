@@ -9,7 +9,6 @@ use App\Models\Cart;
 use App\Models\Member;
 use App\Models\MemberAddress;
 use App\Models\Order;
-use App\Models\PaymentGatewaySession;
 use App\Repositories\Contracts\OrderRepositoryInterface;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +21,7 @@ class OrderLifecycleService
     ) {}
 
     /**
-     * Batalkan order milik anggota (hanya status pending/confirmed).
+     * Batalkan order milik anggota (hanya status pending; pesanan lunas lewat admin).
      * Selama pembayaran gabungan belum diverifikasi, seluruh checkout ikut batal.
      * Stok dikembalikan secara idempotent di dalam transaksi yang sama.
      */
@@ -35,9 +34,11 @@ class OrderLifecycleService
                 throw OrderOperationException::notFound('Pesanan tidak ditemukan');
             }
 
-            if (! in_array($order->status, ['pending', 'confirmed'], true)) {
+            if ($order->status !== 'pending') {
                 throw OrderOperationException::unprocessable(
-                    'Pesanan tidak dapat dibatalkan karena sudah diproses',
+                    $order->status === 'confirmed'
+                        ? 'Pesanan sudah dibayar. Hubungi admin koperasi untuk membatalkannya.'
+                        : 'Pesanan tidak dapat dibatalkan karena sudah diproses',
                     'order.cannot_cancel',
                 );
             }
@@ -107,6 +108,13 @@ class OrderLifecycleService
                 );
             }
 
+            if ($order->status === 'pending' && $order->hasLiveVirtualAccount()) {
+                throw OrderOperationException::unprocessable(
+                    'Virtual Account pesanan ini belum dibayar. Pesanan terkonfirmasi otomatis setelah pembayaran masuk.',
+                    'order.cannot_approve',
+                );
+            }
+
             foreach ($order->unverifiedCheckoutSiblings()->prepend($order) as $approvedOrder) {
                 $approvedOrder->fill([
                     'status' => 'processed',
@@ -125,8 +133,8 @@ class OrderLifecycleService
     }
 
     /**
-     * Admin menolak pesanan yang belum diverifikasi (mis. bukti transfer tidak valid).
-     * Pesanan yang dibayar lewat satu transfer gabungan ditolak bersama.
+     * Admin menolak pesanan yang belum diproses (mis. bukti transfer tidak valid, atau pesanan lunas yang dibatalkan).
+     * Selama belum diverifikasi, pesanan dengan satu transfer gabungan ditolak bersama.
      */
     public function rejectByAdmin(Order $order, string $reason, ?int $processedById = null): Order
     {
@@ -135,9 +143,9 @@ class OrderLifecycleService
         return DB::transaction(function () use ($order, $reason, $processedById): Order {
             $order = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
-            if ($order->status !== 'pending') {
+            if (! in_array($order->status, ['pending', 'confirmed'], true)) {
                 throw OrderOperationException::unprocessable(
-                    'Hanya pesanan berstatus pending yang dapat ditolak.',
+                    'Hanya pesanan yang belum diproses yang dapat ditolak.',
                     'order.cannot_reject',
                 );
             }
@@ -145,13 +153,7 @@ class OrderLifecycleService
             $orders = $order->unverifiedCheckoutSiblings()->prepend($order);
 
             // VA yang masih aktif tetap bisa dibayar anggota, jadi pesanannya tidak boleh dibatalkan.
-            $hasLiveVirtualAccount = PaymentGatewaySession::query()
-                ->where('payable_type', $order->getMorphClass())
-                ->whereIn('payable_id', $orders->pluck('id'))
-                ->whereIn('status', [PaymentGatewaySession::STATUS_INITIATING, PaymentGatewaySession::STATUS_PENDING])
-                ->exists();
-
-            if ($hasLiveVirtualAccount) {
+            if ($order->status === 'pending' && $order->hasLiveVirtualAccount()) {
                 throw OrderOperationException::unprocessable(
                     'Virtual Account pesanan ini masih aktif. Pesanan batal otomatis bila tidak dibayar sampai kedaluwarsa.',
                     'order.cannot_reject',

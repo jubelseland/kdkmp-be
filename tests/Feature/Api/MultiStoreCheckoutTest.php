@@ -288,6 +288,22 @@ describe('pembayaran otomatis satu VA untuk beberapa toko', function () {
             ->and($this->orders[0]->fresh()->status)->toBe('pending');
     });
 
+    it('tidak bisa dikonfirmasi admin selama VA belum dibayar', function () {
+        expect(fn () => app(OrderLifecycleService::class)->approveByAdmin($this->orders[1], $this->user->id))
+            ->toThrow(OrderOperationException::class, 'Virtual Account');
+
+        expect(Order::query()->pluck('status')->all())->toBe(['pending', 'pending'])
+            ->and($this->orders[1]->hasLiveVirtualAccount())->toBeTrue();
+    });
+
+    it('bisa dikonfirmasi admin setelah VA lunas', function () {
+        app(PaymentGatewayProcessor::class)->processPaidSession($this->session, 165000, []);
+
+        app(OrderLifecycleService::class)->approveByAdmin($this->orders[1]->fresh(), $this->user->id);
+
+        expect(Order::query()->orderBy('id')->pluck('status')->all())->toBe(['confirmed', 'processed']);
+    });
+
     it('tidak bisa ditolak admin selama VA masih aktif', function () {
         expect(fn () => app(OrderLifecycleService::class)->rejectByAdmin($this->orders[1], 'Alasan', $this->user->id))
             ->toThrow(OrderOperationException::class, 'Virtual Account');
@@ -323,13 +339,15 @@ describe('transfer manual untuk beberapa toko', function () {
             ->and((int) $this->soap->fresh()->stock_quantity)->toBe(20);
     });
 
-    it('hanya membatalkan pesanan yang dipilih setelah pembayaran terkonfirmasi', function () {
+    it('menolak pembatalan oleh anggota setelah pesanan lunas', function () {
         Order::query()->update(['status' => 'confirmed']);
 
-        ($this->cancel)($this->orders[1])->assertSuccessful();
+        ($this->cancel)($this->orders[1])
+            ->assertUnprocessable()
+            ->assertJsonPath('code', 'order.cannot_cancel');
 
-        expect($this->orders[0]->fresh()->status)->toBe('confirmed')
-            ->and($this->orders[1]->fresh()->status)->toBe('cancelled');
+        expect(Order::query()->pluck('status')->all())->toBe(['confirmed', 'confirmed'])
+            ->and((int) $this->soap->fresh()->stock_quantity)->toBe(19);
     });
 
     it('hanya membatalkan pesanan yang dipilih pada pembayaran tunai', function () {
@@ -373,13 +391,22 @@ describe('transfer manual untuk beberapa toko', function () {
         expect(Order::query()->orderBy('id')->pluck('status')->all())->toBe(['pending', 'cancelled']);
     });
 
-    it('tidak menolak pesanan yang sudah diverifikasi', function () {
+    it('membatalkan hanya satu pesanan lunas lewat admin', function () {
         Order::query()->update(['status' => 'confirmed']);
+
+        app(OrderLifecycleService::class)->rejectByAdmin($this->orders[1], 'Dana dikembalikan', $this->user->id);
+
+        expect(Order::query()->orderBy('id')->pluck('status')->all())->toBe(['confirmed', 'cancelled'])
+            ->and((int) $this->soap->fresh()->stock_quantity)->toBe(20);
+    });
+
+    it('tidak menolak pesanan yang sudah diproses', function () {
+        Order::query()->update(['status' => 'processed']);
 
         expect(fn () => app(OrderLifecycleService::class)->rejectByAdmin($this->orders[0], 'Alasan', $this->user->id))
             ->toThrow(OrderOperationException::class);
 
-        expect($this->orders[0]->fresh()->status)->toBe('confirmed');
+        expect($this->orders[0]->fresh()->status)->toBe('processed');
     });
 
     it('menampilkan total transfer gabungan kepada admin', function () {

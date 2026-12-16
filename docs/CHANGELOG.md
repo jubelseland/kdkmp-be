@@ -7,6 +7,7 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+-   **Pesanan lunas tidak bisa dibatalkan anggota** — `PUT /orders/{id}/cancel` hanya untuk `pending`; pesanan `confirmed` dibatalkan admin lewat **Tolak Pesanan**. Admin juga tidak bisa mengonfirmasi atau menolak pesanan selama VA-nya belum dibayar.
 -   **Checkout marketplace per toko** — satu checkout menjadi satu pesanan per toko (`checkout_group`) dengan ongkir masing-masing dan satu VA; response checkout menambah `orders[]` dan `total_payable`. Jalankan migrasi `add_checkout_group_to_orders_table`. Lihat [`api/marketplace/README.md`](./api/marketplace/README.md).
 -   **Biaya checkout dihitung server** — `delivery_fee`, `admin_fee`, dan `discount` dari client diabaikan; alamat tanpa koordinat dan toko yang belum bisa mengantar ditolak (`order.address_coordinates_missing`, `order.delivery_unavailable`).
 -   **Harga beli tidak dikirim ke anggota** — `purchase_price` dihapus dari detail produk.

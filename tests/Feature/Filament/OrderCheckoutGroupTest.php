@@ -9,6 +9,7 @@ use App\Filament\Resources\Orders\Pages\ViewOrder;
 use App\Models\Cooperative;
 use App\Models\Member;
 use App\Models\Order;
+use App\Models\PaymentGatewaySession;
 use App\Models\PaymentMethod;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;
@@ -111,4 +112,22 @@ it('menolak pesanan dari halaman detail dengan alasan wajib', function (): void 
 it('menyediakan tombol tolak pada daftar pesanan', function (): void {
     Livewire::test(ListOrders::class)
         ->assertActionVisible(TestAction::make('rejectOrder')->table($this->second));
+});
+
+it('menyembunyikan konfirmasi dan tolak selama VA belum dibayar', function (): void {
+    PaymentGatewaySession::create([
+        'cooperative_id' => $this->first->cooperative_id,
+        'member_id' => $this->first->member_id,
+        'payment_method_id' => $this->first->payment_method_id,
+        'payable_type' => $this->first->getMorphClass(),
+        'payable_id' => $this->first->id,
+        'provider' => 'btn',
+        'channel' => 'virtual_account',
+        'amount' => 165000,
+        'status' => PaymentGatewaySession::STATUS_PENDING,
+    ]);
+
+    Livewire::test(ListOrders::class)
+        ->assertActionHidden(TestAction::make('approveOrder')->table($this->second))
+        ->assertActionHidden(TestAction::make('rejectOrder')->table($this->second));
 });

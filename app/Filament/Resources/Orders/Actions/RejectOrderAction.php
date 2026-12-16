@@ -26,9 +26,9 @@ class RejectOrderAction
 
                 return $scope.' dan stok dikembalikan. Jika dana sudah diterima, kembalikan secara manual kepada anggota.';
             })
-            // Pembayaran otomatis batal sendiri saat VA kedaluwarsa.
-            ->visible(fn (Order $record): bool => $record->status === 'pending'
-                && ! $record->loadMissing('paymentMethod')->paymentMethod?->isAutomatic())
+            // Selama VA belum dibayar, pesanan batal sendiri saat VA kedaluwarsa.
+            ->visible(fn (Order $record): bool => $record->status === 'confirmed'
+                || ($record->status === 'pending' && ! $record->hasLiveVirtualAccount()))
             ->schema([
                 Textarea::make('reason')
                     ->label('Alasan Penolakan')

@@ -231,6 +231,20 @@ class Order extends Model
     }
 
     /**
+     * VA pesanan ini (atau pesanan lain dalam checkout yang sama) masih menunggu pembayaran.
+     */
+    public function hasLiveVirtualAccount(): bool
+    {
+        $orderIds = $this->checkout_group ? $this->checkoutOrders()->pluck('id') : [$this->id];
+
+        return PaymentGatewaySession::query()
+            ->where('payable_type', $this->getMorphClass())
+            ->whereIn('payable_id', $orderIds)
+            ->whereIn('status', [PaymentGatewaySession::STATUS_INITIATING, PaymentGatewaySession::STATUS_PENDING])
+            ->exists();
+    }
+
+    /**
      * Scope a query to only include orders with a specific status.
      */
     public function scopeWithStatus($query, $status)

@@ -6,7 +6,6 @@ use App\Models\Order;
 use App\Services\OrderLifecycleService;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
 class ApproveOrderAction
@@ -30,7 +29,8 @@ class ApproveOrderAction
                     .'. Semua pesanan tersebut akan berubah menjadi "Diproses".';
             })
             ->visible(
-                fn (Model $record): bool => $record->status === 'pending' || $record->status === 'confirmed'
+                fn (Order $record): bool => $record->status === 'confirmed'
+                    || ($record->status === 'pending' && ! $record->hasLiveVirtualAccount())
             )
             ->requiresConfirmation()
             ->modalSubmitActionLabel('Konfirmasi')

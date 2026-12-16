@@ -230,7 +230,7 @@ Field: `id`, `order_number`, `checkout_group`, `status`, `delivery_type`, `total
 
 Termasuk `checkout_group`, `subtotal`, `stores[]` (grup item per toko), `payment_method`, `cancellation_reason`, timestamps.
 
-Admin dapat menolak pesanan `pending` (mis. bukti transfer tidak valid): status menjadi `cancelled` dan alasannya ada di `cancellation_reason`. Pada pembayaran gabungan non-tunai, seluruh `checkout_group` ikut ditolak. Belum ada notifikasi ke anggota, jadi muat ulang daftar pesanan.
+Admin dapat menolak pesanan `pending` (mis. bukti transfer tidak valid) atau `confirmed` (pesanan lunas yang dibatalkan, dana dikembalikan manual): status menjadi `cancelled` dan alasannya ada di `cancellation_reason`. Pada pembayaran gabungan non-tunai, seluruh `checkout_group` ikut ditolak. Belum ada notifikasi ke anggota, jadi muat ulang daftar pesanan.
 
 | HTTP | `code` |
 | --- | --- |
@@ -306,7 +306,7 @@ Body JSON atau multipart.
 
 Satu checkout menghasilkan **satu pesanan per toko** (ongkir, status, dan kurir masing-masing). Semua pesanan itu berbagi `checkout_group`. Response berisi `data.orders[]` dan `data.total_payable` (jumlah yang harus dibayar); field pesanan di level `data` adalah pesanan pertama. Panggil `calculate-shipping` sekali per toko.
 
-Pembayaran otomatis memakai **satu VA** senilai `total_payable`. Lunas mengonfirmasi semua pesanan; VA kedaluwarsa membatalkan semuanya. Untuk pembayaran non-tunai (VA, transfer, QRIS), selama pembayaran gabungan belum diverifikasi (semua pesanan masih `pending`), membatalkan satu pesanan lewat `PUT /orders/{id}/cancel` ikut membatalkan seluruh pesanan dalam `checkout_group` itu, jadi beri peringatan sebelum membatalkan dan muat ulang daftar pesanan sesudahnya. Setelah pembayaran terkonfirmasi, atau untuk pembayaran tunai, hanya pesanan yang dipilih yang batal.
+Pembayaran otomatis memakai **satu VA** senilai `total_payable`. Lunas mengonfirmasi semua pesanan; VA kedaluwarsa membatalkan semuanya. Untuk pembayaran non-tunai (VA, transfer, QRIS), selama pembayaran gabungan belum diverifikasi (semua pesanan masih `pending`), membatalkan satu pesanan lewat `PUT /orders/{id}/cancel` ikut membatalkan seluruh pesanan dalam `checkout_group` itu, jadi beri peringatan sebelum membatalkan dan muat ulang daftar pesanan sesudahnya. Untuk pembayaran tunai, hanya pesanan yang dipilih yang batal. Setelah lunas (`confirmed`), anggota tidak bisa membatalkan.
 
 Ongkir, biaya admin, dan diskon **dihitung server**. Nilai `delivery_fee`, `admin_fee`, dan `discount` dari client diabaikan.
 
@@ -336,7 +336,7 @@ Pesan VA: “Pesanan berhasil dibuat. Silakan transfer ke nomor Virtual Account 
 ```
 
 `cancellation_reason` opsional (default: “Dibatalkan oleh anggota”).  
-Hanya status `pending` atau `confirmed`; stok dikembalikan.
+Hanya status `pending`; stok dikembalikan. Pesanan `confirmed` (sudah lunas) dibalas `422` `order.cannot_cancel`: arahkan anggota menghubungi admin koperasi.
 
 **200** — `data`: `id`, `order_number`, `status: cancelled`, `cancellation_reason` (tanpa `completed_date`).
 

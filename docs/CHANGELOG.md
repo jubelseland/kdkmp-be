@@ -7,6 +7,7 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+-   **Pengajuan keanggotaan diperketat** — anggota ditangguhkan tidak bisa mengajukan ulang (`403 auth.member_suspended`); anggota yang keluar mendaftar lagi memakai data lamanya; NIK wajib 16 digit dan tanggal lahir sebelum hari ini; data anggota terhapus milik akun lain tidak bisa diambil lewat NIK (`422 auth.nik_unavailable`); unggah foto yang gagal tidak meninggalkan pengajuan setengah jadi (`422 auth.upload_failed`).
 -   **Panel /admin dan /koperasi wajib punya peran** — akun pengelola tanpa peran (termasuk akun anggota yang dibuat admin) tidak bisa masuk. Beri peran ke pengurus yang sudah ada.
 -   **Kurir hanya mengubah status pesanan yang berjalan** — pesanan selain `processed` atau `on_delivery` ditolak `422 courier.order_not_deliverable`.
 -   **Notifikasi pesanan baru ke kurir dibatasi** — `assign-courier` hanya untuk kurir yang ditugaskan atau pengurus koperasinya, dan hanya untuk pesanan yang ditugaskan ke kurir itu; selainnya `404 courier.order_not_found`.

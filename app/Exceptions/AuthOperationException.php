@@ -89,6 +89,29 @@ class AuthOperationException extends RuntimeException
         return new self('Anda sudah menjadi anggota aktif.', 400, 'auth.member_already_active');
     }
 
+    public static function memberSuspended(): self
+    {
+        return new self(
+            'Keanggotaan Anda ditangguhkan. Hubungi pengurus koperasi.',
+            403,
+            'auth.member_suspended',
+        );
+    }
+
+    public static function nikUnavailable(): self
+    {
+        return new self(
+            'NIK ini tercatat pada data anggota lama. Hubungi pengurus koperasi.',
+            422,
+            'auth.nik_unavailable',
+        );
+    }
+
+    public static function uploadFailed(): self
+    {
+        return new self('Foto gagal diunggah. Silakan coba lagi.', 422, 'auth.upload_failed');
+    }
+
     public static function resetTokenInvalid(string $message = 'Token tidak valid'): self
     {
         return new self($message, 422, 'auth.reset_token_invalid');

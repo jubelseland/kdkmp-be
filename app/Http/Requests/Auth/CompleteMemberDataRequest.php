@@ -32,6 +32,7 @@ class CompleteMemberDataRequest extends FormRequest
             'nik' => [
                 'required',
                 'string',
+                'digits:16',
                 Rule::unique('members', 'nik')
                     ->where('cooperative_id', $cooperativeId)
                     ->whereNull('deleted_at')
@@ -39,7 +40,7 @@ class CompleteMemberDataRequest extends FormRequest
             ],
             'full_name' => ['required', 'string', 'max:255'],
             'birth_place' => ['nullable', 'string', 'max:255'],
-            'birth_date' => ['nullable', 'date'],
+            'birth_date' => ['nullable', 'date', 'before:today'],
             'gender' => ['required', 'in:male,female'],
             'address' => ['required', 'string'],
             'phone' => ['required', 'string'],
@@ -75,6 +76,8 @@ class CompleteMemberDataRequest extends FormRequest
             'profile_photo.image' => 'Foto profil harus berupa gambar',
             'profile_photo.mimes' => 'Foto profil harus berformat jpeg, png, atau jpg',
             'profile_photo.max' => 'Foto profil maksimal 5MB',
+            'nik.digits' => 'NIK harus 16 digit angka',
+            'birth_date.before' => 'Tanggal lahir harus sebelum hari ini',
             'ktp_photo.required' => 'Foto KTP wajib diunggah',
             'ktp_photo.image' => 'Foto KTP harus berupa gambar',
             'ktp_photo.mimes' => 'Foto KTP harus berformat jpeg, png, atau jpg',

@@ -293,7 +293,7 @@ Code error sama seperti verify-otp bila token bermasalah.
 
 | Field | Wajib | Keterangan |
 | --- | --- | --- |
-| `nik` | ✅ | Unik per koperasi |
+| `nik` | ✅ | 16 digit angka, unik per koperasi |
 | `full_name` | ✅ | |
 | `gender` | ✅ | `male` \| `female` |
 | `address` | ✅ | |
@@ -304,12 +304,15 @@ Code error sama seperti verify-otp bila token bermasalah.
 | `birth_place`, `birth_date`, `occupation`, `education`, `monthly_income`, `emergency_contact_*` | ❌ | |
 
 **200** — `data` = Member resource. Status menunggu approval admin.  
-Anggota `inactive` boleh submit ulang (re-verification).
+Anggota `inactive` (ditolak) dan `resigned` boleh submit ulang dengan data yang sama. Anggota `suspended` tidak bisa. `birth_date` harus sebelum hari ini.
 
 | HTTP | `code` |
 | --- | --- |
 | 400 | `auth.member_verification_pending` |
 | 400 | `auth.member_already_active` |
+| 403 | `auth.member_suspended` |
+| 422 | `auth.nik_unavailable` |
+| 422 | `auth.upload_failed` |
 | 404 | `auth.cooperative_not_found` |
 | 409 | `auth.member_number_conflict` |
 | 422 | `validation_failed` |

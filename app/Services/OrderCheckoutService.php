@@ -6,7 +6,6 @@ namespace App\Services;
 
 use App\Exceptions\OrderOperationException;
 use App\Models\Cart;
-use App\Models\Member;
 use App\Models\MemberAddress;
 use App\Models\Order;
 use App\Models\OrderDetail;
@@ -14,6 +13,7 @@ use App\Models\PaymentGatewaySession;
 use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\ProductUnit;
+use App\Models\User;
 use App\Repositories\Contracts\CartRepositoryInterface;
 use App\Repositories\Contracts\MemberAddressRepositoryInterface;
 use App\Repositories\Contracts\OrderRepositoryInterface;
@@ -48,11 +48,16 @@ class OrderCheckoutService
      * Satu checkout menghasilkan satu pesanan per toko; semuanya berbagi `checkout_group`.
      * @return array{order: Order, orders: Collection<int, Order>, gateway_session: ?PaymentGatewaySession}
      */
-    public function checkout(Member $member, array $data): array
+    public function checkout(User $buyer, array $data): array
     {
+        // Hanya anggota aktif yang tercatat sebagai anggota; selainnya pelanggan umum.
+        $member = $buyer->buyingMember();
+        $memberId = $member?->id;
+        $cooperativeId = (int) $buyer->shoppingCooperativeId();
+
         $productType = $data['type'] ?? null;
-        $cartItems = $this->cartRepository->getByMember(
-            (int) $member->id,
+        $cartItems = $this->cartRepository->getByBuyer(
+            $buyer,
             $productType,
             ['product.store', 'productUnit.tiers'],
         );
@@ -65,8 +70,8 @@ class OrderCheckoutService
             throw OrderOperationException::unprocessable($typeMessage, 'order.cart_empty');
         }
 
-        $deliveryAddress = $this->resolveDeliveryAddress($member, $data);
-        $paymentMethod = $this->resolvePaymentMethod($member, (int) $data['payment_method_id']);
+        $deliveryAddress = $this->resolveDeliveryAddress($buyer, $data);
+        $paymentMethod = $this->resolvePaymentMethod($cooperativeId, (int) $data['payment_method_id']);
 
         $itemsByStore = $cartItems->groupBy(fn (Cart $item): int => (int) $item->product->store_id)->sortKeys();
 
@@ -80,8 +85,8 @@ class OrderCheckoutService
             );
         }
 
-        $orders = DB::transaction(function () use ($data, $member, $cartItems, $itemsByStore, $deliveryAddress, $paymentMethod, $prescriptionFile): Collection {
-            [, $errors] = $this->validateCartStockAndSubtotal($cartItems, (int) $member->id);
+        $orders = DB::transaction(function () use ($data, $buyer, $memberId, $cooperativeId, $cartItems, $itemsByStore, $deliveryAddress, $paymentMethod, $prescriptionFile): Collection {
+            [, $errors] = $this->validateCartStockAndSubtotal($cartItems, $memberId);
 
             if ($errors !== []) {
                 throw OrderOperationException::unprocessable(
@@ -103,16 +108,17 @@ class OrderCheckoutService
             $checkoutGroup = (string) Str::ulid();
 
             $orders = $itemsByStore->values()->map(function (Collection $storeItems) use (
-                $data, $member, $deliveryAddress, $paymentMethod, $prescriptionFilePath, $transferProofPath, $checkoutGroup
+                $data, $buyer, $memberId, $cooperativeId, $deliveryAddress, $paymentMethod, $prescriptionFilePath, $transferProofPath, $checkoutGroup
             ): Order {
-                [$subtotal] = $this->validateCartStockAndSubtotal($storeItems, (int) $member->id);
+                [$subtotal] = $this->validateCartStockAndSubtotal($storeItems, $memberId);
 
                 // Biaya selalu ditentukan server; belum ada aturan biaya admin maupun diskon untuk pesanan online.
                 $deliveryFee = $this->resolveDeliveryFee($deliveryAddress, $storeItems);
 
                 $order = $this->orderRepository->createFromCart([
-                    'cooperative_id' => $member->cooperative_id,
-                    'member_id' => $member->id,
+                    'cooperative_id' => $cooperativeId,
+                    'member_id' => $memberId,
+                    'user_id' => $buyer->id,
                     'checkout_group' => $checkoutGroup,
                     'subtotal' => $subtotal,
                     'discount' => 0,
@@ -130,7 +136,7 @@ class OrderCheckoutService
                     'order_notes' => $data['order_notes'] ?? null,
                 ]);
 
-                $this->createOrderDetails($order, $storeItems, (int) $member->id);
+                $this->createOrderDetails($order, $storeItems, $memberId);
 
                 return $order;
             });
@@ -142,6 +148,7 @@ class OrderCheckoutService
 
         $orders->each(fn (Order $order) => $order->load([
             'member',
+            'user',
             'deliveryAddress.village',
             'paymentMethod',
             'orderDetails.product',
@@ -156,7 +163,7 @@ class OrderCheckoutService
             $gatewaySession = PaymentGatewayApiHelper::initiateIfAutomatic(
                 $order->paymentMethod,
                 $order,
-                $member,
+                $member ?? $buyer,
                 (float) $orders->sum('total_amount'),
                 'Pembayaran order '.$orders->pluck('order_number')->implode(', '),
             );
@@ -189,7 +196,7 @@ class OrderCheckoutService
     /**
      * @param  Collection<int, Cart>  $cartItems
      */
-    private function createOrderDetails(Order $order, Collection $cartItems, int $memberId): void
+    private function createOrderDetails(Order $order, Collection $cartItems, ?int $memberId): void
     {
         foreach ($cartItems as $cartItem) {
             $product = Product::query()->whereKey($cartItem->product_id)->lockForUpdate()->firstOrFail();
@@ -241,7 +248,7 @@ class OrderCheckoutService
     /**
      * @param  array{delivery_type: string, delivery_address_id?: int|null}  $data
      */
-    private function resolveDeliveryAddress(Member $member, array $data): ?MemberAddress
+    private function resolveDeliveryAddress(User $buyer, array $data): ?MemberAddress
     {
         if (($data['delivery_type'] ?? null) !== 'delivery') {
             return null;
@@ -255,8 +262,8 @@ class OrderCheckoutService
             );
         }
 
-        $deliveryAddress = $this->memberAddressRepository->findByMember(
-            (int) $member->id,
+        $deliveryAddress = $this->memberAddressRepository->findByBuyer(
+            $buyer,
             (int) $addressId,
         );
 
@@ -277,12 +284,12 @@ class OrderCheckoutService
         return $deliveryAddress;
     }
 
-    private function resolvePaymentMethod(Member $member, int $paymentMethodId): PaymentMethod
+    private function resolvePaymentMethod(int $cooperativeId, int $paymentMethodId): PaymentMethod
     {
         try {
             $paymentMethod = PaymentGatewayApiHelper::resolvePaymentMethod(
                 $paymentMethodId,
-                (int) $member->cooperative_id,
+                $cooperativeId,
             );
         } catch (RuntimeException) {
             throw OrderOperationException::notFound(
@@ -298,7 +305,7 @@ class OrderCheckoutService
      * @param  Collection<int, Cart>  $cartItems
      * @return array{0: float|int, 1: list<string>}
      */
-    private function validateCartStockAndSubtotal(Collection $cartItems, int $memberId): array
+    private function validateCartStockAndSubtotal(Collection $cartItems, ?int $memberId): array
     {
         $subtotal = 0;
         $errors = [];

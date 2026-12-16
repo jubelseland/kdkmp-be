@@ -3,6 +3,7 @@
 namespace App\Repositories\Contracts;
 
 use App\Models\Order;
+use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -11,18 +12,18 @@ interface OrderRepositoryInterface
     /**
      * Get paginated orders for a member
      */
-    public function getPaginatedByMember(int $memberId, array $filters = [], int $perPage = 10): LengthAwarePaginator;
+    public function getPaginatedByBuyer(User $buyer, array $filters = [], int $perPage = 10): LengthAwarePaginator;
 
     /**
      * Get order by ID for a specific member
      */
-    public function findByIdAndMember(int $orderId, int $memberId): ?Order;
+    public function findByIdAndBuyer(int $orderId, User $buyer): ?Order;
 
     /**
      * Get order by ID for a specific member with a pessimistic lock (lockForUpdate).
      * Must be called inside a database transaction.
      */
-    public function findByIdAndMemberForUpdate(int $orderId, int $memberId): ?Order;
+    public function findByIdAndBuyerForUpdate(int $orderId, User $buyer): ?Order;
 
     /**
      * Create a new order from cart

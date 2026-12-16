@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Repositories\Contracts;
 
-use App\Models\Member;
 use App\Models\MemberAddress;
+use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 interface MemberAddressRepositoryInterface
@@ -13,18 +13,18 @@ interface MemberAddressRepositoryInterface
     /**
      * @param  array{status?: string|null}  $filters
      */
-    public function paginateByMember(int $memberId, array $filters = [], int $perPage = 15): LengthAwarePaginator;
+    public function paginateByBuyer(User $buyer, array $filters = [], int $perPage = 15): LengthAwarePaginator;
 
-    public function findByMember(int $memberId, int $addressId, bool $lockForUpdate = false): ?MemberAddress;
+    public function findByBuyer(User $buyer, int $addressId, bool $lockForUpdate = false): ?MemberAddress;
 
-    public function lockMember(int $memberId): Member;
+    public function lockBuyer(User $buyer): User;
 
-    public function unsetPrimary(int $memberId, ?int $exceptAddressId = null): void;
+    public function unsetPrimary(User $buyer, ?int $exceptAddressId = null): void;
 
     /**
      * @param  array<string, mixed>  $data
      */
-    public function createForMember(int $memberId, array $data): MemberAddress;
+    public function createForBuyer(User $buyer, array $data): MemberAddress;
 
     /**
      * @param  array<string, mixed>  $data

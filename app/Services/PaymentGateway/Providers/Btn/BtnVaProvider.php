@@ -7,6 +7,7 @@ use App\Helpers\Money;
 use App\Models\Member;
 use App\Models\PaymentGatewaySession;
 use App\Models\PaymentMethod;
+use App\Models\User;
 use App\Support\BtnExternalId;
 use App\Support\VirtualAccountNumberGenerator;
 use Carbon\CarbonInterface;
@@ -76,7 +77,7 @@ class BtnVaProvider implements PaymentGatewayProvider
 
     public function initiate(
         PaymentMethod $paymentMethod,
-        Member $member,
+        Member|User $member,
         Model $payable,
         string $amount,
         string $description,
@@ -234,7 +235,7 @@ class BtnVaProvider implements PaymentGatewayProvider
                 return ['success' => false, 'error' => 'Gagal mendapatkan access token BTN.'];
             }
 
-            $session->loadMissing(['member', 'paymentMethod']);
+            $session->loadMissing(['member', 'user', 'paymentMethod']);
             $currentAccountNo = (string) data_get(
                 $session->paymentMethod?->account_details,
                 'settlement_account_number',
@@ -256,7 +257,7 @@ class BtnVaProvider implements PaymentGatewayProvider
                 'partnerServiceId' => (string) $session->partner_service_id,
                 'customerNo' => (string) $session->customer_no,
                 'virtualAccountNo' => (string) $session->external_order_id,
-                'virtualAccountName' => $this->virtualAccountName($session->member?->full_name),
+                'virtualAccountName' => $this->virtualAccountName($session->member?->full_name ?? $session->user?->name),
                 'trxId' => (string) $session->external_trx_id,
                 'totalAmount' => [
                     'value' => Money::formatBtnAmount($amount),
@@ -350,7 +351,7 @@ class BtnVaProvider implements PaymentGatewayProvider
      * }
      */
     private function sendCreateVARequest(
-        Member $member,
+        Member|User $member,
         string $amount,
         string $trxId,
         string $externalId,
@@ -371,7 +372,7 @@ class BtnVaProvider implements PaymentGatewayProvider
                 'partnerServiceId' => $vaInfo['partner_service_id'],
                 'customerNo' => $vaInfo['customer_no'],
                 'virtualAccountNo' => $vaInfo['virtual_account_no'],
-                'virtualAccountName' => $this->virtualAccountName($member->full_name),
+                'virtualAccountName' => $this->virtualAccountName($member instanceof Member ? $member->full_name : $member->name),
                 'trxId' => $trxId,
                 'totalAmount' => [
                     'value' => Money::formatBtnAmount($amount),

@@ -152,6 +152,21 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenant
     }
 
     /**
+     * Anggota yang berhak atas harga anggota; selain anggota aktif dicatat sebagai pelanggan umum.
+     */
+    public function buyingMember(): ?Member
+    {
+        return $this->member?->membership_status === 'active' ? $this->member : null;
+    }
+
+    public function shoppingCooperativeId(): ?int
+    {
+        $cooperativeId = $this->member?->cooperative_id ?? $this->cooperative_id;
+
+        return $cooperativeId ? (int) $cooperativeId : null;
+    }
+
+    /**
      * Mengisi nomor HP akun yang masih kosong, selama belum dipakai akun lain.
      */
     public function fillPhoneIfEmpty(?string $phone): void

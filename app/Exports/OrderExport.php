@@ -36,7 +36,7 @@ class OrderExport implements FromCollection, WithColumnWidths, WithCustomStartCe
             $this->query = $query;
         } else {
             $this->query = Order::query()
-                ->with(['cooperative', 'member', 'courier', 'paymentMethod'])
+                ->with(['cooperative', 'member', 'user', 'courier', 'paymentMethod'])
                 ->orderByDesc('created_at');
         }
     }
@@ -86,7 +86,7 @@ class OrderExport implements FromCollection, WithColumnWidths, WithCustomStartCe
             $order->cooperative?->name ?? '',
             $order->order_number ?? '',
             $order->tracking_number ?? '',
-            $order->member?->full_name ?? '',
+            $order->customer_name ?? '',
             $this->deliveryTypeLabel((string) ($order->delivery_type ?? '')),
             (float) ($order->subtotal ?? 0),
             (float) ($order->discount ?? 0),

@@ -177,13 +177,14 @@ class OrderInfolist
                                     ->schema([
                                         Grid::make(2)
                                             ->schema([
-                                                TextEntry::make('member.full_name')
-                                                    ->label('Nama Anggota')
+                                                TextEntry::make('customer_name')
+                                                    ->label('Nama Pemesan')
                                                     ->weight('bold')
                                                     ->color('primary')
                                                     ->copyable()
                                                     ->copyMessage('Nama anggota disalin!'),
                                                 TextEntry::make('member.member_number')
+                                                    ->placeholder('Pelanggan umum')
                                                     ->label('Nomor Anggota')
                                                     ->copyable()
                                                     ->copyMessage('Nomor anggota disalin!')
@@ -193,17 +194,18 @@ class OrderInfolist
                                             ]),
                                         Grid::make(2)
                                             ->schema([
-                                                TextEntry::make('member.phone')
+                                                TextEntry::make('customer_phone')
                                                     ->label('No. Telepon')
                                                     ->copyable()
                                                     ->copyMessage('Nomor telepon disalin!')
                                                     ->icon('heroicon-o-phone'),
-                                                TextEntry::make('member.user.email')
+                                                TextEntry::make('customer_email')
+                                                    ->state(fn ($record): ?string => $record->recipientUser()?->email)
                                                     ->label('Email')
                                                     ->copyable()
                                                     ->copyMessage('Email disalin!')
                                                     ->icon('heroicon-o-envelope')
-                                                    ->url(fn ($record) => $record->member->user ? "mailto:{$record->member->user->email}" : null)
+                                                    ->url(fn ($record) => $record->recipientUser()?->email ? "mailto:{$record->recipientUser()->email}" : null)
                                                     ->placeholder('Tidak ada email'),
                                             ]),
                                     ])

@@ -7,6 +7,8 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+-   **Belanja tanpa harus menjadi anggota** — semua akun yang terdaftar di koperasi bisa memakai toko, produk, keranjang, alamat, dan pesanan. Selain anggota aktif dicatat sebagai pelanggan umum (`member_id` kosong) dengan harga umum. Detail pesanan memuat `customer` (`name`, `phone`, `is_member`); `member` bisa `null`. Akun tanpa koperasi: `403 shopper.no_cooperative`. Butuh `php artisan migrate`.
+-   **Harga anggota hanya untuk anggota aktif** — sebelumnya anggota pending, ditangguhkan, atau keluar ikut mendapatkannya.
 -   **Wajib verifikasi nomor HP lewat WhatsApp** (perubahan API yang memutus kompatibilitas) — semua akun aplikasi, termasuk akun lama dan kurir, mendapat `403 auth.phone_unverified` sampai terverifikasi. Butuh `php artisan migrate` dan `FONTTE_API_TOKEN`. Rilis setelah aplikasi mobile punya layar verifikasi; sementara itu setel `AUTH_PHONE_VERIFICATION=false`. Panel web tidak terpengaruh.
 -   **Login dengan email, nomor HP, atau nomor anggota** — kolom `login`; `email` lama tetap diterima. Butuh `php artisan migrate` (kolom `users.phone`, diisi dari data anggota; nomor ganda dicatat di log dan dibiarkan kosong).
 -   **Daftar wajib nomor HP, email opsional** (perubahan API yang memutus kompatibilitas).

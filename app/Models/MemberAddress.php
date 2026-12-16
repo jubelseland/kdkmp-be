@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBuyer;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -9,24 +10,28 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class MemberAddress extends Model
 {
+    use BelongsToBuyer;
     use SoftDeletes;
 
     protected static function booted(): void
     {
         static::creating(function (MemberAddress $memberAddress) {
-            if (! empty($memberAddress->village_id) || ! $memberAddress->member_id) {
+            if (! empty($memberAddress->village_id)) {
                 return;
             }
 
-            $member = Member::with('cooperative')->find($memberAddress->member_id);
-            if ($member?->cooperative?->village_id) {
-                $memberAddress->village_id = $member->cooperative->village_id;
+            $owner = $memberAddress->member_id
+                ? Member::with('cooperative')->find($memberAddress->member_id)
+                : User::with('cooperative')->find($memberAddress->user_id);
+            if ($owner?->cooperative?->village_id) {
+                $memberAddress->village_id = $owner->cooperative->village_id;
             }
         });
     }
 
     protected $fillable = [
         'member_id',
+        'user_id',
         'label',
         'recipient_name',
         'recipient_phone',
@@ -64,7 +69,7 @@ class MemberAddress extends Model
      */
     public function getCooperativeAttribute()
     {
-        return $this->member->cooperative;
+        return $this->member?->cooperative ?? $this->user?->cooperative;
     }
 
     /**

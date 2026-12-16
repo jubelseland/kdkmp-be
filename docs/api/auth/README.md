@@ -84,6 +84,8 @@ Token berlaku **30 hari** sejak login. Setelah itu response `401`; aplikasi haru
 
 Ditolak dengan `403`: `member.not_active` atau `member.suspended`.
 
+Belanja juga terbuka bagi akun yang belum mengajukan keanggotaan. Harga anggota hanya untuk `active`; selainnya pesanan dicatat sebagai pelanggan umum.
+
 ---
 
 ## Resource: User

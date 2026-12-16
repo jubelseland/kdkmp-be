@@ -9,7 +9,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 
 class Member extends Model
 {
@@ -34,6 +36,9 @@ class Member extends Model
         'membership_status',
         'join_date',
         'resign_date',
+        'rejection_reason',
+        'rejected_at',
+        'rejected_by',
         'profile_photo',
     ];
 
@@ -41,6 +46,7 @@ class Member extends Model
         'birth_date' => 'date',
         'join_date' => 'date',
         'resign_date' => 'date',
+        'rejected_at' => 'datetime',
         'monthly_income' => 'decimal:2',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
@@ -79,6 +85,32 @@ class Member extends Model
      */
     public function approve($approvedBy = null)
     {
+        // Nomor anggota, rekening, dan tagihan harus jadi semua atau tidak sama sekali.
+        DB::transaction(function (): void {
+            $this->lockPendingApplication();
+            $this->activateMembership();
+        });
+
+        // Notify member about approval
+        NotificationService::notifyMemberApproved($this);
+
+        return $this;
+    }
+
+    /**
+     * Kunci data anggota dan pastikan pengajuannya belum diproses orang lain.
+     */
+    private function lockPendingApplication(): void
+    {
+        $status = static::query()->whereKey($this->getKey())->lockForUpdate()->value('membership_status');
+
+        if ($status !== 'pending') {
+            throw new RuntimeException('Pengajuan ini sudah diproses. Muat ulang halaman untuk melihat status terbaru.');
+        }
+    }
+
+    private function activateMembership(): void
+    {
         $effectiveJoinDate = $this->join_date ?? now();
 
         if (! $this->member_number) {
@@ -99,11 +131,6 @@ class Member extends Model
 
         // Create Simpanan Pokok obligation (invoice)
         $this->createSimpananPokokObligation();
-
-        // Notify member about approval
-        NotificationService::notifyMemberApproved($this);
-
-        return $this;
     }
 
     /**
@@ -111,10 +138,17 @@ class Member extends Model
      */
     public function reject($reason = null, $rejectedBy = null)
     {
-        $this->update([
-            'membership_status' => 'inactive',
-            'resign_date' => now(),
-        ]);
+        DB::transaction(function () use ($reason, $rejectedBy): void {
+            $this->lockPendingApplication();
+
+            $this->update([
+                'membership_status' => 'inactive',
+                'resign_date' => now(),
+                'rejection_reason' => $reason,
+                'rejected_at' => now(),
+                'rejected_by' => $rejectedBy,
+            ]);
+        });
 
         // Notify member about rejection
         NotificationService::notifyMemberRejected($this, $reason);

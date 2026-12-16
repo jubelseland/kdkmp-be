@@ -424,6 +424,8 @@ class AuthController extends Controller
                 'full_name' => $member->full_name,
                 'membership_status' => $member->membership_status,
                 'join_date' => $member->join_date,
+                'rejection_reason' => $member->rejection_reason,
+                'rejected_at' => $member->rejected_at?->toISOString(),
                 'cooperative' => $member->cooperative ? [
                     'id' => $member->cooperative->id,
                     'name' => $member->cooperative->name,

@@ -304,6 +304,8 @@ Code error sama seperti verify-otp bila token bermasalah.
 | `birth_place`, `birth_date`, `occupation`, `education`, `monthly_income`, `emergency_contact_*` | ❌ | |
 
 **200** — `data` = Member resource. Status menunggu approval admin.  
+Bila ditolak, `GET /auth/member-verification-status` memuat `member.rejection_reason` dan `member.rejected_at`.
+
 Anggota `inactive` (ditolak) dan `resigned` boleh submit ulang dengan data yang sama. Anggota `suspended` tidak bisa. `birth_date` harus sebelum hari ini.
 
 | HTTP | `code` |

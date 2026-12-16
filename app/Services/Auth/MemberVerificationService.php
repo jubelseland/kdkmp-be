@@ -172,6 +172,9 @@ class MemberVerificationService
                 ...$memberAttributes,
                 'membership_status' => 'pending',
                 'resign_date' => null,
+                'rejection_reason' => null,
+                'rejected_at' => null,
+                'rejected_by' => null,
                 'join_date' => now(),
             ]);
 
@@ -194,6 +197,9 @@ class MemberVerificationService
                 'user_id' => $user->id,
                 'membership_status' => 'pending',
                 'resign_date' => null,
+                'rejection_reason' => null,
+                'rejected_at' => null,
+                'rejected_by' => null,
                 'join_date' => now(),
                 'member_number' => null,
             ]);

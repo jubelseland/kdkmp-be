@@ -68,7 +68,7 @@ class CooperativeTemplateExport implements FromArray, WithColumnWidths, WithHead
         ];
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): ?array
     {
         $sheet->getStyle('A1:H1')->applyFromArray([
             'font' => [

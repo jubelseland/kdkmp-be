@@ -60,7 +60,7 @@ class SavingTransactionTemplateExport implements FromArray, WithColumnWidths, Wi
         ];
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): ?array
     {
         $sheet->getStyle('A1:F1')->applyFromArray([
             'font' => [

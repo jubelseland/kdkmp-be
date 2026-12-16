@@ -28,7 +28,7 @@ class SavingTransactionImport implements SkipsOnError, SkipsOnFailure, ToCollect
 
     protected int $failureCount = 0;
 
-    public function collection(Collection $rows)
+    public function collection(Collection $rows): void
     {
         $cooperativeId = Auth::user()?->cooperative_id;
 
@@ -205,7 +205,7 @@ class SavingTransactionImport implements SkipsOnError, SkipsOnFailure, ToCollect
         return $value;
     }
 
-    public function onError(Throwable $e)
+    public function onError(Throwable $e): void
     {
         $this->errors[] = [
             'row' => 'Unknown',
@@ -214,7 +214,7 @@ class SavingTransactionImport implements SkipsOnError, SkipsOnFailure, ToCollect
         ];
     }
 
-    public function onFailure(Failure ...$failures)
+    public function onFailure(Failure ...$failures): void
     {
         foreach ($failures as $failure) {
             $this->errors[] = [

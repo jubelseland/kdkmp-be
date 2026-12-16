@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use Illuminate\Support\Collection;
 use App\Models\ChartOfAccount;
 use App\Models\Cooperative;
 use Carbon\Carbon;
@@ -40,7 +41,7 @@ class GeneralLedgerExport implements FromCollection, WithColumnWidths, WithCusto
         return 'A5'; // Start data from row 5 (after header rows)
     }
 
-    public function collection()
+    public function collection(): Collection
     {
         // Calculate beginning balance date (day before start_date)
         $beginningDate = Carbon::parse($this->startDate)->subDay()->format('Y-m-d');
@@ -122,7 +123,7 @@ class GeneralLedgerExport implements FromCollection, WithColumnWidths, WithCusto
         ];
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): ?array
     {
         // Get cooperative name
         $cooperativeName = $this->cooperative?->name ?? 'Koperasi';

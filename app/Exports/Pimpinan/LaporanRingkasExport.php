@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace App\Exports\Pimpinan;
 
 use App\Enums\ConditionClassification;
+use Maatwebsite\Excel\Concerns\Export;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 
-class LaporanRingkasExport implements WithMultipleSheets
+class LaporanRingkasExport implements Export, WithMultipleSheets
 {
     /**
      * @param  array<string, mixed>  $report

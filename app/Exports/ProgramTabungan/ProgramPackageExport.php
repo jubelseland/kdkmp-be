@@ -2,6 +2,7 @@
 
 namespace App\Exports\ProgramTabungan;
 
+use Illuminate\Support\Collection;
 use App\Models\ProgramPackage;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
@@ -24,7 +25,7 @@ class ProgramPackageExport implements FromCollection, WithHeadings, WithMapping,
     $this->cooperativeId = $cooperativeId;
   }
 
-  public function collection()
+  public function collection(): Collection
   {
     return ProgramPackage::with([
       'programType',
@@ -88,7 +89,7 @@ class ProgramPackageExport implements FromCollection, WithHeadings, WithMapping,
     ];
   }
 
-  public function styles(Worksheet $sheet)
+  public function styles(Worksheet $sheet): ?array
   {
     // Header styling - Background merah dengan teks putih
     $sheet->getStyle('A1:I1')->applyFromArray([

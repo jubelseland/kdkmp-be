@@ -2,6 +2,7 @@
 
 namespace App\Exports\ProgramTabungan;
 
+use Illuminate\Support\Collection;
 use App\Models\ProgramAccount;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
@@ -28,7 +29,7 @@ class ProgramAccountExport implements FromCollection, WithHeadings, WithMapping,
     $this->programPackageId = $programPackageId;
   }
 
-  public function collection()
+  public function collection(): Collection
   {
     $query = ProgramAccount::with([
       'member',
@@ -145,7 +146,7 @@ class ProgramAccountExport implements FromCollection, WithHeadings, WithMapping,
     ];
   }
 
-  public function styles(Worksheet $sheet)
+  public function styles(Worksheet $sheet): ?array
   {
     // Header styling - Background merah dengan teks putih
     $sheet->getStyle('A1:Q1')->applyFromArray([

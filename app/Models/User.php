@@ -107,11 +107,13 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenant
             }
         });
 
-        // Data anggota mengikuti nomor login.
+        // Data anggota dan kurir mengikuti nomor login.
         static::updated(function (User $user): void {
             if ($user->wasChanged('phone') && $user->phone) {
                 Member::withoutGlobalScopes()->where('user_id', $user->id)->get()
                     ->each(fn (Member $member) => $member->update(['phone' => $user->phone]));
+                Courier::withoutGlobalScopes()->where('user_id', $user->id)->get()
+                    ->each(fn (Courier $courier) => $courier->update(['phone' => $user->phone]));
             }
         });
 
@@ -192,6 +194,14 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenant
         }
 
         $this->forceFill(['phone' => $phone])->save();
+    }
+
+    /**
+     * Data kurir yang tertaut ke akun ini.
+     */
+    public function courier(): HasOne
+    {
+        return $this->hasOne(Courier::class);
     }
 
     /**

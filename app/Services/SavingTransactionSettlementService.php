@@ -15,10 +15,14 @@ class SavingTransactionSettlementService
         $processedById ??= Auth::id();
 
         return DB::transaction(function () use ($transaction, $processedById): SavingTransaction {
-            $transaction->refresh();
+            $this->lockTransaction($transaction);
 
             if ($transaction->confirmation_status === 'confirmed') {
                 return $transaction;
+            }
+
+            if ($transaction->confirmation_status !== 'pending' || $transaction->trashed()) {
+                throw new \RuntimeException('Hanya transaksi dengan status Pending yang dapat dikonfirmasi.');
             }
 
             $savingAccount = SavingAccount::lockForUpdate()->find($transaction->saving_account_id);
@@ -27,15 +31,7 @@ class SavingTransactionSettlementService
                 throw new \RuntimeException('Rekening simpanan tidak ditemukan.');
             }
 
-            $lastConfirmedTransaction = SavingTransaction::query()
-                ->where('saving_account_id', $savingAccount->id)
-                ->where('confirmation_status', 'confirmed')
-                ->orderBy('updated_at', 'desc')
-                ->first();
-
-            $balanceBefore = $lastConfirmedTransaction
-                ? (float) $lastConfirmedTransaction->balance_after
-                : (float) ($savingAccount->balance ?? 0);
+            $balanceBefore = (float) $savingAccount->balance;
 
             $amount = (float) ($transaction->amount ?? 0);
             $type = (string) ($transaction->transaction_type ?? '');
@@ -45,6 +41,10 @@ class SavingTransactionSettlementService
             if (in_array($type, ['pokok', 'wajib', 'sukarela'], true)) {
                 $balanceAfter = $balanceBefore + $amount;
             } elseif ($type === 'penarikan') {
+                if ($savingAccount->savingType?->is_withdrawable === false) {
+                    throw new \RuntimeException('Jenis simpanan ini tidak dapat ditarik.');
+                }
+
                 if ($balanceBefore < $amount) {
                     throw new \RuntimeException('Saldo tidak mencukupi untuk penarikan.');
                 }
@@ -89,19 +89,21 @@ class SavingTransactionSettlementService
     {
         $processedById ??= Auth::id();
 
-        $transaction->refresh();
+        return DB::transaction(function () use ($transaction, $reason, $processedById): SavingTransaction {
+            $this->lockTransaction($transaction);
 
-        if ($transaction->confirmation_status !== 'pending') {
-            throw new \RuntimeException('Hanya transaksi dengan status Pending yang dapat ditolak.');
-        }
+            if ($transaction->confirmation_status !== 'pending') {
+                throw new \RuntimeException('Hanya transaksi dengan status Pending yang dapat ditolak.');
+            }
 
-        $transaction->update([
-            'confirmation_status' => 'rejected',
-            'processed_by' => $processedById,
-            'rejection_reason' => $reason,
-        ]);
+            $transaction->update([
+                'confirmation_status' => 'rejected',
+                'processed_by' => $processedById,
+                'rejection_reason' => $reason,
+            ]);
 
-        return $transaction->refresh();
+            return $transaction->refresh();
+        });
     }
 
     public function cancelLastConfirmed(SavingTransaction $transaction, string $reason, ?int $processedById = null): SavingTransaction
@@ -109,7 +111,7 @@ class SavingTransactionSettlementService
         $processedById ??= Auth::id();
 
         return DB::transaction(function () use ($transaction, $reason, $processedById): SavingTransaction {
-            $transaction->refresh();
+            $this->lockTransaction($transaction);
 
             if ($transaction->confirmation_status !== 'confirmed') {
                 throw new \RuntimeException('Hanya transaksi yang sudah dikonfirmasi yang dapat dibatalkan.');
@@ -124,7 +126,8 @@ class SavingTransactionSettlementService
             $lastConfirmedTransaction = SavingTransaction::query()
                 ->where('saving_account_id', $savingAccount->id)
                 ->where('confirmation_status', 'confirmed')
-                ->orderBy('updated_at', 'desc')
+                ->orderByDesc('updated_at')
+                ->orderByDesc('id')
                 ->first();
 
             if (! $lastConfirmedTransaction || $lastConfirmedTransaction->id !== $transaction->id) {
@@ -134,12 +137,20 @@ class SavingTransactionSettlementService
             $amount = (float) ($transaction->amount ?? 0);
             $type = (string) ($transaction->transaction_type ?? '');
 
-            $balanceBefore = (float) ($transaction->balance_before ?? 0);
-            $balanceAfter = (float) ($transaction->balance_after ?? $balanceBefore);
+            $isDeposit = in_array($type, ['pokok', 'wajib', 'sukarela'], true);
+            $balance = (float) $savingAccount->balance;
+
+            if ($isDeposit && $balance < $amount) {
+                throw new \RuntimeException('Saldo tidak mencukupi untuk membatalkan setoran ini.');
+            }
 
             $savingAccount->update([
-                'balance' => $balanceBefore,
-                'total_deposits' => $savingAccount->total_deposits - (in_array($type, ['pokok', 'wajib', 'sukarela'], true) ? $amount : 0),
+                'balance' => match (true) {
+                    $isDeposit => $balance - $amount,
+                    $type === 'penarikan' => $balance + $amount,
+                    default => $balance,
+                },
+                'total_deposits' => $savingAccount->total_deposits - ($isDeposit ? $amount : 0),
                 'total_withdrawals' => $savingAccount->total_withdrawals - ($type === 'penarikan' ? $amount : 0),
             ]);
 
@@ -148,7 +159,6 @@ class SavingTransactionSettlementService
                 'confirmation_status' => 'cancelled',
                 'processed_by' => $processedById,
                 'rejection_reason' => $reason,
-                'balance_after' => $balanceAfter,
             ]);
 
             if ($transaction->saving_obligation_id) {
@@ -168,5 +178,16 @@ class SavingTransactionSettlementService
 
             return $transaction->refresh();
         });
+    }
+
+    /**
+     * Kunci baris transaksi lalu muat ulang statusnya, supaya dua persetujuan bersamaan
+     * tidak sama-sama mengubah saldo.
+     */
+    private function lockTransaction(SavingTransaction $transaction): void
+    {
+        $locked = SavingTransaction::query()->withTrashed()->lockForUpdate()->findOrFail($transaction->id);
+
+        $transaction->setRawAttributes($locked->getAttributes(), true);
     }
 }

@@ -2,14 +2,15 @@
 
 namespace App\Models;
 
+use App\Traits\GuardsFinancialDeletion;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SavingObligation extends Model
 {
-    use SoftDeletes;
+    use GuardsFinancialDeletion, SoftDeletes;
 
     protected $fillable = [
         'cooperative_id',
@@ -85,7 +86,7 @@ class SavingObligation extends Model
                 $obligation->remaining_amount = $obligation->savingType->minimum_amount;
 
                 // Set is_release hanya jika belum di-set
-                if (!isset($obligation->is_release)) {
+                if (! isset($obligation->is_release)) {
                     $obligation->is_release = false; // Default belum ditampilkan ke anggota
                 }
             }
@@ -123,5 +124,12 @@ class SavingObligation extends Model
         $this->update([
             'paid_amount' => $totalPaid,
         ]);
+    }
+
+    public function isDeletionLocked(bool $forceDelete = false): bool
+    {
+        return (float) $this->paid_amount > 0
+            || $this->savingTransactions()->where('confirmation_status', 'pending')->exists()
+            || $this->savingTransactions()->withTrashed()->where('confirmation_status', 'confirmed')->exists();
     }
 }

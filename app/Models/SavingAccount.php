@@ -2,14 +2,15 @@
 
 namespace App\Models;
 
+use App\Traits\GuardsFinancialDeletion;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SavingAccount extends Model
 {
-    use SoftDeletes;
+    use GuardsFinancialDeletion, SoftDeletes;
 
     protected $fillable = [
         'cooperative_id',
@@ -68,5 +69,32 @@ class SavingAccount extends Model
     public function savingWithdrawals(): HasMany
     {
         return $this->hasMany(SavingWithdrawal::class);
+    }
+
+    /**
+     * Saldo yang masih bisa diajukan untuk ditarik setelah dikurangi penarikan yang belum dicairkan.
+     * Query-nya mengunci baris, jadi panggil di dalam transaksi setelah rekening dikunci.
+     *
+     * @param  list<string>  $reservedStatuses
+     */
+    public function availableForWithdrawal(array $reservedStatuses = ['requested', 'approved'], ?int $exceptWithdrawalId = null): float
+    {
+        $reserved = $this->savingWithdrawals()
+            ->whereIn('status', $reservedStatuses)
+            ->when($exceptWithdrawalId, fn ($query) => $query->whereKeyNot($exceptWithdrawalId))
+            ->lockForUpdate()
+            ->pluck('amount')
+            ->sum();
+
+        return max(0.0, (float) $this->balance - (float) $reserved);
+    }
+
+    public function isDeletionLocked(bool $forceDelete = false): bool
+    {
+        return (float) $this->balance !== 0.0
+            || $this->savingTransactions()->where('confirmation_status', 'pending')->exists()
+            || $this->savingTransactions()->withTrashed()->where('confirmation_status', 'confirmed')->exists()
+            || $this->savingWithdrawals()->whereIn('status', ['requested', 'approved'])->exists()
+            || $this->savingWithdrawals()->withTrashed()->where('status', 'disbursed')->exists();
     }
 }

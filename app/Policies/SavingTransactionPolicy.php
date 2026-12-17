@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
-use Illuminate\Foundation\Auth\User as AuthUser;
 use App\Models\SavingTransaction;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Foundation\Auth\User as AuthUser;
 
 class SavingTransactionPolicy
 {
     use HandlesAuthorization;
-    
+
     public function viewAny(AuthUser $authUser): bool
     {
         return $authUser->can('ViewAny:SavingTransaction');
@@ -33,6 +33,11 @@ class SavingTransactionPolicy
     }
 
     public function delete(AuthUser $authUser, SavingTransaction $savingTransaction): bool
+    {
+        return $authUser->can('Delete:SavingTransaction');
+    }
+
+    public function deleteAny(AuthUser $authUser): bool
     {
         return $authUser->can('Delete:SavingTransaction');
     }
@@ -66,5 +71,4 @@ class SavingTransactionPolicy
     {
         return $authUser->can('Reorder:SavingTransaction');
     }
-
 }

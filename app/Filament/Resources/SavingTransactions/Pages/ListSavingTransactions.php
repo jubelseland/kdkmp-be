@@ -33,6 +33,7 @@ class ListSavingTransactions extends ListRecords
     {
         return [
             Action::make('import_excel')
+                ->authorize(fn (): bool => Auth::user()?->can('Create:SavingTransaction') ?? false)
                 ->label('Import Excel')
                 ->icon('heroicon-o-document-arrow-down')
                 ->color('success')
@@ -102,7 +103,7 @@ class ListSavingTransactions extends ListRecords
                         } else {
                             Notification::make()
                                 ->title('Import Berhasil!')
-                                ->body("Berhasil import {$successCount} transaksi. Semua transaksi berstatus 'Pending' dan menunggu persetujuan.")
+                                ->body("Berhasil import {$successCount} transaksi. Semua transaksi sudah dikonfirmasi dan saldo rekening sudah diperbarui.")
                                 ->success()
                                 ->duration(5000)
                                 ->send();

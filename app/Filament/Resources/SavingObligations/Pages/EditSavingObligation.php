@@ -7,6 +7,7 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Database\Eloquent\Model;
 
 class EditSavingObligation extends EditRecord
 {
@@ -20,8 +21,10 @@ class EditSavingObligation extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            DeleteAction::make(),
-            ForceDeleteAction::make(),
+            DeleteAction::make()
+                ->visible(fn (Model $record): bool => ! $record->isDeletionLocked()),
+            ForceDeleteAction::make()
+                ->visible(fn (Model $record): bool => ! $record->isDeletionLocked(true)),
             RestoreAction::make(),
         ];
     }

@@ -44,9 +44,7 @@ class SavingTransactionObserver
                 NotificationService::notifyMemberPaymentSuccess($member, $savingTransaction, $obligation);
             }
 
-            // Create auto journal entry (draft status)
-            // AutoJournalService will check for existing journal to avoid duplicates
-            AutoJournalService::createFromSavingTransaction($savingTransaction);
+            $this->postJournal($savingTransaction);
 
             $this->enqueueSimkopdesReportIfConfigured($savingTransaction);
         }
@@ -78,13 +76,7 @@ class SavingTransactionObserver
                     NotificationService::notifyMemberPaymentSuccess($member, $savingTransaction, $obligation);
                 }
 
-                // Create auto journal entry (draft status) - always create regardless of member
-                $journal = AutoJournalService::createFromSavingTransaction($savingTransaction);
-                if ($journal) {
-                    Log::info("SavingTransactionObserver: Auto journal created successfully for transaction #{$savingTransaction->id}: {$journal->journal_number}");
-                } else {
-                    Log::error("SavingTransactionObserver: Failed to create auto journal for transaction #{$savingTransaction->id}");
-                }
+                $this->postJournal($savingTransaction);
 
                 $this->enqueueSimkopdesReportIfConfigured($savingTransaction);
             } elseif ($savingTransaction->confirmation_status === 'rejected') {
@@ -108,6 +100,16 @@ class SavingTransactionObserver
                     Log::info("SavingTransactionObserver: Reversal journal created for non-confirmed state for transaction #{$savingTransaction->id}: {$reversalJournal->journal_number}");
                 }
             }
+        }
+    }
+
+    /**
+     * Kegagalan jurnal tidak membatalkan transaksi (uang sudah diterima), tetapi pengurus harus tahu.
+     */
+    private function postJournal(SavingTransaction $transaction): void
+    {
+        if (AutoJournalService::createFromSavingTransaction($transaction) === null) {
+            NotificationService::notifyJournalFailed($transaction);
         }
     }
 

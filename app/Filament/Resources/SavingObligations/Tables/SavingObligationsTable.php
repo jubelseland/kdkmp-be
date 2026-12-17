@@ -203,6 +203,7 @@ class SavingObligationsTable
                     UnreleaseObligationsBulkAction::make(),
 
                     BulkAction::make('mark_paid')
+                        ->authorize(fn (): bool => Auth::user()?->can('Update:SavingObligation') ?? false)
                         ->label('Tandai sebagai Lunas')
                         ->icon('heroicon-o-check-circle')
                         ->color('success')

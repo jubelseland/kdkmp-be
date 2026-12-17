@@ -174,6 +174,7 @@ class SavingWithdrawalsTable
                 ActionGroup::make([
                     // EditAction::make(),
                     Action::make('approve')
+                        ->authorize('update')
                         ->label('Setujui')
                         ->icon('heroicon-o-check-badge')
                         ->color('success')
@@ -204,17 +205,18 @@ class SavingWithdrawalsTable
                         }),
 
                     Action::make('reject')
-                        ->label('Tolak')
+                        ->authorize('update')
+                        ->label(fn ($record): string => $record?->status === 'approved' ? 'Batalkan Persetujuan' : 'Tolak')
                         ->icon('heroicon-o-x-circle')
                         ->color('danger')
-                        ->visible(fn ($record) => $record && $record->status === 'requested')
+                        ->visible(fn ($record) => $record && in_array($record->status, ['requested', 'approved'], true))
                         ->requiresConfirmation()
-                        ->modalHeading('Tolak Permintaan Penarikan Simpanan')
-                        ->modalDescription('Apakah Anda yakin ingin menolak permintaan penarikan simpanan ini?')
+                        ->modalHeading(fn ($record): string => $record?->status === 'approved' ? 'Batalkan Penarikan yang Sudah Disetujui' : 'Tolak Permintaan Penarikan Simpanan')
+                        ->modalDescription('Penarikan akan berstatus ditolak dan anggota diberi tahu. Saldo rekening tidak berubah.')
                         ->form([
                             Textarea::make('approval_notes')
-                                ->label('Alasan Penolakan')
-                                ->placeholder('Masukkan alasan penolakan')
+                                ->label('Alasan')
+                                ->placeholder('Masukkan alasannya')
                                 ->required()
                                 ->rows(3),
                         ])
@@ -241,6 +243,7 @@ class SavingWithdrawalsTable
                         }),
 
                     Action::make('disburse')
+                        ->authorize('update')
                         ->label('Cairkan')
                         ->icon('heroicon-m-banknotes')
                         ->color('info')

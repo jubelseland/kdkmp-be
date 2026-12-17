@@ -3,13 +3,14 @@
 namespace App\Models;
 
 use App\Helpers\NumberGenerator;
+use App\Traits\GuardsFinancialDeletion;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SavingWithdrawal extends Model
 {
-    use SoftDeletes;
+    use GuardsFinancialDeletion, SoftDeletes;
 
     protected $fillable = [
         'cooperative_id',
@@ -101,5 +102,10 @@ class SavingWithdrawal extends Model
                 );
             }
         });
+    }
+
+    public function isDeletionLocked(bool $forceDelete = false): bool
+    {
+        return $this->getOriginal('status') === 'disbursed';
     }
 }

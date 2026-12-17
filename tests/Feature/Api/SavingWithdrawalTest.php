@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\CooperativeType;
+use App\Exceptions\SavingOperationException;
 use App\Models\Cooperative;
 use App\Models\Member;
 use App\Models\MemberBankAccount;
@@ -8,6 +9,7 @@ use App\Models\SavingAccount;
 use App\Models\SavingType;
 use App\Models\SavingWithdrawal;
 use App\Models\User;
+use App\Services\SavingWithdrawalService;
 
 beforeEach(function () {
     $this->cooperative = Cooperative::create([
@@ -246,4 +248,35 @@ it('menolak pembatalan penarikan yang sudah diproses', function () {
 
     $response->assertStatus(422)
         ->assertJsonPath('code', 'saving.withdrawal_not_cancellable');
+});
+
+it('menolak penarikan untuk jenis simpanan yang tidak bisa ditarik', function () {
+    $this->savingType->update(['is_withdrawable' => false]);
+
+    $this->actingAs($this->user)->postJson('/api/savings/withdrawals', [
+        'saving_account_id' => $this->savingAccount->id,
+        'member_bank_account_id' => $this->bankAccount->id,
+        'amount' => 25000,
+    ])
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'saving.not_withdrawable');
+
+    expect(SavingWithdrawal::query()->count())->toBe(0);
+});
+
+it('tidak menyetujui penarikan yang jenis simpanannya tidak bisa ditarik', function () {
+    $withdrawal = SavingWithdrawal::create([
+        'cooperative_id' => $this->cooperative->id,
+        'member_id' => $this->member->id,
+        'saving_account_id' => $this->savingAccount->id,
+        'member_bank_account_id' => $this->bankAccount->id,
+        'amount' => 25000,
+        'status' => 'requested',
+        'request_date' => now()->toDateString(),
+    ]);
+    $this->savingType->update(['is_withdrawable' => false]);
+
+    expect(fn () => app(SavingWithdrawalService::class)->approve($withdrawal, $this->user->id))
+        ->toThrow(SavingOperationException::class)
+        ->and($withdrawal->fresh()->status)->toBe('requested');
 });

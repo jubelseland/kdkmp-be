@@ -250,9 +250,11 @@ class SavingController extends Controller
                     'obligations' => SavingObligationListResource::collection($obligations),
                     'summary' => [
                         'total_obligations' => $obligations->total(),
-                        'total_obligated_amount' => (float) $obligations->sum('obligated_amount'),
-                        'total_paid_amount' => (float) $obligations->sum('paid_amount'),
-                        'total_remaining_amount' => (float) $obligations->sum('remaining_amount'),
+                        ...$this->savingRepository->summarizeObligations(
+                            (int) $member->id,
+                            (int) $user->cooperative_id,
+                            $filters,
+                        ),
                     ],
                 ],
                 $obligations,

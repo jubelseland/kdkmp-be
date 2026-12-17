@@ -2,14 +2,15 @@
 
 namespace App\Models;
 
+use App\Traits\GuardsFinancialDeletion;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SavingType extends Model
 {
-    use SoftDeletes;
+    use GuardsFinancialDeletion, SoftDeletes;
 
     protected $fillable = [
         'cooperative_id',
@@ -58,5 +59,18 @@ class SavingType extends Model
     public function savingObligations(): HasMany
     {
         return $this->hasMany(SavingObligation::class);
+    }
+
+    /**
+     * Hapus permanen ikut menghapus rekening, tagihan, dan transaksi lewat cascade database.
+     */
+    public function isDeletionLocked(bool $forceDelete = false): bool
+    {
+        if ($forceDelete) {
+            return $this->savingAccounts()->withTrashed()->exists()
+                || $this->savingObligations()->withTrashed()->exists();
+        }
+
+        return $this->savingAccounts()->where('balance', '!=', 0)->exists();
     }
 }

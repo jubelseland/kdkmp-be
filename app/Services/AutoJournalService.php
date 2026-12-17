@@ -1073,7 +1073,8 @@ class AutoJournalService
             }
 
             // Calculate total from items if total is 0
-            $total = $inventory->total;
+            // Barang keluar selalu dihitung dari baris, karena harganya baru diketahui setelah FIFO terpakai.
+            $total = $inventory->type === 'out' ? 0 : $inventory->total;
             if ($total == 0) {
                 $total = $inventory->inventoryItems->sum(function ($item) {
                     return ($item->cost_price ?? 0) * ($item->quantity ?? 0);

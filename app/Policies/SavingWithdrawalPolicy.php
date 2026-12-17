@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
-use Illuminate\Foundation\Auth\User as AuthUser;
 use App\Models\SavingWithdrawal;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Foundation\Auth\User as AuthUser;
 
 class SavingWithdrawalPolicy
 {
     use HandlesAuthorization;
-    
+
     public function viewAny(AuthUser $authUser): bool
     {
         return $authUser->can('ViewAny:SavingWithdrawal');
@@ -33,6 +33,11 @@ class SavingWithdrawalPolicy
     }
 
     public function delete(AuthUser $authUser, SavingWithdrawal $savingWithdrawal): bool
+    {
+        return $authUser->can('Delete:SavingWithdrawal');
+    }
+
+    public function deleteAny(AuthUser $authUser): bool
     {
         return $authUser->can('Delete:SavingWithdrawal');
     }
@@ -66,5 +71,4 @@ class SavingWithdrawalPolicy
     {
         return $authUser->can('Reorder:SavingWithdrawal');
     }
-
 }

@@ -202,8 +202,8 @@ it('menolak pengajuan baru jika anggota sudah resigned', function () {
         ->postJson('/api/resignations', [
             'reason' => 'Mencoba mengajukan ulang setelah resign',
         ])
-        ->assertStatus(400)
-        ->assertJsonPath('code', 'resignation.already_resigned');
+        ->assertForbidden()
+        ->assertJsonPath('code', 'member.not_active');
 });
 
 it('menolak pembatalan resign yang tidak pending', function () {

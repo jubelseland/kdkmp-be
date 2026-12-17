@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Orders\Schemas;
 
+use App\Models\Order;
 use Filament\Infolists\Components\ImageEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
@@ -125,6 +126,23 @@ class OrderInfolist
                                     ])
                                     ->collapsible(),
 
+                                Section::make('Pembayaran Gabungan')
+                                    ->description('Pesanan dari satu checkout yang dibayar sekaligus')
+                                    ->icon('heroicon-o-link')
+                                    ->schema([
+                                        TextEntry::make('checkout_order_numbers')
+                                            ->label('Pesanan dalam Checkout')
+                                            ->state(fn (Order $record): array => $record->checkoutSummary()['order_numbers'] ?? [])
+                                            ->badge(),
+                                        TextEntry::make('checkout_total')
+                                            ->label('Total yang Dibayar')
+                                            ->state(fn (Order $record): ?float => $record->checkoutSummary()['total_amount'] ?? null)
+                                            ->money('IDR', decimalPlaces: 0)
+                                            ->weight('bold'),
+                                    ])
+                                    ->columns(2)
+                                    ->visible(fn (Order $record): bool => $record->checkoutSummary() !== null),
+
                                 Section::make('Alamat Pengiriman')
                                     ->description('Alamat tujuan pengiriman')
                                     ->icon('heroicon-o-map-pin')
@@ -159,13 +177,14 @@ class OrderInfolist
                                     ->schema([
                                         Grid::make(2)
                                             ->schema([
-                                                TextEntry::make('member.full_name')
-                                                    ->label('Nama Anggota')
+                                                TextEntry::make('customer_name')
+                                                    ->label('Nama Pemesan')
                                                     ->weight('bold')
                                                     ->color('primary')
                                                     ->copyable()
                                                     ->copyMessage('Nama anggota disalin!'),
                                                 TextEntry::make('member.member_number')
+                                                    ->placeholder('Pelanggan umum')
                                                     ->label('Nomor Anggota')
                                                     ->copyable()
                                                     ->copyMessage('Nomor anggota disalin!')
@@ -175,17 +194,18 @@ class OrderInfolist
                                             ]),
                                         Grid::make(2)
                                             ->schema([
-                                                TextEntry::make('member.phone')
+                                                TextEntry::make('customer_phone')
                                                     ->label('No. Telepon')
                                                     ->copyable()
                                                     ->copyMessage('Nomor telepon disalin!')
                                                     ->icon('heroicon-o-phone'),
-                                                TextEntry::make('member.user.email')
+                                                TextEntry::make('customer_email')
+                                                    ->state(fn ($record): ?string => $record->recipientUser()?->email)
                                                     ->label('Email')
                                                     ->copyable()
                                                     ->copyMessage('Email disalin!')
                                                     ->icon('heroicon-o-envelope')
-                                                    ->url(fn ($record) => $record->member->user ? "mailto:{$record->member->user->email}" : null)
+                                                    ->url(fn ($record) => $record->recipientUser()?->email ? "mailto:{$record->recipientUser()->email}" : null)
                                                     ->placeholder('Tidak ada email'),
                                             ]),
                                     ])

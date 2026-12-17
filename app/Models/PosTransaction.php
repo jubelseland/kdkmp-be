@@ -17,6 +17,7 @@ class PosTransaction extends Model
         'store_id',
         'cooperative_id',
         'cashier_id',
+        'pos_shift_id',
         'member_id',
         'customer_name',
         'subtotal',
@@ -41,6 +42,7 @@ class PosTransaction extends Model
         'cash_received' => 'decimal:2',
         'change_amount' => 'decimal:2',
         'transaction_date' => 'date',
+        'refunded_at' => 'datetime',
         'offline_created_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
@@ -69,6 +71,14 @@ class PosTransaction extends Model
     public function cashier(): BelongsTo
     {
         return $this->belongsTo(User::class, 'cashier_id');
+    }
+
+    /**
+     * Shift kasir tempat transaksi ini dibuat (null untuk transaksi sebelum fitur shift).
+     */
+    public function shift(): BelongsTo
+    {
+        return $this->belongsTo(PosShift::class, 'pos_shift_id');
     }
 
     /**

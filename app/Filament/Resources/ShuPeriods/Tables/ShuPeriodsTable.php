@@ -2,10 +2,12 @@
 
 namespace App\Filament\Resources\ShuPeriods\Tables;
 
+use App\Models\Member;
 use App\Models\ShuPeriod;
 use App\Services\ShuCalculationService;
 use App\Services\ShuDistributionService;
 use App\Services\ShuJournalService;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -16,13 +18,32 @@ use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
-use Filament\Actions\Action;
 use Filament\Tables\Table;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 
 class ShuPeriodsTable
 {
+    private static function previewContent(ShuPeriod $period): View
+    {
+        $view = 'filament.resources.shu-periods.components.distribution-preview';
+
+        try {
+            $preview = app(ShuDistributionService::class)->preview($period);
+        } catch (\Exception $exception) {
+            return view($view, ['error' => $exception->getMessage()]);
+        }
+
+        return view($view, [
+            'error' => null,
+            'preview' => $preview,
+            'members' => Member::whereKey(array_keys($preview['members']))
+                ->orderBy('full_name')
+                ->get(['id', 'full_name', 'member_number']),
+        ]);
+    }
+
     public static function configure(Table $table): Table
     {
         return $table
@@ -73,18 +94,18 @@ class ShuPeriodsTable
                     ->money('IDR', decimalPlaces: 0)
                     ->summarize(Sum::make()->money('IDR', decimalPlaces: 0))
                     ->sortable()
-                    ->color(fn($record) => $record->shu_amount < 0 ? 'danger' : 'success'),
+                    ->color(fn ($record) => $record->shu_amount < 0 ? 'danger' : 'success'),
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
-                    ->color(fn($state) => match ($state) {
+                    ->color(fn ($state) => match ($state) {
                         'draft' => 'gray',
                         'calculated' => 'info',
                         'distributed' => 'success',
                         'closed' => 'primary',
                         default => 'gray',
                     })
-                    ->formatStateUsing(fn($state) => ucwords(str_replace('_', ' ', $state)))
+                    ->formatStateUsing(fn ($state) => ucwords(str_replace('_', ' ', $state)))
                     ->sortable(),
             ])
             ->filters([
@@ -102,10 +123,10 @@ class ShuPeriodsTable
                 Action::make('view-allocation')
                     ->label('Lihat Alokasi')
                     ->icon('heroicon-o-chart-pie')
-                    ->modalHeading(fn(ShuPeriod $record) => "Alokasi SHU {$record->period_year}")
+                    ->modalHeading(fn (ShuPeriod $record) => "Alokasi SHU {$record->period_year}")
                     ->modalWidth('6xl')
-                    ->visible(fn(ShuPeriod $record) => $record->allocations()->exists())
-                    ->modalContent(fn(ShuPeriod $record) => view('filament.resources.shu-periods.components.allocation-summary', [
+                    ->visible(fn (ShuPeriod $record) => $record->allocations()->exists())
+                    ->modalContent(fn (ShuPeriod $record) => view('filament.resources.shu-periods.components.allocation-summary', [
                         'record' => $record,
                         'allocations' => $record->allocations()->orderBy('order')->get(),
                     ]))
@@ -114,7 +135,7 @@ class ShuPeriodsTable
                     ->label('Hitung SHU')
                     ->icon('heroicon-o-calculator')
                     ->requiresConfirmation()
-                    ->visible(fn(ShuPeriod $record) => in_array($record->status, ['draft', 'calculated']))
+                    ->visible(fn (ShuPeriod $record) => in_array($record->status, ['draft', 'calculated']))
                     ->action(function (ShuPeriod $record) {
                         try {
                             app(ShuCalculationService::class)->recalculateShu($record, Auth::id());
@@ -137,13 +158,21 @@ class ShuPeriodsTable
                                 ->send();
                         }
                     }),
+                Action::make('preview-shu')
+                    ->label('Pratinjau Pembagian')
+                    ->icon('heroicon-o-eye')
+                    ->modalHeading(fn (ShuPeriod $record) => "Pratinjau Pembagian SHU {$record->period_year}")
+                    ->modalWidth('6xl')
+                    ->visible(fn (ShuPeriod $record) => $record->status === 'calculated')
+                    ->modalContent(fn (ShuPeriod $record) => self::previewContent($record))
+                    ->modalSubmitAction(false),
                 Action::make('distribute-shu')
                     ->label('Bagikan SHU')
                     ->icon('heroicon-o-gift')
                     ->requiresConfirmation()
                     ->modalHeading('Bagikan SHU dan Buat Jurnal')
                     ->modalDescription('Aksi ini akan membagikan SHU ke anggota dan membuat jurnal pembagian SHU secara otomatis.')
-                    ->visible(fn(ShuPeriod $record) => $record->status === 'calculated')
+                    ->visible(fn (ShuPeriod $record) => $record->status === 'calculated')
                     ->action(function (ShuPeriod $record) {
                         try {
                             // 1. Bagikan SHU ke anggota

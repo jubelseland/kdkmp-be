@@ -92,7 +92,11 @@ class MemberInfolist
                             TextEntry::make('resign_date')
                                 ->label('Tanggal Keluar')
                                 ->date('d F Y')
-                                ->visible(fn (Member $record): bool => $record->resign_date !== null),
+                                ->visible(fn (Member $record): bool => $record->resign_date !== null && $record->membership_status !== 'inactive'),
+                            TextEntry::make('rejection_reason')
+                                ->label('Alasan Penolakan')
+                                ->columnSpanFull()
+                                ->visible(fn (Member $record): bool => filled($record->rejection_reason)),
                         ]),
 
                     Section::make('Alamat & Kontak Darurat')

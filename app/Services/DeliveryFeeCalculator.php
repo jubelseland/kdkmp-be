@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\OrderOperationException;
 use App\Helpers\DistanceCalculator;
 use App\Models\DeliverySetting;
 use App\Models\Store;
@@ -14,17 +15,18 @@ class DeliveryFeeCalculator
     /**
      * Hitung ongkir berdasarkan jarak dan berat
      *
-     * @param int $storeId ID toko
-     * @param float $destinationLat Latitude alamat tujuan
-     * @param float $destinationLon Longitude alamat tujuan
-     * @param float $totalWeight Total berat produk dalam kg (default: 0)
+     * @param  int  $storeId  ID toko
+     * @param  float  $destinationLat  Latitude alamat tujuan
+     * @param  float  $destinationLon  Longitude alamat tujuan
+     * @param  float  $totalWeight  Total berat produk dalam kg (default: 0)
      * @return array [
-     *   'distance' => float,
-     *   'base_fee' => float,
-     *   'weight_fee' => float,
-     *   'total_fee' => float,
-     *   'breakdown' => array
-     * ]
+     *               'distance' => float,
+     *               'base_fee' => float,
+     *               'weight_fee' => float,
+     *               'total_fee' => float,
+     *               'breakdown' => array
+     *               ]
+     *
      * @throws \Exception
      */
     public function calculate(
@@ -36,7 +38,7 @@ class DeliveryFeeCalculator
         // 1. Ambil data toko
         $store = Store::find($storeId);
 
-        if (!$store) {
+        if (! $store) {
             throw new \Exception("Toko dengan ID {$storeId} tidak ditemukan");
         }
 
@@ -55,7 +57,7 @@ class DeliveryFeeCalculator
             ->where('is_active', true)
             ->first();
 
-        if (!$deliverySetting) {
+        if (! $deliverySetting) {
             return $this->returnZeroFee('Pengaturan ongkir belum diatur untuk koperasi ini');
         }
 
@@ -113,10 +115,29 @@ class DeliveryFeeCalculator
     }
 
     /**
-     * Return zero fee dengan alasan
+     * Sama dengan calculate(), tetapi menolak bila ongkir tidak bisa dihitung
+     * (koordinat atau pengaturan ongkir belum ada), supaya tidak menjadi gratis.
      *
-     * @param string $reason
-     * @return array
+     * @return array{distance: float, base_fee: float, weight_fee: float, total_fee: float, breakdown: array<string, mixed>}
+     *
+     * @throws OrderOperationException
+     */
+    public function calculateOrFail(int $storeId, float $destinationLat, float $destinationLon, float $totalWeight = 0): array
+    {
+        $result = $this->calculate($storeId, $destinationLat, $destinationLon, $totalWeight);
+
+        if (isset($result['breakdown']['reason'])) {
+            throw OrderOperationException::unprocessable(
+                'Pengantaran belum tersedia: '.$result['breakdown']['reason'].'. Silakan pilih ambil di toko.',
+                'order.delivery_unavailable',
+            );
+        }
+
+        return $result;
+    }
+
+    /**
+     * Return zero fee dengan alasan
      */
     private function returnZeroFee(string $reason): array
     {
@@ -140,4 +161,3 @@ class DeliveryFeeCalculator
         ];
     }
 }
-

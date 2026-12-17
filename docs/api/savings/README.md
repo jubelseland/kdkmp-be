@@ -133,7 +133,7 @@ Termasuk `saving_type` lengkap (`minimum_amount`, `is_mandatory`, `is_withdrawab
 | Query | Nilai |
 | --- | --- |
 | `saving_account_id` | int |
-| `transaction_type` | string |
+| `transaction_type` | `pokok` \| `wajib` \| `sukarela` \| `penarikan` \| `jasa` |
 | `flow` | `deposit` \| `withdrawal` |
 | `confirmation_status` | `pending` \| `confirmed` \| `rejected` |
 | `date_from`, `date_to` | `Y-m-d` |
@@ -142,6 +142,8 @@ Termasuk `saving_type` lengkap (`minimum_amount`, `is_mandatory`, `is_withdrawab
 
 **200** — `data.transactions[]` + pagination.  
 List **tanpa** `balance_before` / `transfer_proof`. `transaction_date` = `Y-m-d`.
+
+**Jasa simpanan (`jasa`)** — bunga yang ditambahkan pengurus ke saldo, langsung `confirmed`, bertanggal akhir bulan yang dihitung. `amount` sudah bersih setelah pajak. Tampilkan sebagai "Jasa Simpanan" dan sebagai uang masuk (ikut di `flow=deposit`). Jasa yang dibayar tunai tidak muncul sebagai transaksi. Client harus tetap berjalan bila menerima `transaction_type` yang belum dikenal.
 
 ### Detail
 
@@ -168,6 +170,10 @@ List **tanpa** `balance_before` / `transfer_proof`. `transaction_date` = `Y-m-d`
 | `page`, `per_page` | |
 
 **200** — `data.obligations[]` + pagination.
+
+`total_obligated_amount`, `total_paid_amount`, dan `total_remaining_amount` menjumlahkan **semua halaman** sesuai filter; jangan dijumlahkan lagi antar halaman.
+
+Untuk jenis simpanan dengan tagihan otomatis, tagihan bulan berjalan dibuat dan dirilis tiap tanggal 1, disertai notifikasi ke anggota. `monthly_due_date` hanya keterangan dan belum memengaruhi status.
 
 ### Detail
 
@@ -247,6 +253,10 @@ Header: `Idempotency-Key` (wajib di v1)
 
 Opsional: `transfer_proof`.
 
+- Boleh beberapa bulan dan jenis simpanan sekaligus; hasilnya satu transaksi per tagihan.
+- Nominal selalu sisa tagihan penuh (tidak bisa dicicil). Dengan VA, satu pembayaran sebesar totalnya.
+- Semua atau tidak sama sekali: satu ID yang tidak bisa dibayar menolak seluruh permintaan.
+
 | HTTP | `code` |
 | --- | --- |
 | 404 | `saving.obligation_not_found` |
@@ -290,9 +300,12 @@ Header: `Idempotency-Key` (wajib di v1)
   "saving_account_id": 1,
   "amount": 25000,
   "reason": "Keperluan pribadi",
+  "disbursement_method": "transfer",
   "member_bank_account_id": 3
 }
 ```
+
+`disbursement_method` opsional: `cash` atau `transfer`. `member_bank_account_id` wajib **kecuali** `disbursement_method = cash` (bila `cash`, rekening yang ikut dikirim diabaikan). Tanpa `disbursement_method`, rekening tetap wajib dan cara pencairan ditentukan pengurus. Pada daftar dan detail, `member_bank_account` bisa `null`, dan `disbursement_method` bisa sudah terisi sejak `requested`.
 
 **201**
 
@@ -310,12 +323,17 @@ Header: `Idempotency-Key` (wajib di v1)
 
 Saldo rekening **belum** berkurang saat status `requested` (dipotong saat proses admin/disbursement sesuai aturan bisnis server).
 
+- Saldo yang bisa ditarik = `balance` dikurangi penarikan lain yang belum selesai (`requested` dan `approved`), jadi `saving.insufficient_balance` bisa muncul walau `balance` terlihat cukup. Nilai ini belum dikirim API.
+- Sembunyikan aksi tarik bila jenis simpanan `is_withdrawable = false` (`saving.not_withdrawable`).
+- `approved` belum final: pengurus masih bisa membatalkannya menjadi `rejected` sebelum dicairkan.
+
 | HTTP | `code` |
 | --- | --- |
 | 404 | `saving.account_not_found` |
 | 404 | `saving.bank_account_not_found` |
 | 422 | `saving.insufficient_balance` |
 | 422 | `saving.minimum_withdrawal_not_met` |
+| 422 | `saving.not_withdrawable` |
 | 422 | `validation_failed` |
 
 ### Batalkan
@@ -345,6 +363,7 @@ Hanya jika status masih `requested`.
 | `saving.insufficient_balance` | 422 | Saldo tidak cukup untuk penarikan |
 | `saving.minimum_withdrawal_not_met` | 422 | Di bawah minimum penarikan |
 | `saving.withdrawal_not_cancellable` | 422 | Bukan status `requested` |
+| `saving.not_withdrawable` | 422 | Jenis simpanan tidak boleh ditarik |
 | `saving.obligation_already_paid` | 422 | Tagihan sudah lunas |
 | `saving.obligation_already_covered` | 422 | Sudah tertutup pembayaran lain |
 | `saving.no_payable_transactions` | 422 | Tidak ada transaksi yang bisa dibayar |

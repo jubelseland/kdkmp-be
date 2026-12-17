@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Models\Order;
+use App\Models\User;
 use App\Repositories\Contracts\OrderRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -13,7 +14,7 @@ class OrderRepository implements OrderRepositoryInterface
     /**
      * Get paginated orders for a member
      */
-    public function getPaginatedByMember(int $memberId, array $filters = [], int $perPage = 10): LengthAwarePaginator
+    public function getPaginatedByBuyer(User $buyer, array $filters = [], int $perPage = 10): LengthAwarePaginator
     {
         $query = Order::with([
             'orderDetails.product',
@@ -22,7 +23,7 @@ class OrderRepository implements OrderRepositoryInterface
             'courier',
             'latestDeliveryTracking',
         ])
-            ->where('member_id', $memberId)
+            ->ownedBy($buyer)
             ->visibleToMember($filters['status'] ?? null);
 
         // Apply filters
@@ -56,7 +57,7 @@ class OrderRepository implements OrderRepositoryInterface
     /**
      * Get order by ID for a specific member
      */
-    public function findByIdAndMember(int $orderId, int $memberId): ?Order
+    public function findByIdAndBuyer(int $orderId, User $buyer): ?Order
     {
         return Order::with([
             'orderDetails.product',
@@ -69,7 +70,7 @@ class OrderRepository implements OrderRepositoryInterface
             'deliveryTrackings.courier',
         ])
             ->where('id', $orderId)
-            ->where('member_id', $memberId)
+            ->ownedBy($buyer)
             ->first();
     }
 
@@ -77,11 +78,11 @@ class OrderRepository implements OrderRepositoryInterface
      * Get order by ID for a specific member with a pessimistic lock.
      * Must be called inside a database transaction.
      */
-    public function findByIdAndMemberForUpdate(int $orderId, int $memberId): ?Order
+    public function findByIdAndBuyerForUpdate(int $orderId, User $buyer): ?Order
     {
         return Order::query()
             ->where('id', $orderId)
-            ->where('member_id', $memberId)
+            ->ownedBy($buyer)
             ->lockForUpdate()
             ->first();
     }

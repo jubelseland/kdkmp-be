@@ -58,7 +58,7 @@ class MemberDocumentsRelationManager extends RelationManager
                 ->helperText('Maksimal 2MB. Format yang diperbolehkan: PDF, JPG, PNG, JPEG.')
                 ->directory('members/documents')
                 ->disk('s3-proxy')
-                ->visibility('public')
+                ->visibility('private')
                 ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                 ->downloadable()
                 ->openable()

@@ -1,0 +1,25 @@
+info:
+  name: Update Phone
+  type: http
+  seq: 3
+
+http:
+  method: PUT
+  url: "{{base_url}}/auth/phone"
+  body:
+    type: json
+    data: |-
+      {
+        "phone": "081399998888",
+        "current_password": "password"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  Ganti (atau isi pertama kali) nomor HP. Kode dikirim ke nomor baru (`pending_phone`); nomor baru tersimpan setelah **Verify Phone**. Nomor lama tetap berlaku sampai saat itu.

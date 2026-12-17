@@ -1,4 +1,0 @@
-name: Simkopdes Dev
-variables:
-  - name: base_url
-    value: https://dev.api.merahputih.kop.id

@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
-use Illuminate\Foundation\Auth\User as AuthUser;
 use App\Models\SavingType;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Foundation\Auth\User as AuthUser;
 
 class SavingTypePolicy
 {
     use HandlesAuthorization;
-    
+
     public function viewAny(AuthUser $authUser): bool
     {
         return $authUser->can('ViewAny:SavingType');
@@ -33,6 +33,11 @@ class SavingTypePolicy
     }
 
     public function delete(AuthUser $authUser, SavingType $savingType): bool
+    {
+        return $authUser->can('Delete:SavingType');
+    }
+
+    public function deleteAny(AuthUser $authUser): bool
     {
         return $authUser->can('Delete:SavingType');
     }
@@ -66,5 +71,4 @@ class SavingTypePolicy
     {
         return $authUser->can('Reorder:SavingType');
     }
-
 }

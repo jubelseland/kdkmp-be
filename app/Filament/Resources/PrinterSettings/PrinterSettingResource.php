@@ -4,11 +4,9 @@ namespace App\Filament\Resources\PrinterSettings;
 
 use App\Filament\Concerns\InSettingsCluster;
 use App\Filament\Resources\PrinterSettings\Pages\ManagePrinterSetting;
-use App\Filament\Resources\PrinterSettings\Schemas\PrinterSettingForm;
 use App\Models\PrinterSetting;
 use BackedEnum;
 use Filament\Resources\Resource;
-use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use UnitEnum;
 
@@ -33,11 +31,6 @@ class PrinterSettingResource extends Resource
     protected static string|UnitEnum|null $navigationGroup = 'Master Data';
 
     protected static ?int $navigationSort = 6;
-
-    public static function form(Schema $schema): Schema
-    {
-        return PrinterSettingForm::configure($schema);
-    }
 
     public static function getPages(): array
     {

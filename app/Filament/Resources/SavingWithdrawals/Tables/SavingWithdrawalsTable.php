@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\SavingWithdrawals\Tables;
 
 use App\Models\SavingType;
+use App\Models\SavingWithdrawal;
 use App\Services\SavingWithdrawalService;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -52,7 +53,8 @@ class SavingWithdrawalsTable
                     ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
                 TextColumn::make('memberBankAccount.bank_name')
                     ->label('Bank')
-                    ->description(fn ($record) => $record->memberBankAccount->account_number)
+                    ->description(fn ($record) => $record->memberBankAccount?->account_number)
+                    ->placeholder('Tunai')
                     ->searchable(),
                 TextColumn::make('reason')
                     ->label('Alasan')
@@ -174,6 +176,7 @@ class SavingWithdrawalsTable
                 ActionGroup::make([
                     // EditAction::make(),
                     Action::make('approve')
+                        ->authorize('update')
                         ->label('Setujui')
                         ->icon('heroicon-o-check-badge')
                         ->color('success')
@@ -204,17 +207,18 @@ class SavingWithdrawalsTable
                         }),
 
                     Action::make('reject')
-                        ->label('Tolak')
+                        ->authorize('update')
+                        ->label(fn ($record): string => $record?->status === 'approved' ? 'Batalkan Persetujuan' : 'Tolak')
                         ->icon('heroicon-o-x-circle')
                         ->color('danger')
-                        ->visible(fn ($record) => $record && $record->status === 'requested')
+                        ->visible(fn ($record) => $record && in_array($record->status, ['requested', 'approved'], true))
                         ->requiresConfirmation()
-                        ->modalHeading('Tolak Permintaan Penarikan Simpanan')
-                        ->modalDescription('Apakah Anda yakin ingin menolak permintaan penarikan simpanan ini?')
+                        ->modalHeading(fn ($record): string => $record?->status === 'approved' ? 'Batalkan Penarikan yang Sudah Disetujui' : 'Tolak Permintaan Penarikan Simpanan')
+                        ->modalDescription('Penarikan akan berstatus ditolak dan anggota diberi tahu. Saldo rekening tidak berubah.')
                         ->form([
                             Textarea::make('approval_notes')
-                                ->label('Alasan Penolakan')
-                                ->placeholder('Masukkan alasan penolakan')
+                                ->label('Alasan')
+                                ->placeholder('Masukkan alasannya')
                                 ->required()
                                 ->rows(3),
                         ])
@@ -241,6 +245,7 @@ class SavingWithdrawalsTable
                         }),
 
                     Action::make('disburse')
+                        ->authorize('update')
                         ->label('Cairkan')
                         ->icon('heroicon-m-banknotes')
                         ->color('info')
@@ -251,10 +256,10 @@ class SavingWithdrawalsTable
                         ->form([
                             Select::make('disbursement_method')
                                 ->label('Metode Pencairan')
-                                ->options([
-                                    'cash' => 'Tunai',
-                                    'transfer' => 'Transfer',
-                                ])
+                                ->options(fn (SavingWithdrawal $record): array => $record->member_bank_account_id
+                                    ? ['cash' => 'Tunai', 'transfer' => 'Transfer']
+                                    : ['cash' => 'Tunai'])
+                                ->default(fn (SavingWithdrawal $record): ?string => $record->disbursement_method ?? ($record->member_bank_account_id ? null : 'cash'))
                                 ->required(),
                         ])
                         ->action(function ($record, array $data) {

@@ -18,10 +18,15 @@ class ShippingQuoteResource extends ApiJsonResource
         $quote = $this->resource;
 
         return [
+            /** @var float */
             'distance' => $quote['distance'],
+            /** @var float */
             'base_fee' => $quote['base_fee'],
+            /** @var float */
             'weight_fee' => $quote['weight_fee'],
+            /** @var float */
             'total_fee' => $quote['total_fee'],
+            /** @var array<string, mixed> */
             'breakdown' => $quote['breakdown'],
             'formatted' => [
                 'distance' => number_format($quote['distance'], 2, ',', '.').' km',

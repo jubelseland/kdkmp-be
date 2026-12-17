@@ -8,6 +8,7 @@ use App\Data\BtnVaCallbackResult;
 use App\Helpers\Money;
 use App\Models\PaymentGatewayCallbackEvent;
 use App\Models\PaymentGatewaySession;
+use App\Models\SavingTransaction;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -208,6 +209,29 @@ class BtnVaPaymentCallbackService
                 ]);
         }
 
+        // Ditolak/dibatalkan admin saat VA masih aktif: uang sudah diterima, jadi jangan diabaikan atau dikonfirmasi otomatis.
+        $declinedStatus = $this->declinedSavingStatus($session);
+
+        if ($declinedStatus !== null) {
+            $this->flagForReview($paymentRequestId, $session, $data, sprintf(
+                'Pembayaran diterima, tetapi transaksi simpanan sudah %s.',
+                $declinedStatus === 'rejected' ? 'ditolak' : 'dibatalkan',
+            ), 'paid_after_rejection');
+
+            return $this->successResult(
+                $data,
+                $paidAmount,
+                $currency,
+                $trxDateTime,
+                $referenceNo,
+                $journalNum,
+                $customerNo,
+                $trxId,
+                $paymentRequestId,
+                $virtualAccountNo,
+            );
+        }
+
         $result = $this->processor->processPaidSession($session, $paidAmount, $data);
 
         if (! ($result['success'] ?? false)) {
@@ -334,7 +358,7 @@ class BtnVaPaymentCallbackService
     /**
      * @param  array<string, mixed>  $data
      */
-    private function flagForReview(string $paymentRequestId, PaymentGatewaySession $session, array $data, string $reason): void
+    private function flagForReview(string $paymentRequestId, PaymentGatewaySession $session, array $data, string $reason, string $providerStatus = 'paid_after_expiry'): void
     {
         PaymentGatewayCallbackEvent::query()
             ->where('provider', 'btn')
@@ -346,7 +370,7 @@ class BtnVaPaymentCallbackService
             ]);
 
         $session->forceFill([
-            'provider_status' => 'paid_after_expiry',
+            'provider_status' => $providerStatus,
             'payment_request_id' => $paymentRequestId,
             'callback_payload' => $data,
         ])->save();
@@ -355,6 +379,25 @@ class BtnVaPaymentCallbackService
             'session_id' => $session->id,
             'reason' => $reason,
         ]);
+    }
+
+    /**
+     * Status transaksi simpanan (utama atau sibling) yang sudah ditolak/dibatalkan, bila ada.
+     */
+    private function declinedSavingStatus(PaymentGatewaySession $session): ?string
+    {
+        $payable = $session->payable;
+
+        if (! $payable instanceof SavingTransaction) {
+            return null;
+        }
+
+        $siblingIds = (array) data_get($session->request_payload, 'sibling_payable_ids', []);
+
+        return SavingTransaction::query()
+            ->whereKey([$payable->getKey(), ...$siblingIds])
+            ->whereIn('confirmation_status', ['rejected', 'cancelled'])
+            ->value('confirmation_status');
     }
 
     private function resolveSession(string $trxId, string $virtualAccountNo): ?PaymentGatewaySession

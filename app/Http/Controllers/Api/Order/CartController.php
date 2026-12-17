@@ -27,8 +27,8 @@ class CartController extends Controller
     public function index(IndexCartRequest $request): JsonResponse
     {
         try {
-            $member = $request->attributes->get('member');
-            $payload = $this->cartService->getGroupedCart($member, $request->filters());
+            $buyer = $request->user();
+            $payload = $this->cartService->getGroupedCart($buyer, $request->filters());
 
             return $this->successResponse([
                 'cart' => CartStoreGroupResource::collection(collect($payload['groups'])),
@@ -42,9 +42,9 @@ class CartController extends Controller
     public function store(StoreCartItemRequest $request): JsonResponse
     {
         try {
-            $member = $request->attributes->get('member');
+            $buyer = $request->user();
             $result = $this->cartService->addItem(
-                $member,
+                $buyer,
                 $request->integer('product_id'),
                 $request->integer('quantity'),
                 $request->integer('product_unit_id') ?: null,
@@ -67,9 +67,9 @@ class CartController extends Controller
     public function update(UpdateCartItemRequest $request, int $cart): JsonResponse
     {
         try {
-            $member = $request->attributes->get('member');
+            $buyer = $request->user();
             $result = $this->cartService->updateItem(
-                $member,
+                $buyer,
                 $cart,
                 $request->integer('quantity'),
             );
@@ -91,8 +91,8 @@ class CartController extends Controller
     public function destroy(Request $request, int $cart): JsonResponse
     {
         try {
-            $member = $request->attributes->get('member');
-            $this->cartService->removeItem($member, $cart);
+            $buyer = $request->user();
+            $this->cartService->removeItem($buyer, $cart);
 
             return $this->successResponse(null, 'Item berhasil dihapus dari keranjang');
         } catch (OrderOperationException $e) {

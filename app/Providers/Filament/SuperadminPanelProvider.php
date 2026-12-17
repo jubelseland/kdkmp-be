@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\AvatarProviders\InitialsAvatarProvider;
+use App\Filament\Navigation\DinasMenu;
 use App\Filament\Pages\HomePage;
 use App\Filament\Resources\Articles\ArticleResource;
 use App\Filament\Resources\ChartOfAccounts\ChartOfAccountResource;
@@ -22,14 +23,15 @@ use App\Filament\Superadmin\Pages\Dashboard;
 use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\UpdatePassword;
 use App\Support\PanelSpaExceptions;
+use App\Support\UploadHelper;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
 use Filament\Enums\ThemeMode;
+use Filament\Forms\Components\FileUpload;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
-use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Resources\Pages\ListRecords;
@@ -68,19 +70,7 @@ class SuperadminPanelProvider extends PanelProvider
             ->colors([
                 'primary' => Color::Red,
             ])
-            ->navigationGroups([
-                NavigationGroup::make()->label('Manajemen Pengguna'),
-                NavigationGroup::make()->label('Master Data'),
-                NavigationGroup::make()->label('Sisa Hasil Usaha'),
-                NavigationGroup::make()->label('Manajemen Koperasi'),
-                NavigationGroup::make()->label('Program Tabungan'),
-                NavigationGroup::make()
-                    ->label('Data Wilayah')
-                    ->icon('heroicon-o-map'),
-                NavigationGroup::make()
-                    ->label('Log & Aktivitas')
-                    ->icon('heroicon-o-clipboard-document-list'),
-            ])
+            ->navigationGroups(DinasMenu::groups())
             ->resources([
                 config('filament-logger.activity_resource'),
                 UserResource::class,
@@ -135,6 +125,7 @@ class SuperadminPanelProvider extends PanelProvider
                         hasAvatars: true,
                         slug: 'settings'
                     )
+                    ->avatarUploadComponent(fn (FileUpload $fileUpload): FileUpload => $fileUpload->acceptedFileTypes(UploadHelper::IMAGE_TYPES))
                     ->myProfileComponents([
                         'update_password' => UpdatePassword::class,
                     ])
@@ -148,6 +139,7 @@ class SuperadminPanelProvider extends PanelProvider
                 'logout' => fn (Action $action) => $action
                     ->label('Keluar')
                     ->url(route('logout')),
+                DinasMenu::homeUserMenuItem(),
                 Action::make('settings')
                     ->label('Pengaturan')
                     ->url(fn (): string => MyProfilePage::getUrl())

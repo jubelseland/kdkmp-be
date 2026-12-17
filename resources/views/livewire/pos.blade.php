@@ -1,4 +1,9 @@
 <div class="app-pos">
+    @if ($closedShift)
+    @include('filament.pos.shift-closed')
+    @elseif (! $activeShift)
+    @include('filament.pos.open-shift')
+    @else
     <div class="app-pos-grid">
         {{-- Produk --}}
         <div class="app-pos-products">
@@ -149,6 +154,12 @@
                     @if (count($order_items) > 0)
                     <span wire:key="pos-clear-cart">{{ $this->clearCartAction }}</span>
                     @endif
+                </div>
+
+                <div class="app-pos-shift-info">
+                    <x-filament::icon icon="heroicon-m-clock" class="h-4 w-4" />
+                    <span>Shift sejak {{ $activeShift['opened_at'] }} · Modal Rp {{ $this->formatNumber($activeShift['opening_cash']) }}</span>
+                    <span class="ml-auto" wire:key="pos-close-shift">{{ $this->closeShiftAction }}</span>
                 </div>
 
                 <div class="app-pos-buyer"
@@ -492,6 +503,7 @@
             @endif
         </div>
     </div>
+    @endif
 
     <!-- Checkout Modal -->
     @if ($showCheckoutModal)
@@ -865,10 +877,10 @@
                 </div>
 
                 <div class="grid grid-cols-2 gap-3">
-                    <button type="button" wire:click="{{ $print_via_bluetooth ? 'printBluetooth' : 'printLocalKabel' }}"
+                    <button type="button" wire:click="printBluetooth"
                         x-on:click="$refs.newTransaction.focus()"
                         x-on:keydown.window.f9.prevent="$el.click()"
-                        wire:loading.attr="disabled" wire:target="printBluetooth, printLocalKabel"
+                        wire:loading.attr="disabled" wire:target="printBluetooth"
                         class="app-pos-btn app-pos-btn-gray">
                         <x-filament::icon icon="heroicon-m-printer" class="h-5 w-5" />
                         <span>Cetak struk (F9)</span>

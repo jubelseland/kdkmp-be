@@ -177,7 +177,7 @@ class UserForm
                                 ->placeholder('Contoh: john.doe@example.com')
                                 ->maxLength(255)
                                 ->readonly(fn ($context) => $context === 'edit')
-                                ->required(),
+                                ->required(fn ($context) => $context === 'create'),
                             TextInput::make('password')
                                 ->label('Kata Sandi')
                                 ->password()

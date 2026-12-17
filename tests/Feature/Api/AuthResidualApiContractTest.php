@@ -21,25 +21,15 @@ beforeEach(function () {
     ]);
 });
 
-it('mengunci envelope GET /api/user sama seperti profile', function () {
-    $this->actingAs($this->user)
-        ->getJson('/api/user')
-        ->assertSuccessful()
-        ->assertJsonPath('success', true)
-        ->assertJsonPath('message', 'Profil berhasil diambil')
-        ->assertJsonStructure([
-            'data' => [
-                'id',
-                'name',
-                'email',
-            ],
-        ]);
-});
+it('tidak lagi menyediakan alias /user', function (string $path) {
+    $this->actingAs($this->user)->getJson($path)->assertNotFound();
+})->with(['/api/user', '/api/v1/user']);
 
 it('mengunci domain code pada update email dan password', function () {
     $this->actingAs($this->user)
         ->putJson('/api/auth/email', [
             'email' => $this->user->email,
+            'current_password' => 'PasswordLama123!',
         ])
         ->assertUnprocessable()
         ->assertJsonPath('code', 'auth.email_unchanged');

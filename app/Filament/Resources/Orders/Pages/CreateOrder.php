@@ -36,7 +36,7 @@ class CreateOrder extends CreateRecord
             Notification::make()
                 ->title('Pesanan Baru!')
                 ->icon('heroicon-o-shopping-cart')
-                ->body('Pesanan baru dari ' . $order->member->full_name . ' dengan nomor: ' . $order->order_number)
+                ->body('Pesanan baru dari '.$order->customer_name.' dengan nomor: '.$order->order_number)
                 ->actions([
                     Action::make('view')
                         ->label('Lihat Pesanan')

@@ -249,7 +249,7 @@ class AutoJournalService
      * Get account code based on saving type name
      * Used for withdrawal transactions to determine correct account
      */
-    private static function getAccountCodeForSavingType(string $savingTypeName): string
+    public static function getAccountCodeForSavingType(string $savingTypeName): string
     {
         // Check if name contains keywords
         if (strpos($savingTypeName, 'pokok') !== false) {
@@ -942,13 +942,13 @@ class AutoJournalService
     /**
      * Create journal entry from inventory transaction
      */
-    public static function createFromInventory(Inventory $inventory, bool $forceCreate = false): ?JournalEntry
+    public static function createFromInventory(Inventory $inventory, bool $forceCreate = false, ?JournalEntry $replace = null): ?JournalEntry
     {
         try {
             Log::info("AutoJournalService: Starting journal creation for inventory #{$inventory->id}");
 
             // Check if journal already exists for this inventory (exclude reversal journals)
-            if (! $forceCreate) {
+            if (! $forceCreate && ! $replace) {
                 $existingJournal = JournalEntry::where('reference_type', Inventory::class)
                     ->where('reference_id', $inventory->id)
                     ->where('notes', 'NOT LIKE', '%Pembalikan%') // Exclude reversal journals
@@ -1003,13 +1003,13 @@ class AutoJournalService
 
                 Log::info("AutoJournalService: Adjustment totals for inventory #{$inventory->id}. Increase: {$increaseTotal}, Decrease: {$decreaseTotal}, Total: {$total}");
 
-                return DB::transaction(function () use ($inventory, $persediaanAccount, $hppAccount, $increaseTotal, $decreaseTotal, $total) {
+                return DB::transaction(function () use ($inventory, $persediaanAccount, $hppAccount, $increaseTotal, $decreaseTotal, $total, $replace) {
                     $storeName = $inventory->store?->name ?? 'Toko';
                     $typeLabel = $inventory->type_label;
                     $sourceLabel = $inventory->source_label;
                     $amount = number_format($total, 0, ',', '.');
 
-                    $journalEntry = JournalEntry::create([
+                    $journalEntry = self::saveInventoryJournal($replace, [
                         'cooperative_id' => $inventory->cooperative_id,
                         'journal_date' => $inventory->purchased_at?->toDateString()
                             ?? $inventory->created_at?->toDateString()
@@ -1073,7 +1073,8 @@ class AutoJournalService
             }
 
             // Calculate total from items if total is 0
-            $total = $inventory->total;
+            // Barang keluar selalu dihitung dari baris, karena harganya baru diketahui setelah FIFO terpakai.
+            $total = $inventory->type === 'out' ? 0 : $inventory->total;
             if ($total == 0) {
                 $total = $inventory->inventoryItems->sum(function ($item) {
                     return ($item->cost_price ?? 0) * ($item->quantity ?? 0);
@@ -1089,13 +1090,13 @@ class AutoJournalService
             Log::info("AutoJournalService: Found accounts for inventory #{$inventory->id}. Type: {$inventory->type}, Total: {$total}, Payment Method Type: {$paymentMethodType}");
 
             // Create journal entry
-            return DB::transaction(function () use ($inventory, $persediaanAccount, $paymentAccount, $bebanAccount, $total, $paymentMethodType) {
+            return DB::transaction(function () use ($inventory, $persediaanAccount, $paymentAccount, $bebanAccount, $total, $paymentMethodType, $replace) {
                 $storeName = $inventory->store?->name ?? 'Toko';
                 $typeLabel = $inventory->type_label;
                 $sourceLabel = $inventory->source_label;
                 $amount = number_format($total, 0, ',', '.');
 
-                $journalEntry = JournalEntry::create([
+                $journalEntry = self::saveInventoryJournal($replace, [
                     'cooperative_id' => $inventory->cooperative_id,
                     'journal_date' => $inventory->purchased_at?->toDateString()
                         ?? $inventory->created_at?->toDateString()
@@ -1164,6 +1165,23 @@ class AutoJournalService
 
             return null;
         }
+    }
+
+    /**
+     * Buat jurnal inventory baru, atau tulis ulang jurnal draft yang sama (nomornya tetap).
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private static function saveInventoryJournal(?JournalEntry $replace, array $attributes): JournalEntry
+    {
+        if (! $replace) {
+            return JournalEntry::create($attributes);
+        }
+
+        $replace->update($attributes);
+        $replace->details()->delete();
+
+        return $replace;
     }
 
     /**

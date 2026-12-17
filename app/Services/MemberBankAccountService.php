@@ -72,6 +72,17 @@ class MemberBankAccountService
                 );
             }
 
+            $changesDestination = $bankName !== (string) $bankAccount->bank_name
+                || $accountNumber !== (string) $bankAccount->account_number
+                || (string) ($data['account_holder_name'] ?? $bankAccount->account_holder_name) !== (string) $bankAccount->account_holder_name;
+
+            if ($changesDestination && $this->memberBankAccountRepository->isAwaitingTransfer($bankAccountId)) {
+                throw MemberBankAccountOperationException::unprocessable(
+                    'Rekening sedang menunggu transfer penarikan atau pencairan pinjaman, sehingga belum bisa diubah',
+                    'member_bank_account.in_use',
+                );
+            }
+
             $targetIsActive = (bool) ($data['is_active'] ?? $bankAccount->is_active);
             $targetIsPrimary = (bool) ($data['is_primary'] ?? $bankAccount->is_primary);
 
@@ -108,9 +119,9 @@ class MemberBankAccountService
                 );
             }
 
-            if ($this->memberBankAccountRepository->hasActiveWithdrawals($bankAccountId)) {
+            if ($this->memberBankAccountRepository->isAwaitingTransfer($bankAccountId)) {
                 throw MemberBankAccountOperationException::unprocessable(
-                    'Tidak dapat menghapus rekening bank yang sedang digunakan dalam permintaan penarikan',
+                    'Tidak dapat menghapus rekening bank yang sedang menunggu transfer penarikan atau pencairan pinjaman',
                     'member_bank_account.in_use',
                 );
             }

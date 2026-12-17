@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\User;
+
 return [
 
     /*
@@ -62,7 +64,7 @@ return [
     'providers' => [
         'users' => [
             'driver' => 'eloquent',
-            'model' => env('AUTH_MODEL', App\Models\User::class),
+            'model' => env('AUTH_MODEL', User::class),
         ],
 
         // 'users' => [
@@ -111,5 +113,12 @@ return [
     */
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
+
+    /*
+    | Wajib verifikasi nomor HP lewat WhatsApp sebelum memakai API aplikasi.
+    | Matikan sementara hanya bila layanan WhatsApp sedang bermasalah.
+    */
+
+    'phone_verification' => env('AUTH_PHONE_VERIFICATION', true),
 
 ];

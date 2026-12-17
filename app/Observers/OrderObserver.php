@@ -143,18 +143,38 @@ class OrderObserver
     }
 
     /**
-     * Handle the Order "deleted" event.
+     * Handle the Order "deleting" event.
+     *
+     * Stok dipotong sejak checkout, jadi dikembalikan untuk status apa pun selain dibatalkan (sudah
+     * dikembalikan saat pembatalan). Dijalankan sebelum baris dihapus karena force delete menghapus detail.
      */
-    public function deleted(Order $order): void
+    public function deleting(Order $order): void
     {
-        if ($order->status === 'completed') {
-            app(OrderInventoryService::class)->restoreForOrder($order);
+        // Force delete atas pesanan yang sudah di-soft delete: sudah diproses pada penghapusan pertama.
+        if ($order->trashed() || $order->status === 'cancelled') {
+            return;
+        }
 
-            // Create reversal journal entry
+        app(OrderInventoryService::class)->restoreForOrder($order);
+
+        // Hanya pesanan selesai yang punya jurnal penjualan.
+        if ($order->status === 'completed') {
             $reversalJournal = AutoJournalService::reverseFromOrder($order);
             if ($reversalJournal) {
                 Log::info("OrderObserver: Reversal journal created for deleted order #{$order->id}: {$reversalJournal->journal_number}");
             }
+        }
+    }
+
+    /**
+     * Handle the Order "restoring" event.
+     *
+     * Memotong lagi stok yang dikembalikan saat penghapusan; gagal (stok habis) membatalkan pemulihan.
+     */
+    public function restoring(Order $order): void
+    {
+        if ($order->status !== 'cancelled') {
+            app(OrderInventoryService::class)->deductForRestoredOrder($order);
         }
     }
 }

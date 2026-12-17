@@ -50,6 +50,7 @@ class ArticleForm
                             ->label('Gambar Thumbnail')
                             ->required()
                             ->image()
+                            ->acceptedFileTypes(UploadHelper::IMAGE_TYPES)
                             ->imageEditor()
                             ->imageEditorAspectRatios([
                                 '16:9',

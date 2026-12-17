@@ -35,6 +35,7 @@ class CartStoreGroupResource extends ApiJsonResource
                 'store_type' => $store->store_type,
                 'logo' => MediaUrl::fromKey($store->logo),
             ],
+            /** @var list<CartItemResource> */
             'items' => collect($items)->map(
                 fn (array $item) => (new CartItemResource($item['cart'], $item['effective_price']))->resolve($request)
             )->all(),

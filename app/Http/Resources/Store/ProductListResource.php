@@ -21,6 +21,6 @@ class ProductListResource extends ApiJsonResource
      */
     public function toArray(Request $request): array
     {
-        return $this->transformStoreProduct($request, includePurchasePrice: false);
+        return $this->transformStoreProduct($request);
     }
 }

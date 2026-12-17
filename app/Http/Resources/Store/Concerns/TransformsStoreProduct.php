@@ -13,7 +13,7 @@ trait TransformsStoreProduct
     /**
      * @return array<string, mixed>
      */
-    protected function transformStoreProduct(Request $request, bool $includePurchasePrice): array
+    protected function transformStoreProduct(Request $request): array
     {
         /** @var Member|null $member */
         $member = $request->attributes->get('member');
@@ -27,10 +27,6 @@ trait TransformsStoreProduct
             'name' => $this->name,
             'slug' => $this->slug,
             'description' => $this->description,
-            'purchase_price' => $this->when(
-                $includePurchasePrice && $this->purchase_price !== null,
-                (float) $this->purchase_price
-            ),
             'selling_price' => (float) $effectiveSellingPrice,
             'member_selling_price' => $this->when(
                 $this->member_selling_price !== null,

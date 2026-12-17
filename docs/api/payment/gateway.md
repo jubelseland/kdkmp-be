@@ -216,6 +216,8 @@ Authorization: Bearer {access_token}
 
 `POST /api/v1/orders/checkout` → `data.payment` ditambahkan di root `data` bersama detail order.
 
+Keranjang dari beberapa toko menghasilkan beberapa pesanan tetapi **satu VA**: `data.payment.amount` sama dengan `data.total_payable`. Rincian: [Marketplace — checkout](../marketplace/README.md).
+
 ---
 
 ## Checklist integrasi FE

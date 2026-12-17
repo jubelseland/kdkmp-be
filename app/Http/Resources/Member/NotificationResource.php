@@ -23,9 +23,9 @@ class NotificationResource extends ApiJsonResource
 
         return [
             'id' => $this->id,
-            'type' => $data['type'] ?? 'unknown',
-            'title' => $data['title'] ?? 'Notifikasi',
-            'message' => $data['message'] ?? '',
+            'type' => (string) ($data['type'] ?? 'unknown'),
+            'title' => (string) ($data['title'] ?? 'Notifikasi'),
+            'message' => (string) ($data['message'] ?? ''),
             'is_read' => $this->read_at !== null,
             'read_at' => $this->read_at?->toISOString(),
             'created_at' => $this->created_at?->toISOString(),

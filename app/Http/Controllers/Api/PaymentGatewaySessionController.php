@@ -26,12 +26,11 @@ class PaymentGatewaySessionController extends Controller
     {
         try {
             $user = $request->user();
-            $member = $request->attributes->get('member');
 
             $gatewaySession = PaymentGatewaySession::query()
                 ->whereKey($session)
                 ->where('cooperative_id', $user->cooperative_id)
-                ->where('member_id', $member->id)
+                ->ownedBy($user)
                 ->first();
 
             if (! $gatewaySession) {

@@ -17,6 +17,7 @@ class ApproveMemberAction
             ->label('Setujui')
             ->icon('heroicon-o-check-badge')
             ->color('success')
+            ->authorize(fn (Model $record): bool => Auth::user()?->can('update', $record) ?? false)
             ->visible(fn (Model $record): bool => $record->membership_status === 'pending')
             ->action(function (Member $record, array $data): void {
                 // Syarat yang sama dipakai saat anggota langsung diaktifkan dari formulir tambah anggota.

@@ -12,9 +12,16 @@ http:
       {
           "program_package_id": 1,
           "tenor_months": 12, // Tenor minimal 6 dan maksimal 60 bulan.
-          "start_date": "2026-10-05"
+          "start_date": "{{start_date}}"
       }
   auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Tanggal mulai tidak boleh lampau: pakai besok.
+        bru.setVar("start_date", new Date(Date.now() + 86400000).toISOString().slice(0, 10));
 
 settings:
   encodeUrl: true

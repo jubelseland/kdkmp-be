@@ -4,6 +4,7 @@ namespace App\Services\PaymentGateway;
 
 use App\Models\Member;
 use App\Models\PaymentGatewaySession;
+use App\Models\User;
 use App\Support\VirtualAccountNumberGenerator;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +16,7 @@ class VirtualAccountAllocator
 
     /**
      * Allocate a VA for the member: primary if the member has one and it is free, otherwise dynamic.
-     * Must be called inside a DB transaction with the member locked.
+     * Must be called inside a DB transaction with the payer locked.
      *
      * @return array{
      *     partner_service_id: string,
@@ -24,9 +25,10 @@ class VirtualAccountAllocator
      *     va_strategy: string
      * }
      */
-    public function allocate(Member $member, ?string $institutionCode = null): array
+    public function allocate(Member|User $member, ?string $institutionCode = null): array
     {
-        if (VirtualAccountNumberGenerator::hasPrimary($member) && ! $this->isPrimaryOccupied($member)) {
+        // Pelanggan umum tidak punya nomor anggota, jadi selalu memakai VA sekali pakai.
+        if ($member instanceof Member && VirtualAccountNumberGenerator::hasPrimary($member) && ! $this->isPrimaryOccupied($member)) {
             return VirtualAccountNumberGenerator::primaryForMember($member, $institutionCode);
         }
 

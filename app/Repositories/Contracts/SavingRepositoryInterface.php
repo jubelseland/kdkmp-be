@@ -88,7 +88,13 @@ interface SavingRepositoryInterface
      */
     public function createWithdrawal(array $data): SavingWithdrawal;
 
+    /**
+     * @return list<array{saving_type_id: int, saving_type_name: string, total_balance: float, account_count: int}>
+     */
     public function getBalanceByType(int $memberId, int $cooperativeId): array;
 
+    /**
+     * @return array{total_accounts: int, total_balance: float, total_deposits: float, total_withdrawals: float}
+     */
     public function getMemberStatistics(int $memberId, int $cooperativeId): array;
 }

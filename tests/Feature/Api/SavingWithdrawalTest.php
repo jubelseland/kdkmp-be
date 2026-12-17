@@ -1,13 +1,17 @@
 <?php
 
 use App\Enums\CooperativeType;
+use App\Exceptions\SavingOperationException;
 use App\Models\Cooperative;
 use App\Models\Member;
 use App\Models\MemberBankAccount;
+use App\Models\PaymentMethod;
 use App\Models\SavingAccount;
 use App\Models\SavingType;
 use App\Models\SavingWithdrawal;
 use App\Models\User;
+use App\Services\SavingWithdrawalService;
+use Laravel\Sanctum\Sanctum;
 
 beforeEach(function () {
     $this->cooperative = Cooperative::create([
@@ -246,4 +250,94 @@ it('menolak pembatalan penarikan yang sudah diproses', function () {
 
     $response->assertStatus(422)
         ->assertJsonPath('code', 'saving.withdrawal_not_cancellable');
+});
+
+it('menolak penarikan untuk jenis simpanan yang tidak bisa ditarik', function () {
+    $this->savingType->update(['is_withdrawable' => false]);
+
+    $this->actingAs($this->user)->postJson('/api/savings/withdrawals', [
+        'saving_account_id' => $this->savingAccount->id,
+        'member_bank_account_id' => $this->bankAccount->id,
+        'amount' => 25000,
+    ])
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'saving.not_withdrawable');
+
+    expect(SavingWithdrawal::query()->count())->toBe(0);
+});
+
+it('tidak menyetujui penarikan yang jenis simpanannya tidak bisa ditarik', function () {
+    $withdrawal = SavingWithdrawal::create([
+        'cooperative_id' => $this->cooperative->id,
+        'member_id' => $this->member->id,
+        'saving_account_id' => $this->savingAccount->id,
+        'member_bank_account_id' => $this->bankAccount->id,
+        'amount' => 25000,
+        'status' => 'requested',
+        'request_date' => now()->toDateString(),
+    ]);
+    $this->savingType->update(['is_withdrawable' => false]);
+
+    expect(fn () => app(SavingWithdrawalService::class)->approve($withdrawal, $this->user->id))
+        ->toThrow(SavingOperationException::class)
+        ->and($withdrawal->fresh()->status)->toBe('requested');
+});
+
+it('menerima penarikan tunai tanpa rekening bank', function () {
+    Sanctum::actingAs($this->user);
+
+    $this->withHeader('Idempotency-Key', 'wd-tunai-1')
+        ->postJson('/api/v1/savings/withdrawals', [
+            'saving_account_id' => $this->savingAccount->id,
+            'amount' => 25000,
+            'disbursement_method' => 'cash',
+        ])
+        ->assertCreated();
+
+    $withdrawal = SavingWithdrawal::sole();
+
+    expect($withdrawal->member_bank_account_id)->toBeNull()
+        ->and($withdrawal->disbursement_method)->toBe('cash');
+
+    $this->getJson('/api/v1/savings/withdrawals/'.$withdrawal->id)
+        ->assertSuccessful()
+        ->assertJsonPath('data.disbursement_method', 'cash')
+        ->assertJsonPath('data.member_bank_account', null);
+
+    $this->getJson('/api/v1/savings/withdrawals')->assertSuccessful();
+});
+
+it('tetap mewajibkan rekening bank selain untuk tunai', function (?string $method) {
+    Sanctum::actingAs($this->user);
+
+    $this->withHeader('Idempotency-Key', 'wd-tanpa-rekening-'.$method)
+        ->postJson('/api/v1/savings/withdrawals', array_filter([
+            'saving_account_id' => $this->savingAccount->id,
+            'amount' => 25000,
+            'disbursement_method' => $method,
+        ]))
+        ->assertUnprocessable();
+
+    expect(SavingWithdrawal::count())->toBe(0);
+})->with([null, 'transfer']);
+
+it('tidak mencairkan lewat transfer bila penarikan tidak punya rekening tujuan', function () {
+    PaymentMethod::create(['cooperative_id' => $this->cooperative->id, 'name' => 'Tunai', 'type' => 'cash', 'is_active' => true]);
+    $withdrawal = SavingWithdrawal::create([
+        'cooperative_id' => $this->cooperative->id,
+        'member_id' => $this->member->id,
+        'saving_account_id' => $this->savingAccount->id,
+        'amount' => 25000,
+        'status' => 'approved',
+        'disbursement_method' => 'cash',
+        'request_date' => now()->toDateString(),
+    ]);
+    $service = app(SavingWithdrawalService::class);
+
+    expect(fn () => $service->disburse($withdrawal, ['disbursement_method' => 'transfer']))
+        ->toThrow(RuntimeException::class, 'rekening');
+
+    $service->disburse($withdrawal, ['disbursement_method' => 'cash']);
+
+    expect((float) $this->savingAccount->fresh()->balance)->toBe(75000.0);
 });

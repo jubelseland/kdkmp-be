@@ -13,11 +13,15 @@ use App\Http\Requests\Auth\IndexVillageRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
+use App\Http\Requests\Auth\SendRegistrationOtpRequest;
 use App\Http\Requests\Auth\ShowCooperativeLocationRequest;
 use App\Http\Requests\Auth\UpdateEmailRequest;
 use App\Http\Requests\Auth\UpdatePasswordRequest;
+use App\Http\Requests\Auth\UpdatePhoneRequest;
 use App\Http\Requests\Auth\UpdateProfileRequest;
 use App\Http\Requests\Auth\VerifyOtpRequest;
+use App\Http\Requests\Auth\VerifyPhoneRequest;
+use App\Http\Requests\Auth\VerifyRegistrationOtpRequest;
 use App\Http\Resources\Auth\CooperativeListResource;
 use App\Http\Resources\Auth\MemberResource;
 use App\Http\Resources\Auth\UserResource;
@@ -27,6 +31,7 @@ use App\Services\Auth\AuthSessionService;
 use App\Services\Auth\MemberProfileService;
 use App\Services\Auth\MemberVerificationService;
 use App\Services\Auth\PasswordResetService;
+use App\Services\Auth\PhoneVerificationService;
 use App\Services\Auth\UserRegistrationService;
 use App\Services\CacheService;
 use App\Traits\ApiResponse;
@@ -48,6 +53,7 @@ class AuthController extends Controller
         private readonly MemberProfileService $memberProfileService,
         private readonly MemberVerificationService $memberVerificationService,
         private readonly UserRegistrationService $userRegistrationService,
+        private readonly PhoneVerificationService $phoneVerificationService,
     ) {}
 
     /**
@@ -56,7 +62,10 @@ class AuthController extends Controller
     public function login(LoginRequest $request): JsonResponse
     {
         try {
-            $result = $this->authSessionService->login($request->only('email', 'password'));
+            $result = $this->authSessionService->login(
+                (string) ($request->validated('login') ?? $request->validated('email')),
+                $request->validated('password'),
+            );
 
             return $this->successResponse([
                 'user' => new UserResource($result['user']),
@@ -124,13 +133,105 @@ class AuthController extends Controller
     public function updateEmail(UpdateEmailRequest $request): JsonResponse
     {
         try {
-            $user = $this->authAccountService->updateEmail($request->user(), $request->validated('email'));
+            $user = $this->authAccountService->updateEmail(
+                $request->user(),
+                $request->validated('email'),
+                $request->validated('current_password'),
+            );
 
             return $this->resourceResponse(new UserResource($user), 'Email berhasil diperbarui. Silakan verifikasi email baru Anda.');
         } catch (AuthOperationException $e) {
             return $this->authErrorResponse($e);
         } catch (\Exception $e) {
             return $this->serverErrorResponse('Gagal memperbarui email', $e);
+        }
+    }
+
+    /**
+     * Update user phone number
+     * PUT /api/auth/phone
+     */
+    public function updatePhone(UpdatePhoneRequest $request): JsonResponse
+    {
+        try {
+            $user = $this->authAccountService->updatePhone(
+                $request->user(),
+                $request->validated('phone'),
+                $request->validated('current_password'),
+            );
+
+            if (! config('auth.phone_verification')) {
+                return $this->resourceResponse(new UserResource($user), 'Nomor HP berhasil diperbarui');
+            }
+
+            return $this->successResponse([
+                ...(new UserResource($user))->resolve($request),
+                'pending_phone' => $request->validated('phone'),
+            ], 'Kode verifikasi telah dikirim ke WhatsApp nomor baru Anda.');
+        } catch (AuthOperationException $e) {
+            return $this->authErrorResponse($e);
+        }
+    }
+
+    /**
+     * POST /api/auth/phone/send-otp
+     */
+    public function sendPhoneOtp(Request $request): JsonResponse
+    {
+        try {
+            $this->phoneVerificationService->send($request->user());
+
+            return $this->successResponse(null, 'Kode verifikasi telah dikirim ke WhatsApp Anda.');
+        } catch (AuthOperationException $e) {
+            return $this->authErrorResponse($e);
+        }
+    }
+
+    /**
+     * POST /api/auth/phone/verify
+     */
+    public function verifyPhone(VerifyPhoneRequest $request): JsonResponse
+    {
+        try {
+            $user = $this->phoneVerificationService->verify($request->user(), $request->validated('token'));
+
+            return $this->resourceResponse(new UserResource($user), 'Nomor HP berhasil diverifikasi');
+        } catch (AuthOperationException $e) {
+            return $this->authErrorResponse($e);
+        }
+    }
+
+    /**
+     * POST /api/auth/register/send-otp
+     */
+    public function sendRegistrationOtp(SendRegistrationOtpRequest $request): JsonResponse
+    {
+        try {
+            $this->phoneVerificationService->sendForRegistration($request->validated('phone'));
+
+            return $this->successResponse(
+                ['phone' => $request->validated('phone')],
+                'Kode verifikasi telah dikirim ke WhatsApp Anda.',
+            );
+        } catch (AuthOperationException $e) {
+            return $this->authErrorResponse($e);
+        }
+    }
+
+    /**
+     * POST /api/auth/register/verify-otp
+     */
+    public function verifyRegistrationOtp(VerifyRegistrationOtpRequest $request): JsonResponse
+    {
+        try {
+            $registrationToken = $this->phoneVerificationService->verifyForRegistration(
+                $request->validated('phone'),
+                $request->validated('token'),
+            );
+
+            return $this->successResponse(['registration_token' => $registrationToken], 'Nomor HP berhasil diverifikasi');
+        } catch (AuthOperationException $e) {
+            return $this->authErrorResponse($e);
         }
     }
 
@@ -163,7 +264,12 @@ class AuthController extends Controller
         try {
             $user = $this->userRegistrationService->register($request->validated());
 
-            return $this->createdResponse(new UserResource($user), 'Pendaftaran berhasil');
+            // Token disertakan agar pengguna tidak perlu mengetik ulang untuk masuk.
+            return $this->createdResponse([
+                ...(new UserResource($user))->resolve($request),
+                'access_token' => $user->createToken('auth_token')->plainTextToken,
+                'token_type' => 'Bearer',
+            ], 'Pendaftaran berhasil');
         } catch (AuthOperationException $e) {
             return $this->authErrorResponse($e);
         }
@@ -345,6 +451,8 @@ class AuthController extends Controller
                 'full_name' => $member->full_name,
                 'membership_status' => $member->membership_status,
                 'join_date' => $member->join_date,
+                'rejection_reason' => $member->rejection_reason,
+                'rejected_at' => $member->rejected_at?->toISOString(),
                 'cooperative' => $member->cooperative ? [
                     'id' => $member->cooperative->id,
                     'name' => $member->cooperative->name,
@@ -368,16 +476,16 @@ class AuthController extends Controller
     public function forgotPassword(ForgotPasswordRequest $request): JsonResponse
     {
         try {
-            $email = $this->passwordResetService->requestOtp($request->validated('email'));
+            $identifier = $request->validated('login');
+            $this->passwordResetService->requestOtp($identifier);
 
-            if ($email === null) {
-                // Pesan generik demi keamanan (tidak membocorkan email terdaftar atau tidak)
-                return $this->successResponse(null, 'Jika email terdaftar, link reset password akan dikirim ke email Anda');
-            }
+            $isEmail = str_contains($identifier, '@');
 
-            return $this->successResponse([
-                'email' => $email,
-            ], 'Kode OTP telah dikirim ke email Anda. Kode berlaku selama 60 menit.');
+            // Balasan sama untuk akun terdaftar maupun tidak.
+            return $this->successResponse(
+                [$isEmail ? 'email' : 'phone' => $identifier],
+                'Kode OTP telah dikirim ke '.($isEmail ? 'email' : 'WhatsApp').' Anda. Kode berlaku selama 60 menit.',
+            );
         } catch (AuthOperationException $e) {
             return $this->authErrorResponse($e);
         } catch (\Exception $e) {
@@ -395,7 +503,7 @@ class AuthController extends Controller
     {
         try {
             $this->passwordResetService->verifyOtp(
-                $request->validated('email'),
+                $request->validated('login'),
                 $request->validated('token'),
             );
 
@@ -417,7 +525,7 @@ class AuthController extends Controller
     {
         try {
             $this->passwordResetService->resetPassword(
-                $request->validated('email'),
+                $request->validated('login'),
                 $request->validated('token'),
                 $request->validated('password'),
             );

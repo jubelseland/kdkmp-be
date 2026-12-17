@@ -1,0 +1,75 @@
+info:
+  name: Checkout
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{base_url}}/orders/checkout"
+  headers:
+    - name: Idempotency-Key
+      value: "{{$randomUUID}}"
+  body:
+    type: multipart-form
+    data:
+      - name: type
+        type: text
+        value: grocery
+        description: "string | NULLABLE | Filter cart by product type: `grocery`, `pharmacy`, `general` (untuk checkout terpisah)"
+      - name: delivery_type
+        type: text
+        value: delivery
+        description: "string | Required | Tipe pengiriman: `pickup` atau `delivery`"
+      - name: delivery_address_id
+        type: text
+        value: "1"
+        description: integer | Required\* | ID alamat pengiriman (wajib jika `delivery_type` = `delivery`)
+      - name: payment_method_id
+        type: text
+        value: "3"
+        description: integer | Required | ID metode pembayaran
+      - name: prescription_file
+        type: file
+        value: []
+        description: NULLABLE* | File resep dokter (jpg, jpeg, png, pdf, max 5MB) - wajib untuk produk farmasi yang memerlukan resep
+        disabled: true
+      - name: transfer_proof
+        type: text
+        value: ""
+        description: file | NULLABLE | File bukti transfer (jpg, jpeg, png, pdf, max 5MB)
+        disabled: true
+      - name: order_notes
+        type: text
+        value: Tolong diantar pagi hari
+        description: string | NULLABLE |  Catatan pesanan (max 1000 karakter)
+        disabled: true
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        // Simpan data VA ke env untuk Poll Session & Simulate BTN Callback
+        const findPayment = (node) => {
+          if (!node || typeof node !== 'object') return null;
+          if (node.session_id && node.virtual_account_no) return node;
+          for (const value of Object.values(node)) {
+            const found = findPayment(value);
+            if (found) return found;
+          }
+          return null;
+        };
+        const payment = findPayment(res.getBody());
+        if (payment) {
+          bru.setEnvVar('gateway_session_id', String(payment.session_id));
+          bru.setEnvVar('gateway_va_number', String(payment.virtual_account_no));
+          bru.setEnvVar('gateway_amount', String(payment.amount));
+          console.log('VA', payment.virtual_account_no, '| session', payment.session_id, '| status', payment.status);
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

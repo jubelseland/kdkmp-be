@@ -3,6 +3,7 @@
 use App\Filament\Ops\Pages\Backups;
 use App\Filament\Resources\CashFlowReports\CashFlowReportResource;
 use App\Filament\Resources\GeneralLedgerReports\GeneralLedgerReportResource;
+use App\Filament\Resources\PosShifts\PosShiftResource;
 use App\Filament\Resources\Roles\RoleResource;
 use App\Filament\Resources\TrialBalanceReports\TrialBalanceReportResource;
 use App\Filament\Superadmin\Resources\AdminVerifications\AdminVerificationResource;
@@ -190,6 +191,11 @@ return [
                 'update',
                 'delete',
             ],
+            // Shift hanya dibuat/ditutup dari layar kasir; pengelola cukup melihat dan menutup paksa.
+            PosShiftResource::class => [
+                'viewAny',
+                'view',
+            ],
         ],
         'exclude' => [
             CashFlowReportResource::class,
@@ -257,6 +263,10 @@ return [
         'ViewAny:GeneralLedgerReport' => 'Lihat Buku Besar',
         'ViewAny:TrialBalanceReport' => 'Lihat Neraca Saldo',
         'ViewSensitiveData:Activity' => 'Lihat data sensitif log aktivitas',
+        'ForceClose:PosShift' => 'Tutup paksa shift kasir',
+        'Refund:PosTransaction' => 'Proses return transaksi kasir',
+        'DeleteAny:PosTransaction' => 'Hapus massal transaksi kasir',
+        'DeleteAny:Order' => 'Hapus massal pesanan',
         'create-backup' => 'Buat cadangan aplikasi',
         'download-backup' => 'Unduh cadangan aplikasi',
         'delete-backup' => 'Hapus cadangan aplikasi',

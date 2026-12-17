@@ -155,7 +155,15 @@ class PosOfflineSyncService
             $soldAt = now();
         }
 
-        return DB::transaction(function () use ($user, $data, $cooperativeId, $store, $member, $paymentMethod, $lines, $subtotal, $discountAmount, $discountPercentage, $total, $cashReceived, $change, $soldAt, &$notes): PosTransaction {
+        $shift = app(PosShiftService::class)->shiftAt($user, $soldAt);
+
+        if (! $shift) {
+            $notes[] = 'Tidak ada shift kasir yang terbuka pada saat transaksi offline ini terjadi; transaksi tidak masuk rekap tutup kasir.';
+        } elseif (! $shift->isOpen()) {
+            $notes[] = 'Transaksi offline ini terkirim setelah shift ditutup; uangnya tidak ikut dalam hitungan tutup kasir shift tersebut.';
+        }
+
+        return DB::transaction(function () use ($user, $data, $cooperativeId, $store, $member, $paymentMethod, $lines, $subtotal, $discountAmount, $discountPercentage, $total, $cashReceived, $change, $soldAt, $shift, &$notes): PosTransaction {
             $transaction = PosTransaction::create([
                 'payment_method_id' => $paymentMethod->id,
                 'transaction_number' => PosTransaction::generateTransactionNumber($cooperativeId),
@@ -170,6 +178,7 @@ class PosOfflineSyncService
                 'change_amount' => $change,
                 'status' => 'completed',
                 'cashier_id' => $user->id,
+                'pos_shift_id' => $shift?->id,
                 'transaction_date' => $soldAt,
                 'store_id' => $store->id,
                 'cooperative_id' => $cooperativeId,

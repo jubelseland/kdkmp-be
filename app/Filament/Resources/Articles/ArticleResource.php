@@ -38,9 +38,9 @@ class ArticleResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Artikel & Berita';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Manajemen Koperasi';
+    protected static string|UnitEnum|null $navigationGroup = 'Konten & Edukasi';
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 1;
 
     public static function getNavigationBadge(): ?string
     {

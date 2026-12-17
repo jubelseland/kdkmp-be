@@ -27,6 +27,15 @@ class CourierOperationException extends RuntimeException
         return new self('Pesanan tidak ditemukan', 404, 'courier.order_not_found');
     }
 
+    public static function orderNotDeliverable(): self
+    {
+        return new self(
+            'Status pengiriman hanya dapat diubah untuk pesanan yang sedang diproses atau dikirim.',
+            422,
+            'courier.order_not_deliverable',
+        );
+    }
+
     public static function bankAccountNotFound(): self
     {
         return new self('Rekening bank tidak ditemukan', 404, 'courier.bank_account_not_found');

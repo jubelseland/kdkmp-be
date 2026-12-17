@@ -1,7 +1,7 @@
 info:
   name: integrations
   type: folder
-  seq: 15
+  seq: 12
 
 request:
   auth: inherit

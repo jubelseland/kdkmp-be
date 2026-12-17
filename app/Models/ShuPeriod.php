@@ -3,9 +3,9 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ShuPeriod extends Model
 {
@@ -26,11 +26,13 @@ class ShuPeriod extends Model
         'calculated_at',
         'calculated_by',
         'notes',
+        'distribution_rules',
     ];
 
     protected $casts = [
         'period_start_date' => 'date',
         'period_end_date' => 'date',
+        'distribution_rules' => 'array',
         'total_revenue' => 'decimal:2',
         'total_cogs' => 'decimal:2',
         'total_expense' => 'decimal:2',

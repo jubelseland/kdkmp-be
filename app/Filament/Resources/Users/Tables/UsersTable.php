@@ -114,7 +114,7 @@ class UsersTable
                             $emailSentCount = 0;
 
                             $records->each(function (User $record) use (&$approvedCount, &$emailSentCount) {
-                                if ($record->status === User::STATUS_PENDING) {
+                                if (in_array($record->status, [User::STATUS_PENDING, User::STATUS_REJECTED], true)) {
                                     $record->update([
                                         'status' => User::STATUS_APPROVED,
                                         'approved_by' => Auth::id(),

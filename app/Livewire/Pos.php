@@ -7,16 +7,17 @@ use App\Filament\Resources\Products\ProductResource;
 use App\Helpers\NumberGenerator;
 use App\Models\Member;
 use App\Models\PaymentMethod;
+use App\Models\PosShift;
 use App\Models\PosTransaction;
 use App\Models\PosTransactionDetail;
-use App\Models\PrinterSetting;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductUnit;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\AutoJournalService;
-use App\Services\DirectPrintService;
+use App\Services\PosShiftReportBuilder;
+use App\Services\PosShiftService;
 use App\Services\ProductFifoStockService;
 use App\Support\MediaUrl;
 use App\Support\SafePermission;
@@ -24,7 +25,10 @@ use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Support\Icons\Heroicon;
@@ -57,8 +61,6 @@ class Pos extends Component implements HasActions, HasSchemas
 
     /** Tautan ke daftar produk untuk keadaan kosong; diisi saat halaman dibuka. */
     public ?string $productsUrl = null;
-
-    public $print_via_bluetooth = true;
 
     public $name = 'Umum';
 
@@ -106,6 +108,23 @@ class Pos extends Component implements HasActions, HasSchemas
 
     public ?int $pendingUnitProductId = null;
 
+    /**
+     * Shift kasir yang sedang terbuka. Tanpa shift, layar kasir menampilkan form buka shift.
+     *
+     * @var array{id: int, opened_at: string, opening_cash: float}|null
+     */
+    #[Locked]
+    public ?array $activeShift = null;
+
+    /** Modal awal di laci saat buka shift (format ribuan pakai titik). */
+    public string $opening_cash_input = '';
+
+    public string $opening_note = '';
+
+    /** Shift yang baru ditutup; layar menampilkan rekapnya sampai kasir menekan Selesai. */
+    #[Locked]
+    public ?int $closedShiftId = null;
+
     public function mount()
     {
         $user = Auth::user();
@@ -120,7 +139,7 @@ class Pos extends Component implements HasActions, HasSchemas
 
         $this->assertCanOperatePos($user);
 
-        $this->print_via_bluetooth = PrinterSetting::forCooperative($user->cooperative_id)->usesBluetoothByDefault();
+        $this->refreshActiveShift();
 
         $this->productsUrl = $this->resolveProductsUrl();
 
@@ -172,6 +191,222 @@ class Pos extends Component implements HasActions, HasSchemas
             ->all();
 
         $this->payment_method_id = $this->defaultPaymentMethodId();
+    }
+
+    /** Muat ulang shift terbuka milik kasir dari database. */
+    protected function refreshActiveShift(): ?PosShift
+    {
+        $user = Auth::user();
+        $shift = $user instanceof User ? app(PosShiftService::class)->currentShift($user) : null;
+
+        $this->activeShift = $shift ? [
+            'id' => (int) $shift->id,
+            'opened_at' => $shift->opened_at->format('d/m/Y H:i'),
+            'opening_cash' => (float) $shift->opening_cash,
+        ] : null;
+
+        return $shift;
+    }
+
+    /** Buka shift dengan modal awal yang diisi kasir. */
+    public function openShift(): void
+    {
+        $user = Auth::user();
+        if (! $user instanceof User) {
+            abort(403);
+        }
+
+        $this->assertCanOperatePos($user);
+
+        $this->validate([
+            'opening_cash_input' => ['nullable', 'string', 'max:20'],
+            'opening_note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        try {
+            app(PosShiftService::class)->open(
+                $user,
+                $this->parseIdRupiahInput($this->opening_cash_input),
+                $this->opening_note,
+            );
+        } catch (\RuntimeException $e) {
+            // Shift mungkin sudah dibuka dari tab lain; tampilkan keadaan terbaru.
+            $this->refreshActiveShift();
+
+            Notification::make()
+                ->title('Shift tidak bisa dibuka')
+                ->body($e->getMessage())
+                ->danger()
+                ->send();
+
+            return;
+        }
+
+        $this->refreshActiveShift();
+        $this->opening_cash_input = '';
+        $this->opening_note = '';
+
+        Notification::make()
+            ->title('Shift dibuka')
+            ->body('Modal awal Rp '.$this->formatNumber($this->activeShift['opening_cash'] ?? 0).'.')
+            ->success()
+            ->send();
+    }
+
+    /** Shift milik kasir yang sedang login (shift kasir lain tidak boleh dibuka atau dicetak dari sini). */
+    protected function findOwnShift(int $shiftId): ?PosShift
+    {
+        $user = Auth::user();
+
+        return PosShift::query()
+            ->where('cooperative_id', $user?->cooperative_id)
+            ->where('cashier_id', $user?->id)
+            ->find($shiftId);
+    }
+
+    /**
+     * Tombol Tutup kasir: tampilkan rekap shift, kasir mengisi uang yang dihitung di laci.
+     */
+    public function closeShiftAction(): Action
+    {
+        return Action::make('closeShift')
+            ->label('Tutup kasir')
+            ->icon(Heroicon::LockClosed)
+            ->color('gray')
+            ->link()
+            ->disabled(fn (): bool => $this->order_items !== [])
+            ->tooltip(fn (): ?string => $this->order_items !== []
+                ? 'Selesaikan atau kosongkan keranjang sebelum tutup kasir.'
+                : null)
+            ->modalHeading('Tutup kasir')
+            ->modalIcon(Heroicon::OutlinedLockClosed)
+            ->modalWidth('lg')
+            ->modalSubmitActionLabel('Tutup shift')
+            ->modalCancelActionLabel('Batal')
+            ->modalContent(function () {
+                $shift = $this->refreshActiveShift();
+
+                return view('filament.pos.close-shift-summary', [
+                    'summary' => $shift ? app(PosShiftService::class)->summarize($shift) : null,
+                ]);
+            })
+            ->schema([
+                TextInput::make('counted_cash')
+                    ->label('Uang tunai di laci (hasil hitung)')
+                    ->prefix('Rp')
+                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
+                    ->numeric()
+                    ->minValue(0)
+                    ->required()
+                    ->live(onBlur: true)
+                    ->helperText(function (Get $get): ?string {
+                        $difference = $this->closingCashDifference($get('counted_cash'));
+
+                        return match (true) {
+                            $difference === null => 'Hitung semua uang tunai di laci, termasuk modal awal.',
+                            $difference === 0.0 => 'Uang di laci sesuai.',
+                            $difference < 0 => 'Kurang Rp '.$this->formatNumber(abs($difference)).' dari seharusnya.',
+                            default => 'Lebih Rp '.$this->formatNumber($difference).' dari seharusnya.',
+                        };
+                    }),
+                Textarea::make('closing_note')
+                    ->label('Catatan')
+                    ->rows(3)
+                    ->maxLength(1000)
+                    ->required(fn (Get $get): bool => ! in_array($this->closingCashDifference($get('counted_cash')), [null, 0.0], true))
+                    ->helperText('Wajib diisi bila ada selisih kas.'),
+            ])
+            ->action(function (array $data, Action $action): void {
+                $user = Auth::user();
+                if (! $user instanceof User) {
+                    abort(403);
+                }
+
+                $this->assertCanOperatePos($user);
+
+                $shift = $this->refreshActiveShift();
+
+                if (! $shift) {
+                    Notification::make()
+                        ->title('Shift sudah ditutup')
+                        ->body('Shift ini sudah ditutup dari tab atau perangkat lain.')
+                        ->warning()
+                        ->send();
+
+                    return;
+                }
+
+                if ($this->order_items !== []) {
+                    Notification::make()
+                        ->title('Keranjang belum kosong')
+                        ->body('Selesaikan atau kosongkan keranjang sebelum tutup kasir.')
+                        ->danger()
+                        ->send();
+
+                    $action->halt();
+                }
+
+                try {
+                    app(PosShiftService::class)->close(
+                        $shift,
+                        $user,
+                        (float) $data['counted_cash'],
+                        $data['closing_note'] ?? null,
+                    );
+                } catch (\RuntimeException $e) {
+                    Notification::make()
+                        ->title('Shift tidak bisa ditutup')
+                        ->body($e->getMessage())
+                        ->danger()
+                        ->send();
+
+                    $action->halt();
+                }
+
+                $this->closedShiftId = $shift->id;
+                $this->refreshActiveShift();
+
+                Notification::make()
+                    ->title('Shift ditutup')
+                    ->success()
+                    ->send();
+            });
+    }
+
+    /** Selisih uang dihitung terhadap uang seharusnya di laci; null bila belum diisi. */
+    protected function closingCashDifference(mixed $countedCash): ?float
+    {
+        if ($countedCash === null || $countedCash === '' || ! is_numeric($countedCash)) {
+            return null;
+        }
+
+        $shift = $this->activeShift ? $this->findOwnShift($this->activeShift['id']) : null;
+
+        if (! $shift) {
+            return null;
+        }
+
+        $expected = app(PosShiftService::class)->summarize($shift)['expected_cash'];
+
+        return round((float) $countedCash - $expected, 2);
+    }
+
+    /** Cetak rekap shift yang baru ditutup ke printer Bluetooth (dikirim lewat browser). */
+    public function printShiftReport(): void
+    {
+        $shift = $this->closedShiftId ? $this->findOwnShift($this->closedShiftId) : null;
+
+        if (! $shift) {
+            return;
+        }
+
+        $this->dispatch('doPrintReport', report: app(PosShiftReportBuilder::class)->build($shift));
+    }
+
+    /** Tutup layar rekap dan kembali ke form buka shift. */
+    public function finishShiftReport(): void
+    {
+        $this->closedShiftId = null;
     }
 
     /** Metode tunai dipilih otomatis karena dipakai di sebagian besar transaksi. */
@@ -244,6 +479,7 @@ class Pos extends Component implements HasActions, HasSchemas
 
         return view('livewire.pos', [
             'products' => $products,
+            'closedShift' => $this->closedShiftId ? $this->findOwnShift($this->closedShiftId) : null,
         ]);
     }
 
@@ -1268,6 +1504,15 @@ class Pos extends Component implements HasActions, HasSchemas
             return;
         }
 
+        // Dicek ulang di server: shift bisa saja sudah ditutup dari tab atau perangkat lain.
+        $shift = $this->refreshActiveShift();
+
+        if (! $shift) {
+            $this->rejectCheckout('Shift belum dibuka', 'Buka shift kasir terlebih dahulu sebelum menerima pembayaran.');
+
+            return;
+        }
+
         $officialStore = $this->getOfficialStore();
 
         if (! $officialStore) {
@@ -1330,6 +1575,7 @@ class Pos extends Component implements HasActions, HasSchemas
                 $cooperativeId,
                 $user,
                 $officialStore,
+                $shift,
             ) {
                 $transactionNumber = PosTransaction::generateTransactionNumber($cooperativeId);
 
@@ -1347,6 +1593,7 @@ class Pos extends Component implements HasActions, HasSchemas
                     'change_amount' => $change_value,
                     'status' => 'completed',
                     'cashier_id' => $user->id,
+                    'pos_shift_id' => $shift->id,
                     'transaction_date' => now(),
                     'store_id' => $officialStore->id,
                     'cooperative_id' => $cooperativeId,
@@ -1458,13 +1705,6 @@ class Pos extends Component implements HasActions, HasSchemas
             ->body($isReadable ? $e->getMessage() : 'Transaksi tidak disimpan. Coba lagi; bila berulang, hubungi admin.')
             ->danger()
             ->send();
-    }
-
-    public function printLocalKabel()
-    {
-        $directPrint = app(DirectPrintService::class);
-
-        $directPrint->print($this->orderToPrint);
     }
 
     public function printBluetooth()

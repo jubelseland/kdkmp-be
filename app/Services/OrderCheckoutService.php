@@ -6,7 +6,6 @@ namespace App\Services;
 
 use App\Exceptions\OrderOperationException;
 use App\Models\Cart;
-use App\Models\Member;
 use App\Models\MemberAddress;
 use App\Models\Order;
 use App\Models\OrderDetail;
@@ -14,6 +13,7 @@ use App\Models\PaymentGatewaySession;
 use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\ProductUnit;
+use App\Models\User;
 use App\Repositories\Contracts\CartRepositoryInterface;
 use App\Repositories\Contracts\MemberAddressRepositoryInterface;
 use App\Repositories\Contracts\OrderRepositoryInterface;
@@ -21,7 +21,7 @@ use App\Support\PaymentGatewayApiHelper;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
 
@@ -42,19 +42,22 @@ class OrderCheckoutService
      *     delivery_address_id?: int|null,
      *     payment_method_id: int,
      *     order_notes?: string|null,
-     *     delivery_fee?: float|int|string|null,
-     *     admin_fee?: float|int|string|null,
-     *     discount?: float|int|string|null,
      *     prescription_file?: UploadedFile|null,
      *     transfer_proof?: UploadedFile|null
      * }  $data
-     * @return array{order: Order, gateway_session: ?PaymentGatewaySession}
+     * Satu checkout menghasilkan satu pesanan per toko; semuanya berbagi `checkout_group`.
+     * @return array{order: Order, orders: Collection<int, Order>, gateway_session: ?PaymentGatewaySession}
      */
-    public function checkout(Member $member, array $data): array
+    public function checkout(User $buyer, array $data): array
     {
+        // Hanya anggota aktif yang tercatat sebagai anggota; selainnya pelanggan umum.
+        $member = $buyer->buyingMember();
+        $memberId = $member?->id;
+        $cooperativeId = (int) $buyer->shoppingCooperativeId();
+
         $productType = $data['type'] ?? null;
-        $cartItems = $this->cartRepository->getByMember(
-            (int) $member->id,
+        $cartItems = $this->cartRepository->getByBuyer(
+            $buyer,
             $productType,
             ['product.store', 'productUnit.tiers'],
         );
@@ -67,12 +70,12 @@ class OrderCheckoutService
             throw OrderOperationException::unprocessable($typeMessage, 'order.cart_empty');
         }
 
-        $deliveryAddress = $this->resolveDeliveryAddress($member, $data);
-        $paymentMethod = $this->resolvePaymentMethod($member, (int) $data['payment_method_id']);
+        $deliveryAddress = $this->resolveDeliveryAddress($buyer, $data);
+        $paymentMethod = $this->resolvePaymentMethod($cooperativeId, (int) $data['payment_method_id']);
 
-        $hasPharmacyProducts = $cartItems->some(function ($item) {
-            return $item->product->type === 'pharmacy' && $item->product->requires_prescription;
-        });
+        $itemsByStore = $cartItems->groupBy(fn (Cart $item): int => (int) $item->product->store_id)->sortKeys();
+
+        $hasPharmacyProducts = $cartItems->some(fn (Cart $item): bool => $this->needsPrescription($item));
 
         $prescriptionFile = $data['prescription_file'] ?? null;
         if ($hasPharmacyProducts && ! ($prescriptionFile instanceof UploadedFile)) {
@@ -82,8 +85,8 @@ class OrderCheckoutService
             );
         }
 
-        $order = DB::transaction(function () use ($data, $member, $cartItems, $paymentMethod, $prescriptionFile) {
-            [$subtotal, $errors] = $this->validateCartStockAndSubtotal($cartItems, (int) $member->id);
+        $orders = DB::transaction(function () use ($data, $buyer, $memberId, $cooperativeId, $cartItems, $itemsByStore, $deliveryAddress, $paymentMethod, $prescriptionFile): Collection {
+            [, $errors] = $this->validateCartStockAndSubtotal($cartItems, $memberId);
 
             if ($errors !== []) {
                 throw OrderOperationException::unprocessable(
@@ -92,11 +95,6 @@ class OrderCheckoutService
                     ['items' => $errors],
                 );
             }
-
-            $deliveryFee = $this->resolveDeliveryFee($data, $cartItems);
-            $adminFee = $data['admin_fee'] ?? 0;
-            $discount = $data['discount'] ?? 0;
-            $totalAmount = max(0, $subtotal + $deliveryFee + $adminFee - $discount);
 
             $prescriptionFilePath = $prescriptionFile instanceof UploadedFile
                 ? $prescriptionFile->store('prescriptions', 's3')
@@ -107,87 +105,130 @@ class OrderCheckoutService
                 ? $transferProof->store('orders/transfer_proof', 's3')
                 : null;
 
-            $order = $this->orderRepository->createFromCart([
-                'cooperative_id' => $member->cooperative_id,
-                'member_id' => $member->id,
-                'subtotal' => $subtotal,
-                'discount' => $discount,
-                'delivery_fee' => $deliveryFee,
-                'admin_fee' => $adminFee,
-                'total_amount' => $totalAmount,
-                'delivery_type' => $data['delivery_type'],
-                'delivery_address_id' => $data['delivery_address_id'] ?? null,
-                'prescription_file' => $prescriptionFilePath,
-                'transfer_proof' => $transferProofPath,
-                'status' => 'pending',
-                'payment_method_id' => $paymentMethod->id,
-                'order_notes' => $data['order_notes'] ?? null,
-            ]);
+            $checkoutGroup = (string) Str::ulid();
 
-            foreach ($cartItems as $cartItem) {
-                $product = Product::query()->whereKey($cartItem->product_id)->lockForUpdate()->firstOrFail();
-                $productUnit = $this->resolveOrderProductUnit($product, $cartItem->productUnit);
-                $conversionFactor = max(1, (int) ($productUnit?->conversion_factor ?? 1));
-                $baseQty = (int) $cartItem->quantity * $conversionFactor;
-                $unitPrice = $productUnit
-                    ? $productUnit->effectivePrice((int) $cartItem->quantity, (int) $member->id)
-                    : $product->effectiveSellingPriceForMember($member->id);
-                $itemSubtotal = (int) $cartItem->quantity * $unitPrice;
+            $orders = $itemsByStore->values()->map(function (Collection $storeItems) use (
+                $data, $buyer, $memberId, $cooperativeId, $deliveryAddress, $paymentMethod, $prescriptionFilePath, $transferProofPath, $checkoutGroup
+            ): Order {
+                [$subtotal] = $this->validateCartStockAndSubtotal($storeItems, $memberId);
 
-                $fifoAlloc = $this->fifoStockService->consumeFifoLayers($product, $baseQty);
-                $baseUnitCost = (float) $fifoAlloc['weighted_unit_cost'];
-                $transactionUnitCost = $baseUnitCost * $conversionFactor;
+                // Biaya selalu ditentukan server; belum ada aturan biaya admin maupun diskon untuk pesanan online.
+                $deliveryFee = $this->resolveDeliveryFee($deliveryAddress, $storeItems);
 
-                OrderDetail::query()->create([
-                    'order_id' => $order->id,
-                    'product_id' => $product->id,
-                    'product_unit_id' => $productUnit?->id,
-                    'unit_label' => $productUnit?->label ?? $product->unit,
-                    'conversion_factor' => $conversionFactor,
-                    'store_id' => $product->store_id,
-                    'product_name' => $product->name,
-                    'product_sku' => $product->sku,
-                    'unit_price' => $unitPrice,
-                    'quantity' => $cartItem->quantity,
-                    'subtotal' => $itemSubtotal,
-                    'cost_price' => $transactionUnitCost,
+                $order = $this->orderRepository->createFromCart([
+                    'cooperative_id' => $cooperativeId,
+                    'member_id' => $memberId,
+                    'user_id' => $buyer->id,
+                    'checkout_group' => $checkoutGroup,
+                    'subtotal' => $subtotal,
+                    'discount' => 0,
+                    'delivery_fee' => $deliveryFee,
+                    'admin_fee' => 0,
+                    'total_amount' => $subtotal + $deliveryFee,
+                    'delivery_type' => $data['delivery_type'],
+                    'delivery_address_id' => $deliveryAddress?->id,
+                    'prescription_file' => $storeItems->contains(fn (Cart $item): bool => $this->needsPrescription($item))
+                        ? $prescriptionFilePath
+                        : null,
+                    'transfer_proof' => $transferProofPath,
+                    'status' => 'pending',
+                    'payment_method_id' => $paymentMethod->id,
+                    'order_notes' => $data['order_notes'] ?? null,
                 ]);
 
-                $product->decrement('stock_quantity', $baseQty);
-            }
+                $this->createOrderDetails($order, $storeItems, $memberId);
+
+                return $order;
+            });
 
             $this->cartRepository->softDeleteByIds($cartItems->pluck('id')->map(fn ($id): int => (int) $id)->all());
 
-            return $order;
+            return $orders;
         });
 
-        $order->load([
+        $orders->each(fn (Order $order) => $order->load([
             'member',
+            'user',
             'deliveryAddress.village',
             'paymentMethod',
             'orderDetails.product',
             'orderDetails.productUnit',
             'orderDetails.store',
-        ]);
+        ]));
+
+        $order = $orders->first();
 
         try {
+            // Satu VA untuk total seluruh pesanan; pesanan lain dicatat sebagai sibling pada sesi.
             $gatewaySession = PaymentGatewayApiHelper::initiateIfAutomatic(
                 $order->paymentMethod,
                 $order,
-                $member,
-                (float) $order->total_amount,
-                'Pembayaran order '.$order->order_number,
+                $member ?? $buyer,
+                (float) $orders->sum('total_amount'),
+                'Pembayaran order '.$orders->pluck('order_number')->implode(', '),
             );
+
+            if ($gatewaySession && $orders->count() > 1) {
+                $gatewaySession->update([
+                    'request_payload' => array_merge($gatewaySession->request_payload ?? [], [
+                        'sibling_payable_ids' => $orders->skip(1)->pluck('id')->values()->all(),
+                    ]),
+                ]);
+            }
         } catch (Throwable $e) {
-            $this->compensateFailedCheckout($order);
+            $orders->each(fn (Order $createdOrder) => $this->compensateFailedCheckout($createdOrder));
 
             throw $e;
         }
 
         return [
             'order' => $order,
-            'gateway_session' => $gatewaySession ?? null,
+            'orders' => $orders,
+            'gateway_session' => $gatewaySession,
         ];
+    }
+
+    private function needsPrescription(Cart $item): bool
+    {
+        return $item->product->type === 'pharmacy' && (bool) $item->product->requires_prescription;
+    }
+
+    /**
+     * @param  Collection<int, Cart>  $cartItems
+     */
+    private function createOrderDetails(Order $order, Collection $cartItems, ?int $memberId): void
+    {
+        foreach ($cartItems as $cartItem) {
+            $product = Product::query()->whereKey($cartItem->product_id)->lockForUpdate()->firstOrFail();
+            $productUnit = $this->resolveOrderProductUnit($product, $cartItem->productUnit);
+            $conversionFactor = max(1, (int) ($productUnit?->conversion_factor ?? 1));
+            $baseQty = (int) $cartItem->quantity * $conversionFactor;
+            $unitPrice = $productUnit
+                ? $productUnit->effectivePrice((int) $cartItem->quantity, $memberId)
+                : $product->effectiveSellingPriceForMember($memberId);
+            $itemSubtotal = (int) $cartItem->quantity * $unitPrice;
+
+            $fifoAlloc = $this->fifoStockService->consumeFifoLayers($product, $baseQty);
+            $baseUnitCost = (float) $fifoAlloc['weighted_unit_cost'];
+            $transactionUnitCost = $baseUnitCost * $conversionFactor;
+
+            OrderDetail::query()->create([
+                'order_id' => $order->id,
+                'product_id' => $product->id,
+                'product_unit_id' => $productUnit?->id,
+                'unit_label' => $productUnit?->label ?? $product->unit,
+                'conversion_factor' => $conversionFactor,
+                'store_id' => $product->store_id,
+                'product_name' => $product->name,
+                'product_sku' => $product->sku,
+                'unit_price' => $unitPrice,
+                'quantity' => $cartItem->quantity,
+                'subtotal' => $itemSubtotal,
+                'cost_price' => $transactionUnitCost,
+            ]);
+
+            $product->decrement('stock_quantity', $baseQty);
+        }
     }
 
     public function compensateFailedCheckout(Order $order, string $reason = 'Pembayaran gateway gagal'): void
@@ -207,7 +248,7 @@ class OrderCheckoutService
     /**
      * @param  array{delivery_type: string, delivery_address_id?: int|null}  $data
      */
-    private function resolveDeliveryAddress(Member $member, array $data): ?MemberAddress
+    private function resolveDeliveryAddress(User $buyer, array $data): ?MemberAddress
     {
         if (($data['delivery_type'] ?? null) !== 'delivery') {
             return null;
@@ -221,8 +262,8 @@ class OrderCheckoutService
             );
         }
 
-        $deliveryAddress = $this->memberAddressRepository->findByMember(
-            (int) $member->id,
+        $deliveryAddress = $this->memberAddressRepository->findByBuyer(
+            $buyer,
             (int) $addressId,
         );
 
@@ -233,15 +274,22 @@ class OrderCheckoutService
             );
         }
 
+        if (empty($deliveryAddress->latitude) || empty($deliveryAddress->longitude)) {
+            throw OrderOperationException::unprocessable(
+                'Koordinat alamat pengiriman belum diatur. Silakan update alamat dengan koordinat GPS.',
+                'order.address_coordinates_missing',
+            );
+        }
+
         return $deliveryAddress;
     }
 
-    private function resolvePaymentMethod(Member $member, int $paymentMethodId): PaymentMethod
+    private function resolvePaymentMethod(int $cooperativeId, int $paymentMethodId): PaymentMethod
     {
         try {
             $paymentMethod = PaymentGatewayApiHelper::resolvePaymentMethod(
                 $paymentMethodId,
-                (int) $member->cooperative_id,
+                $cooperativeId,
             );
         } catch (RuntimeException) {
             throw OrderOperationException::notFound(
@@ -257,7 +305,7 @@ class OrderCheckoutService
      * @param  Collection<int, Cart>  $cartItems
      * @return array{0: float|int, 1: list<string>}
      */
-    private function validateCartStockAndSubtotal(Collection $cartItems, int $memberId): array
+    private function validateCartStockAndSubtotal(Collection $cartItems, ?int $memberId): array
     {
         $subtotal = 0;
         $errors = [];
@@ -290,49 +338,28 @@ class OrderCheckoutService
     }
 
     /**
-     * @param  array{
-     *     delivery_type: string,
-     *     delivery_address_id?: int|null,
-     *     delivery_fee?: float|int|string|null
-     * }  $data
      * @param  Collection<int, Cart>  $cartItems
      */
-    private function resolveDeliveryFee(array $data, Collection $cartItems): float|int
+    private function resolveDeliveryFee(?MemberAddress $deliveryAddress, Collection $cartItems): float
     {
-        $deliveryFee = $data['delivery_fee'] ?? 0;
-
-        if (! empty($deliveryFee) || ($data['delivery_type'] ?? null) !== 'delivery' || empty($data['delivery_address_id'])) {
-            return $deliveryFee;
+        if (! $deliveryAddress) {
+            return 0.0;
         }
 
-        try {
-            $storeId = $cartItems->first()->product->store_id;
-            $deliveryAddress = $this->memberAddressRepository->findByMember(
-                (int) $cartItems->first()->member_id,
-                (int) $data['delivery_address_id'],
-            );
+        $totalWeight = $cartItems->sum(function ($item) {
+            $factor = max(1, (int) ($item->productUnit?->conversion_factor ?? 1));
 
-            if ($deliveryAddress && $deliveryAddress->latitude && $deliveryAddress->longitude) {
-                $totalWeight = $cartItems->sum(function ($item) {
-                    $factor = max(1, (int) ($item->productUnit?->conversion_factor ?? 1));
+            return ($item->product->weight ?? 0) * ((int) $item->quantity * $factor);
+        });
 
-                    return ($item->product->weight ?? 0) * ((int) $item->quantity * $factor);
-                });
+        $feeResult = (new DeliveryFeeCalculator)->calculateOrFail(
+            (int) $cartItems->first()->product->store_id,
+            (float) $deliveryAddress->latitude,
+            (float) $deliveryAddress->longitude,
+            (float) $totalWeight,
+        );
 
-                $feeResult = (new DeliveryFeeCalculator)->calculate(
-                    $storeId,
-                    (float) $deliveryAddress->latitude,
-                    (float) $deliveryAddress->longitude,
-                    $totalWeight,
-                );
-
-                return $feeResult['total_fee'];
-            }
-        } catch (\Exception $e) {
-            Log::warning('Auto-calculate delivery fee failed: '.$e->getMessage());
-        }
-
-        return $deliveryFee;
+        return (float) $feeResult['total_fee'];
     }
 
     private function resolveOrderProductUnit(Product $product, ?ProductUnit $cartUnit): ?ProductUnit

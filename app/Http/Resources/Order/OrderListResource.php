@@ -29,6 +29,7 @@ class OrderListResource extends ApiJsonResource
         return [
             'id' => $this->id,
             'order_number' => $this->order_number,
+            'checkout_group' => $this->checkout_group,
             'status' => $this->status,
             'delivery_type' => $this->delivery_type,
             'total_amount' => (float) $this->total_amount,

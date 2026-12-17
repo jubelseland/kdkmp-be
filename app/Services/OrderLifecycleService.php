@@ -6,9 +6,9 @@ namespace App\Services;
 
 use App\Exceptions\OrderOperationException;
 use App\Models\Cart;
-use App\Models\Member;
 use App\Models\MemberAddress;
 use App\Models\Order;
+use App\Models\User;
 use App\Repositories\Contracts\OrderRepositoryInterface;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -21,27 +21,37 @@ class OrderLifecycleService
     ) {}
 
     /**
-     * Batalkan order milik anggota (hanya status pending/confirmed).
+     * Batalkan order milik anggota (hanya status pending; pesanan lunas lewat admin).
+     * Selama pembayaran gabungan belum diverifikasi, seluruh checkout ikut batal.
      * Stok dikembalikan secara idempotent di dalam transaksi yang sama.
      */
-    public function cancelByMember(Member $member, int $orderId, ?string $reason): Order
+    public function cancelByMember(User $buyer, int $orderId, ?string $reason): Order
     {
-        return DB::transaction(function () use ($member, $orderId, $reason): Order {
-            $order = $this->orderRepository->findByIdAndMemberForUpdate($orderId, (int) $member->id);
+        return DB::transaction(function () use ($buyer, $orderId, $reason): Order {
+            $order = $this->orderRepository->findByIdAndBuyerForUpdate($orderId, $buyer);
 
             if (! $order) {
                 throw OrderOperationException::notFound('Pesanan tidak ditemukan');
             }
 
-            if (! in_array($order->status, ['pending', 'confirmed'], true)) {
+            if ($order->status !== 'pending') {
                 throw OrderOperationException::unprocessable(
-                    'Pesanan tidak dapat dibatalkan karena sudah diproses',
+                    $order->status === 'confirmed'
+                        ? 'Pesanan sudah dibayar. Hubungi admin koperasi untuk membatalkannya.'
+                        : 'Pesanan tidak dapat dibatalkan karena sudah diproses',
                     'order.cannot_cancel',
                 );
             }
 
+            $reason ??= 'Dibatalkan oleh anggota';
+
+            foreach ($order->unverifiedCheckoutSiblings() as $sibling) {
+                $this->inventoryService->restoreForOrder($sibling);
+                $this->orderRepository->cancel($sibling, $reason);
+            }
+
             $this->inventoryService->restoreForOrder($order);
-            $this->orderRepository->cancel($order, $reason ?? 'Dibatalkan oleh anggota');
+            $this->orderRepository->cancel($order, $reason);
 
             return $order;
         });
@@ -51,10 +61,10 @@ class OrderLifecycleService
      * Konfirmasi pesanan selesai oleh anggota.
      * Idempotent: order yang sudah completed dikembalikan apa adanya.
      */
-    public function confirmDeliveryByMember(Member $member, int $orderId): Order
+    public function confirmDeliveryByMember(User $buyer, int $orderId): Order
     {
-        return DB::transaction(function () use ($member, $orderId): Order {
-            $order = $this->orderRepository->findByIdAndMemberForUpdate($orderId, (int) $member->id);
+        return DB::transaction(function () use ($buyer, $orderId): Order {
+            $order = $this->orderRepository->findByIdAndBuyerForUpdate($orderId, $buyer);
 
             if (! $order) {
                 throw OrderOperationException::notFound('Pesanan tidak ditemukan');
@@ -82,6 +92,7 @@ class OrderLifecycleService
 
     /**
      * Admin mengonfirmasi pembayaran & memproses pesanan (pending/confirmed → processed).
+     * Satu transfer gabungan diverifikasi sekali untuk seluruh checkout.
      */
     public function approveByAdmin(Order $order, ?int $processedById = null): Order
     {
@@ -97,16 +108,63 @@ class OrderLifecycleService
                 );
             }
 
-            $order->fill([
-                'status' => 'processed',
-                'processed_by' => $processedById,
-            ]);
-
-            if (empty($order->confirmation_date)) {
-                $order->confirmation_date = now()->toDateString();
+            if ($order->status === 'pending' && $order->hasLiveVirtualAccount()) {
+                throw OrderOperationException::unprocessable(
+                    'Virtual Account pesanan ini belum dibayar. Pesanan terkonfirmasi otomatis setelah pembayaran masuk.',
+                    'order.cannot_approve',
+                );
             }
 
-            $order->save();
+            foreach ($order->unverifiedCheckoutSiblings()->prepend($order) as $approvedOrder) {
+                $approvedOrder->fill([
+                    'status' => 'processed',
+                    'processed_by' => $processedById,
+                ]);
+
+                if (empty($approvedOrder->confirmation_date)) {
+                    $approvedOrder->confirmation_date = now()->toDateString();
+                }
+
+                $approvedOrder->save();
+            }
+
+            return $order->refresh();
+        });
+    }
+
+    /**
+     * Admin menolak pesanan yang belum diproses (mis. bukti transfer tidak valid, atau pesanan lunas yang dibatalkan).
+     * Selama belum diverifikasi, pesanan dengan satu transfer gabungan ditolak bersama.
+     */
+    public function rejectByAdmin(Order $order, string $reason, ?int $processedById = null): Order
+    {
+        $processedById ??= Auth::id();
+
+        return DB::transaction(function () use ($order, $reason, $processedById): Order {
+            $order = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if (! in_array($order->status, ['pending', 'confirmed'], true)) {
+                throw OrderOperationException::unprocessable(
+                    'Hanya pesanan yang belum diproses yang dapat ditolak.',
+                    'order.cannot_reject',
+                );
+            }
+
+            $orders = $order->unverifiedCheckoutSiblings()->prepend($order);
+
+            // VA yang masih aktif tetap bisa dibayar anggota, jadi pesanannya tidak boleh dibatalkan.
+            if ($order->status === 'pending' && $order->hasLiveVirtualAccount()) {
+                throw OrderOperationException::unprocessable(
+                    'Virtual Account pesanan ini masih aktif. Pesanan batal otomatis bila tidak dibayar sampai kedaluwarsa.',
+                    'order.cannot_reject',
+                );
+            }
+
+            foreach ($orders as $rejectedOrder) {
+                $this->inventoryService->restoreForOrder($rejectedOrder);
+                $rejectedOrder->processed_by = $processedById;
+                $this->orderRepository->cancel($rejectedOrder, $reason);
+            }
 
             return $order->refresh();
         });
@@ -165,12 +223,12 @@ class OrderLifecycleService
      * @param  array{store_id: int|string, delivery_address_id?: int|string|null, destination_latitude?: float|string|null, destination_longitude?: float|string|null, total_weight?: float|string|null, cart_item_ids?: array<int>|null}  $payload
      * @return array{distance: float, base_fee: float, weight_fee: float, total_fee: float, breakdown: array<string, mixed>}
      */
-    public function quoteShipping(Member $member, array $payload): array
+    public function quoteShipping(User $buyer, array $payload): array
     {
         if (isset($payload['delivery_address_id'])) {
             $deliveryAddress = MemberAddress::query()
                 ->where('id', $payload['delivery_address_id'])
-                ->where('member_id', $member->id)
+                ->ownedBy($buyer)
                 ->first();
 
             if (! $deliveryAddress) {
@@ -194,9 +252,9 @@ class OrderLifecycleService
             $destinationLon = (float) ($payload['destination_longitude'] ?? 0);
         }
 
-        $totalWeight = $this->resolveTotalWeight($member, $payload);
+        $totalWeight = $this->resolveTotalWeight($buyer, $payload);
 
-        return (new DeliveryFeeCalculator)->calculate(
+        return (new DeliveryFeeCalculator)->calculateOrFail(
             (int) $payload['store_id'],
             $destinationLat,
             $destinationLon,
@@ -225,7 +283,7 @@ class OrderLifecycleService
     /**
      * @param  array<string, mixed>  $payload
      */
-    private function resolveTotalWeight(Member $member, array $payload): float
+    private function resolveTotalWeight(User $buyer, array $payload): float
     {
         if (isset($payload['total_weight'])) {
             return (float) $payload['total_weight'];
@@ -236,7 +294,8 @@ class OrderLifecycleService
         }
 
         $query = Cart::query()
-            ->where('member_id', $member->id)
+            ->ownedBy($buyer)
+            ->whereRelation('product', 'store_id', (int) $payload['store_id'])
             ->with(['product', 'productUnit']);
 
         if (! empty($payload['cart_item_ids'])) {

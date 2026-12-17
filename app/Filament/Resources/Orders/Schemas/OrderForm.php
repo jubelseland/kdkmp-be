@@ -37,7 +37,9 @@ class OrderForm
                                             ->relationship('member', 'full_name')
                                             ->searchable()
                                             ->preload()
-                                            ->required()
+                                            // Pesanan pelanggan umum dari aplikasi tidak punya anggota.
+                                            ->required(fn (string $operation): bool => $operation === 'create')
+                                            ->placeholder('Pelanggan umum')
                                             ->live(),
 
                                         ToggleButtons::make('delivery_type')
@@ -61,10 +63,14 @@ class OrderForm
 
                                         Select::make('delivery_address_id')
                                             ->label('Alamat Pengiriman')
-                                            ->relationship('deliveryAddress', 'label', modifyQueryUsing: function ($query, $get) {
+                                            ->relationship('deliveryAddress', 'label', modifyQueryUsing: function ($query, $get, $record) {
                                                 $memberId = $get('member_id');
                                                 if ($memberId) {
                                                     return $query->where('member_id', $memberId)->where('is_active', true);
+                                                }
+
+                                                if ($record?->user_id) {
+                                                    return $query->where('user_id', $record->user_id);
                                                 }
 
                                                 return $query->whereRaw('1 = 0');
@@ -284,6 +290,7 @@ class OrderForm
                                         FileUpload::make('transfer_proof')
                                             ->label('Bukti Transfer')
                                             ->image()
+                                            ->acceptedFileTypes(UploadHelper::IMAGE_TYPES)
                                             ->directory('orders/transfer_proof')
                                             ->disk('s3-proxy')
                                             ->visibility('public')

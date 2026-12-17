@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\SavingTypes\Pages;
 
+use App\Filament\Resources\SavingTypes\Actions\InterestTaxSettingAction;
 use App\Filament\Resources\SavingTypes\SavingTypeResource;
 use App\Models\SavingType;
 use App\Services\SavingTypeService;
@@ -19,6 +20,7 @@ class ListSavingTypes extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            InterestTaxSettingAction::make(),
             CreateAction::make()
                 ->label('Tambah Jenis Simpanan')
                 ->icon(Heroicon::OutlinedPlusCircle)

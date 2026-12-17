@@ -74,6 +74,7 @@ it('memastikan mutasi API first-party punya throttle khusus atau allowlist terdo
             'throttle:transactions',
             'throttle:checkout',
             'throttle:auth',
+            'throttle:registration-otp',
             'throttle:geocoding',
             'throttle:uploads',
             'throttle:simkopdes-inbound',

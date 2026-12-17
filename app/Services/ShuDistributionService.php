@@ -2,11 +2,12 @@
 
 namespace App\Services;
 
+use App\Enums\ShuCapitalBalanceMethod;
 use App\Models\Loan;
 use App\Models\Member;
 use App\Models\Order;
 use App\Models\PosTransaction;
-use App\Models\SavingAccount;
+use App\Models\SavingType;
 use App\Models\ShuAllocationSetting;
 use App\Models\ShuDistribution;
 use App\Models\ShuPeriod;
@@ -20,13 +21,18 @@ use Illuminate\Support\Facades\Log;
 class ShuDistributionService
 {
     /**
-     * Bagikan SHU ke anggota berdasarkan alokasi yang sudah ditentukan
+     * Hitung pembagian SHU tanpa menyimpan apa pun.
      *
-     * @return array ['distributed' => int, 'total_jasa_modal' => float, 'total_jasa_usaha' => float]
+     * @return array{
+     *     members: array<int, array{jasa_modal: float, jasa_usaha: float}>,
+     *     total_jasa_modal: float,
+     *     total_jasa_usaha: float,
+     *     rules: array<string, mixed>
+     * }
      *
      * @throws \Exception
      */
-    public function distributeShu(ShuPeriod $period, ?int $distributedBy = null): array
+    public function preview(ShuPeriod $period): array
     {
         if (! $period->canBeDistributed()) {
             throw new \Exception("Periode SHU tidak dapat dibagikan. Status: {$period->status}");
@@ -72,121 +78,122 @@ class ShuDistributionService
             (float) $jasaUsahaItem->percentage,
         );
 
-        return DB::transaction(function () use (
-            $period,
-            $jasaModalAmount,
-            $jasaUsahaAmount
+        $method = $allocationSetting->capital_balance_method ?? ShuCapitalBalanceMethod::PeriodEnd;
 
-        ) {
+        $members = [];
+
+        foreach ($this->jasaModalShares($period, $method, $jasaModalAmount) as $memberId => $amount) {
+            $members[$memberId] = ['jasa_modal' => $amount, 'jasa_usaha' => 0.0];
+        }
+
+        foreach ($this->jasaUsahaShares($period, $jasaUsahaAmount) as $memberId => $amount) {
+            $members[$memberId] ??= ['jasa_modal' => 0.0, 'jasa_usaha' => 0.0];
+            $members[$memberId]['jasa_usaha'] = $amount;
+        }
+
+        $savingTypes = SavingType::where('cooperative_id', $period->cooperative_id)
+            ->orderBy('name')
+            ->get(['name', 'counts_for_shu_capital']);
+
+        return [
+            'members' => $members,
+            'total_jasa_modal' => $jasaModalAmount,
+            'total_jasa_usaha' => $jasaUsahaAmount,
+            'rules' => [
+                'capital_balance_method' => $method->value,
+                'counted_saving_types' => $savingTypes->where('counts_for_shu_capital', true)->pluck('name')->values()->all(),
+                'excluded_saving_types' => $savingTypes->where('counts_for_shu_capital', false)->pluck('name')->values()->all(),
+                'jasa_modal_percentage' => (float) $jasaModalItem->percentage,
+                'jasa_usaha_percentage' => (float) $jasaUsahaItem->percentage,
+                'shu_amount' => (float) $period->shu_amount,
+            ],
+        ];
+    }
+
+    /**
+     * Bagikan SHU ke anggota berdasarkan alokasi yang sudah ditentukan
+     *
+     * @return array ['distributed' => int, 'total_jasa_modal' => float, 'total_jasa_usaha' => float]
+     *
+     * @throws \Exception
+     */
+    public function distributeShu(ShuPeriod $period, ?int $distributedBy = null): array
+    {
+        $calculation = $this->preview($period);
+
+        return DB::transaction(function () use ($period, $calculation, $distributedBy) {
             // Hapus permanen distribusi lama agar unique (shu_period_id, member_id)
             // tidak bentrok saat recreate (soft-delete + firstOrNew = UCV).
             ShuDistribution::withTrashed()
                 ->where('shu_period_id', $period->id)
                 ->forceDelete();
 
-            // 1. Bagikan Jasa Modal berdasarkan simpanan
-            $jasaModalResult = $this->distributeJasaModal(
-                $period,
-                $jasaModalAmount
-            );
+            $modalCount = 0;
+            $usahaCount = 0;
 
-            // 2. Bagikan Jasa Usaha berdasarkan transaksi
-            $jasaUsahaResult = $this->distributeJasaUsaha(
-                $period,
-                $jasaUsahaAmount
-            );
+            foreach ($calculation['members'] as $memberId => $share) {
+                ShuDistribution::create([
+                    'cooperative_id' => $period->cooperative_id,
+                    'shu_period_id' => $period->id,
+                    'member_id' => $memberId,
+                    'jasa_modal_amount' => $share['jasa_modal'],
+                    'jasa_usaha_amount' => $share['jasa_usaha'],
+                    'total_amount' => $share['jasa_modal'] + $share['jasa_usaha'],
+                    'status' => 'pending',
+                ]);
 
-            // Update status periode
+                $modalCount += $share['jasa_modal'] > 0 ? 1 : 0;
+                $usahaCount += $share['jasa_usaha'] > 0 ? 1 : 0;
+            }
+
+            // Simpan aturan yang dipakai, agar tetap bisa dijelaskan walau pengaturan berubah.
             $period->update([
                 'status' => 'distributed',
+                'distribution_rules' => [
+                    ...$calculation['rules'],
+                    'distributed_at' => now()->toDateTimeString(),
+                    'distributed_by' => $distributedBy,
+                ],
             ]);
 
-            Log::info("ShuDistributionService: SHU berhasil dibagikan untuk periode {$period->period_year}. Jasa Modal: {$jasaModalAmount}, Jasa Usaha: {$jasaUsahaAmount}");
+            Log::info("ShuDistributionService: SHU berhasil dibagikan untuk periode {$period->period_year}. Jasa Modal: {$calculation['total_jasa_modal']}, Jasa Usaha: {$calculation['total_jasa_usaha']}");
 
             return [
-                'distributed' => $jasaModalResult['count'] + $jasaUsahaResult['count'],
-                'total_jasa_modal' => $jasaModalAmount,
-                'total_jasa_usaha' => $jasaUsahaAmount,
-                'jasa_modal_distributions' => $jasaModalResult['count'],
-                'jasa_usaha_distributions' => $jasaUsahaResult['count'],
+                'distributed' => $modalCount + $usahaCount,
+                'total_jasa_modal' => $calculation['total_jasa_modal'],
+                'total_jasa_usaha' => $calculation['total_jasa_usaha'],
+                'jasa_modal_distributions' => $modalCount,
+                'jasa_usaha_distributions' => $usahaCount,
             ];
         });
     }
 
     /**
-     * Bagikan Jasa Modal berdasarkan simpanan anggota
+     * Bagian Jasa Modal tiap anggota aktif, proporsional terhadap simpanannya.
      *
-     * @return array ['count' => int, 'total_distributed' => float]
+     * @return array<int, float>
      */
-    protected function distributeJasaModal(ShuPeriod $period, float $totalAmount): array
+    protected function jasaModalShares(ShuPeriod $period, ShuCapitalBalanceMethod $method, float $totalAmount): array
     {
-        // Ambil semua anggota aktif dengan simpanan
-        // Jasa Modal berdasarkan simpanan sukarela (SavingAccount dengan balance > 0)
-        $members = Member::where('cooperative_id', $period->cooperative_id)
+        $basis = app(ShuCapitalBalanceService::class)->basisByMember($period, $method);
+
+        // Hanya anggota aktif yang mendapat Jasa Modal.
+        $memberSavings = Member::where('cooperative_id', $period->cooperative_id)
             ->where('membership_status', 'active')
-            ->whereHas('savingAccounts', function ($query) {
-                $query->where('balance', '>', 0);
-            })
-            ->with(['savingAccounts' => function ($query) {
-                $query->where('balance', '>', 0);
-            }])
-            ->get();
+            ->whereKey(array_keys($basis))
+            ->pluck('id')
+            ->mapWithKeys(fn (int $id): array => [$id => $basis[$id]])
+            ->all();
 
-        if ($members->isEmpty()) {
-            Log::warning('ShuDistributionService: Tidak ada anggota dengan simpanan untuk Jasa Modal.');
-
-            return ['count' => 0, 'total_distributed' => 0];
-        }
-
-        // Hitung total simpanan semua anggota
-        $totalSavings = 0;
-        $memberSavings = [];
-
-        foreach ($members as $member) {
-            // Total simpanan anggota = sum dari semua saving accounts
-            $memberTotalSavings = $member->savingAccounts->sum('balance');
-            if ($memberTotalSavings > 0) {
-                $memberSavings[$member->id] = $memberTotalSavings;
-                $totalSavings += $memberTotalSavings;
-            }
-        }
-
-        if ($totalSavings <= 0) {
-            Log::warning('ShuDistributionService: Total simpanan = 0, tidak dapat membagikan Jasa Modal.');
-
-            return ['count' => 0, 'total_distributed' => 0];
-        }
-
-        // Bagikan Jasa Modal proporsional
-        $distributed = 0;
-        $totalDistributed = 0;
-
-        foreach ($memberSavings as $memberId => $savings) {
-            $amount = ShuAllocationCalculator::proportionalAmount($totalAmount, (float) $savings, (float) $totalSavings);
-
-            $distribution = $this->findOrMakeDistribution($period, (int) $memberId);
-            $distribution->cooperative_id = $period->cooperative_id;
-            $distribution->jasa_modal_amount = $amount;
-            $distribution->total_amount = ($distribution->total_amount ?? 0) + $amount;
-            $distribution->status = 'pending';
-            $distribution->save();
-
-            $distributed++;
-            $totalDistributed += $amount;
-        }
-
-        return [
-            'count' => $distributed,
-            'total_distributed' => $totalDistributed,
-        ];
+        return $this->proportionalShares($totalAmount, $memberSavings, 'Total simpanan = 0, tidak dapat membagikan Jasa Modal.');
     }
 
     /**
-     * Bagikan Jasa Usaha berdasarkan transaksi anggota (pembelian + pinjaman)
+     * Bagian Jasa Usaha tiap anggota berdasarkan transaksi (pembelian + pinjaman)
      *
-     * @return array ['count' => int, 'total_distributed' => float]
+     * @return array<int, float>
      */
-    protected function distributeJasaUsaha(ShuPeriod $period, float $totalAmount): array
+    protected function jasaUsahaShares(ShuPeriod $period, float $totalAmount): array
     {
         // Ambil semua anggota aktif yang punya transaksi dalam periode
         $startDate = $period->period_start_date;
@@ -215,7 +222,7 @@ class ShuDistributionService
         $loanTransactions = Loan::where('cooperative_id', $period->cooperative_id)
             ->whereNotNull('member_id')
             ->whereBetween('disbursement_date', [$startDate, $endDate])
-            ->where('status', 'disbursed')
+            ->whereIn('status', ['active', 'completed'])
             ->select('member_id', DB::raw('SUM(amount) as total'))
             ->groupBy('member_id')
             ->get()
@@ -236,73 +243,27 @@ class ShuDistributionService
             $memberTransactions[$memberId] = $orderTotal + $posTotal + $loanTotal;
         }
 
-        if (empty($memberTransactions)) {
-            Log::warning('ShuDistributionService: Tidak ada transaksi anggota untuk Jasa Usaha.');
-
-            return ['count' => 0, 'total_distributed' => 0];
-        }
-
-        // Hitung total transaksi
-        $totalTransactions = array_sum($memberTransactions);
-
-        if ($totalTransactions <= 0) {
-            Log::warning('ShuDistributionService: Total transaksi = 0, tidak dapat membagikan Jasa Usaha.');
-
-            return ['count' => 0, 'total_distributed' => 0];
-        }
-
-        // Bagikan Jasa Usaha proporsional
-        $distributed = 0;
-        $totalDistributed = 0;
-
-        foreach ($memberTransactions as $memberId => $transactions) {
-            $amount = ShuAllocationCalculator::proportionalAmount(
-                $totalAmount,
-                (float) $transactions,
-                (float) $totalTransactions,
-            );
-
-            $distribution = $this->findOrMakeDistribution($period, (int) $memberId);
-            $distribution->cooperative_id = $period->cooperative_id;
-            $distribution->jasa_usaha_amount = $amount;
-            $distribution->total_amount = ($distribution->total_amount ?? 0) + $amount;
-            $distribution->status = 'pending';
-            $distribution->save();
-
-            $distributed++;
-            $totalDistributed += $amount;
-        }
-
-        return [
-            'count' => $distributed,
-            'total_distributed' => $totalDistributed,
-        ];
+        return $this->proportionalShares($totalAmount, $memberTransactions, 'Total transaksi = 0, tidak dapat membagikan Jasa Usaha.');
     }
 
     /**
-     * Ambil distribusi aktif/soft-deleted, atau buat baru.
-     * Soft-deleted di-restore agar unique (shu_period_id, member_id) tidak bentrok.
+     * @param  array<int, float|int|string>  $basisByMember
+     * @return array<int, float>
      */
-    protected function findOrMakeDistribution(ShuPeriod $period, int $memberId): ShuDistribution
+    protected function proportionalShares(float $totalAmount, array $basisByMember, string $emptyMessage): array
     {
-        $distribution = ShuDistribution::withTrashed()->firstOrNew([
-            'shu_period_id' => $period->id,
-            'member_id' => $memberId,
-        ]);
+        $totalBasis = (float) array_sum($basisByMember);
 
-        if ($distribution->exists && $distribution->trashed()) {
-            $distribution->restore();
-            $distribution->jasa_modal_amount = 0;
-            $distribution->jasa_usaha_amount = 0;
-            $distribution->total_amount = 0;
-            $distribution->status = 'pending';
-            $distribution->approved_at = null;
-            $distribution->approved_by = null;
-            $distribution->paid_at = null;
-            $distribution->paid_by = null;
+        if ($totalBasis <= 0) {
+            Log::warning("ShuDistributionService: {$emptyMessage}");
+
+            return [];
         }
 
-        return $distribution;
+        return array_map(
+            fn ($basis): float => (float) ShuAllocationCalculator::proportionalAmount($totalAmount, (float) $basis, $totalBasis),
+            $basisByMember,
+        );
     }
 
     /**

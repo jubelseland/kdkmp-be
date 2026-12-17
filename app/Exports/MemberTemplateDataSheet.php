@@ -2,11 +2,14 @@
 
 namespace App\Exports;
 
+use App\Enums\Education;
+use App\Enums\Occupation;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\WithColumnWidths;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
+use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
@@ -38,7 +41,7 @@ class MemberTemplateDataSheet implements FromArray, WithColumnWidths, WithHeadin
                 '2024-01-15',
                 'Jl. Merdeka No. 123, Jakarta Pusat',
                 'Karyawan Swasta',
-                'S1',
+                'Sarjana (S1/D4)',
                 '5000000',
                 'Ani Santoso',
                 "'081298765432",
@@ -55,7 +58,7 @@ class MemberTemplateDataSheet implements FromArray, WithColumnWidths, WithHeadin
                 '2024-02-10',
                 'Jl. Sudirman No. 456, Bandung',
                 'Wiraswasta',
-                'S1',
+                'Sarjana (S1/D4)',
                 '7000000',
                 'Ahmad Nurhaliza',
                 "'082387654321",
@@ -71,8 +74,8 @@ class MemberTemplateDataSheet implements FromArray, WithColumnWidths, WithHeadin
                 '1988-12-10',
                 '2024-03-05',
                 'Jl. Pahlawan No. 789, Surabaya',
-                'PNS',
-                'S2',
+                'Pegawai Negeri Sipil (PNS)',
+                'Magister (S2)',
                 '8000000',
                 'Fatimah Rizki',
                 "'083476543210",
@@ -121,7 +124,7 @@ class MemberTemplateDataSheet implements FromArray, WithColumnWidths, WithHeadin
             'I' => 18,
             'J' => 40,
             'K' => 20,
-            'L' => 15,
+            'L' => 28,
             'M' => 20,
             'N' => 25,
             'O' => 28,
@@ -177,6 +180,24 @@ class MemberTemplateDataSheet implements FromArray, WithColumnWidths, WithHeadin
         $sheet->getStyle('D:D')->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
         $sheet->getStyle('O:O')->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
 
+        $this->addDropdown($sheet, 'K', 'A', count(Occupation::cases()));
+        $this->addDropdown($sheet, 'L', 'B', count(Education::cases()));
+
         return [];
+    }
+
+    private function addDropdown(Worksheet $sheet, string $column, string $sourceColumn, int $count): void
+    {
+        $lastRow = $count + 1;
+
+        $sheet->getCell("{$column}2")->getDataValidation()
+            ->setType(DataValidation::TYPE_LIST)
+            ->setAllowBlank(true)
+            ->setShowDropDown(true)
+            ->setShowErrorMessage(true)
+            ->setErrorTitle('Pilihan tidak dikenal')
+            ->setError('Pilih salah satu dari daftar.')
+            ->setFormula1("'".MemberTemplateOptionsSheet::TITLE."'!\${$sourceColumn}\$2:\${$sourceColumn}\${$lastRow}")
+            ->setSqref("{$column}2:{$column}1000");
     }
 }

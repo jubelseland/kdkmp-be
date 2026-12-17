@@ -3,7 +3,8 @@
 namespace App\Filament\Resources\Members\Support;
 
 use App\Enums\CooperativeType;
-use App\Filament\Resources\Members\Schemas\MemberForm;
+use App\Enums\Education;
+use App\Enums\Occupation;
 use App\Models\LoanSchedule;
 use App\Models\Member;
 use App\Support\MediaUrl;
@@ -61,8 +62,8 @@ final class MemberProfile
                 'female' => 'Perempuan',
                 default => null,
             },
-            'occupation' => MemberForm::OCCUPATIONS[$member->occupation] ?? $member->occupation,
-            'education' => MemberForm::EDUCATIONS[$member->education] ?? $member->education,
+            'occupation' => Occupation::labelFor($member->occupation),
+            'education' => Education::labelFor($member->education),
             'membershipLength' => self::membershipLength($member),
             'cooperativeName' => $cooperative?->name,
             'cooperativeLegalNumber' => $cooperative?->legal_number,

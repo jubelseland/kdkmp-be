@@ -2,11 +2,17 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Enums\Education;
+use App\Enums\Occupation;
+use App\Http\Requests\Auth\Concerns\NormalizesMemberOptions;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateProfileRequest extends FormRequest
 {
+    use NormalizesMemberOptions;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -21,15 +27,15 @@ class UpdateProfileRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
-        if ($this->method() !== 'PUT' || ! str_contains((string) $this->header('Content-Type', ''), 'multipart/form-data')) {
-            return;
+        if ($this->method() === 'PUT' && str_contains((string) $this->header('Content-Type', ''), 'multipart/form-data')) {
+            $parsed = $this->parseMultipartFields();
+
+            if (! empty($parsed)) {
+                $this->merge($parsed);
+            }
         }
 
-        $parsed = $this->parseMultipartFields();
-
-        if (! empty($parsed)) {
-            $this->merge($parsed);
-        }
+        $this->normalizeMemberOptions();
     }
 
     /**
@@ -81,8 +87,8 @@ class UpdateProfileRequest extends FormRequest
             'gender' => ['nullable', 'in:male,female'],
             'address' => ['nullable', 'string'],
             'phone' => ['nullable', 'string', 'max:20'],
-            'occupation' => ['nullable', 'string', 'max:255'],
-            'education' => ['nullable', 'string', 'max:255'],
+            'occupation' => ['nullable', Rule::enum(Occupation::class)],
+            'education' => ['nullable', Rule::enum(Education::class)],
             'monthly_income' => ['nullable', 'numeric', 'min:0'],
             'emergency_contact_name' => ['nullable', 'string', 'max:255'],
             'emergency_contact_phone' => ['nullable', 'string', 'max:20'],
@@ -124,8 +130,8 @@ class UpdateProfileRequest extends FormRequest
             'birth_date.date' => 'Tanggal lahir harus berupa tanggal yang valid',
             'gender.in' => 'Jenis kelamin harus male atau female',
             'phone.max' => 'Nomor telepon maksimal 20 karakter',
-            'occupation.max' => 'Pekerjaan maksimal 255 karakter',
-            'education.max' => 'Pendidikan maksimal 255 karakter',
+            'occupation.enum' => 'Pekerjaan tidak ada dalam daftar pilihan',
+            'education.enum' => 'Pendidikan tidak ada dalam daftar pilihan',
             'monthly_income.numeric' => 'Penghasilan bulanan harus berupa angka',
             'monthly_income.min' => 'Penghasilan bulanan tidak boleh negatif',
             'emergency_contact_name.max' => 'Nama kontak darurat maksimal 255 karakter',

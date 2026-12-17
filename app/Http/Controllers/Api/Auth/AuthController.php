@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\Auth;
 
+use App\Enums\Education;
+use App\Enums\Occupation;
 use App\Exceptions\AuthOperationException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\CompleteMemberDataRequest;
@@ -273,6 +275,23 @@ class AuthController extends Controller
         } catch (AuthOperationException $e) {
             return $this->authErrorResponse($e);
         }
+    }
+
+    /**
+     * Daftar pilihan pekerjaan dan pendidikan untuk form anggota.
+     */
+    public function getMemberOptions(): JsonResponse
+    {
+        $toList = fn (array $options): array => array_map(
+            fn (string $value, string $label): array => ['value' => $value, 'label' => $label],
+            array_keys($options),
+            array_values($options),
+        );
+
+        return $this->successResponse([
+            'occupations' => $toList(Occupation::options()),
+            'educations' => $toList(Education::options()),
+        ]);
     }
 
     /**

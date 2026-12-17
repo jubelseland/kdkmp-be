@@ -77,6 +77,9 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
             Route::post('/register/verify-otp', 'verifyRegistrationOtp');
         });
 
+        // Pilihan pekerjaan dan pendidikan untuk form anggota
+        Route::get('/member-options', 'getMemberOptions');
+
         // Location data for registration form
         Route::get('/provinces', 'getProvinces');
         Route::get('/regencies', 'getRegencies');

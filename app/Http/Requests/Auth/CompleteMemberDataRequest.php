@@ -2,6 +2,9 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Enums\Education;
+use App\Enums\Occupation;
+use App\Http\Requests\Auth\Concerns\NormalizesMemberOptions;
 use App\Models\Member;
 use App\Support\PhoneNumber;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -10,6 +13,8 @@ use Illuminate\Validation\Rule;
 
 class CompleteMemberDataRequest extends FormRequest
 {
+    use NormalizesMemberOptions;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -26,6 +31,7 @@ class CompleteMemberDataRequest extends FormRequest
         $phone = $this->string('phone')->trim()->value() ?: (string) $this->user()?->phone;
 
         $this->merge(['phone' => PhoneNumber::normalize($phone) ?? $phone]);
+        $this->normalizeMemberOptions();
     }
 
     /**
@@ -61,8 +67,8 @@ class CompleteMemberDataRequest extends FormRequest
                 // Akun yang sudah punya nomor: nomor anggota harus sama.
                 ...($user?->phone ? [Rule::in([$user->phone])] : []),
             ],
-            'occupation' => ['nullable', 'string', 'max:255'],
-            'education' => ['nullable', 'string', 'max:255'],
+            'occupation' => ['nullable', Rule::enum(Occupation::class)],
+            'education' => ['nullable', Rule::enum(Education::class)],
             'monthly_income' => ['nullable', 'numeric', 'min:0'],
             'emergency_contact_name' => ['nullable', 'string', 'max:255'],
             'emergency_contact_phone' => ['nullable', 'string', 'max:255'],
@@ -92,6 +98,8 @@ class CompleteMemberDataRequest extends FormRequest
             'phone.in' => 'Nomor HP mengikuti akun. Ganti lewat menu ganti nomor HP.',
             'birth_place.required' => 'Tempat lahir wajib diisi',
             'birth_date.required' => 'Tanggal lahir wajib diisi',
+            'occupation.enum' => 'Pekerjaan tidak ada dalam daftar pilihan',
+            'education.enum' => 'Pendidikan tidak ada dalam daftar pilihan',
             'monthly_income.numeric' => 'Pendapatan bulanan harus berupa angka',
             'monthly_income.min' => 'Pendapatan bulanan tidak boleh negatif',
             'profile_photo.image' => 'Foto profil harus berupa gambar',

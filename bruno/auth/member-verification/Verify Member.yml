@@ -35,10 +35,10 @@ http:
         value: "08123456789"
       - name: occupation
         type: text
-        value: TNI
+        value: tni
       - name: education
         type: text
-        value: SMA/MA/SMK/Sederajat
+        value: sma
       - name: monthly_income
         type: text
         value: "5000000"
@@ -87,8 +87,8 @@ docs: |-
 
   Field opsional (boleh tidak dikirim)
   phone (nomor HP; kosong = nomor akun)
-  occupation (teks, maksimal 255 karakter)
-  education (teks, maksimal 255 karakter)
+  occupation (pilihan dari GET /auth/member-options)
+  education (pilihan dari GET /auth/member-options)
   monthly_income (angka, jika diisi harus lebih besar atau sama dengan 0)
   emergency_contact_name (teks, maksimal 255 karakter)
   emergency_contact_phone (teks, maksimal 255 karakter)

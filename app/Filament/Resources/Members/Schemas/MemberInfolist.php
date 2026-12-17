@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\Members\Schemas;
 
+use App\Enums\Education;
+use App\Enums\Occupation;
 use App\Filament\Resources\Members\MemberResource;
 use App\Filament\Resources\Members\Support\MemberProfile;
 use App\Models\Member;
@@ -78,11 +80,11 @@ class MemberInfolist
                                 ->placeholder('-'),
                             TextEntry::make('occupation')
                                 ->label('Pekerjaan')
-                                ->formatStateUsing(fn (?string $state): string => MemberForm::OCCUPATIONS[$state] ?? (string) $state)
+                                ->formatStateUsing(fn (?string $state): string => (string) Occupation::labelFor($state))
                                 ->placeholder('-'),
                             TextEntry::make('education')
                                 ->label('Pendidikan')
-                                ->formatStateUsing(fn (?string $state): string => MemberForm::EDUCATIONS[$state] ?? (string) $state)
+                                ->formatStateUsing(fn (?string $state): string => (string) Education::labelFor($state))
                                 ->placeholder('-'),
                             TextEntry::make('monthly_income')
                                 ->label('Penghasilan Bulanan')

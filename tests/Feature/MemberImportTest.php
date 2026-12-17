@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\CooperativeType;
+use App\Exports\MemberExport;
 use App\Exports\MemberTemplateDataSheet;
 use App\Exports\MemberTemplateExport;
 use App\Imports\MemberImport;
@@ -45,9 +46,15 @@ it('template export memuat sheet data dan petunjuk', function (): void {
 
     $spreadsheet = IOFactory::load($path);
 
-    expect($spreadsheet->getSheetCount())->toBe(2)
+    expect($spreadsheet->getSheetCount())->toBe(3)
         ->and($spreadsheet->getSheet(0)->getTitle())->toBe('Data Anggota')
-        ->and($spreadsheet->getSheet(1)->getTitle())->toBe('Petunjuk');
+        ->and($spreadsheet->getSheet(1)->getTitle())->toBe('Petunjuk')
+        ->and($spreadsheet->getSheet(2)->getTitle())->toBe('Pilihan');
+
+    $dataSheet = $spreadsheet->getSheet(0);
+
+    expect($dataSheet->getCell('K2')->getDataValidation()->getFormula1())->toBe("'Pilihan'!\$A\$2:\$A\$75")
+        ->and($dataSheet->getCell('L2')->getDataValidation()->getFormula1())->toBe("'Pilihan'!\$B\$2:\$B\$14");
 
     @unlink($path);
 });
@@ -70,7 +77,7 @@ it('mengimpor baris dengan header template baru', function (): void {
             'tanggal_lahir' => '1990-01-01',
             'tanggal_bergabung' => '2024-06-01',
             'alamat' => 'Jl. Contoh No. 1',
-            'pekerjaan' => 'Karyawan',
+            'pekerjaan' => 'Karyawan Swasta',
             'pendidikan' => 'S1',
             'penghasilan_bulanan' => 5000000,
             'nama_kontak_darurat' => 'Budi Wijaya',
@@ -225,4 +232,58 @@ it('memperbarui anggota yang sudah ada saat impor ulang', function (): void {
     expect($importer->getSuccessCount())->toBe(1)
         ->and($importer->getFailureCount())->toBe(0)
         ->and(Member::query()->where('nik', '3201234567890003')->value('full_name'))->toBe('Ahmad Rizki');
+});
+
+it('menyimpan kode pekerjaan dan pendidikan dari label maupun kode yang diimpor', function (): void {
+    $cooperative = createCooperativeForMemberImport();
+    Auth::login(User::factory()->create(['cooperative_id' => $cooperative->id]));
+
+    $importer = new MemberImport;
+    $importer->collection(collect([
+        collect([
+            'nama_lengkap' => 'Sari Dewi',
+            'jenis_kelamin' => 'P',
+            'nik' => '3201234567890077',
+            'no_telepon' => '081234567877',
+            'pekerjaan' => 'pegawai negeri sipil (pns)',
+            'pendidikan' => 'D3',
+        ]),
+    ]));
+
+    $member = Member::query()->where('nik', '3201234567890077')->firstOrFail();
+
+    expect($importer->getSuccessCount())->toBe(1)
+        ->and($member->occupation)->toBe('pns')
+        ->and($member->education)->toBe('d3');
+});
+
+it('menolak baris dengan pekerjaan atau pendidikan di luar daftar', function (): void {
+    $cooperative = createCooperativeForMemberImport();
+    Auth::login(User::factory()->create(['cooperative_id' => $cooperative->id]));
+
+    $importer = new MemberImport;
+    $importer->collection(collect([
+        collect([
+            'nama_lengkap' => 'Joko Susilo',
+            'jenis_kelamin' => 'L',
+            'nik' => '3201234567890066',
+            'no_telepon' => '081234567866',
+            'pekerjaan' => 'Astronot',
+            'pendidikan' => 'Kursus',
+        ]),
+    ]));
+
+    expect($importer->getFailureCount())->toBe(1)
+        ->and($importer->getErrors()[0]['errors'])->toHaveCount(2)
+        ->and($importer->getErrors()[0]['errors'][0])->toContain('Pekerjaan "Astronot" tidak dikenal')
+        ->and(Member::query()->where('nik', '3201234567890066')->exists())->toBeFalse();
+});
+
+it('export anggota menampilkan label pekerjaan dan pendidikan', function (): void {
+    $member = new Member(['occupation' => 'karyawan_swasta', 'education' => 's1']);
+
+    $row = (new MemberExport)->map($member);
+
+    expect($row[10])->toBe('Karyawan Swasta')
+        ->and($row[11])->toBe('Sarjana (S1/D4)');
 });

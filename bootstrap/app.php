@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AuthenticateSimkopdesInbound;
+use App\Http\Middleware\CompressUploadedImages;
 use App\Http\Middleware\EnsureMemberExists;
 use App\Http\Middleware\EnsureMembershipAccess;
 use App\Http\Middleware\EnsurePhoneIsVerified;
@@ -41,6 +42,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         // Add security headers to all responses
         $middleware->append(SecurityHeaders::class);
+
+        // Perkecil foto JPEG yang diunggah (API maupun Livewire/Filament) sebelum disimpan.
+        $middleware->append(CompressUploadedImages::class);
 
         $middleware->alias([
             'member.exists' => EnsureMemberExists::class,

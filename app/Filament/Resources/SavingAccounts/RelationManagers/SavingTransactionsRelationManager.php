@@ -77,6 +77,7 @@ class SavingTransactionsRelationManager extends RelationManager
                                     'pokok' => 'primary',
                                     'wajib' => 'info',
                                     'sukarela' => 'success',
+                                    'jasa' => 'warning',
                                     'penarikan' => 'danger',
                                 ])
                                 ->icons([
@@ -182,6 +183,7 @@ class SavingTransactionsRelationManager extends RelationManager
                         'pokok' => 'primary',
                         'wajib' => 'info',
                         'sukarela' => 'success',
+                        'jasa' => 'warning',
                         'penarikan' => 'danger',
                         default => 'gray',
                     })
@@ -190,6 +192,7 @@ class SavingTransactionsRelationManager extends RelationManager
                         'wajib' => 'Simpanan Wajib',
                         'sukarela' => 'Simpanan Sukarela',
                         'penarikan' => 'Penarikan',
+                        'jasa' => 'Jasa Simpanan',
                         default => $state,
                     })
                     ->icon(fn (string $state): ?string => match ($state) {

@@ -132,15 +132,19 @@ class SavingObligationBulkService
         });
     }
 
-    public function releaseAll(int $cooperativeId, int $periodYear, int $periodMonth): SavingObligationReleaseResult
+    /**
+     * @param  list<int>|null  $savingTypeIds  null berarti semua jenis simpanan
+     */
+    public function releaseAll(int $cooperativeId, int $periodYear, int $periodMonth, ?array $savingTypeIds = null): SavingObligationReleaseResult
     {
-        return DB::transaction(function () use ($cooperativeId, $periodYear, $periodMonth): SavingObligationReleaseResult {
+        return DB::transaction(function () use ($cooperativeId, $periodYear, $periodMonth, $savingTypeIds): SavingObligationReleaseResult {
             $obligations = SavingObligation::query()
                 ->with(['member', 'savingType'])
                 ->where('cooperative_id', $cooperativeId)
                 ->where('period_year', $periodYear)
                 ->where('period_month', $periodMonth)
                 ->where('is_release', false)
+                ->when($savingTypeIds !== null, fn ($query) => $query->whereIn('saving_type_id', $savingTypeIds))
                 ->lockForUpdate()
                 ->get();
 

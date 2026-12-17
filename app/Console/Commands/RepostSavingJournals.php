@@ -19,6 +19,8 @@ class RepostSavingJournals extends Command
     {
         $missing = SavingTransaction::query()
             ->where('confirmation_status', 'confirmed')
+            // Jurnal jasa simpanan menempel pada proses bulanannya, bukan pada transaksi.
+            ->where('transaction_type', '!=', 'jasa')
             ->when($this->option('cooperative'), fn ($query, $id) => $query->where('cooperative_id', $id))
             // Jurnal yang sudah dihapus dianggap sengaja, jadi tidak dibuat lagi.
             ->whereNotIn('id', JournalEntry::withTrashed()

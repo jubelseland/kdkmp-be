@@ -4,14 +4,12 @@ namespace App\Services;
 
 use App\Enums\ShuCapitalBalanceMethod;
 use App\Models\SavingAccount;
-use App\Models\SavingTransaction;
 use App\Models\ShuPeriod;
+use App\Support\SavingBalanceHistory;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Collection;
 
 /**
- * Saldo simpanan anggota pada masa lalu, dihitung mundur dari saldo sekarang:
- * transaksi terkonfirmasi sesudah suatu tanggal dibatalkan pengaruhnya.
+ * Dasar Jasa Modal SHU: saldo simpanan anggota pada masa periode.
  */
 class ShuCapitalBalanceService
 {
@@ -28,12 +26,7 @@ class ShuCapitalBalanceService
             ->whereDoesntHave('savingType', fn ($type) => $type->withTrashed()->where('counts_for_shu_capital', false))
             ->get(['id', 'member_id', 'balance']);
 
-        $laterTransactions = SavingTransaction::withTrashed()
-            ->where('cooperative_id', $period->cooperative_id)
-            ->where('confirmation_status', 'confirmed')
-            ->where('transaction_date', '>', $dates[0])
-            ->get(['saving_account_id', 'transaction_type', 'amount', 'transaction_date'])
-            ->groupBy('saving_account_id');
+        $laterTransactions = SavingBalanceHistory::transactionsAfter($period->cooperative_id, $dates[0]);
 
         $basis = [];
 
@@ -42,7 +35,7 @@ class ShuCapitalBalanceService
             $total = 0.0;
 
             foreach ($dates as $date) {
-                $total += $this->balanceAt((float) $account->balance, $later, $date);
+                $total += SavingBalanceHistory::balanceAt((float) $account->balance, $later, $date);
             }
 
             $average = $total / count($dates);
@@ -77,19 +70,5 @@ class ShuCapitalBalanceService
         $dates[] = $end->toDateString();
 
         return $dates;
-    }
-
-    /**
-     * @param  Collection<int, SavingTransaction>  $transactions
-     */
-    private function balanceAt(float $currentBalance, Collection $transactions, string $date): float
-    {
-        $changeAfter = $transactions
-            ->filter(fn (SavingTransaction $transaction): bool => $transaction->transaction_date->toDateString() > $date)
-            ->sum(fn (SavingTransaction $transaction): float => $transaction->transaction_type === 'penarikan'
-                ? -(float) $transaction->amount
-                : (float) $transaction->amount);
-
-        return max(0.0, $currentBalance - $changeAfter);
     }
 }

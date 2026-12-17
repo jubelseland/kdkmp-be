@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\SavingInterestBasis;
+use App\Enums\SavingInterestPayout;
 use App\Traits\GuardsFinancialDeletion;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,6 +22,9 @@ class SavingType extends Model
         'is_mandatory',
         'is_withdrawable',
         'counts_for_shu_capital',
+        'interest_rate',
+        'interest_basis',
+        'interest_payout',
         'is_auto_generate_monthly',
         'monthly_due_date',
         'description',
@@ -31,6 +36,9 @@ class SavingType extends Model
         'is_mandatory' => 'boolean',
         'is_withdrawable' => 'boolean',
         'counts_for_shu_capital' => 'boolean',
+        'interest_rate' => 'decimal:2',
+        'interest_basis' => SavingInterestBasis::class,
+        'interest_payout' => SavingInterestPayout::class,
         'is_auto_generate_monthly' => 'boolean',
         'monthly_due_date' => 'integer',
         'is_active' => 'boolean',

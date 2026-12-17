@@ -117,6 +117,10 @@ class SavingTransactionSettlementService
                 throw new \RuntimeException('Hanya transaksi yang sudah dikonfirmasi yang dapat dibatalkan.');
             }
 
+            if ($transaction->transaction_type === 'jasa') {
+                throw new \RuntimeException('Jasa simpanan tidak bisa dibatalkan per transaksi.');
+            }
+
             $savingAccount = SavingAccount::lockForUpdate()->find($transaction->saving_account_id);
 
             if (! $savingAccount) {

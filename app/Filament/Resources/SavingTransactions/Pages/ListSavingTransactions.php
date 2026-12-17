@@ -4,6 +4,7 @@ namespace App\Filament\Resources\SavingTransactions\Pages;
 
 use App\Exports\SavingTransactionExport;
 use App\Exports\SavingTransactionTemplateExport;
+use App\Filament\Resources\SavingTransactions\Actions\ProcessSavingInterestAction;
 use App\Filament\Resources\SavingTransactions\SavingTransactionResource;
 use App\Filament\Resources\SavingTransactions\Widgets\SavingTransactionWidget;
 use App\Imports\SavingTransactionImport;
@@ -32,6 +33,7 @@ class ListSavingTransactions extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            ProcessSavingInterestAction::make(),
             Action::make('import_excel')
                 ->authorize(fn (): bool => Auth::user()?->can('Create:SavingTransaction') ?? false)
                 ->label('Import Excel')

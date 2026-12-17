@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Data\SavingTypeStoreResult;
+use App\Enums\SavingInterestBasis;
+use App\Enums\SavingInterestPayout;
 use App\Models\SavingType;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -42,6 +44,9 @@ class SavingTypeService
                     'is_mandatory' => $data['is_mandatory'] ?? false,
                     'is_withdrawable' => $data['is_withdrawable'] ?? true,
                     'counts_for_shu_capital' => $data['counts_for_shu_capital'] ?? true,
+                    'interest_rate' => $data['interest_rate'] ?? 0,
+                    'interest_basis' => $data['interest_basis'] ?? SavingInterestBasis::DailyAverage,
+                    'interest_payout' => $data['interest_payout'] ?? SavingInterestPayout::ToBalance,
                     'is_auto_generate_monthly' => $data['is_auto_generate_monthly'] ?? false,
                     'monthly_due_date' => $data['monthly_due_date'] ?? null,
                     'description' => $data['description'] ?? null,

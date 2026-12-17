@@ -16,6 +16,11 @@ class SavingTransactionObserver
      */
     public function created(SavingTransaction $savingTransaction): void
     {
+        // Jasa simpanan dijurnal sekaligus per proses bulanan (SavingInterestService), bukan sebagai setoran.
+        if ($savingTransaction->transaction_type === 'jasa') {
+            return;
+        }
+
         // Send notification to admin about new transaction
         NotificationService::notifyNewTransaction($savingTransaction);
 

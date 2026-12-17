@@ -249,7 +249,7 @@ class AutoJournalService
      * Get account code based on saving type name
      * Used for withdrawal transactions to determine correct account
      */
-    private static function getAccountCodeForSavingType(string $savingTypeName): string
+    public static function getAccountCodeForSavingType(string $savingTypeName): string
     {
         // Check if name contains keywords
         if (strpos($savingTypeName, 'pokok') !== false) {

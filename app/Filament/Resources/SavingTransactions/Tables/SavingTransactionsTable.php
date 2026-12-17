@@ -59,6 +59,7 @@ class SavingTransactionsTable
                         'pokok' => 'primary',
                         'wajib' => 'info',
                         'sukarela' => 'success',
+                        'jasa' => 'warning',
                         'penarikan' => 'danger',
                         default => 'gray',
                     })
@@ -67,6 +68,7 @@ class SavingTransactionsTable
                         'wajib' => 'Simpanan Wajib',
                         'sukarela' => 'Simpanan Sukarela',
                         'penarikan' => 'Penarikan',
+                        'jasa' => 'Jasa Simpanan',
                         default => $state,
                     })
                     ->icon(fn (string $state): ?string => match ($state) {
@@ -148,6 +150,7 @@ class SavingTransactionsTable
                         'wajib' => 'Simpanan Wajib',
                         'sukarela' => 'Simpanan Sukarela',
                         'penarikan' => 'Penarikan',
+                        'jasa' => 'Jasa Simpanan',
                     ])
                     ->multiple(),
 
@@ -279,7 +282,7 @@ class SavingTransactionsTable
                         ->label('Batalkan')
                         ->icon('heroicon-o-arrow-uturn-left')
                         ->color('gray')
-                        ->visible(fn ($record) => $record && $record->confirmation_status === 'confirmed')
+                        ->visible(fn ($record) => $record && $record->confirmation_status === 'confirmed' && $record->transaction_type !== 'jasa')
                         ->form([
                             Textarea::make('reason')
                                 ->label('Alasan Pembatalan')

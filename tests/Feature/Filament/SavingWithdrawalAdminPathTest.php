@@ -267,3 +267,18 @@ it('mencatat metode pembayaran yang sesuai dengan cara pencairan', function (str
     ['cash', 'cash'],
     ['transfer', 'bank_transfer'],
 ]);
+
+// Lazy loading baru ditolak bila relasinya termuat lebih dari satu, jadi rekeningnya harus beda.
+it('menampilkan lebih dari satu penarikan tanpa lazy loading', function (): void {
+    $withdrawals = collect([$this->open, $this->locked])->map(fn (SavingAccount $account): SavingWithdrawal => SavingWithdrawal::create([
+        'cooperative_id' => $this->open->cooperative_id,
+        'member_id' => $this->member->id,
+        'saving_account_id' => $account->id,
+        'member_bank_account_id' => $this->bankAccount->id,
+        'amount' => 25000,
+        'status' => 'requested',
+        'request_date' => now()->toDateString(),
+    ]));
+
+    Livewire::test(ListSavingWithdrawals::class)->assertCanSeeTableRecords($withdrawals);
+});

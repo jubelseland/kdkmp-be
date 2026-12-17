@@ -23,6 +23,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 
 class SavingWithdrawalsTable
@@ -30,6 +31,7 @@ class SavingWithdrawalsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['member', 'savingAccount.savingType', 'memberBankAccount']))
             ->columns([
                 TextColumn::make('bank_reference_number')
                     ->label('Nomor Permintaan')

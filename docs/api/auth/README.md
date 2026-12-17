@@ -57,6 +57,7 @@ Alias legacy: `/api/auth` (deprecated).
 | GET | `/auth/profile` | ✅ | Profil user |
 | PUT | `/auth/profile` | ✅ | Ubah data anggota aktif (+ foto) |
 | GET | `/auth/member-options` | ❌ | Pilihan pekerjaan dan pendidikan |
+| GET | `/auth/membership-terms` | ✅ | Syarat keanggotaan + nominal simpanan |
 | PUT | `/auth/email` | ✅ | Ganti email |
 | PUT | `/auth/phone` | ✅ | Ganti nomor HP: kirim kode ke nomor baru |
 | POST | `/auth/phone/send-otp` | ✅ | Kirim kode verifikasi ke WhatsApp |
@@ -397,10 +398,13 @@ Code error sama seperti verify-otp bila token bermasalah.
 | `ktp_photo` | ✅ | jpeg/png/jpg max 5MB |
 | `selfie_photo` | ✅ | jpeg/png/jpg max 5MB |
 | `profile_photo` | ❌ | |
+| `terms_version` | ❌ (akan diwajibkan) | `version` dari `GET /auth/membership-terms` yang disetujui pengguna; versi lama ditolak `422` |
 | `occupation`, `education` | ❌ | Pilihan dari `GET /auth/member-options` |
 | `monthly_income`, `emergency_contact_*` | ❌ | |
 
 **200** — `data` = Member resource. Status menunggu approval admin.  
+`GET /api/v1/auth/membership-terms` mengembalikan `version`, `is_draft`, `title`, `sections[]` (`title`, `points[]`), dan `savings` (`pokok`, `wajib`; `null` = koperasi belum mengatur nominalnya).
+
 Bila ditolak, `GET /auth/member-verification-status` memuat `member.rejection_reason` dan `member.rejected_at`.
 
 Wajib nomor HP terverifikasi (`403 auth.phone_unverified`).

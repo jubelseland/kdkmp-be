@@ -34,6 +34,8 @@ class MemberResource extends ApiJsonResource
             'emergency_contact_name' => $this->emergency_contact_name,
             'emergency_contact_phone' => $this->emergency_contact_phone,
             'membership_status' => $this->membership_status,
+            'terms_version' => $this->terms_version,
+            'terms_accepted_at' => $this->terms_accepted_at?->toISOString(),
             'join_date' => $this->join_date?->format('Y-m-d'),
             'resign_date' => $this->resign_date?->format('Y-m-d'),
             'rejection_reason' => $this->rejection_reason,

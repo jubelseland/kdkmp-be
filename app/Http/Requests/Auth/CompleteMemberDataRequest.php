@@ -72,6 +72,8 @@ class CompleteMemberDataRequest extends FormRequest
             'monthly_income' => ['nullable', 'numeric', 'min:0'],
             'emergency_contact_name' => ['nullable', 'string', 'max:255'],
             'emergency_contact_phone' => ['nullable', 'string', 'max:255'],
+            // Opsional sampai aplikasi mobile versi baru dirilis.
+            'terms_version' => ['nullable', Rule::in([config('membership_terms.version')])],
             'profile_photo' => ['nullable', 'image', 'mimes:jpeg,png,jpg', 'max:5120'],
             'ktp_photo' => ['required', 'image', 'mimes:jpeg,png,jpg', 'max:5120'],
             'selfie_photo' => ['required', 'image', 'mimes:jpeg,png,jpg', 'max:5120'],
@@ -100,6 +102,7 @@ class CompleteMemberDataRequest extends FormRequest
             'birth_date.required' => 'Tanggal lahir wajib diisi',
             'occupation.enum' => 'Pekerjaan tidak ada dalam daftar pilihan',
             'education.enum' => 'Pendidikan tidak ada dalam daftar pilihan',
+            'terms_version.in' => 'Syarat dan ketentuan sudah diperbarui. Muat ulang dan setujui kembali.',
             'monthly_income.numeric' => 'Pendapatan bulanan harus berupa angka',
             'monthly_income.min' => 'Pendapatan bulanan tidak boleh negatif',
             'profile_photo.image' => 'Foto profil harus berupa gambar',

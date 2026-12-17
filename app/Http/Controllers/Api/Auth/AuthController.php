@@ -27,6 +27,7 @@ use App\Http\Requests\Auth\VerifyRegistrationOtpRequest;
 use App\Http\Resources\Auth\CooperativeListResource;
 use App\Http\Resources\Auth\MemberResource;
 use App\Http\Resources\Auth\UserResource;
+use App\Models\Member;
 use App\Repositories\Contracts\CooperativeRepositoryInterface;
 use App\Services\Auth\AuthAccountService;
 use App\Services\Auth\AuthSessionService;
@@ -36,6 +37,7 @@ use App\Services\Auth\PasswordResetService;
 use App\Services\Auth\PhoneVerificationService;
 use App\Services\Auth\UserRegistrationService;
 use App\Services\CacheService;
+use App\Services\MembershipTermsService;
 use App\Traits\ApiResponse;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -403,6 +405,17 @@ class AuthController extends Controller
                 ],
             ] : null,
         ]);
+    }
+
+    /**
+     * Syarat keanggotaan dan nominal simpanan koperasi milik pengguna.
+     */
+    public function getMembershipTerms(Request $request, MembershipTermsService $terms): JsonResponse
+    {
+        $user = $request->user();
+        $cooperativeId = Member::where('user_id', $user->id)->value('cooperative_id') ?? $user->cooperative_id;
+
+        return $this->successResponse($terms->forCooperative($cooperativeId));
     }
 
     /**

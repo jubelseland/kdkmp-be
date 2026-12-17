@@ -12,6 +12,7 @@ use App\Models\JournalEntryDetail;
 use App\Models\Loan;
 use App\Models\LoanPayment;
 use App\Models\Order;
+use App\Models\PaymentMethod;
 use App\Models\PosTransaction;
 use App\Models\ProgramTransaction;
 use App\Models\SavingTransaction;
@@ -26,6 +27,12 @@ class AutoJournalService
     public static function createFromSavingTransaction(SavingTransaction $transaction): ?JournalEntry
     {
         try {
+            // Potong simpanan untuk pelunasan kredit anggota dijurnal oleh MemberCreditJournalService
+            // (Debit Simpanan Sukarela, Kredit Piutang), bukan sebagai penarikan tunai/bank.
+            if (str_contains((string) $transaction->description, MemberCreditJournalService::SAVING_OFFSET_MARKER)) {
+                return null;
+            }
+
             Log::info("AutoJournalService: Starting journal creation for transaction #{$transaction->id}");
 
             // Check if journal already exists for this transaction
@@ -690,9 +697,14 @@ class AutoJournalService
         try {
             Log::info("AutoJournalService: Starting journal creation for POS transaction #{$posTransaction->id}");
 
-            // Check if journal already exists for this transaction
+            // Check if journal already exists for this transaction (exclude reversal journals)
             $existingJournal = JournalEntry::where('reference_type', PosTransaction::class)
                 ->where('reference_id', $posTransaction->id)
+                ->where(function ($query): void {
+                    $query->whereNull('notes')
+                        ->orWhere('notes', 'NOT LIKE', '%Pembalikan%');
+                })
+                ->orderBy('id')
                 ->first();
 
             if ($existingJournal) {
@@ -727,7 +739,10 @@ class AutoJournalService
 
             // Get payment method type to determine debit account
             $paymentMethodType = $posTransaction->paymentMethod?->type ?? 'cash';
-            $debitAccountCode = self::getDebitAccountCode($paymentMethodType); // Kas atau Bank
+            // Belanja kredit anggota tidak menerima uang: penjualan dicatat sebagai piutang usaha.
+            $debitAccountCode = $paymentMethodType === PaymentMethod::TYPE_MEMBER_CREDIT
+                ? MemberCreditJournalService::receivableAccountCode($storeType)
+                : self::getDebitAccountCode($paymentMethodType); // Kas atau Bank
 
             Log::info("AutoJournalService: Payment method type: {$paymentMethodType}, Debit account: {$debitAccountCode}");
 
@@ -766,6 +781,28 @@ class AutoJournalService
 
             // Create journal entry
             return DB::transaction(function () use ($posTransaction, $debitAccount, $penjualanAccount, $hppAccount, $persediaanAccount, $totalCost) {
+                // Serialisasi per transaksi POS: permintaan ganda menunggu lalu melihat jurnal yang sudah ada.
+                PosTransaction::withTrashed()
+                    ->whereKey($posTransaction->id)
+                    ->lockForUpdate()
+                    ->first();
+
+                $existingJournal = JournalEntry::where('reference_type', PosTransaction::class)
+                    ->where('reference_id', $posTransaction->id)
+                    ->where(function ($query): void {
+                        $query->whereNull('notes')
+                            ->orWhere('notes', 'NOT LIKE', '%Pembalikan%');
+                    })
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($existingJournal) {
+                    Log::info("AutoJournalService: Journal entry already exists for POS transaction #{$posTransaction->id}: {$existingJournal->journal_number}");
+
+                    return $existingJournal;
+                }
+
                 $storeName = $posTransaction->store?->name ?? 'Toko';
                 $amount = number_format($posTransaction->total_amount, 0, ',', '.');
 
@@ -788,7 +825,9 @@ class AutoJournalService
                     'chart_of_account_id' => $debitAccount->id,
                     'debit_amount' => $posTransaction->total_amount,
                     'credit_amount' => 0,
-                    'description' => 'Penerimaan Penjualan POS',
+                    'description' => $posTransaction->paymentMethod?->isMemberCredit()
+                        ? 'Piutang belanja kredit anggota'
+                        : 'Penerimaan Penjualan POS',
                     'order' => $order++,
                 ]);
 
@@ -839,42 +878,63 @@ class AutoJournalService
     }
 
     /**
-     * Create reversal journal entry for POS transaction
+     * Create reversal journal entry for POS transaction (idempotent & terkunci).
      */
     public static function reverseFromPosTransaction(PosTransaction $posTransaction): ?JournalEntry
     {
         try {
-            // Find original journal entry
-            $originalJournal = JournalEntry::where('reference_type', PosTransaction::class)
-                ->where('reference_id', $posTransaction->id)
-                ->first();
+            // Kunci baris transaksi POS agar dua permintaan return/hapus bersamaan diproses berurutan,
+            // sehingga hanya satu jurnal pembalik yang dibuat.
+            return DB::transaction(function () use ($posTransaction): ?JournalEntry {
+                PosTransaction::withTrashed()
+                    ->whereKey($posTransaction->id)
+                    ->lockForUpdate()
+                    ->first();
 
-            if (! $originalJournal) {
-                Log::info("No journal entry found to reverse for POS transaction #{$posTransaction->id}");
+                // Find original journal entry (bukan jurnal pembalik)
+                $originalJournal = JournalEntry::where('reference_type', PosTransaction::class)
+                    ->where('reference_id', $posTransaction->id)
+                    ->where(function ($query): void {
+                        $query->whereNull('notes')
+                            ->orWhere('notes', 'NOT LIKE', '%Pembalikan%');
+                    })
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->first();
 
-                return null;
-            }
+                if (! $originalJournal) {
+                    Log::info("No journal entry found to reverse for POS transaction #{$posTransaction->id}");
 
-            // Check if reversal already exists (check by notes containing "Pembalikan")
-            $existingReversal = JournalEntry::where('reference_type', PosTransaction::class)
-                ->where('reference_id', $posTransaction->id)
-                ->where('notes', 'LIKE', '%Pembalikan%')
-                ->first();
+                    return null;
+                }
 
-            if ($existingReversal) {
-                Log::info("Reversal journal already exists for POS transaction #{$posTransaction->id}");
+                // Check if reversal already exists (check by notes containing "Pembalikan")
+                $existingReversal = JournalEntry::where('reference_type', PosTransaction::class)
+                    ->where('reference_id', $posTransaction->id)
+                    ->where('notes', 'LIKE', '%Pembalikan%')
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->first();
 
-                return $existingReversal;
-            }
+                if ($existingReversal) {
+                    Log::info("Reversal journal already exists for POS transaction #{$posTransaction->id}");
 
-            // Load original journal details
-            $originalDetails = $originalJournal->details;
+                    return $existingReversal;
+                }
 
-            // Create reversal journal entry
-            return DB::transaction(function () use ($posTransaction, $originalJournal, $originalDetails) {
+                // Load original journal details
+                $originalDetails = $originalJournal->details;
+
+                // Retur belanja kredit dibukukan pada hari retur, karena piutangnya berkurang saat itu.
+                $posTransaction->loadMissing('paymentMethod');
+                $journalDate = $posTransaction->paymentMethod?->isMemberCredit()
+                    ? now()->toDateString()
+                    : $originalJournal->journal_date;
+
+                // Create reversal journal entry
                 $reversalJournal = JournalEntry::create([
                     'cooperative_id' => $posTransaction->cooperative_id,
-                    'journal_date' => $originalJournal->journal_date,
+                    'journal_date' => $journalDate,
                     'description' => 'Pembalikan: '.$originalJournal->description,
                     'journal_type' => 'auto', // Enum: 'general', 'auto', 'adjusting', 'closing'
                     'reference_type' => PosTransaction::class,
@@ -904,6 +964,24 @@ class AutoJournalService
 
             return null;
         }
+    }
+
+    /**
+     * Hapus jurnal pembalik POS (dipakai saat transaksi yang dihapus dipulihkan kembali).
+     */
+    public static function deletePosReversalJournals(PosTransaction $posTransaction): void
+    {
+        JournalEntry::where('reference_type', PosTransaction::class)
+            ->where('reference_id', $posTransaction->id)
+            ->where('notes', 'LIKE', '%Pembalikan%')
+            ->get()
+            ->each(function (JournalEntry $journal): void {
+                try {
+                    $journal->delete();
+                } catch (\Throwable $e) {
+                    Log::warning("Failed to delete reversal journal #{$journal->id} for POS transaction #{$posTransaction->id}: ".$e->getMessage());
+                }
+            });
     }
 
     /**

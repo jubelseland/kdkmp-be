@@ -104,6 +104,7 @@ class OrderExport implements FromCollection, WithColumnWidths, WithCustomStartCe
     {
         return match ($status) {
             'pending' => 'Pending',
+            'confirmed' => 'Dikonfirmasi',
             'processed' => 'Diproses',
             'on_delivery' => 'Dikirim',
             'delivered' => 'Terkirim',

@@ -151,7 +151,7 @@ Field item: `id`, `order_number`, `tracking_number`, `status`, `delivery_fee`, `
 
 `POST /api/v1/courier/orders/{orderId}/assign-courier/{courierUserId}`
 
-**Tidak** mengubah assignment di DB — hanya mengirim notifikasi FCM `NEW_ORDER`. Butuh FCM token kurir target.
+**Tidak** mengubah assignment di DB — hanya mengirim notifikasi FCM `NEW_ORDER`. Butuh FCM token kurir target. Hanya untuk kurir yang ditugaskan pada pesanan itu atau pengurus koperasinya; selainnya `404 courier.order_not_found`.
 
 | HTTP | `code` |
 | --- | --- |

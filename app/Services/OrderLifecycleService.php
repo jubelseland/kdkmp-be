@@ -43,6 +43,14 @@ class OrderLifecycleService
                 );
             }
 
+            // Selama VA masih aktif anggota masih bisa membayar; pesanan batal otomatis saat VA kedaluwarsa.
+            if ($order->hasLiveVirtualAccount()) {
+                throw OrderOperationException::unprocessable(
+                    'Virtual Account pesanan ini masih aktif. Pesanan batal otomatis bila tidak dibayar sampai kedaluwarsa.',
+                    'order.cannot_cancel',
+                );
+            }
+
             $reason ??= 'Dibatalkan oleh anggota';
 
             foreach ($order->unverifiedCheckoutSiblings() as $sibling) {

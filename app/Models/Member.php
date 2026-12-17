@@ -42,6 +42,8 @@ class Member extends Model
         'join_date' => 'date',
         'resign_date' => 'date',
         'monthly_income' => 'decimal:2',
+        'credit_limit' => 'decimal:2',
+        'credit_limit_updated_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',
@@ -364,6 +366,26 @@ class Member extends Model
     /**
      * Get the loans for the member.
      */
+    /**
+     * Tagihan belanja kredit anggota. Limit sengaja tidak masuk $fillable: diubah lewat MemberCreditService
+     * agar setiap perubahan tercatat.
+     */
+    public function receivables(): HasMany
+    {
+        return $this->hasMany(MemberReceivable::class);
+    }
+
+    /** Persetujuan tertulis potong Simpanan Sukarela untuk pelunasan belanja kredit. */
+    public function creditConsents(): HasMany
+    {
+        return $this->hasMany(MemberCreditConsent::class);
+    }
+
+    public function creditLimitUpdater(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'credit_limit_updated_by');
+    }
+
     public function loans(): HasMany
     {
         return $this->hasMany(Loan::class);

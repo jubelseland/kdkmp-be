@@ -10,6 +10,7 @@ use App\Models\CourierBankAccount;
 use App\Models\CourierWithdrawal;
 use App\Models\DeliveryTracking;
 use App\Models\Order;
+use App\Models\User;
 use App\Repositories\Contracts\CourierRepositoryInterface;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -227,9 +228,18 @@ class CourierService
     /**
      * Kirim notifikasi order baru ke kurir (tidak mengubah assignment order).
      */
-    public function notifyCourierNewOrder(int $orderId, int $courierUserId): void
+    public function notifyCourierNewOrder(User $requester, int $orderId, int $courierUserId): void
     {
         $courier = $this->courierRepository->findByUserId($courierUserId);
+        $order = Order::query()->find($orderId);
+
+        // Hanya kurir yang ditugaskan pada pesanan itu atau pengurus koperasinya.
+        if (! $order
+            || ($courier && (int) $order->courier_id !== (int) $courier->id)
+            || ! ($requester->id === $courierUserId || $requester->managesCooperative((int) $order->cooperative_id))
+        ) {
+            throw CourierOperationException::orderNotFound();
+        }
 
         if (! $courier || blank($courier->fcm_token)) {
             throw CourierOperationException::fcmTokenNotFound();

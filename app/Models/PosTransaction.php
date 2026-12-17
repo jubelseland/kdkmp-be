@@ -6,6 +6,7 @@ use App\Helpers\NumberGenerator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class PosTransaction extends Model
@@ -31,6 +32,9 @@ class PosTransaction extends Model
         'notes',
         'transaction_date',
         'status',
+        'refunded_at',
+        'refund_shift_id',
+        'stock_restored_at',
     ];
 
     protected $casts = [
@@ -43,6 +47,8 @@ class PosTransaction extends Model
         'change_amount' => 'decimal:2',
         'transaction_date' => 'date',
         'offline_created_at' => 'datetime',
+        'refunded_at' => 'datetime',
+        'stock_restored_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',
@@ -81,6 +87,14 @@ class PosTransaction extends Model
     }
 
     /**
+     * Shift kasir tempat transaksi ini diretur.
+     */
+    public function refundShift(): BelongsTo
+    {
+        return $this->belongsTo(PosShift::class, 'refund_shift_id');
+    }
+
+    /**
      * Get the member who made the transaction (nullable for walk-in customers).
      */
     public function member(): BelongsTo
@@ -94,6 +108,12 @@ class PosTransaction extends Model
     public function paymentMethod(): BelongsTo
     {
         return $this->belongsTo(PaymentMethod::class);
+    }
+
+    /** Tagihan piutang anggota bila transaksi ini belanja kredit. */
+    public function receivable(): HasOne
+    {
+        return $this->hasOne(MemberReceivable::class);
     }
 
     /**

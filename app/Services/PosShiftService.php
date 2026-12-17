@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\MemberReceivablePayment;
 use App\Models\PosShift;
 use App\Models\PosTransaction;
 use App\Models\Store;
@@ -14,7 +15,9 @@ use RuntimeException;
 
 /**
  * Buka dan tutup shift kasir. Uang seharusnya di laci = modal awal + penjualan tunai berstatus selesai
- * selama shift; transaksi yang diretur di shift yang sama tidak dihitung karena uangnya sudah dikembalikan.
+ * selama shift + pelunasan piutang anggota secara tunai - kelebihan bayar yang dikembalikan tunai;
+ * transaksi yang diretur di shift yang sama tidak dihitung karena uangnya sudah dikembalikan.
+ * Belanja kredit anggota tidak menambah uang di laci.
  */
 class PosShiftService
 {
@@ -106,6 +109,9 @@ class PosShiftService
      *     discount_total: float,
      *     cash_sales: float,
      *     non_cash_sales: float,
+     *     credit_sales: float,
+     *     receivable_cash_payments: float,
+     *     receivable_cash_refunds: float,
      *     opening_cash: float,
      *     expected_cash: float,
      *     payment_methods: list<array{payment_method_id: int|null, name: string, is_cash: bool, count: int, total: float}>
@@ -117,6 +123,17 @@ class PosShiftService
             ->where('pos_shift_id', $shift->id)
             ->with('paymentMethod')
             ->get(['id', 'status', 'total_amount', 'discount_amount', 'payment_method_id']);
+
+        // Retur transaksi dari shift lain diproses di shift ini: uang tunai keluar dari laci shift ini.
+        $crossShiftRefunds = PosTransaction::query()
+            ->where('refund_shift_id', $shift->id)
+            ->where(function ($query) use ($shift): void {
+                $query->whereNull('pos_shift_id')
+                    ->orWhere('pos_shift_id', '!=', $shift->id);
+            })
+            ->where('status', 'refunded')
+            ->with('paymentMethod')
+            ->get(['id', 'pos_shift_id', 'status', 'total_amount', 'payment_method_id']);
 
         $completed = $transactions->where('status', 'completed');
 
@@ -137,20 +154,49 @@ class PosShiftService
             ->values()
             ->all();
 
-        $cashSales = round((float) collect($paymentMethods)->where('is_cash', true)->sum('total'), 2);
         $grossSales = round((float) $completed->sum('total_amount'), 2);
+        $completedCashSales = round((float) collect($paymentMethods)->where('is_cash', true)->sum('total'), 2);
+        $completedCreditSales = round((float) $completed
+            ->filter(fn (PosTransaction $transaction): bool => (bool) $transaction->paymentMethod?->isMemberCredit())
+            ->sum('total_amount'), 2);
+
+        $crossShiftCashRefunds = round((float) $crossShiftRefunds
+            ->filter(fn (PosTransaction $transaction): bool => (bool) $transaction->paymentMethod?->isCash())
+            ->sum('total_amount'), 2);
+        $crossShiftCreditRefunds = round((float) $crossShiftRefunds
+            ->filter(fn (PosTransaction $transaction): bool => (bool) $transaction->paymentMethod?->isMemberCredit())
+            ->sum('total_amount'), 2);
+        $crossShiftNonCashRefunds = round((float) $crossShiftRefunds
+            ->reject(fn (PosTransaction $transaction): bool => $transaction->paymentMethod?->isCash() || $transaction->paymentMethod?->isMemberCredit())
+            ->sum('total_amount'), 2);
+
+        // Belanja kredit tidak menambah uang di laci; pelunasan tunai menambah, pengembalian kelebihan bayar mengurangi.
+        $receivableCash = MemberReceivablePayment::query()
+            ->where('pos_shift_id', $shift->id)
+            ->where('method', MemberReceivablePayment::METHOD_CASH)
+            ->confirmed()
+            ->get(['direction', 'amount']);
+        $receivableCashPayments = round((float) $receivableCash->where('direction', MemberReceivablePayment::DIRECTION_PAYMENT)->sum('amount'), 2);
+        $receivableCashRefunds = round((float) $receivableCash->where('direction', MemberReceivablePayment::DIRECTION_REFUND)->sum('amount'), 2);
+
+        $cashSales = round($completedCashSales - $crossShiftCashRefunds, 2);
+        $creditSales = round($completedCreditSales - $crossShiftCreditRefunds, 2);
+        $nonCashSales = round(($grossSales - $completedCashSales - $completedCreditSales) - $crossShiftNonCashRefunds, 2);
         $openingCash = round((float) $shift->opening_cash, 2);
 
         return [
             'transaction_count' => $completed->count(),
-            'refunded_count' => $transactions->where('status', 'refunded')->count(),
+            'refunded_count' => $transactions->where('status', 'refunded')->count() + $crossShiftRefunds->count(),
             'cancelled_count' => $transactions->where('status', 'cancelled')->count(),
             'gross_sales' => $grossSales,
             'discount_total' => round((float) $completed->sum('discount_amount'), 2),
             'cash_sales' => $cashSales,
-            'non_cash_sales' => round($grossSales - $cashSales, 2),
+            'non_cash_sales' => $nonCashSales,
+            'credit_sales' => $creditSales,
+            'receivable_cash_payments' => $receivableCashPayments,
+            'receivable_cash_refunds' => $receivableCashRefunds,
             'opening_cash' => $openingCash,
-            'expected_cash' => round($openingCash + $cashSales, 2),
+            'expected_cash' => round($openingCash + $cashSales + $receivableCashPayments - $receivableCashRefunds, 2),
             'payment_methods' => $paymentMethods,
         ];
     }

@@ -9,6 +9,7 @@ use App\Models\Inventory;
 use App\Models\JournalEntry;
 use App\Models\Loan;
 use App\Models\LoanPayment;
+use App\Models\MemberReceivablePayment;
 use App\Models\MemberResignation;
 use App\Models\Order;
 use App\Models\PosTransaction;
@@ -265,6 +266,19 @@ class NumberGenerator
                 ->where('reference_number', $number)
                 ->exists(),
             'Gagal membuat nomor referensi pembayaran pinjaman.',
+        );
+    }
+
+    /** Nomor pelunasan / pengembalian belanja kredit anggota. Format: PKA{Ymd}{acak}. */
+    public static function generateMemberReceivablePaymentNumber(int $cooperativeId): string
+    {
+        return self::uniqueWithRandomPrefix(
+            'PKA'.date('Ymd'),
+            fn (string $number): bool => MemberReceivablePayment::query()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('payment_number', $number)
+                ->exists(),
+            'Gagal membuat nomor pelunasan piutang.',
         );
     }
 

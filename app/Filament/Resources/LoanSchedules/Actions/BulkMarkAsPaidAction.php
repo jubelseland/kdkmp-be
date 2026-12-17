@@ -28,7 +28,7 @@ class BulkMarkAsPaidAction
 
                 Select::make('payment_method_id')
                     ->label('Metode Pembayaran')
-                    ->options(fn () => PaymentMethod::query()->orderBy('name')->pluck('name', 'id'))
+                    ->options(fn () => PaymentMethod::query()->exceptMemberCredit()->orderBy('name')->pluck('name', 'id'))
                     ->required()
                     ->searchable()
                     ->preload(),

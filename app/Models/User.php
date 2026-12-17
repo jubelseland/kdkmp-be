@@ -245,6 +245,23 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenant
         };
     }
 
+    /**
+     * Pengurus koperasi adalah akun pengelola yang sudah diberi peran.
+     * Akun anggota atau kurir tanpa peran bukan pengurus.
+     */
+    public function managesCooperative(int $cooperativeId): bool
+    {
+        if ($this->isOps()) {
+            return true;
+        }
+
+        return $this->isCooperativeUser()
+            && (int) $this->cooperative_id === $cooperativeId
+            && $this->assignedRoles()
+                ->wherePivotIn(config('permission.column_names.team_foreign_key'), [0, $cooperativeId])
+                ->exists();
+    }
+
     public function isCooperativeUser(): bool
     {
         return $this->affiliation === Affiliation::Cooperative;

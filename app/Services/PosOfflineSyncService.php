@@ -70,7 +70,8 @@ class PosOfflineSyncService
             ->find($data['payment_method_id']);
 
         // Metode otomatis (gateway) butuh server saat bayar, jadi hanya tunai dan metode manual yang diterima.
-        if (! $paymentMethod || ! $paymentMethod->isManual()) {
+        // Belanja kredit butuh cek limit anggota saat bayar, jadi ditolak untuk kasir offline.
+        if (! $paymentMethod || ! $paymentMethod->isManual() || $paymentMethod->isMemberCredit()) {
             throw new RuntimeException('Metode pembayaran tidak tersedia untuk kasir offline.');
         }
 

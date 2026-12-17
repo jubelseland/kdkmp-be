@@ -9,6 +9,7 @@ use App\Models\Order;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Resources\Pages\ListRecords;
@@ -34,6 +35,7 @@ class ListOrders extends ListRecords
                         ->placeholder('Semua Status')
                         ->options([
                             'pending' => 'Pending',
+                            'confirmed' => 'Dikonfirmasi',
                             'processed' => 'Diproses',
                             'on_delivery' => 'Dikirim',
                             'delivered' => 'Terkirim',
@@ -62,12 +64,7 @@ class ListOrders extends ListRecords
                 ->modalHeading('Export Pesanan')
                 ->modalDescription('Pilih filter untuk export laporan pesanan')
                 ->action(function (array $data) {
-                    $query = Order::query()->with(['cooperative', 'member', 'courier', 'paymentMethod']);
-
-                    $user = Auth::user();
-                    if ($user && $user->cooperative_id) {
-                        $query->where('cooperative_id', $user->cooperative_id);
-                    }
+                    $query = $this->scopedOrders()->with(['cooperative', 'member', 'courier', 'paymentMethod']);
 
                     if (! empty($data['status'])) {
                         $query->where('status', $data['status']);
@@ -114,50 +111,62 @@ class ListOrders extends ListRecords
         return [
             'all' => Tab::make('Semua')
                 ->icon('heroicon-o-rectangle-stack')
-                ->badge(Order::count())
+                ->badge($this->scopedOrders()->count())
                 ->badgeColor('gray'),
 
             'pending' => Tab::make('Pending')
                 ->icon('heroicon-o-clock')
-                ->badge(Order::where('status', 'pending')->count())
+                ->badge($this->scopedOrders()->where('status', 'pending')->count())
                 ->badgeColor('warning')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'pending')),
 
-            // 'confirmed' => Tab::make('Confirmed')
-            //     ->icon('heroicon-o-check-badge')
-            //     ->badge(Order::where('status', 'confirmed')->count())
-            //     ->badgeColor('info')
-            //     ->modifyQueryUsing(fn(Builder $query) => $query->where('status', 'confirmed')),
+            'confirmed' => Tab::make('Dikonfirmasi')
+                ->icon('heroicon-o-check-badge')
+                ->badge($this->scopedOrders()->where('status', 'confirmed')->count())
+                ->badgeColor('info')
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'confirmed')),
 
             'processed' => Tab::make('Diproses')
                 ->icon('heroicon-o-cog-6-tooth')
-                ->badge(Order::where('status', 'processed')->count())
+                ->badge($this->scopedOrders()->where('status', 'processed')->count())
                 ->badgeColor('primary')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'processed')),
 
             'on_delivery' => Tab::make('Dikirim')
                 ->icon('heroicon-o-truck')
-                ->badge(Order::where('status', 'on_delivery')->count())
+                ->badge($this->scopedOrders()->where('status', 'on_delivery')->count())
                 ->badgeColor('info')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'on_delivery')),
 
             'delivered' => Tab::make('Terkirim')
                 ->icon('heroicon-o-home-modern')
-                ->badge(Order::where('status', 'delivered')->count())
+                ->badge($this->scopedOrders()->where('status', 'delivered')->count())
                 ->badgeColor('success')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'delivered')),
 
             'completed' => Tab::make('Selesai')
                 ->icon('heroicon-o-check-circle')
-                ->badge(Order::where('status', 'completed')->count())
+                ->badge($this->scopedOrders()->where('status', 'completed')->count())
                 ->badgeColor('success')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'completed')),
 
             'cancelled' => Tab::make('Dibatalkan')
                 ->icon('heroicon-o-x-circle')
-                ->badge(Order::where('status', 'cancelled')->count())
+                ->badge($this->scopedOrders()->where('status', 'cancelled')->count())
                 ->badgeColor('danger')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'cancelled')),
         ];
+    }
+
+    /**
+     * Query pesanan pada koperasi tenant aktif (fallback ke koperasi pengguna) agar badge tab
+     * dan export tidak bocor antar-koperasi.
+     */
+    private function scopedOrders(): Builder
+    {
+        $cooperativeId = Filament::getTenant()?->getKey() ?? Auth::user()?->cooperative_id;
+
+        return Order::query()
+            ->when($cooperativeId !== null, fn (Builder $query) => $query->where('cooperative_id', (int) $cooperativeId));
     }
 }

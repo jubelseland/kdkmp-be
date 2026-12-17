@@ -29,6 +29,8 @@ class DatabaseSeeder extends Seeder
             CooperativePerformanceAssessmentPermissionSeeder::class,
             PosPagePermissionSeeder::class,
             PosShiftPermissionSeeder::class,
+            PosTransactionPermissionSeeder::class,
+            MemberCreditPermissionSeeder::class,
             PaymentReviewPermissionSeeder::class,
             UserSeeder::class,
             SavingTypeSeeder::class,

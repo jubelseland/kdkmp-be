@@ -57,6 +57,15 @@ class PosShiftInfolist
                             ->label('Penjualan tunai')
                             ->state(fn (PosShift $record): float => (float) ($record->summary()['cash_sales'] ?? 0))
                             ->money('IDR', decimalPlaces: 0),
+                        TextEntry::make('receivable_cash_payments')
+                            ->label('Pelunasan kredit anggota (tunai)')
+                            ->state(fn (PosShift $record): float => (float) ($record->summary()['receivable_cash_payments'] ?? 0))
+                            ->money('IDR', decimalPlaces: 0),
+                        TextEntry::make('credit_sales')
+                            ->label('Penjualan kredit anggota')
+                            ->helperText('Tidak masuk laci.')
+                            ->state(fn (PosShift $record): float => (float) ($record->summary()['credit_sales'] ?? 0))
+                            ->money('IDR', decimalPlaces: 0),
                         TextEntry::make('expected_cash')
                             ->label('Uang seharusnya')
                             ->state(fn (PosShift $record): float => (float) ($record->expected_cash ?? $record->summary()['expected_cash'] ?? 0))

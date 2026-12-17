@@ -36,6 +36,7 @@ class PaymentMethodsTable
                         'virtual_account' => 'info',
                         'qris' => 'warning',
                         'ewallet' => 'primary',
+                        'member_credit' => 'danger',
                         'other' => 'gray',
                         default => 'gray',
                     })
@@ -45,6 +46,7 @@ class PaymentMethodsTable
                         'virtual_account' => 'Virtual Account',
                         'qris' => 'QRIS',
                         'ewallet' => 'E-Wallet',
+                        'member_credit' => 'Kredit anggota',
                         'other' => 'Lainnya',
                         default => $state,
                     })

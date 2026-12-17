@@ -12,6 +12,7 @@ use App\Http\Requests\Courier\UpdateDeliveryStatusRequest;
 use App\Http\Resources\Courier\CourierOrderDetailResource;
 use App\Http\Resources\Courier\CourierOrderResource;
 use App\Http\Resources\Courier\DeliveryTrackingResource;
+use App\Models\User;
 use App\Repositories\Contracts\CourierRepositoryInterface;
 use App\Services\CourierService;
 use App\Traits\ApiResponse;
@@ -110,7 +111,13 @@ class CourierOrderController extends Controller
     public function assignCourier(int $orderId, int|string $courierUserId): JsonResponse
     {
         try {
-            $this->courierService->notifyCourierNewOrder($orderId, (int) $courierUserId);
+            $requester = request()->user();
+
+            if (! $requester instanceof User) {
+                throw CourierOperationException::orderNotFound();
+            }
+
+            $this->courierService->notifyCourierNewOrder($requester, $orderId, (int) $courierUserId);
 
             return $this->successResponse(null, 'Courier assigned & notification sent');
         } catch (CourierOperationException $e) {

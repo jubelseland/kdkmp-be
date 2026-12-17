@@ -18,6 +18,7 @@ Uji manual (Bruno): [bruno/README.md](./bruno/README.md)
 ## Produk
 
 - [Roadmap produk](./product/roadmap.md) — urutan pengerjaan terpusat (portal, pimpinan, identitas, API)
+- [Belanja kredit anggota](./product/belanja-kredit-anggota.md) — fase 1: limit, kredit di kasir, pelunasan, kartu & umur piutang
 - [Portal pimpinan KDKMP](./product/portal-pimpinan.md) — spesifikasi detail portal eksekutif (monitoring, KKPKK, pembinaan, pemetaan)
 
 ## Panduan pengembangan

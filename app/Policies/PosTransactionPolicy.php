@@ -11,6 +11,8 @@ use Illuminate\Auth\Access\HandlesAuthorization;
 class PosTransactionPolicy
 {
     use HandlesAuthorization;
+
+    public const REFUND_PERMISSION = 'Refund:PosTransaction';
     
     public function viewAny(AuthUser $authUser): bool
     {
@@ -20,6 +22,12 @@ class PosTransactionPolicy
     public function view(AuthUser $authUser, PosTransaction $posTransaction): bool
     {
         return $authUser->can('View:PosTransaction');
+    }
+
+    public function refund(AuthUser $authUser, PosTransaction $posTransaction): bool
+    {
+        return $posTransaction->status === 'completed'
+            && $authUser->can(self::REFUND_PERMISSION);
     }
 
     public function create(AuthUser $authUser): bool

@@ -5,7 +5,9 @@ namespace App\Observers;
 use App\Helpers\NumberGenerator;
 use App\Models\PosTransaction;
 use App\Models\Product;
+use App\Models\User;
 use App\Services\AutoJournalService;
+use App\Services\MemberCreditService;
 use App\Services\ProductFifoStockService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -56,84 +58,61 @@ class PosTransactionObserver
      */
     public function updated(PosTransaction $transaction): void
     {
-        // Check if status changed
-        if ($transaction->isDirty('status')) {
-            $oldStatus = $transaction->getOriginal('status');
-            $newStatus = $transaction->status;
+        if (! $transaction->isDirty('status')) {
+            return;
+        }
 
-            if ($newStatus === 'completed' && $oldStatus !== 'completed') {
-                // Transaction was completed - create journal
-                $journal = AutoJournalService::createFromPosTransaction($transaction);
-                if ($journal) {
-                    Log::info("PosTransactionObserver: Auto journal created successfully for POS transaction #{$transaction->id}: {$journal->journal_number}");
-                } else {
-                    Log::error("PosTransactionObserver: Failed to create auto journal for POS transaction #{$transaction->id}");
-                }
-            } elseif (in_array($newStatus, ['cancelled', 'refunded']) && $oldStatus === 'completed') {
-                $fifo = app(ProductFifoStockService::class);
-                DB::transaction(function () use ($transaction, $fifo) {
-                    foreach ($transaction->details as $item) {
-                        $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
-                        if (! $product) {
-                            continue;
-                        }
-                        $factor = max(1, (int) ($item->conversion_factor ?? 1));
-                        $baseQty = (int) $item->quantity * $factor;
-                        if ($baseQty <= 0) {
-                            continue;
-                        }
-                        $product->increment('stock_quantity', $baseQty);
-                        $fifo->restoreAfterSale(
-                            $product,
-                            $baseQty,
-                            $this->detailCostToBaseUnit($item, (float) ($item->cost_price ?? $product->purchase_price ?? 0))
-                        );
-                    }
-                });
+        $oldStatus = $transaction->getOriginal('status');
+        $newStatus = $transaction->status;
 
-                // Transaction was cancelled or refunded - create reversal journal
-                $reversalJournal = AutoJournalService::reverseFromPosTransaction($transaction);
-                if ($reversalJournal) {
-                    Log::info("PosTransactionObserver: Reversal journal created successfully for POS transaction #{$transaction->id}: {$reversalJournal->journal_number}");
-                } else {
-                    Log::warning("PosTransactionObserver: Failed to create reversal journal for POS transaction #{$transaction->id}");
-                }
+        if ($newStatus === 'completed' && $oldStatus !== 'completed') {
+            // Kembali aktif (mis. restore setelah hapus): konsumsi lagi stok yang sebelumnya dikembalikan.
+            $this->consumeRestoredStock($transaction);
+
+            AutoJournalService::deletePosReversalJournals($transaction);
+
+            app(MemberCreditService::class)->reopenAfterRestore($transaction);
+
+            $journal = AutoJournalService::createFromPosTransaction($transaction);
+            if ($journal) {
+                Log::info("PosTransactionObserver: Auto journal created successfully for POS transaction #{$transaction->id}: {$journal->journal_number}");
+            } else {
+                Log::error("PosTransactionObserver: Failed to create auto journal for POS transaction #{$transaction->id}");
+            }
+
+            return;
+        }
+
+        if (in_array($newStatus, ['cancelled', 'refunded'], true) && $oldStatus === 'completed') {
+            // Idempotent: stok dan jurnal hanya diproses sekali per transaksi.
+            $this->restoreStockOnce($transaction, fromStatusTransition: true);
+
+            // Belanja kredit: tagihan dibatalkan, sisa limit kembali, kelebihan bayar dikembalikan.
+            $this->cancelReceivable($transaction);
+
+            $reversalJournal = AutoJournalService::reverseFromPosTransaction($transaction);
+            if ($reversalJournal) {
+                Log::info("PosTransactionObserver: Reversal journal created successfully for POS transaction #{$transaction->id}: {$reversalJournal->journal_number}");
+            } else {
+                Log::warning("PosTransactionObserver: Failed to create reversal journal for POS transaction #{$transaction->id}");
             }
         }
     }
 
     /**
-     * Handle the PosTransaction "deleted" event.
+     * Handle the PosTransaction "deleting" event.
+     *
+     * Dijalankan sebelum baris (dan detailnya) benar-benar terhapus, termasuk untuk force delete.
      */
-    public function deleted(PosTransaction $transaction): void
+    public function deleting(PosTransaction $transaction): void
     {
-        $fifo = app(ProductFifoStockService::class);
-        DB::transaction(function () use ($transaction, $fifo) {
-            foreach ($transaction->details as $item) {
-                $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
-                if (! $product) {
-                    continue;
-                }
-                $factor = max(1, (int) ($item->conversion_factor ?? 1));
-                $baseQty = (int) $item->quantity * $factor;
-                if ($baseQty <= 0) {
-                    continue;
-                }
-                $product->increment('stock_quantity', $baseQty);
-                $fifo->restoreAfterSale(
-                    $product,
-                    $baseQty,
-                    $this->detailCostToBaseUnit($item, (float) ($item->cost_price ?? $product->purchase_price ?? 0))
-                );
-            }
-        });
+        $this->restoreStockOnce($transaction);
 
-        // Create reversal journal entry if transaction was completed
-        if ($transaction->status === 'completed') {
-            $reversalJournal = AutoJournalService::reverseFromPosTransaction($transaction);
-            if ($reversalJournal) {
-                Log::info("PosTransactionObserver: Reversal journal created for deleted POS transaction #{$transaction->id}: {$reversalJournal->journal_number}");
-            }
+        $this->cancelReceivable($transaction);
+
+        $reversalJournal = AutoJournalService::reverseFromPosTransaction($transaction);
+        if ($reversalJournal) {
+            Log::info("PosTransactionObserver: Reversal journal created for deleted POS transaction #{$transaction->id}: {$reversalJournal->journal_number}");
         }
     }
 
@@ -142,51 +121,125 @@ class PosTransactionObserver
      */
     public function restored(PosTransaction $transaction): void
     {
+        if ($transaction->status !== 'completed') {
+            return;
+        }
+
+        $this->consumeRestoredStock($transaction);
+
+        AutoJournalService::deletePosReversalJournals($transaction);
+
+        app(MemberCreditService::class)->reopenAfterRestore($transaction);
+    }
+
+    private function cancelReceivable(PosTransaction $transaction): void
+    {
+        $actor = Auth::user();
+
+        app(MemberCreditService::class)->handleSaleReversed(
+            $transaction,
+            $actor instanceof User ? $actor : null,
+            $transaction->status === 'refunded' ? 'Belanja kredit diretur' : 'Transaksi kredit dibatalkan atau dihapus',
+        );
+    }
+
+    /**
+     * Kembalikan stok + lapisan FIFO tepat sekali untuk transaksi yang dibatalkan/diretur/dihapus.
+     */
+    private function restoreStockOnce(PosTransaction $transaction, bool $fromStatusTransition = false): void
+    {
         $fifo = app(ProductFifoStockService::class);
-        DB::transaction(function () use ($transaction, $fifo) {
-            foreach ($transaction->details as $item) {
+
+        DB::transaction(function () use ($transaction, $fifo, $fromStatusTransition): void {
+            $locked = PosTransaction::withTrashed()
+                ->whereKey($transaction->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $locked || $locked->stock_restored_at !== null) {
+                return;
+            }
+
+            // Transaksi yang dibuat langsung dengan status batal/retur tidak pernah mengurangi stok.
+            if (! $fromStatusTransition && $locked->status !== 'completed') {
+                return;
+            }
+
+            $details = $locked->details()
+                ->orderBy('product_id')
+                ->orderBy('id')
+                ->get();
+
+            foreach ($details as $item) {
                 $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
                 if (! $product) {
                     continue;
                 }
+
                 $factor = max(1, (int) ($item->conversion_factor ?? 1));
                 $baseQty = (int) $item->quantity * $factor;
                 if ($baseQty <= 0) {
                     continue;
                 }
-                $fifo->consumeFifoLayers($product, $baseQty);
-                $product->decrement('stock_quantity', $baseQty);
+
+                $product->increment('stock_quantity', $baseQty);
+                $fifo->restoreAfterSale(
+                    $product,
+                    $baseQty,
+                    $this->detailCostToBaseUnit($item, (float) ($item->cost_price ?? $product->purchase_price ?? 0))
+                );
             }
+
+            $locked->forceFill(['stock_restored_at' => now()])->saveQuietly();
+
+            $transaction->setAttribute('stock_restored_at', $locked->stock_restored_at);
+            $transaction->syncOriginalAttribute('stock_restored_at');
         });
     }
 
     /**
-     * Handle the PosTransaction "force deleted" event.
+     * Konsumsi kembali stok + lapisan FIFO yang sebelumnya dikembalikan karena transaksi dihapus.
      */
-    public function forceDeleted(PosTransaction $transaction): void
+    private function consumeRestoredStock(PosTransaction $transaction): void
     {
-        if (! $transaction->trashed()) {
-            $fifo = app(ProductFifoStockService::class);
-            DB::transaction(function () use ($transaction, $fifo) {
-                foreach ($transaction->details as $item) {
-                    $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
-                    if (! $product) {
-                        continue;
-                    }
-                    $factor = max(1, (int) ($item->conversion_factor ?? 1));
-                    $baseQty = (int) $item->quantity * $factor;
-                    if ($baseQty <= 0) {
-                        continue;
-                    }
-                    $product->increment('stock_quantity', $baseQty);
-                    $fifo->restoreAfterSale(
-                        $product,
-                        $baseQty,
-                        $this->detailCostToBaseUnit($item, (float) ($item->cost_price ?? $product->purchase_price ?? 0))
-                    );
+        $fifo = app(ProductFifoStockService::class);
+
+        DB::transaction(function () use ($transaction, $fifo): void {
+            $locked = PosTransaction::withTrashed()
+                ->whereKey($transaction->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $locked || $locked->stock_restored_at === null) {
+                return;
+            }
+
+            $details = $locked->details()
+                ->orderBy('product_id')
+                ->orderBy('id')
+                ->get();
+
+            foreach ($details as $item) {
+                $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
+                if (! $product) {
+                    continue;
                 }
-            });
-        }
+
+                $factor = max(1, (int) ($item->conversion_factor ?? 1));
+                $baseQty = (int) $item->quantity * $factor;
+                if ($baseQty <= 0) {
+                    continue;
+                }
+
+                $fifo->consumeFifoLayers($product, $baseQty);
+                $product->decrement('stock_quantity', $baseQty);
+            }
+
+            $locked->forceFill(['stock_restored_at' => null])->saveQuietly();
+
+            $transaction->setAttribute('stock_restored_at', null);
+            $transaction->syncOriginalAttribute('stock_restored_at');
+        });
     }
 
     private function detailCostToBaseUnit($detail, float $costPerTransactionUnit): float

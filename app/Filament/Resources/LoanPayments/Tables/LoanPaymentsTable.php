@@ -143,7 +143,7 @@ class LoanPaymentsTable
                 SelectFilter::make('payment_method_id')
                     ->label('Metode Pembayaran')
                     ->searchable()
-                    ->options(PaymentMethod::query()->orderBy('name')->pluck('name', 'id')),
+                    ->options(PaymentMethod::query()->exceptMemberCredit()->orderBy('name')->pluck('name', 'id')),
 
                 Filter::make('payment_date')
                     ->form([

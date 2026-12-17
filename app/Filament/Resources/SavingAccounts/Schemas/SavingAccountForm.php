@@ -3,13 +3,17 @@
 namespace App\Filament\Resources\SavingAccounts\Schemas;
 
 use App\Helpers\NumberGenerator;
+use App\Models\SavingAccount;
 use App\Models\SavingType;
 use App\Support\SavingAccountAvailability;
+use Closure;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\FontWeight;
 
 class SavingAccountForm
 {
@@ -17,8 +21,17 @@ class SavingAccountForm
     {
         return $schema
             ->components([
+                Section::make('Saldo')
+                    ->visible(fn (?SavingAccount $record): bool => $record !== null)
+                    ->columns(4)
+                    ->schema([
+                        self::amountEntry('balance', 'Saldo', fn (SavingAccount $record): float => (float) $record->balance),
+                        self::amountEntry('available', 'Bisa Ditarik', fn (SavingAccount $record): float => $record->savingType?->is_withdrawable === false ? 0 : $record->availableForWithdrawal()),
+                        self::amountEntry('total_deposits', 'Total Setoran', fn (SavingAccount $record): float => (float) $record->total_deposits),
+                        self::amountEntry('total_withdrawals', 'Total Penarikan', fn (SavingAccount $record): float => (float) $record->total_withdrawals),
+                    ]),
                 Section::make('Informasi Rekening Simpanan')
-                    ->description('Hanya menampilkan jenis simpanan aktif yang belum dimiliki anggota.')
+                    ->description(fn (string $operation): ?string => $operation === 'create' ? 'Hanya menampilkan jenis simpanan aktif yang belum dimiliki anggota.' : null)
                     ->schema([
                         Select::make('member_id')
                             ->label('Anggota')
@@ -34,18 +47,21 @@ class SavingAccountForm
                             }),
                         Select::make('saving_type_id')
                             ->label('Jenis Simpanan')
-                            ->options(fn (Get $get): array => SavingAccountAvailability::savingTypeOptionsForMember(
-                                filled($get('member_id')) ? (int) $get('member_id') : null,
-                            ))
+                            // Saat mengubah, jenisnya sudah dimiliki anggota sehingga harus diambil dari rekening.
+                            ->options(fn (Get $get, ?SavingAccount $record): array => $record
+                                ? [$record->saving_type_id => (string) $record->savingType?->name]
+                                : SavingAccountAvailability::savingTypeOptionsForMember(
+                                    filled($get('member_id')) ? (int) $get('member_id') : null,
+                                ))
                             ->searchable()
                             ->disabledOn('edit')
                             ->disabled(fn (Get $get): bool => blank($get('member_id')))
                             ->preload()
                             ->required()
                             ->live()
-                            ->helperText(fn (Get $get): ?string => self::savingTypeHelperText($get))
+                            ->helperText(fn (Get $get, ?SavingAccount $record): ?string => $record ? null : self::savingTypeHelperText($get))
                             ->rules([
-                                fn (Get $get): \Closure => function (string $attribute, mixed $value, \Closure $fail) use ($get): void {
+                                fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
                                     $memberId = $get('member_id');
 
                                     if (! $memberId || ! $value) {
@@ -67,7 +83,7 @@ class SavingAccountForm
                             }),
                         TextInput::make('account_number')
                             ->label('Nomor Rekening')
-                            ->placeholder('Auto-generate saat memilih jenis simpanan')
+                            ->placeholder('Terisi otomatis setelah memilih jenis simpanan')
                             ->maxLength(50)
                             ->disabled()
                             ->dehydrated(false)
@@ -98,6 +114,14 @@ class SavingAccountForm
                             ->live(onBlur: true),
                     ]),
             ])->columns(1);
+    }
+
+    private static function amountEntry(string $name, string $label, Closure $amount): TextEntry
+    {
+        return TextEntry::make($name)
+            ->label($label)
+            ->state(fn (SavingAccount $record): string => 'Rp '.number_format($amount($record), 0, ',', '.'))
+            ->weight(FontWeight::Bold);
     }
 
     protected static function savingTypeHelperText(Get $get): ?string

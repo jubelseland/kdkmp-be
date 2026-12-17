@@ -24,9 +24,9 @@ class SavingReport extends Page implements HasActions, HasTable
 
     protected string $view = 'filament.pages.saving-report';
 
-    protected static ?string $title = 'Laporan Simpanan Anggota';
+    protected static ?string $title = 'Rekap Simpanan';
 
-    protected static ?string $navigationLabel = 'Laporan Simpanan';
+    protected static ?string $navigationLabel = 'Rekap Simpanan';
 
     protected static ?int $navigationSort = 9;
 

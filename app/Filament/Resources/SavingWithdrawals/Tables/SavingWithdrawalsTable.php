@@ -9,13 +9,15 @@ use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
+use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Section;
 use Filament\Support\Enums\Width;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
@@ -104,8 +106,9 @@ class SavingWithdrawalsTable
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('disbursement_method')
-                    ->label('Metode Pencairan')
-                    ->placeholder('Belum dicairkan')
+                    ->label('Cara Pencairan')
+                    ->placeholder('Ditentukan saat cair')
+                    ->formatStateUsing(fn (string $state): string => self::methodLabel($state))
                     ->badge()
                     ->searchable()
                     ->sortable(),
@@ -174,9 +177,13 @@ class SavingWithdrawalsTable
                 TrashedFilter::make(),
             ], layout: FiltersLayout::Modal)
             ->filtersFormWidth(Width::ThreeExtraLarge)
+            ->recordAction('view')
             ->recordActions([
                 ActionGroup::make([
-                    // EditAction::make(),
+                    ViewAction::make()
+                        ->label('Lihat Detail')
+                        ->modalHeading(fn (SavingWithdrawal $record): string => 'Penarikan '.$record->bank_reference_number)
+                        ->schema(self::detailEntries()),
                     Action::make('approve')
                         ->authorize('update')
                         ->label('Setujui')
@@ -290,5 +297,40 @@ class SavingWithdrawalsTable
                     RestoreBulkAction::make(),
                 ]),
             ]);
+    }
+
+    private static function methodLabel(string $method): string
+    {
+        return $method === 'cash' ? 'Tunai' : 'Transfer';
+    }
+
+    /** @return array<int, Section> */
+    private static function detailEntries(): array
+    {
+        $rupiah = fn (mixed $state): string => 'Rp '.number_format((float) $state, 0, ',', '.');
+        $status = ['requested' => 'Permintaan', 'approved' => 'Disetujui', 'rejected' => 'Ditolak', 'disbursed' => 'Dicairkan', 'cancelled' => 'Dibatalkan'];
+
+        return [
+            Section::make('Pengajuan')->columns(2)->schema([
+                TextEntry::make('member.full_name')->label('Anggota'),
+                TextEntry::make('status')->label('Status')->badge()->formatStateUsing(fn (string $state): string => $status[$state] ?? $state),
+                TextEntry::make('savingAccount.account_number')->label('Rekening Simpanan'),
+                TextEntry::make('savingAccount.savingType.name')->label('Jenis Simpanan'),
+                TextEntry::make('amount')->label('Jumlah')->formatStateUsing($rupiah),
+                TextEntry::make('request_date')->label('Tanggal Permintaan')->date('d M Y'),
+                TextEntry::make('disbursement_method')->label('Cara Pencairan')->placeholder('Ditentukan saat cair')->formatStateUsing(fn (string $state): string => self::methodLabel($state)),
+                TextEntry::make('destination')->label('Rekening Tujuan')->placeholder('Tidak ada (tunai)')->state(fn (SavingWithdrawal $record): ?string => $record->memberBankAccount
+                    ? "{$record->memberBankAccount->bank_name} {$record->memberBankAccount->account_number} ({$record->memberBankAccount->account_holder_name})"
+                    : null),
+                TextEntry::make('reason')->label('Alasan Penarikan')->placeholder('Tidak ada alasan')->columnSpanFull(),
+            ]),
+            Section::make('Proses')->columns(2)->schema([
+                TextEntry::make('approvedBy.name')->label('Diproses Oleh')->placeholder('Belum diproses'),
+                TextEntry::make('approval_date')->label('Tanggal Diproses')->date('d M Y')->placeholder('-'),
+                TextEntry::make('approval_notes')->label('Catatan / Alasan Penolakan')->placeholder('-')->columnSpanFull(),
+                TextEntry::make('disbursedBy.name')->label('Dicairkan Oleh')->placeholder('Belum dicairkan'),
+                TextEntry::make('disbursement_date')->label('Tanggal Pencairan')->date('d M Y')->placeholder('-'),
+            ]),
+        ];
     }
 }

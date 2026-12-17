@@ -50,7 +50,7 @@ class SavingTransactionWidget extends BaseWidget
                 ->descriptionIcon('heroicon-m-arrow-trending-down')
                 ->color('danger'),
 
-            Stat::make('Transaksi Pending', $pendingTransactions)
+            Stat::make('Menunggu Persetujuan', $pendingTransactions)
                 ->description('Menunggu konfirmasi')
                 ->descriptionIcon('heroicon-m-clock')
                 ->color('warning'),

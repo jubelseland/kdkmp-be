@@ -171,7 +171,7 @@ it('menghitung badge tab dan statistik Transaksi Simpanan dengan satu query masi
     }))->toBe(1);
 
     // Hanya yang terkonfirmasi: 3 transaksi, setoran 50.000, penarikan 5.000; pending 1.
-    $widget->assertSeeInOrder(['Total Transaksi', '3', 'Total Setoran', 'Rp 50.000', 'Total Penarikan', 'Rp 5.000', 'Transaksi Pending', '1']);
+    $widget->assertSeeInOrder(['Total Transaksi', '3', 'Total Setoran', 'Rp 50.000', 'Total Penarikan', 'Rp 5.000', 'Menunggu Persetujuan', '1']);
 });
 
 it('tidak menyediakan aksi hapus massal pada tabel anggota, rekening, dan transaksi simpanan', function () {

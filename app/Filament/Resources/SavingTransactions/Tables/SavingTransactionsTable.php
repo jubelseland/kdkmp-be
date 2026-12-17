@@ -116,7 +116,7 @@ class SavingTransactionsTable
                         default => 'gray',
                     })
                     ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'pending' => 'Pending',
+                        'pending' => 'Menunggu',
                         'confirmed' => 'Dikonfirmasi',
                         'rejected' => 'Ditolak',
                         'cancelled' => 'Dibatalkan',
@@ -231,7 +231,7 @@ class SavingTransactionsTable
                                     ->send();
                             } catch (\Throwable $e) {
                                 Notification::make()
-                                    ->title('Gagal Approve')
+                                    ->title('Gagal Menyetujui')
                                     ->body($e->getMessage())
                                     ->danger()
                                     ->send();
@@ -344,7 +344,7 @@ class SavingTransactionsTable
                                     $approvedCount++;
                                 } catch (\Throwable $e) {
                                     Notification::make()
-                                        ->title('Gagal Approve')
+                                        ->title('Gagal Menyetujui')
                                         ->body("Transaksi {$record->reference_number}: {$e->getMessage()}")
                                         ->danger()
                                         ->send();

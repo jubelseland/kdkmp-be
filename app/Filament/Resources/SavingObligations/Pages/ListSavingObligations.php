@@ -22,9 +22,10 @@ class ListSavingObligations extends ListRecords
             ReleaseAllObligationsAction::make(),
 
             CreateAction::make()
-                ->label('Tambah Simpanan Wajib')
+                ->label('Tambah Tagihan Manual')
+                ->color('gray')
                 ->icon('heroicon-o-plus-circle')
-                ->modalHeading('Tambah Simpanan Wajib'),
+                ->modalHeading('Tambah Tagihan Manual'),
         ];
     }
 
@@ -40,31 +41,31 @@ class ListSavingObligations extends ListRecords
                 ->icon('heroicon-o-clock')
                 ->badge(SavingObligation::query()->where('status', 'pending')->count())
                 ->badgeColor('warning')
-                ->modifyQueryUsing(fn(Builder $query) => $query->where('status', 'pending')),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'pending')),
 
             'paid' => Tab::make('Lunas')
                 ->icon('heroicon-o-check-circle')
                 ->badge(SavingObligation::query()->where('status', 'paid')->count())
                 ->badgeColor('success')
-                ->modifyQueryUsing(fn(Builder $query) => $query->where('status', 'paid')),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'paid')),
 
             'overdue' => Tab::make('Terlambat')
                 ->icon('heroicon-o-exclamation-triangle')
                 ->badge(SavingObligation::query()->where('status', 'overdue')->count())
                 ->badgeColor('danger')
-                ->modifyQueryUsing(fn(Builder $query) => $query->where('status', 'overdue')),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'overdue')),
 
-            'released' => Tab::make('Released')
+            'released' => Tab::make('Ditampilkan')
                 ->icon('heroicon-o-eye')
                 ->badge(SavingObligation::query()->where('is_release', true)->count())
                 ->badgeColor('info')
-                ->modifyQueryUsing(fn(Builder $query) => $query->where('is_release', true)),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('is_release', true)),
 
-            'draft' => Tab::make('Draft')
+            'draft' => Tab::make('Belum Ditampilkan')
                 ->icon('heroicon-o-eye-slash')
                 ->badge(SavingObligation::query()->where('is_release', false)->count())
                 ->badgeColor('gray')
-                ->modifyQueryUsing(fn(Builder $query) => $query->where('is_release', false)),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('is_release', false)),
         ];
     }
 }

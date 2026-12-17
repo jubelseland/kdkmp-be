@@ -33,13 +33,10 @@ class SavingObligationsTable
         return $table
             ->columns([
                 TextColumn::make('member.full_name')
-                    ->label('Nama Anggota')
-                    ->searchable()
-                    ->sortable(),
-
-                TextColumn::make('member.member_number')
-                    ->label('No. Anggota')
-                    ->searchable()
+                    ->label('Anggota')
+                    ->description(fn ($record): ?string => $record->member?->member_number)
+                    // Nomor anggota digabung ke kolom ini agar kolom Status muat di layar.
+                    ->searchable(['full_name', 'member_number'])
                     ->sortable(),
 
                 TextColumn::make('savingType.name')
@@ -69,28 +66,6 @@ class SavingObligationsTable
                     })
                     ->sortable(['period_year', 'period_month']),
 
-                IconColumn::make('is_release')
-                    ->label('Released')
-                    ->boolean(),
-
-                TextColumn::make('obligated_amount')
-                    ->label('Jumlah Kewajiban')
-                    ->prefix('Rp ')
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
-                    ->sortable(),
-
-                TextColumn::make('paid_amount')
-                    ->label('Sudah Dibayar')
-                    ->prefix('Rp ')
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
-                    ->sortable(),
-
-                TextColumn::make('remaining_amount')
-                    ->label('Sisa')
-                    ->prefix('Rp ')
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
-                    ->sortable(),
-
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
@@ -111,11 +86,34 @@ class SavingObligationsTable
                         'overdue' => 'Terlambat',
                     }),
 
+                IconColumn::make('is_release')
+                    ->label('Ditampilkan')
+                    ->boolean(),
+
+                TextColumn::make('obligated_amount')
+                    ->label('Jumlah Kewajiban')
+                    ->prefix('Rp ')
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->sortable(),
+
+                TextColumn::make('paid_amount')
+                    ->label('Sudah Dibayar')
+                    ->prefix('Rp ')
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->sortable(),
+
+                TextColumn::make('remaining_amount')
+                    ->label('Sisa')
+                    ->prefix('Rp ')
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->sortable(),
+
                 TextColumn::make('paid_off_date')
                     ->label('Tanggal Pembayaran')
                     ->placeholder('Belum dibayar')
                     ->date('d/m/Y')
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 SelectFilter::make('status')

@@ -5,8 +5,11 @@ namespace App\Filament\Resources\SavingTransactions\Schemas;
 use App\Helpers\NumberGenerator;
 use App\Models\PaymentMethod;
 use App\Models\SavingAccount;
+use App\Models\SavingTransaction;
 use App\Models\SavingType;
+use App\Support\CurrencyInputHelper;
 use App\Support\UploadHelper;
+use Closure;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
@@ -17,6 +20,7 @@ use Filament\Forms\Components\ToggleButtons;
 use Filament\Schemas\Components\Wizard;
 use Filament\Schemas\Components\Wizard\Step;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 
 class SavingTransactionForm
@@ -138,14 +142,7 @@ class SavingTransactionForm
                         ->completedIcon('heroicon-o-check-circle')
                         ->description('Masukkan jumlah transaksi')
                         ->schema([
-                            TextInput::make('amount')
-                                ->label('Jumlah Transaksi')
-                                ->placeholder('Contoh: 10.000')
-                                ->prefix('Rp')
-                                ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
-                                ->minValue(10000)
-                                ->required()
-                                ->numeric(),
+                            self::amountInput(fn (callable $get): ?SavingAccount => SavingAccount::with('savingType')->find($get('saving_account_id'))),
                         ]),
 
                     Step::make('payment_method')
@@ -156,7 +153,7 @@ class SavingTransactionForm
                         ->schema([
                             Select::make('payment_method_id')
                                 ->label('Metode Pembayaran')
-                                ->options(fn () => PaymentMethod::query()->orderBy('name')->pluck('name', 'id'))
+                                ->options(fn (?SavingTransaction $record) => self::selectablePaymentMethods(PaymentMethod::query(), $record)->orderBy('name')->pluck('name', 'id'))
                                 ->searchable()
                                 ->preload()
                                 ->required(),
@@ -173,6 +170,79 @@ class SavingTransactionForm
                         ]),
                 ]),
             ])->columns(1);
+    }
+
+    /**
+     * Setoran mengikuti minimum jenis simpanan, penarikan mengikuti saldo yang bisa ditarik.
+     * Data yang sudah tersimpan tidak divalidasi ulang.
+     *
+     * @param  Closure(callable): ?SavingAccount  $resolveAccount
+     */
+    public static function amountInput(Closure $resolveAccount): TextInput
+    {
+        return TextInput::make('amount')
+            ->label('Jumlah Transaksi')
+            ->placeholder('Contoh: 10.000')
+            ->prefix('Rp')
+            ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
+            ->minValue(1)
+            ->required()
+            ->numeric()
+            ->helperText(function (callable $get, ?SavingTransaction $record) use ($resolveAccount): ?string {
+                $account = $record ? null : $resolveAccount($get);
+
+                if (! $account) {
+                    return null;
+                }
+
+                if ($get('transaction_type') === 'penarikan') {
+                    return 'Saldo yang bisa ditarik: '.self::rupiah($account->availableForWithdrawal());
+                }
+
+                $minimum = (float) $account->savingType?->minimum_amount;
+
+                return $minimum > 0 ? 'Minimal setoran: '.self::rupiah($minimum) : null;
+            })
+            ->rules([
+                fn (callable $get, ?SavingTransaction $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get, $record, $resolveAccount): void {
+                    $account = $record ? null : $resolveAccount($get);
+
+                    if (! $account) {
+                        return;
+                    }
+
+                    $amount = CurrencyInputHelper::parseRupiah($value);
+
+                    if ($get('transaction_type') === 'penarikan') {
+                        $available = $account->availableForWithdrawal();
+
+                        if ($amount > $available) {
+                            $fail('Melebihi saldo yang bisa ditarik ('.self::rupiah($available).').');
+                        }
+
+                        return;
+                    }
+
+                    $minimum = (float) $account->savingType?->minimum_amount;
+
+                    if ($minimum > 0 && $amount < $minimum) {
+                        $fail('Minimal setoran '.self::rupiah($minimum).'.');
+                    }
+                },
+            ]);
+    }
+
+    /** Metode nonaktif tidak bisa dipilih, kecuali yang sudah tercatat pada transaksinya. */
+    public static function selectablePaymentMethods(Builder $query, ?SavingTransaction $record): Builder
+    {
+        return $query->where(fn (Builder $query) => $query
+            ->where('is_active', true)
+            ->when($record?->payment_method_id, fn (Builder $query, int $id) => $query->orWhere($query->getModel()->getQualifiedKeyName(), $id)));
+    }
+
+    private static function rupiah(float $amount): string
+    {
+        return 'Rp '.number_format($amount, 0, ',', '.');
     }
 
     /**

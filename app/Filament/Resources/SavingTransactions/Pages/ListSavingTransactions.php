@@ -137,7 +137,7 @@ class ListSavingTransactions extends ListRecords
                         ->label('Filter Status Konfirmasi')
                         ->placeholder('Semua Status')
                         ->options([
-                            'pending' => 'Pending',
+                            'pending' => 'Menunggu',
                             'confirmed' => 'Dikonfirmasi',
                             'rejected' => 'Ditolak',
                             'cancelled' => 'Dibatalkan',
@@ -235,7 +235,7 @@ class ListSavingTransactions extends ListRecords
                 ->badgeColor('info')
                 ->modifyQueryUsing(fn (Builder $query) => $query),
 
-            'pending' => Tab::make('Pending')
+            'pending' => Tab::make('Menunggu')
                 ->icon('heroicon-m-clock')
                 ->badge((int) ($counts['pending'] ?? 0))
                 ->badgeColor('warning')

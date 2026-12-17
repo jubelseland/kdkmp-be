@@ -165,6 +165,11 @@ class AuthOperationException extends RuntimeException
         return new self('Verifikasi nomor HP tidak berlaku. Ulangi verifikasi nomor Anda.', 422, 'auth.registration_token_invalid');
     }
 
+    public static function phoneLocked(): self
+    {
+        return new self('Nomor HP mengikuti akun. Ganti lewat menu ganti nomor HP.', 422, 'auth.phone_locked');
+    }
+
     public static function phoneAlreadyVerified(): self
     {
         return new self('Nomor HP sudah terverifikasi.', 422, 'auth.phone_already_verified');

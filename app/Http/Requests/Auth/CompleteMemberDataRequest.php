@@ -54,7 +54,13 @@ class CompleteMemberDataRequest extends FormRequest
             'birth_date' => ['required', 'date', 'before:today'],
             'gender' => ['required', 'in:male,female'],
             'address' => ['required', 'string'],
-            'phone' => ['required', 'string', 'regex:/^628\d{7,12}$/'],
+            'phone' => [
+                'required',
+                'string',
+                'regex:/^628\d{7,12}$/',
+                // Akun yang sudah punya nomor: nomor anggota harus sama.
+                ...($user?->phone ? [Rule::in([$user->phone])] : []),
+            ],
             'occupation' => ['nullable', 'string', 'max:255'],
             'education' => ['nullable', 'string', 'max:255'],
             'monthly_income' => ['nullable', 'numeric', 'min:0'],
@@ -83,6 +89,7 @@ class CompleteMemberDataRequest extends FormRequest
             'address.required' => 'Alamat wajib diisi',
             'phone.required' => 'Nomor telepon wajib diisi',
             'phone.regex' => 'Format nomor HP tidak valid',
+            'phone.in' => 'Nomor HP mengikuti akun. Ganti lewat menu ganti nomor HP.',
             'birth_place.required' => 'Tempat lahir wajib diisi',
             'birth_date.required' => 'Tanggal lahir wajib diisi',
             'monthly_income.numeric' => 'Pendapatan bulanan harus berupa angka',

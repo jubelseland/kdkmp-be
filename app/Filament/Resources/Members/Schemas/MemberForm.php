@@ -2,9 +2,11 @@
 
 namespace App\Filament\Resources\Members\Schemas;
 
+use App\Models\Member;
 use App\Models\User;
 use App\Rules\SecureImageUpload;
 use App\Services\MemberUserAccountService;
+use App\Support\PhoneNumber;
 use App\Support\UploadHelper;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
@@ -197,7 +199,23 @@ class MemberForm
                     ->placeholder('Contoh: 081234567890')
                     ->tel()
                     ->maxLength(20)
-                    ->required(),
+                    ->required()
+                    ->helperText(fn (?Member $record): ?string => match (true) {
+                        blank($record?->user?->phone) => null,
+                        $record->user->phone_verified_at !== null => 'Nomor login anggota (sudah diverifikasi). Jika diubah, anggota masuk memakai nomor baru dan harus verifikasi ulang.',
+                        default => 'Nomor login anggota (belum diverifikasi). Jika diubah, anggota masuk memakai nomor baru.',
+                    })
+                    ->rules(fn (?Member $record): array => blank($record?->user?->phone) ? [] : [
+                        function (string $attribute, mixed $value, \Closure $fail) use ($record): void {
+                            $phone = PhoneNumber::normalize((string) $value);
+
+                            if (! $phone) {
+                                $fail('Format nomor HP tidak valid.');
+                            } elseif (User::withTrashed()->where('phone', $phone)->whereKeyNot($record->user_id)->exists()) {
+                                $fail('Nomor HP sudah dipakai akun lain.');
+                            }
+                        },
+                    ]),
                 TextInput::make('birth_place')
                     ->label('Tempat Lahir')
                     ->placeholder('Contoh: Bandung')

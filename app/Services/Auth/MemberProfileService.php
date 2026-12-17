@@ -7,6 +7,7 @@ namespace App\Services\Auth;
 use App\Exceptions\AuthOperationException;
 use App\Models\Member;
 use App\Models\User;
+use App\Support\PhoneNumber;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -65,6 +66,15 @@ class MemberProfileService
         }
 
         $this->assertIdentityUnchanged($member, $updateData);
+
+        // Nomor mengikuti akun; hanya bisa diganti lewat menu ganti nomor HP.
+        if ($user->phone && array_key_exists('phone', $updateData)) {
+            if ($updateData['phone'] !== null && PhoneNumber::normalize($updateData['phone']) !== $user->phone) {
+                throw AuthOperationException::phoneLocked();
+            }
+
+            unset($updateData['phone']);
+        }
 
         $oldPhotoPath = $member->profile_photo;
         $newPhotoPath = null;

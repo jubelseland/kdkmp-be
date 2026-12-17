@@ -67,6 +67,13 @@ class Member extends Model
             }
         });
 
+        // Anggota yang punya akun memakai satu nomor: nomor login.
+        static::saving(function (Member $member): void {
+            if ($member->user_id && (! $member->exists || $member->isDirty(['phone', 'user_id']))) {
+                $member->phone = $member->user()->value('phone') ?? $member->phone;
+            }
+        });
+
         // Akun yang belum punya nomor HP memakai nomor dari data anggota, agar bisa dipakai login.
         static::saved(function (Member $member): void {
             if ($member->wasRecentlyCreated || $member->wasChanged(['user_id', 'phone'])) {

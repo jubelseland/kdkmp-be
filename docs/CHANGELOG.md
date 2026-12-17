@@ -7,6 +7,7 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+-   **Satu anggota, satu nomor HP** (perubahan API yang memutus kompatibilitas) — data anggota yang punya akun mengikuti nomor login. `phone` lain di ubah profil (`422 auth.phone_locked`) dan pengajuan anggota ditolak; pengurus yang mengubah nomor di panel mengubah nomor login. Nomor anggota yang punya akun kini berbentuk `62…`. Samakan data lama: `php artisan members:sync-phones` (lihat jumlahnya), lalu `--apply`.
 -   **Ganti nomor HP diverifikasi sebelum disimpan** (perubahan API yang memutus kompatibilitas) — `PUT /auth/phone` mengirim kode ke nomor baru dan membalas `pending_phone`; nomor baru tersimpan setelah `POST /auth/phone/verify`. Dengan `AUTH_PHONE_VERIFICATION=false`, nomor langsung tersimpan seperti sebelumnya.
 -   **Nomor HP diverifikasi sebelum akun dibuat** (perubahan API yang memutus kompatibilitas) — `POST /auth/register/send-otp` → `POST /auth/register/verify-otp` → `POST /auth/register` dengan `registration_token`. Nomor yang sudah terdaftar mendapat `422 auth.phone_registered`. `AUTH_PHONE_VERIFICATION=false` tetap membolehkan daftar tanpa kode sampai aplikasi mobile siap.
 -   **Pengajuan anggota lebih lengkap** — `birth_place` dan `birth_date` kini wajib di `POST /auth/verify-member`; `phone` boleh dikosongkan (memakai nomor akun) dan divalidasi sebagai nomor HP.

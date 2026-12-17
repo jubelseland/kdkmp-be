@@ -107,6 +107,14 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenant
             }
         });
 
+        // Data anggota mengikuti nomor login.
+        static::updated(function (User $user): void {
+            if ($user->wasChanged('phone') && $user->phone) {
+                Member::withoutGlobalScopes()->where('user_id', $user->id)->get()
+                    ->each(fn (Member $member) => $member->update(['phone' => $user->phone]));
+            }
+        });
+
         static::creating(function (User $user): void {
             if ($user->affiliation instanceof Affiliation) {
                 return;

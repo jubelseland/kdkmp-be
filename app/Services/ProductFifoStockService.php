@@ -39,6 +39,52 @@ class ProductFifoStockService
     }
 
     /**
+     * Samakan lapisan FIFO dengan stok produk (stok dianggap benar). Kekurangan lapisan ditambah dengan
+     * harga beli produk; kelebihan dikurangi dari lapisan tertua.
+     *
+     * @return int Selisih yang disesuaikan (positif = lapisan ditambah).
+     */
+    public function reconcileLayersWithStock(Product $product): int
+    {
+        $difference = (int) $product->stock_quantity - $this->remainingQuantityForProduct((int) $product->id);
+
+        if ($difference > 0) {
+            ProductStockLayer::query()->create([
+                'product_id' => $product->id,
+                'cooperative_id' => $product->cooperative_id,
+                'quantity_remaining' => $difference,
+                'unit_cost' => round(max(0.0, (float) $product->purchase_price), 2),
+                'inventory_item_id' => null,
+                'opened_at' => now(),
+            ]);
+        }
+
+        if ($difference < 0) {
+            $excess = -$difference;
+            $layers = ProductStockLayer::query()
+                ->where('product_id', $product->id)
+                ->where('quantity_remaining', '>', 0)
+                ->orderBy('opened_at')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($layers as $layer) {
+                $take = min($excess, (int) $layer->quantity_remaining);
+                $layer->quantity_remaining -= $take;
+                $layer->save();
+                $excess -= $take;
+
+                if ($excess === 0) {
+                    break;
+                }
+            }
+        }
+
+        return $difference;
+    }
+
+    /**
      * Tambah lapisan dari barang masuk inventory (satu baris inventory item).
      *
      * @param  int|null  $quantityForLayer  Jumlah unit untuk lapisan (mis. delta saat item di-update); default = quantity baris.
@@ -87,6 +133,12 @@ class ProductFifoStockService
         }
 
         $product = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
+
+        // Stok toko non-resmi diketik langsung di form produk, jadi lapisan disusulkan sebelum dijual.
+        if ($product->store && ! $product->store->is_official) {
+            $this->reconcileLayersWithStock($product);
+        }
+
         $this->assertLayersMatchProductStock($product);
 
         $layers = ProductStockLayer::query()

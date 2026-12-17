@@ -26,27 +26,10 @@ class PosTransactionDetailObserver
             return;
         }
 
-        $fifo = app(ProductFifoStockService::class);
-
-        DB::transaction(function () use ($detail, $baseQty, $fifo) {
-            $product = Product::query()->whereKey($detail->product_id)->lockForUpdate()->first();
-            if (! $product) {
-                return;
-            }
-
-            // Jika detail dibuat tanpa alokasi FIFO (mis. input manual), alokasikan sekarang.
-            // Normalnya cost_price sudah di-set per transaction unit oleh Pos::checkout() sebelum create(),
-            // sehingga cabang ini hanya sebagai fallback untuk data yang dibuat dari luar POS.
-            if ((float) ($detail->cost_price ?? 0) <= 0) {
-                $alloc = $fifo->consumeFifoLayers($product, $baseQty);
-                $transactionUnitCost = $this->baseToTransactionUnitCost($detail, (float) $alloc['weighted_unit_cost']);
-                $detail->forceFill([
-                    'cost_price' => $transactionUnitCost,
-                    'profit' => $this->recalculateProfit($detail, $transactionUnitCost),
-                ])->save();
-            }
-
-            $product->decrement('stock_quantity', $baseQty);
+        // Lapisan FIFO dikonsumsi oleh pembuat detail (kasir / sinkron offline) sebelum create().
+        // Harga modal 0 adalah nilai sah, jadi tidak boleh dipakai sebagai tanda "belum dialokasikan".
+        DB::transaction(function () use ($detail, $baseQty) {
+            Product::query()->whereKey($detail->product_id)->lockForUpdate()->first()?->decrement('stock_quantity', $baseQty);
         });
     }
 

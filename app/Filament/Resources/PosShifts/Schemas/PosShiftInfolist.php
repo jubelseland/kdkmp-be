@@ -57,6 +57,10 @@ class PosShiftInfolist
                             ->label('Penjualan tunai')
                             ->state(fn (PosShift $record): float => (float) ($record->summary()['cash_sales'] ?? 0))
                             ->money('IDR', decimalPlaces: 0),
+                        TextEntry::make('cash_refunds')
+                            ->label('Uang retur shift lain')
+                            ->state(fn (PosShift $record): float => (float) ($record->summary()['cash_refunds'] ?? 0))
+                            ->money('IDR', decimalPlaces: 0),
                         TextEntry::make('expected_cash')
                             ->label('Uang seharusnya')
                             ->state(fn (PosShift $record): float => (float) ($record->expected_cash ?? $record->summary()['expected_cash'] ?? 0))

@@ -42,6 +42,7 @@ class PosTransaction extends Model
         'cash_received' => 'decimal:2',
         'change_amount' => 'decimal:2',
         'transaction_date' => 'date',
+        'refunded_at' => 'datetime',
         'offline_created_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',

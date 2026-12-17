@@ -46,6 +46,10 @@
         <dd>{{ $rupiah($summary['opening_cash']) }}</dd>
         <dt>Penjualan tunai</dt>
         <dd>{{ $rupiah($summary['cash_sales']) }}</dd>
+        @if (($summary['cash_refunds'] ?? 0) > 0)
+            <dt>Uang retur shift lain</dt>
+            <dd>-{{ $rupiah($summary['cash_refunds']) }}</dd>
+        @endif
         <dt>Uang seharusnya di laci</dt>
         <dd>{{ $rupiah($summary['expected_cash']) }}</dd>
     </dl>

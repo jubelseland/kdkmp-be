@@ -58,6 +58,10 @@ class PosShiftReportBuilder
         $lines[] = $separator;
         $lines[] = $this->row('Modal awal', $this->money($summary['opening_cash'] ?? $shift->opening_cash));
         $lines[] = $this->row('Penjualan tunai', $this->money($summary['cash_sales'] ?? 0));
+        if (($summary['cash_refunds'] ?? 0) > 0) {
+            $lines[] = $this->row('Retur shift lain', $this->money(-$summary['cash_refunds'], signed: true));
+        }
+
         $lines[] = $this->row('Uang seharusnya', $this->money($shift->expected_cash ?? $summary['expected_cash'] ?? 0));
 
         if ($shift->counted_cash !== null) {

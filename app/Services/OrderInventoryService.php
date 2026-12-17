@@ -67,4 +67,37 @@ class OrderInventoryService
             $order->syncOriginalAttribute('stock_restored_at');
         });
     }
+
+    /**
+     * Potong kembali stok order yang dipulihkan dari penghapusan. Hanya berlaku bila stoknya
+     * pernah dikembalikan (`stock_restored_at` terisi).
+     *
+     * @throws \RuntimeException Bila stok tidak lagi mencukupi.
+     */
+    public function deductForRestoredOrder(Order $order): void
+    {
+        DB::transaction(function () use ($order): void {
+            $lockedOrder = Order::withTrashed()->whereKey($order->id)->lockForUpdate()->first();
+
+            if (! $lockedOrder || $lockedOrder->stock_restored_at === null) {
+                return;
+            }
+
+            foreach ($lockedOrder->orderDetails()->orderBy('product_id')->get() as $detail) {
+                $product = Product::query()->whereKey($detail->product_id)->lockForUpdate()->first();
+                $baseQty = (int) $detail->quantity * max(1, (int) ($detail->conversion_factor ?? 1));
+
+                if (! $product || $baseQty <= 0) {
+                    continue;
+                }
+
+                $this->fifoStockService->consumeFifoLayers($product, $baseQty);
+                $product->decrement('stock_quantity', $baseQty);
+            }
+
+            $lockedOrder->forceFill(['stock_restored_at' => null])->saveQuietly();
+            $order->setAttribute('stock_restored_at', null);
+            $order->syncOriginalAttribute('stock_restored_at');
+        });
+    }
 }

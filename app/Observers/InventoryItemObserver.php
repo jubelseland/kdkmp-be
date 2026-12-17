@@ -166,7 +166,8 @@ class InventoryItemObserver
             }
 
             if ($inventory && $inventory->type === 'out' && $delta < 0) {
-                $fifo->consumeFifoLayers($product, abs($delta));
+                $alloc = $fifo->consumeFifoLayers($product, abs($delta));
+                $this->applyFifoCostToOutboundItem($inventoryItem, abs($delta), (float) $alloc['total_cost']);
             }
 
             if ($inventory && $inventory->type === 'out' && $delta > 0) {
@@ -188,6 +189,25 @@ class InventoryItemObserver
                 $fifo->addInboundFromInventoryItem($inventoryItem, $delta);
             }
         });
+    }
+
+    /**
+     * Harga barang keluar mengikuti lapisan FIFO yang benar-benar terpakai, bukan harga di form,
+     * agar nilai jurnal sama dengan penurunan persediaan.
+     */
+    protected function applyFifoCostToOutboundItem(InventoryItem $inventoryItem, int $consumed, float $consumedCost): void
+    {
+        $quantity = (int) $inventoryItem->quantity;
+        $previousCost = max(0, $quantity - $consumed) * (float) $inventoryItem->cost_price;
+
+        $inventoryItem->forceFill([
+            'cost_price' => round(($previousCost + $consumedCost) / max(1, $quantity), 2),
+        ])->saveQuietly();
+
+        $inventory = $inventoryItem->inventory;
+        $inventory->forceFill([
+            'total' => $inventory->inventoryItems()->get()->sum(fn (InventoryItem $item): float => (float) $item->cost_price * (int) $item->quantity),
+        ])->saveQuietly();
     }
 
     /**

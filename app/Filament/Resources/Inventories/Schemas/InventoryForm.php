@@ -196,7 +196,7 @@ class InventoryForm
                                     ->visible(fn (callable $get) => in_array($get('../../type'), ['in', 'out', 'adjustment']))
                                     ->helperText(fn (callable $get) => $get('../../type') === 'adjustment'
                                         ? 'Untuk adjustment naik (stok bertambah), isi harga pokok agar FIFO & jurnal HPP akurat.'
-                                        : null)
+                                        : ($get('../../type') === 'out' ? 'Diganti harga pokok FIFO saat disimpan.' : null))
                                     ->columnSpan(1),
 
                                 TextInput::make('stock')
@@ -211,7 +211,7 @@ class InventoryForm
                                     ->label('Jumlah')
                                     ->numeric()
                                     ->required()
-                                    ->minValue(1)
+                                    ->minValue(fn (callable $get): int => $get('../../type') === 'adjustment' ? 0 : 1)
                                     ->helperText(fn (callable $get) => $get('../../type') === 'adjustment'
                                         ? 'Untuk adjustment, nilai ini adalah stok akhir (hasil opname/koreksi), bukan selisih.'
                                         : null)

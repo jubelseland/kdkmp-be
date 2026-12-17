@@ -8,7 +8,8 @@
       </p>
     @else
       <p class="text-gray-500 dark:text-gray-400">
-        Belum diproses. Pajak 0% bila jasa seorang anggota sampai Rp 240.000 sebulan, 10% atas seluruhnya bila lebih.
+        Belum diproses.
+        {{ $taxEnabled ? 'Pajak 0% bila jasa seorang anggota sampai Rp 240.000 sebulan, 10% atas seluruhnya bila lebih.' : 'Potongan pajak jasa simpanan dimatikan untuk koperasi ini.' }}
         Sesudah diproses, hasilnya tidak bisa dibatalkan dari sini.
       </p>
     @endif

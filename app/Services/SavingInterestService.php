@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\SavingInterestBasis;
 use App\Enums\SavingInterestPayout;
 use App\Models\ChartOfAccount;
+use App\Models\Cooperative;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryDetail;
 use App\Models\PaymentMethod;
@@ -33,7 +34,8 @@ class SavingInterestService
      *
      * @return array{
      *     rows: list<array{account_id: int, member_id: int, saving_type: string, rate: float, basis_amount: float, gross: float, payout: string}>,
-     *     members: array<int, array{name: string, number: ?string, gross: float, tax: float, net: float}>
+     *     members: array<int, array{name: string, number: ?string, gross: float, tax: float, net: float}>,
+     *     tax_enabled: bool
      * }
      *
      * @throws \Exception
@@ -95,13 +97,16 @@ class SavingInterestService
             $members[$account->member_id]['gross'] += $gross;
         }
 
+        // Koperasi bisa mematikan potongan lewat pengaturan; bawaannya aktif.
+        $taxEnabled = (bool) Cooperative::whereKey($cooperativeId)->value('withholds_saving_interest_tax');
+
         foreach ($members as &$member) {
-            $member['tax'] = $member['gross'] > self::TAX_FREE_LIMIT ? floor($member['gross'] * self::TAX_RATE) : 0.0;
+            $member['tax'] = $taxEnabled && $member['gross'] > self::TAX_FREE_LIMIT ? floor($member['gross'] * self::TAX_RATE) : 0.0;
             $member['net'] = $member['gross'] - $member['tax'];
         }
         unset($member);
 
-        return ['rows' => $rows, 'members' => $members];
+        return ['rows' => $rows, 'members' => $members, 'tax_enabled' => $taxEnabled];
     }
 
     /**
@@ -135,7 +140,7 @@ class SavingInterestService
                     'total_gross' => array_sum(array_column($rows, 'gross')),
                     'total_tax' => array_sum(array_column($rows, 'tax')),
                     'total_net' => array_sum(array_column($rows, 'net')),
-                    'details' => ['rows' => $rows, 'members' => $preview['members']],
+                    'details' => ['rows' => $rows, 'members' => $preview['members'], 'tax_enabled' => $preview['tax_enabled']],
                     'processed_by' => $processedBy,
                 ]);
 

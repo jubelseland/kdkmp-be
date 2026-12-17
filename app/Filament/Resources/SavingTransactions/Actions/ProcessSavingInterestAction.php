@@ -116,6 +116,7 @@ class ProcessSavingInterestAction
             'error' => null,
             'processedAt' => $run?->created_at,
             'members' => $preview['members'],
+            'taxEnabled' => $preview['tax_enabled'] ?? true,
             'rows' => collect($preview['rows'])->groupBy('member_id'),
         ];
     }

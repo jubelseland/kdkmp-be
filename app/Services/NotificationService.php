@@ -13,6 +13,7 @@ use App\Models\Order;
 use App\Models\SavingObligation;
 use App\Models\SavingTransaction;
 use App\Models\SavingType;
+use App\Models\SavingWithdrawal;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Filament\Actions\Action;
@@ -228,6 +229,18 @@ class NotificationService
         ];
 
         return $typeMap[$type] ?? $type;
+    }
+
+    /** "secara tunai" atau "ke <bank> <nomor>", untuk isi notifikasi penarikan. */
+    private static function withdrawalDestination(SavingWithdrawal $withdrawal): string
+    {
+        $account = $withdrawal->memberBankAccount;
+
+        if ($withdrawal->disbursement_method === 'cash' || ! $account) {
+            return 'secara tunai';
+        }
+
+        return "ke {$account->bank_name} {$account->account_number}";
     }
 
     /**
@@ -555,14 +568,13 @@ class NotificationService
             }
 
             $amount = number_format($withdrawal->amount, 0, ',', '.');
-            $bankName = $withdrawal->memberBankAccount->bank_name ?? 'Bank';
-            $accountNumber = $withdrawal->memberBankAccount->account_number ?? '';
+            $destination = self::withdrawalDestination($withdrawal);
 
             Notification::make()
                 ->title('Permintaan Penarikan Dibuat')
                 ->icon('heroicon-o-banknotes')
                 ->info()
-                ->body("Permintaan penarikan sebesar Rp {$amount} ke {$bankName} {$accountNumber} telah dibuat dan sedang menunggu persetujuan")
+                ->body("Permintaan penarikan sebesar Rp {$amount} {$destination} telah dibuat dan sedang menunggu persetujuan")
                 ->sendToDatabase($member->user, isEventDispatched: true);
 
             Log::info("Withdrawal request notification sent to member {$member->id}");
@@ -582,14 +594,13 @@ class NotificationService
             }
 
             $amount = number_format($withdrawal->amount, 0, ',', '.');
-            $bankName = $withdrawal->memberBankAccount->bank_name ?? 'Bank';
-            $accountNumber = $withdrawal->memberBankAccount->account_number ?? '';
+            $destination = self::withdrawalDestination($withdrawal);
 
             Notification::make()
                 ->title('Permintaan Penarikan Disetujui')
                 ->icon('heroicon-o-check-circle')
                 ->success()
-                ->body("Permintaan penarikan sebesar Rp {$amount} ke {$bankName} {$accountNumber} telah disetujui dan akan segera diproses")
+                ->body("Permintaan penarikan sebesar Rp {$amount} {$destination} telah disetujui dan akan segera diproses")
                 ->sendToDatabase($member->user, isEventDispatched: true);
 
             Log::info("Withdrawal approval notification sent to member {$member->id}");
@@ -635,15 +646,13 @@ class NotificationService
             }
 
             $amount = number_format($withdrawal->amount, 0, ',', '.');
-            $bankName = $withdrawal->memberBankAccount->bank_name ?? 'Bank';
-            $accountNumber = $withdrawal->memberBankAccount->account_number ?? '';
-            $method = $withdrawal->disbursement_method === 'transfer' ? 'transfer bank' : 'tunai';
+            $destination = self::withdrawalDestination($withdrawal);
 
             Notification::make()
                 ->title('Penarikan Berhasil Dicairkan')
                 ->icon('heroicon-o-banknotes')
                 ->success()
-                ->body("Penarikan sebesar Rp {$amount} telah berhasil dicairkan ke {$bankName} {$accountNumber} melalui {$method}")
+                ->body("Penarikan sebesar Rp {$amount} telah berhasil dicairkan {$destination}")
                 ->sendToDatabase($member->user, isEventDispatched: true);
 
             Log::info("Withdrawal disbursement notification sent to member {$member->id}");
@@ -792,15 +801,14 @@ class NotificationService
 
             $member = $withdrawal->member;
             $amount = number_format($withdrawal->amount, 0, ',', '.');
-            $bankName = $withdrawal->memberBankAccount->bank_name ?? 'Bank';
-            $accountNumber = $withdrawal->memberBankAccount->account_number ?? '';
+            $destination = self::withdrawalDestination($withdrawal);
 
             foreach ($admins as $admin) {
                 Notification::make()
                     ->title('Permintaan Penarikan Baru')
                     ->icon('heroicon-o-banknotes')
                     ->info()
-                    ->body("Anggota {$member->user->name} ({$member->member_number}) mengajukan penarikan sebesar Rp {$amount} ke {$bankName} {$accountNumber}")
+                    ->body("Anggota {$member->user->name} ({$member->member_number}) mengajukan penarikan sebesar Rp {$amount} {$destination}")
                     ->actions([
                         Action::make('view')
                             ->label('Lihat Permintaan Penarikan')

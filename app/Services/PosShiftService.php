@@ -14,7 +14,8 @@ use RuntimeException;
 
 /**
  * Buka dan tutup shift kasir. Uang seharusnya di laci = modal awal + penjualan tunai berstatus selesai
- * selama shift; transaksi yang diretur di shift yang sama tidak dihitung karena uangnya sudah dikembalikan.
+ * selama shift - uang retur transaksi shift lain yang dikeluarkan dari laci ini. Transaksi yang diretur
+ * di shift asalnya cukup tidak dihitung karena uangnya sudah dikembalikan.
  */
 class PosShiftService
 {
@@ -106,6 +107,7 @@ class PosShiftService
      *     discount_total: float,
      *     cash_sales: float,
      *     non_cash_sales: float,
+     *     cash_refunds: float,
      *     opening_cash: float,
      *     expected_cash: float,
      *     payment_methods: list<array{payment_method_id: int|null, name: string, is_cash: bool, count: int, total: float}>
@@ -140,6 +142,10 @@ class PosShiftService
         $cashSales = round((float) collect($paymentMethods)->where('is_cash', true)->sum('total'), 2);
         $grossSales = round((float) $completed->sum('total_amount'), 2);
         $openingCash = round((float) $shift->opening_cash, 2);
+        $cashRefunds = round((float) PosTransaction::query()
+            ->where('refund_shift_id', $shift->id)
+            ->where('status', 'refunded')
+            ->sum('total_amount'), 2);
 
         return [
             'transaction_count' => $completed->count(),
@@ -149,8 +155,9 @@ class PosShiftService
             'discount_total' => round((float) $completed->sum('discount_amount'), 2),
             'cash_sales' => $cashSales,
             'non_cash_sales' => round($grossSales - $cashSales, 2),
+            'cash_refunds' => $cashRefunds,
             'opening_cash' => $openingCash,
-            'expected_cash' => round($openingCash + $cashSales, 2),
+            'expected_cash' => round($openingCash + $cashSales - $cashRefunds, 2),
             'payment_methods' => $paymentMethods,
         ];
     }

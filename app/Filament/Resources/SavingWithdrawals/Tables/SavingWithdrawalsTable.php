@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\SavingWithdrawals\Tables;
 
 use App\Models\SavingType;
+use App\Models\SavingWithdrawal;
 use App\Services\SavingWithdrawalService;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -52,7 +53,8 @@ class SavingWithdrawalsTable
                     ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
                 TextColumn::make('memberBankAccount.bank_name')
                     ->label('Bank')
-                    ->description(fn ($record) => $record->memberBankAccount->account_number)
+                    ->description(fn ($record) => $record->memberBankAccount?->account_number)
+                    ->placeholder('Tunai')
                     ->searchable(),
                 TextColumn::make('reason')
                     ->label('Alasan')
@@ -254,10 +256,10 @@ class SavingWithdrawalsTable
                         ->form([
                             Select::make('disbursement_method')
                                 ->label('Metode Pencairan')
-                                ->options([
-                                    'cash' => 'Tunai',
-                                    'transfer' => 'Transfer',
-                                ])
+                                ->options(fn (SavingWithdrawal $record): array => $record->member_bank_account_id
+                                    ? ['cash' => 'Tunai', 'transfer' => 'Transfer']
+                                    : ['cash' => 'Tunai'])
+                                ->default(fn (SavingWithdrawal $record): ?string => $record->disbursement_method ?? ($record->member_bank_account_id ? null : 'cash'))
                                 ->required(),
                         ])
                         ->action(function ($record, array $data) {

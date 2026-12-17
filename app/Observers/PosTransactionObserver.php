@@ -103,10 +103,18 @@ class PosTransactionObserver
     }
 
     /**
-     * Handle the PosTransaction "deleted" event.
+     * Handle the PosTransaction "deleting" event.
+     *
+     * Hanya transaksi selesai yang masih memegang stok: retur dan pembatalan sudah mengembalikannya.
+     * Dijalankan sebelum baris dihapus karena force delete ikut menghapus detail lewat cascade.
      */
-    public function deleted(PosTransaction $transaction): void
+    public function deleting(PosTransaction $transaction): void
     {
+        // Force delete atas data yang sudah di-soft delete: stok sudah dikembalikan saat penghapusan pertama.
+        if ($transaction->status !== 'completed' || $transaction->trashed()) {
+            return;
+        }
+
         $fifo = app(ProductFifoStockService::class);
         DB::transaction(function () use ($transaction, $fifo) {
             foreach ($transaction->details as $item) {
@@ -128,12 +136,9 @@ class PosTransactionObserver
             }
         });
 
-        // Create reversal journal entry if transaction was completed
-        if ($transaction->status === 'completed') {
-            $reversalJournal = AutoJournalService::reverseFromPosTransaction($transaction);
-            if ($reversalJournal) {
-                Log::info("PosTransactionObserver: Reversal journal created for deleted POS transaction #{$transaction->id}: {$reversalJournal->journal_number}");
-            }
+        $reversalJournal = AutoJournalService::reverseFromPosTransaction($transaction);
+        if ($reversalJournal) {
+            Log::info("PosTransactionObserver: Reversal journal created for deleted POS transaction #{$transaction->id}: {$reversalJournal->journal_number}");
         }
     }
 
@@ -142,6 +147,10 @@ class PosTransactionObserver
      */
     public function restored(PosTransaction $transaction): void
     {
+        if ($transaction->status !== 'completed') {
+            return;
+        }
+
         $fifo = app(ProductFifoStockService::class);
         DB::transaction(function () use ($transaction, $fifo) {
             foreach ($transaction->details as $item) {
@@ -158,35 +167,6 @@ class PosTransactionObserver
                 $product->decrement('stock_quantity', $baseQty);
             }
         });
-    }
-
-    /**
-     * Handle the PosTransaction "force deleted" event.
-     */
-    public function forceDeleted(PosTransaction $transaction): void
-    {
-        if (! $transaction->trashed()) {
-            $fifo = app(ProductFifoStockService::class);
-            DB::transaction(function () use ($transaction, $fifo) {
-                foreach ($transaction->details as $item) {
-                    $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
-                    if (! $product) {
-                        continue;
-                    }
-                    $factor = max(1, (int) ($item->conversion_factor ?? 1));
-                    $baseQty = (int) $item->quantity * $factor;
-                    if ($baseQty <= 0) {
-                        continue;
-                    }
-                    $product->increment('stock_quantity', $baseQty);
-                    $fifo->restoreAfterSale(
-                        $product,
-                        $baseQty,
-                        $this->detailCostToBaseUnit($item, (float) ($item->cost_price ?? $product->purchase_price ?? 0))
-                    );
-                }
-            });
-        }
     }
 
     private function detailCostToBaseUnit($detail, float $costPerTransactionUnit): float

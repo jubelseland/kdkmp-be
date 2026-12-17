@@ -29,7 +29,8 @@ class SavingWithdrawalService
      *     saving_account_id: int,
      *     amount: float|int|string,
      *     reason?: string|null,
-     *     member_bank_account_id: int
+     *     member_bank_account_id?: int|null,
+     *     disbursement_method?: string|null
      * }  $data
      */
     public function create(Member $member, array $data): SavingWithdrawal
@@ -47,16 +48,21 @@ class SavingWithdrawalService
             );
         }
 
-        $memberBankAccount = $this->memberBankAccountRepository->findByMember(
-            (int) $member->id,
-            (int) $data['member_bank_account_id'],
-        );
+        $method = $data['disbursement_method'] ?? null;
+        $bankAccountId = $method === 'cash' ? null : (int) ($data['member_bank_account_id'] ?? 0);
 
-        if (! $memberBankAccount || ! $memberBankAccount->is_active) {
-            throw SavingOperationException::notFound(
-                'Rekening bank tidak ditemukan atau tidak aktif',
-                'saving.bank_account_not_found',
+        if ($bankAccountId !== null) {
+            $memberBankAccount = $this->memberBankAccountRepository->findByMember(
+                (int) $member->id,
+                $bankAccountId,
             );
+
+            if (! $memberBankAccount || ! $memberBankAccount->is_active) {
+                throw SavingOperationException::notFound(
+                    'Rekening bank tidak ditemukan atau tidak aktif',
+                    'saving.bank_account_not_found',
+                );
+            }
         }
 
         $this->assertWithdrawable($savingAccount);
@@ -71,7 +77,7 @@ class SavingWithdrawalService
             );
         }
 
-        return DB::transaction(function () use ($member, $data, $amount, $savingAccount): SavingWithdrawal {
+        return DB::transaction(function () use ($member, $data, $amount, $savingAccount, $method, $bankAccountId): SavingWithdrawal {
             // Kunci rekening agar dua permintaan bersamaan tidak sama-sama lolos.
             $lockedAccount = SavingAccount::query()->lockForUpdate()->findOrFail($savingAccount->id);
 
@@ -88,7 +94,8 @@ class SavingWithdrawalService
                 'saving_account_id' => (int) $data['saving_account_id'],
                 'amount' => $amount,
                 'reason' => $data['reason'] ?? null,
-                'member_bank_account_id' => (int) $data['member_bank_account_id'],
+                'member_bank_account_id' => $bankAccountId,
+                'disbursement_method' => $method,
                 'status' => 'requested',
                 'request_date' => now()->toDateString(),
             ]);
@@ -231,6 +238,10 @@ class SavingWithdrawalService
                 throw new RuntimeException('Rekening simpanan tidak ditemukan.');
             }
 
+            if ($method === 'transfer' && $withdrawal->member_bank_account_id === null) {
+                throw new RuntimeException('Penarikan ini tidak punya rekening tujuan, cairkan secara tunai.');
+            }
+
             $amount = (float) $withdrawal->amount;
             $balanceBefore = (float) $savingAccount->balance;
 
@@ -243,6 +254,8 @@ class SavingWithdrawalService
             $paymentMethod = PaymentMethod::query()
                 ->where('cooperative_id', $withdrawal->cooperative_id)
                 ->where('is_active', true)
+                // Utamakan yang jenisnya sama dengan cara pencairan; bila tidak ada, yang tertua.
+                ->orderByRaw('type = ? desc', [$method === 'cash' ? 'cash' : 'bank_transfer'])
                 ->orderBy('created_at')
                 ->first();
 

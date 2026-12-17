@@ -201,12 +201,16 @@ class InventoryItemObserver
             return;
         }
 
-        // Check if journal already exists
+        // Baris disimpan satu per satu, jadi jurnal draft yang sudah ada ditulis ulang agar mencakup semua baris.
         $existingJournal = JournalEntry::where('reference_type', Inventory::class)
             ->where('reference_id', $inventory->id)
+            ->where('notes', 'NOT LIKE', '%Pembalikan%')
+            ->latest('id')
             ->first();
 
-        if ($existingJournal) {
+        if ($existingJournal && $existingJournal->status !== 'draft') {
+            Log::warning("InventoryItemObserver: Journal {$existingJournal->journal_number} already posted, inventory #{$inventory->id} item not journaled.");
+
             return;
         }
 
@@ -231,7 +235,7 @@ class InventoryItemObserver
 
         // Only create journal if total > 0
         if ($total > 0) {
-            $journal = AutoJournalService::createFromInventory($inventory);
+            $journal = AutoJournalService::createFromInventory($inventory, replace: $existingJournal);
             if ($journal) {
                 Log::info("InventoryItemObserver: Auto journal created successfully for inventory #{$inventory->id}: {$journal->journal_number}");
             } else {

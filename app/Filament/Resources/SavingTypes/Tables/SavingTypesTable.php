@@ -65,6 +65,7 @@ class SavingTypesTable
         return array_values(array_filter([
             $record->is_mandatory ? 'Wajib' : 'Tidak wajib',
             $record->is_withdrawable ? 'Bisa ditarik' : 'Tidak bisa ditarik',
+            $record->counts_for_shu_capital ? null : 'Tidak dihitung Jasa Modal',
             $record->is_auto_generate_monthly
                 ? 'Tagihan otomatis'.($record->monthly_due_date ? " tgl {$record->monthly_due_date}" : '')
                 : null,

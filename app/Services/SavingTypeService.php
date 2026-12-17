@@ -41,6 +41,7 @@ class SavingTypeService
                     'minimum_amount' => $data['minimum_amount'],
                     'is_mandatory' => $data['is_mandatory'] ?? false,
                     'is_withdrawable' => $data['is_withdrawable'] ?? true,
+                    'counts_for_shu_capital' => $data['counts_for_shu_capital'] ?? true,
                     'is_auto_generate_monthly' => $data['is_auto_generate_monthly'] ?? false,
                     'monthly_due_date' => $data['monthly_due_date'] ?? null,
                     'description' => $data['description'] ?? null,

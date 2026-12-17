@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ShuCapitalBalanceMethod;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -15,10 +16,12 @@ class ShuAllocationSetting extends Model
         'cooperative_id',
         'is_active',
         'description',
+        'capital_balance_method',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
+        'capital_balance_method' => ShuCapitalBalanceMethod::class,
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',

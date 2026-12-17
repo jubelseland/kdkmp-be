@@ -78,6 +78,10 @@ class SavingTypeForm
                         Toggle::make('is_withdrawable')
                             ->label('Bisa Ditarik')
                             ->required(),
+                        Toggle::make('counts_for_shu_capital')
+                            ->label('Dihitung dalam Jasa Modal')
+                            ->helperText('Saldo jenis ini ikut menentukan bagian Jasa Modal anggota saat SHU dibagikan. Sesuaikan dengan AD/ART atau keputusan RAT.')
+                            ->default(true),
                         Toggle::make('is_auto_generate_monthly')
                             ->label('Auto Generate Bulanan')
                             ->live()

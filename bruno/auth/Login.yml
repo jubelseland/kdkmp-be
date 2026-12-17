@@ -10,9 +10,10 @@ http:
     type: json
     data: |-
       {
-        "login": "johndoe@kdkmp.co.id",
+        "login": "082117468876",
         "password": "password"
       }
+
 runtime:
   scripts:
     - type: after-response
@@ -81,7 +82,7 @@ settings:
 
 docs: |-
   `login` berisi email, nomor HP (`08…`, `62…`, `+62…`), atau nomor anggota (hanya anggota yang sudah disetujui). Kolom `email` lama masih diterima.
-  
+
   Token tersimpan otomatis dan berlaku 30 hari. Bila `data.user.phone_verified` = `false`, lanjutkan ke **phone-verification/Send Phone OTP**.
-  
+
   Batas: 5 percobaan per menit, per IP dan per identitas.

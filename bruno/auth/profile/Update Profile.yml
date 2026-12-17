@@ -36,7 +36,6 @@ http:
         value: "082244448888"
         description: string | Nomor telepon, harus sama dengan nomor akun (ganti lewat Update Phone)
         disabled: true
-        disabled: true
       - name: occupation
         type: text
         value: POLISI

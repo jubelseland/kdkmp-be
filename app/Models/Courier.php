@@ -50,6 +50,16 @@ class Courier extends Model
         });
     }
 
+    public function vehicleTypeLabel(): ?string
+    {
+        return match ($this->vehicle_type) {
+            'motorcycle' => 'Motor',
+            'bicycle' => 'Sepeda',
+            'car' => 'Mobil',
+            default => null,
+        };
+    }
+
     public function cooperative(): BelongsTo
     {
         return $this->belongsTo(Cooperative::class);

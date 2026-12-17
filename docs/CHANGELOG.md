@@ -7,6 +7,7 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+-   **Penarikan tunai tanpa rekening bank** (periksa client) — `POST /savings/withdrawals` menerima `disbursement_method`; dengan `cash`, `member_bank_account_id` tidak wajib. `member_bank_account` pada respons bisa `null`. Butuh `php artisan migrate`.
 -   **Simpanan** (periksa client) — `transaction_type` baru `jasa` (uang masuk); penarikan memperhitungkan penarikan yang belum selesai dan menolak jenis yang tidak bisa ditarik (`422 saving.not_withdrawable`); penarikan `approved` masih bisa menjadi `rejected`; total ringkasan tagihan kini mencakup semua halaman; tagihan otomatis terbit tiap tanggal 1. Butuh `php artisan migrate` dan penjadwal aktif. Lihat [`api/savings/README.md`](./api/savings/README.md).
 -   **Satu anggota, satu nomor HP** (perubahan API yang memutus kompatibilitas) — data anggota yang punya akun mengikuti nomor login. `phone` lain di ubah profil (`422 auth.phone_locked`) dan pengajuan anggota ditolak; pengurus yang mengubah nomor di panel mengubah nomor login. Nomor anggota yang punya akun kini berbentuk `62…`. Samakan data lama: `php artisan members:sync-phones` (lihat jumlahnya), lalu `--apply`.
 -   **Ganti nomor HP diverifikasi sebelum disimpan** (perubahan API yang memutus kompatibilitas) — `PUT /auth/phone` mengirim kode ke nomor baru dan membalas `pending_phone`; nomor baru tersimpan setelah `POST /auth/phone/verify`. Dengan `AUTH_PHONE_VERIFICATION=false`, nomor langsung tersimpan seperti sebelumnya.

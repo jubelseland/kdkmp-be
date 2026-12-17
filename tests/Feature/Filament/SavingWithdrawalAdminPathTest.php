@@ -217,3 +217,53 @@ it('memberi tahu bahwa transaksi impor langsung dikonfirmasi', function (): void
                 ->duration(5000),
         );
 });
+
+it('menampilkan dan mencairkan penarikan tunai yang tidak punya rekening bank', function (): void {
+    $withdrawal = SavingWithdrawal::create([
+        'cooperative_id' => $this->open->cooperative_id,
+        'member_id' => $this->member->id,
+        'saving_account_id' => $this->open->id,
+        'amount' => 25000,
+        'status' => 'approved',
+        'disbursement_method' => 'cash',
+        'request_date' => now()->toDateString(),
+    ]);
+
+    Livewire::test(ListSavingWithdrawals::class)
+        ->assertCanSeeTableRecords([$withdrawal])
+        ->callAction(TestAction::make('disburse')->table($withdrawal), ['disbursement_method' => 'cash'])
+        ->assertHasNoFormErrors();
+
+    expect($withdrawal->fresh()->status)->toBe('disbursed');
+});
+
+it('mencatat metode pembayaran yang sesuai dengan cara pencairan', function (string $method, string $expectedType): void {
+    $this->paymentMethod->delete();
+    $make = fn (string $type): PaymentMethod => PaymentMethod::create([
+        'cooperative_id' => $this->open->cooperative_id,
+        'name' => $type,
+        'type' => $type,
+        'is_active' => true,
+    ]);
+    // QRIS dibuat paling dulu supaya "yang tertua" tidak kebetulan benar.
+    collect(['qris', 'cash', 'bank_transfer'])->each($make);
+
+    $withdrawal = SavingWithdrawal::create([
+        'cooperative_id' => $this->open->cooperative_id,
+        'member_id' => $this->member->id,
+        'saving_account_id' => $this->open->id,
+        'member_bank_account_id' => $this->bankAccount->id,
+        'amount' => 25000,
+        'status' => 'approved',
+        'request_date' => now()->toDateString(),
+    ]);
+
+    app(SavingWithdrawalService::class)->disburse($withdrawal, ['disbursement_method' => $method]);
+
+    $transaction = SavingTransaction::query()->where('transaction_type', 'penarikan')->sole();
+
+    expect($transaction->paymentMethod->type)->toBe($expectedType);
+})->with([
+    ['cash', 'cash'],
+    ['transfer', 'bank_transfer'],
+]);

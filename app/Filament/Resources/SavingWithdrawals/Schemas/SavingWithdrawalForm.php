@@ -66,7 +66,7 @@ class SavingWithdrawalForm
                             })
                             ->searchable()
                             ->preload()
-                            ->required(),
+                            ->helperText('Kosongkan bila uangnya diberikan tunai.'),
                         TextInput::make('amount')
                             ->label('Jumlah Penarikan')
                             ->placeholder('Contoh: 100.000')

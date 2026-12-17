@@ -300,9 +300,12 @@ Header: `Idempotency-Key` (wajib di v1)
   "saving_account_id": 1,
   "amount": 25000,
   "reason": "Keperluan pribadi",
+  "disbursement_method": "transfer",
   "member_bank_account_id": 3
 }
 ```
+
+`disbursement_method` opsional: `cash` atau `transfer`. `member_bank_account_id` wajib **kecuali** `disbursement_method = cash` (bila `cash`, rekening yang ikut dikirim diabaikan). Tanpa `disbursement_method`, rekening tetap wajib dan cara pencairan ditentukan pengurus. Pada daftar dan detail, `member_bank_account` bisa `null`, dan `disbursement_method` bisa sudah terisi sejak `requested`.
 
 **201**
 

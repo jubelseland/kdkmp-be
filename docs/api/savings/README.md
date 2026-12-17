@@ -133,7 +133,7 @@ Termasuk `saving_type` lengkap (`minimum_amount`, `is_mandatory`, `is_withdrawab
 | Query | Nilai |
 | --- | --- |
 | `saving_account_id` | int |
-| `transaction_type` | string |
+| `transaction_type` | `pokok` \| `wajib` \| `sukarela` \| `penarikan` \| `jasa` |
 | `flow` | `deposit` \| `withdrawal` |
 | `confirmation_status` | `pending` \| `confirmed` \| `rejected` |
 | `date_from`, `date_to` | `Y-m-d` |
@@ -142,6 +142,8 @@ Termasuk `saving_type` lengkap (`minimum_amount`, `is_mandatory`, `is_withdrawab
 
 **200** — `data.transactions[]` + pagination.  
 List **tanpa** `balance_before` / `transfer_proof`. `transaction_date` = `Y-m-d`.
+
+**Jasa simpanan (`jasa`)** — bunga yang ditambahkan pengurus ke saldo, langsung `confirmed`, bertanggal akhir bulan yang dihitung. `amount` sudah bersih setelah pajak. Tampilkan sebagai "Jasa Simpanan" dan sebagai uang masuk (ikut di `flow=deposit`). Jasa yang dibayar tunai tidak muncul sebagai transaksi. Client harus tetap berjalan bila menerima `transaction_type` yang belum dikenal.
 
 ### Detail
 
@@ -168,6 +170,10 @@ List **tanpa** `balance_before` / `transfer_proof`. `transaction_date` = `Y-m-d`
 | `page`, `per_page` | |
 
 **200** — `data.obligations[]` + pagination.
+
+`total_obligated_amount`, `total_paid_amount`, dan `total_remaining_amount` menjumlahkan **semua halaman** sesuai filter; jangan dijumlahkan lagi antar halaman.
+
+Untuk jenis simpanan dengan tagihan otomatis, tagihan bulan berjalan dibuat dan dirilis tiap tanggal 1, disertai notifikasi ke anggota. `monthly_due_date` hanya keterangan dan belum memengaruhi status.
 
 ### Detail
 
@@ -247,6 +253,10 @@ Header: `Idempotency-Key` (wajib di v1)
 
 Opsional: `transfer_proof`.
 
+- Boleh beberapa bulan dan jenis simpanan sekaligus; hasilnya satu transaksi per tagihan.
+- Nominal selalu sisa tagihan penuh (tidak bisa dicicil). Dengan VA, satu pembayaran sebesar totalnya.
+- Semua atau tidak sama sekali: satu ID yang tidak bisa dibayar menolak seluruh permintaan.
+
 | HTTP | `code` |
 | --- | --- |
 | 404 | `saving.obligation_not_found` |
@@ -309,6 +319,10 @@ Header: `Idempotency-Key` (wajib di v1)
 ```
 
 Saldo rekening **belum** berkurang saat status `requested` (dipotong saat proses admin/disbursement sesuai aturan bisnis server).
+
+- Saldo yang bisa ditarik = `balance` dikurangi penarikan lain yang belum selesai (`requested` dan `approved`), jadi `saving.insufficient_balance` bisa muncul walau `balance` terlihat cukup. Nilai ini belum dikirim API.
+- Sembunyikan aksi tarik bila jenis simpanan `is_withdrawable = false` (`saving.not_withdrawable`).
+- `approved` belum final: pengurus masih bisa membatalkannya menjadi `rejected` sebelum dicairkan.
 
 | HTTP | `code` |
 | --- | --- |

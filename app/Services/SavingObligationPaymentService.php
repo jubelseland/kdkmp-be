@@ -249,21 +249,34 @@ class SavingObligationPaymentService
         return DB::transaction(function () use ($records, $processedById): array {
             $paidCount = 0;
 
-            foreach ($records as $record) {
-                $record = SavingObligation::query()
-                    ->with(['savingType', 'member'])
-                    ->lockForUpdate()
-                    ->findOrFail($record->id);
+            // Kunci semua tagihan sebelum membaca data lain, supaya pembayaran anggota
+            // yang berjalan bersamaan tidak lolos dari pemeriksaan di bawah.
+            $lockedRecords = SavingObligation::query()
+                ->whereKey($records->pluck('id'))
+                ->lockForUpdate()
+                ->get()
+                ->load(['savingType', 'member']);
 
+            foreach ($lockedRecords as $record) {
                 if ($record->status === 'paid') {
                     continue;
                 }
 
-                $record->update([
-                    'status' => 'paid',
-                    'paid_off_date' => now(),
-                    'remaining_amount' => 0,
-                ]);
+                $label = ($record->member?->full_name ?? 'anggota').' periode '
+                    .SavingPeriodFormatter::format((int) $record->period_year, (int) $record->period_month);
+
+                $hasPendingPayment = SavingTransaction::query()
+                    ->where('saving_obligation_id', $record->id)
+                    ->where('confirmation_status', 'pending')
+                    ->lockForUpdate()
+                    ->exists();
+
+                if ($hasPendingPayment) {
+                    throw SavingOperationException::unprocessable(
+                        "Tagihan {$label} masih punya pembayaran yang menunggu konfirmasi. Setujui atau tolak transaksinya terlebih dahulu.",
+                        'saving.obligation_already_covered',
+                    );
+                }
 
                 $savingAccount = SavingAccount::query()
                     ->where('member_id', $record->member_id)
@@ -271,14 +284,29 @@ class SavingObligationPaymentService
                     ->lockForUpdate()
                     ->first();
 
-                if ($savingAccount) {
+                if (! $savingAccount) {
+                    throw SavingOperationException::unprocessable(
+                        "Tagihan {$label} tidak bisa ditandai lunas karena anggota belum punya rekening simpanan jenis ini.",
+                        'saving.account_not_found',
+                    );
+                }
+
+                $amount = (float) $record->remaining_amount;
+
+                $record->update([
+                    'status' => 'paid',
+                    'paid_off_date' => now(),
+                    'paid_amount' => $record->obligated_amount,
+                    'remaining_amount' => 0,
+                ]);
+
+                if ($amount > 0) {
                     $paymentMethod = PaymentMethod::query()
                         ->where('cooperative_id', $record->cooperative_id)
                         ->where('is_active', true)
                         ->orderBy('created_at')
                         ->firstOrFail();
 
-                    $amount = (float) $record->obligated_amount;
                     $balanceBefore = (float) $savingAccount->balance;
                     $balanceAfter = $balanceBefore + $amount;
                     $savingTypeName = $record->savingType->name ?? '';
@@ -305,10 +333,6 @@ class SavingObligationPaymentService
                     $savingAccount->update([
                         'balance' => $balanceAfter,
                         'total_deposits' => $savingAccount->total_deposits + $amount,
-                    ]);
-
-                    $record->update([
-                        'paid_amount' => $record->obligated_amount,
                     ]);
                 }
 

@@ -39,6 +39,7 @@ class SavingWithdrawalForm
 
                                 return SavingAccount::where('member_id', $memberId)
                                     ->with('savingType')
+                                    ->whereRelation('savingType', 'is_withdrawable', true)
                                     ->get()
                                     ->mapWithKeys(function ($account) {
                                         return [$account->id => $account->savingType->name.' - '.$account->account_number];
@@ -89,8 +90,9 @@ class SavingWithdrawalForm
                                         }
 
                                         $amount = CurrencyInputHelper::parseRupiah($value);
-                                        if ($amount > $savingAccount->balance) {
-                                            $fail('Jumlah penarikan tidak boleh melebihi saldo yang tersedia (Rp '.number_format($savingAccount->balance, 0, ',', '.').').');
+                                        $available = $savingAccount->availableForWithdrawal();
+                                        if ($amount > $available) {
+                                            $fail('Jumlah penarikan tidak boleh melebihi saldo yang tersedia (Rp '.number_format($available, 0, ',', '.').').');
                                         }
                                     };
                                 },
@@ -106,7 +108,7 @@ class SavingWithdrawalForm
                                     return 'Rekening simpanan tidak ditemukan.';
                                 }
 
-                                return 'Saldo tersedia: Rp '.number_format($savingAccount->balance, 0, ',', '.');
+                                return 'Saldo tersedia: Rp '.number_format($savingAccount->availableForWithdrawal(), 0, ',', '.');
                             }),
                         DatePicker::make('request_date')
                             ->label('Tanggal Permintaan')

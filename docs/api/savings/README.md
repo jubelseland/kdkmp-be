@@ -316,6 +316,7 @@ Saldo rekening **belum** berkurang saat status `requested` (dipotong saat proses
 | 404 | `saving.bank_account_not_found` |
 | 422 | `saving.insufficient_balance` |
 | 422 | `saving.minimum_withdrawal_not_met` |
+| 422 | `saving.not_withdrawable` |
 | 422 | `validation_failed` |
 
 ### Batalkan
@@ -345,6 +346,7 @@ Hanya jika status masih `requested`.
 | `saving.insufficient_balance` | 422 | Saldo tidak cukup untuk penarikan |
 | `saving.minimum_withdrawal_not_met` | 422 | Di bawah minimum penarikan |
 | `saving.withdrawal_not_cancellable` | 422 | Bukan status `requested` |
+| `saving.not_withdrawable` | 422 | Jenis simpanan tidak boleh ditarik |
 | `saving.obligation_already_paid` | 422 | Tagihan sudah lunas |
 | `saving.obligation_already_covered` | 422 | Sudah tertutup pembayaran lain |
 | `saving.no_payable_transactions` | 422 | Tidak ada transaksi yang bisa dibayar |

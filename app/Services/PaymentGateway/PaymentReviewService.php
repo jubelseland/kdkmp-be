@@ -185,7 +185,7 @@ class PaymentReviewService
         match (true) {
             $payable instanceof SavingTransaction => SavingTransaction::query()
                 ->whereKey([$payable->id, ...array_map('intval', (array) data_get($session->request_payload, 'sibling_payable_ids', []))])
-                ->where('confirmation_status', 'cancelled')
+                ->whereIn('confirmation_status', ['cancelled', 'rejected'])
                 ->update(['confirmation_status' => 'pending', 'rejection_reason' => null, 'gateway_cancelled_at' => null]),
             $payable instanceof ProgramTransaction => $payable->newQuery()->whereKey($payable->id)
                 ->where('confirmation_status', 'cancelled')

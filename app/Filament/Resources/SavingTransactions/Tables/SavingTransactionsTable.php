@@ -59,6 +59,7 @@ class SavingTransactionsTable
                         'pokok' => 'primary',
                         'wajib' => 'info',
                         'sukarela' => 'success',
+                        'jasa' => 'warning',
                         'penarikan' => 'danger',
                         default => 'gray',
                     })
@@ -67,6 +68,7 @@ class SavingTransactionsTable
                         'wajib' => 'Simpanan Wajib',
                         'sukarela' => 'Simpanan Sukarela',
                         'penarikan' => 'Penarikan',
+                        'jasa' => 'Jasa Simpanan',
                         default => $state,
                     })
                     ->icon(fn (string $state): ?string => match ($state) {
@@ -148,6 +150,7 @@ class SavingTransactionsTable
                         'wajib' => 'Simpanan Wajib',
                         'sukarela' => 'Simpanan Sukarela',
                         'penarikan' => 'Penarikan',
+                        'jasa' => 'Jasa Simpanan',
                     ])
                     ->multiple(),
 
@@ -209,6 +212,7 @@ class SavingTransactionsTable
                         ->url(fn ($record) => MediaUrl::fromKey($record->transfer_proof))
                         ->openUrlInNewTab(),
                     Action::make('approve')
+                        ->authorize('update')
                         ->label('Setujui')
                         ->icon('heroicon-o-check-badge')
                         ->color('success')
@@ -235,6 +239,7 @@ class SavingTransactionsTable
                         }),
 
                     Action::make('reject')
+                        ->authorize('update')
                         ->slideOver()
                         ->label('Tolak')
                         ->icon('heroicon-o-x-circle')
@@ -272,11 +277,12 @@ class SavingTransactionsTable
                         }),
 
                     Action::make('cancel')
+                        ->authorize('update')
                         ->slideOver()
                         ->label('Batalkan')
                         ->icon('heroicon-o-arrow-uturn-left')
                         ->color('gray')
-                        ->visible(fn ($record) => $record && $record->confirmation_status === 'confirmed')
+                        ->visible(fn ($record) => $record && $record->confirmation_status === 'confirmed' && $record->transaction_type !== 'jasa')
                         ->form([
                             Textarea::make('reason')
                                 ->label('Alasan Pembatalan')
@@ -317,6 +323,7 @@ class SavingTransactionsTable
             ->toolbarActions([
                 BulkActionGroup::make([
                     BulkAction::make('bulk_approve')
+                        ->authorize(fn (): bool => Auth::user()?->can('Update:SavingTransaction') ?? false)
                         ->label('Setujui Terpilih')
                         ->icon('heroicon-o-check-badge')
                         ->color('success')
@@ -357,6 +364,7 @@ class SavingTransactionsTable
                             }
                         }),
                     BulkAction::make('bulk_reject')
+                        ->authorize(fn (): bool => Auth::user()?->can('Update:SavingTransaction') ?? false)
                         ->label('Tolak Terpilih')
                         ->icon('heroicon-o-x-circle')
                         ->color('danger')
@@ -379,13 +387,20 @@ class SavingTransactionsTable
                                     continue;
                                 }
 
-                                $record->update([
-                                    'confirmation_status' => 'rejected',
-                                    'processed_by' => Auth::id(),
-                                    'rejection_reason' => $data['rejection_reason'],
-                                ]);
-
-                                $rejectedCount++;
+                                try {
+                                    app(SavingTransactionSettlementService::class)->rejectPending(
+                                        $record,
+                                        $data['rejection_reason'],
+                                        Auth::id(),
+                                    );
+                                    $rejectedCount++;
+                                } catch (\Throwable $e) {
+                                    Notification::make()
+                                        ->title('Gagal Menolak')
+                                        ->body("Transaksi {$record->reference_number}: {$e->getMessage()}")
+                                        ->danger()
+                                        ->send();
+                                }
                             }
 
                             if ($rejectedCount > 0) {

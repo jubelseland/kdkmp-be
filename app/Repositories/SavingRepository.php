@@ -11,6 +11,7 @@ use App\Models\SavingType;
 use App\Models\SavingWithdrawal;
 use App\Repositories\Contracts\SavingRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 class SavingRepository implements SavingRepositoryInterface
@@ -137,8 +138,36 @@ class SavingRepository implements SavingRepositoryInterface
         array $filters = [],
         int $perPage = 15,
     ): LengthAwarePaginator {
-        $query = SavingObligation::query()
+        return $this->obligationQuery($memberId, $cooperativeId, $filters)
             ->with(['savingType'])
+            ->orderBy('period_year', 'desc')
+            ->orderBy('period_month', 'desc')
+            ->paginate($perPage);
+    }
+
+    /**
+     * Total dari seluruh tagihan yang lolos filter, bukan hanya satu halaman.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array{total_obligated_amount: float, total_paid_amount: float, total_remaining_amount: float}
+     */
+    public function summarizeObligations(int $memberId, int $cooperativeId, array $filters = []): array
+    {
+        $query = $this->obligationQuery($memberId, $cooperativeId, $filters);
+
+        return [
+            'total_obligated_amount' => (float) (clone $query)->sum('obligated_amount'),
+            'total_paid_amount' => (float) (clone $query)->sum('paid_amount'),
+            'total_remaining_amount' => (float) (clone $query)->sum('remaining_amount'),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    private function obligationQuery(int $memberId, int $cooperativeId, array $filters): Builder
+    {
+        $query = SavingObligation::query()
             ->where('member_id', $memberId)
             ->where('cooperative_id', $cooperativeId)
             ->where('is_release', true);
@@ -159,9 +188,7 @@ class SavingRepository implements SavingRepositoryInterface
             $query->where('saving_type_id', $filters['saving_type_id']);
         }
 
-        return $query->orderBy('period_year', 'desc')
-            ->orderBy('period_month', 'desc')
-            ->paginate($perPage);
+        return $query;
     }
 
     public function findObligationByIdAndMember(

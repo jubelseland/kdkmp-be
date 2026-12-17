@@ -12,7 +12,10 @@ use App\Models\PaymentMethod;
 use App\Models\SavingAccount;
 use App\Models\SavingTransaction;
 use App\Models\SavingType;
+use App\Models\User;
 use App\Services\PaymentGateway\BtnVaPaymentCallbackService;
+use App\Services\PaymentGateway\PaymentReviewService;
+use App\Services\SavingTransactionSettlementService;
 use App\Support\MemberNumberGenerator;
 use App\Support\VirtualAccountNumberGenerator;
 use Illuminate\Support\Facades\Mail;
@@ -329,4 +332,24 @@ it('memasukkan ke antrean tinjau pembayaran ke VA lunas dengan trxId yang tidak 
     expect($result->isSuccessful())->toBeTrue()
         ->and($event->needsReview())->toBeTrue()
         ->and($event->review_reason)->toContain('trxId tidak dikenal');
+});
+
+it('memasukkan ke antrean tinjau pembayaran VA untuk transaksi yang sudah ditolak admin', function (): void {
+    ['session' => $session, 'transaction' => $transaction] = callbackServicePendingSession();
+    app(SavingTransactionSettlementService::class)->rejectPending($transaction, 'Salah input');
+
+    $result = app(BtnVaPaymentCallbackService::class)->handle(lateCallbackPayload($session, 'PREQ-REJECTED'));
+
+    $event = PaymentGatewayCallbackEvent::query()->where('payment_request_id', 'PREQ-REJECTED')->firstOrFail();
+
+    expect($result->httpStatus)->toBe(200)
+        ->and($event->needsReview())->toBeTrue()
+        ->and($event->review_reason)->toContain('ditolak')
+        ->and($transaction->refresh()->confirmation_status)->toBe('rejected')
+        ->and((float) $transaction->savingAccount->balance)->toBe(0.0);
+
+    app(PaymentReviewService::class)->settle($event, User::factory()->create());
+
+    expect($transaction->refresh()->confirmation_status)->toBe('confirmed')
+        ->and((float) $transaction->savingAccount->refresh()->balance)->toBe(50000.0);
 });

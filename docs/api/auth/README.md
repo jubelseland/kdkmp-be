@@ -80,6 +80,7 @@ Alias legacy: `/api/auth` (deprecated).
 - **Login** `POST /auth/login`: `{ "login": "...", "password": "..." }`. `login` berisi email, nomor HP (`08…`, `62…`, `+62…`), atau nomor anggota (hanya anggota yang sudah disetujui). Kolom `email` lama masih diterima.
 - **Daftar** `POST /auth/register`: `phone` wajib, unik, dan sudah diverifikasi lewat OTP; `email` opsional. Nomor disimpan dalam bentuk `62…`.
 - **Profil** memuat `phone`; `email` bisa `null`.
+- **Satu anggota, satu nomor:** bila akun punya nomor HP, data anggota selalu memakai nomor itu. `phone` di ubah profil dan pengajuan anggota hanya boleh sama dengan nomor akun; tampilkan sebagai baca saja, dengan tombol ke menu ganti nomor.
 - **Ganti nomor**, dua langkah:
   1. `PUT /auth/phone` `{ "phone": "...", "current_password": "..." }` → kode dikirim ke nomor **baru**. `data.phone` masih nomor lama, `data.pending_phone` nomor baru.
   2. `POST /auth/phone/verify` `{ "token": "123456" }` → nomor baru tersimpan dan terverifikasi.
@@ -255,6 +256,8 @@ Header: `Authorization: Bearer {token}`
 `PUT /api/v1/auth/profile`  
 `Content-Type: multipart/form-data` (disarankan jika upload foto)
 
+`phone` mengikuti akun: nilai lain ditolak dengan `422 auth.phone_locked`.
+
 Field opsional: `full_name`, `birth_place`, `birth_date`, `gender` (`male`\|`female`), `address`, `phone`, `occupation`, `education`, `monthly_income`, `emergency_contact_name`, `emergency_contact_phone`, `profile_photo` (jpeg/png/jpg, max 5MB).
 
 | HTTP | `code` |
@@ -385,7 +388,7 @@ Code error sama seperti verify-otp bila token bermasalah.
 | `full_name` | ✅ | |
 | `gender` | ✅ | `male` \| `female` |
 | `address` | ✅ | |
-| `phone` | ❌ | Kosong = nomor akun. Isi form dengan `phone` dari profil. Harus nomor HP Indonesia, disimpan `62…` |
+| `phone` | ❌ | Sebaiknya tidak dikirim: memakai nomor akun. Bila akun sudah punya nomor, nilai lain ditolak `422 validation_failed`. Hanya akun tanpa nomor yang mengisinya (nomor HP Indonesia) |
 | `birth_place` | ✅ | |
 | `birth_date` | ✅ | sebelum hari ini |
 | `ktp_photo` | ✅ | jpeg/png/jpg max 5MB |
@@ -474,6 +477,7 @@ Envelope memakai `meta.pagination` + `links` — lihat [pagination](../_conventi
 
 ## Di panel admin
 
+- **Nomor anggota**: kolom No. Telepon anggota yang punya akun adalah nomor login. Mengubahnya mengganti nomor login dan membuatnya perlu diverifikasi ulang.
 - **Pengajuan anggota**: pengurus menyetujui atau menolak; penolakan wajib punya alasan yang terlihat oleh pemohon.
 - **Impor Excel**: kolom password boleh kosong (sandi dibuat acak, anggota membuat sandinya lewat lupa password). Impor ulang hanya memperbarui data, tidak mengubah status. Baris dengan email milik akun lain ditolak.
 - **Menolak akun** (daftar pengguna): akun tidak bisa login dan tokennya dicabut. Aksi Setujui memulihkannya.
@@ -490,6 +494,7 @@ Envelope memakai `meta.pagination` + `links` — lihat [pagination](../_conventi
 | `auth.phone_unverified` | 403 | Fitur keanggotaan/keuangan butuh verifikasi nomor HP |
 | `auth.phone_registered` | 422 | Daftar atau ganti ke nomor yang sudah punya akun |
 | `auth.registration_token_invalid` | 422 | Bukti verifikasi daftar salah, beda nomor, atau lewat 30 menit |
+| `auth.phone_locked` | 422 | Ubah profil dengan nomor selain nomor akun |
 | `auth.phone_missing` | 422 | Akun belum punya nomor HP |
 | `auth.phone_already_verified` | 422 | Minta kode padahal sudah terverifikasi |
 | `auth.member_suspended` | 403 | Anggota ditangguhkan tidak bisa mengajukan ulang |

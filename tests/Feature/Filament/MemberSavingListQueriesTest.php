@@ -225,8 +225,8 @@ it('menampilkan daftar transaksi simpanan tanpa query tambahan per baris', funct
         $component = Livewire::test(ListSavingTransactions::class);
     });
 
-    // Jenis simpanan dimuat sekali untuk semua baris, bukan satu per baris.
-    expect($savingTypeQueries)->toBeLessThanOrEqual(1);
+    // Jenis simpanan tidak dimuat per baris: satu untuk tabel, satu untuk menentukan tombol jasa tampil.
+    expect($savingTypeQueries)->toBeLessThanOrEqual(2);
 
     $component->assertSee(['Anggota 000001', 'Simpanan Pokok', 'Bukti transfer tidak jelas']);
 });

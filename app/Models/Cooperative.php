@@ -53,12 +53,14 @@ class Cooperative extends Model implements HasAvatar
         'ad_file',
         'art_file',
         'status',
+        'withholds_saving_interest_tax',
         'type',
         'simkopdes_partnership_verified_at',
     ];
 
     protected $casts = [
         'established_date' => 'date',
+        'withholds_saving_interest_tax' => 'boolean',
         'simkopdes_partnership_verified_at' => 'datetime',
         'type' => CooperativeType::class,
         'latitude' => 'decimal:8',

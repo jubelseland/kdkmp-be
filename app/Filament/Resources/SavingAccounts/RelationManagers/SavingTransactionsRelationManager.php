@@ -67,16 +67,17 @@ class SavingTransactionsRelationManager extends RelationManager
                                 }),
                             ToggleButtons::make('transaction_type')
                                 ->label('Jenis Transaksi')
-                                ->options([
+                                ->options(fn (): array => [
                                     'pokok' => 'Simpanan Pokok',
                                     'wajib' => 'Simpanan Wajib',
                                     'sukarela' => 'Simpanan Sukarela',
-                                    'penarikan' => 'Penarikan',
+                                    ...($this->getOwnerRecord()->savingType?->is_withdrawable === false ? [] : ['penarikan' => 'Penarikan']),
                                 ])
                                 ->colors([
                                     'pokok' => 'primary',
                                     'wajib' => 'info',
                                     'sukarela' => 'success',
+                                    'jasa' => 'warning',
                                     'penarikan' => 'danger',
                                 ])
                                 ->icons([
@@ -182,6 +183,7 @@ class SavingTransactionsRelationManager extends RelationManager
                         'pokok' => 'primary',
                         'wajib' => 'info',
                         'sukarela' => 'success',
+                        'jasa' => 'warning',
                         'penarikan' => 'danger',
                         default => 'gray',
                     })
@@ -190,6 +192,7 @@ class SavingTransactionsRelationManager extends RelationManager
                         'wajib' => 'Simpanan Wajib',
                         'sukarela' => 'Simpanan Sukarela',
                         'penarikan' => 'Penarikan',
+                        'jasa' => 'Jasa Simpanan',
                         default => $state,
                     })
                     ->icon(fn (string $state): ?string => match ($state) {
@@ -277,6 +280,7 @@ class SavingTransactionsRelationManager extends RelationManager
                 ActionGroup::make([
                     ViewAction::make(),
                     Action::make('approve')
+                        ->authorize('update')
                         ->label('Approve')
                         ->icon('heroicon-m-check-circle')
                         ->color('success')
@@ -303,6 +307,7 @@ class SavingTransactionsRelationManager extends RelationManager
                         }),
 
                     Action::make('reject')
+                        ->authorize('update')
                         ->slideOver()
                         ->label('Reject')
                         ->icon('heroicon-m-x-circle')

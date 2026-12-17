@@ -14,6 +14,7 @@ use App\Models\SavingObligation;
 use App\Models\SavingTransaction;
 use App\Models\SavingType;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Log;
@@ -57,9 +58,49 @@ class NotificationService
         return $cooperative?->slug;
     }
 
+    public static function notifyInterestPending(int $cooperativeId, CarbonInterface $month): void
+    {
+        // Izin disimpan per koperasi, sedangkan perintah terjadwal tidak punya koperasi aktif.
+        $previousTeamId = getPermissionsTeamId();
+        setPermissionsTeamId($cooperativeId);
+
+        try {
+            foreach (self::getAdminNotificationUsers($cooperativeId) as $admin) {
+                Notification::make()
+                    ->title('Jasa simpanan belum diproses')
+                    ->icon('heroicon-o-banknotes')
+                    ->warning()
+                    ->body("Jasa simpanan {$month->translatedFormat('F Y')} belum diproses. Buka Transaksi Simpanan, lalu pilih Proses Jasa Bulanan.")
+                    ->sendToDatabase($admin, isEventDispatched: true);
+            }
+        } catch (\Throwable $e) {
+            Log::error("Gagal mengirim pengingat jasa simpanan koperasi #{$cooperativeId}: ".$e->getMessage());
+        } finally {
+            setPermissionsTeamId($previousTeamId);
+        }
+    }
+
     /**
      * Send notification to cooperative admins about new transaction
      */
+    public static function notifyJournalFailed(SavingTransaction $transaction): void
+    {
+        try {
+            $amount = number_format((float) $transaction->amount, 0, ',', '.');
+
+            foreach (self::getAdminNotificationUsers($transaction->cooperative_id) as $admin) {
+                Notification::make()
+                    ->title('Jurnal gagal dibuat')
+                    ->icon('heroicon-o-exclamation-triangle')
+                    ->danger()
+                    ->body("Transaksi simpanan {$transaction->reference_number} sebesar Rp {$amount} sudah dikonfirmasi tetapi belum masuk jurnal. Periksa bagan akun, lalu buat ulang jurnalnya.")
+                    ->sendToDatabase($admin, isEventDispatched: true);
+            }
+        } catch (\Throwable $e) {
+            Log::error('Gagal mengirim peringatan jurnal: '.$e->getMessage());
+        }
+    }
+
     public static function notifyNewTransaction(SavingTransaction $transaction)
     {
         try {
@@ -183,6 +224,7 @@ class NotificationService
             'wajib' => 'setoran wajib',
             'sukarela' => 'setoran sukarela',
             'penarikan' => 'penarikan',
+            'jasa' => 'jasa simpanan',
         ];
 
         return $typeMap[$type] ?? $type;

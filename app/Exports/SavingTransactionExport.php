@@ -125,6 +125,7 @@ class SavingTransactionExport implements FromCollection, WithColumnWidths, WithC
             'wajib' => 'Simpanan Wajib',
             'sukarela' => 'Simpanan Sukarela',
             'penarikan' => 'Penarikan',
+            'jasa' => 'Jasa Simpanan',
             default => $type,
         };
     }

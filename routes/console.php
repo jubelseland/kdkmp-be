@@ -47,6 +47,18 @@ Schedule::command('journal:generate-opening-balance')
     ->description('Generate saldo awal tahun baru otomatis dari saldo akhir tahun sebelumnya (1 Januari)')
     ->withoutOverlapping();
 
+// Awal bulan: buat dan rilis tagihan simpanan untuk jenis dengan tagihan otomatis
+Schedule::command('saving:generate-obligations')
+    ->monthlyOn(1, '00:30')
+    ->description('Tagihan simpanan bulanan otomatis')
+    ->withoutOverlapping();
+
+// Awal bulan: ingatkan pengurus bila jasa simpanan bulan lalu belum diproses
+Schedule::command('saving:remind-interest')
+    ->monthlyOn(1, '08:00')
+    ->description('Pengingat proses jasa simpanan bulan lalu')
+    ->withoutOverlapping();
+
 Schedule::command('payments:inquire-pending-gateway-sessions --limit=50')
     ->everyFiveMinutes()
     ->description('Fallback callback BTN: inquiry VA pending dan settle jika sudah dibayar')

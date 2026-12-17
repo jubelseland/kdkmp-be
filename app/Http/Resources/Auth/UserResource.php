@@ -34,6 +34,7 @@ class UserResource extends ApiJsonResource
                 'id' => $role->id,
                 'name' => $role->name,
             ]),
+            'is_courier' => $this->courier()->exists(),
             'member' => new MemberResource($this->whenLoaded('member')),
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),

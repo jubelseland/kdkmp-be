@@ -7,15 +7,9 @@ use App\Filament\Resources\Orders\Actions\AssignCourierAction;
 use App\Filament\Resources\Orders\Actions\ReassignCourierAction;
 use App\Filament\Resources\Orders\Tables\OrdersTable;
 use App\Models\OrderDetail;
-use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
-use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Actions\ForceDeleteAction;
-use Filament\Actions\ForceDeleteBulkAction;
-use Filament\Actions\RestoreAction;
-use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Components\RepeatableEntry;
@@ -162,6 +156,7 @@ class OrdersRelationManager extends RelationManager
                     ->badge()
                     ->formatStateUsing(fn($state) => match ($state) {
                         'pending' => 'Pending',
+                        'confirmed' => 'Dikonfirmasi',
                         'processed' => 'Diproses',
                         'on_delivery' => 'Dikirim',
                         'delivered' => 'Terkirim',
@@ -171,6 +166,7 @@ class OrdersRelationManager extends RelationManager
                     })
                     ->icon(fn($state) => match ($state) {
                         'pending' => 'heroicon-o-clock',
+                        'confirmed' => 'heroicon-o-check-badge',
                         'processed' => 'heroicon-o-cog-6-tooth',
                         'on_delivery' => 'heroicon-o-truck',
                         'delivered' => 'heroicon-o-home-modern',
@@ -180,6 +176,7 @@ class OrdersRelationManager extends RelationManager
                     })
                     ->color(fn($state) => match ($state) {
                         'pending' => 'warning',
+                        'confirmed' => 'info',
                         'processed' => 'primary',
                         'on_delivery' => 'purple',
                         'delivered' => 'success',
@@ -266,13 +263,6 @@ class OrdersRelationManager extends RelationManager
                 ApproveOrderAction::make(),
                 AssignCourierAction::make(),
                 ReassignCourierAction::make(),
-            ])
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                    ForceDeleteBulkAction::make(),
-                    RestoreBulkAction::make(),
-                ]),
             ])
             ->modifyQueryUsing(fn(Builder $query) => $query
                 ->distinct()

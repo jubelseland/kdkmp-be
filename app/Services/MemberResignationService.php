@@ -50,6 +50,7 @@ class MemberResignationService
                     }
 
                     $this->assertNoOutstandingLoan((int) $lockedMember->id);
+                    app(MemberCreditService::class)->assertNoOutstandingReceivable((int) $lockedMember->id);
 
                     return $this->resignationRepository->createForMember($lockedMember, $data);
                 });
@@ -160,6 +161,7 @@ class MemberResignationService
             }
 
             $this->assertNoOutstandingLoan((int) $resignation->member_id);
+            app(MemberCreditService::class)->assertNoOutstandingReceivable((int) $resignation->member_id);
 
             $resignation->update([
                 'status' => 'approved',

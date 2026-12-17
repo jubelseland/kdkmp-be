@@ -98,6 +98,8 @@ final class CooperativeMenu
             'Toko & Penjualan' => [
                 Resources\PosTransactions\PosTransactionResource::class => 'Penjualan Kasir',
                 Resources\PosShifts\PosShiftResource::class => 'Shift Kasir',
+                Resources\MemberReceivables\MemberReceivableResource::class => 'Piutang Anggota',
+                Resources\MemberReceivablePayments\MemberReceivablePaymentResource::class => 'Pelunasan Kredit',
                 Resources\Orders\OrderResource::class => 'Pesanan Online',
                 Resources\Products\ProductResource::class => 'Produk',
                 Resources\ProductCategories\ProductCategoryResource::class => 'Kategori Produk',

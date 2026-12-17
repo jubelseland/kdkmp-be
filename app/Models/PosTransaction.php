@@ -6,6 +6,7 @@ use App\Helpers\NumberGenerator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class PosTransaction extends Model
@@ -95,6 +96,12 @@ class PosTransaction extends Model
     public function paymentMethod(): BelongsTo
     {
         return $this->belongsTo(PaymentMethod::class);
+    }
+
+    /** Tagihan piutang anggota bila transaksi ini belanja kredit. */
+    public function receivable(): HasOne
+    {
+        return $this->hasOne(MemberReceivable::class);
     }
 
     /**

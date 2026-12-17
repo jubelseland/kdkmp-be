@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Requests\Auth\Concerns;
+namespace App\Traits;
 
 use App\Enums\Education;
 use App\Enums\Occupation;

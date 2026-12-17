@@ -4,9 +4,9 @@ namespace App\Http\Requests\Auth;
 
 use App\Enums\Education;
 use App\Enums\Occupation;
-use App\Http\Requests\Auth\Concerns\NormalizesMemberOptions;
 use App\Models\Member;
 use App\Support\PhoneNumber;
+use App\Traits\NormalizesMemberOptions;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;

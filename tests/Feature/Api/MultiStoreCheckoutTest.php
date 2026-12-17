@@ -311,13 +311,18 @@ describe('pembayaran otomatis satu VA untuk beberapa toko', function () {
         expect(Order::query()->pluck('status')->all())->toBe(['pending', 'pending']);
     });
 
-    it('membatalkan seluruh checkout saat anggota membatalkan salah satu pesanan belum dibayar', function () {
+    it('menolak pembatalan oleh anggota selama VA masih aktif', function () {
+        $riceStock = (int) $this->rice->fresh()->stock_quantity;
+        $soapStock = (int) $this->soap->fresh()->stock_quantity;
+
         $this->actingAs($this->user)
             ->putJson('/api/orders/'.$this->orders[1]->id.'/cancel')
-            ->assertSuccessful();
+            ->assertUnprocessable()
+            ->assertJsonPath('code', 'order.cannot_cancel');
 
-        expect(Order::query()->pluck('status')->all())->toBe(['cancelled', 'cancelled'])
-            ->and((int) $this->rice->fresh()->stock_quantity)->toBe(20);
+        expect(Order::query()->pluck('status')->all())->toBe(['pending', 'pending'])
+            ->and((int) $this->rice->fresh()->stock_quantity)->toBe($riceStock)
+            ->and((int) $this->soap->fresh()->stock_quantity)->toBe($soapStock);
     });
 });
 

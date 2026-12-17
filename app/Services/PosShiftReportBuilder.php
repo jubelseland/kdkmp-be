@@ -46,6 +46,10 @@ class PosShiftReportBuilder
             $lines[] = $this->row('Diskon', $this->money($summary['discount_total']));
         }
 
+        if (($summary['credit_sales'] ?? 0) > 0) {
+            $lines[] = $this->row('Kredit anggota', $this->money($summary['credit_sales']));
+        }
+
         if (($summary['payment_methods'] ?? []) !== []) {
             $lines[] = $separator;
             $lines[] = 'Per metode bayar';
@@ -60,6 +64,14 @@ class PosShiftReportBuilder
         $lines[] = $this->row('Penjualan tunai', $this->money($summary['cash_sales'] ?? 0));
         if (($summary['cash_refunds'] ?? 0) > 0) {
             $lines[] = $this->row('Retur shift lain', $this->money(-$summary['cash_refunds'], signed: true));
+        }
+
+        if (($summary['receivable_cash_payments'] ?? 0) > 0) {
+            $lines[] = $this->row('Pelunasan kredit', $this->money($summary['receivable_cash_payments']));
+        }
+
+        if (($summary['receivable_cash_refunds'] ?? 0) > 0) {
+            $lines[] = $this->row('Kembali bayar', $this->money(-$summary['receivable_cash_refunds'], signed: true));
         }
 
         $lines[] = $this->row('Uang seharusnya', $this->money($shift->expected_cash ?? $summary['expected_cash'] ?? 0));

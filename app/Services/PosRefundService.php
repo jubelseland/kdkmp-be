@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\MemberReceivable;
 use App\Models\PosShift;
 use App\Models\PosTransaction;
 use App\Models\User;
@@ -20,6 +21,11 @@ class PosRefundService
      */
     public function needsRefundSource(PosTransaction $transaction): bool
     {
+        // Belanja kredit yang sudah dilunasi tunai: kelebihan bayar dikembalikan tunai dari laci yang dipilih.
+        if ($transaction->paymentMethod?->isMemberCredit()) {
+            return app(MemberCreditService::class)->hasCashPaidAllocations($transaction);
+        }
+
         return (bool) $transaction->paymentMethod?->isCash()
             && (float) $transaction->total_amount > 0
             && ! $transaction->shift?->isOpen();
@@ -38,6 +44,14 @@ class PosRefundService
 
             if (! $locked->isCompleted()) {
                 throw new RuntimeException('Hanya transaksi dengan status selesai yang bisa diproses return.');
+            }
+
+            // Tagihan yang sudah dihapus buku dibukukan sebagai kerugian; retur tidak boleh mengubahnya diam-diam.
+            if (MemberReceivable::query()
+                ->where('pos_transaction_id', $locked->id)
+                ->where('status', MemberReceivable::STATUS_WRITTEN_OFF)
+                ->exists()) {
+                throw new RuntimeException('Tagihan belanja kredit ini sudah dihapus buku, jadi transaksinya tidak dapat diretur.');
             }
 
             $shiftId = null;

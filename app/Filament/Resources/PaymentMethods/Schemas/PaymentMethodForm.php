@@ -40,8 +40,12 @@ class PaymentMethodForm
                                 'bank_transfer' => 'Bank Transfer',
                                 'qris' => 'QRIS',
                                 'ewallet' => 'E-Wallet',
+                                'member_credit' => 'Kredit anggota (bayar belakangan)',
                                 'other' => 'Lainnya',
                             ])
+                            ->helperText(fn (Get $get): ?string => $get('type') === 'member_credit'
+                                ? 'Hanya muncul di kasir untuk anggota aktif yang punya limit kredit. Tidak tersedia di aplikasi anggota dan kasir offline.'
+                                : null)
                             ->required()
                             ->live(),
 

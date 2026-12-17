@@ -36,7 +36,7 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
     /**
      * Process each row from Excel
      */
-    public function collection(Collection $rows)
+    public function collection(Collection $rows): void
     {
         $cooperativeId = Auth::user()?->cooperative_id;
 
@@ -483,7 +483,7 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
     /**
      * Handle errors
      */
-    public function onError(Throwable $e)
+    public function onError(Throwable $e): void
     {
         $this->errors[] = [
             'row' => 'Unknown',
@@ -495,7 +495,7 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
     /**
      * Handle validation failures
      */
-    public function onFailure(Failure ...$failures)
+    public function onFailure(Failure ...$failures): void
     {
         foreach ($failures as $failure) {
             $this->errors[] = [

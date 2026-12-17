@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Filament\Pages\Pos as PosPage;
+use App\Filament\Resources\MemberReceivables\Actions\ReceivePaymentAction;
 use App\Filament\Resources\Products\ProductResource;
 use App\Helpers\NumberGenerator;
 use App\Models\Member;
@@ -16,7 +17,9 @@ use App\Models\ProductUnit;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\AutoJournalService;
+use App\Services\MemberCreditService;
 use App\Services\PosShiftReportBuilder;
+use App\Services\PosReceiptPayloadBuilder;
 use App\Services\PosShiftService;
 use App\Services\ProductFifoStockService;
 use App\Support\MediaUrl;
@@ -72,8 +75,29 @@ class Pos extends Component implements HasActions, HasSchemas
 
     public $payment_method_id;
 
-    /** @var array<int, array{id: int, name: string, is_cash: bool, qr_url: string|null, merchant_name: string|null}> */
+    /** @var array<int, array{id: int, name: string, is_cash: bool, is_credit: bool, qr_url: string|null, merchant_name: string|null}> */
     public array $payment_methods = [];
+
+    /** Metode terpilih adalah belanja kredit anggota (bayar belakangan). */
+    public bool $is_credit = false;
+
+    /**
+     * Limit kredit anggota terpilih; null untuk pembeli umum.
+     *
+     * @var array{limit: float, used: float, available: float, next_due_date: string|null, has_overdue: bool, eligible: bool, reason: string|null}|null
+     */
+    #[Locked]
+    public ?array $memberCredit = null;
+
+    /** Alasan persetujuan pengurus bila belanja kredit melewati sisa limit. */
+    public string $credit_override_reason = '';
+
+    /** Kasir boleh menjual kredit dan/atau menyetujui lewat limit; dihitung sekali saat halaman dibuka. */
+    #[Locked]
+    public bool $canSellOnCredit = false;
+
+    #[Locked]
+    public bool $canApproveOverLimit = false;
 
     /** Dikunci: isi keranjang (termasuk harga) hanya boleh diubah lewat method di server. */
     #[Locked]
@@ -179,18 +203,54 @@ class Pos extends Component implements HasActions, HasSchemas
         $this->syncCartPricesToMemberContext();
         $this->calculateTotal();
 
+        $this->canSellOnCredit = SafePermission::userCanAny($user, [MemberCreditService::PERMISSION_SELL]);
+        $this->canApproveOverLimit = SafePermission::userCanAny($user, [MemberCreditService::PERMISSION_APPROVE_OVER_LIMIT]);
+        $this->refreshMemberCredit();
+
         $this->payment_methods = $this->availablePaymentMethodsQuery()
             ->get()
+            ->reject(fn (PaymentMethod $method): bool => $method->isMemberCredit() && ! $this->canSellOnCredit)
             ->map(fn (PaymentMethod $method): array => [
                 'id' => $method->id,
                 'name' => $method->name,
                 'is_cash' => $this->isCashMethod($method),
+                'is_credit' => $method->isMemberCredit(),
                 'qr_url' => $method->type === 'qris' ? MediaUrl::fromKey($method->account_details['qr_image'] ?? null) : null,
                 'merchant_name' => $method->type === 'qris' ? ($method->account_details['merchant_name'] ?? null) : null,
             ])
+            ->values()
             ->all();
 
         $this->payment_method_id = $this->defaultPaymentMethodId();
+    }
+
+    /**
+     * Metode bayar yang ditampilkan: kredit anggota hanya untuk anggota aktif yang memenuhi syarat.
+     *
+     * @return array<int, array{id: int, name: string, is_cash: bool, is_credit: bool, qr_url: string|null, merchant_name: string|null}>
+     */
+    public function visiblePaymentMethods(): array
+    {
+        return collect($this->payment_methods)
+            ->reject(fn (array $method): bool => $method['is_credit'] && ! ($this->memberCredit['eligible'] ?? false))
+            ->values()
+            ->all();
+    }
+
+    /** Muat ulang limit, terpakai, dan sisa kredit anggota terpilih. */
+    protected function refreshMemberCredit(): void
+    {
+        $member = $this->member_id ? Member::query()->find((int) $this->member_id) : null;
+
+        $this->memberCredit = $member ? app(MemberCreditService::class)->summary($member) : null;
+
+        // Anggota diganti atau tidak lagi memenuhi syarat: metode kredit tidak boleh tetap terpilih.
+        if ($this->is_credit && ! ($this->memberCredit['eligible'] ?? false)) {
+            $this->payment_method_id = $this->defaultPaymentMethodId();
+            $this->is_credit = false;
+            $this->is_cash = true;
+            $this->credit_override_reason = '';
+        }
     }
 
     /** Muat ulang shift terbuka milik kasir dari database. */
@@ -373,6 +433,19 @@ class Pos extends Component implements HasActions, HasSchemas
             });
     }
 
+    /**
+     * Pelunasan kredit anggota di kasir: tunai masuk laci shift ini, lalu bukti dicetak ke printer Bluetooth.
+     * Anggota yang sedang dipilih di keranjang langsung terisi.
+     */
+    public function receiveCreditPaymentAction(): Action
+    {
+        return ReceivePaymentAction::make('receiveCreditPayment', $this->member_id ? (int) $this->member_id : null)
+            ->label('Pelunasan kredit')
+            ->color('gray')
+            ->link()
+            ->after(fn () => $this->refreshMemberCredit());
+    }
+
     /** Selisih uang dihitung terhadap uang seharusnya di laci; null bila belum diisi. */
     protected function closingCashDifference(mixed $countedCash): ?float
     {
@@ -539,8 +612,14 @@ class Pos extends Component implements HasActions, HasSchemas
 
         $paymentMethod = $this->availablePaymentMethodsQuery()->find($value);
         $this->is_cash = $paymentMethod !== null && $this->isCashMethod($paymentMethod);
+        $this->is_credit = $paymentMethod !== null && $paymentMethod->isMemberCredit();
 
-        if (! $this->is_cash) {
+        if ($this->is_credit) {
+            $this->refreshMemberCredit();
+            // Belanja kredit: tidak ada uang diterima.
+            $this->cash_received = '';
+            $this->change = 0;
+        } elseif (! $this->is_cash) {
             $this->cash_received = $this->grand_total > 0
                 ? number_format($this->grand_total, 0, '', '.')
                 : '';
@@ -589,12 +668,14 @@ class Pos extends Component implements HasActions, HasSchemas
             $this->name = 'Umum';
         }
 
+        $this->refreshMemberCredit();
+
         $this->syncCartPricesToMemberContext();
         $this->calculateTotal();
         if ($this->is_cash && $this->cash_received !== '' && $this->cash_received !== null) {
             $this->calculateChange();
         }
-        if (! $this->is_cash && $this->payment_method_id) {
+        if (! $this->is_cash && ! $this->is_credit && $this->payment_method_id) {
             $this->cash_received = $this->grand_total > 0
                 ? number_format($this->grand_total, 0, '', '.')
                 : '';
@@ -894,7 +975,10 @@ class Pos extends Component implements HasActions, HasSchemas
         session()->put('pos_discount_percent_input', $this->discount_percent_input);
         session()->put('pos_discount_amount_input', $this->discount_amount_input);
 
-        if (! $this->is_cash && $this->payment_method_id) {
+        if ($this->is_credit) {
+            $this->cash_received = '';
+            $this->change = 0;
+        } elseif (! $this->is_cash && $this->payment_method_id) {
             $this->cash_received = $this->grand_total > 0
                 ? number_format($this->grand_total, 0, '', '.')
                 : '';
@@ -1425,6 +1509,9 @@ class Pos extends Component implements HasActions, HasSchemas
         $this->cash_received = '';
         $this->change = 0;
         $this->is_cash = true;
+        $this->is_credit = false;
+        $this->credit_override_reason = '';
+        $this->memberCredit = null;
         $this->member_id = null;
         $this->selectedMember = null;
         $this->name = 'Umum';
@@ -1463,6 +1550,21 @@ class Pos extends Component implements HasActions, HasSchemas
 
         if ($paymentMethod) {
             $this->is_cash = $this->isCashMethod($paymentMethod);
+            $this->is_credit = $paymentMethod->isMemberCredit();
+        }
+
+        if ($this->is_credit) {
+            if (! $this->canSellOnCredit) {
+                $this->rejectCheckout('Kredit ditolak', 'Anda tidak punya izin menjual secara kredit.');
+
+                return;
+            }
+
+            if (! $this->member_id) {
+                $this->rejectCheckout('Kredit ditolak', 'Belanja kredit hanya untuk anggota. Pilih anggota terlebih dahulu.');
+
+                return;
+            }
         }
 
         if ($this->is_cash && $formattedCashReceived !== null) {
@@ -1562,8 +1664,15 @@ class Pos extends Component implements HasActions, HasSchemas
         }
 
         $payment_method_id_temp = $this->payment_method_id;
-        $cash_received_value = $this->is_cash ? $cashReceivedNumeric : $this->grand_total;
+        // Belanja kredit tidak menerima uang sama sekali; metode non-tunai lain dianggap dibayar pas.
+        $cash_received_value = match (true) {
+            $this->is_credit => 0,
+            $this->is_cash => $cashReceivedNumeric,
+            default => $this->grand_total,
+        };
         $change_value = $this->is_cash ? max(0, round($this->change, 2)) : 0;
+        $isCredit = $this->is_credit;
+        $overLimitReason = $this->canApproveOverLimit ? trim($this->credit_override_reason) : '';
 
         try {
             // Seluruh operasi checkout dalam satu DB transaction untuk atomicity.
@@ -1576,6 +1685,8 @@ class Pos extends Component implements HasActions, HasSchemas
                 $user,
                 $officialStore,
                 $shift,
+                $isCredit,
+                $overLimitReason,
             ) {
                 $transactionNumber = PosTransaction::generateTransactionNumber($cooperativeId);
 
@@ -1630,6 +1741,11 @@ class Pos extends Component implements HasActions, HasSchemas
                         'subtotal' => round($qty * $netUnit, 2),
                         'profit' => round(($netUnit - $transactionUnitCost) * $qty, 2),
                     ]);
+                }
+
+                // Limit dicek di server dengan mengunci baris anggota; bila ditolak, seluruh penjualan dibatalkan.
+                if ($isCredit) {
+                    app(MemberCreditService::class)->recordCreditSale($txn, $user, $overLimitReason !== '' ? $overLimitReason : null);
                 }
 
                 return $txn;
@@ -1709,17 +1825,11 @@ class Pos extends Component implements HasActions, HasSchemas
 
     public function printBluetooth()
     {
-        $order = PosTransaction::with(['paymentMethod', 'details.product', 'store'])->findOrFail($this->orderToPrint);
-        $items = $order->details;
+        $order = PosTransaction::query()
+            ->where('cooperative_id', Auth::user()?->cooperative_id)
+            ->findOrFail($this->orderToPrint);
 
-        $this->dispatch(
-            'doPrintReceipt',
-            name_kasir: Auth::user()->name,
-            store: $order->store,
-            order: $order,
-            items: $items,
-            date: $order->created_at->format('d-m-Y H:i:s')
-        );
+        $this->dispatch('doPrintReceipt', ...PosReceiptPayloadBuilder::forBluetooth($order, Auth::user()->name));
     }
 
     protected function getOfficialStore(): ?Store

@@ -31,7 +31,7 @@ class CooperativeImport implements SkipsOnError, SkipsOnFailure, ToCollection, W
 
     protected int $failureCount = 0;
 
-    public function collection(Collection $rows)
+    public function collection(Collection $rows): void
     {
         foreach ($rows as $index => $row) {
             try {
@@ -346,7 +346,7 @@ class CooperativeImport implements SkipsOnError, SkipsOnFailure, ToCollection, W
         return [];
     }
 
-    public function onError(Throwable $e)
+    public function onError(Throwable $e): void
     {
         $this->errors[] = [
             'row' => 'Unknown',
@@ -355,7 +355,7 @@ class CooperativeImport implements SkipsOnError, SkipsOnFailure, ToCollection, W
         ];
     }
 
-    public function onFailure(Failure ...$failures)
+    public function onFailure(Failure ...$failures): void
     {
         foreach ($failures as $failure) {
             $this->errors[] = [

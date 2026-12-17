@@ -8,11 +8,6 @@ use App\Filament\Resources\Orders\Actions\ReassignCourierAction;
 use App\Filament\Resources\Orders\Actions\RejectOrderAction;
 use App\Filament\Resources\Orders\Actions\UpdateOrderStatusAction;
 use App\Models\Order;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
-use Filament\Actions\ForceDeleteBulkAction;
-use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -86,6 +81,7 @@ class OrdersTable
                     ->badge()
                     ->formatStateUsing(fn ($state) => match ($state) {
                         'pending' => 'Pending',
+                        'confirmed' => 'Dikonfirmasi',
                         'processed' => 'Diproses',
                         'on_delivery' => 'Dikirim',
                         'delivered' => 'Terkirim',
@@ -95,6 +91,7 @@ class OrdersTable
                     })
                     ->icon(fn ($state) => match ($state) {
                         'pending' => 'heroicon-o-clock',
+                        'confirmed' => 'heroicon-o-check-badge',
                         'processed' => 'heroicon-o-cog-6-tooth',
                         'on_delivery' => 'heroicon-o-truck',
                         'delivered' => 'heroicon-o-home-modern',
@@ -104,6 +101,7 @@ class OrdersTable
                     })
                     ->color(fn ($state) => match ($state) {
                         'pending' => 'warning',
+                        'confirmed' => 'info',
                         'processed' => 'primary',
                         'on_delivery' => 'info',
                         'delivered' => 'success',
@@ -177,13 +175,6 @@ class OrdersTable
                 AssignCourierAction::make(),
                 ReassignCourierAction::make(),
                 // EditAction::make(),
-            ])
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                    ForceDeleteBulkAction::make(),
-                    RestoreBulkAction::make(),
-                ]),
             ])
             ->defaultSort('created_at', 'desc');
     }

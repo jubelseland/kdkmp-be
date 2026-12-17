@@ -44,6 +44,12 @@ beforeEach(function (): void {
     ]);
     $this->activeMethod = $method('Tunai', true);
     $this->inactiveMethod = $method('Lama', false);
+    $this->creditMethod = PaymentMethod::create([
+        'cooperative_id' => $cooperative->id,
+        'name' => 'Kredit Anggota Uji',
+        'type' => PaymentMethod::TYPE_MEMBER_CREDIT,
+        'is_active' => true,
+    ]);
 
     $type = SavingType::create([
         'cooperative_id' => $cooperative->id,
@@ -79,11 +85,16 @@ dataset('salah', [
     'di bawah minimum' => [['amount' => 20000], 'amount'],
     'tarik melebihi saldo' => [['transaction_type' => 'penarikan', 'amount' => 200000], 'amount'],
     'metode nonaktif' => [['payment_method_id' => 'nonaktif'], 'payment_method_id'],
+    'metode kredit anggota' => [['payment_method_id' => 'kredit'], 'payment_method_id'],
 ]);
 
 it('menolak input salah di halaman tambah transaksi', function (array $overrides, string $field): void {
     if (($overrides['payment_method_id'] ?? null) === 'nonaktif') {
         $overrides['payment_method_id'] = $this->inactiveMethod->id;
+    }
+
+    if (($overrides['payment_method_id'] ?? null) === 'kredit') {
+        $overrides['payment_method_id'] = $this->creditMethod->id;
     }
 
     Livewire::test(CreateSavingTransaction::class)
@@ -99,6 +110,10 @@ it('menolak input salah dari detail rekening', function (array $overrides, strin
         $overrides['payment_method_id'] = $this->inactiveMethod->id;
     }
 
+    if (($overrides['payment_method_id'] ?? null) === 'kredit') {
+        $overrides['payment_method_id'] = $this->creditMethod->id;
+    }
+
     Livewire::test(SavingTransactionsRelationManager::class, ['ownerRecord' => $this->account, 'pageClass' => EditSavingAccount::class])
         ->callAction(TestAction::make('create')->table(), ($this->data)($overrides))
         ->assertHasFormErrors([$field]);
@@ -109,6 +124,7 @@ it('menolak input salah dari detail rekening', function (array $overrides, strin
     'di bawah minimum' => [['amount' => 20000], 'amount'],
     'tarik melebihi saldo' => [['transaction_type' => 'penarikan', 'amount' => 200000], 'amount'],
     'metode nonaktif' => [['payment_method_id' => 'nonaktif'], 'payment_method_id'],
+    'metode kredit anggota' => [['payment_method_id' => 'kredit'], 'payment_method_id'],
 ]);
 
 it('tetap menerima setoran yang benar dari kedua formulir', function (): void {

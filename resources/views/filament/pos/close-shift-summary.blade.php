@@ -27,6 +27,10 @@
             <dt>Diskon diberikan</dt>
             <dd>{{ $rupiah($summary['discount_total']) }}</dd>
         @endif
+        @if (($summary['credit_sales'] ?? 0) > 0)
+            <dt>Penjualan kredit anggota <span class="text-gray-400">(tidak masuk laci)</span></dt>
+            <dd>{{ $rupiah($summary['credit_sales']) }}</dd>
+        @endif
     </dl>
 
     @if ($summary['payment_methods'] !== [])
@@ -49,6 +53,14 @@
         @if (($summary['cash_refunds'] ?? 0) > 0)
             <dt>Uang retur shift lain</dt>
             <dd>-{{ $rupiah($summary['cash_refunds']) }}</dd>
+        @endif
+        @if (($summary['receivable_cash_payments'] ?? 0) > 0)
+            <dt>Pelunasan kredit tunai</dt>
+            <dd>{{ $rupiah($summary['receivable_cash_payments']) }}</dd>
+        @endif
+        @if (($summary['receivable_cash_refunds'] ?? 0) > 0)
+            <dt>Kelebihan bayar dikembalikan</dt>
+            <dd>-{{ $rupiah($summary['receivable_cash_refunds']) }}</dd>
         @endif
         <dt>Uang seharusnya di laci</dt>
         <dd>{{ $rupiah($summary['expected_cash']) }}</dd>

@@ -232,10 +232,10 @@ class SavingTransactionForm
             ]);
     }
 
-    /** Metode nonaktif tidak bisa dipilih, kecuali yang sudah tercatat pada transaksinya. */
+    /** Kredit anggota khusus kasir. Metode nonaktif tidak bisa dipilih, kecuali yang sudah tercatat pada transaksinya. */
     public static function selectablePaymentMethods(Builder $query, ?SavingTransaction $record): Builder
     {
-        return $query->where(fn (Builder $query) => $query
+        return $query->exceptMemberCredit()->where(fn (Builder $query) => $query
             ->where('is_active', true)
             ->when($record?->payment_method_id, fn (Builder $query, int $id) => $query->orWhere($query->getModel()->getQualifiedKeyName(), $id)));
     }

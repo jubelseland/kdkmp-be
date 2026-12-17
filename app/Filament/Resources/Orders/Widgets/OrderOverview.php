@@ -4,8 +4,11 @@ namespace App\Filament\Resources\Orders\Widgets;
 
 use App\Models\Order;
 use App\Support\DailyCountSeries;
+use Filament\Facades\Filament;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
 use MortalKiller\FilamentSkeletonLoading\Concerns\HasSkeletonPlaceholder;
 
 class OrderOverview extends StatsOverviewWidget
@@ -16,15 +19,15 @@ class OrderOverview extends StatsOverviewWidget
 
     protected function getStats(): array
     {
-        $totalOrders = Order::count();
-        $pendingOrders = Order::where('status', 'pending')->count();
-        $processedOrders = Order::whereIn('status', ['processed', 'on_delivery'])->count();
-        $completedOrders = Order::whereIn('status', ['delivered', 'completed'])->count();
-        $cancelledOrders = Order::where('status', 'cancelled')->count();
+        $totalOrders = $this->scopedOrders()->count();
+        $pendingOrders = $this->scopedOrders()->where('status', 'pending')->count();
+        $processedOrders = $this->scopedOrders()->whereIn('status', ['processed', 'on_delivery'])->count();
+        $completedOrders = $this->scopedOrders()->whereIn('status', ['delivered', 'completed'])->count();
+        $cancelledOrders = $this->scopedOrders()->where('status', 'cancelled')->count();
 
-        $totalRevenue = Order::whereIn('status', ['delivered', 'completed'])->sum('total_amount');
-        $todayOrders = Order::whereOnDate('order_date', today())->count();
-        $todayRevenue = Order::whereOnDate('order_date', today())
+        $totalRevenue = $this->scopedOrders()->whereIn('status', ['delivered', 'completed'])->sum('total_amount');
+        $todayOrders = $this->scopedOrders()->whereOnDate('order_date', today())->count();
+        $todayRevenue = $this->scopedOrders()->whereOnDate('order_date', today())
             ->whereIn('status', ['delivered', 'completed'])
             ->sum('total_amount');
 
@@ -75,8 +78,16 @@ class OrderOverview extends StatsOverviewWidget
     protected function getOrderChart(): array
     {
         // Get last 7 days of order data
-        $chartData = DailyCountSeries::lastDays(Order::query(), 'order_date');
+        $chartData = DailyCountSeries::lastDays($this->scopedOrders(), 'order_date');
 
         return $chartData;
+    }
+
+    private function scopedOrders(): Builder
+    {
+        $cooperativeId = Filament::getTenant()?->getKey() ?? Auth::user()?->cooperative_id;
+
+        return Order::query()
+            ->when($cooperativeId !== null, fn (Builder $query) => $query->where('cooperative_id', (int) $cooperativeId));
     }
 }

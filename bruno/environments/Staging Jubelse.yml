@@ -8,12 +8,12 @@ variables:
   - secret: true
     name: token
   - name: user_id
-    value: ""
+    value:
+      type: number
+      data: "13"
   - name: user_name
-    value: ""
+    value: HARIS RIYONI
   - name: user_email
-    value: ""
-  - name: cooperative_id
     value: ""
   - name: gateway_session_id
     value: ""

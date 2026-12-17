@@ -10,18 +10,20 @@ http:
     type: json
     data: |-
       {
-        "name": "John Doe",
-        "phone": "081234567890",
-        "email": "johndoe.baru@example.com",
-        "password": "password123",
-        "password_confirmation": "password123",
-        "cooperative_id": 1
+        "name": "Ade Irfan Imanda",
+        "phone": "082119252327",
+        "email": "",
+        "password": "password",
+        "password_confirmation": "password",
+        "cooperative_id": 1,
+        "registration_token": "{{registration_token}}"
       }
+
 settings:
   encodeUrl: true
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+  forwardAuthorizationHeader: true
 
-docs: |-
-  `phone` wajib dan unik, `email` opsional (boleh dihapus). Kode verifikasi dikirim otomatis ke WhatsApp. Urutan: Register → Login → Verify Phone.
+docs: "Daftar langkah 3, setelah **registration/Send Registration OTP** → **Verify Registration OTP** dengan nomor yang sama. `email` opsional. Balasannya sudah berisi `access_token`, jadi aplikasi tidak perlu login lagi (di Bruno token belum tersimpan otomatis, jalankan Login)."

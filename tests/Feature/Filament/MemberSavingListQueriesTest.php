@@ -168,7 +168,7 @@ it('menghitung badge tab dan statistik Transaksi Simpanan dengan satu query masi
     $widget = null;
     expect(queriesOn('saving_transactions', function () use (&$widget): void {
         $widget = Livewire::test(SavingTransactionWidget::class);
-    }))->toBe(1);
+    }))->toBe(2); // agregat kartu, ditambah hitungan badge tab saat halaman tabel dibentuk
 
     // Hanya yang terkonfirmasi: 3 transaksi, setoran 50.000, penarikan 5.000; pending 1.
     $widget->assertSeeInOrder(['Total Transaksi', '3', 'Total Setoran', 'Rp 50.000', 'Total Penarikan', 'Rp 5.000', 'Menunggu Persetujuan', '1']);

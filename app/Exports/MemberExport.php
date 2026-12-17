@@ -52,7 +52,7 @@ class MemberExport implements FromCollection, WithColumnWidths, WithCustomStartC
         return 'A5'; // Start data from row 5 (after header rows)
     }
 
-    public function collection()
+    public function collection(): Collection
     {
         if ($this->query instanceof Builder) {
             return $this->query->get();
@@ -157,7 +157,7 @@ class MemberExport implements FromCollection, WithColumnWidths, WithCustomStartC
         ];
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): ?array
     {
         // Get cooperative name
         $cooperativeName = Filament::getTenant()?->name ?? 'Koperasi';

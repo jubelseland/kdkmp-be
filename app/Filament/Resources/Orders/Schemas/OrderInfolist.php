@@ -42,6 +42,7 @@ class OrderInfolist
                                                     ->badge()
                                                     ->color(fn (string $state): string => match ($state) {
                                                         'pending' => 'warning',
+                                                        'confirmed' => 'info',
                                                         'processed' => 'info',
                                                         'on_delivery' => 'info',
                                                         'delivered' => 'success',
@@ -51,6 +52,7 @@ class OrderInfolist
                                                     })
                                                     ->formatStateUsing(fn (string $state): string => match ($state) {
                                                         'pending' => 'Pending',
+                                                        'confirmed' => 'Dikonfirmasi',
                                                         'processed' => 'Diproses',
                                                         'on_delivery' => 'Dikirim',
                                                         'delivered' => 'Terkirim',
@@ -60,6 +62,7 @@ class OrderInfolist
                                                     })
                                                     ->icon(fn (string $state): string => match ($state) {
                                                         'pending' => 'heroicon-o-clock',
+                                                        'confirmed' => 'heroicon-o-check-badge',
                                                         'processed' => 'heroicon-o-cog-6-tooth',
                                                         'on_delivery' => 'heroicon-o-truck',
                                                         'delivered' => 'heroicon-o-home-modern',

@@ -25,6 +25,7 @@ class PaymentMethodRepository implements PaymentMethodRepositoryInterface
         }
 
         return PaymentMethod::query()
+            ->exceptMemberCredit()
             ->where('is_active', true)
             ->orderBy('name')
             ->get();
@@ -33,6 +34,7 @@ class PaymentMethodRepository implements PaymentMethodRepositoryInterface
     public function findActiveById(int $id): ?PaymentMethod
     {
         return PaymentMethod::query()
+            ->exceptMemberCredit()
             ->where('is_active', true)
             ->find($id);
     }

@@ -2,6 +2,7 @@
 
 namespace App\Observers;
 
+use App\Models\PosTransaction;
 use App\Models\PosTransactionDetail;
 use App\Models\Product;
 use App\Services\ProductFifoStockService;
@@ -196,11 +197,22 @@ class PosTransactionDetailObserver
     }
 
     /**
-     * Check if the detail belongs to an official store POS.
+     * Check if the detail belongs to an active official store POS transaction.
+     *
+     * Detail yang diubah/dihapus setelah transaksi dibatalkan, diretur, atau dihapus tidak boleh
+     * mengubah stok lagi karena observer transaksi sudah mengembalikannya.
      */
     protected function isOfficialPos(PosTransactionDetail $detail): bool
     {
-        $store = optional($detail->posTransaction)->store;
+        $transaction = PosTransaction::withTrashed()
+            ->whereKey($detail->pos_transaction_id)
+            ->first();
+
+        if (! $transaction || $transaction->trashed() || $transaction->status !== 'completed') {
+            return false;
+        }
+
+        $store = $transaction->store;
 
         return (bool) optional($store)->is_official;
     }

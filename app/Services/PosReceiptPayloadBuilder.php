@@ -11,7 +11,8 @@ class PosReceiptPayloadBuilder
      */
     public static function forBluetooth(PosTransaction $order, ?string $cashierName = null): array
     {
-        $order->loadMissing(['paymentMethod', 'details.product', 'store', 'cashier']);
+        $order->loadMissing(['paymentMethod', 'details.product', 'store', 'cashier', 'receivable.member']);
+        $receivable = $order->receivable;
 
         return [
             'name_kasir' => $cashierName ?? $order->cashier?->name ?? 'Kasir',
@@ -39,6 +40,13 @@ class PosReceiptPayloadBuilder
                 ];
             })->values()->all(),
             'date' => $order->created_at->format('d-m-Y H:i:s'),
+            // Belanja kredit anggota: struk mencetak KREDIT, jatuh tempo, dan total piutang anggota.
+            'credit' => $receivable ? [
+                'member_name' => $receivable->member?->full_name,
+                'member_number' => $receivable->member?->member_number,
+                'due_date' => $receivable->due_date->format('d-m-Y'),
+                'total_outstanding' => app(MemberCreditService::class)->outstandingTotal((int) $receivable->member_id),
+            ] : null,
         ];
     }
 }

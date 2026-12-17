@@ -5,7 +5,9 @@ namespace App\Observers;
 use App\Helpers\NumberGenerator;
 use App\Models\PosTransaction;
 use App\Models\Product;
+use App\Models\User;
 use App\Services\AutoJournalService;
+use App\Services\MemberCreditService;
 use App\Services\ProductFifoStockService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -62,6 +64,9 @@ class PosTransactionObserver
             $newStatus = $transaction->status;
 
             if ($newStatus === 'completed' && $oldStatus !== 'completed') {
+                // Kembali aktif (mis. dipulihkan): tagihan belanja kredit yang dibatalkan dibuka lagi.
+                app(MemberCreditService::class)->reopenAfterRestore($transaction);
+
                 // Transaction was completed - create journal
                 $journal = AutoJournalService::createFromPosTransaction($transaction);
                 if ($journal) {
@@ -98,6 +103,8 @@ class PosTransactionObserver
                 } else {
                     Log::warning("PosTransactionObserver: Failed to create reversal journal for POS transaction #{$transaction->id}");
                 }
+
+                $this->cancelReceivable($transaction);
             }
         }
     }
@@ -140,6 +147,8 @@ class PosTransactionObserver
         if ($reversalJournal) {
             Log::info("PosTransactionObserver: Reversal journal created for deleted POS transaction #{$transaction->id}: {$reversalJournal->journal_number}");
         }
+
+        $this->cancelReceivable($transaction);
     }
 
     /**
@@ -167,6 +176,20 @@ class PosTransactionObserver
                 $product->decrement('stock_quantity', $baseQty);
             }
         });
+
+        app(MemberCreditService::class)->reopenAfterRestore($transaction);
+    }
+
+    /** Belanja kredit yang diretur, dibatalkan, atau dihapus: tagihannya ikut dibatalkan dan kelebihan bayar dikembalikan. */
+    private function cancelReceivable(PosTransaction $transaction): void
+    {
+        $actor = Auth::user();
+
+        app(MemberCreditService::class)->handleSaleReversed(
+            $transaction,
+            $actor instanceof User ? $actor : null,
+            $transaction->status === 'refunded' ? 'Belanja kredit diretur' : 'Transaksi kredit dibatalkan atau dihapus',
+        );
     }
 
     private function detailCostToBaseUnit($detail, float $costPerTransactionUnit): float

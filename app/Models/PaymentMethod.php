@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PaymentMode;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -44,6 +45,21 @@ class PaymentMethod extends Model
     public function isManual(): bool
     {
         return $this->payment_mode === PaymentMode::Manual || $this->payment_mode === null;
+    }
+
+    /** Jenis metode untuk belanja kredit anggota (bayar belakangan, menjadi piutang). */
+    public const TYPE_MEMBER_CREDIT = 'member_credit';
+
+    /** Belanja kredit anggota: tidak ada uang masuk saat transaksi. */
+    public function isMemberCredit(): bool
+    {
+        return $this->type === self::TYPE_MEMBER_CREDIT;
+    }
+
+    /** Kredit anggota hanya dipakai di kasir; tidak untuk aplikasi anggota, simpanan, atau pinjaman. */
+    public function scopeExceptMemberCredit(Builder $query): Builder
+    {
+        return $query->where('type', '!=', self::TYPE_MEMBER_CREDIT);
     }
 
     /** Uang tunai yang masuk ke laci kasir. */

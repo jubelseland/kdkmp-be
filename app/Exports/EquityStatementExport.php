@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use Illuminate\Support\Collection;
 use App\Models\Cooperative;
 use App\Services\FinancialReportService;
 use Carbon\Carbon;
@@ -50,7 +51,7 @@ class EquityStatementExport implements FromCollection, WithHeadings, WithMapping
         return 'A4'; // Start data from row 4 (after header rows)
     }
 
-    public function collection()
+    public function collection(): Collection
     {
         $rows = [];
 
@@ -334,7 +335,7 @@ class EquityStatementExport implements FromCollection, WithHeadings, WithMapping
         ];
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): ?array
     {
         // Header row styling (row 4)
         $sheet->getStyle('A4:G4')->applyFromArray([

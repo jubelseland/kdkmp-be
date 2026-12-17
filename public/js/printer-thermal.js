@@ -177,6 +177,30 @@ async function printThermalReceipt(data) {
                         : 0,
                 ),
             ) + "\n";
+        if (data.credit) {
+            // Belanja kredit anggota: tidak ada uang diterima, tampilkan tagihannya.
+            receipt += "================================\n";
+            receipt += "\x1B\x61\x01"; // Perataan Tengah
+            receipt += "\x1B\x21\x10"; // Text tebal dan besar
+            receipt += "KREDIT\n";
+            receipt += "\x1B\x21\x00"; // Normal text
+            receipt += "\x1B\x61\x00"; // Kembalikan ke rata kiri
+            receipt +=
+                "Anggota: " +
+                (data.credit.member_name || "") +
+                (data.credit.member_number
+                    ? " (" + data.credit.member_number + ")"
+                    : "") +
+                "\n";
+            receipt += "Jatuh tempo: " + (data.credit.due_date || "-") + "\n";
+            receipt +=
+                formatRow(
+                    "Total piutang",
+                    "",
+                    formatRibuan(data.credit.total_outstanding || 0),
+                ) + "\n";
+            receipt += "\n\nTtd anggota: ...............\n";
+        } else {
         receipt +=
             formatRow(
                 "Nominal Bayar",
@@ -197,6 +221,7 @@ async function printThermalReceipt(data) {
                         : 0,
                 ),
             ) + "\n";
+        }
         receipt += "================================\n";
         receipt += "\x1B\x61\x01"; // Perataan Tengah
         receipt += "Terima Kasih!\n";

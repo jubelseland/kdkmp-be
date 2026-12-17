@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use Illuminate\Support\Collection;
 use App\Models\Cooperative;
 use App\Services\FinancialReportService;
 use Carbon\Carbon;
@@ -57,7 +58,7 @@ class CashFlowExport implements FromCollection, WithHeadings, WithMapping, WithS
         return 'A5'; // Start data from row 5 (after header rows)
     }
 
-    public function collection()
+    public function collection(): Collection
     {
         $rows = [];
 
@@ -196,7 +197,7 @@ class CashFlowExport implements FromCollection, WithHeadings, WithMapping, WithS
         ];
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): ?array
     {
         // Get cooperative name
         $cooperativeName = $this->cooperative?->name ?? 'Koperasi';

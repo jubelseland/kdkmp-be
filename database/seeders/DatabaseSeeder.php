@@ -30,6 +30,7 @@ class DatabaseSeeder extends Seeder
             PosPagePermissionSeeder::class,
             PosShiftPermissionSeeder::class,
             PosTransactionPermissionSeeder::class,
+            MemberCreditPermissionSeeder::class,
             PaymentReviewPermissionSeeder::class,
             UserSeeder::class,
             SavingTypeSeeder::class,

@@ -5,6 +5,8 @@ namespace Database\Seeders;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Services\MemberCreditService;
+use App\Models\Cooperative;
+use App\Models\PaymentMethod;
 use Illuminate\Database\Seeder;
 
 /**
@@ -49,5 +51,32 @@ class MemberCreditPermissionSeeder extends Seeder
                 }
             }
         }
+
+        $this->ensureCreditPaymentMethods();
+    }
+
+    /**
+     * Kasir hanya menampilkan "Kredit anggota" bila koperasinya punya metode pembayaran jenis ini.
+     * Dibuat otomatis agar tidak ada langkah manual yang terlewat; baru tampil untuk anggota yang boleh kredit.
+     */
+    private function ensureCreditPaymentMethods(): void
+    {
+        Cooperative::query()->pluck('id')->each(function (int $cooperativeId): void {
+            $exists = PaymentMethod::withTrashed()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('type', PaymentMethod::TYPE_MEMBER_CREDIT)
+                ->exists();
+
+            if (! $exists) {
+                PaymentMethod::create([
+                    'cooperative_id' => $cooperativeId,
+                    'name' => 'Kredit anggota',
+                    'type' => PaymentMethod::TYPE_MEMBER_CREDIT,
+                    'is_active' => true,
+                    'requires_proof' => false,
+                    'icon' => 'heroicon-o-clock',
+                ]);
+            }
+        });
     }
 }

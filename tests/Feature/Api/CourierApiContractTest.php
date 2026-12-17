@@ -274,7 +274,6 @@ it('mengunci kontrak rekening bank dan penarikan baru', function () {
 
 it('mengunci kontrak konten edukasi dan toggle availability', function () {
     $content = CourierEducationContent::create([
-        'cooperative_id' => $this->cooperative->id,
         'author_id' => $this->user->id,
         'title' => 'Tips Pengiriman',
         'description' => 'Cara kirim aman',

@@ -9,7 +9,6 @@ use Illuminate\Support\Str;
 class CourierEducationContent extends Model
 {
     protected $fillable = [
-        'cooperative_id',
         'author_id',
         'title',
         'description',
@@ -26,16 +25,10 @@ class CourierEducationContent extends Model
     ];
 
     public const STATUS_DRAFT = 'draft';
-    public const STATUS_PUBLISHED = 'published';
-    public const STATUS_ARCHIVED = 'archived';
 
-    /**
-     * Get the cooperative that owns the education content.
-     */
-    public function cooperative(): BelongsTo
-    {
-        return $this->belongsTo(Cooperative::class);
-    }
+    public const STATUS_PUBLISHED = 'published';
+
+    public const STATUS_ARCHIVED = 'archived';
 
     /**
      * Get the author (user) who created the education content.
@@ -54,22 +47,22 @@ class CourierEducationContent extends Model
 
         // Auto-generate slug from title if not provided
         static::creating(function ($model) {
-            if (empty($model->slug) && !empty($model->title)) {
-                $model->slug = static::generateUniqueSlug($model->title, $model->cooperative_id);
+            if (empty($model->slug) && ! empty($model->title)) {
+                $model->slug = static::generateUniqueSlug($model->title);
             }
         });
 
         // Update slug if title changed (only if slug is not manually set)
         static::updating(function ($model) {
-            if ($model->isDirty('title') && !$model->isDirty('slug') && !empty($model->title)) {
-                $model->slug = static::generateUniqueSlug($model->title, $model->cooperative_id, $model->id);
+            if ($model->isDirty('title') && ! $model->isDirty('slug') && ! empty($model->title)) {
+                $model->slug = static::generateUniqueSlug($model->title, $model->id);
             }
         });
 
         // Auto-set published_at when status changes to published
         static::updating(function ($model) {
             if ($model->isDirty('status')) {
-                if ($model->status === self::STATUS_PUBLISHED && !$model->published_at) {
+                if ($model->status === self::STATUS_PUBLISHED && ! $model->published_at) {
                     $model->published_at = now();
                 }
             }
@@ -77,20 +70,19 @@ class CourierEducationContent extends Model
     }
 
     /**
-     * Generate unique slug for a cooperative.
+     * Generate a globally unique slug (konten edukasi berlaku untuk semua koperasi).
      */
-    protected static function generateUniqueSlug(string $title, int $cooperativeId, ?int $excludeId = null): string
+    protected static function generateUniqueSlug(string $title, ?int $excludeId = null): string
     {
         $slug = Str::slug($title);
         $originalSlug = $slug;
         $counter = 1;
 
-        while (static::where('cooperative_id', $cooperativeId)
-            ->where('slug', $slug)
-            ->when($excludeId, fn($query) => $query->where('id', '!=', $excludeId))
+        while (static::where('slug', $slug)
+            ->when($excludeId, fn ($query) => $query->where('id', '!=', $excludeId))
             ->exists()
         ) {
-            $slug = $originalSlug . '-' . $counter;
+            $slug = $originalSlug.'-'.$counter;
             $counter++;
         }
 
@@ -119,14 +111,6 @@ class CourierEducationContent extends Model
     public function scopeArchived($query)
     {
         return $query->where('status', self::STATUS_ARCHIVED);
-    }
-
-    /**
-     * Scope a query to filter by cooperative.
-     */
-    public function scopeForCooperative($query, int $cooperativeId)
-    {
-        return $query->where('cooperative_id', $cooperativeId);
     }
 
     /**

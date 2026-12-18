@@ -102,6 +102,28 @@ class LoanTypeForm
                             ->minValue(0)
                             ->required()
                             ->numeric(),
+                        TextInput::make('min_term_months')
+                            ->label('Tenor Minimum (Bulan)')
+                            ->placeholder('Kosongkan bila tanpa batas')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(1)
+                            ->maxValue(60),
+                        TextInput::make('max_term_months')
+                            ->label('Tenor Maksimum (Bulan)')
+                            ->placeholder('Kosongkan bila tanpa batas')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(1)
+                            ->maxValue(60)
+                            ->gte('min_term_months'),
+                        TextInput::make('max_savings_multiplier')
+                            ->label('Plafon Maksimum (Kelipatan Simpanan)')
+                            ->placeholder('Contoh: 3 (kosongkan untuk menonaktifkan)')
+                            ->suffix('x total simpanan')
+                            ->numeric()
+                            ->minValue(0.01)
+                            ->helperText('Total pinjaman berjalan anggota tidak boleh melebihi kelipatan ini dari total simpanannya.'),
                         TextInput::make('interest_rate')
                             ->label('Bunga Per Bulan')
                             ->placeholder('Contoh: 1,5')

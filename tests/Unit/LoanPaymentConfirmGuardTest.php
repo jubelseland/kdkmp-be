@@ -2,7 +2,9 @@
 
 use App\Enums\CooperativeType;
 use App\Exceptions\LoanOperationException;
+use App\Filament\Resources\Loans\Pages\CreateLoan;
 use App\Filament\Resources\Loans\Pages\LoanCollectibilityReport;
+use App\Filament\Resources\LoanTypes\Pages\CreateLoanType;
 use App\Models\Cooperative;
 use App\Models\Loan;
 use App\Models\LoanPayment;
@@ -11,7 +13,10 @@ use App\Models\LoanType;
 use App\Models\Member;
 use App\Models\MemberBankAccount;
 use App\Models\PaymentMethod;
+use App\Models\SavingAccount;
+use App\Models\SavingType;
 use App\Models\User;
+use App\Services\LoanApplicationService;
 use App\Services\LoanCollectibilityService;
 use App\Services\LoanPaymentService;
 use App\Services\NotificationService;
@@ -391,4 +396,115 @@ it('merender halaman laporan kolektibilitas pinjaman beserta datanya', function 
         ->assertSee('Anggota Guard')
         ->assertSee('Macet')
         ->assertSee('Rasio NPL 100,00%');
+});
+
+it('mewajibkan angsuran dibayar berurutan', function (): void {
+    $ctx = makeActiveLoanWithSchedules(3);
+
+    $pay = fn (int $index) => app(LoanPaymentService::class)->store($ctx['member'], $ctx['user'], $ctx['loan']->id, [
+        'schedule_id' => $ctx['schedules'][$index]->id,
+        'amount' => 102000,
+        'payment_method_id' => $ctx['method']->id,
+    ]);
+
+    try {
+        $pay(1);
+        $this->fail('Pembayaran angsuran ke-2 seharusnya ditolak.');
+    } catch (LoanOperationException $e) {
+        expect($e->errorCode)->toBe('loan.previous_installment_unpaid');
+    }
+
+    // Angsuran ke-1 masih menunggu konfirmasi: angsuran ke-2 tetap belum boleh.
+    makePendingPayment($ctx, $ctx['schedules'][0]);
+    expect(fn () => $pay(1))->toThrow(LoanOperationException::class);
+
+    app(LoanPaymentSettlementService::class)->confirm(
+        LoanPayment::query()->where('loan_schedule_id', $ctx['schedules'][0]->id)->firstOrFail(),
+        $ctx['user']->id,
+    );
+
+    $result = $pay(1);
+
+    expect($result['payment']->loan_schedule_id)->toBe($ctx['schedules'][1]->id);
+});
+
+it('membatasi tenor sesuai jenis pinjaman', function (): void {
+    $ctx = makeActiveLoanWithSchedules(1);
+    $ctx['loan']->loanType->update(['min_term_months' => 6, 'max_term_months' => 12]);
+
+    $estimate = fn (int $term) => app(LoanApplicationService::class)->estimate($ctx['member'], [
+        'loan_type_id' => $ctx['loan']->loan_type_id,
+        'amount' => 500000,
+        'term_months' => $term,
+    ]);
+
+    foreach ([3, 24] as $invalidTerm) {
+        try {
+            $estimate($invalidTerm);
+            $this->fail("Tenor {$invalidTerm} seharusnya ditolak.");
+        } catch (LoanOperationException $e) {
+            expect($e->errorCode)->toBe('loan.term_out_of_range');
+        }
+    }
+
+    expect($estimate(6)['loan_details']['term_months'])->toBe(6)
+        ->and($estimate(12)['loan_details']['term_months'])->toBe(12);
+});
+
+it('membatasi plafon berdasarkan kelipatan simpanan hanya bila diaktifkan', function (): void {
+    $ctx = makeActiveLoanWithSchedules(1);
+    // Pinjaman berjalan memakai sisa pokok Rp 100.000.
+
+    $savingType = SavingType::create([
+        'cooperative_id' => $ctx['cooperative']->id,
+        'name' => 'Simpanan Sukarela',
+        'code' => 'SS'.uniqid(),
+        'minimum_amount' => 10000,
+        'is_active' => true,
+    ]);
+    SavingAccount::create([
+        'cooperative_id' => $ctx['cooperative']->id,
+        'member_id' => $ctx['member']->id,
+        'saving_type_id' => $savingType->id,
+        'account_number' => 'SA-'.uniqid(),
+        'balance' => 200000,
+    ]);
+
+    $estimate = fn (int $amount) => app(LoanApplicationService::class)->estimate($ctx['member'], [
+        'loan_type_id' => $ctx['loan']->loan_type_id,
+        'amount' => $amount,
+        'term_months' => 6,
+    ]);
+
+    // Nonaktif (null): tidak ada pembatasan selain min/max jenis pinjaman.
+    expect($estimate(1000000)['loan_details']['amount'])->toBe(1000000.0);
+
+    // Aktif 3x: batas = 600.000, pinjaman berjalan 100.000 => maksimal tambahan 500.000.
+    $ctx['loan']->loanType->update(['max_savings_multiplier' => 3]);
+
+    expect($estimate(500000)['loan_details']['amount'])->toBe(500000.0);
+
+    try {
+        $estimate(500001);
+        $this->fail('Pengajuan melebihi plafon seharusnya ditolak.');
+    } catch (LoanOperationException $e) {
+        expect($e->errorCode)->toBe('loan.exceeds_savings_limit');
+    }
+});
+
+it('menampilkan field batas tenor dan plafon pada form jenis pinjaman dan membuka form pinjaman', function (): void {
+    $ctx = makeActiveLoanWithSchedules(1);
+
+    $this->actingAs(User::factory()->ops()->create());
+    Filament\Facades\Filament::setCurrentPanel(Filament\Facades\Filament::getPanel('admin'));
+    Filament\Facades\Filament::setTenant($ctx['cooperative'], isQuiet: true);
+
+    Livewire\Livewire::test(CreateLoanType::class)
+        ->assertSuccessful()
+        ->assertFormFieldExists('min_term_months')
+        ->assertFormFieldExists('max_term_months')
+        ->assertFormFieldExists('max_savings_multiplier');
+
+    Livewire\Livewire::test(CreateLoan::class)
+        ->assertSuccessful();
 });

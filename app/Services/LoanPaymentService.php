@@ -82,6 +82,19 @@ class LoanPaymentService
                 );
             }
 
+            $hasUnpaidEarlierInstallment = LoanSchedule::query()
+                ->where('loan_id', $loan->id)
+                ->where('installment_number', '<', $lockedSchedule->installment_number)
+                ->where('status', '!=', 'paid')
+                ->exists();
+
+            if ($hasUnpaidEarlierInstallment) {
+                throw LoanOperationException::unprocessable(
+                    'Angsuran sebelumnya harus dilunasi terlebih dahulu',
+                    'loan.previous_installment_unpaid',
+                );
+            }
+
             $lateFee = (float) $lockedSchedule->penalty_remaining;
             $amountDue = (float) $lockedSchedule->total_amount + $lateFee;
 

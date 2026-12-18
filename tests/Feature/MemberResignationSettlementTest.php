@@ -292,6 +292,7 @@ it('menyembunyikan tombol tolak pada penarikan hasil pengunduran diri tetapi tid
     ]);
 
     Livewire::test(ListSavingWithdrawals::class)
+        ->set('activeTab', 'all')
         ->assertActionHidden(TestAction::make('reject')->table($fromResignation))
         ->assertActionVisible(TestAction::make('reject')->table($ordinary))
         ->assertActionVisible(TestAction::make('disburse')->table($fromResignation));

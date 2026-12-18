@@ -23,13 +23,18 @@ class ProcessSavingInterestAction
 {
     public static function make(): Action
     {
+        // Dihitung sekali per aksi: grup tombol membaca visibilitas berkali-kali dalam satu render.
+        $isVisible = null;
+
         return Action::make('processInterest')
             ->label('Proses Jasa Bulanan')
             ->icon(Heroicon::OutlinedBanknotes)
             ->color('gray')
             // Koperasi yang tidak memberi jasa tidak perlu melihat tombolnya.
-            ->visible(fn (): bool => (bool) Auth::user()?->can('viewAny', SavingAccount::class)
-                && SavingType::where('cooperative_id', self::cooperativeId())->where('interest_rate', '>', 0)->exists())
+            ->visible(function () use (&$isVisible): bool {
+                return $isVisible ??= (bool) Auth::user()?->can('viewAny', SavingAccount::class)
+                    && SavingType::where('cooperative_id', self::cooperativeId())->where('interest_rate', '>', 0)->exists();
+            })
             ->modalHeading('Proses Jasa Simpanan Bulanan')
             ->modalWidth('6xl')
             ->modalSubmitActionLabel('Proses Jasa')

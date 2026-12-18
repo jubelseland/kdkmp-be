@@ -139,7 +139,7 @@ it('menyembunyikan aksi yang memindahkan uang dari pengguna yang hanya boleh mel
     ($this->grant)();
 
     foreach (($this->moneyActions)() as [$component, $parameters, $action]) {
-        Livewire::test($component, $parameters)->assertActionHidden($action);
+        Livewire::test($component, $parameters)->set('activeTab', 'all')->assertActionHidden($action);
     }
 });
 
@@ -152,7 +152,7 @@ it('menampilkan aksi yang memindahkan uang kepada pengguna yang berizin', functi
     );
 
     foreach (($this->moneyActions)() as [$component, $parameters, $action]) {
-        Livewire::test($component, $parameters)->assertActionVisible($action);
+        Livewire::test($component, $parameters)->set('activeTab', 'all')->assertActionVisible($action);
     }
 });
 

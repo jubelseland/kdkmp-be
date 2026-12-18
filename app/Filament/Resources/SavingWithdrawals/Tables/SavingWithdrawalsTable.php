@@ -54,7 +54,8 @@ class SavingWithdrawalsTable
                 TextColumn::make('amount')
                     ->label('Jumlah')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->alignEnd(),
                 TextColumn::make('memberBankAccount.bank_name')
                     ->label('Bank')
                     ->description(fn ($record) => $record->memberBankAccount?->account_number)
@@ -62,7 +63,9 @@ class SavingWithdrawalsTable
                     ->searchable(),
                 TextColumn::make('reason')
                     ->label('Alasan')
-                    ->placeholder('Tidak ada alasan'),
+                    ->placeholder('Tidak ada alasan')
+                    ->limit(40)
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
@@ -81,7 +84,7 @@ class SavingWithdrawalsTable
                         default => 'heroicon-o-question-mark-circle',
                     })
                     ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'requested' => 'Permintaan',
+                        'requested' => 'Menunggu Persetujuan',
                         'approved' => 'Disetujui',
                         'rejected' => 'Ditolak',
                         'disbursed' => 'Dicairkan',
@@ -91,20 +94,19 @@ class SavingWithdrawalsTable
                 TextColumn::make('request_date')
                     ->label('Tanggal Permintaan')
                     ->date('d M Y')
-                    ->searchable()
                     ->sortable(),
                 TextColumn::make('approval_date')
                     ->label('Tanggal Persetujuan')
                     ->placeholder('Belum disetujui')
                     ->date('d M Y')
-                    ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('disbursement_date')
                     ->label('Tanggal Pencairan')
                     ->placeholder('Belum dicairkan')
                     ->date('d M Y')
-                    ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('disbursement_method')
                     ->label('Cara Pencairan')
                     ->placeholder('Ditentukan saat cair')
@@ -116,19 +118,21 @@ class SavingWithdrawalsTable
                     ->label('Disetujui Oleh')
                     ->placeholder('Belum disetujui')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('disbursedBy.name')
                     ->label('Dicairkan Oleh')
                     ->placeholder('Belum dicairkan')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([
                 SelectFilter::make('status')
                     ->label('Status')
                     ->options([
-                        'requested' => 'Permintaan',
+                        'requested' => 'Menunggu Persetujuan',
                         'approved' => 'Disetujui',
                         'rejected' => 'Ditolak',
                         'disbursed' => 'Dicairkan',
@@ -192,14 +196,18 @@ class SavingWithdrawalsTable
                         ->visible(fn ($record) => $record && $record->status === 'requested')
                         ->requiresConfirmation()
                         ->modalHeading('Setujui Penarikan Simpanan')
-                        ->modalDescription('Apakah Anda yakin ingin menyetujui penarikan simpanan ini?')
+                        ->modalDescription(fn (SavingWithdrawal $record): string => sprintf(
+                            'Setujui penarikan Rp %s oleh %s? Saldo yang bisa ditarik saat ini Rp %s. Tujuan: %s.',
+                            number_format((float) $record->amount, 0, ',', '.'),
+                            $record->member?->full_name ?? 'anggota',
+                            number_format((float) $record->savingAccount?->availableForWithdrawal(exceptWithdrawalId: $record->id), 0, ',', '.'),
+                            $record->memberBankAccount
+                                ? "{$record->memberBankAccount->bank_name} {$record->memberBankAccount->account_number}"
+                                : 'tunai',
+                        ))
                         ->action(function ($record, array $data) {
                             try {
-                                app(SavingWithdrawalService::class)->approve(
-                                    $record,
-                                    Auth::id(),
-                                    $data['approval_notes'] ?? null,
-                                );
+                                app(SavingWithdrawalService::class)->approve($record, Auth::id());
 
                                 Notification::make()
                                     ->title('Penarikan Disetujui')
@@ -308,7 +316,7 @@ class SavingWithdrawalsTable
     private static function detailEntries(): array
     {
         $rupiah = fn (mixed $state): string => 'Rp '.number_format((float) $state, 0, ',', '.');
-        $status = ['requested' => 'Permintaan', 'approved' => 'Disetujui', 'rejected' => 'Ditolak', 'disbursed' => 'Dicairkan', 'cancelled' => 'Dibatalkan'];
+        $status = ['requested' => 'Menunggu Persetujuan', 'approved' => 'Disetujui', 'rejected' => 'Ditolak', 'disbursed' => 'Dicairkan', 'cancelled' => 'Dibatalkan'];
 
         return [
             Section::make('Pengajuan')->columns(2)->schema([

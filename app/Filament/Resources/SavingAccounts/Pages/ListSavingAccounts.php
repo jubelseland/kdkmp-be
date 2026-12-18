@@ -76,10 +76,12 @@ class ListSavingAccounts extends ListRecords
                 ->modifyQueryUsing(fn (Builder $query) => $query),
         ];
 
-        $types = SavingType::query()->orderBy('name')->get(['id', 'name']);
+        // Jenis nonaktif hanya diberi tab bila masih punya rekening.
+        $types = SavingType::query()->orderBy('name')->get(['id', 'name', 'is_active'])
+            ->filter(fn (SavingType $type): bool => $type->is_active || (int) ($counts[$type->id] ?? 0) > 0);
 
         foreach ($types as $type) {
-            $tabs['type_'.$type->id] = Tab::make($type->name)
+            $tabs['type_'.$type->id] = Tab::make($type->is_active ? $type->name : "{$type->name} (nonaktif)")
                 ->badge((int) ($counts[$type->id] ?? 0))
                 ->badgeColor('primary')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('saving_type_id', $type->id));

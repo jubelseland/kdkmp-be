@@ -85,7 +85,7 @@ final class CooperativeMenu
             ],
             'Simpanan' => [
                 Resources\SavingAccounts\SavingAccountResource::class => 'Rekening Simpanan',
-                Resources\SavingObligations\SavingObligationResource::class => 'Simpanan Wajib & Pokok',
+                Resources\SavingObligations\SavingObligationResource::class => 'Tagihan Simpanan',
                 Resources\SavingWithdrawals\SavingWithdrawalResource::class => 'Penarikan Simpanan',
                 Resources\SavingTransactions\SavingTransactionResource::class => 'Transaksi Simpanan',
                 Pages\SavingReport::class => 'Rekap Simpanan',

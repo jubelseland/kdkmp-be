@@ -5,7 +5,7 @@ namespace App\Filament\Resources\SavingObligations\Tables;
 use App\Exceptions\SavingOperationException;
 use App\Filament\Resources\SavingObligations\Actions\ReleaseObligationsBulkAction;
 use App\Filament\Resources\SavingObligations\Actions\UnreleaseObligationsBulkAction;
-use App\Models\Member;
+use App\Models\SavingObligation;
 use App\Services\SavingObligationPaymentService;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
@@ -87,25 +87,29 @@ class SavingObligationsTable
                     }),
 
                 IconColumn::make('is_release')
-                    ->label('Ditampilkan')
+                    ->label('Tampil ke Anggota')
+                    ->tooltip(fn (bool $state): string => $state ? 'Sudah tampil di aplikasi anggota' : 'Belum tampil di aplikasi anggota')
                     ->boolean(),
 
                 TextColumn::make('obligated_amount')
                     ->label('Jumlah Kewajiban')
                     ->prefix('Rp ')
                     ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->alignEnd()
                     ->sortable(),
 
                 TextColumn::make('paid_amount')
                     ->label('Sudah Dibayar')
                     ->prefix('Rp ')
                     ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->alignEnd()
                     ->sortable(),
 
                 TextColumn::make('remaining_amount')
                     ->label('Sisa')
                     ->prefix('Rp ')
                     ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->alignEnd()
                     ->sortable(),
 
                 TextColumn::make('paid_off_date')
@@ -127,30 +131,17 @@ class SavingObligationsTable
 
                 SelectFilter::make('member_id')
                     ->label('Anggota')
-                    ->options(
-                        Member::query()
-                            ->where('membership_status', 'active')
-                            ->orderBy('full_name')
-                            ->pluck('full_name', 'id')
-                            ->toArray()
-                    )
-                    ->searchable()
-                    ->preload(),
+                    ->relationship('member', 'full_name', fn (Builder $query): Builder => $query->where('membership_status', 'active'))
+                    ->searchable(),
 
                 SelectFilter::make('period_year')
                     ->label('Tahun')
-                    ->searchable()
-                    ->options(function () {
-                        $years = [];
-                        $currentYear = now()->year;
-                        for ($i = $currentYear - 2; $i <= $currentYear + 2; $i++) {
-                            $years[$i] = $i;
-                        }
-
-                        return $years;
-                    })
+                    ->options(fn (): array => SavingObligation::query()
+                        ->distinct()
+                        ->orderByDesc('period_year')
+                        ->pluck('period_year', 'period_year')
+                        ->all())
                     ->multiple(),
-
                 SelectFilter::make('period_month')
                     ->label('Bulan')
                     ->searchable()

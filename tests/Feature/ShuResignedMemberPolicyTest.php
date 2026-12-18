@@ -4,8 +4,10 @@ use App\Enums\CooperativeType;
 use App\Enums\ShuResignedMemberPolicy;
 use App\Models\Cooperative;
 use App\Models\Loan;
+use App\Models\LoanPayment;
 use App\Models\LoanType;
 use App\Models\Member;
+use App\Models\PaymentMethod;
 use App\Models\SavingAccount;
 use App\Models\SavingType;
 use App\Models\ShuAllocationItem;
@@ -73,7 +75,15 @@ beforeEach(function (): void {
     ]);
 
     // Setiap anggota punya simpanan dan pinjaman yang sama, sehingga hanya status yang membedakan bagiannya.
-    $make = function (string $status, ?string $resignDate = null) use ($cooperative, $savingType, $loanType): Member {
+    $method = PaymentMethod::create([
+        'cooperative_id' => $cooperative->id,
+        'name' => 'Tunai',
+        'type' => 'cash',
+        'is_active' => true,
+        'requires_proof' => false,
+    ]);
+
+    $make = function (string $status, ?string $resignDate = null) use ($cooperative, $savingType, $loanType, $method): Member {
         $member = Member::create([
             'cooperative_id' => $cooperative->id,
             'full_name' => "Anggota {$status} ".uniqid(),
@@ -88,7 +98,7 @@ beforeEach(function (): void {
             ['cooperative_id' => $cooperative->id, 'account_number' => 'SA-'.uniqid(), 'balance' => 1_000_000, 'total_deposits' => 1_000_000, 'total_withdrawals' => 0],
         );
 
-        Loan::withoutEvents(fn () => Loan::create([
+        $loan = Loan::withoutEvents(fn () => Loan::create([
             'cooperative_id' => $cooperative->id,
             'member_id' => $member->id,
             'loan_type_id' => $loanType->id,
@@ -102,6 +112,18 @@ beforeEach(function (): void {
             'disbursement_date' => '2025-03-05',
             'purpose' => 'Uji',
             'status' => 'active',
+        ]));
+
+        LoanPayment::withoutEvents(fn () => LoanPayment::create([
+            'cooperative_id' => $cooperative->id,
+            'reference_number' => 'PAY-'.uniqid(),
+            'loan_id' => $loan->id,
+            'payment_method_id' => $method->id,
+            'amount' => 210_000,
+            'principal_payment' => 100_000,
+            'interest_payment' => 10_000,
+            'payment_date' => '2025-06-05',
+            'status' => 'confirmed',
         ]));
 
         return $member;

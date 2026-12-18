@@ -3,8 +3,10 @@
 use App\Enums\CooperativeType;
 use App\Models\Cooperative;
 use App\Models\Loan;
+use App\Models\LoanPayment;
 use App\Models\LoanType;
 use App\Models\Member;
+use App\Models\PaymentMethod;
 use App\Models\ShuAllocationItem;
 use App\Models\ShuAllocationSetting;
 use App\Models\ShuAllocationType;
@@ -68,7 +70,15 @@ beforeEach(function (): void {
         'is_active' => true,
     ]);
 
-    $this->borrow = function (string $status, int $amount, ?string $disbursedOn = '2025-06-01') use ($cooperative, $loanType): Member {
+    $method = PaymentMethod::create([
+        'cooperative_id' => $cooperative->id,
+        'name' => 'Tunai',
+        'type' => 'cash',
+        'is_active' => true,
+        'requires_proof' => false,
+    ]);
+
+    $this->borrow = function (string $status, int $interestPaid, ?string $paidOn = '2025-06-01', string $paymentStatus = 'confirmed') use ($cooperative, $loanType, $method): Member {
         $member = Member::create([
             'cooperative_id' => $cooperative->id,
             'full_name' => 'Peminjam '.uniqid(),
@@ -77,20 +87,34 @@ beforeEach(function (): void {
             'phone' => '0812'.random_int(10000000, 99999999),
         ]);
 
-        Loan::withoutEvents(fn () => Loan::create([
+        $loan = Loan::withoutEvents(fn () => Loan::create([
             'cooperative_id' => $cooperative->id,
             'member_id' => $member->id,
             'loan_type_id' => $loanType->id,
             'loan_number' => 'LN-'.uniqid(),
-            'amount' => $amount,
+            'amount' => 10_000_000,
             'interest_rate' => 1,
             'admin_fee' => 0,
             'term_months' => 12,
-            'total_loan_amount' => $amount,
+            'total_loan_amount' => 10_000_000,
             'status' => $status,
             'application_date' => '2025-05-01',
-            'disbursement_date' => $disbursedOn,
+            'disbursement_date' => '2025-05-15',
         ]));
+
+        if ($paidOn !== null) {
+            LoanPayment::withoutEvents(fn () => LoanPayment::create([
+                'cooperative_id' => $cooperative->id,
+                'reference_number' => 'PAY-'.uniqid(),
+                'loan_id' => $loan->id,
+                'payment_method_id' => $method->id,
+                'amount' => 800_000 + $interestPaid,
+                'principal_payment' => 800_000,
+                'interest_payment' => $interestPaid,
+                'payment_date' => $paidOn,
+                'status' => $paymentStatus,
+            ]));
+        }
 
         return $member;
     };
@@ -100,26 +124,34 @@ beforeEach(function (): void {
         ->value('jasa_usaha_amount');
 });
 
-it('menghitung pinjaman yang berjalan maupun sudah lunas dalam jasa usaha', function (): void {
-    $active = ($this->borrow)('active', 3_000_000);
-    $completed = ($this->borrow)('completed', 1_000_000);
+it('membagi jasa usaha sesuai bunga pinjaman yang dibayar, bukan nominal pinjaman', function (): void {
+    $big = ($this->borrow)('active', 300_000);
+    $small = ($this->borrow)('completed', 100_000);
 
     app(ShuDistributionService::class)->distributeShu($this->period);
 
-    expect(($this->jasaUsaha)($active))->toBe(375000.0)
-        ->and(($this->jasaUsaha)($completed))->toBe(125000.0);
+    expect(($this->jasaUsaha)($big))->toBe(375000.0)
+        ->and(($this->jasaUsaha)($small))->toBe(125000.0);
 });
 
-it('mengabaikan pinjaman yang belum cair, macet, atau dicairkan di luar periode', function (): void {
-    $counted = ($this->borrow)('active', 1_000_000);
-    $approved = ($this->borrow)('approved', 1_000_000, null);
-    $defaulted = ($this->borrow)('defaulted', 1_000_000);
-    $lastYear = ($this->borrow)('completed', 1_000_000, '2024-06-01');
+it('tetap menghitung bunga yang sudah dibayar pada pinjaman macet', function (): void {
+    $defaulted = ($this->borrow)('defaulted', 100_000);
+
+    app(ShuDistributionService::class)->distributeShu($this->period);
+
+    expect(($this->jasaUsaha)($defaulted))->toBe(500000.0);
+});
+
+it('mengabaikan pinjaman tanpa bunga terbayar, pembayaran belum dikonfirmasi, atau di luar periode', function (): void {
+    $counted = ($this->borrow)('active', 100_000);
+    $noPayment = ($this->borrow)('active', 0, null);
+    $pending = ($this->borrow)('active', 100_000, '2025-06-01', 'pending');
+    $lastYear = ($this->borrow)('active', 100_000, '2024-06-01');
 
     app(ShuDistributionService::class)->distributeShu($this->period);
 
     expect(($this->jasaUsaha)($counted))->toBe(500000.0)
-        ->and(($this->jasaUsaha)($approved))->toBe(0.0)
-        ->and(($this->jasaUsaha)($defaulted))->toBe(0.0)
+        ->and(($this->jasaUsaha)($noPayment))->toBe(0.0)
+        ->and(($this->jasaUsaha)($pending))->toBe(0.0)
         ->and(($this->jasaUsaha)($lastYear))->toBe(0.0);
 });

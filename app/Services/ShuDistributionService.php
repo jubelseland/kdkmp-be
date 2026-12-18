@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Enums\ShuCapitalBalanceMethod;
 use App\Enums\ShuResignedMemberPolicy;
-use App\Models\Loan;
+use App\Models\LoanPayment;
 use App\Models\Member;
 use App\Models\Order;
 use App\Models\PosTransaction;
@@ -217,7 +217,7 @@ class ShuDistributionService
     }
 
     /**
-     * Bagian Jasa Usaha tiap anggota yang berhak berdasarkan transaksi (pembelian + pinjaman)
+     * Bagian Jasa Usaha tiap anggota yang berhak berdasarkan transaksi pembelian dan bunga pinjaman yang dibayar
      *
      * @param  list<int>  $eligibleMemberIds
      * @return array<int, float>
@@ -247,13 +247,15 @@ class ShuDistributionService
             ->get()
             ->keyBy('member_id');
 
-        // 2. Transaksi pinjaman (Loan disbursement)
-        $loanTransactions = Loan::where('cooperative_id', $period->cooperative_id)
-            ->whereNotNull('member_id')
-            ->whereBetween('disbursement_date', [$startDate, $endDate])
-            ->whereIn('status', ['active', 'completed'])
-            ->select('member_id', DB::raw('SUM(amount) as total'))
-            ->groupBy('member_id')
+        // 2. Jasa pinjaman: bunga yang benar-benar dibayar anggota dalam periode (pendapatan koperasi)
+        $loanTransactions = LoanPayment::query()
+            ->join('loans', 'loans.id', '=', 'loan_payments.loan_id')
+            ->where('loan_payments.cooperative_id', $period->cooperative_id)
+            ->whereNotNull('loans.member_id')
+            ->where('loan_payments.status', 'confirmed')
+            ->whereBetween('loan_payments.payment_date', [$startDate, $endDate])
+            ->select('loans.member_id', DB::raw('SUM(loan_payments.interest_payment) as total'))
+            ->groupBy('loans.member_id')
             ->get()
             ->keyBy('member_id');
 

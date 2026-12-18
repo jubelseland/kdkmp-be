@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\LoanPayments\Schemas;
 
+use App\Support\LoanStatusPresenter;
 use App\Support\MediaUrl;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
@@ -71,17 +72,17 @@ class LoanPaymentInfolist
                                             ]),
                                         Grid::make(3)
                                             ->schema([
-                                            TextEntry::make('paymentMethod.name')
+                                                TextEntry::make('paymentMethod.name')
                                                     ->label('Metode Pembayaran')
                                                     ->badge()
                                                     ->color('info')
                                                     ->icon('heroicon-o-credit-card'),
 
-                                            TextEntry::make('payment_date')
+                                                TextEntry::make('payment_date')
                                                     ->label('Tanggal Pembayaran')
                                                     ->date('d F Y')
                                                     ->icon('heroicon-o-calendar-days'),
-                                        ]),
+                                            ]),
                                     ])
                                     ->collapsible(),
 
@@ -89,25 +90,25 @@ class LoanPaymentInfolist
                                     ->description('Breakdown detail pembayaran')
                                     ->icon('heroicon-o-calculator')
                                     ->schema([
-                                    Grid::make(3)
-                                        ->schema([
-                                            TextEntry::make('principal_payment')
+                                        Grid::make(3)
+                                            ->schema([
+                                                TextEntry::make('principal_payment')
                                                     ->label('Pembayaran Pokok')
                                                     ->money('IDR', decimalPlaces: 0)
                                                     ->color('primary')
                                                     ->icon('heroicon-o-banknotes'),
-                                            TextEntry::make('interest_payment')
+                                                TextEntry::make('interest_payment')
                                                     ->label('Pembayaran Bunga')
                                                     ->money('IDR', decimalPlaces: 0)
                                                     ->color('warning')
                                                     ->icon('heroicon-o-calculator'),
-                                            TextEntry::make('late_fee_payment')
+                                                TextEntry::make('late_fee_payment')
                                                     ->label('Pembayaran Denda')
                                                     ->money('IDR', decimalPlaces: 0)
                                                     ->color('danger')
                                                     ->icon('heroicon-o-exclamation-circle'),
-                                        ]),
-                                ])
+                                            ]),
+                                    ])
                                     ->collapsible(),
                             ]),
 
@@ -115,13 +116,13 @@ class LoanPaymentInfolist
                         Tab::make('Informasi Pinjaman')
                             ->icon('heroicon-o-document-text')
                             ->schema([
-                            Section::make('Data Pinjaman')
-                                ->description('Informasi pinjaman terkait')
-                                ->icon('heroicon-o-banknotes')
-                                ->schema([
-                                    Grid::make(2)
-                                        ->schema([
-                                            TextEntry::make('loan.loan_number')
+                                Section::make('Data Pinjaman')
+                                    ->description('Informasi pinjaman terkait')
+                                    ->icon('heroicon-o-banknotes')
+                                    ->schema([
+                                        Grid::make(2)
+                                            ->schema([
+                                                TextEntry::make('loan.loan_number')
                                                     ->label('Nomor Pinjaman')
                                                     ->copyable()
                                                     ->copyMessage('Nomor pinjaman disalin!')
@@ -129,176 +130,152 @@ class LoanPaymentInfolist
                                                     ->badge()
                                                     ->color('primary'),
 
-                                            TextEntry::make('loan.status')
+                                                TextEntry::make('loan.status')
                                                     ->label('Status Pinjaman')
                                                     ->badge()
-                                                    ->color(fn (string $state): string => match ($state) {
-                                                        'pending' => 'warning',
-                                                        'approved' => 'info',
-                                                        'rejected' => 'danger',
-                                                        'active' => 'info',
-                                                        'completed' => 'success',
-                                                        'cancelled' => 'gray',
-                                                        default => 'gray',
-                                                    })
-                                                    ->formatStateUsing(fn (string $state): string => match ($state) {
-                                                        'pending' => 'Menunggu Persetujuan',
-                                                        'approved' => 'Disetujui',
-                                                        'rejected' => 'Ditolak',
-                                                        'active' => 'Berjalan',
-                                                        'completed' => 'Lunas',
-                                                        'cancelled' => 'Dibatalkan',
-                                                        default => $state,
-                                                    })
-                                                    ->icon(fn (string $state): string => match ($state) {
-                                                        'pending' => 'heroicon-o-clock',
-                                                        'approved' => 'heroicon-o-check-circle',
-                                                        'rejected' => 'heroicon-o-x-circle',
-                                                        'active' => 'heroicon-o-banknotes',
-                                                        'completed' => 'heroicon-o-check-circle',
-                                                        'cancelled' => 'heroicon-o-x-circle',
-                                                        default => 'heroicon-o-question-mark-circle',
-                                                    }),
-                                        ]),
+                                                    ->color(fn (string $state): string => LoanStatusPresenter::color($state))
+                                                    ->formatStateUsing(fn (string $state): string => LoanStatusPresenter::label($state))
+                                                    ->icon(fn (string $state): string => LoanStatusPresenter::icon($state)),
+                                            ]),
 
-                                    Grid::make(2)
-                                        ->schema([
-                                            TextEntry::make('loan.amount')
+                                        Grid::make(2)
+                                            ->schema([
+                                                TextEntry::make('loan.amount')
                                                     ->label('Jumlah Pinjaman')
                                                     ->money('IDR', decimalPlaces: 0)
                                                     ->weight('bold')
                                                     ->color('success'),
 
-                                            TextEntry::make('loan.term_months')
+                                                TextEntry::make('loan.term_months')
                                                     ->label('Tenor')
                                                     ->formatStateUsing(fn ($state) => $state ? "{$state} Bulan" : 'Tidak ada jadwal')
                                                     ->weight('bold')
                                                     ->color('primary'),
-                                        ]),
-                                ])
-                                ->collapsible(),
+                                            ]),
+                                    ])
+                                    ->collapsible(),
 
-                            Section::make('Jadwal Angsuran')
-                                ->description('Informasi jadwal angsuran terkait')
-                                ->icon('heroicon-o-calendar-days')
-                                ->schema([
-                                    Grid::make(2)
-                                        ->schema([
-                                            TextEntry::make('loanSchedule.installment_number')
+                                Section::make('Jadwal Angsuran')
+                                    ->description('Informasi jadwal angsuran terkait')
+                                    ->icon('heroicon-o-calendar-days')
+                                    ->schema([
+                                        Grid::make(2)
+                                            ->schema([
+                                                TextEntry::make('loanSchedule.installment_number')
                                                     ->label('Angsuran Ke')
                                                     ->formatStateUsing(fn ($state) => $state ? "Angsuran ke-{$state}" : 'Tidak ada jadwal')
                                                     ->badge()
                                                     ->color('info'),
-                                            TextEntry::make('loanSchedule.due_date')
+                                                TextEntry::make('loanSchedule.due_date')
                                                     ->label('Tanggal Jatuh Tempo')
                                                     ->date('d F Y')
                                                     ->icon('heroicon-o-calendar-days')
                                                     ->placeholder('Tidak ada jadwal'),
-                                        ]),
-                                ])
-                                ->collapsible(),
-                        ]),
+                                            ]),
+                                    ])
+                                    ->collapsible(),
+                            ]),
 
                         // Tab 3: Informasi Anggota
                         Tab::make('Informasi Anggota')
                             ->icon('heroicon-o-user')
                             ->schema([
-                            Section::make('Data Anggota')
-                                ->description('Informasi anggota peminjam')
-                                ->icon('heroicon-o-user')
-                                ->schema([
-                                    Grid::make(2)
-                                        ->schema([
-                                            TextEntry::make('loan.member.full_name')
+                                Section::make('Data Anggota')
+                                    ->description('Informasi anggota peminjam')
+                                    ->icon('heroicon-o-user')
+                                    ->schema([
+                                        Grid::make(2)
+                                            ->schema([
+                                                TextEntry::make('loan.member.full_name')
                                                     ->label('Nama Anggota')
                                                     ->weight('bold')
                                                     ->color('primary')
                                                     ->copyable()
                                                     ->copyMessage('Nama anggota disalin!'),
 
-                                            TextEntry::make('loan.member.member_number')
+                                                TextEntry::make('loan.member.member_number')
                                                     ->label('Nomor Anggota')
                                                     ->copyable()
                                                     ->copyMessage('Nomor anggota disalin!')
                                                     ->icon('heroicon-o-clipboard-document')
                                                     ->badge()
                                                     ->color('info'),
-                                        ]),
+                                            ]),
 
-                                    Grid::make(2)
-                                        ->schema([
-                                            TextEntry::make('loan.member.phone')
+                                        Grid::make(2)
+                                            ->schema([
+                                                TextEntry::make('loan.member.phone')
                                                     ->label('No. Telepon')
                                                     ->copyable()
                                                     ->copyMessage('Nomor telepon disalin!')
                                                     ->icon('heroicon-o-phone'),
 
-                                            TextEntry::make('cooperative.name')
+                                                TextEntry::make('cooperative.name')
                                                     ->label('Koperasi')
                                                     ->badge()
                                                     ->color('success')
                                                     ->icon('heroicon-o-building-office-2'),
-                                        ]),
-                                ])
-                                ->collapsible(),
-                        ]),
+                                            ]),
+                                    ])
+                                    ->collapsible(),
+                            ]),
 
                         // Tab 4: Verifikasi & Proses
                         Tab::make('Verifikasi & Proses')
                             ->icon('heroicon-o-shield-check')
                             ->schema([
-                            Section::make('Proses Verifikasi')
-                                ->description('Informasi proses verifikasi pembayaran')
-                                ->icon('heroicon-o-check-circle')
-                                ->schema([
-                                    Grid::make(2)
-                                        ->schema([
-                                            TextEntry::make('processedBy.name')
+                                Section::make('Proses Verifikasi')
+                                    ->description('Informasi proses verifikasi pembayaran')
+                                    ->icon('heroicon-o-check-circle')
+                                    ->schema([
+                                        Grid::make(2)
+                                            ->schema([
+                                                TextEntry::make('processedBy.name')
                                                     ->label('Diproses Oleh')
                                                     ->placeholder('Belum diproses')
                                                     ->icon('heroicon-o-user'),
-                                            TextEntry::make('processed_at')
+                                                TextEntry::make('processed_at')
                                                     ->label('Tanggal Diproses')
                                                     ->dateTime('d F Y H:i')
                                                     ->placeholder('Belum diproses')
                                                     ->icon('heroicon-o-calendar-days'),
-                                        ]),
-                                ])
-                                ->collapsible(),
+                                            ]),
+                                    ])
+                                    ->collapsible(),
 
-                            Section::make('Dokumen & Catatan')
-                                ->description('Dokumen pendukung dan catatan')
-                                ->icon('heroicon-o-document')
-                                ->schema([
-                                    TextEntry::make('transfer_proof')
-                                        ->label('Bukti Transfer')
-                                        ->url(fn ($state) => MediaUrl::fromKey($state))
-                                        ->openUrlInNewTab()
-                                        ->icon('heroicon-o-arrow-top-right-on-square')
-                                        ->formatStateUsing(fn ($state) => $state ? 'Lihat Bukti Transfer' : 'Tidak ada bukti transfer')
-                                        ->placeholder('Tidak ada bukti transfer'),
-                                ])
-                                ->collapsible(),
+                                Section::make('Dokumen & Catatan')
+                                    ->description('Dokumen pendukung dan catatan')
+                                    ->icon('heroicon-o-document')
+                                    ->schema([
+                                        TextEntry::make('transfer_proof')
+                                            ->label('Bukti Transfer')
+                                            ->url(fn ($state) => MediaUrl::fromKey($state))
+                                            ->openUrlInNewTab()
+                                            ->icon('heroicon-o-arrow-top-right-on-square')
+                                            ->formatStateUsing(fn ($state) => $state ? 'Lihat Bukti Transfer' : 'Tidak ada bukti transfer')
+                                            ->placeholder('Tidak ada bukti transfer'),
+                                    ])
+                                    ->collapsible(),
 
-                            Section::make('Informasi Sistem')
-                                ->description('Data sistem dan audit trail')
-                                ->icon('heroicon-o-cog')
-                                ->schema([
-                                    Grid::make(2)
-                                        ->schema([
-                                            TextEntry::make('created_at')
+                                Section::make('Informasi Sistem')
+                                    ->description('Data sistem dan audit trail')
+                                    ->icon('heroicon-o-cog')
+                                    ->schema([
+                                        Grid::make(2)
+                                            ->schema([
+                                                TextEntry::make('created_at')
                                                     ->label('Dibuat')
                                                     ->dateTime('d F Y H:i')
                                                     ->icon('heroicon-o-calendar-days'),
-                                            TextEntry::make('updated_at')
+                                                TextEntry::make('updated_at')
                                                     ->label('Diperbarui')
                                                     ->dateTime('d F Y H:i')
                                                     ->icon('heroicon-o-pencil'),
-                                        ]),
-                                ])
-                                ->collapsible()
-                                ->collapsed(),
-                        ]),
+                                            ]),
+                                    ])
+                                    ->collapsible()
+                                    ->collapsed(),
+                            ]),
                     ])
                     ->columnSpanFull(),
             ]);

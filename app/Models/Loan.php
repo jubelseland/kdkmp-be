@@ -13,6 +13,16 @@ class Loan extends Model
 {
     use HasFactory, SoftDeletes;
 
+    /**
+     * Pinjaman yang sudah menggerakkan uang (disetujui/cair/lunas/macet) atau punya pembayaran tidak boleh dihapus,
+     * agar jurnal, jadwal, dan riwayat pembayaran tidak yatim.
+     */
+    public function isDeletionLocked(): bool
+    {
+        return ! in_array($this->status, ['pending', 'rejected', 'cancelled'], true)
+            || $this->loanPayments()->withTrashed()->where('status', 'confirmed')->exists();
+    }
+
     protected $fillable = [
         'cooperative_id',
         'member_id',

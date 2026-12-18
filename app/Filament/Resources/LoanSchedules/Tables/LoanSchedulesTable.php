@@ -3,8 +3,10 @@
 namespace App\Filament\Resources\LoanSchedules\Tables;
 
 use App\Filament\Resources\LoanSchedules\Actions\BulkMarkAsPaidAction;
+use App\Models\LoanSchedule;
 use Filament\Actions\BulkActionGroup;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -39,18 +41,21 @@ class LoanSchedulesTable
                     ->color(fn ($record) => $record->isOverdue() ? 'danger' : null),
 
                 TextColumn::make('principal_amount')
+                    ->alignEnd()
                     ->label('Pokok')
                     ->prefix('Rp ')
                     ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->sortable(),
 
                 TextColumn::make('interest_amount')
+                    ->alignEnd()
                     ->label('Bunga')
                     ->prefix('Rp ')
                     ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->sortable(),
 
                 TextColumn::make('total_amount')
+                    ->alignEnd()
                     ->label('Total Angsuran')
                     ->prefix('Rp ')
                     ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
@@ -58,17 +63,31 @@ class LoanSchedulesTable
                     ->weight('bold'),
 
                 TextColumn::make('paid_amount')
+                    ->alignEnd()
                     ->label('Sudah Dibayar')
                     ->prefix('Rp ')
                     ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->sortable(),
 
                 TextColumn::make('remaining_amount')
+                    ->alignEnd()
                     ->label('Sisa')
                     ->prefix('Rp ')
                     ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->sortable()
                     ->color(fn ($state) => $state > 0 ? 'warning' : 'success'),
+
+                TextColumn::make('amount_due')
+                    ->label('Tagihan Saat Ini')
+                    ->state(fn (LoanSchedule $record): ?float => $record->status === 'paid' ? null : $record->amount_due)
+                    ->placeholder('Lunas')
+                    ->prefix('Rp ')
+                    ->formatStateUsing(fn ($state) => number_format((float) $state, 0, ',', '.'))
+                    ->alignEnd()
+                    ->weight('bold')
+                    ->tooltip(fn (LoanSchedule $record): ?string => (float) $record->penalty_remaining > 0
+                        ? 'Termasuk sisa denda Rp '.number_format((float) $record->penalty_remaining, 0, ',', '.')
+                        : null),
 
                 TextColumn::make('status')
                     ->label('Status')
@@ -103,6 +122,7 @@ class LoanSchedulesTable
                     ->sortable(),
 
                 TextColumn::make('penalty_fee')
+                    ->alignEnd()
                     ->label('Denda')
                     ->prefix('Rp ')
                     ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
@@ -123,7 +143,7 @@ class LoanSchedulesTable
                     ]),
 
                 Filter::make('overdue')
-                    ->label('Terlambat')
+                    ->label('Lewat jatuh tempo (belum lunas)')
                     ->query(fn (Builder $query): Builder => $query->whereDateBefore('due_date', now()->toDateString())
                         ->where('status', '!=', 'paid')),
 
@@ -131,7 +151,7 @@ class LoanSchedulesTable
                     ->label('Jatuh Tempo Hari Ini')
                     ->query(fn (Builder $query): Builder => $query->whereOnDate('due_date', now()->toDateString())
                         ->where('status', '!=', 'paid')),
-            ])
+            ], layout: FiltersLayout::Modal)
             ->defaultSort('due_date', 'asc')
             ->recordActions([
                 // Tidak ada action karena read-only

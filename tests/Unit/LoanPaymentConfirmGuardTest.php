@@ -3,8 +3,12 @@
 use App\Enums\CooperativeType;
 use App\Exceptions\LoanOperationException;
 use App\Exports\LoanCollectibilityExport;
+use App\Filament\Resources\LoanPayments\Pages\ListLoanPayments;
 use App\Filament\Resources\Loans\Pages\CreateLoan;
+use App\Filament\Resources\Loans\Pages\ListLoans;
 use App\Filament\Resources\Loans\Pages\LoanCollectibilityReport;
+use App\Filament\Resources\Loans\Pages\ViewLoan;
+use App\Filament\Resources\LoanSchedules\Pages\ListLoanSchedules;
 use App\Filament\Resources\LoanTypes\Pages\CreateLoanType;
 use App\Models\ChartOfAccount;
 use App\Models\Cooperative;
@@ -25,6 +29,8 @@ use App\Services\LoanCollectibilityService;
 use App\Services\LoanPaymentService;
 use App\Services\NotificationService;
 use App\Services\Settlement\LoanPaymentSettlementService;
+use App\Support\LoanStatusPresenter;
+use Filament\Support\Exceptions\Halt;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -602,4 +608,131 @@ it('mengekspor laporan kolektibilitas ke Excel dengan ringkasan dan daftar pinja
     Livewire\Livewire::test(LoanCollectibilityReport::class)
         ->callAction('exportExcel')
         ->assertFileDownloaded();
+});
+
+function openLoanAdminPanel(array $ctx): void
+{
+    test()->actingAs(User::factory()->ops()->create());
+    Filament\Facades\Filament::setCurrentPanel(Filament\Facades\Filament::getPanel('admin'));
+    Filament\Facades\Filament::setTenant($ctx['cooperative'], isQuiet: true);
+}
+
+it('menampilkan status macet dan membuka daftar pinjaman di tab menunggu bila ada pengajuan', function (): void {
+    $ctx = makeActiveLoanWithSchedules(1);
+    $ctx['loan']->update(['status' => 'defaulted']);
+    openLoanAdminPanel($ctx);
+
+    expect(LoanStatusPresenter::label('defaulted'))->toBe('Macet')
+        ->and(LoanStatusPresenter::options())->toHaveKey('defaulted');
+
+    $page = Livewire\Livewire::test(ListLoans::class)
+        ->assertSet('activeTab', 'all')
+        ->set('activeTab', 'defaulted')
+        ->assertCanSeeTableRecords([$ctx['loan']]);
+
+    $ctx['loan']->replicate(['loan_number'])->fill(['loan_number' => 'LN-PEND-'.uniqid(), 'status' => 'pending'])->save();
+
+    Livewire\Livewire::test(ListLoans::class)
+        ->assertSet('activeTab', 'pending');
+});
+
+it('menghitung angsuran bulanan di detail pinjaman dari pokok dan bunga', function (): void {
+    $ctx = makeActiveLoanWithSchedules(1);
+    $ctx['loan']->update(['amount' => 100000, 'term_months' => 1, 'interest_rate' => 2]);
+    openLoanAdminPanel($ctx);
+
+    Livewire\Livewire::test(ViewLoan::class, ['record' => $ctx['loan']->id])
+        ->assertSee('102.000');
+});
+
+it('menampilkan tagihan jadwal dan modal persetujuan pembayaran yang informatif', function (): void {
+    $ctx = makeActiveLoanWithSchedules(2);
+    $payment = makePendingPayment($ctx, $ctx['schedules'][0]);
+    openLoanAdminPanel($ctx);
+
+    Livewire\Livewire::test(ListLoanSchedules::class)
+        ->assertTableColumnExists('amount_due')
+        ->assertCanSeeTableRecords($ctx['schedules']);
+
+    $component = Livewire\Livewire::test(ListLoanPayments::class)
+        ->assertSet('activeTab', 'pending')
+        ->mountTableAction('approve_payment', $payment);
+
+    expect($component->instance()->getMountedAction()->getModalDescription())
+        ->toContain('Anggota Guard')
+        ->toContain('angsuran ke-1');
+});
+
+it('menyetujui pembayaran terpilih secara massal', function (): void {
+    $ctx = makeActiveLoanWithSchedules(2);
+    $payment = makePendingPayment($ctx, $ctx['schedules'][0]);
+    openLoanAdminPanel($ctx);
+
+    Livewire\Livewire::test(ListLoanPayments::class)
+        ->callTableBulkAction('approve_payments', [$payment]);
+
+    expect($payment->refresh()->status)->toBe('confirmed');
+});
+
+it('mengekspor jadwal angsuran dengan jatuh tempo ke depan tanpa terikat tab', function (): void {
+    $ctx = makeActiveLoanWithSchedules(1);
+    openLoanAdminPanel($ctx);
+
+    Livewire\Livewire::test(ListLoanSchedules::class)
+        ->set('activeTab', 'paid')
+        ->callAction('export_excel', ['due_date_start' => now()->addMonth()->toDateString(), 'due_date_end' => now()->addMonths(3)->toDateString()])
+        ->assertHasNoActionErrors()
+        ->assertFileDownloaded();
+});
+
+it('mengunci hapus pinjaman berjalan dan pembayaran terkonfirmasi, termasuk lewat hapus massal', function (): void {
+    $ctx = makeActiveLoanWithSchedules(2);
+    $payment = makePendingPayment($ctx, $ctx['schedules'][0]);
+    openLoanAdminPanel($ctx);
+
+    expect($ctx['loan']->isDeletionLocked())->toBeTrue()
+        ->and($payment->isDeletionLocked())->toBeFalse();
+
+    $payment->update(['status' => 'confirmed']);
+    expect($payment->isDeletionLocked())->toBeTrue();
+
+    $pending = $ctx['loan']->replicate(['loan_number'])->fill(['loan_number' => 'LN-DEL-'.uniqid(), 'status' => 'pending']);
+    $pending->save();
+    expect($pending->isDeletionLocked())->toBeFalse();
+
+    Livewire\Livewire::test(ListLoans::class)
+        ->set('activeTab', 'all')
+        ->callTableBulkAction('delete', [$ctx['loan'], $pending]);
+
+    expect($ctx['loan']->fresh()->trashed())->toBeFalse()
+        ->and($pending->fresh()->trashed())->toBeTrue();
+});
+
+it('menolak pengajuan admin yang melebihi plafon simpanan', function (): void {
+    $ctx = makeActiveLoanWithSchedules(1);
+    $ctx['loan']->loanType->update(['max_savings_multiplier' => 1]);
+    openLoanAdminPanel($ctx);
+
+    $page = Livewire\Livewire::test(CreateLoan::class);
+
+    $reflection = new ReflectionMethod($page->instance(), 'mutateFormDataBeforeCreate');
+    $reflection->setAccessible(true);
+
+    expect(fn () => $reflection->invoke($page->instance(), [
+        'member_id' => $ctx['member']->id,
+        'loan_type_id' => $ctx['loan']->loan_type_id,
+        'amount' => 999999999,
+    ]))->toThrow(Halt::class);
+});
+
+it('menampilkan kolom lama terlambat dan menyaring pinjaman yang menunggak', function (): void {
+    $ctx = makeActiveLoanWithSchedules(2);
+    $ctx['schedules'][0]->update(['due_date' => now()->subDays(10)->toDateString(), 'status' => 'overdue']);
+    openLoanAdminPanel($ctx);
+
+    Livewire\Livewire::test(ListLoans::class)
+        ->set('activeTab', 'all')
+        ->assertTableColumnStateSet('overdue_days', 10, $ctx['loan'])
+        ->filterTable('overdue', true)
+        ->assertCanSeeTableRecords([$ctx['loan']]);
 });

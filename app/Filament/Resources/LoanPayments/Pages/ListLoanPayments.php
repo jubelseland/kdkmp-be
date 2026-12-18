@@ -11,12 +11,18 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\Tabs\Tab;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Maatwebsite\Excel\Facades\Excel;
 
 class ListLoanPayments extends ListRecords
 {
     protected static string $resource = LoanPaymentResource::class;
+
+    /** @var Collection<string, int>|null */
+    private ?Collection $statusCounts = null;
 
     protected function getHeaderActions(): array
     {
@@ -90,6 +96,44 @@ class ListLoanPayments extends ListRecords
 
                     return Excel::download(new LoanPaymentExport($query), $fileName);
                 }),
+        ];
+    }
+
+    /** Buka di tab "Menunggu" bila ada pembayaran yang perlu diproses. */
+    public function getDefaultActiveTab(): string|int|null
+    {
+        return (int) ($this->statusCounts()['pending'] ?? 0) > 0 ? 'pending' : 'all';
+    }
+
+    /**
+     * @return Collection<string, int>
+     */
+    private function statusCounts(): Collection
+    {
+        return $this->statusCounts ??= LoanPayment::query()
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+    }
+
+    public function getTabs(): array
+    {
+        $counts = $this->statusCounts();
+
+        $statusTab = fn (string $label, string $status, string $icon, string $color): Tab => Tab::make($label)
+            ->icon($icon)
+            ->badge((int) ($counts[$status] ?? 0))
+            ->badgeColor($color)
+            ->modifyQueryUsing(fn (Builder $query) => $query->where('status', $status));
+
+        return [
+            'all' => Tab::make('Semua')
+                ->icon('heroicon-o-list-bullet')
+                ->badge((int) $counts->sum()),
+            'pending' => $statusTab('Menunggu', 'pending', 'heroicon-o-clock', 'warning'),
+            'confirmed' => $statusTab('Dikonfirmasi', 'confirmed', 'heroicon-o-check-circle', 'success'),
+            'rejected' => $statusTab('Ditolak', 'rejected', 'heroicon-o-x-circle', 'danger'),
+            'cancelled' => $statusTab('Dibatalkan', 'cancelled', 'heroicon-o-arrow-uturn-left', 'gray'),
         ];
     }
 

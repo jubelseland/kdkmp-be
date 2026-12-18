@@ -5,6 +5,7 @@ namespace App\Filament\Resources\LoanPayments\Tables;
 use App\Filament\Resources\LoanPayments\Actions\ApprovePaymentAction;
 use App\Filament\Resources\LoanPayments\Actions\RejectPaymentAction;
 use App\Models\PaymentMethod;
+use App\Support\LockedRecordsBulkDelete;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -14,6 +15,7 @@ use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
@@ -49,6 +51,7 @@ class LoanPaymentsTable
                     ->formatStateUsing(fn ($state) => $state ? "Angsuran ke-{$state}" : '-'),
 
                 TextColumn::make('amount')
+                    ->alignEnd()
                     ->label('Jumlah Pembayaran')
                     ->sortable()
                     ->searchable()
@@ -57,18 +60,21 @@ class LoanPaymentsTable
                     ->weight('bold'),
 
                 TextColumn::make('principal_payment')
+                    ->alignEnd()
                     ->label('Pokok')
                     ->sortable()
                     ->prefix('Rp ')
                     ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
 
                 TextColumn::make('interest_payment')
+                    ->alignEnd()
                     ->label('Bunga')
                     ->sortable()
                     ->prefix('Rp ')
                     ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
 
                 TextColumn::make('late_fee_payment')
+                    ->alignEnd()
                     ->label('Denda')
                     ->sortable()
                     ->prefix('Rp ')
@@ -103,7 +109,7 @@ class LoanPaymentsTable
                         default => 'heroicon-o-question-mark-circle',
                     })
                     ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'pending' => 'Pending',
+                        'pending' => 'Menunggu',
                         'confirmed' => 'Dikonfirmasi',
                         'rejected' => 'Ditolak',
                         'cancelled' => 'Dibatalkan',
@@ -134,7 +140,7 @@ class LoanPaymentsTable
                     ->label('Status')
                     ->searchable()
                     ->options([
-                        'pending' => 'Pending',
+                        'pending' => 'Menunggu',
                         'confirmed' => 'Dikonfirmasi',
                         'rejected' => 'Ditolak',
                         'cancelled' => 'Dibatalkan',
@@ -165,7 +171,7 @@ class LoanPaymentsTable
                     }),
 
                 TrashedFilter::make(),
-            ])
+            ], layout: FiltersLayout::Modal)
             ->recordActions([
                 ActionGroup::make([
                     ViewAction::make(),
@@ -176,8 +182,9 @@ class LoanPaymentsTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                    ForceDeleteBulkAction::make(),
+                    ApprovePaymentAction::makeBulk(),
+                    DeleteBulkAction::make()->using(LockedRecordsBulkDelete::using()),
+                    ForceDeleteBulkAction::make()->using(LockedRecordsBulkDelete::using(force: true)),
                     RestoreBulkAction::make(),
                 ]),
             ])

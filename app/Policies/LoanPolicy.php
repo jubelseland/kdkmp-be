@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
-use Illuminate\Foundation\Auth\User as AuthUser;
 use App\Models\Loan;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Foundation\Auth\User as AuthUser;
 
 class LoanPolicy
 {
     use HandlesAuthorization;
-    
+
     public function viewAny(AuthUser $authUser): bool
     {
         return $authUser->can('ViewAny:Loan');
@@ -34,7 +34,7 @@ class LoanPolicy
 
     public function delete(AuthUser $authUser, Loan $loan): bool
     {
-        return $authUser->can('Delete:Loan');
+        return $authUser->can('Delete:Loan') && ! $loan->isDeletionLocked();
     }
 
     public function restore(AuthUser $authUser, Loan $loan): bool
@@ -44,7 +44,7 @@ class LoanPolicy
 
     public function forceDelete(AuthUser $authUser, Loan $loan): bool
     {
-        return $authUser->can('ForceDelete:Loan');
+        return $authUser->can('ForceDelete:Loan') && ! $loan->isDeletionLocked();
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool
@@ -66,5 +66,4 @@ class LoanPolicy
     {
         return $authUser->can('Reorder:Loan');
     }
-
 }

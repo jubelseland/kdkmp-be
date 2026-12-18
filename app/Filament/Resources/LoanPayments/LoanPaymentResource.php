@@ -29,9 +29,9 @@ class LoanPaymentResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'reference_number';
 
-    protected static ?string $navigationLabel = 'Laporan Transaksi';
+    protected static ?string $navigationLabel = 'Pembayaran Angsuran';
 
-    protected static ?string $pluralModelLabel = 'Laporan Transaksi';
+    protected static ?string $pluralModelLabel = 'Pembayaran Angsuran';
 
     protected static string|UnitEnum|null $navigationGroup = 'Pinjaman';
 

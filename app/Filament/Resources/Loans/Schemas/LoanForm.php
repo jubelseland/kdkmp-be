@@ -41,19 +41,23 @@ class LoanForm
                         ->schema([
                             Select::make('member_id')
                                 ->label('Anggota')
-                                ->options(
-                                    Member::query()
-                                        ->where('membership_status', 'active')
-                                        ->orderBy('full_name')
-                                        ->get()
-                                        ->mapWithKeys(function ($member) {
-                                            return [
-                                                $member->id => "{$member->full_name} - {$member->member_number}",
-                                            ];
-                                        })
-                                )
                                 ->searchable()
-                                ->preload()
+                                ->getSearchResultsUsing(fn (string $search): array => Member::query()
+                                    ->where('membership_status', 'active')
+                                    ->where(fn ($query) => $query
+                                        ->where('full_name', 'like', "%{$search}%")
+                                        ->orWhere('member_number', 'like', "%{$search}%"))
+                                    ->orderBy('full_name')
+                                    ->limit(50)
+                                    ->get()
+                                    ->mapWithKeys(fn (Member $member): array => [$member->id => "{$member->full_name} - {$member->member_number}"])
+                                    ->all())
+                                ->getOptionLabelUsing(function ($value): ?string {
+                                    $member = Member::find($value);
+
+                                    return $member ? "{$member->full_name} - {$member->member_number}" : null;
+                                })
+                                ->helperText('Ketik nama atau nomor anggota untuk mencari.')
                                 ->required()
                                 ->live()
                                 ->afterStateUpdated(function (callable $set) {

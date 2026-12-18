@@ -334,7 +334,7 @@ class LoanApplicationService
      * (sisa pokok + pinjaman disetujui yang belum cair + pengajuan baru) tidak boleh melebihi
      * kelipatan total simpanannya.
      */
-    private function assertWithinSavingsLimit(Member $member, float $amount, LoanType $loanType): void
+    public function assertWithinSavingsLimit(Member $member, float $amount, LoanType $loanType): void
     {
         if ($loanType->max_savings_multiplier === null) {
             return;

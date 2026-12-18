@@ -2,6 +2,7 @@
 
 use App\Enums\CooperativeType;
 use App\Exceptions\LoanOperationException;
+use App\Filament\Resources\Loans\Pages\LoanCollectibilityReport;
 use App\Models\Cooperative;
 use App\Models\Loan;
 use App\Models\LoanPayment;
@@ -11,9 +12,14 @@ use App\Models\Member;
 use App\Models\MemberBankAccount;
 use App\Models\PaymentMethod;
 use App\Models\User;
+use App\Services\LoanCollectibilityService;
 use App\Services\LoanPaymentService;
+use App\Services\NotificationService;
 use App\Services\Settlement\LoanPaymentSettlementService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);
@@ -260,4 +266,129 @@ it('menagih denda bersama angsuran dan mencatatnya sebagai pembayaran denda saat
         ->and((float) $schedule->penalty_paid)->toBe(4080.0)
         ->and((float) $schedule->penalty_remaining)->toBe(0.0)
         ->and($schedule->status)->toBe('paid');
+});
+
+it('mengirim pengingat angsuran H-3 dan H+1 sekali saja per hari', function (): void {
+    $ctx = makeActiveLoanWithSchedules(3);
+    $memberUser = User::factory()->create(['cooperative_id' => $ctx['cooperative']->id]);
+    $ctx['member']->update(['user_id' => $memberUser->id]);
+
+    $ctx['schedules'][0]->update(['due_date' => now()->addDays(3)->toDateString()]);
+    $ctx['schedules'][1]->update(['due_date' => now()->subDay()->toDateString(), 'status' => 'overdue']);
+    $ctx['schedules'][2]->update(['due_date' => now()->addDays(10)->toDateString()]);
+
+    $this->artisan('loan:send-installment-reminders')->assertSuccessful();
+    $this->artisan('loan:send-installment-reminders')->assertSuccessful();
+
+    $bodies = $memberUser->notifications()->get()->pluck('data.body');
+
+    expect($bodies)->toHaveCount(2)
+        ->and($bodies->filter(fn ($body) => str_contains($body, '3 hari lagi')))->toHaveCount(1)
+        ->and($bodies->filter(fn ($body) => str_contains($body, 'telah lewat jatuh tempo')))->toHaveCount(1);
+});
+
+it('tidak mengirim pengingat untuk angsuran lunas atau pinjaman yang tidak aktif', function (): void {
+    $ctx = makeActiveLoanWithSchedules(2);
+    $memberUser = User::factory()->create(['cooperative_id' => $ctx['cooperative']->id]);
+    $ctx['member']->update(['user_id' => $memberUser->id]);
+
+    $ctx['schedules'][0]->update(['due_date' => now()->addDays(3)->toDateString(), 'status' => 'paid']);
+    $ctx['schedules'][1]->update(['due_date' => now()->addDays(3)->toDateString()]);
+    $ctx['loan']->update(['status' => 'completed']);
+
+    $this->artisan('loan:send-installment-reminders')->assertSuccessful();
+
+    expect($memberUser->notifications()->count())->toBe(0);
+});
+
+it('mengirim WhatsApp hanya bila diaktifkan lewat konfigurasi', function (): void {
+    Http::fake(['*' => Http::response(['status' => true], 200)]);
+    config(['services.fonnte.api_token' => 'token-test', 'services.fonnte.base_url' => 'https://api.fonnte.test']);
+
+    $ctx = makeActiveLoanWithSchedules(1);
+    $ctx['member']->update(['phone' => '081234567890']);
+    $ctx['schedules'][0]->update(['due_date' => now()->addDays(3)->toDateString()]);
+
+    config(['services.fonnte.loan_reminders' => false]);
+    $this->artisan('loan:send-installment-reminders')->assertSuccessful();
+    Http::assertNothingSent();
+
+    Cache::flush();
+    config(['services.fonnte.loan_reminders' => true]);
+    $this->artisan('loan:send-installment-reminders')->assertSuccessful();
+
+    Http::assertSent(fn ($request) => str_contains($request->url(), '/send')
+        && $request['target'] === '6281234567890'
+        && str_contains($request['message'], '3 hari lagi'));
+});
+
+it('mengklasifikasikan kolektibilitas, sisa pokok, penyisihan, dan rasio NPL', function (): void {
+    $service = app(LoanCollectibilityService::class);
+
+    expect($service->classify(0)['key'])->toBe('lancar')
+        ->and($service->classify(30)['key'])->toBe('lancar')
+        ->and($service->classify(31)['key'])->toBe('kurang_lancar')
+        ->and($service->classify(61)['key'])->toBe('diragukan')
+        ->and($service->classify(91)['key'])->toBe('macet')
+        ->and($service->minDaysLate('kurang_lancar'))->toBe(31)
+        ->and($service->minDaysLate('macet'))->toBe(91);
+
+    $ctx = makeActiveLoanWithSchedules(2);
+    // Angsuran 1 terlambat 45 hari (kurang lancar), angsuran 2 belum jatuh tempo.
+    $ctx['schedules'][0]->update(['due_date' => now()->subDays(45)->toDateString(), 'status' => 'overdue']);
+
+    $summary = $service->summary($ctx['cooperative']->id);
+
+    // Sisa pokok = 2 x 100.000; kurang lancar => penyisihan 10%.
+    expect($summary['total_loans'])->toBe(1)
+        ->and($summary['total_outstanding'])->toBe(200000.0)
+        ->and($summary['levels']['kurang_lancar']['loans'])->toBe(1)
+        ->and($summary['total_provision'])->toBe(20000.0)
+        ->and($summary['npl_ratio'])->toBe(100.0);
+});
+
+it('tidak memasukkan pinjaman lunas atau tanpa angsuran terlambat sebagai bermasalah', function (): void {
+    $service = app(LoanCollectibilityService::class);
+
+    $ctx = makeActiveLoanWithSchedules(2);
+    $summary = $service->summary($ctx['cooperative']->id);
+
+    expect($summary['levels']['lancar']['loans'])->toBe(1)
+        ->and($summary['npl_ratio'])->toBe(0.0)
+        ->and($summary['total_provision'])->toBe(1000.0);
+
+    $ctx['loan']->loanSchedules()->update(['status' => 'paid']);
+
+    expect($service->summary($ctx['cooperative']->id)['total_loans'])->toBe(0);
+});
+
+it('memberi tahu admin saat jurnal otomatis pinjaman gagal dibuat', function (): void {
+    $ctx = makeActiveLoanWithSchedules(1);
+    Permission::findOrCreate('receive_admin_notifications', 'web');
+
+    setPermissionsTeamId($ctx['cooperative']->id);
+
+    $admin = User::factory()->create(['cooperative_id' => $ctx['cooperative']->id]);
+    $admin->givePermissionTo('receive_admin_notifications');
+    $other = User::factory()->create(['cooperative_id' => $ctx['cooperative']->id]);
+
+    NotificationService::notifyAdminsLoanJournalFailed($ctx['cooperative']->id, 'pencairan pinjaman', 'LOAN-X');
+
+    expect($admin->notifications()->where('data->title', 'Jurnal Otomatis Pinjaman Gagal')->count())->toBe(1)
+        ->and($other->notifications()->count())->toBe(0);
+});
+
+it('merender halaman laporan kolektibilitas pinjaman beserta datanya', function (): void {
+    $ctx = makeActiveLoanWithSchedules(2);
+    $ctx['schedules'][0]->update(['due_date' => now()->subDays(100)->toDateString(), 'status' => 'overdue']);
+
+    $this->actingAs(User::factory()->ops()->create());
+    Filament\Facades\Filament::setCurrentPanel(Filament\Facades\Filament::getPanel('admin'));
+    Filament\Facades\Filament::setTenant($ctx['cooperative'], isQuiet: true);
+
+    Livewire\Livewire::test(LoanCollectibilityReport::class)
+        ->assertSuccessful()
+        ->assertSee('Anggota Guard')
+        ->assertSee('Macet')
+        ->assertSee('Rasio NPL 100,00%');
 });

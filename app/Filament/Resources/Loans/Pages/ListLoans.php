@@ -22,6 +22,11 @@ class ListLoans extends ListRecords
                 ->label('Ajukan Pinjaman')
                 ->icon('heroicon-o-plus-circle')
                 ->modalHeading('Pengajuan Pinjaman'),
+            Action::make('collectibilityReport')
+                ->label('Kolektibilitas')
+                ->icon('heroicon-o-chart-bar')
+                ->color('gray')
+                ->url(fn (): string => LoanResource::getUrl('collectibility')),
             Action::make('manageLoanTypes')
                 ->label('Atur Jenis Pinjaman')
                 ->icon('heroicon-o-cog-6-tooth')

@@ -1248,4 +1248,25 @@ class NotificationService
             Log::error('Failed to send order on hold notification: '.$e->getMessage());
         }
     }
+
+    /**
+     * Beri tahu admin bahwa jurnal otomatis pinjaman gagal dibuat (mis. akun COA belum ada).
+     */
+    public static function notifyAdminsLoanJournalFailed(int $cooperativeId, string $context, string $number): void
+    {
+        try {
+            $admins = self::getAdminNotificationUsers($cooperativeId);
+
+            foreach ($admins as $admin) {
+                Notification::make()
+                    ->title('Jurnal Otomatis Pinjaman Gagal')
+                    ->icon('heroicon-o-exclamation-triangle')
+                    ->danger()
+                    ->body("Jurnal otomatis {$context} {$number} gagal dibuat. Periksa akun Kas/Bank (1101/1102), Pinjaman Anggota (1109), Jasa Pinjaman (4109), dan Pendapatan Lainnya (4205) di Bagan Akun, lalu buat jurnal secara manual bila perlu.")
+                    ->sendToDatabase($admin, isEventDispatched: true);
+            }
+        } catch (\Exception $e) {
+            Log::error('Failed to send loan journal failure notification: '.$e->getMessage());
+        }
+    }
 }

@@ -38,6 +38,8 @@ return [
     'fonnte' => [
         'base_url' => env('FONTTE_BASE_URL', 'https://api.fonnte.com'),
         'api_token' => env('FONTTE_API_TOKEN'),
+        // Kirim pengingat angsuran pinjaman lewat WhatsApp (berbayar per pesan); default hanya notifikasi aplikasi.
+        'loan_reminders' => (bool) env('FONTTE_LOAN_REMINDERS', false),
     ],
 
     'btn' => [

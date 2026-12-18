@@ -26,6 +26,12 @@ Schedule::command('loan:update-overdue-schedules')
     ->description('Update angsuran pinjaman terlambat, denda keterlambatan, dan status pinjaman macet')
     ->withoutOverlapping();
 
+// Pinjaman: pengingat angsuran H-3 dan H+1 (setelah status terlambat dan denda diperbarui pukul 00:15)
+Schedule::command('loan:send-installment-reminders')
+    ->dailyAt('08:30')
+    ->description('Kirim pengingat angsuran pinjaman jatuh tempo dan terlambat')
+    ->withoutOverlapping();
+
 // Schedule command untuk auto-complete order yang sudah delivered lebih dari 1 hari (24 jam)
 Schedule::command('order:auto-complete-delivered --days=1')
     ->dailyAt('01:00')

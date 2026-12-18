@@ -290,6 +290,7 @@ class OrderCheckoutService
             $paymentMethod = PaymentGatewayApiHelper::resolvePaymentMethod(
                 $paymentMethodId,
                 $cooperativeId,
+                'marketplace',
             );
         } catch (RuntimeException) {
             throw OrderOperationException::notFound(

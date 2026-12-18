@@ -752,7 +752,7 @@ class NotificationService
                 ->title('Pengunduran Diri Disetujui')
                 ->icon('heroicon-o-check-circle')
                 ->success()
-                ->body("Pengajuan pengunduran diri Anda telah disetujui. Tanggal efektif pengunduran diri: {$resignDate}.")
+                ->body("Pengajuan pengunduran diri Anda telah disetujui. Tanggal efektif pengunduran diri: {$resignDate}. Saldo simpanan Anda akan dicairkan oleh pengurus koperasi.")
                 ->sendToDatabase($member->user, isEventDispatched: true);
 
             Log::info("Member resignation approval notification sent to member {$member->id}");

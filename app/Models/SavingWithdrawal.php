@@ -12,6 +12,8 @@ class SavingWithdrawal extends Model
 {
     use GuardsFinancialDeletion, SoftDeletes;
 
+    public const RESIGNATION_REASON = 'Pengunduran diri anggota';
+
     protected $fillable = [
         'cooperative_id',
         'member_id',
@@ -39,6 +41,14 @@ class SavingWithdrawal extends Model
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',
     ];
+
+    /**
+     * Penarikan yang dibuat otomatis saat pengunduran diri disetujui; hanya boleh dicairkan.
+     */
+    public function isFromResignation(): bool
+    {
+        return $this->reason === self::RESIGNATION_REASON;
+    }
 
     /**
      * Get the cooperative that owns the saving withdrawal.
@@ -106,6 +116,6 @@ class SavingWithdrawal extends Model
 
     public function isDeletionLocked(bool $forceDelete = false): bool
     {
-        return $this->getOriginal('status') === 'disbursed';
+        return $this->getOriginal('status') === 'disbursed' || $this->isFromResignation();
     }
 }

@@ -220,15 +220,25 @@ class Member extends Model
             return;
         }
 
-        $existingObligation = SavingObligation::query()
+        $obligations = SavingObligation::query()
             ->where('member_id', $this->id)
-            ->where('saving_type_id', $pokokSavingType->id)
-            ->first();
+            ->where('saving_type_id', $pokokSavingType->id);
 
-        if ($existingObligation) {
+        // Tagihan yang belum lunas masih berlaku. Yang sudah lunas dianggap cukup selama pokoknya
+        // masih tersimpan; kalau sudah dikembalikan (anggota pernah keluar), anggota ditagih lagi.
+        if ((clone $obligations)->where('status', '!=', 'paid')->exists()) {
             return;
         }
 
+        $pokokStillHeld = SavingAccount::query()
+            ->where('member_id', $this->id)
+            ->where('saving_type_id', $pokokSavingType->id)
+            ->where('balance', '>', 0)
+            ->exists();
+
+        if ($obligations->exists() && $pokokStillHeld) {
+            return;
+        }
         $period = $this->obligationPeriodFromJoinDate();
 
         SavingObligation::create([

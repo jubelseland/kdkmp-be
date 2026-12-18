@@ -220,7 +220,7 @@ class SavingWithdrawalsTable
                         ->label(fn ($record): string => $record?->status === 'approved' ? 'Batalkan Persetujuan' : 'Tolak')
                         ->icon('heroicon-o-x-circle')
                         ->color('danger')
-                        ->visible(fn ($record) => $record && in_array($record->status, ['requested', 'approved'], true))
+                        ->visible(fn ($record) => $record && in_array($record->status, ['requested', 'approved'], true) && ! $record->isFromResignation())
                         ->requiresConfirmation()
                         ->modalHeading(fn ($record): string => $record?->status === 'approved' ? 'Batalkan Penarikan yang Sudah Disetujui' : 'Tolak Permintaan Penarikan Simpanan')
                         ->modalDescription('Penarikan akan berstatus ditolak dan anggota diberi tahu. Saldo rekening tidak berubah.')

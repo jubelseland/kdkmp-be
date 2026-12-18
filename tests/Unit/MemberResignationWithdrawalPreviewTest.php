@@ -12,7 +12,7 @@ use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);
 
-it('mengembalikan preview saldo pokok dan wajib untuk approve pengunduran diri', function (): void {
+it('mengembalikan preview seluruh saldo simpanan untuk approve pengunduran diri', function (): void {
     $suffix = uniqid();
 
     $cooperative = Cooperative::create([
@@ -99,8 +99,7 @@ it('mengembalikan preview saldo pokok dan wajib untuk approve pengunduran diri',
 
     $preview = app(MemberResignationService::class)->getWithdrawalPreview($resignation);
 
-    expect($preview['items'])->toHaveCount(2)
-        ->and($preview['total'])->toBe(150000.0)
-        ->and(collect($preview['items'])->pluck('name')->all())->toContain('Simpanan Pokok', 'Simpanan Wajib')
-        ->and(collect($preview['items'])->pluck('name')->all())->not->toContain('Simpanan Sukarela');
+    expect($preview['items'])->toHaveCount(3)
+        ->and($preview['total'])->toBe(1149999.0)
+        ->and(collect($preview['items'])->pluck('name')->all())->toContain('Simpanan Pokok', 'Simpanan Wajib', 'Simpanan Sukarela');
 });

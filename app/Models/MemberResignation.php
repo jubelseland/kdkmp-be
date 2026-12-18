@@ -3,13 +3,14 @@
 namespace App\Models;
 
 use App\Helpers\NumberGenerator;
+use App\Traits\GuardsFinancialDeletion;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class MemberResignation extends Model
 {
-    use SoftDeletes;
+    use GuardsFinancialDeletion, SoftDeletes;
 
     protected $fillable = [
         'cooperative_id',
@@ -81,6 +82,14 @@ class MemberResignation extends Model
     public function approvedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    /**
+     * Pengajuan yang sudah disetujui atau ditolak adalah riwayat keanggotaan, jadi tidak boleh dihapus.
+     */
+    public function isDeletionLocked(bool $forceDelete = false): bool
+    {
+        return ! $this->isPending();
     }
 
     /**

@@ -187,6 +187,10 @@ class SavingWithdrawalService
         return DB::transaction(function () use ($withdrawal, $notes, $approvedById): SavingWithdrawal {
             $this->lockWithdrawal($withdrawal);
 
+            if ($withdrawal->isFromResignation()) {
+                throw new RuntimeException('Penarikan hasil pengunduran diri tidak dapat dibatalkan, anggota sudah keluar. Cairkan saldonya.');
+            }
+
             // Yang sudah disetujui tetapi belum dicairkan masih boleh dibatalkan pengurus.
             if (! in_array($withdrawal->status, ['requested', 'approved'], true)) {
                 throw new RuntimeException('Hanya penarikan yang belum dicairkan yang dapat ditolak.');

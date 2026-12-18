@@ -34,7 +34,7 @@ class OrderPolicy
 
     public function delete(AuthUser $authUser, Order $order): bool
     {
-        return $authUser->can('Delete:Order');
+        return $authUser->can('Delete:Order') && ! $order->hasLiveVirtualAccount();
     }
 
     public function deleteAny(AuthUser $authUser): bool
@@ -49,7 +49,7 @@ class OrderPolicy
 
     public function forceDelete(AuthUser $authUser, Order $order): bool
     {
-        return $authUser->can('ForceDelete:Order');
+        return $authUser->can('ForceDelete:Order') && ! $order->hasLiveVirtualAccount();
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool

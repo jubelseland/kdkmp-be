@@ -123,6 +123,25 @@ class OrderLifecycleService
                 );
             }
 
+            $order->loadMissing('paymentMethod');
+
+            // Metode otomatis: pesanan baru berstatus confirmed setelah uang masuk. Yang masih pending berarti belum
+            // dibayar (VA belum dibuat, gagal, atau kedaluwarsa), jadi tidak boleh diproses admin.
+            if ($order->status === 'pending' && $order->paymentMethod?->isAutomatic()) {
+                throw OrderOperationException::unprocessable(
+                    'Pesanan ini dibayar lewat Virtual Account yang belum dibuat atau belum dibayar. Pesanan baru bisa diproses setelah pembayaran masuk.',
+                    'order.cannot_approve',
+                );
+            }
+
+            // Admin mewajibkan bukti transfer, jadi pesanan tanpa bukti tidak bisa disetujui.
+            if ($order->status === 'pending' && $order->paymentMethod?->requires_proof && blank($order->transfer_proof)) {
+                throw OrderOperationException::unprocessable(
+                    'Pesanan ini belum punya bukti transfer, padahal metode pembayarannya mewajibkan bukti.',
+                    'order.transfer_proof_required',
+                );
+            }
+
             foreach ($order->unverifiedCheckoutSiblings()->prepend($order) as $approvedOrder) {
                 $approvedOrder->fill([
                     'status' => 'processed',

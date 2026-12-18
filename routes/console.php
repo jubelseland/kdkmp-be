@@ -172,3 +172,9 @@ Schedule::command('pimpinan:send-follow-up-reminders')
     ->dailyAt('07:00')
     ->description('Pengingat batas tindak lanjut rekomendasi monitoring ke koperasi')
     ->withoutOverlapping();
+
+// Jurnal otomatis yang gagal dibuat dicoba ulang berkala agar penjualan tidak hilang dari laporan.
+Schedule::command('journal:retry-failed')
+    ->everyFifteenMinutes()
+    ->withoutOverlapping()
+    ->onOneServer();

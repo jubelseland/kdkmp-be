@@ -56,6 +56,22 @@ class CartRepository implements CartRepositoryInterface
             ->first();
     }
 
+    /**
+     * Jumlah (dalam satuan dasar) produk ini di keranjang pembeli pada satuan lain.
+     * Dipakai agar stok dicek dari total semua satuan, mis. 1 pcs + 1 karton.
+     */
+    public function baseQuantityInOtherUnits(User $buyer, int $productId, ?int $exceptCartId = null, ?int $exceptProductUnitId = null): int
+    {
+        return (int) Cart::query()
+            ->ownedBy($buyer)
+            ->where('product_id', $productId)
+            ->when($exceptCartId, fn ($query, $id) => $query->where('id', '!=', $id))
+            ->when($exceptProductUnitId, fn ($query, $id) => $query->where('product_unit_id', '!=', $id))
+            ->with('productUnit')
+            ->get()
+            ->sum(fn (Cart $cart): int => (int) $cart->quantity * max(1, (int) ($cart->productUnit?->conversion_factor ?? 1)));
+    }
+
     public function create(array $data): Cart
     {
         return Cart::query()->create($data);
@@ -68,5 +84,15 @@ class CartRepository implements CartRepositoryInterface
         }
 
         Cart::query()->whereIn('id', $ids)->delete();
+    }
+
+    /** Kembalikan item keranjang yang baru dihapus (mis. checkout dibatalkan karena pembayaran gagal dibuat). */
+    public function restoreByIds(array $ids): void
+    {
+        if ($ids === []) {
+            return;
+        }
+
+        Cart::withTrashed()->whereIn('id', $ids)->restore();
     }
 }

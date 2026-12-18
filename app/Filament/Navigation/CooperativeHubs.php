@@ -28,6 +28,11 @@ final class CooperativeHubs
                         'description' => 'Catat dan periksa transaksi debit dan kredit.',
                         'icon' => 'heroicon-o-pencil-square',
                     ],
+                    Resources\JournalFailures\JournalFailureResource::class => [
+                        'label' => 'Jurnal Gagal',
+                        'description' => 'Transaksi yang belum masuk laporan karena jurnalnya gagal dibuat.',
+                        'icon' => 'heroicon-o-exclamation-triangle',
+                    ],
                     Resources\FixedAssets\FixedAssetResource::class => [
                         'label' => 'Pembelian Aset Tetap',
                         'description' => 'Catat pembelian aset beserta penyusutannya.',

@@ -2,6 +2,7 @@
 
 namespace App\Observers;
 
+use App\Exceptions\OrderOperationException;
 use App\Models\Courier;
 use App\Models\DeliverySetting;
 use App\Models\Order;
@@ -150,6 +151,14 @@ class OrderObserver
      */
     public function deleting(Order $order): void
     {
+        // VA yang masih aktif tetap bisa dibayar anggota; menghapus pesanannya membuat uang masuk tanpa pesanan.
+        if ($order->hasLiveVirtualAccount()) {
+            throw OrderOperationException::unprocessable(
+                'Pesanan tidak bisa dihapus karena Virtual Account-nya masih aktif.',
+                'order.cannot_delete',
+            );
+        }
+
         // Force delete atas pesanan yang sudah di-soft delete: sudah diproses pada penghapusan pertama.
         if ($order->trashed() || $order->status === 'cancelled') {
             return;

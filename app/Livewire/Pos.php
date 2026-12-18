@@ -18,8 +18,8 @@ use App\Models\Store;
 use App\Models\User;
 use App\Services\AutoJournalService;
 use App\Services\MemberCreditService;
-use App\Services\PosShiftReportBuilder;
 use App\Services\PosReceiptPayloadBuilder;
+use App\Services\PosShiftReportBuilder;
 use App\Services\PosShiftService;
 use App\Services\ProductFifoStockService;
 use App\Support\MediaUrl;
@@ -1113,7 +1113,8 @@ class Pos extends Component implements HasActions, HasSchemas
     {
         return PaymentMethod::query()
             ->where('cooperative_id', Auth::user()?->cooperative_id)
-            ->where('is_active', true);
+            ->where('is_active', true)
+            ->forCashier();
     }
 
     protected function isCashMethod(PaymentMethod $paymentMethod): bool
@@ -1547,6 +1548,13 @@ class Pos extends Component implements HasActions, HasSchemas
         $paymentMethod = $this->payment_method_id
             ? $this->availablePaymentMethodsQuery()->find($this->payment_method_id)
             : null;
+
+        // Metode yang tidak tersedia di kasir (mis. Virtual Account) ditolak di server, walau ID-nya dikirim manual.
+        if ($this->payment_method_id && ! $paymentMethod) {
+            $this->rejectCheckout('Metode pembayaran tidak tersedia', 'Metode ini tidak bisa dipakai di kasir. Pilih tunai, transfer manual, QRIS, atau kredit anggota.');
+
+            return;
+        }
 
         if ($paymentMethod) {
             $this->is_cash = $this->isCashMethod($paymentMethod);

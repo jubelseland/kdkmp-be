@@ -2,9 +2,11 @@
 
 namespace App\Filament\Resources\Loans\Pages;
 
+use App\Exports\LoanCollectibilityExport;
 use App\Filament\Resources\Loans\LoanResource;
 use App\Models\Loan;
 use App\Services\LoanCollectibilityService;
+use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\Page;
 use Filament\Tables\Columns\TextColumn;
@@ -13,6 +15,7 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Maatwebsite\Excel\Facades\Excel;
 
 /**
  * Laporan kolektibilitas pinjaman: kualitas, sisa pokok, penyisihan piutang, dan rasio NPL.
@@ -33,6 +36,20 @@ class LoanCollectibilityReport extends Page implements HasTable
         'diragukan' => 'danger',
         'macet' => 'danger',
     ];
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('exportExcel')
+                ->label('Ekspor Excel')
+                ->icon('heroicon-o-arrow-down-tray')
+                ->color('success')
+                ->action(fn () => Excel::download(
+                    new LoanCollectibilityExport((int) Filament::getTenant()?->getKey(), app(LoanCollectibilityService::class)),
+                    'Kolektibilitas_Pinjaman_'.now()->format('Y-m-d_His').'.xlsx',
+                )),
+        ];
+    }
 
     public function getSubheading(): ?string
     {

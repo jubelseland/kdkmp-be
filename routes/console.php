@@ -26,6 +26,12 @@ Schedule::command('loan:update-overdue-schedules')
     ->description('Update angsuran pinjaman terlambat, denda keterlambatan, dan status pinjaman macet')
     ->withoutOverlapping();
 
+// Pinjaman: jurnal penyesuaian PPAP (draft) setiap akhir bulan, setelah status terlambat diperbarui
+Schedule::command('loan:post-provision-journals')
+    ->lastDayOfMonth('23:00')
+    ->description('Buat jurnal penyesuaian penyisihan pinjaman tak tertagih (PPAP) bulanan')
+    ->withoutOverlapping();
+
 // Pinjaman: pengingat angsuran H-3 dan H+1 (setelah status terlambat dan denda diperbarui pukul 00:15)
 Schedule::command('loan:send-installment-reminders')
     ->dailyAt('08:30')

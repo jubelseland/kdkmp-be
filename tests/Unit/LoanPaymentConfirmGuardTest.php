@@ -2,10 +2,13 @@
 
 use App\Enums\CooperativeType;
 use App\Exceptions\LoanOperationException;
+use App\Exports\LoanCollectibilityExport;
 use App\Filament\Resources\Loans\Pages\CreateLoan;
 use App\Filament\Resources\Loans\Pages\LoanCollectibilityReport;
 use App\Filament\Resources\LoanTypes\Pages\CreateLoanType;
+use App\Models\ChartOfAccount;
 use App\Models\Cooperative;
+use App\Models\JournalEntry;
 use App\Models\Loan;
 use App\Models\LoanPayment;
 use App\Models\LoanSchedule;
@@ -16,6 +19,7 @@ use App\Models\PaymentMethod;
 use App\Models\SavingAccount;
 use App\Models\SavingType;
 use App\Models\User;
+use App\Services\AutoJournalService;
 use App\Services\LoanApplicationService;
 use App\Services\LoanCollectibilityService;
 use App\Services\LoanPaymentService;
@@ -507,4 +511,95 @@ it('menampilkan field batas tenor dan plafon pada form jenis pinjaman dan membuk
 
     Livewire\Livewire::test(CreateLoan::class)
         ->assertSuccessful();
+});
+
+function makeProvisionAccounts(): void
+{
+    foreach ([
+        ['1110', 'Penyisihan Pinjaman Tak Tertagih', 'asset', 'credit'],
+        ['5214', 'Beban Penyisihan Pinjaman Tak Tertagih', 'expense', 'debit'],
+    ] as [$code, $name, $type, $normal]) {
+        ChartOfAccount::create([
+            'code' => $code,
+            'name' => $name,
+            'account_type' => $type,
+            'category' => 'Uji',
+            'normal_balance' => $normal,
+            'level' => 1,
+            'order' => 1,
+            'is_active' => true,
+            'is_locked' => false,
+        ]);
+    }
+}
+
+it('membuat jurnal draft PPAP dari kebutuhan penyisihan: beban 5214 didebit, penyisihan 1110 dikredit', function (): void {
+    makeProvisionAccounts();
+    $ctx = makeActiveLoanWithSchedules();
+    $ctx['schedules'][0]->update(['due_date' => now()->subDays(100)->toDateString(), 'status' => 'overdue']);
+
+    $this->artisan('loan:post-provision-journals')->assertSuccessful();
+
+    $journal = JournalEntry::query()->where('reference_type', 'loan_provision')->firstOrFail();
+    $details = $journal->details()->with('chartOfAccount')->get();
+
+    expect($journal->status)->toBe('draft')
+        ->and($journal->journal_type)->toBe('adjusting')
+        ->and((float) $details->firstWhere('chartOfAccount.code', '5214')->debit_amount)->toBe(200000.0)
+        ->and((float) $details->firstWhere('chartOfAccount.code', '1110')->credit_amount)->toBe(200000.0);
+});
+
+it('tidak membuat jurnal PPAP ganda pada tanggal yang sama atau bila tidak ada selisih', function (): void {
+    makeProvisionAccounts();
+    $ctx = makeActiveLoanWithSchedules();
+    $cooperativeId = $ctx['cooperative']->id;
+
+    expect(AutoJournalService::createLoanProvisionAdjustment($cooperativeId, 0.0))->toBeNull();
+
+    $first = AutoJournalService::createLoanProvisionAdjustment($cooperativeId, 200000.0);
+    $second = AutoJournalService::createLoanProvisionAdjustment($cooperativeId, 300000.0);
+
+    expect($first)->not->toBeNull()
+        ->and($second)->toBeNull()
+        ->and(JournalEntry::query()->where('reference_type', 'loan_provision')->count())->toBe(1);
+});
+
+it('hanya menjurnal selisih PPAP bulan berikutnya dan membalik bila kebutuhan turun', function (): void {
+    makeProvisionAccounts();
+    $ctx = makeActiveLoanWithSchedules();
+    $cooperativeId = $ctx['cooperative']->id;
+
+    AutoJournalService::createLoanProvisionAdjustment($cooperativeId, 200000.0, now()->subMonth()->toDateString());
+    $increase = AutoJournalService::createLoanProvisionAdjustment($cooperativeId, 250000.0, now()->subDays(10)->toDateString());
+    $decrease = AutoJournalService::createLoanProvisionAdjustment($cooperativeId, 100000.0, now()->toDateString());
+
+    expect((float) $increase->details()->sum('debit_amount'))->toBe(50000.0)
+        ->and((float) $decrease->details()->sum('debit_amount'))->toBe(150000.0)
+        ->and($decrease->details()->with('chartOfAccount')->get()->firstWhere('debit_amount', '>', 0)->chartOfAccount->code)->toBe('1110');
+});
+
+it('mengekspor laporan kolektibilitas ke Excel dengan ringkasan dan daftar pinjaman', function (): void {
+    $ctx = makeActiveLoanWithSchedules(2);
+    $ctx['schedules'][0]->update(['due_date' => now()->subDays(100)->toDateString(), 'status' => 'overdue']);
+
+    [$summary, $loans] = (new LoanCollectibilityExport($ctx['cooperative']->id, app(LoanCollectibilityService::class)))->sheets();
+
+    $summaryRows = collect($summary->array());
+    $loanRows = $loans->array();
+
+    expect($summaryRows->firstWhere(0, 'Macet'))->toBe(['Macet', 1, 200000.0, 200000.0])
+        ->and($summaryRows->firstWhere(0, 'Rasio NPL (%)')[1])->toBe(100.0)
+        ->and($loanRows)->toHaveCount(1)
+        ->and($loanRows[0][0])->toBe('LOAN-GUARD-'.substr($ctx['loan']->loan_number, 11))
+        ->and($loanRows[0][1])->toBe('Anggota Guard')
+        ->and($loanRows[0][4])->toBe('Macet')
+        ->and($loanRows[0][5])->toBe(200000.0);
+
+    $this->actingAs(User::factory()->ops()->create());
+    Filament\Facades\Filament::setCurrentPanel(Filament\Facades\Filament::getPanel('admin'));
+    Filament\Facades\Filament::setTenant($ctx['cooperative'], isQuiet: true);
+
+    Livewire\Livewire::test(LoanCollectibilityReport::class)
+        ->callAction('exportExcel')
+        ->assertFileDownloaded();
 });

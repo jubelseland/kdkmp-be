@@ -428,6 +428,93 @@ class AutoJournalService
     }
 
     /**
+     * Jurnal penyesuaian PPAP: menyamakan saldo Penyisihan Pinjaman Tak Tertagih (1110)
+     * dengan penyisihan yang dibutuhkan. Hanya selisihnya yang dijurnal, berstatus draft.
+     * Satu jurnal per koperasi per tanggal; mengembalikan null bila tidak ada selisih atau sudah ada.
+     */
+    public static function createLoanProvisionAdjustment(int $cooperativeId, float $requiredProvision, ?string $journalDate = null): ?JournalEntry
+    {
+        try {
+            $journalDate ??= now()->toDateString();
+
+            $alreadyExists = JournalEntry::query()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('reference_type', 'loan_provision')
+                ->whereDate('journal_date', $journalDate)
+                ->exists();
+
+            if ($alreadyExists) {
+                return null;
+            }
+
+            $provisionAccount = ChartOfAccount::where('code', '1110')->first();
+            $expenseAccount = ChartOfAccount::where('code', '5214')->first();
+
+            if (! $provisionAccount || ! $expenseAccount) {
+                Log::error("AutoJournalService: Akun PPAP (1110/5214) tidak ditemukan untuk koperasi #{$cooperativeId}");
+
+                return null;
+            }
+
+            $currentBalance = (float) JournalEntryDetail::query()
+                ->where('chart_of_account_id', $provisionAccount->id)
+                ->whereHas('journalEntry', fn ($query) => $query
+                    ->where('cooperative_id', $cooperativeId)
+                    ->where('status', '!=', 'reversed')
+                    ->whereDate('journal_date', '<=', $journalDate))
+                ->selectRaw('COALESCE(SUM(credit_amount - debit_amount), 0) as balance')
+                ->value('balance');
+
+            $difference = round($requiredProvision - $currentBalance, 2);
+
+            if (abs($difference) < 1) {
+                return null;
+            }
+
+            $amount = abs($difference);
+            $isIncrease = $difference > 0;
+            $formatted = number_format($amount, 0, ',', '.');
+
+            return DB::transaction(function () use ($cooperativeId, $journalDate, $provisionAccount, $expenseAccount, $amount, $isIncrease, $requiredProvision, $currentBalance, $formatted): JournalEntry {
+                $journalEntry = JournalEntry::create([
+                    'cooperative_id' => $cooperativeId,
+                    'journal_date' => $journalDate,
+                    'description' => ($isIncrease ? 'Penambahan' : 'Pengurangan')." Penyisihan Pinjaman Tak Tertagih (PPAP) - Rp {$formatted}",
+                    'journal_type' => 'adjusting',
+                    'reference_type' => 'loan_provision',
+                    'reference_id' => $cooperativeId,
+                    'status' => 'draft',
+                    'notes' => 'Jurnal otomatis PPAP. Kebutuhan penyisihan Rp '.number_format($requiredProvision, 0, ',', '.').', saldo 1110 sebelumnya Rp '.number_format($currentBalance, 0, ',', '.').'.',
+                ]);
+
+                JournalEntryDetail::create([
+                    'journal_entry_id' => $journalEntry->id,
+                    'chart_of_account_id' => $isIncrease ? $expenseAccount->id : $provisionAccount->id,
+                    'debit_amount' => $amount,
+                    'credit_amount' => 0,
+                    'description' => $isIncrease ? 'Beban Penyisihan Pinjaman Tak Tertagih' : 'Pengurangan Penyisihan Pinjaman Tak Tertagih',
+                    'order' => 0,
+                ]);
+
+                JournalEntryDetail::create([
+                    'journal_entry_id' => $journalEntry->id,
+                    'chart_of_account_id' => $isIncrease ? $provisionAccount->id : $expenseAccount->id,
+                    'debit_amount' => 0,
+                    'credit_amount' => $amount,
+                    'description' => $isIncrease ? 'Penyisihan Pinjaman Tak Tertagih' : 'Pemulihan Beban Penyisihan',
+                    'order' => 1,
+                ]);
+
+                return $journalEntry;
+            });
+        } catch (\Exception $e) {
+            Log::error("Failed to create PPAP adjustment journal for cooperative #{$cooperativeId}: ".$e->getMessage());
+
+            return null;
+        }
+    }
+
+    /**
      * Create reversal journal entry for loan
      */
     public static function reverseFromLoan(Loan $loan): ?JournalEntry

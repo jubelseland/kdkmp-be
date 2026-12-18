@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Models\ChartOfAccount;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryDetail;
+use App\Models\JournalFailure;
 use App\Models\MemberReceivable;
 use App\Models\MemberReceivablePayment;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,8 @@ use Illuminate\Support\Facades\Log;
  */
 class MemberCreditJournalService
 {
+    private ?string $lastError = null;
+
     public const CASH_ACCOUNT = '1101';
 
     public const BANK_ACCOUNT = '1102';
@@ -102,10 +105,13 @@ class MemberCreditJournalService
                     ]);
                 }
 
+                JournalFailureService::track($payment, JournalFailure::KIND_CREDIT_PAYMENT_REVERSAL, $journal);
+
                 return $journal;
             });
         } catch (\Throwable $e) {
             report($e);
+            JournalFailureService::track($payment, JournalFailure::KIND_CREDIT_PAYMENT_REVERSAL, null, $e->getMessage());
 
             return null;
         }
@@ -136,6 +142,7 @@ class MemberCreditJournalService
 
         if (! $expense) {
             Log::error("MemberCreditJournalService: akun beban hapus buku tagihan #{$receivable->id} tidak ditemukan.");
+            JournalFailureService::track($receivable, JournalFailure::KIND_CREDIT_WRITE_OFF, null, 'Akun beban hapus buku tidak ditemukan.');
 
             return null;
         }
@@ -177,12 +184,32 @@ class MemberCreditJournalService
      */
     private function create(MemberReceivablePayment|MemberReceivable $reference, string $description, array $lines, ?string $notes = null): ?JournalEntry
     {
+        $this->lastError = null;
+
+        $journal = $this->build($reference, $description, $lines, $notes);
+
+        JournalFailureService::track(
+            $reference,
+            $reference instanceof MemberReceivable ? JournalFailure::KIND_CREDIT_WRITE_OFF : JournalFailure::KIND_CREDIT_PAYMENT,
+            $journal,
+            $this->lastError,
+        );
+
+        return $journal;
+    }
+
+    /**
+     * @param  list<array{0: string, 1: float, 2: float, 3: string, 4?: int}>  $lines
+     */
+    private function build(MemberReceivablePayment|MemberReceivable $reference, string $description, array $lines, ?string $notes = null): ?JournalEntry
+    {
         try {
             $debit = round(array_sum(array_column($lines, 1)), 2);
             $credit = round(array_sum(array_column($lines, 2)), 2);
 
             if ($debit <= 0 || abs($debit - $credit) >= 0.01) {
                 Log::error('MemberCreditJournalService: jurnal tidak seimbang untuk '.$reference::class." #{$reference->id}.");
+                $this->lastError = 'Jurnal tidak seimbang (debit dan kredit berbeda).';
 
                 return null;
             }
@@ -195,6 +222,7 @@ class MemberCreditJournalService
 
                 if (! $account) {
                     Log::error("MemberCreditJournalService: akun {$line[0]} tidak ditemukan untuk ".$reference::class." #{$reference->id}.");
+                    $this->lastError = "Akun {$line[0]} belum ada di bagan akun koperasi ini.";
 
                     return null;
                 }
@@ -235,6 +263,7 @@ class MemberCreditJournalService
             });
         } catch (\Throwable $e) {
             report($e);
+            $this->lastError = $e->getMessage();
 
             return null;
         }

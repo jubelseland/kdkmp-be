@@ -120,7 +120,9 @@ class CartService
                 : 0;
 
             $totalQuantity = $currentQuantity + $quantity;
-            $requestedBaseQuantity = $totalQuantity * (int) $productUnit->conversion_factor;
+            // Stok dicek dari total semua satuan produk ini di keranjang (mis. 1 pcs + 1 karton).
+            $otherUnitsBaseQuantity = $this->cartRepository->baseQuantityInOtherUnits($buyer, (int) $product->id, null, (int) $productUnit->id);
+            $requestedBaseQuantity = $totalQuantity * (int) $productUnit->conversion_factor + $otherUnitsBaseQuantity;
 
             if ($requestedBaseQuantity > $product->stock_quantity) {
                 throw OrderOperationException::unprocessable(
@@ -184,7 +186,8 @@ class CartService
         }
 
         $conversionFactor = max(1, (int) ($cartItem->productUnit?->conversion_factor ?? 1));
-        $requestedBaseQuantity = $quantity * $conversionFactor;
+        $requestedBaseQuantity = $quantity * $conversionFactor
+            + $this->cartRepository->baseQuantityInOtherUnits($buyer, (int) $product->id, (int) $cartItem->id);
 
         if ($product->stock_quantity < $requestedBaseQuantity) {
             throw OrderOperationException::unprocessable(

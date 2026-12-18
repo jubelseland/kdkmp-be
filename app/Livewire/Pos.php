@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Enums\PaymentMode;
 use App\Filament\Pages\Pos as PosPage;
 use App\Filament\Resources\MemberReceivables\Actions\ReceivePaymentAction;
 use App\Filament\Resources\Products\ProductResource;
@@ -18,8 +19,8 @@ use App\Models\Store;
 use App\Models\User;
 use App\Services\AutoJournalService;
 use App\Services\MemberCreditService;
-use App\Services\PosShiftReportBuilder;
 use App\Services\PosReceiptPayloadBuilder;
+use App\Services\PosShiftReportBuilder;
 use App\Services\PosShiftService;
 use App\Services\ProductFifoStockService;
 use App\Support\MediaUrl;
@@ -1113,7 +1114,8 @@ class Pos extends Component implements HasActions, HasSchemas
     {
         return PaymentMethod::query()
             ->where('cooperative_id', Auth::user()?->cooperative_id)
-            ->where('is_active', true);
+            ->where('is_active', true)
+            ->forCashier();
     }
 
     protected function isCashMethod(PaymentMethod $paymentMethod): bool
@@ -1593,9 +1595,13 @@ class Pos extends Component implements HasActions, HasSchemas
             ],
             'payment_method_id' => [
                 'required',
+                // Metode yang tidak tersedia di kasir (Virtual Account / bermode otomatis) ikut ditolak di sini,
+                // walau ID-nya dikirim manual.
                 Rule::exists('payment_methods', 'id')
                     ->where('cooperative_id', $cooperativeId)
                     ->where('is_active', true)
+                    ->where('type', '!=', 'virtual_account')
+                    ->where(fn ($query) => $query->whereNull('payment_mode')->orWhere('payment_mode', '!=', PaymentMode::Automatic->value))
                     ->whereNull('deleted_at'),
             ],
         ], $messages);

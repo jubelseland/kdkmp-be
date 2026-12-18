@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\CooperativeType;
+use App\Enums\PaymentMode;
 use App\Exceptions\MemberResignationOperationException;
 use App\Filament\Pages\Pos as PosPage;
 use App\Livewire\Pos;
@@ -8,6 +9,7 @@ use App\Models\ChartOfAccount;
 use App\Models\Cooperative;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryDetail;
+use App\Models\JournalFailure;
 use App\Models\Member;
 use App\Models\MemberReceivable;
 use App\Models\MemberReceivablePayment;
@@ -20,6 +22,7 @@ use App\Models\Role;
 use App\Models\Store;
 use App\Models\User;
 use App\Policies\MemberReceivablePolicy;
+use App\Services\JournalFailureService;
 use App\Services\MemberCreditService;
 use App\Services\MemberResignationService;
 use App\Services\PosOfflineCatalogBuilder;
@@ -410,4 +413,81 @@ it('mencetak KREDIT, jatuh tempo, dan total piutang pada struk', function () {
     expect($event)->not->toBeNull()
         ->and((float) $event['params']['credit']['total_outstanding'])->toBe(200000.0)
         ->and($event['params']['credit']['due_date'])->toBe(app(MemberCreditService::class)->dueDateFor(now())->format('d-m-Y'));
+});
+
+describe('metode pembayaran di kasir', function () {
+    beforeEach(function () {
+        $this->va = PaymentMethod::create([
+            'cooperative_id' => $this->cooperative->id,
+            'name' => 'VA BTN',
+            'type' => 'virtual_account',
+            'payment_mode' => PaymentMode::Automatic,
+            'is_active' => true,
+        ]);
+        $this->autoQris = PaymentMethod::create([
+            'cooperative_id' => $this->cooperative->id,
+            'name' => 'QRIS Otomatis',
+            'type' => 'qris',
+            'payment_mode' => PaymentMode::Automatic,
+            'is_active' => true,
+        ]);
+        $this->manualQris = PaymentMethod::create([
+            'cooperative_id' => $this->cooperative->id,
+            'name' => 'QRIS Manual',
+            'type' => 'qris',
+            'payment_mode' => PaymentMode::Manual,
+            'is_active' => true,
+        ]);
+    });
+
+    it('#2 menyembunyikan metode VA dan bermode otomatis, tetap menampilkan tunai, manual, dan kredit anggota', function () {
+        $ids = collect(Livewire::test(Pos::class)->get('payment_methods'))->pluck('id')->all();
+
+        expect($ids)->toContain($this->cash->id, $this->credit->id, $this->manualQris->id)
+            ->not->toContain($this->va->id)
+            ->not->toContain($this->autoQris->id);
+    });
+
+    it('#2 checkout ditolak di server walau id metode VA dikirim paksa, tanpa transaksi dan stok berkurang', function () {
+        Livewire::test(Pos::class)
+            ->call('addToOrder', $this->product->id)
+            ->set('payment_method_id', $this->va->id)
+            ->call('checkout')
+            ->assertSet('showConfirmationModal', false);
+
+        expect(PosTransaction::count())->toBe(0)
+            ->and($this->product->refresh()->stock_quantity)->toBe(50);
+    });
+
+    it('#2 katalog kasir offline juga tidak memuat metode VA/otomatis', function () {
+        $catalog = app(PosOfflineCatalogBuilder::class)->build((int) $this->cooperative->id);
+        $ids = collect($catalog['payment_methods'] ?? [])->pluck('id')->all();
+
+        expect($ids)->toContain($this->cash->id)
+            ->not->toContain($this->va->id)
+            ->not->toContain($this->autoQris->id);
+    });
+});
+
+it('#5c jurnal pelunasan kredit yang gagal tercatat, lalu dibuat setelah akun dilengkapi', function () {
+    creditCheckout(2);
+    $receivable = MemberReceivable::sole();
+
+    ChartOfAccount::query()->where('code', '1101')->delete();
+
+    $payment = $this->service->receivePayment($this->member, 50000, MemberReceivablePayment::METHOD_CASH, $this->user);
+    $payment = $payment instanceof MemberReceivablePayment ? $payment : MemberReceivablePayment::query()->latest('id')->firstOrFail();
+
+    $failure = JournalFailure::query()->unresolved()->where('kind', JournalFailure::KIND_CREDIT_PAYMENT)->sole();
+    expect($failure->source_id)->toBe($payment->id)->and($failure->reason)->toContain('1101');
+
+    ChartOfAccount::create([
+        'cooperative_id' => null, 'code' => '1101', 'name' => 'Kas', 'account_type' => 'asset', 'category' => 'Test',
+        'normal_balance' => 'debit', 'cash_flow_category' => 'operating', 'level' => 1, 'order' => 1, 'is_active' => true,
+    ]);
+
+    app(JournalFailureService::class)->sweep();
+
+    expect($failure->fresh()->isResolved())->toBeTrue()
+        ->and(JournalEntry::where('reference_type', MemberReceivablePayment::class)->where('reference_id', $payment->id)->exists())->toBeTrue();
 });

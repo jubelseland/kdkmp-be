@@ -67,6 +67,7 @@ class PosOfflineSyncService
         $paymentMethod = PaymentMethod::query()
             ->where('cooperative_id', $cooperativeId)
             ->where('is_active', true)
+            ->forCashier()
             ->find($data['payment_method_id']);
 
         // Metode otomatis (gateway) butuh server saat bayar, jadi hanya tunai dan metode manual yang diterima.

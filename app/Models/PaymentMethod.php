@@ -62,6 +62,20 @@ class PaymentMethod extends Model
         return $query->where('type', '!=', self::TYPE_MEMBER_CREDIT);
     }
 
+    /**
+     * Metode yang boleh dipakai kasir: tunai, transfer manual, QRIS statis, dan kredit anggota.
+     * Virtual Account dan metode otomatis lain dibayar belakangan lewat gateway, sedangkan kasir
+     * langsung menganggap transaksinya lunas, jadi tidak boleh tampil di kasir.
+     */
+    public function scopeForCashier(Builder $query): Builder
+    {
+        return $query
+            ->where('type', '!=', 'virtual_account')
+            ->where(fn (Builder $inner) => $inner
+                ->whereNull('payment_mode')
+                ->orWhere('payment_mode', '!=', PaymentMode::Automatic->value));
+    }
+
     /** Uang tunai yang masuk ke laci kasir. */
     public function isCash(): bool
     {

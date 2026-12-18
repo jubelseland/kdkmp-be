@@ -13,7 +13,8 @@ class OrderPaymentSettlementService
         return DB::transaction(function () use ($order, $processedById): Order {
             $order->refresh();
 
-            if (in_array($order->status, ['confirmed', 'processed', 'delivered', 'completed'], true)) {
+            // Uang yang masuk terlambat (mis. VA dibayar saat barang sedang diantar) tidak boleh memundurkan status.
+            if (in_array($order->status, ['confirmed', 'processed', 'on_delivery', 'delivered', 'completed'], true)) {
                 return $order;
             }
 

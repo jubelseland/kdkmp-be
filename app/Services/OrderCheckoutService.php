@@ -73,6 +73,14 @@ class OrderCheckoutService
         $deliveryAddress = $this->resolveDeliveryAddress($buyer, $data);
         $paymentMethod = $this->resolvePaymentMethod($cooperativeId, (int) $data['payment_method_id']);
 
+        // Admin mewajibkan bukti transfer: tanpa berkas, checkout ditolak sebelum stok dipotong.
+        if ($paymentMethod->requires_proof && ! (($data['transfer_proof'] ?? null) instanceof UploadedFile)) {
+            throw OrderOperationException::unprocessable(
+                'Bukti transfer wajib diunggah untuk metode pembayaran ini',
+                'order.transfer_proof_required',
+            );
+        }
+
         $itemsByStore = $cartItems->groupBy(fn (Cart $item): int => (int) $item->product->store_id)->sortKeys();
 
         $hasPharmacyProducts = $cartItems->some(fn (Cart $item): bool => $this->needsPrescription($item));
@@ -168,6 +176,15 @@ class OrderCheckoutService
                 'Pembayaran order '.$orders->pluck('order_number')->implode(', '),
             );
 
+            // Penyedia VA menolak: sesi berstatus gagal tanpa nomor VA. Checkout dianggap gagal agar pembeli
+            // tidak menerima pesanan yang tidak bisa dibayar sementara stoknya terkunci.
+            if ($gatewaySession && ! $gatewaySession->isPending()) {
+                throw OrderOperationException::unprocessable(
+                    'Virtual Account gagal dibuat. Pesanan dibatalkan dan keranjang dikembalikan, silakan coba lagi.',
+                    'order.payment_gateway_failed',
+                );
+            }
+
             if ($gatewaySession && $orders->count() > 1) {
                 $gatewaySession->update([
                     'request_payload' => array_merge($gatewaySession->request_payload ?? [], [
@@ -177,6 +194,7 @@ class OrderCheckoutService
             }
         } catch (Throwable $e) {
             $orders->each(fn (Order $createdOrder) => $this->compensateFailedCheckout($createdOrder));
+            $this->cartRepository->restoreByIds($cartItems->pluck('id')->map(fn ($id): int => (int) $id)->all());
 
             throw $e;
         }
@@ -290,6 +308,7 @@ class OrderCheckoutService
             $paymentMethod = PaymentGatewayApiHelper::resolvePaymentMethod(
                 $paymentMethodId,
                 $cooperativeId,
+                'marketplace',
             );
         } catch (RuntimeException) {
             throw OrderOperationException::notFound(
@@ -310,6 +329,14 @@ class OrderCheckoutService
         $subtotal = 0;
         $errors = [];
 
+        // Produk yang sama dengan satuan berbeda (1 pcs + 1 karton) berbagi satu stok, jadi dicek dari totalnya.
+        $baseQtyPerProduct = $cartItems
+            ->groupBy('product_id')
+            ->map(fn (Collection $items): int => (int) $items->sum(
+                fn (Cart $item): int => (int) $item->quantity * max(1, (int) ($item->productUnit?->conversion_factor ?? 1)),
+            ));
+        $reportedProducts = [];
+
         foreach ($cartItems as $cartItem) {
             $product = $cartItem->product;
 
@@ -322,8 +349,11 @@ class OrderCheckoutService
             $conversionFactor = max(1, (int) ($cartItem->productUnit?->conversion_factor ?? 1));
             $requestedBaseQty = (int) $cartItem->quantity * $conversionFactor;
 
-            if ($product->stock_quantity < $requestedBaseQty) {
-                $errors[] = "Stok '{$product->name}' tidak mencukupi. Stok tersedia: {$product->stock_quantity}";
+            if ($product->stock_quantity < max($requestedBaseQty, (int) ($baseQtyPerProduct[$cartItem->product_id] ?? 0))) {
+                if (! isset($reportedProducts[$product->id])) {
+                    $errors[] = "Stok '{$product->name}' tidak mencukupi. Stok tersedia: {$product->stock_quantity}";
+                    $reportedProducts[$product->id] = true;
+                }
 
                 continue;
             }

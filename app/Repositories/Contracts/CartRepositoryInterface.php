@@ -45,4 +45,11 @@ interface CartRepositoryInterface
      * @param  list<int>  $ids
      */
     public function softDeleteByIds(array $ids): void;
+
+    /**
+     * @param  array<int, int>  $ids
+     */
+    public function restoreByIds(array $ids): void;
+
+    public function baseQuantityInOtherUnits(User $buyer, int $productId, ?int $exceptCartId = null, ?int $exceptProductUnitId = null): int;
 }

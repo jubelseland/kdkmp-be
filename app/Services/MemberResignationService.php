@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Exceptions\MemberResignationOperationException;
-use App\Helpers\NumberGenerator;
 use App\Models\Loan;
 use App\Models\Member;
 use App\Models\MemberResignation;
@@ -177,27 +176,15 @@ class MemberResignationService
 
             // Saldo dikembalikan lewat penarikan yang sudah disetujui, sehingga pengurus
             // mencairkannya (tunai atau transfer) dari menu Penarikan Simpanan.
-            $bankAccountId = $member->bankAccounts()->where('is_active', true)->orderByDesc('is_primary')->value('id');
-
-            SavingWithdrawal::withoutEvents(function () use ($member, $approvedBy, $bankAccountId): void {
-                foreach ($this->fundedSavingAccounts($member, lockForUpdate: true) as $savingAccount) {
-                    SavingWithdrawal::create([
-                        'cooperative_id' => $member->cooperative_id,
-                        'member_id' => $member->id,
-                        'saving_account_id' => $savingAccount->id,
-                        // Event model dimatikan agar anggota tidak menerima pemberitahuan "permintaan penarikan".
-                        'bank_reference_number' => NumberGenerator::generateWithdrawalBankReference((int) $member->cooperative_id),
-                        'amount' => $savingAccount->balance,
-                        'reason' => SavingWithdrawal::RESIGNATION_REASON,
-                        'member_bank_account_id' => $bankAccountId,
-                        'status' => 'approved',
-                        'request_date' => now()->toDateString(),
-                        'approval_date' => now()->toDateString(),
-                        'approved_by' => $approvedBy,
-                        'approval_notes' => 'Disetujui otomatis bersama pengunduran diri',
-                    ]);
-                }
-            });
+            foreach ($this->fundedSavingAccounts($member, lockForUpdate: true) as $savingAccount) {
+                app(SavingWithdrawalService::class)->createSettlementWithdrawal(
+                    $savingAccount,
+                    (float) $savingAccount->balance,
+                    SavingWithdrawal::RESIGNATION_REASON,
+                    $approvedBy,
+                    $member,
+                );
+            }
 
             $this->cancelUnpaidObligations((int) $member->id);
 

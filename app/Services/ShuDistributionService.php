@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\ShuCapitalBalanceMethod;
+use App\Enums\ShuResignedMemberPolicy;
 use App\Models\Loan;
 use App\Models\Member;
 use App\Models\Order;
@@ -80,13 +81,16 @@ class ShuDistributionService
 
         $method = $allocationSetting->capital_balance_method ?? ShuCapitalBalanceMethod::PeriodEnd;
 
+        $resignedPolicy = $allocationSetting->resigned_member_policy ?? ShuResignedMemberPolicy::Include;
+        $eligibleMemberIds = $this->eligibleMemberIds($period, $resignedPolicy);
+
         $members = [];
 
-        foreach ($this->jasaModalShares($period, $method, $jasaModalAmount) as $memberId => $amount) {
+        foreach ($this->jasaModalShares($period, $method, $jasaModalAmount, $eligibleMemberIds) as $memberId => $amount) {
             $members[$memberId] = ['jasa_modal' => $amount, 'jasa_usaha' => 0.0];
         }
 
-        foreach ($this->jasaUsahaShares($period, $jasaUsahaAmount) as $memberId => $amount) {
+        foreach ($this->jasaUsahaShares($period, $jasaUsahaAmount, $eligibleMemberIds) as $memberId => $amount) {
             $members[$memberId] ??= ['jasa_modal' => 0.0, 'jasa_usaha' => 0.0];
             $members[$memberId]['jasa_usaha'] = $amount;
         }
@@ -101,6 +105,7 @@ class ShuDistributionService
             'total_jasa_usaha' => $jasaUsahaAmount,
             'rules' => [
                 'capital_balance_method' => $method->value,
+                'resigned_member_policy' => $resignedPolicy->value,
                 'counted_saving_types' => $savingTypes->where('counts_for_shu_capital', true)->pluck('name')->values()->all(),
                 'excluded_saving_types' => $savingTypes->where('counts_for_shu_capital', false)->pluck('name')->values()->all(),
                 'jasa_modal_percentage' => (float) $jasaModalItem->percentage,
@@ -169,19 +174,42 @@ class ShuDistributionService
     }
 
     /**
-     * Bagian Jasa Modal tiap anggota aktif, proporsional terhadap simpanannya.
+     * Anggota yang berhak mendapat SHU periode ini, dipakai sama untuk Jasa Modal dan Jasa Usaha.
+     * Anggota aktif selalu berhak. Anggota yang keluar berhak bila kebijakan koperasi mengizinkan
+     * dan keluarnya pada atau setelah awal periode; yang keluar sebelumnya bukan anggota lagi saat itu.
      *
+     * @return list<int>
+     */
+    protected function eligibleMemberIds(ShuPeriod $period, ShuResignedMemberPolicy $policy): array
+    {
+        return Member::query()
+            ->where('cooperative_id', $period->cooperative_id)
+            ->where(function ($query) use ($period, $policy): void {
+                $query->where('membership_status', 'active');
+
+                if ($policy === ShuResignedMemberPolicy::Include) {
+                    $query->orWhere(fn ($resigned) => $resigned
+                        ->where('membership_status', 'resigned')
+                        ->whereDate('resign_date', '>=', $period->period_start_date));
+                }
+            })
+            ->pluck('id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+    }
+
+    /**
+     * Bagian Jasa Modal tiap anggota yang berhak, proporsional terhadap simpanannya.
+     *
+     * @param  list<int>  $eligibleMemberIds
      * @return array<int, float>
      */
-    protected function jasaModalShares(ShuPeriod $period, ShuCapitalBalanceMethod $method, float $totalAmount): array
+    protected function jasaModalShares(ShuPeriod $period, ShuCapitalBalanceMethod $method, float $totalAmount, array $eligibleMemberIds): array
     {
         $basis = app(ShuCapitalBalanceService::class)->basisByMember($period, $method);
 
-        // Hanya anggota aktif yang mendapat Jasa Modal.
-        $memberSavings = Member::where('cooperative_id', $period->cooperative_id)
-            ->where('membership_status', 'active')
-            ->whereKey(array_keys($basis))
-            ->pluck('id')
+        $memberSavings = collect(array_keys($basis))
+            ->intersect($eligibleMemberIds)
             ->mapWithKeys(fn (int $id): array => [$id => $basis[$id]])
             ->all();
 
@@ -189,11 +217,12 @@ class ShuDistributionService
     }
 
     /**
-     * Bagian Jasa Usaha tiap anggota berdasarkan transaksi (pembelian + pinjaman)
+     * Bagian Jasa Usaha tiap anggota yang berhak berdasarkan transaksi (pembelian + pinjaman)
      *
+     * @param  list<int>  $eligibleMemberIds
      * @return array<int, float>
      */
-    protected function jasaUsahaShares(ShuPeriod $period, float $totalAmount): array
+    protected function jasaUsahaShares(ShuPeriod $period, float $totalAmount, array $eligibleMemberIds): array
     {
         // Ambil semua anggota aktif yang punya transaksi dalam periode
         $startDate = $period->period_start_date;
@@ -234,7 +263,8 @@ class ShuDistributionService
             ->merge($orderTransactions->keys())
             ->merge($posTransactions->keys())
             ->merge($loanTransactions->keys())
-            ->unique();
+            ->unique()
+            ->intersect($eligibleMemberIds);
 
         foreach ($allMemberIds as $memberId) {
             $orderTotal = $orderTransactions->get($memberId)?->total ?? 0;

@@ -8,6 +8,7 @@ use App\Models\PaymentMethod;
 use App\Models\SavingAccount;
 use App\Models\SavingTransaction;
 use App\Models\SavingType;
+use App\Models\SavingWithdrawal;
 use App\Models\ShuDistribution;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -104,6 +105,7 @@ class ShuPayoutService
 
     /**
      * Cairkan SHU ke simpanan sukarela dan tandai distribusi sebagai paid.
+     * Untuk anggota yang sudah keluar, ikut dibuatkan penarikan siap cair agar uangnya tidak tertinggal.
      *
      * @return array{distribution: ShuDistribution, transaction: SavingTransaction}
      */
@@ -122,6 +124,17 @@ class ShuPayoutService
 
             if (! $transaction) {
                 throw new \RuntimeException('Gagal membuat transaksi pencairan SHU.');
+            }
+
+            // Anggota yang sudah keluar tidak bisa menarik sendiri, jadi uangnya disiapkan untuk dicairkan pengurus.
+            if ($distribution->member?->membership_status === 'resigned') {
+                app(SavingWithdrawalService::class)->createSettlementWithdrawal(
+                    $transaction->savingAccount,
+                    (float) $transaction->amount,
+                    SavingWithdrawal::RESIGNATION_SHU_REASON,
+                    $paidById,
+                    $distribution->member,
+                );
             }
 
             $distribution->update([

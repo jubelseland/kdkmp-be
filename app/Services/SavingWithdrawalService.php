@@ -102,6 +102,31 @@ class SavingWithdrawalService
         });
     }
 
+    /**
+     * Penarikan siap cair untuk anggota yang sudah keluar. Event model dimatikan agar anggota tidak
+     * menerima pemberitahuan "permintaan penarikan"; anggota sudah diberi tahu lewat proses asalnya.
+     */
+    public function createSettlementWithdrawal(SavingAccount $savingAccount, float $amount, string $reason, ?int $approvedById = null, ?Member $member = null): SavingWithdrawal
+    {
+        $member ??= Member::query()->findOrFail($savingAccount->member_id);
+        $bankAccountId = $member->bankAccounts()->where('is_active', true)->orderByDesc('is_primary')->value('id');
+
+        return SavingWithdrawal::withoutEvents(fn (): SavingWithdrawal => SavingWithdrawal::create([
+            'cooperative_id' => $member->cooperative_id,
+            'member_id' => $member->id,
+            'saving_account_id' => $savingAccount->id,
+            'bank_reference_number' => NumberGenerator::generateWithdrawalBankReference((int) $member->cooperative_id),
+            'amount' => $amount,
+            'reason' => $reason,
+            'member_bank_account_id' => $bankAccountId,
+            'status' => 'approved',
+            'request_date' => now()->toDateString(),
+            'approval_date' => now()->toDateString(),
+            'approved_by' => $approvedById ?? Auth::id(),
+            'approval_notes' => 'Disetujui otomatis bersama proses asalnya',
+        ]));
+    }
+
     private function assertWithdrawable(?SavingAccount $savingAccount): void
     {
         if ($savingAccount?->savingType?->is_withdrawable === false) {

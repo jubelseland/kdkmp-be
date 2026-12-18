@@ -14,6 +14,8 @@ class SavingWithdrawal extends Model
 
     public const RESIGNATION_REASON = 'Pengunduran diri anggota';
 
+    public const RESIGNATION_SHU_REASON = 'Pembayaran SHU anggota keluar';
+
     protected $fillable = [
         'cooperative_id',
         'member_id',
@@ -43,11 +45,11 @@ class SavingWithdrawal extends Model
     ];
 
     /**
-     * Penarikan yang dibuat otomatis saat pengunduran diri disetujui; hanya boleh dicairkan.
+     * Penarikan yang dibuat otomatis untuk anggota yang sudah keluar (saldo simpanan atau SHU); hanya boleh dicairkan.
      */
     public function isFromResignation(): bool
     {
-        return $this->reason === self::RESIGNATION_REASON;
+        return in_array($this->reason, [self::RESIGNATION_REASON, self::RESIGNATION_SHU_REASON], true);
     }
 
     /**

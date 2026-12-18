@@ -29,6 +29,7 @@ class LoanScheduleDetailResource extends ApiJsonResource
             'status' => $this->status,
             'paid_amount' => (float) $this->paid_amount,
             'remaining_amount' => (float) $this->remaining_amount,
+            'amount_due' => $this->amount_due,
             'paid_at' => $this->paid_date?->toISOString(),
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),

@@ -114,7 +114,7 @@ class LoanSchedule extends Model
      */
     public function getPrincipalAmountFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->principal_amount, 0, ',', '.');
+        return 'Rp '.number_format($this->principal_amount, 0, ',', '.');
     }
 
     /**
@@ -122,7 +122,7 @@ class LoanSchedule extends Model
      */
     public function getInterestAmountFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->interest_amount, 0, ',', '.');
+        return 'Rp '.number_format($this->interest_amount, 0, ',', '.');
     }
 
     /**
@@ -130,7 +130,7 @@ class LoanSchedule extends Model
      */
     public function getTotalAmountFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->total_amount, 0, ',', '.');
+        return 'Rp '.number_format($this->total_amount, 0, ',', '.');
     }
 
     /**
@@ -138,7 +138,7 @@ class LoanSchedule extends Model
      */
     public function getPaidAmountFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->paid_amount, 0, ',', '.');
+        return 'Rp '.number_format($this->paid_amount, 0, ',', '.');
     }
 
     /**
@@ -146,7 +146,7 @@ class LoanSchedule extends Model
      */
     public function getRemainingAmountFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->remaining_amount, 0, ',', '.');
+        return 'Rp '.number_format($this->remaining_amount, 0, ',', '.');
     }
 
     /**
@@ -154,7 +154,19 @@ class LoanSchedule extends Model
      */
     public function getLateFeeFormattedAttribute(): string
     {
-        return 'Rp ' . number_format($this->penalty_fee, 0, ',', '.');
+        return 'Rp '.number_format($this->penalty_fee, 0, ',', '.');
+    }
+
+    /**
+     * Total tagihan yang harus dibayar untuk melunasi angsuran ini (angsuran + sisa denda).
+     */
+    public function getAmountDueAttribute(): float
+    {
+        if ($this->status === 'paid') {
+            return 0.0;
+        }
+
+        return (float) $this->total_amount + (float) $this->penalty_remaining;
     }
 
     /**
@@ -190,11 +202,31 @@ class LoanSchedule extends Model
             return 0;
         }
 
-        $monthsLate = now()->diffInMonths($this->due_date);
-        $penaltyRate = $this->loan->loanType->penalty_rate ?? 0;
+        $penaltyRatePercentage = (float) ($this->loan?->loanType?->penalty_rate ?? 0);
 
-        // Denda = penalty_rate * total_angsuran * bulan_keterlambatan
-        return $this->total_amount * $penaltyRate * $monthsLate;
+        // Denda = (penalty_rate % per bulan) * total_angsuran * jumlah bulan keterlambatan (bulan berjalan dihitung penuh)
+        return round((float) $this->total_amount * $penaltyRatePercentage / 100 * $this->monthsLate(), 2);
+    }
+
+    /**
+     * Jumlah bulan keterlambatan; setiap 30 hari (atau bagiannya) dihitung satu bulan.
+     */
+    public function monthsLate(): int
+    {
+        $daysLate = $this->daysLate();
+
+        return $daysLate > 0 ? (int) ceil($daysLate / 30) : 0;
+    }
+
+    /**
+     * Jumlah hari keterlambatan sejak jatuh tempo (0 jika belum lewat).
+     */
+    public function daysLate(): int
+    {
+        $dueDate = $this->due_date->copy()->startOfDay();
+        $today = now()->startOfDay();
+
+        return $dueDate->lt($today) ? (int) $dueDate->diffInDays($today) : 0;
     }
 
     /**
@@ -205,7 +237,7 @@ class LoanSchedule extends Model
         $penalty = $this->calculatePenaltyFee();
         $this->update([
             'penalty_fee' => $penalty,
-            'penalty_remaining' => $penalty - $this->penalty_paid
+            'penalty_remaining' => $penalty - $this->penalty_paid,
         ]);
     }
 

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ShuCapitalBalanceMethod;
+use App\Enums\ShuResignedMemberPolicy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -17,11 +18,13 @@ class ShuAllocationSetting extends Model
         'is_active',
         'description',
         'capital_balance_method',
+        'resigned_member_policy',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
         'capital_balance_method' => ShuCapitalBalanceMethod::class,
+        'resigned_member_policy' => ShuResignedMemberPolicy::class,
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',

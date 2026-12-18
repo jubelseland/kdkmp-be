@@ -137,6 +137,9 @@ class ShuDistributionsTable
                     ->icon('heroicon-o-banknotes')
                     ->color('success')
                     ->requiresConfirmation()
+                    ->modalDescription(fn (ShuDistribution $record): ?string => $record->member?->membership_status === 'resigned'
+                        ? 'Anggota ini sudah keluar. SHU dicatat ke simpanan sukarela lalu otomatis disiapkan sebagai penarikan, yang dicairkan tunai atau transfer dari menu Penarikan Simpanan.'
+                        : null)
                     ->visible(fn (ShuDistribution $record) => $record->canBePaid())
                     ->action(function (ShuDistribution $record) {
                         try {

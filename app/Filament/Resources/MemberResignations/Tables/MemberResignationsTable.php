@@ -140,15 +140,19 @@ class MemberResignationsTable
                         ->visible(fn ($record) => $record && $record->status === 'pending')
                         ->requiresConfirmation()
                         ->modalHeading('Setujui Pengunduran Diri')
-                        ->modalDescription('Sistem akan otomatis membuat transaksi penarikan untuk simpanan Pokok dan Wajib yang memiliki saldo.')
+                        ->modalDescription('Semua saldo simpanan anggota dibuatkan penarikan yang siap dicairkan dari menu Penarikan Simpanan, dan tagihan yang belum dibayar dibatalkan.')
                         ->form([
                             Placeholder::make('withdrawal_preview')
-                                ->label('Saldo yang akan ditarik')
+                                ->label('Saldo yang akan dikembalikan')
                                 ->content(function (MemberResignation $record): HtmlString {
                                     $preview = app(MemberResignationService::class)->getWithdrawalPreview($record);
 
+                                    $obligationNote = $preview['unpaid_obligations'] > 0
+                                        ? '<p class="mt-2 text-xs text-gray-500">Tagihan belum dibayar Rp '.number_format($preview['unpaid_obligations'], 0, ',', '.').' akan dibatalkan.</p>'
+                                        : '';
+
                                     if ($preview['items'] === []) {
-                                        return new HtmlString('<p class="text-sm text-gray-500">Tidak ada simpanan pokok/wajib aktif untuk anggota ini.</p>');
+                                        return new HtmlString('<p class="text-sm text-gray-500">Tidak ada saldo simpanan yang perlu dikembalikan.</p>'.$obligationNote);
                                     }
 
                                     $rows = '';
@@ -168,12 +172,12 @@ class MemberResignationsTable
                                         .'<tbody>'.$rows.'</tbody>'
                                         .'<tfoot>'
                                         .'<tr class="border-t border-gray-200 dark:border-gray-700">'
-                                        .'<td class="pt-2 pr-4 text-sm font-semibold">Total penarikan</td>'
+                                        .'<td class="pt-2 pr-4 text-sm font-semibold">Total pengembalian</td>'
                                         .'<td class="pt-2 text-sm text-right font-semibold text-success-600">'.$total.'</td>'
                                         .'</tr>'
                                         .'</tfoot>'
                                         .'</table>'
-                                        .'<p class="mt-2 text-xs text-gray-500">Hanya saldo di atas Rp 0 yang akan ditarik otomatis.</p>'
+                                        .$obligationNote
                                         .'</div>'
                                     );
                                 }),
@@ -189,7 +193,7 @@ class MemberResignationsTable
 
                                 Notification::make()
                                     ->title('Pengunduran Diri Disetujui')
-                                    ->body('Pengunduran diri telah disetujui dan transaksi penarikan telah dibuat')
+                                    ->body('Pengunduran diri telah disetujui. Cairkan saldo anggota dari menu Penarikan Simpanan')
                                     ->success()
                                     ->send();
                             } catch (\Exception $e) {

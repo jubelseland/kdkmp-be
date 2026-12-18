@@ -8,7 +8,6 @@ use App\Models\SavingAccount;
 use App\Models\SavingTransaction;
 use App\Models\User;
 use App\Services\SavingTransactionSettlementService;
-use App\Support\UploadHelper;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
@@ -18,15 +17,12 @@ use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
-use Filament\Schemas\Components\Wizard;
-use Filament\Schemas\Components\Wizard\Step;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
@@ -53,87 +49,57 @@ class SavingTransactionsRelationManager extends RelationManager
     {
         return $schema
             ->components([
-                Wizard::make([
-                    Step::make('transaction_info')
-                        ->label('Informasi Transaksi')
-                        ->icon('heroicon-o-document-text')
-                        ->completedIcon('heroicon-o-check-circle')
-                        ->description('Pilih jenis transaksi')
-                        ->schema([
-                            TextInput::make('reference_number')
-                                ->label('Nomor Referensi')
-                                ->disabled()
-                                ->dehydrated()
-                                ->default(function () {
-                                    return SavingTransactionForm::generateReferenceNumber();
-                                }),
-                            ToggleButtons::make('transaction_type')
-                                ->label('Jenis Transaksi')
-                                ->options(fn (?SavingTransaction $record): array => $this->transactionTypeOptions($record))
-                                ->colors([
-                                    'pokok' => 'primary',
-                                    'wajib' => 'info',
-                                    'sukarela' => 'success',
-                                    'jasa' => 'warning',
-                                    'penarikan' => 'danger',
-                                ])
-                                ->icons([
-                                    'pokok' => 'heroicon-o-banknotes',
-                                    'wajib' => 'heroicon-o-check-circle',
-                                    'sukarela' => 'heroicon-o-plus-circle',
-                                    'penarikan' => 'heroicon-o-minus-circle',
-                                ])
-                                ->inline()
-                                ->required()
-                                ->live(),
-                            DatePicker::make('transaction_date')
-                                ->label('Tanggal Transaksi')
-                                ->default(now())
-                                ->required(),
-                        ]),
-
-                    Step::make('amount')
-                        ->label('Jumlah Transaksi')
-                        ->icon('heroicon-o-banknotes')
-                        ->completedIcon('heroicon-o-check-circle')
-                        ->description('Masukkan jumlah transaksi')
-                        ->schema([
-                            SavingTransactionForm::amountInput(fn (): SavingAccount => $this->getOwnerRecord()),
-                        ]),
-
-                    Step::make('payment_method')
-                        ->label('Metode Pembayaran')
-                        ->icon('heroicon-o-credit-card')
-                        ->completedIcon('heroicon-o-check-circle')
-                        ->description('Pilih metode pembayaran')
-                        ->schema([
-                            Select::make('payment_method_id')
-                                ->label('Metode Pembayaran')
-                                ->relationship(
-                                    'paymentMethod',
-                                    'name',
-                                    fn (Builder $query, ?SavingTransaction $record): Builder => SavingTransactionForm::selectablePaymentMethods($query, $record),
-                                )
-                                ->searchable()
-                                ->preload()
-                                ->required(),
-                            FileUpload::make('transfer_proof')
-                                ->label('Bukti Transfer')
-                                ->image()
-                                ->acceptedFileTypes(UploadHelper::IMAGE_TYPES)
-                                ->directory('transfer-proofs')
-                                ->disk('s3-proxy')
-                                ->visibility('public')
-                                ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
-                                ->maxSize(2048),
-                            Textarea::make('description')
-                                ->label('Keterangan')
-                                ->placeholder('Catatan transaksi (opsional)')
-                                ->rows(3)
-                                ->columnSpanFull(),
-                        ]),
-                ]),
-            ])->columns(1);
+                TextInput::make('reference_number')
+                    ->label('Nomor Referensi')
+                    ->disabled()
+                    ->dehydrated()
+                    ->default(function () {
+                        return SavingTransactionForm::generateReferenceNumber();
+                    }),
+                DatePicker::make('transaction_date')
+                    ->label('Tanggal Transaksi')
+                    ->default(now())
+                    ->maxDate(now())
+                    ->required(),
+                ToggleButtons::make('transaction_type')
+                    ->label('Jenis Transaksi')
+                    ->options(fn (?SavingTransaction $record): array => $this->transactionTypeOptions($record))
+                    ->colors([
+                        'pokok' => 'primary',
+                        'wajib' => 'info',
+                        'sukarela' => 'success',
+                        'jasa' => 'warning',
+                        'penarikan' => 'danger',
+                    ])
+                    ->icons([
+                        'pokok' => 'heroicon-o-banknotes',
+                        'wajib' => 'heroicon-o-check-circle',
+                        'sukarela' => 'heroicon-o-plus-circle',
+                        'penarikan' => 'heroicon-o-minus-circle',
+                    ])
+                    ->inline()
+                    ->required()
+                    ->live()
+                    ->columnSpanFull(),
+                SavingTransactionForm::amountInput(fn (): SavingAccount => $this->getOwnerRecord()),
+                Select::make('payment_method_id')
+                    ->label('Metode Pembayaran')
+                    ->relationship(
+                        'paymentMethod',
+                        'name',
+                        fn (Builder $query, ?SavingTransaction $record): Builder => SavingTransactionForm::selectablePaymentMethods($query, $record),
+                    )
+                    ->searchable()
+                    ->preload()
+                    ->required()
+                    ->live(),
+                SavingTransactionForm::transferProofInput(),
+                Textarea::make('description')
+                    ->label('Keterangan')
+                    ->placeholder('Catatan transaksi (opsional)')
+                    ->rows(3)
+                    ->columnSpanFull(),
+            ])->columns(2);
     }
 
     /**
@@ -228,15 +194,18 @@ class SavingTransactionsRelationManager extends RelationManager
                 TextColumn::make('amount')
                     ->label('Jumlah')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->alignEnd(),
                 TextColumn::make('balance_before')
                     ->label('Saldo Sebelum')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->alignEnd(),
                 TextColumn::make('balance_after')
                     ->label('Saldo Sesudah')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->alignEnd(),
                 TextColumn::make('paymentMethod.name')
                     ->label('Metode Pembayaran')
                     ->searchable()

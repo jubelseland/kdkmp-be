@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\Loan;
+use App\Services\Settlement\LoanPaymentSettlementService;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -48,28 +50,44 @@ class LoanAdminService
         return $loan->refresh();
     }
 
-    public function complete(Loan $loan, ?string $notes = null): Loan
+    /**
+     * Pelunasan dipercepat: seluruh angsuran yang belum lunas (beserta sisa denda) dicatat
+     * sebagai pembayaran terkonfirmasi sehingga kas, jurnal, dan riwayat pembayaran tetap utuh.
+     *
+     * @param  array{payment_date: string, payment_method_id: int, notes?: string|null}  $payment
+     */
+    public function complete(Loan $loan, array $payment, ?string $notes = null): Loan
     {
-        return DB::transaction(function () use ($loan, $notes): Loan {
+        return DB::transaction(function () use ($loan, $payment, $notes): Loan {
             $loan = Loan::query()->lockForUpdate()->findOrFail($loan->id);
 
-            if ($loan->status !== 'active') {
-                throw new RuntimeException('Hanya pinjaman aktif yang dapat diselesaikan.');
+            if (! in_array($loan->status, ['active', 'defaulted'], true)) {
+                throw new RuntimeException('Hanya pinjaman aktif atau macet yang dapat dilunasi.');
             }
 
-            $loan->update([
-                'status' => 'completed',
-                'notes' => $notes,
-            ]);
+            $unpaidSchedules = $loan->loanSchedules()->where('status', '!=', 'paid')->get();
 
-            $loan->loanSchedules()
-                ->where('status', 'pending')
-                ->update([
-                    'status' => 'paid',
-                    'paid_amount' => DB::raw('total_amount'),
-                    'remaining_amount' => 0,
-                    'paid_date' => now(),
-                ]);
+            if ($unpaidSchedules->isNotEmpty()) {
+                app(LoanPaymentSettlementService::class)->markSchedulesPaid(
+                    $unpaidSchedules,
+                    [
+                        'payment_date' => $payment['payment_date'],
+                        'payment_method_id' => $payment['payment_method_id'],
+                        'notes' => $payment['notes'] ?? 'Pelunasan dipercepat',
+                    ],
+                    Auth::id(),
+                );
+            }
+
+            $loan->refresh();
+
+            if ($loan->status !== 'completed') {
+                $loan->update(['status' => 'completed']);
+            }
+
+            if ($notes !== null) {
+                $loan->update(['notes' => $notes]);
+            }
 
             return $loan->refresh();
         });

@@ -3,17 +3,19 @@
 use App\Enums\CooperativeType;
 use App\Models\Cooperative;
 use App\Models\Loan;
+use App\Models\LoanPayment;
 use App\Models\LoanSchedule;
 use App\Models\LoanType;
 use App\Models\Member;
 use App\Models\MemberBankAccount;
+use App\Models\PaymentMethod;
 use App\Services\LoanAdminService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);
 
-it('menyelesaikan pinjaman aktif dan menandai semua angsuran pending sebagai lunas', function (): void {
+it('melunasi pinjaman dipercepat dengan mencatat pembayaran terkonfirmasi beserta denda', function (): void {
     $suffix = uniqid();
 
     $cooperative = Cooperative::create([
@@ -91,10 +93,34 @@ it('menyelesaikan pinjaman aktif dan menandai semua angsuran pending sebagai lun
         'penalty_remaining' => 0,
     ]);
 
-    $completed = app(LoanAdminService::class)->complete($loan, 'Lunas dipercepat');
+    $paymentMethod = PaymentMethod::create([
+        'cooperative_id' => $cooperative->id,
+        'name' => 'Tunai',
+        'type' => 'cash',
+        'is_active' => true,
+        'requires_proof' => false,
+    ]);
+
+    LoanSchedule::query()->where('loan_id', $loan->id)->update([
+        'penalty_fee' => 5000,
+        'penalty_remaining' => 5000,
+        'status' => 'overdue',
+    ]);
+
+    $completed = app(LoanAdminService::class)->complete(
+        $loan,
+        ['payment_date' => now()->toDateString(), 'payment_method_id' => $paymentMethod->id],
+        'Lunas dipercepat',
+    );
+
+    $payment = LoanPayment::query()->where('loan_id', $loan->id)->first();
 
     expect($completed->status)->toBe('completed')
         ->and($completed->notes)->toBe('Lunas dipercepat')
-        ->and($loan->loanSchedules()->where('status', 'pending')->count())->toBe(0)
-        ->and($loan->loanSchedules()->where('status', 'paid')->count())->toBe(1);
+        ->and($loan->loanSchedules()->where('status', '!=', 'paid')->count())->toBe(0)
+        ->and($loan->loanSchedules()->where('status', 'paid')->count())->toBe(1)
+        ->and($payment->status)->toBe('confirmed')
+        ->and((float) $payment->amount)->toBe(107000.0)
+        ->and((float) $payment->late_fee_payment)->toBe(5000.0)
+        ->and((float) $loan->loanSchedules()->first()->penalty_remaining)->toBe(0.0);
 });

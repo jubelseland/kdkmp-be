@@ -106,6 +106,21 @@ class SavingTransactionSettlementService
         });
     }
 
+    /**
+     * Id transaksi terkonfirmasi terakhir pada rekening; hanya transaksi ini yang boleh dibatalkan.
+     */
+    public function lastConfirmedTransactionId(int $savingAccountId): ?int
+    {
+        $id = SavingTransaction::query()
+            ->where('saving_account_id', $savingAccountId)
+            ->where('confirmation_status', 'confirmed')
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->value('id');
+
+        return $id === null ? null : (int) $id;
+    }
+
     public function cancelLastConfirmed(SavingTransaction $transaction, string $reason, ?int $processedById = null): SavingTransaction
     {
         $processedById ??= Auth::id();
@@ -127,14 +142,7 @@ class SavingTransactionSettlementService
                 throw new \RuntimeException('Rekening simpanan tidak ditemukan.');
             }
 
-            $lastConfirmedTransaction = SavingTransaction::query()
-                ->where('saving_account_id', $savingAccount->id)
-                ->where('confirmation_status', 'confirmed')
-                ->orderByDesc('updated_at')
-                ->orderByDesc('id')
-                ->first();
-
-            if (! $lastConfirmedTransaction || $lastConfirmedTransaction->id !== $transaction->id) {
+            if ($this->lastConfirmedTransactionId($savingAccount->id) !== $transaction->id) {
                 throw new \RuntimeException('Transaksi ini tidak bisa dibatalkan karena bukan transaksi terakhir pada rekening tersebut.');
             }
 

@@ -3,8 +3,11 @@
 namespace App\Filament\Resources\Loans\Actions;
 
 use App\Models\Loan;
+use App\Models\PaymentMethod;
 use App\Services\LoanAdminService;
 use Filament\Actions\Action;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Model;
@@ -14,11 +17,21 @@ class CompleteLoanAction
     public static function make(): Action
     {
         return Action::make('complete')
-            ->label('Selesaikan Pinjaman')
+            ->label('Pelunasan Dipercepat')
             ->icon('heroicon-o-check-badge')
             ->color('success')
-            ->visible(fn (Model $record): bool => $record->status === 'active')
+            ->visible(fn (Model $record): bool => in_array($record->status, ['active', 'defaulted'], true))
             ->form([
+                DatePicker::make('payment_date')
+                    ->label('Tanggal Pelunasan')
+                    ->default(now())
+                    ->required(),
+                Select::make('payment_method_id')
+                    ->label('Metode Pembayaran')
+                    ->options(fn () => PaymentMethod::query()->exceptMemberCredit()->orderBy('name')->pluck('name', 'id'))
+                    ->required()
+                    ->searchable()
+                    ->preload(),
                 Textarea::make('notes')
                     ->label('Catatan Penyelesaian')
                     ->placeholder('Tambahkan catatan untuk penyelesaian pinjaman...')
@@ -27,11 +40,15 @@ class CompleteLoanAction
             ])
             ->action(function (Loan $record, array $data): void {
                 try {
-                    app(LoanAdminService::class)->complete($record, $data['notes'] ?? null);
+                    app(LoanAdminService::class)->complete($record, [
+                        'payment_date' => $data['payment_date'],
+                        'payment_method_id' => (int) $data['payment_method_id'],
+                        'notes' => $data['notes'] ?? null,
+                    ], $data['notes'] ?? null);
 
                     Notification::make()
-                        ->title('Pinjaman Diselesaikan')
-                        ->body("Pinjaman {$record->loan_number} telah diselesaikan.")
+                        ->title('Pinjaman Dilunasi')
+                        ->body("Pinjaman {$record->loan_number} telah dilunasi.")
                         ->success()
                         ->send();
                 } catch (\Throwable $e) {
@@ -43,8 +60,8 @@ class CompleteLoanAction
                 }
             })
             ->requiresConfirmation()
-            ->modalHeading('Selesaikan Pinjaman')
-            ->modalDescription('Apakah Anda yakin ingin menyelesaikan pinjaman ini? Semua angsuran akan ditandai sebagai lunas.')
-            ->modalSubmitActionLabel('Selesaikan');
+            ->modalHeading('Pelunasan Dipercepat')
+            ->modalDescription('Apakah Anda yakin ingin menyelesaikan pinjaman ini? Seluruh sisa angsuran dan denda akan dicatat sebagai pembayaran terkonfirmasi beserta jurnalnya.')
+            ->modalSubmitActionLabel('Lunasi');
     }
 }

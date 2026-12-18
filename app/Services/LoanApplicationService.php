@@ -7,9 +7,11 @@ namespace App\Services;
 use App\Exceptions\LoanOperationException;
 use App\Helpers\NumberGenerator;
 use App\Models\Loan;
+use App\Models\LoanSchedule;
 use App\Models\LoanType;
 use App\Models\Member;
 use App\Models\MemberBankAccount;
+use App\Models\SavingAccount;
 use App\Repositories\Contracts\LoanRepositoryInterface;
 use App\Support\LoanScheduleCalculator;
 use Illuminate\Http\UploadedFile;
@@ -36,6 +38,8 @@ class LoanApplicationService
     {
         $loanType = $this->resolveActiveLoanType((int) $member->cooperative_id, (int) $data['loan_type_id']);
         $this->assertAmountWithinRange((float) $data['amount'], $loanType);
+        $this->assertTermWithinRange((int) $data['term_months'], $loanType);
+        $this->assertWithinSavingsLimit($member, (float) $data['amount'], $loanType);
         $this->resolveActiveBankAccount((int) $member->id, (int) $data['member_bank_account_id']);
 
         if ($this->loanRepository->hasInFlightApplication((int) $member->id)) {
@@ -120,6 +124,8 @@ class LoanApplicationService
                 $loanType = $loan->loanType;
 
                 $this->assertAmountWithinRange($amount, $loanType);
+                $this->assertTermWithinRange($termMonths, $loanType);
+                $this->assertWithinSavingsLimit($member, $amount, $loanType);
 
                 $totals = LoanScheduleCalculator::totals($amount, $termMonths, (float) $loan->interest_rate);
                 $provisionFee = LoanScheduleCalculator::feeAmount(
@@ -219,6 +225,8 @@ class LoanApplicationService
         $termMonths = (int) $data['term_months'];
 
         $this->assertAmountWithinRange($amount, $loanType);
+        $this->assertTermWithinRange($termMonths, $loanType);
+        $this->assertWithinSavingsLimit($member, $amount, $loanType);
 
         $interestRate = (float) $loanType->interest_rate;
         $adminFee = (float) $loanType->admin_fee;
@@ -304,6 +312,56 @@ class LoanApplicationService
                 'Jumlah pinjaman harus antara Rp '.number_format((float) $loanType->min_amount, 0, ',', '.')
                     .' - Rp '.number_format((float) $loanType->max_amount, 0, ',', '.'),
                 'loan.amount_out_of_range',
+            );
+        }
+    }
+
+    private function assertTermWithinRange(int $termMonths, LoanType $loanType): void
+    {
+        $min = $loanType->min_term_months;
+        $max = $loanType->max_term_months;
+
+        if ($min !== null && $termMonths < $min || $max !== null && $termMonths > $max) {
+            throw LoanOperationException::badRequest(
+                'Jangka waktu pinjaman untuk jenis ini harus antara '.($min ?? 1).' - '.($max ?? 60).' bulan',
+                'loan.term_out_of_range',
+            );
+        }
+    }
+
+    /**
+     * Bila jenis pinjaman memakai plafon berbasis simpanan, total pinjaman berjalan anggota
+     * (sisa pokok + pinjaman disetujui yang belum cair + pengajuan baru) tidak boleh melebihi
+     * kelipatan total simpanannya.
+     */
+    private function assertWithinSavingsLimit(Member $member, float $amount, LoanType $loanType): void
+    {
+        if ($loanType->max_savings_multiplier === null) {
+            return;
+        }
+
+        $totalSavings = (float) SavingAccount::query()
+            ->where('member_id', $member->id)
+            ->where('cooperative_id', $member->cooperative_id)
+            ->sum('balance');
+
+        $limit = $totalSavings * (float) $loanType->max_savings_multiplier;
+
+        $outstanding = (float) LoanSchedule::query()
+            ->where('status', '!=', 'paid')
+            ->whereHas('loan', fn ($query) => $query->where('member_id', $member->id)->whereIn('status', ['active', 'defaulted']))
+            ->sum('principal_amount');
+
+        $approvedNotDisbursed = (float) Loan::query()
+            ->where('member_id', $member->id)
+            ->where('status', 'approved')
+            ->sum('amount');
+
+        if ($outstanding + $approvedNotDisbursed + $amount > $limit) {
+            throw LoanOperationException::badRequest(
+                'Total pinjaman melebihi plafon berdasarkan simpanan Anda (maksimal Rp '.number_format($limit, 0, ',', '.')
+                    .', pinjaman berjalan Rp '.number_format($outstanding + $approvedNotDisbursed, 0, ',', '.').')',
+                'loan.exceeds_savings_limit',
             );
         }
     }

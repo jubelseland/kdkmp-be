@@ -29,18 +29,30 @@ class LoanPaymentSettlementService
                 throw new RuntimeException('Jadwal angsuran tidak ditemukan.');
             }
 
+            if ($schedule->status === 'paid') {
+                throw new RuntimeException('Jadwal angsuran ini sudah lunas, pembayaran tidak dapat dikonfirmasi lagi.');
+            }
+
+            $lateFee = (float) $payment->late_fee_payment;
+            $installmentPaid = (float) $payment->amount - $lateFee;
+
             $payment->update([
                 'status' => 'confirmed',
                 'principal_payment' => $schedule->principal_amount,
                 'interest_payment' => $schedule->interest_amount,
-                'late_fee_payment' => 0,
+                'late_fee_payment' => $lateFee,
                 'processed_by' => $processedById,
                 'processed_at' => now(),
             ]);
 
+            $paidAmount = (float) $schedule->paid_amount + $installmentPaid;
+            $penaltyPaid = (float) $schedule->penalty_paid + $lateFee;
+
             $schedule->update([
-                'paid_amount' => $schedule->paid_amount + $payment->amount,
-                'remaining_amount' => $schedule->total_amount - ($schedule->paid_amount + $payment->amount),
+                'paid_amount' => $paidAmount,
+                'remaining_amount' => max(0, (float) $schedule->total_amount - $paidAmount),
+                'penalty_paid' => $penaltyPaid,
+                'penalty_remaining' => max(0, (float) $schedule->penalty_fee - $penaltyPaid),
                 'status' => 'paid',
                 'paid_date' => now()->toDateString(),
             ]);
@@ -48,6 +60,8 @@ class LoanPaymentSettlementService
             $payment->loadMissing('loan');
 
             if ($payment->loan) {
+                $this->completeLoanWhenFullyPaid((int) $payment->loan_id);
+
                 NotificationService::notifyMemberLoanPaymentConfirmed($payment->loan, $payment);
             }
 
@@ -82,10 +96,14 @@ class LoanPaymentSettlementService
                     continue;
                 }
 
+                $lateFee = (float) $schedule->penalty_remaining;
+
                 $schedule->update([
                     'status' => 'paid',
                     'paid_amount' => $schedule->total_amount,
                     'remaining_amount' => 0,
+                    'penalty_paid' => (float) $schedule->penalty_paid + $lateFee,
+                    'penalty_remaining' => 0,
                     'paid_date' => $data['payment_date'],
                 ]);
 
@@ -94,28 +112,25 @@ class LoanPaymentSettlementService
                     'loan_id' => $schedule->loan_id,
                     'loan_schedule_id' => $schedule->id,
                     'reference_number' => NumberGenerator::generateLoanPaymentReference((int) $schedule->cooperative_id),
-                    'amount' => $schedule->total_amount,
+                    'amount' => (float) $schedule->total_amount + $lateFee,
                     'payment_date' => $data['payment_date'],
                     'payment_method_id' => $data['payment_method_id'],
                     'principal_payment' => $schedule->principal_amount,
                     'interest_payment' => $schedule->interest_amount,
+                    'late_fee_payment' => $lateFee,
                     'status' => 'confirmed',
                     'notes' => $data['notes'] ?? null,
                     'processed_by' => $processedById,
                     'processed_at' => now(),
                 ]);
 
-                $totalAmount += (float) $schedule->total_amount;
+                $totalAmount += (float) $schedule->total_amount + $lateFee;
                 $loanIds[] = (int) $schedule->loan_id;
                 $paidCount++;
             }
 
             foreach (array_unique($loanIds) as $loanId) {
-                $loan = Loan::query()->lockForUpdate()->find($loanId);
-
-                if ($loan && $loan->loanSchedules()->where('status', '!=', 'paid')->count() === 0) {
-                    $loan->update(['status' => 'completed']);
-                }
+                $this->completeLoanWhenFullyPaid($loanId);
             }
 
             return [
@@ -124,5 +139,23 @@ class LoanPaymentSettlementService
                 'total_amount' => $totalAmount,
             ];
         });
+    }
+
+    /**
+     * Tandai pinjaman aktif sebagai selesai bila seluruh jadwal angsurannya sudah lunas.
+     */
+    private function completeLoanWhenFullyPaid(int $loanId): void
+    {
+        $loan = Loan::query()->lockForUpdate()->find($loanId);
+
+        if ($loan === null || ! in_array($loan->status, ['active', 'defaulted'], true)) {
+            return;
+        }
+
+        $hasUnpaidSchedule = $loan->loanSchedules()->where('status', '!=', 'paid')->exists();
+
+        if (! $hasUnpaidSchedule && $loan->loanSchedules()->exists()) {
+            $loan->update(['status' => 'completed']);
+        }
     }
 }

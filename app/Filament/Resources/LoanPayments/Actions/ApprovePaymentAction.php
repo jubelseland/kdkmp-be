@@ -17,7 +17,17 @@ class ApprovePaymentAction
             ->icon('heroicon-o-check-badge')
             ->color('success')
             ->action(function (Model $record): void {
-                app(LoanPaymentSettlementService::class)->confirm($record, Auth::id());
+                try {
+                    app(LoanPaymentSettlementService::class)->confirm($record, Auth::id());
+                } catch (\RuntimeException $e) {
+                    Notification::make()
+                        ->title('Gagal')
+                        ->body($e->getMessage())
+                        ->danger()
+                        ->send();
+
+                    return;
+                }
 
                 Notification::make()
                     ->title('Pembayaran Disetujui')

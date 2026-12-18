@@ -59,6 +59,11 @@ class MemberVerificationService
             'emergency_contact_phone' => $data['emergency_contact_phone'] ?? null,
         ];
 
+        if (filled($data['terms_version'] ?? null)) {
+            $memberAttributes['terms_version'] = $data['terms_version'];
+            $memberAttributes['terms_accepted_at'] = now();
+        }
+
         $paths = $this->storePhotos($files);
 
         try {

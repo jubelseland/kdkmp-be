@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Filament\Pages\SavingReport;
 use App\Models\Member;
 use Carbon\Carbon;
 use Filament\Facades\Filament;
@@ -19,7 +20,7 @@ use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class SavingReportExport implements FromCollection, WithHeadings, WithMapping, WithStyles, WithTitle, WithColumnWidths, WithCustomStartCell
+class SavingReportExport implements FromCollection, WithColumnWidths, WithCustomStartCell, WithHeadings, WithMapping, WithStyles, WithTitle
 {
     protected Builder|Collection|null $query;
 
@@ -57,6 +58,7 @@ class SavingReportExport implements FromCollection, WithHeadings, WithMapping, W
             'Nama Anggota',
             'No. Anggota',
             'NIK',
+            'Status',
             'Simpanan Pokok',
             'Simpanan Wajib',
             'Simpanan Sukarela',
@@ -73,6 +75,7 @@ class SavingReportExport implements FromCollection, WithHeadings, WithMapping, W
             $row->full_name ?? '',
             $row->member_number ?? '',
             $this->maskNik($row->nik),
+            SavingReport::STATUS_LABELS[$row->membership_status] ?? $row->membership_status,
             (float) ($row->simpanan_pokok ?? 0),
             (float) ($row->simpanan_wajib ?? 0),
             (float) ($row->simpanan_sukarela ?? 0),
@@ -87,40 +90,41 @@ class SavingReportExport implements FromCollection, WithHeadings, WithMapping, W
             'B' => 32,
             'C' => 20,
             'D' => 22,
-            'E' => 20,
+            'E' => 16,
             'F' => 20,
             'G' => 20,
             'H' => 20,
+            'I' => 20,
         ];
     }
 
     public function styles(Worksheet $sheet): array
     {
         $cooperativeName = Filament::getTenant()?->name ?? 'Koperasi';
-        $exportDate = 'Tanggal Export: ' . Carbon::now()->format('d/m/Y H:i:s');
+        $exportDate = 'Tanggal Export: '.Carbon::now()->format('d/m/Y H:i:s');
 
         $sheet->setCellValue('A1', 'LAPORAN SIMPANAN ANGGOTA');
-        $sheet->mergeCells('A1:H1');
+        $sheet->mergeCells('A1:I1');
         $sheet->setCellValue('A2', $cooperativeName);
-        $sheet->mergeCells('A2:H2');
+        $sheet->mergeCells('A2:I2');
         $sheet->setCellValue('A3', $exportDate);
-        $sheet->mergeCells('A3:H3');
+        $sheet->mergeCells('A3:I3');
 
-        $sheet->getStyle('A1:H1')->applyFromArray([
+        $sheet->getStyle('A1:I1')->applyFromArray([
             'font' => ['bold' => true, 'size' => 16],
             'alignment' => [
                 'horizontal' => Alignment::HORIZONTAL_CENTER,
                 'vertical' => Alignment::VERTICAL_CENTER,
             ],
         ]);
-        $sheet->getStyle('A2:H2')->applyFromArray([
+        $sheet->getStyle('A2:I2')->applyFromArray([
             'font' => ['bold' => true, 'size' => 14],
             'alignment' => [
                 'horizontal' => Alignment::HORIZONTAL_CENTER,
                 'vertical' => Alignment::VERTICAL_CENTER,
             ],
         ]);
-        $sheet->getStyle('A3:H3')->applyFromArray([
+        $sheet->getStyle('A3:I3')->applyFromArray([
             'font' => ['size' => 12],
             'alignment' => [
                 'horizontal' => Alignment::HORIZONTAL_CENTER,
@@ -133,7 +137,7 @@ class SavingReportExport implements FromCollection, WithHeadings, WithMapping, W
         $sheet->getRowDimension(3)->setRowHeight(20);
         $sheet->getRowDimension(4)->setRowHeight(8);
 
-        $sheet->getStyle('A5:H5')->applyFromArray([
+        $sheet->getStyle('A5:I5')->applyFromArray([
             'font' => [
                 'bold' => true,
                 'size' => 12,
@@ -163,7 +167,7 @@ class SavingReportExport implements FromCollection, WithHeadings, WithMapping, W
         if ($lastRow >= $dataStartRow) {
             for ($row = $dataStartRow; $row <= $lastRow; $row++) {
                 $fillColor = $row % 2 === 0 ? 'F9FAFB' : 'FFFFFF';
-                $sheet->getStyle("A{$row}:H{$row}")->applyFromArray([
+                $sheet->getStyle("A{$row}:I{$row}")->applyFromArray([
                     'fill' => [
                         'fillType' => Fill::FILL_SOLID,
                         'startColor' => ['rgb' => $fillColor],
@@ -177,17 +181,17 @@ class SavingReportExport implements FromCollection, WithHeadings, WithMapping, W
                 ]);
 
                 $sheet->getStyle("A{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-                $sheet->getStyle("B{$row}:D{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
-                $sheet->getStyle("E{$row}:H{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
-                $sheet->getStyle("E{$row}:H{$row}")->getNumberFormat()->setFormatCode('#,##0');
+                $sheet->getStyle("B{$row}:E{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+                $sheet->getStyle("F{$row}:I{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+                $sheet->getStyle("F{$row}:I{$row}")->getNumberFormat()->setFormatCode('#,##0');
             }
 
             $totalRow = $lastRow + 1;
             $sheet->setCellValue("A{$totalRow}", 'Total Saldo Simpanan');
-            $sheet->mergeCells("A{$totalRow}:G{$totalRow}");
-            $sheet->setCellValue("H{$totalRow}", (float) $rows->sum(fn($item) => (float) ($item->total_simpanan ?? 0)));
+            $sheet->mergeCells("A{$totalRow}:H{$totalRow}");
+            $sheet->setCellValue("I{$totalRow}", (float) $rows->sum(fn ($item) => (float) ($item->total_simpanan ?? 0)));
 
-            $sheet->getStyle("A{$totalRow}:H{$totalRow}")->applyFromArray([
+            $sheet->getStyle("A{$totalRow}:I{$totalRow}")->applyFromArray([
                 'font' => ['bold' => true, 'size' => 11],
                 'fill' => [
                     'fillType' => Fill::FILL_SOLID,
@@ -205,8 +209,8 @@ class SavingReportExport implements FromCollection, WithHeadings, WithMapping, W
                 ],
             ]);
             $sheet->getStyle("A{$totalRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
-            $sheet->getStyle("H{$totalRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
-            $sheet->getStyle("H{$totalRow}")->getNumberFormat()->setFormatCode('#,##0');
+            $sheet->getStyle("I{$totalRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+            $sheet->getStyle("I{$totalRow}")->getNumberFormat()->setFormatCode('#,##0');
         }
 
         return [];
@@ -228,9 +232,9 @@ class SavingReportExport implements FromCollection, WithHeadings, WithMapping, W
             $intPart = $matches[1];
             $fraction = $matches[2];
             $exp = (int) $matches[3];
-            $digits = $intPart . $fraction;
+            $digits = $intPart.$fraction;
             $zerosToAdd = max(0, $exp - strlen($fraction));
-            $raw = $digits . str_repeat('0', $zerosToAdd);
+            $raw = $digits.str_repeat('0', $zerosToAdd);
         }
 
         $digitsOnly = preg_replace('/\D+/', '', $raw) ?? '';
@@ -243,6 +247,6 @@ class SavingReportExport implements FromCollection, WithHeadings, WithMapping, W
         $end = substr($digitsOnly, -4);
         $masked = str_repeat('*', strlen($digitsOnly) - 7);
 
-        return $start . $masked . $end;
+        return $start.$masked.$end;
     }
 }

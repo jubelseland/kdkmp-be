@@ -40,6 +40,8 @@ class Member extends Model
         'rejected_at',
         'rejected_by',
         'profile_photo',
+        'terms_version',
+        'terms_accepted_at',
     ];
 
     protected $casts = [
@@ -47,6 +49,7 @@ class Member extends Model
         'join_date' => 'date',
         'resign_date' => 'date',
         'rejected_at' => 'datetime',
+        'terms_accepted_at' => 'datetime',
         'monthly_income' => 'decimal:2',
         'credit_limit' => 'decimal:2',
         'credit_limit_updated_at' => 'datetime',

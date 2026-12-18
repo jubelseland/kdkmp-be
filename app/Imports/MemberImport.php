@@ -2,6 +2,8 @@
 
 namespace App\Imports;
 
+use App\Enums\Education;
+use App\Enums\Occupation;
 use App\Models\Member;
 use App\Models\User;
 use Carbon\Carbon;
@@ -59,6 +61,24 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
                 $cleanedRow['tanggal_lahir'] = $this->parseImportedDateCell($rawBirthDate);
                 $cleanedRow['tanggal_bergabung'] = $this->parseImportedDateCell($rawJoinDate);
 
+                $unknownOptions = [];
+
+                foreach (['pekerjaan' => Occupation::class, 'pendidikan' => Education::class] as $column => $options) {
+                    $value = trim((string) ($cleanedRow[$column] ?? ''));
+
+                    if ($value === '') {
+                        continue;
+                    }
+
+                    $option = $options::fromInput($value);
+
+                    if ($option) {
+                        $cleanedRow[$column] = $option->value;
+                    } else {
+                        $unknownOptions[$column] = $value;
+                    }
+                }
+
                 $existingMemberId = Member::withTrashed()
                     ->where('cooperative_id', $cooperativeId)
                     ->where('nik', $cleanedRow['nik'] ?? '')
@@ -91,7 +111,14 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
                     'no_telepon_kontak_darurat' => 'nullable|string|max:20',
                 ]);
 
-                $validator->after(function ($validator) use ($rawBirthDate, $rawJoinDate, $cleanedRow): void {
+                $validator->after(function ($validator) use ($rawBirthDate, $rawJoinDate, $cleanedRow, $unknownOptions): void {
+                    foreach ($unknownOptions as $column => $value) {
+                        $validator->errors()->add(
+                            $column,
+                            ucfirst($column)." \"{$value}\" tidak dikenal. Pilih sesuai daftar di sheet Pilihan pada template.",
+                        );
+                    }
+
                     if ($this->importDateCellWasProvided($rawBirthDate) && ($cleanedRow['tanggal_lahir'] ?? null) === null) {
                         $validator->errors()->add(
                             'tanggal_lahir',

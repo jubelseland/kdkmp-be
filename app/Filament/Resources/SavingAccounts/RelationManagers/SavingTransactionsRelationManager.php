@@ -3,7 +3,9 @@
 namespace App\Filament\Resources\SavingAccounts\RelationManagers;
 
 use App\Filament\Resources\SavingTransactions\Schemas\SavingTransactionForm;
+use App\Helpers\NumberGenerator;
 use App\Models\SavingAccount;
+use App\Models\SavingTransaction;
 use App\Models\User;
 use App\Services\SavingTransactionSettlementService;
 use App\Support\UploadHelper;
@@ -67,12 +69,7 @@ class SavingTransactionsRelationManager extends RelationManager
                                 }),
                             ToggleButtons::make('transaction_type')
                                 ->label('Jenis Transaksi')
-                                ->options(fn (): array => [
-                                    'pokok' => 'Simpanan Pokok',
-                                    'wajib' => 'Simpanan Wajib',
-                                    'sukarela' => 'Simpanan Sukarela',
-                                    ...($this->getOwnerRecord()->savingType?->is_withdrawable === false ? [] : ['penarikan' => 'Penarikan']),
-                                ])
+                                ->options(fn (?SavingTransaction $record): array => $this->transactionTypeOptions($record))
                                 ->colors([
                                     'pokok' => 'primary',
                                     'wajib' => 'info',
@@ -101,14 +98,7 @@ class SavingTransactionsRelationManager extends RelationManager
                         ->completedIcon('heroicon-o-check-circle')
                         ->description('Masukkan jumlah transaksi')
                         ->schema([
-                            TextInput::make('amount')
-                                ->label('Jumlah Transaksi')
-                                ->placeholder('Contoh: 10.000')
-                                ->prefix('Rp')
-                                ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
-                                ->minValue(1000)
-                                ->required()
-                                ->numeric(),
+                            SavingTransactionForm::amountInput(fn (): SavingAccount => $this->getOwnerRecord()),
                         ]),
 
                     Step::make('payment_method')
@@ -119,7 +109,11 @@ class SavingTransactionsRelationManager extends RelationManager
                         ->schema([
                             Select::make('payment_method_id')
                                 ->label('Metode Pembayaran')
-                                ->relationship('paymentMethod', 'name')
+                                ->relationship(
+                                    'paymentMethod',
+                                    'name',
+                                    fn (Builder $query, ?SavingTransaction $record): Builder => SavingTransactionForm::selectablePaymentMethods($query, $record),
+                                )
                                 ->searchable()
                                 ->preload()
                                 ->required(),
@@ -140,6 +134,34 @@ class SavingTransactionsRelationManager extends RelationManager
                         ]),
                 ]),
             ])->columns(1);
+    }
+
+    /**
+     * Setoran hanya boleh sesuai jenis rekeningnya. Data lama tetap ditampilkan apa adanya.
+     *
+     * @return array<string, string>
+     */
+    private function transactionTypeOptions(?SavingTransaction $record): array
+    {
+        $labels = [
+            'pokok' => 'Simpanan Pokok',
+            'wajib' => 'Simpanan Wajib',
+            'sukarela' => 'Simpanan Sukarela',
+            'penarikan' => 'Penarikan',
+            'jasa' => 'Jasa Simpanan',
+        ];
+        $savingType = $this->getOwnerRecord()->savingType;
+        $allowed = [NumberGenerator::resolveSavingTransactionType((string) $savingType?->name)];
+
+        if ($savingType?->is_withdrawable !== false) {
+            $allowed[] = 'penarikan';
+        }
+
+        if ($record) {
+            $allowed[] = $record->transaction_type;
+        }
+
+        return array_intersect_key($labels, array_flip($allowed));
     }
 
     protected function mutateFormDataBeforeCreate(array $data): array
@@ -237,7 +259,7 @@ class SavingTransactionsRelationManager extends RelationManager
                         default => 'gray',
                     })
                     ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'pending' => 'Pending',
+                        'pending' => 'Menunggu',
                         'confirmed' => 'Dikonfirmasi',
                         'rejected' => 'Ditolak',
                         'cancelled' => 'Dibatalkan',
@@ -259,7 +281,7 @@ class SavingTransactionsRelationManager extends RelationManager
                 SelectFilter::make('confirmation_status')
                     ->label('Status')
                     ->options([
-                        'pending' => 'Pending',
+                        'pending' => 'Menunggu',
                         'confirmed' => 'Dikonfirmasi',
                         'rejected' => 'Ditolak',
                         'cancelled' => 'Dibatalkan',
@@ -281,12 +303,12 @@ class SavingTransactionsRelationManager extends RelationManager
                     ViewAction::make(),
                     Action::make('approve')
                         ->authorize('update')
-                        ->label('Approve')
+                        ->label('Setujui')
                         ->icon('heroicon-m-check-circle')
                         ->color('success')
                         ->visible(fn ($record) => $record && $record->confirmation_status === 'pending')
                         ->requiresConfirmation()
-                        ->modalHeading('Approve Transaksi')
+                        ->modalHeading('Setujui Transaksi')
                         ->modalDescription('Apakah Anda yakin ingin menyetujui transaksi ini?')
                         ->action(function ($record) {
                             try {
@@ -299,7 +321,7 @@ class SavingTransactionsRelationManager extends RelationManager
                                     ->send();
                             } catch (\Throwable $e) {
                                 Notification::make()
-                                    ->title('Gagal Approve')
+                                    ->title('Gagal Menyetujui')
                                     ->body($e->getMessage())
                                     ->danger()
                                     ->send();
@@ -309,7 +331,7 @@ class SavingTransactionsRelationManager extends RelationManager
                     Action::make('reject')
                         ->authorize('update')
                         ->slideOver()
-                        ->label('Reject')
+                        ->label('Tolak')
                         ->icon('heroicon-m-x-circle')
                         ->color('danger')
                         ->visible(fn ($record) => $record && $record->confirmation_status === 'pending')

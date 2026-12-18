@@ -17,11 +17,11 @@ class GenerateBulkObligationsAction
     public static function make(): Action
     {
         return Action::make('generate_bulk')
-            ->label('Generate Simpanan Wajib Bulanan')
+            ->label('Buat Tagihan Bulanan')
             ->icon('heroicon-o-document-duplicate')
-            ->color('info')
-            ->modalHeading('Generate Tagihan Simpanan Wajib Bulanan')
-            ->modalDescription('Generate tagihan untuk semua anggota aktif dengan jenis simpanan yang diaktifkan auto-generate bulanan.')
+            ->color('primary')
+            ->modalHeading('Buat Tagihan Simpanan Wajib Bulanan')
+            ->modalDescription('Membuat tagihan untuk semua anggota aktif, khusus jenis simpanan dengan tagihan otomatis bulanan.')
             ->form([
                 Select::make('period_year')
                     ->label('Tahun')
@@ -81,7 +81,7 @@ class GenerateBulkObligationsAction
                     );
 
                     Notification::make()
-                        ->title('Generate Tagihan Berhasil')
+                        ->title('Tagihan Berhasil Dibuat')
                         ->body($result->summaryMessage())
                         ->success()
                         ->send();

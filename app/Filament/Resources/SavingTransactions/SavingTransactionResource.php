@@ -26,11 +26,11 @@ class SavingTransactionResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
-    protected static ?string $navigationLabel = 'Laporan Transaksi';
+    protected static ?string $navigationLabel = 'Transaksi Simpanan';
 
     protected static ?string $recordTitleAttribute = 'reference_number';
 
-    protected static ?string $pluralModelLabel = 'Laporan Transaksi';
+    protected static ?string $pluralModelLabel = 'Transaksi Simpanan';
 
     protected static string|UnitEnum|null $navigationGroup = 'Simpanan';
 

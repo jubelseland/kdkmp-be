@@ -77,6 +77,9 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
             Route::post('/register/verify-otp', 'verifyRegistrationOtp');
         });
 
+        // Pilihan pekerjaan dan pendidikan untuk form anggota
+        Route::get('/member-options', 'getMemberOptions');
+
         // Location data for registration form
         Route::get('/provinces', 'getProvinces');
         Route::get('/regencies', 'getRegencies');
@@ -90,6 +93,7 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
             Route::post('/logout', 'logout');
             Route::get('/profile', 'profile');
             Route::get('/member-verification-status', 'getMemberVerificationStatus');
+            Route::get('/membership-terms', 'getMembershipTerms');
 
             Route::middleware('throttle:transactions')->group(function () {
                 Route::put('/profile', 'updateProfile')->middleware('phone.verified');

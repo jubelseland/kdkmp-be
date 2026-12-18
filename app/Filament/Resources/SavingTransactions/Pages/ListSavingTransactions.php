@@ -17,6 +17,7 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
+use Filament\Pages\Concerns\ExposesTableToWidgets;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Support\Icons\Heroicon;
@@ -28,6 +29,8 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class ListSavingTransactions extends ListRecords
 {
+    use ExposesTableToWidgets;
+
     protected static string $resource = SavingTransactionResource::class;
 
     protected function getHeaderActions(): array
@@ -137,7 +140,7 @@ class ListSavingTransactions extends ListRecords
                         ->label('Filter Status Konfirmasi')
                         ->placeholder('Semua Status')
                         ->options([
-                            'pending' => 'Pending',
+                            'pending' => 'Menunggu',
                             'confirmed' => 'Dikonfirmasi',
                             'rejected' => 'Ditolak',
                             'cancelled' => 'Dibatalkan',
@@ -235,7 +238,7 @@ class ListSavingTransactions extends ListRecords
                 ->badgeColor('info')
                 ->modifyQueryUsing(fn (Builder $query) => $query),
 
-            'pending' => Tab::make('Pending')
+            'pending' => Tab::make('Menunggu')
                 ->icon('heroicon-m-clock')
                 ->badge((int) ($counts['pending'] ?? 0))
                 ->badgeColor('warning')

@@ -38,12 +38,12 @@ http:
         disabled: true
       - name: occupation
         type: text
-        value: POLISI
+        value: polri
         description: string | Pekerjaan
         disabled: true
       - name: education
         type: text
-        value: SMA/MA/SMK/Sederajat
+        value: sma
         description: string | Pendidikan terakhir
         disabled: true
       - name: monthly_income

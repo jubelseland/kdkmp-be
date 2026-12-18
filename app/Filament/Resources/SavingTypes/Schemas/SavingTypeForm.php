@@ -86,16 +86,13 @@ class SavingTypeForm
                     ->columns(2)
                     ->schema([
                         Toggle::make('is_mandatory')
-                            ->label('Wajib')
-                            ->required(),
+                            ->label('Wajib'),
                         Toggle::make('is_withdrawable')
-                            ->label('Bisa Ditarik')
-                            ->required(),
+                            ->label('Bisa Ditarik'),
                         Toggle::make('is_auto_generate_monthly')
                             ->label('Tagihan Otomatis Bulanan')
                             ->helperText('Tiap tanggal 1, tagihan sebesar jumlah minimum dibuat dan dikirim ke anggota yang punya rekening jenis ini.')
-                            ->live()
-                            ->required(),
+                            ->live(),
                         TextInput::make('monthly_due_date')
                             ->label('Tanggal Jatuh Tempo Bulanan')
                             ->helperText('Hanya keterangan; belum memengaruhi status tagihan.')

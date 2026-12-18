@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\Auth;
 
+use App\Enums\Education;
+use App\Enums\Occupation;
 use App\Exceptions\AuthOperationException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\CompleteMemberDataRequest;
@@ -25,6 +27,7 @@ use App\Http\Requests\Auth\VerifyRegistrationOtpRequest;
 use App\Http\Resources\Auth\CooperativeListResource;
 use App\Http\Resources\Auth\MemberResource;
 use App\Http\Resources\Auth\UserResource;
+use App\Models\Member;
 use App\Repositories\Contracts\CooperativeRepositoryInterface;
 use App\Services\Auth\AuthAccountService;
 use App\Services\Auth\AuthSessionService;
@@ -34,6 +37,7 @@ use App\Services\Auth\PasswordResetService;
 use App\Services\Auth\PhoneVerificationService;
 use App\Services\Auth\UserRegistrationService;
 use App\Services\CacheService;
+use App\Services\MembershipTermsService;
 use App\Traits\ApiResponse;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -276,6 +280,23 @@ class AuthController extends Controller
     }
 
     /**
+     * Daftar pilihan pekerjaan dan pendidikan untuk form anggota.
+     */
+    public function getMemberOptions(): JsonResponse
+    {
+        $toList = fn (array $options): array => array_map(
+            fn (string $value, string $label): array => ['value' => $value, 'label' => $label],
+            array_keys($options),
+            array_values($options),
+        );
+
+        return $this->successResponse([
+            'occupations' => $toList(Occupation::options()),
+            'educations' => $toList(Education::options()),
+        ]);
+    }
+
+    /**
      * Get all provinces (with caching)
      */
     public function getProvinces(): JsonResponse
@@ -384,6 +405,17 @@ class AuthController extends Controller
                 ],
             ] : null,
         ]);
+    }
+
+    /**
+     * Syarat keanggotaan dan nominal simpanan koperasi milik pengguna.
+     */
+    public function getMembershipTerms(Request $request, MembershipTermsService $terms): JsonResponse
+    {
+        $user = $request->user();
+        $cooperativeId = Member::where('user_id', $user->id)->value('cooperative_id') ?? $user->cooperative_id;
+
+        return $this->successResponse($terms->forCooperative($cooperativeId));
     }
 
     /**

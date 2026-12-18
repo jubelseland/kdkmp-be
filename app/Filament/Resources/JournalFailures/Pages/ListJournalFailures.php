@@ -2,11 +2,14 @@
 
 namespace App\Filament\Resources\JournalFailures\Pages;
 
+use App\Filament\Concerns\HasHubResourceBreadcrumb;
 use App\Filament\Resources\JournalFailures\JournalFailureResource;
 use Filament\Resources\Pages\ListRecords;
 
 class ListJournalFailures extends ListRecords
 {
+    use HasHubResourceBreadcrumb;
+
     protected static string $resource = JournalFailureResource::class;
 
     public function getSubheading(): ?string

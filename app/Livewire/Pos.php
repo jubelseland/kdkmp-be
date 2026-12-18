@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Enums\PaymentMode;
 use App\Filament\Pages\Pos as PosPage;
 use App\Filament\Resources\MemberReceivables\Actions\ReceivePaymentAction;
 use App\Filament\Resources\Products\ProductResource;
@@ -1549,13 +1550,6 @@ class Pos extends Component implements HasActions, HasSchemas
             ? $this->availablePaymentMethodsQuery()->find($this->payment_method_id)
             : null;
 
-        // Metode yang tidak tersedia di kasir (mis. Virtual Account) ditolak di server, walau ID-nya dikirim manual.
-        if ($this->payment_method_id && ! $paymentMethod) {
-            $this->rejectCheckout('Metode pembayaran tidak tersedia', 'Metode ini tidak bisa dipakai di kasir. Pilih tunai, transfer manual, QRIS, atau kredit anggota.');
-
-            return;
-        }
-
         if ($paymentMethod) {
             $this->is_cash = $this->isCashMethod($paymentMethod);
             $this->is_credit = $paymentMethod->isMemberCredit();
@@ -1601,9 +1595,13 @@ class Pos extends Component implements HasActions, HasSchemas
             ],
             'payment_method_id' => [
                 'required',
+                // Metode yang tidak tersedia di kasir (Virtual Account / bermode otomatis) ikut ditolak di sini,
+                // walau ID-nya dikirim manual.
                 Rule::exists('payment_methods', 'id')
                     ->where('cooperative_id', $cooperativeId)
                     ->where('is_active', true)
+                    ->where('type', '!=', 'virtual_account')
+                    ->where(fn ($query) => $query->whereNull('payment_mode')->orWhere('payment_mode', '!=', PaymentMode::Automatic->value))
                     ->whereNull('deleted_at'),
             ],
         ], $messages);

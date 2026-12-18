@@ -24,6 +24,7 @@ class LoanPaymentObserver
                 Log::info("LoanPaymentObserver: Auto journal created successfully for loan payment #{$loanPayment->id}: {$journal->journal_number}");
             } else {
                 Log::error("LoanPaymentObserver: Failed to create auto journal for loan payment #{$loanPayment->id}");
+                NotificationService::notifyAdminsLoanJournalFailed((int) $loanPayment->cooperative_id, 'pembayaran angsuran', (string) $loanPayment->reference_number);
             }
         }
     }
@@ -47,6 +48,7 @@ class LoanPaymentObserver
                         Log::info("LoanPaymentObserver: Auto journal created successfully for loan payment #{$loanPayment->id}: {$journal->journal_number}");
                     } else {
                         Log::error("LoanPaymentObserver: Failed to create auto journal for loan payment #{$loanPayment->id}");
+                        NotificationService::notifyAdminsLoanJournalFailed((int) $loanPayment->cooperative_id, 'pembayaran angsuran', (string) $loanPayment->reference_number);
                     }
                     break;
                 case 'rejected':

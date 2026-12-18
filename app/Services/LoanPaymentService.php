@@ -49,9 +49,9 @@ class LoanPaymentService
             throw LoanOperationException::notFound('Pinjaman tidak ditemukan', 'loan.not_found');
         }
 
-        if (! in_array($loan->status, ['approved', 'active'], true)) {
+        if (! in_array($loan->status, ['approved', 'active', 'defaulted'], true)) {
             throw LoanOperationException::unprocessable(
-                'Pinjaman belum dapat dibayar. Status pinjaman harus approved atau active.',
+                'Pinjaman belum dapat dibayar. Status pinjaman harus approved, active, atau defaulted.',
                 'loan.cannot_pay',
             );
         }
@@ -72,14 +72,52 @@ class LoanPaymentService
             );
         }
 
-        if ((float) $data['amount'] != (float) $schedule->total_amount) {
-            throw LoanOperationException::unprocessable(
-                'Jumlah pembayaran harus sesuai dengan total angsuran. Partial payment tidak didukung.',
-                'loan.payment_amount_mismatch',
-            );
-        }
-
         $result = DB::transaction(function () use ($loan, $schedule, $data, $user) {
+            $lockedSchedule = LoanSchedule::query()->lockForUpdate()->find($schedule->id);
+
+            if ($lockedSchedule === null || $lockedSchedule->status === 'paid') {
+                throw LoanOperationException::unprocessable(
+                    'Jadwal angsuran ini sudah lunas',
+                    'loan.schedule_already_paid',
+                );
+            }
+
+            $hasUnpaidEarlierInstallment = LoanSchedule::query()
+                ->where('loan_id', $loan->id)
+                ->where('installment_number', '<', $lockedSchedule->installment_number)
+                ->where('status', '!=', 'paid')
+                ->exists();
+
+            if ($hasUnpaidEarlierInstallment) {
+                throw LoanOperationException::unprocessable(
+                    'Angsuran sebelumnya harus dilunasi terlebih dahulu',
+                    'loan.previous_installment_unpaid',
+                );
+            }
+
+            $lateFee = (float) $lockedSchedule->penalty_remaining;
+            $amountDue = (float) $lockedSchedule->total_amount + $lateFee;
+
+            if ((float) $data['amount'] != $amountDue) {
+                throw LoanOperationException::unprocessable(
+                    'Jumlah pembayaran harus sesuai dengan total tagihan (angsuran + denda) sebesar Rp '
+                        .number_format($amountDue, 0, ',', '.').'. Partial payment tidak didukung.',
+                    'loan.payment_amount_mismatch',
+                );
+            }
+
+            $hasPendingPayment = LoanPayment::query()
+                ->where('loan_schedule_id', $lockedSchedule->id)
+                ->where('status', 'pending')
+                ->exists();
+
+            if ($hasPendingPayment) {
+                throw LoanOperationException::unprocessable(
+                    'Sudah ada pembayaran untuk angsuran ini yang sedang menunggu konfirmasi',
+                    'loan.payment_pending_exists',
+                );
+            }
+
             $transferProofPath = null;
             if (($data['transfer_proof'] ?? null) instanceof UploadedFile) {
                 $transferProofPath = $data['transfer_proof']->store('loan-payments/'.$loan->id, 's3');
@@ -94,7 +132,7 @@ class LoanPaymentService
                 'amount' => $data['amount'],
                 'principal_payment' => 0,
                 'interest_payment' => 0,
-                'late_fee_payment' => 0,
+                'late_fee_payment' => $lateFee,
                 'transfer_proof' => $transferProofPath,
                 'payment_date' => $data['payment_date'] ?? now()->toDateString(),
                 'status' => 'pending',

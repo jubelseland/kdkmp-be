@@ -3,9 +3,10 @@
 namespace App\Filament\Resources\SavingAccounts\Tables;
 
 use App\Filament\Resources\SavingAccounts\Pages\ListSavingAccounts;
+use App\Filament\Resources\SavingAccounts\SavingAccountResource;
 use App\Models\Member;
 use App\Models\SavingAccount;
-use Filament\Actions\EditAction;
+use Filament\Actions\Action;
 use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TrashedFilter;
@@ -50,25 +51,33 @@ class SavingAccountsTable
                     ->label('Saldo')
                     ->prefix('Rp ')
                     ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->alignEnd()
                     ->summarize(Sum::make()
                         ->label('Total')
                         ->formatStateUsing(fn ($state): string => 'Rp '.number_format((float) $state, 0, ',', '.'))),
                 TextColumn::make('total_deposits')
                     ->label('Total Setoran')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->alignEnd(),
                 TextColumn::make('total_withdrawals')
                     ->label('Total Penarikan')
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.')),
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->alignEnd(),
             ])
             // Filter jenis simpanan dihapus karena sudah ada sebagai tab di atas tabel. Aksi massal
             // dibuang: rekening berisi saldo anggota, jadi hapus hanya lewat halaman Ubah per rekening.
             ->filters([
                 TrashedFilter::make(),
             ])
+            // Baris sudah bisa diklik, tombol ini hanya memperjelas jalan masuk ke mutasi dan setoran rekening.
             ->recordActions([
-                // EditAction::make(),
+                Action::make('mutasi')
+                    ->label('Mutasi')
+                    ->icon('heroicon-o-queue-list')
+                    ->color('gray')
+                    ->url(fn (SavingAccount $record): string => SavingAccountResource::getUrl('edit', ['record' => $record])),
             ]);
     }
 

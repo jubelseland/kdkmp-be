@@ -6,6 +6,7 @@ use App\Filament\Concerns\CachesNavigationBadgeCount;
 use App\Filament\Resources\Loans\Pages\CreateLoan;
 use App\Filament\Resources\Loans\Pages\EditLoan;
 use App\Filament\Resources\Loans\Pages\ListLoans;
+use App\Filament\Resources\Loans\Pages\LoanCollectibilityReport;
 use App\Filament\Resources\Loans\Pages\ViewLoan;
 use App\Filament\Resources\Loans\RelationManagers\LoanPaymentsRelationManager;
 use App\Filament\Resources\Loans\RelationManagers\LoanSchedulesRelationManager;
@@ -82,6 +83,7 @@ class LoanResource extends Resource
         return [
             'index' => ListLoans::route('/'),
             'create' => CreateLoan::route('/create'),
+            'collectibility' => LoanCollectibilityReport::route('/collectibility'),
             'view' => ViewLoan::route('/{record}'),
             'edit' => EditLoan::route('/{record}/edit'),
         ];

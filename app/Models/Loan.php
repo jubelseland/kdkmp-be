@@ -17,6 +17,12 @@ class Loan extends Model
      * Pinjaman yang sudah menggerakkan uang (disetujui/cair/lunas/macet) atau punya pembayaran tidak boleh dihapus,
      * agar jurnal, jadwal, dan riwayat pembayaran tidak yatim.
      */
+    /** Jumlah disetujui lebih kecil dari yang diajukan anggota. */
+    public function isAmountCorrected(): bool
+    {
+        return $this->requested_amount !== null && (float) $this->requested_amount !== (float) $this->amount;
+    }
+
     public function isDeletionLocked(): bool
     {
         return ! in_array($this->status, ['pending', 'rejected', 'cancelled'], true)
@@ -30,6 +36,7 @@ class Loan extends Model
         'loan_number',
         'amount',
         'interest_rate',
+        'requested_amount',
         'admin_fee',
         'provision_fee',
         'other_fee',
@@ -51,6 +58,7 @@ class Loan extends Model
     protected $casts = [
         'amount' => 'decimal:2',
         'interest_rate' => 'decimal:4',
+        'requested_amount' => 'decimal:2',
         'admin_fee' => 'decimal:2',
         'provision_fee' => 'decimal:2',
         'other_fee' => 'decimal:2',

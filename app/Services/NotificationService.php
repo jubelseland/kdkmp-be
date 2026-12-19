@@ -888,7 +888,9 @@ class NotificationService
                 ->title('Pinjaman Disetujui')
                 ->icon('heroicon-o-check-circle')
                 ->success()
-                ->body("Pengajuan pinjaman {$loanType->name} sebesar Rp {$amount} dengan nomor {$loan->loan_number} telah disetujui")
+                ->body($loan->isAmountCorrected()
+                    ? "Pengajuan pinjaman {$loanType->name} sebesar Rp ".number_format((float) $loan->requested_amount, 0, ',', '.')." dengan nomor {$loan->loan_number} disetujui sebesar Rp {$amount}"
+                    : "Pengajuan pinjaman {$loanType->name} sebesar Rp {$amount} dengan nomor {$loan->loan_number} telah disetujui")
                 ->sendToDatabase($member->user, isEventDispatched: true);
 
             Log::info("Loan approved notification sent to member {$member->member_number}");

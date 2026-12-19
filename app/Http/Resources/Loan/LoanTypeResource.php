@@ -30,6 +30,7 @@ class LoanTypeResource extends ApiJsonResource
             'interest_rate' => round((float) $this->interest_rate / 100, 4),
             'interest_rate_percentage' => (float) $this->interest_rate,
             'admin_fee' => (float) $this->admin_fee,
+            'admin_fee_type' => (string) ($this->admin_fee_type ?? 'nominal'),
             'penalty_rate' => round((float) $this->penalty_rate / 100, 4),
             'penalty_rate_percentage' => (float) $this->penalty_rate,
             'required_documents' => $this->required_documents ?? [],

@@ -32,7 +32,7 @@ final class LockedRecordsBulkDelete
             if ($skipped > 0) {
                 Notification::make()
                     ->title("{$skipped} data tidak dihapus")
-                    ->body('Pinjaman yang sudah disetujui/berjalan atau pembayaran yang sudah dikonfirmasi tidak dapat dihapus.')
+                    ->body('Data yang sudah dipakai (pinjaman berjalan, pembayaran terkonfirmasi, atau jenis pinjaman yang pernah dipakai) tidak dapat dihapus; nonaktifkan bila perlu.')
                     ->warning()
                     ->send();
             }

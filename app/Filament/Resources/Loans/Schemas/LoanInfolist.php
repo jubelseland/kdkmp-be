@@ -122,6 +122,7 @@ class LoanInfolist
                                         ImageEntry::make('collateral_file')
                                             ->label('Dokumen Jaminan')
                                             ->disk('s3-proxy')
+                                            ->visibility('public')
                                             ->placeholder('Tidak ada dokumen jaminan')
                                             ->imageHeight(222)
                                             ->imageWidth(222),

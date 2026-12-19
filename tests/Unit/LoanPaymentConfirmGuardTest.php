@@ -37,6 +37,7 @@ use App\Services\NotificationService;
 use App\Services\Settlement\LoanPaymentSettlementService;
 use App\Support\LoanStatusPresenter;
 use Filament\Actions\Testing\TestAction;
+use Filament\Infolists\Components\ImageEntry;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -980,4 +981,16 @@ it('menyetujui lewat aksi admin dengan jumlah disetujui dan menampilkan jumlah d
     Livewire\Livewire::test(ViewLoan::class, ['record' => $loan->id])
         ->assertSee('Jumlah Diajukan')
         ->assertSee('Jumlah Disetujui');
+});
+
+it('menampilkan dokumen jaminan lewat proxy /media, bukan URL internal S3', function () {
+    config(['filesystems.disks.s3-proxy.url' => 'https://app.test/media']);
+
+    $entry = ImageEntry::make('collateral_file')
+        ->disk('s3-proxy')
+        ->visibility('public')
+        ->checkFileExistence(false);
+
+    expect($entry->getImageUrl('collateral-files/a.png'))
+        ->toBe('https://app.test/media/collateral-files/a.png');
 });

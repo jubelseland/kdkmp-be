@@ -16,7 +16,7 @@ class ListMemberReceivables extends ListRecords
     {
         return [
             ReceivePaymentAction::make(),
-            ...MemberCreditNavigation::actions(except: 'index'),
+            ...MemberCreditNavigation::actions(current: 'index'),
         ];
     }
 

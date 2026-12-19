@@ -3,7 +3,9 @@
 namespace App\Filament\Resources\Members\Pages;
 
 use App\Filament\Resources\Members\Actions\ApproveMemberAction;
+use App\Filament\Resources\Members\Actions\DeactivateMemberAction;
 use App\Filament\Resources\Members\Actions\GrantManagerAccessAction;
+use App\Filament\Resources\Members\Actions\ReactivateMemberAction;
 use App\Filament\Resources\Members\Actions\RejectMemberAction;
 use App\Filament\Resources\Members\MemberResource;
 use BackedEnum;
@@ -43,6 +45,8 @@ class ViewMember extends ViewRecord
         return [
             ApproveMemberAction::make(),
             RejectMemberAction::make(),
+            DeactivateMemberAction::make(),
+            ReactivateMemberAction::make(),
             EditAction::make(),
             ActionGroup::make([
                 GrantManagerAccessAction::make(),

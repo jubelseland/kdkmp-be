@@ -71,7 +71,7 @@ class ReceivableAgingReport extends Page implements HasTable
                     ),
                     'Umur_Piutang_Anggota_'.now()->format('Y-m-d_His').'.xlsx',
                 )),
-            ...MemberCreditNavigation::actions(except: 'aging'),
+            ...MemberCreditNavigation::actions(current: 'aging'),
         ];
     }
 

@@ -80,7 +80,7 @@
                 </p>
             </div>
 
-            <div class="order-4 flex justify-center">
+            <div class="order-4 flex flex-wrap items-center justify-center gap-3">
                 <a href="{{ $backUrl }}"
                    class="inline-flex items-center justify-center gap-1.5 rounded-xl
                           border-2 border-white/60 bg-white/10 px-6 py-2.5 text-sm font-bold text-white
@@ -93,6 +93,24 @@
                     </svg>
                     Kembali
                 </a>
+
+                @auth
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <button type="submit"
+                                class="inline-flex items-center justify-center gap-1.5 rounded-xl
+                                       border-2 border-white bg-white px-6 py-2.5 text-sm font-bold text-red-700
+                                       transition hover:bg-red-50
+                                       focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-red-700
+                                       sm:px-7 sm:py-3">
+                            <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                      d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" />
+                            </svg>
+                            Keluar
+                        </button>
+                    </form>
+                @endauth
             </div>
         </div>
     </div>

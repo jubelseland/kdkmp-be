@@ -78,7 +78,7 @@ class ManageCreditLimits extends Page implements HasTable
 
                     Notification::make()->title('Saldo minimal diperbarui')->success()->send();
                 }),
-            ...MemberCreditNavigation::actions(except: 'limits'),
+            ...MemberCreditNavigation::actions(current: 'limits'),
         ];
     }
 

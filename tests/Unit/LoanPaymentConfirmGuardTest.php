@@ -8,6 +8,7 @@ use App\Filament\Resources\Loans\Pages\CreateLoan;
 use App\Filament\Resources\Loans\Pages\ListLoans;
 use App\Filament\Resources\Loans\Pages\LoanCollectibilityReport;
 use App\Filament\Resources\Loans\Pages\ViewLoan;
+use App\Filament\Resources\Loans\Widgets\LoanCollectibilityStats;
 use App\Filament\Resources\LoanSchedules\Pages\ListLoanSchedules;
 use App\Filament\Resources\LoanTypes\LoanTypeResource;
 use App\Filament\Resources\LoanTypes\Pages\CreateLoanType;
@@ -413,7 +414,13 @@ it('merender halaman laporan kolektibilitas pinjaman beserta datanya', function 
         ->assertSuccessful()
         ->assertSee('Anggota Guard')
         ->assertSee('Macet')
-        ->assertSee('Rasio NPL 100,00%');
+        ->assertSeeLivewire(LoanCollectibilityStats::class);
+
+    Livewire\Livewire::test(LoanCollectibilityStats::class)
+        ->assertSee('Rasio NPL')
+        ->assertSee('100,00%')
+        ->assertSee('Penyisihan (PPAP)')
+        ->assertSee('Macet');
 });
 
 it('mewajibkan angsuran dibayar berurutan', function (): void {

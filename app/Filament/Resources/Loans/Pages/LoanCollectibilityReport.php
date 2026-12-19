@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Loans\Pages;
 
 use App\Exports\LoanCollectibilityExport;
 use App\Filament\Resources\Loans\LoanResource;
+use App\Filament\Resources\Loans\Widgets\LoanCollectibilityStats;
 use App\Models\Loan;
 use App\Services\LoanCollectibilityService;
 use Filament\Actions\Action;
@@ -41,8 +42,8 @@ class LoanCollectibilityReport extends Page implements HasTable
     {
         return [
             Action::make('exportExcel')
-                ->label('Ekspor Excel')
-                ->icon('heroicon-o-arrow-down-tray')
+                ->label('Export Excel')
+                ->icon('heroicon-o-document-arrow-up')
                 ->color('success')
                 ->action(fn () => Excel::download(
                     new LoanCollectibilityExport((int) Filament::getTenant()?->getKey(), app(LoanCollectibilityService::class)),
@@ -51,21 +52,11 @@ class LoanCollectibilityReport extends Page implements HasTable
         ];
     }
 
-    public function getSubheading(): ?string
+    protected function getHeaderWidgets(): array
     {
-        $summary = app(LoanCollectibilityService::class)->summary((int) Filament::getTenant()?->getKey());
-
-        $perLevel = collect($summary['levels'])
-            ->map(fn (array $level): string => "{$level['label']}: {$level['loans']}")
-            ->implode(' | ');
-
-        return sprintf(
-            'Sisa pokok Rp %s | Rasio NPL %s%% | Penyisihan (PPAP) Rp %s | %s',
-            number_format($summary['total_outstanding'], 0, ',', '.'),
-            number_format($summary['npl_ratio'], 2, ',', '.'),
-            number_format($summary['total_provision'], 0, ',', '.'),
-            $perLevel,
-        );
+        return [
+            LoanCollectibilityStats::class,
+        ];
     }
 
     public function table(Table $table): Table

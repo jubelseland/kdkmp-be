@@ -49,9 +49,6 @@ class LoanInfolist
                                                     ->weight('bold')
                                                     ->badge()
                                                     ->color('info'),
-                                            ]),
-                                        Grid::make(3)
-                                            ->schema([
                                                 TextEntry::make('requested_amount')
                                                     ->label('Jumlah Diajukan')
                                                     ->money('IDR', decimalPlaces: 0)
@@ -73,9 +70,6 @@ class LoanInfolist
                                                     ->label('Jangka Waktu')
                                                     ->suffix(' bulan')
                                                     ->icon('heroicon-o-calendar-days'),
-                                            ]),
-                                        Grid::make(4)
-                                            ->schema([
                                                 TextEntry::make('calculated_monthly_installment')
                                                     ->label('Angsuran Bulanan')
                                                     ->state(
@@ -87,6 +81,12 @@ class LoanInfolist
                                                     ->weight('bold')
                                                     ->color('primary')
                                                     ->icon('heroicon-o-currency-dollar'),
+                                                TextEntry::make('total_loan_amount')
+                                                    ->label('Total Pinjaman')
+                                                    ->money('IDR', decimalPlaces: 0)
+                                                    ->weight('bold')
+                                                    ->color('warning')
+                                                    ->icon('heroicon-o-calculator'),
                                                 TextEntry::make('admin_fee')
                                                     ->label('Biaya Admin')
                                                     ->money('IDR', decimalPlaces: 0)
@@ -99,12 +99,6 @@ class LoanInfolist
                                                     ->label('Biaya Lain-Lain')
                                                     ->money('IDR', decimalPlaces: 0)
                                                     ->icon('heroicon-o-banknotes'),
-                                                TextEntry::make('total_loan_amount')
-                                                    ->label('Total Pinjaman')
-                                                    ->money('IDR', decimalPlaces: 0)
-                                                    ->weight('bold')
-                                                    ->color('warning')
-                                                    ->icon('heroicon-o-calculator'),
                                             ]),
                                     ])
                                     ->collapsible(),
@@ -122,6 +116,7 @@ class LoanInfolist
                                         ImageEntry::make('collateral_file')
                                             ->label('Dokumen Jaminan')
                                             ->disk('s3-proxy')
+                                            ->visibility('public')
                                             ->placeholder('Tidak ada dokumen jaminan')
                                             ->imageHeight(222)
                                             ->imageWidth(222),

@@ -8,6 +8,7 @@ use App\Filament\Resources\Loans\Pages\CreateLoan;
 use App\Filament\Resources\Loans\Pages\ListLoans;
 use App\Filament\Resources\Loans\Pages\LoanCollectibilityReport;
 use App\Filament\Resources\Loans\Pages\ViewLoan;
+use App\Filament\Resources\Loans\Widgets\LoanCollectibilityStats;
 use App\Filament\Resources\LoanSchedules\Pages\ListLoanSchedules;
 use App\Filament\Resources\LoanTypes\LoanTypeResource;
 use App\Filament\Resources\LoanTypes\Pages\CreateLoanType;
@@ -37,6 +38,7 @@ use App\Services\NotificationService;
 use App\Services\Settlement\LoanPaymentSettlementService;
 use App\Support\LoanStatusPresenter;
 use Filament\Actions\Testing\TestAction;
+use Filament\Infolists\Components\ImageEntry;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -412,7 +414,13 @@ it('merender halaman laporan kolektibilitas pinjaman beserta datanya', function 
         ->assertSuccessful()
         ->assertSee('Anggota Guard')
         ->assertSee('Macet')
-        ->assertSee('Rasio NPL 100,00%');
+        ->assertSeeLivewire(LoanCollectibilityStats::class);
+
+    Livewire\Livewire::test(LoanCollectibilityStats::class)
+        ->assertSee('Rasio NPL')
+        ->assertSee('100,00%')
+        ->assertSee('Penyisihan (PPAP)')
+        ->assertSee('Macet');
 });
 
 it('mewajibkan angsuran dibayar berurutan', function (): void {
@@ -980,4 +988,53 @@ it('menyetujui lewat aksi admin dengan jumlah disetujui dan menampilkan jumlah d
     Livewire\Livewire::test(ViewLoan::class, ['record' => $loan->id])
         ->assertSee('Jumlah Diajukan')
         ->assertSee('Jumlah Disetujui');
+});
+
+it('menampilkan dokumen jaminan lewat proxy /media, bukan URL internal S3', function () {
+    config(['filesystems.disks.s3-proxy.url' => 'https://app.test/media']);
+
+    $entry = ImageEntry::make('collateral_file')
+        ->disk('s3-proxy')
+        ->visibility('public')
+        ->checkFileExistence(false);
+
+    expect($entry->getImageUrl('collateral-files/a.png'))
+        ->toBe('https://app.test/media/collateral-files/a.png');
+});
+
+it('mengelompokkan kolektibilitas pinjaman per kualitas', function (): void {
+    $ctx = makeActiveLoanWithSchedules(2);
+    $ctx['schedules'][0]->update(['due_date' => now()->subDays(100)->toDateString(), 'status' => 'overdue']);
+    openLoanAdminPanel($ctx);
+
+    Livewire\Livewire::test(LoanCollectibilityReport::class)
+        ->set('tableGrouping', 'collectibility')
+        ->assertSuccessful()
+        ->assertSee('Macet');
+});
+
+it('mengelompokkan pengajuan pinjaman per jenis dan bulan', function (): void {
+    $ctx = makeActiveLoanWithSchedules(2);
+    openLoanAdminPanel($ctx);
+
+    foreach (['loanType.name', 'application_month'] as $group) {
+        Livewire\Livewire::test(ListLoans::class)
+            ->set('activeTab', 'all')
+            ->set('tableGrouping', $group)
+            ->assertSuccessful()
+            ->assertSee($ctx['loan']->loan_number);
+    }
+});
+
+it('mengelompokkan jadwal angsuran per pinjaman dan bulan dengan total tagihan', function (): void {
+    $ctx = makeActiveLoanWithSchedules(2);
+    openLoanAdminPanel($ctx);
+
+    foreach (['loan_id', 'due_month'] as $group) {
+        Livewire\Livewire::test(ListLoanSchedules::class)
+            ->set('tableGrouping', $group)
+            ->assertSuccessful()
+            ->assertSee('Angsuran ke-1')
+            ->assertSee('Total tagihan');
+    }
 });

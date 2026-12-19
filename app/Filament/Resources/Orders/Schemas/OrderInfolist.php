@@ -289,6 +289,7 @@ class OrderInfolist
                                         ImageEntry::make('transfer_proof')
                                             ->label('Bukti Transfer')
                                             ->disk('s3-proxy')
+                                            ->visibility('public')
                                             ->imageWidth(222)
                                             ->imageHeight(222),
                                     ])->collapsible(),

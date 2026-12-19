@@ -3,9 +3,19 @@
 use App\Enums\CooperativeType;
 use App\Exceptions\LoanOperationException;
 use App\Exports\LoanCollectibilityExport;
+use App\Filament\Resources\LoanPayments\Pages\ListLoanPayments;
 use App\Filament\Resources\Loans\Pages\CreateLoan;
+use App\Filament\Resources\Loans\Pages\ListLoans;
 use App\Filament\Resources\Loans\Pages\LoanCollectibilityReport;
+use App\Filament\Resources\Loans\Pages\ViewLoan;
+use App\Filament\Resources\Loans\Widgets\LoanCollectibilityStats;
+use App\Filament\Resources\LoanSchedules\Pages\ListLoanSchedules;
+use App\Filament\Resources\LoanTypes\LoanTypeResource;
 use App\Filament\Resources\LoanTypes\Pages\CreateLoanType;
+use App\Filament\Resources\LoanTypes\Pages\ListLoanTypes;
+use App\Filament\Resources\LoanTypes\Schemas\LoanTypeForm;
+use App\Filament\Resources\SavingTypes\Pages\ListSavingTypes;
+use App\Filament\Resources\SavingTypes\SavingTypeResource;
 use App\Models\ChartOfAccount;
 use App\Models\Cooperative;
 use App\Models\JournalEntry;
@@ -20,11 +30,16 @@ use App\Models\SavingAccount;
 use App\Models\SavingType;
 use App\Models\User;
 use App\Services\AutoJournalService;
+use App\Services\LoanAdminService;
 use App\Services\LoanApplicationService;
 use App\Services\LoanCollectibilityService;
 use App\Services\LoanPaymentService;
 use App\Services\NotificationService;
 use App\Services\Settlement\LoanPaymentSettlementService;
+use App\Support\LoanStatusPresenter;
+use Filament\Actions\Testing\TestAction;
+use Filament\Infolists\Components\ImageEntry;
+use Filament\Support\Exceptions\Halt;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -399,7 +414,13 @@ it('merender halaman laporan kolektibilitas pinjaman beserta datanya', function 
         ->assertSuccessful()
         ->assertSee('Anggota Guard')
         ->assertSee('Macet')
-        ->assertSee('Rasio NPL 100,00%');
+        ->assertSeeLivewire(LoanCollectibilityStats::class);
+
+    Livewire\Livewire::test(LoanCollectibilityStats::class)
+        ->assertSee('Rasio NPL')
+        ->assertSee('100,00%')
+        ->assertSee('Penyisihan (PPAP)')
+        ->assertSee('Macet');
 });
 
 it('mewajibkan angsuran dibayar berurutan', function (): void {
@@ -602,4 +623,418 @@ it('mengekspor laporan kolektibilitas ke Excel dengan ringkasan dan daftar pinja
     Livewire\Livewire::test(LoanCollectibilityReport::class)
         ->callAction('exportExcel')
         ->assertFileDownloaded();
+});
+
+function openLoanAdminPanel(array $ctx): void
+{
+    test()->actingAs(User::factory()->ops()->create());
+    Filament\Facades\Filament::setCurrentPanel(Filament\Facades\Filament::getPanel('admin'));
+    Filament\Facades\Filament::setTenant($ctx['cooperative'], isQuiet: true);
+}
+
+it('menampilkan status macet dan membuka daftar pinjaman di tab menunggu bila ada pengajuan', function (): void {
+    $ctx = makeActiveLoanWithSchedules(1);
+    $ctx['loan']->update(['status' => 'defaulted']);
+    openLoanAdminPanel($ctx);
+
+    expect(LoanStatusPresenter::label('defaulted'))->toBe('Macet')
+        ->and(LoanStatusPresenter::options())->toHaveKey('defaulted');
+
+    $page = Livewire\Livewire::test(ListLoans::class)
+        ->assertSet('activeTab', 'all')
+        ->set('activeTab', 'defaulted')
+        ->assertCanSeeTableRecords([$ctx['loan']]);
+
+    $ctx['loan']->replicate(['loan_number'])->fill(['loan_number' => 'LN-PEND-'.uniqid(), 'status' => 'pending'])->save();
+
+    Livewire\Livewire::test(ListLoans::class)
+        ->assertSet('activeTab', 'pending');
+});
+
+it('menghitung angsuran bulanan di detail pinjaman dari pokok dan bunga', function (): void {
+    $ctx = makeActiveLoanWithSchedules(1);
+    $ctx['loan']->update(['amount' => 100000, 'term_months' => 1, 'interest_rate' => 2]);
+    openLoanAdminPanel($ctx);
+
+    Livewire\Livewire::test(ViewLoan::class, ['record' => $ctx['loan']->id])
+        ->assertSee('102.000');
+});
+
+it('menampilkan tagihan jadwal dan modal persetujuan pembayaran yang informatif', function (): void {
+    $ctx = makeActiveLoanWithSchedules(2);
+    $payment = makePendingPayment($ctx, $ctx['schedules'][0]);
+    openLoanAdminPanel($ctx);
+
+    Livewire\Livewire::test(ListLoanSchedules::class)
+        ->assertTableColumnExists('amount_due')
+        ->assertCanSeeTableRecords($ctx['schedules']);
+
+    $component = Livewire\Livewire::test(ListLoanPayments::class)
+        ->assertSet('activeTab', 'pending')
+        ->mountTableAction('approve_payment', $payment);
+
+    expect($component->instance()->getMountedAction()->getModalDescription())
+        ->toContain('Anggota Guard')
+        ->toContain('angsuran ke-1');
+});
+
+it('menyetujui pembayaran terpilih secara massal', function (): void {
+    $ctx = makeActiveLoanWithSchedules(2);
+    $payment = makePendingPayment($ctx, $ctx['schedules'][0]);
+    openLoanAdminPanel($ctx);
+
+    Livewire\Livewire::test(ListLoanPayments::class)
+        ->callTableBulkAction('approve_payments', [$payment]);
+
+    expect($payment->refresh()->status)->toBe('confirmed');
+});
+
+it('mengekspor jadwal angsuran dengan jatuh tempo ke depan tanpa terikat tab', function (): void {
+    $ctx = makeActiveLoanWithSchedules(1);
+    openLoanAdminPanel($ctx);
+
+    Livewire\Livewire::test(ListLoanSchedules::class)
+        ->set('activeTab', 'paid')
+        ->callAction('export_excel', ['due_date_start' => now()->addMonth()->toDateString(), 'due_date_end' => now()->addMonths(3)->toDateString()])
+        ->assertHasNoActionErrors()
+        ->assertFileDownloaded();
+});
+
+it('mengunci hapus pinjaman berjalan dan pembayaran terkonfirmasi, termasuk lewat hapus massal', function (): void {
+    $ctx = makeActiveLoanWithSchedules(2);
+    $payment = makePendingPayment($ctx, $ctx['schedules'][0]);
+    openLoanAdminPanel($ctx);
+
+    expect($ctx['loan']->isDeletionLocked())->toBeTrue()
+        ->and($payment->isDeletionLocked())->toBeFalse();
+
+    $payment->update(['status' => 'confirmed']);
+    expect($payment->isDeletionLocked())->toBeTrue();
+
+    $pending = $ctx['loan']->replicate(['loan_number'])->fill(['loan_number' => 'LN-DEL-'.uniqid(), 'status' => 'pending']);
+    $pending->save();
+    expect($pending->isDeletionLocked())->toBeFalse();
+
+    Livewire\Livewire::test(ListLoans::class)
+        ->set('activeTab', 'all')
+        ->callTableBulkAction('delete', [$ctx['loan'], $pending]);
+
+    expect($ctx['loan']->fresh()->trashed())->toBeFalse()
+        ->and($pending->fresh()->trashed())->toBeTrue();
+});
+
+it('menolak pengajuan admin yang melebihi plafon simpanan', function (): void {
+    $ctx = makeActiveLoanWithSchedules(1);
+    $ctx['loan']->loanType->update(['max_savings_multiplier' => 1]);
+    openLoanAdminPanel($ctx);
+
+    $page = Livewire\Livewire::test(CreateLoan::class);
+
+    $reflection = new ReflectionMethod($page->instance(), 'mutateFormDataBeforeCreate');
+    $reflection->setAccessible(true);
+
+    expect(fn () => $reflection->invoke($page->instance(), [
+        'member_id' => $ctx['member']->id,
+        'loan_type_id' => $ctx['loan']->loan_type_id,
+        'amount' => 999999999,
+    ]))->toThrow(Halt::class);
+});
+
+it('menampilkan kolom lama terlambat dan menyaring pinjaman yang menunggak', function (): void {
+    $ctx = makeActiveLoanWithSchedules(2);
+    $ctx['schedules'][0]->update(['due_date' => now()->subDays(10)->toDateString(), 'status' => 'overdue']);
+    openLoanAdminPanel($ctx);
+
+    Livewire\Livewire::test(ListLoans::class)
+        ->set('activeTab', 'all')
+        ->assertTableColumnStateSet('overdue_days', 10, $ctx['loan'])
+        ->filterTable('overdue', true)
+        ->assertCanSeeTableRecords([$ctx['loan']]);
+});
+
+it('menampilkan tenor dan plafon, menonaktifkan dengan konfirmasi, dan mengunci hapus jenis yang dipakai', function (): void {
+    $ctx = makeActiveLoanWithSchedules(1);
+    $used = $ctx['loan']->loanType;
+    $used->update(['min_term_months' => 3, 'max_term_months' => 12, 'max_savings_multiplier' => 3]);
+
+    $free = LoanType::create([
+        'cooperative_id' => $ctx['cooperative']->id,
+        'name' => 'Pinjaman Kosong',
+        'required_documents' => [],
+        'code' => 'KSG-'.uniqid(),
+        'min_amount' => 100000,
+        'max_amount' => 1000000,
+        'interest_rate' => 1,
+        'admin_fee' => 0,
+        'penalty_rate' => 1,
+        'is_active' => true,
+    ]);
+    openLoanAdminPanel($ctx);
+
+    expect($used->isDeletionLocked())->toBeTrue()
+        ->and($free->isDeletionLocked())->toBeFalse();
+
+    $page = Livewire\Livewire::test(ListLoanTypes::class)
+        ->assertTableColumnStateSet('term_range', '3–12 bulan', $used)
+        ->assertTableColumnStateSet('term_range', 'Bebas', $free)
+        ->assertTableActionHidden('delete', $used)
+        ->assertTableActionVisible('delete', $free);
+
+    $modal = Livewire\Livewire::test(ListLoanTypes::class)
+        ->mountTableAction('deactivate', $used);
+    expect($modal->instance()->getMountedAction()->getModalDescription())->toContain('1 pinjaman');
+
+    $page->callTableAction('deactivate', $used);
+    expect($used->fresh()->is_active)->toBeFalse();
+
+    $page->callTableAction('delete', $free);
+    expect($free->fresh()->trashed())->toBeTrue();
+});
+
+it('menolak jumlah maksimum jenis pinjaman yang lebih kecil dari minimum', function (): void {
+    $ctx = makeActiveLoanWithSchedules(1);
+    openLoanAdminPanel($ctx);
+
+    Livewire\Livewire::test(CreateLoanType::class)
+        ->fillForm([
+            'name' => 'Salah',
+            'code' => 'SLH',
+            'min_amount' => 500000,
+            'max_amount' => 100000,
+            'interest_rate' => 1,
+            'admin_fee' => 0,
+            'provision_fee_type' => 'nominal',
+            'provision_fee_value' => 0,
+            'other_fee_type' => 'nominal',
+            'other_fee_value' => 0,
+            'penalty_rate' => 1,
+        ])
+        ->call('create')
+        ->assertHasFormErrors(['max_amount' => 'gte']);
+});
+
+it('menyimpan kode jenis pinjaman huruf besar, menolak nama ganda, dan menampilkan simulasi', function (): void {
+    $ctx = makeActiveLoanWithSchedules(1);
+    $existing = $ctx['loan']->loanType;
+    openLoanAdminPanel($ctx);
+
+    $payload = fn (string $name, string $code): array => [
+        'name' => $name,
+        'code' => $code,
+        'min_amount' => 100000,
+        'max_amount' => 5000000,
+        'interest_rate' => 1.5,
+        'admin_fee' => 10000,
+        'provision_fee_type' => 'nominal',
+        'provision_fee_value' => 0,
+        'other_fee_type' => 'nominal',
+        'other_fee_value' => 0,
+        'penalty_rate' => 1,
+    ];
+
+    Livewire\Livewire::test(CreateLoanType::class)
+        ->fillForm($payload($existing->name, 'ZZ1'))
+        ->call('create')
+        ->assertHasFormErrors(['name' => 'unique']);
+
+    Livewire\Livewire::test(CreateLoanType::class)
+        ->fillForm($payload('Pinjaman Baru', 'abc'))
+        ->call('create')
+        ->assertHasNoFormErrors()
+        ->assertRedirect();
+
+    expect(LoanType::where('name', 'Pinjaman Baru')->value('code'))->toBe('ABC');
+
+    $values = ['interest_rate' => '1,5', 'min_amount' => '100.000', 'max_amount' => '5.000.000', 'admin_fee' => '10.000', 'provision_fee_type' => 'nominal', 'provision_fee_value' => '0', 'other_fee_type' => 'nominal', 'other_fee_value' => '0'];
+    $html = (string) LoanTypeForm::simulation(fn (string $field): mixed => $values[$field] ?? null);
+
+    expect($html)->toContain('5.000.000')->toContain('Diterima anggota')->toContain('4.990.000');
+});
+
+it('membuka form jenis pinjaman dan jenis simpanan sebagai halaman, bukan modal', function (): void {
+    $ctx = makeActiveLoanWithSchedules(1);
+    openLoanAdminPanel($ctx);
+
+    Livewire\Livewire::test(ListLoanTypes::class)
+        ->assertActionHasUrl('create', LoanTypeResource::getUrl('create'))
+        ->assertTableActionHasUrl('edit', LoanTypeResource::getUrl('edit', ['record' => $ctx['loan']->loanType]), $ctx['loan']->loanType);
+
+    Livewire\Livewire::test(ListSavingTypes::class)
+        ->assertActionHasUrl('create', SavingTypeResource::getUrl('create'));
+});
+
+it('menukar jenis biaya provisi antara nominal dan persen lewat tombol di kolom isian', function (): void {
+    $ctx = makeActiveLoanWithSchedules(1);
+    openLoanAdminPanel($ctx);
+
+    $page = Livewire\Livewire::test(CreateLoanType::class)
+        ->fillForm(['provision_fee_type' => 'nominal', 'provision_fee_value' => 10000])
+        ->assertFormFieldExists('provision_fee_value')
+        ->callAction(TestAction::make('toggle_provision_fee_type')->schemaComponent('provision_fee_value', schema: 'form'))
+        ->assertSet('data.provision_fee_type', 'percentage')
+        ->assertSet('data.provision_fee_value', null);
+
+    $page->callAction(TestAction::make('toggle_provision_fee_type')->schemaComponent('provision_fee_value', schema: 'form'))
+        ->assertSet('data.provision_fee_type', 'nominal');
+});
+
+it('menghitung biaya administrasi persen dari pokok pada estimasi dan pengajuan', function (): void {
+    $ctx = makeActiveLoanWithSchedules(1);
+    $type = $ctx['loan']->loanType;
+    $type->update(['admin_fee' => 2, 'admin_fee_type' => 'percentage', 'max_amount' => 5000000, 'min_amount' => 100000]);
+
+    $service = app(LoanApplicationService::class);
+    $estimate = $service->estimate($ctx['member'], ['loan_type_id' => $type->id, 'amount' => 1000000, 'term_months' => 6]);
+
+    expect($estimate['loan_details']['admin_fee'])->toBe(20000.0)
+        ->and($estimate['loan_details']['amount_received'])->toBe(980000.0)
+        ->and($estimate['loan_type']['admin_fee_type'])->toBe('percentage')
+        ->and($type->adminFeeFor(500000))->toBe(10000.0)
+        ->and($type->admin_fee_formatted)->toBe('2%');
+
+    $type->update(['admin_fee' => 15000, 'admin_fee_type' => 'nominal']);
+    expect($type->fresh()->adminFeeFor(1000000))->toBe(15000.0);
+});
+
+it('menukar jenis biaya administrasi dan menyimpannya pada jenis pinjaman', function (): void {
+    $ctx = makeActiveLoanWithSchedules(1);
+    openLoanAdminPanel($ctx);
+
+    Livewire\Livewire::test(CreateLoanType::class)
+        ->fillForm(['admin_fee_type' => 'nominal', 'admin_fee' => 10000])
+        ->callAction(TestAction::make('toggle_admin_fee_type')->schemaComponent('admin_fee', schema: 'form'))
+        ->assertSet('data.admin_fee_type', 'percentage')
+        ->fillForm([
+            'name' => 'Admin Persen', 'code' => 'adp', 'min_amount' => 100000, 'max_amount' => 5000000,
+            'interest_rate' => 1, 'admin_fee' => 1.5, 'provision_fee_type' => 'nominal', 'provision_fee_value' => 0,
+            'other_fee_type' => 'nominal', 'other_fee_value' => 0, 'penalty_rate' => 1,
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $saved = LoanType::where('name', 'Admin Persen')->first();
+    expect($saved->admin_fee_type)->toBe('percentage')
+        ->and((float) $saved->admin_fee)->toBe(1.5);
+});
+
+function makePendingLoanForApproval(array $ctx, float $amount = 1500000): Loan
+{
+    $ctx['loan']->loanType->update(['min_amount' => 100000, 'max_amount' => 20000000, 'admin_fee' => 2, 'admin_fee_type' => 'percentage']);
+
+    return Loan::create([
+        'cooperative_id' => $ctx['cooperative']->id,
+        'member_id' => $ctx['member']->id,
+        'loan_type_id' => $ctx['loan']->loan_type_id,
+        'member_bank_account_id' => $ctx['loan']->member_bank_account_id,
+        'loan_number' => 'LN-APR-'.uniqid(),
+        'amount' => $amount,
+        'requested_amount' => $amount,
+        'interest_rate' => 1,
+        'admin_fee' => $amount * 0.02,
+        'term_months' => 10,
+        'total_loan_amount' => $amount * 1.1,
+        'status' => 'pending',
+        'application_date' => now()->toDateString(),
+        'purpose' => 'Usaha',
+    ]);
+}
+
+it('menyetujui pinjaman dengan koreksi jumlah dan menghitung ulang biaya serta total', function (): void {
+    $ctx = makeActiveLoanWithSchedules(1);
+    $loan = makePendingLoanForApproval($ctx, 1500000);
+
+    $approved = app(LoanAdminService::class)->approve($loan, 1000000.0, 'Sesuai kemampuan bayar');
+
+    expect($approved->status)->toBe('approved')
+        ->and((float) $approved->amount)->toBe(1000000.0)
+        ->and((float) $approved->requested_amount)->toBe(1500000.0)
+        ->and((float) $approved->admin_fee)->toBe(20000.0)
+        ->and((float) $approved->total_loan_amount)->toBe(1100000.0)
+        ->and($approved->notes)->toBe('Sesuai kemampuan bayar')
+        ->and($approved->isAmountCorrected())->toBeTrue();
+});
+
+it('menyetujui tanpa koreksi bila jumlah tidak diubah, dan menolak koreksi yang tidak sah', function (): void {
+    $ctx = makeActiveLoanWithSchedules(1);
+    $service = app(LoanAdminService::class);
+
+    $same = $service->approve(makePendingLoanForApproval($ctx, 1500000), 1500000.0);
+    expect((float) $same->amount)->toBe(1500000.0)->and($same->isAmountCorrected())->toBeFalse();
+
+    foreach ([1600000.0, 50000.0, 0.0] as $invalid) {
+        $pending = makePendingLoanForApproval($ctx, 1500000);
+        expect(fn () => $service->approve($pending, $invalid))->toThrow(RuntimeException::class);
+        expect($pending->fresh()->status)->toBe('pending');
+    }
+});
+
+it('menyetujui lewat aksi admin dengan jumlah disetujui dan menampilkan jumlah diajukan', function (): void {
+    $ctx = makeActiveLoanWithSchedules(1);
+    $loan = makePendingLoanForApproval($ctx, 1500000);
+    openLoanAdminPanel($ctx);
+
+    Livewire\Livewire::test(ListLoans::class)
+        ->set('activeTab', 'pending')
+        ->mountTableAction('approve', $loan)
+        ->assertTableActionDataSet(['approved_amount' => 1500000.0])
+        ->setTableActionData(['approved_amount' => 1000000, 'notes' => 'Koreksi'])
+        ->callMountedTableAction();
+
+    $loan->refresh();
+    expect($loan->status)->toBe('approved')
+        ->and((float) $loan->amount)->toBe(1000000.0)
+        ->and((float) $loan->requested_amount)->toBe(1500000.0);
+
+    Livewire\Livewire::test(ViewLoan::class, ['record' => $loan->id])
+        ->assertSee('Jumlah Diajukan')
+        ->assertSee('Jumlah Disetujui');
+});
+
+it('menampilkan dokumen jaminan lewat proxy /media, bukan URL internal S3', function () {
+    config(['filesystems.disks.s3-proxy.url' => 'https://app.test/media']);
+
+    $entry = ImageEntry::make('collateral_file')
+        ->disk('s3-proxy')
+        ->visibility('public')
+        ->checkFileExistence(false);
+
+    expect($entry->getImageUrl('collateral-files/a.png'))
+        ->toBe('https://app.test/media/collateral-files/a.png');
+});
+
+it('mengelompokkan kolektibilitas pinjaman per kualitas', function (): void {
+    $ctx = makeActiveLoanWithSchedules(2);
+    $ctx['schedules'][0]->update(['due_date' => now()->subDays(100)->toDateString(), 'status' => 'overdue']);
+    openLoanAdminPanel($ctx);
+
+    Livewire\Livewire::test(LoanCollectibilityReport::class)
+        ->set('tableGrouping', 'collectibility')
+        ->assertSuccessful()
+        ->assertSee('Macet');
+});
+
+it('mengelompokkan pengajuan pinjaman per jenis dan bulan', function (): void {
+    $ctx = makeActiveLoanWithSchedules(2);
+    openLoanAdminPanel($ctx);
+
+    foreach (['loanType.name', 'application_month'] as $group) {
+        Livewire\Livewire::test(ListLoans::class)
+            ->set('activeTab', 'all')
+            ->set('tableGrouping', $group)
+            ->assertSuccessful()
+            ->assertSee($ctx['loan']->loan_number);
+    }
+});
+
+it('mengelompokkan jadwal angsuran per pinjaman dan bulan dengan total tagihan', function (): void {
+    $ctx = makeActiveLoanWithSchedules(2);
+    openLoanAdminPanel($ctx);
+
+    foreach (['loan_id', 'due_month'] as $group) {
+        Livewire\Livewire::test(ListLoanSchedules::class)
+            ->set('tableGrouping', $group)
+            ->assertSuccessful()
+            ->assertSee('Angsuran ke-1')
+            ->assertSee('Total tagihan');
+    }
 });

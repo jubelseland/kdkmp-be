@@ -12,6 +12,12 @@ class LoanPayment extends Model
 {
     use HasFactory, SoftDeletes, TracksGatewayCancellation;
 
+    /** Pembayaran yang sudah dikonfirmasi sudah masuk kas dan jurnal, jadi tidak boleh dihapus. */
+    public function isDeletionLocked(): bool
+    {
+        return $this->status === 'confirmed';
+    }
+
     protected $fillable = [
         'cooperative_id',
         'reference_number',

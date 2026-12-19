@@ -16,11 +16,11 @@ http:
       - name: amount
         type: text
         value: "5000000"
-        description: number, Required | Jumlah pinjaman
+        description: number, Required | Jumlah pinjaman (min/max mengikuti jenis pinjaman)
       - name: term_months
         type: text
         value: "12"
-        description: integer, Required | Jangka waktu pinjaman (bulan)
+        description: integer, Required | Jangka waktu (bulan), harus dalam min_term_months..max_term_months jenis pinjaman
       - name: member_bank_account_id
         type: text
         value: "7"
@@ -41,3 +41,10 @@ settings:
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+
+docs: |-
+  POST /api/v1/loans
+
+  Hanya satu pengajuan `pending` per anggota. Pengurus dapat menyetujui dengan jumlah lebih kecil; cek `requested_amount` (ajuan asli) dan `amount` (jumlah berlaku) pada Show Application.
+
+  Error: `loan.type_not_found`, `loan.bank_account_not_found` (404), `loan.pending_exists` (422), `loan.amount_out_of_range`, `loan.term_out_of_range`, `loan.exceeds_savings_limit` (400). Lihat docs/api/loan/README.md

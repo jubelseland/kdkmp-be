@@ -19,7 +19,7 @@ http:
       - name: amount
         type: text
         value: "178667"
-        description: "float, Required | Jumlah pembayaran (min: 1)"
+        description: "float, Required | Harus sama dengan amount_due jadwal (angsuran + sisa denda)"
       - name: payment_method_id
         type: text
         value: "3"
@@ -66,3 +66,10 @@ settings:
   followRedirects: true
   maxRedirects: 5
   forwardAuthorizationHeader: true
+
+docs: |-
+  POST /api/v1/loans/{loan_id}/payments — wajib header `Idempotency-Key`.
+
+  `amount` harus sama dengan `amount_due` jadwal (ambil dari List/Show Schedule). Angsuran dibayar berurutan; satu jadwal hanya boleh punya satu pembayaran menunggu.
+
+  Error 422: `loan.payment_amount_mismatch`, `loan.previous_installment_unpaid`, `loan.payment_pending_exists`, `loan.schedule_already_paid`, `loan.cannot_pay`. Lihat docs/api/loan/README.md

@@ -3,6 +3,8 @@
 namespace App\Filament\Resources\LoanTypes;
 
 use App\Filament\Concerns\InSettingsCluster;
+use App\Filament\Resources\LoanTypes\Pages\CreateLoanType;
+use App\Filament\Resources\LoanTypes\Pages\EditLoanType;
 use App\Filament\Resources\LoanTypes\Pages\ListLoanTypes;
 use App\Filament\Resources\LoanTypes\Schemas\LoanTypeForm;
 use App\Filament\Resources\LoanTypes\Tables\LoanTypesTable;
@@ -54,8 +56,8 @@ class LoanTypeResource extends Resource
     {
         return [
             'index' => ListLoanTypes::route('/'),
-            // 'create' => CreateLoanType::route('/create'),
-            // 'edit' => EditLoanType::route('/{record}/edit'),
+            'create' => CreateLoanType::route('/create'),
+            'edit' => EditLoanType::route('/{record}/edit'),
         ];
     }
 

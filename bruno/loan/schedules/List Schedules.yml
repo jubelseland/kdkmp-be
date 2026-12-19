@@ -7,26 +7,6 @@ http:
   method: GET
   url: "{{base_url}}/loans/{{loan_id}}/schedules"
   params:
-    - name: status
-      value: ""
-      type: query
-      description: pending | approved | rejected | active | completed | defaulted | cancelled
-      disabled: true
-    - name: loan_type_id
-      value: ""
-      type: query
-      description: Filter jenis
-      disabled: true
-    - name: from_date
-      value: ""
-      type: query
-      description: YYYY-MM-DD
-      disabled: true
-    - name: to_date
-      value: ""
-      type: query
-      description: YYYY-MM-DD
-      disabled: true
     - name: page
       value: "1"
       type: query
@@ -49,3 +29,8 @@ settings:
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+
+docs: |-
+  GET /api/v1/loans/{loan_id}/schedules (hanya `page` dan `per_page`).
+
+  `amount_due` = angsuran + sisa denda yang harus dibayar saat ini (0 bila lunas). Pakai nilainya untuk nominal pembayaran. Status: pending | partial | paid | overdue.

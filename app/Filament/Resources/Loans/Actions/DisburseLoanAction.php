@@ -52,7 +52,15 @@ class DisburseLoanAction
             })
             ->requiresConfirmation()
             ->modalHeading('Cairkan Pinjaman')
-            ->modalDescription('Apakah Anda yakin ingin mencairkan pinjaman ini? Jadwal angsuran akan dibuat otomatis')
+            ->modalDescription(function (Loan $record): string {
+                $fees = (float) $record->admin_fee + (float) $record->provision_fee + (float) $record->other_fee;
+                $received = max(0, (float) $record->amount - $fees);
+
+                return $record->member?->full_name.': pokok Rp '.number_format((float) $record->amount, 0, ',', '.')
+                    .', biaya Rp '.number_format($fees, 0, ',', '.')
+                    .', diterima anggota Rp '.number_format($received, 0, ',', '.')
+                    .'. Jadwal angsuran dibuat otomatis setelah dicairkan.';
+            })
             ->modalSubmitActionLabel('Cairkan');
     }
 }

@@ -29,3 +29,8 @@ settings:
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+
+docs: |-
+  GET /api/v1/loan-types
+
+  `min_term_months`/`max_term_months` membatasi tenor (null = bebas). `max_savings_multiplier` = plafon kelipatan simpanan (null = tanpa plafon). `admin_fee_type` = `nominal` | `percentage`; bila `percentage`, `admin_fee` adalah persen, bukan Rupiah (Rupiah nyata ada di Estimate).

@@ -44,3 +44,8 @@ settings:
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+
+docs: |-
+  GET /api/v1/loans
+
+  Status `defaulted` = macet (terlambat > 90 hari), masih bisa dibayar. Bandingkan `requested_amount` dan `amount` untuk menampilkan koreksi persetujuan.

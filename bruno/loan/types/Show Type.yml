@@ -18,3 +18,8 @@ settings:
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+
+docs: |-
+  GET /api/v1/loan-types/{id}
+
+  Lihat catatan `admin_fee_type`, rentang tenor, dan plafon pada List Types.

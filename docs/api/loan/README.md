@@ -61,7 +61,13 @@ Semua endpoint: Sanctum + `member.exists`.
 | `page`, `per_page` | max 100 |
 
 **200** — `data.loan_types[]` + pagination.  
-Field: `id`, `name`, `code`, `min_amount`, `max_amount`, `interest_rate`, `interest_rate_percentage`, `admin_fee`, `penalty_rate`, `penalty_rate_percentage`, `required_documents`, `description`, `is_active`, timestamps (`Z`).
+Field: `id`, `name`, `code`, `min_amount`, `max_amount`, `min_term_months`, `max_term_months`, `max_savings_multiplier`, `interest_rate`, `interest_rate_percentage`, `admin_fee`, `admin_fee_type`, `penalty_rate`, `penalty_rate_percentage`, `required_documents`, `description`, `is_active`, timestamps (`Z`).
+
+| Field | Arti |
+| --- | --- |
+| `min_term_months`, `max_term_months` | Rentang tenor (bulan). `null` = tanpa batas. Tenor di luar rentang ditolak `400 loan.term_out_of_range`. Gunakan untuk membatasi pilihan tenor di form. |
+| `max_savings_multiplier` | Plafon: total pinjaman berjalan anggota (sisa pokok + pinjaman disetujui yang belum cair + pengajuan baru) tidak boleh melebihi kelipatan ini dari total simpanannya. `null` = tanpa plafon. Pelanggaran ditolak `400 loan.exceeds_savings_limit`. |
+| `admin_fee` + `admin_fee_type` | `admin_fee_type` = `nominal` (Rupiah tetap) atau `percentage` (persen dari pokok, mis. `admin_fee: 2` berarti 2%). **Jangan** menampilkan `admin_fee` sebagai Rupiah tanpa memeriksa `admin_fee_type`; untuk nominal sebenarnya pada jumlah tertentu pakai `loan_details.admin_fee` dari endpoint estimasi. |
 
 ### Detail
 
@@ -87,7 +93,11 @@ Field: `id`, `name`, `code`, `min_amount`, `max_amount`, `interest_rate`, `inter
 | `page`, `per_page` | |
 
 **200** — `data.loans[]` + pagination.  
-Field: `id`, `loan_number`, `amount`, `interest_rate`, `status`, `application_date` (`Y-m-d`), `loan_type` (`id`, `name`, `code`), `created_at` (`Z`).
+Field: `id`, `loan_number`, `amount`, `requested_amount`, `interest_rate`, `admin_fee`, `provision_fee`, `other_fee`, `term_months`, `monthly_installment`, `total_loan_amount`, `status`, `application_date`, `approval_date`, `disbursement_date` (`Y-m-d`), `purpose`, `notes`, `loan_type` (`id`, `name`, `code`, `interest_rate`), `member_bank_account`, `created_at` (`Z`).
+
+**Jumlah disetujui vs diajukan.** Pengurus boleh menyetujui dengan jumlah lebih kecil dari ajuan (mis. diajukan 15 juta, disetujui 10 juta). `requested_amount` = jumlah yang diajukan anggota (tidak pernah berubah), `amount` = jumlah yang berlaku (setelah persetujuan). Bila berbeda, tampilkan keduanya, mis. "Diajukan Rp 15 jt, disetujui Rp 10 jt". Biaya (`admin_fee`, `provision_fee`, `other_fee`) dan `total_loan_amount` ikut dihitung ulang dari `amount`; bunga dan tenor tidak berubah. `notes` dapat berisi catatan pengurus. Anggota juga menerima notifikasi saat jumlah dikoreksi.
+
+**Status `defaulted`** (macet) berarti angsuran terlambat lebih dari 90 hari. Pinjaman macet tetap bisa dibayar sampai lunas.
 
 ### Estimasi
 
@@ -98,13 +108,21 @@ Field: `id`, `loan_number`, `amount`, `interest_rate`, `status`, `application_da
 ```json
 {
   "data": {
-    "loan_type": { "id": 1, "name": "...", "code": "PMU", "interest_rate": 2, "admin_fee": 50000 },
+    "loan_type": { "id": 1, "name": "...", "code": "PMU", "interest_rate": 2, "admin_fee": 50000, "admin_fee_type": "nominal", "provision_fee": 0, "other_fee": 0 },
     "loan_details": {
       "amount": 1200000,
       "term_months": 12,
+      "interest_rate": 2,
+      "admin_fee": 50000,
+      "provision_fee": 0,
+      "other_fee": 0,
+      "total_fee": 50000,
+      "amount_received": 1150000,
+      "monthly_principal": 100000,
+      "monthly_interest": 24000,
       "monthly_payment": 124000,
-      "total_payment": 1488000,
-      "amount_received": 1150000
+      "total_interest": 288000,
+      "total_payment": 1488000
     },
     "schedules": [
       {
@@ -122,14 +140,18 @@ Field: `id`, `loan_number`, `amount`, `interest_rate`, `status`, `application_da
 | HTTP | `code` |
 | --- | --- |
 | 404 | `loan.type_not_found` |
-| 422 | `loan.amount_out_of_range` |
+| 400 | `loan.amount_out_of_range` |
+| 400 | `loan.term_out_of_range` |
+| 400 | `loan.exceeds_savings_limit` |
 | 422 | `validation_failed` |
+
+`loan_details.admin_fee`, `provision_fee`, `other_fee` sudah dalam **Rupiah** (persen sudah dihitung dari `amount`); `amount_received` = `amount` dikurangi `total_fee`. Biaya dipotong dari pokok saat pencairan, tidak ditambahkan ke angsuran. Tenor harus dalam rentang `min_term_months`–`max_term_months` jenis pinjaman.
 
 ### Detail
 
 `GET /api/v1/loans/{id}`
 
-Termasuk `loan_type`, `member_bank_account`, `loan_schedules`, `interest_rate` desimal, `application_date` (`Y-m-d`).
+Termasuk `loan_type`, `member_bank_account`, `loan_schedules`, `interest_rate` desimal, `application_date` (`Y-m-d`), `amount` dan `requested_amount` (lihat penjelasan jumlah disetujui di bagian List).
 
 | HTTP | `code` |
 | --- | --- |
@@ -158,14 +180,16 @@ Opsional: `collateral_file` (pdf/jpg/png, max 5MB).
 | 404 | `loan.type_not_found` |
 | 404 | `loan.bank_account_not_found` |
 | 422 | `loan.pending_exists` |
-| 422 | `loan.amount_out_of_range` |
+| 400 | `loan.amount_out_of_range` |
+| 400 | `loan.term_out_of_range` |
+| 400 | `loan.exceeds_savings_limit` |
 | 422 | `validation_failed` |
 
 ### Ubah (hanya `pending`)
 
 `PUT /api/v1/loans/{id}`
 
-Field opsional: `amount`, `term_months`, `purpose`, `member_bank_account_id`, `collateral_file`.
+Field opsional: `amount`, `term_months`, `purpose`, `member_bank_account_id`, `collateral_file`. Aturan jumlah, tenor, dan plafon sama dengan pengajuan baru (`loan.amount_out_of_range`, `loan.term_out_of_range`, `loan.exceeds_savings_limit`).
 
 **200**
 
@@ -218,7 +242,9 @@ Base: `/api/v1/loans/{loan_id}/schedules`
 
 `loan`: `id`, `loan_number`, `amount`, `term_months`, `status`, `member` (`id`, `name`, `member_number`), `loan_type`.
 
-Item jadwal: `id`, `installment_number`, `due_date` (`Y-m-d`), `principal_amount`, `interest_amount`, `total_amount`, `status`, `paid_at`, `created_at` (`Z`).
+Item jadwal: `id`, `installment_number`, `due_date` (`Y-m-d`), `principal_amount`, `interest_amount`, `total_amount`, `paid_amount`, `remaining_amount`, `amount_due`, `status`, `paid_at` (ISO `Z`, `null` bila belum lunas), `created_at`, `updated_at` (`Z`).
+
+**`amount_due`** = jumlah yang harus dibayar **saat ini** untuk melunasi angsuran itu (angsuran + sisa denda keterlambatan); `0` bila sudah lunas. Pakai nilai ini untuk mengisi nominal bayar, bukan `total_amount`. Denda dihitung per bulan keterlambatan (bulan berjalan dihitung penuh), jadi `amount_due` bisa naik dari waktu ke waktu; rincian denda tidak dikirim terpisah. Status jadwal: `pending` \| `partial` \| `paid` \| `overdue`.
 
 ### Detail
 
@@ -278,7 +304,7 @@ Body JSON atau multipart.
 ```
 
 Opsional: `transfer_proof` (jpg/png/pdf, **max 2MB**).  
-`amount` harus cocok dengan sisa tagihan jadwal (server menolak mismatch).
+`amount` harus sama dengan `amount_due` jadwal (angsuran + sisa denda); selisih ditolak `loan.payment_amount_mismatch`. Angsuran dibayar berurutan: angsuran sebelumnya harus lunas terlebih dahulu (`loan.previous_installment_unpaid`), dan tiap jadwal hanya boleh punya satu pembayaran yang menunggu konfirmasi (`loan.payment_pending_exists`). Pinjaman berstatus `active` dan `defaulted` bisa dibayar.
 
 **201**
 
@@ -316,6 +342,8 @@ Untuk VA otomatis: pesan instruksi transfer + **`data.payment_instruction`** (bu
 | 422 | `loan.cannot_pay` |
 | 422 | `loan.schedule_already_paid` |
 | 422 | `loan.payment_amount_mismatch` |
+| 422 | `loan.previous_installment_unpaid` |
+| 422 | `loan.payment_pending_exists` |
 | 422 | `loan.operation_failed` |
 | 422 | `validation_failed` |
 | 422 | `idempotency_key_required` |
@@ -332,10 +360,14 @@ Untuk VA otomatis: pesan instruksi transfer + **`data.payment_instruction`** (bu
 | `loan.payment_not_found` | 404 | Pembayaran tidak ada |
 | `loan.bank_account_not_found` | 404 | Rekening bank tidak valid |
 | `loan.pending_exists` | 422 | Sudah ada pengajuan `pending` |
-| `loan.amount_out_of_range` | 422 | Di luar min/max jenis |
+| `loan.amount_out_of_range` | 400 | Jumlah di luar min/max jenis |
+| `loan.term_out_of_range` | 400 | Tenor di luar rentang jenis |
+| `loan.exceeds_savings_limit` | 400 | Melebihi plafon kelipatan simpanan |
 | `loan.cannot_pay` | 422 | Status pinjaman tidak bisa dibayar |
 | `loan.schedule_already_paid` | 422 | Jadwal sudah lunas |
-| `loan.payment_amount_mismatch` | 422 | Amount ≠ sisa jadwal |
+| `loan.payment_amount_mismatch` | 422 | Amount ≠ `amount_due` jadwal |
+| `loan.previous_installment_unpaid` | 422 | Angsuran sebelumnya belum lunas |
+| `loan.payment_pending_exists` | 422 | Sudah ada pembayaran menunggu konfirmasi untuk jadwal ini |
 | `loan.operation_failed` | 422 | Gagal bisnis / gateway |
 | `member_not_found` | 404 | Belum punya member |
 | `validation_failed` | 422 | Form Request |
@@ -358,3 +390,5 @@ Untuk VA otomatis: pesan instruksi transfer + **`data.payment_instruction`** (bu
 2. Tanggal bisnis (`application_date`, `due_date`, `payment_date`) = `Y-m-d`; timestamp = ISO `Z`.
 3. Pembayaran di v1 **wajib** `Idempotency-Key`.
 4. Branch error lewat `code`, bukan teks `message`.
+5. Biaya admin bisa persen (`admin_fee_type = percentage`); tampilkan Rupiah dari estimasi atau dari `admin_fee` pinjaman (sudah Rupiah), jangan dari `admin_fee` jenis pinjaman.
+6. Jumlah yang berlaku adalah `amount`; `requested_amount` hanya untuk menampilkan koreksi persetujuan.

@@ -1,11 +1,14 @@
 <?php
 
 use App\Enums\CooperativeType;
+use App\Models\ChartOfAccount;
 use App\Models\Cooperative;
+use App\Models\JournalEntry;
 use App\Models\Member;
 use App\Models\MemberBankAccount;
 use App\Models\PaymentMethod;
 use App\Models\SavingAccount;
+use App\Models\SavingTransaction;
 use App\Models\SavingType;
 use App\Models\SavingWithdrawal;
 use App\Models\ShuDistribution;
@@ -26,6 +29,11 @@ beforeEach(function (): void {
         'status' => 'active',
     ]);
     $this->user = User::factory()->create(['cooperative_id' => $this->cooperative->id]);
+    foreach (require database_path('seeders/chart_of_accounts_data.php') as $account) {
+        if (in_array($account['code'], ['2101', '2114', '1101'], true)) {
+            ChartOfAccount::create([...$account, 'cooperative_id' => null]);
+        }
+    }
     PaymentMethod::create(['cooperative_id' => $this->cooperative->id, 'name' => 'Tunai', 'type' => 'cash', 'is_active' => true]);
 
     $this->period = ShuPeriod::create([
@@ -108,4 +116,27 @@ it('tidak membolehkan penarikan SHU anggota keluar dibatalkan', function (): voi
 
     expect(fn () => app(SavingWithdrawalService::class)->reject($withdrawal, 'Salah', $this->user->id))
         ->toThrow(RuntimeException::class);
+});
+
+it('menjurnal pencairan SHU ke simpanan sebagai Debit 2114 Kredit 2101 tanpa kas atau bank', function (): void {
+    $distribution = ($this->distributionFor)('active');
+
+    $result = app(ShuPayoutService::class)->pay($distribution, $this->user->id);
+
+    $journals = JournalEntry::query()
+        ->where('reference_type', SavingTransaction::class)
+        ->where('reference_id', $result['transaction']->id)
+        ->with('details.chartOfAccount')
+        ->get();
+
+    expect($journals)->toHaveCount(1);
+
+    $lines = $journals->first()->details->mapWithKeys(fn ($detail) => [
+        $detail->chartOfAccount->code => [(float) $detail->debit_amount, (float) $detail->credit_amount],
+    ])->all();
+
+    expect($lines)->toBe([
+        '2114' => [150000.0, 0.0],
+        '2101' => [0.0, 150000.0],
+    ]);
 });

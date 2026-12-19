@@ -75,6 +75,11 @@ class AutoJournalService
                 return null;
             }
 
+            // Pencairan SHU ke simpanan dijurnal oleh ShuPayoutService (Debit 2114, Kredit 2101), tanpa kas/bank.
+            if (str_contains((string) $transaction->description, ShuPayoutService::PAYOUT_MARKER)) {
+                return null;
+            }
+
             Log::info("AutoJournalService: Starting journal creation for transaction #{$transaction->id}");
 
             // Check if journal already exists for this transaction

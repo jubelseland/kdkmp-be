@@ -40,16 +40,15 @@ class ListLoanSchedules extends ListRecords
                         ->native(false),
                     DatePicker::make('due_date_start')
                         ->label('Jatuh Tempo Mulai')
-                        ->maxDate(fn ($get) => $get('due_date_end') ?: now())
+                        ->maxDate(fn ($get) => $get('due_date_end'))
                         ->reactive(),
                     DatePicker::make('due_date_end')
                         ->label('Jatuh Tempo Akhir')
                         ->minDate(fn ($get) => $get('due_date_start'))
-                        ->maxDate(now())
                         ->reactive(),
                 ])
                 ->modalHeading('Export Jadwal Angsuran')
-                ->modalDescription('Pilih filter untuk export jadwal angsuran')
+                ->modalDescription('Kosongkan status untuk mengekspor semua status. Tanggal jatuh tempo boleh ke depan.')
                 ->action(function (array $data) {
                     $query = LoanSchedule::query()->with(['cooperative', 'loan.member']);
 
@@ -60,11 +59,6 @@ class ListLoanSchedules extends ListRecords
 
                     if (! empty($data['status'])) {
                         $query->where('status', $data['status']);
-                    } else {
-                        $activeTab = $this->activeTab ?? null;
-                        if ($activeTab && $activeTab !== 'all') {
-                            $query->where('status', $activeTab);
-                        }
                     }
 
                     if (! empty($data['due_date_start'])) {

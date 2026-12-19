@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\LoanScheduleCalculator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -22,6 +23,7 @@ class LoanType extends Model
         'max_savings_multiplier',
         'interest_rate',
         'admin_fee',
+        'admin_fee_type',
         'provision_fee_value',
         'provision_fee_type',
         'other_fee_value',
@@ -67,6 +69,15 @@ class LoanType extends Model
     }
 
     /**
+     * Jenis pinjaman yang pernah dipakai pinjaman (termasuk yang sudah dihapus) tidak boleh dihapus;
+     * cukup dinonaktifkan agar riwayat pinjaman tetap utuh.
+     */
+    public function isDeletionLocked(): bool
+    {
+        return $this->loans()->withTrashed()->exists();
+    }
+
+    /**
      * Scope a query to only include active loan types.
      */
     public function scopeActive($query)
@@ -103,7 +114,23 @@ class LoanType extends Model
      */
     public function getAdminFeeFormattedAttribute(): string
     {
+        if ($this->admin_fee_type === 'percentage') {
+            return rtrim(rtrim(number_format((float) $this->admin_fee, 2, ',', '.'), '0'), ',').'%';
+        }
+
         return 'Rp '.number_format($this->admin_fee, 0, ',', '.');
+    }
+
+    /**
+     * Nilai biaya administrasi dalam Rupiah untuk pokok tertentu (nominal tetap atau persen dari pokok).
+     */
+    public function adminFeeFor(float $principal): float
+    {
+        return round(LoanScheduleCalculator::feeAmount(
+            $principal,
+            (float) $this->admin_fee,
+            (string) ($this->admin_fee_type ?? 'nominal'),
+        ), 2);
     }
 
     /**

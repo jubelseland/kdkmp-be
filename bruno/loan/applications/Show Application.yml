@@ -18,3 +18,8 @@ settings:
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+
+docs: |-
+  GET /api/v1/loans/{id}
+
+  `requested_amount` = jumlah diajukan, `amount` = jumlah berlaku setelah persetujuan (bisa lebih kecil). Biaya dan `total_loan_amount` mengikuti `amount`.

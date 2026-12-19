@@ -41,19 +41,23 @@ class LoanForm
                         ->schema([
                             Select::make('member_id')
                                 ->label('Anggota')
-                                ->options(
-                                    Member::query()
-                                        ->where('membership_status', 'active')
-                                        ->orderBy('full_name')
-                                        ->get()
-                                        ->mapWithKeys(function ($member) {
-                                            return [
-                                                $member->id => "{$member->full_name} - {$member->member_number}",
-                                            ];
-                                        })
-                                )
                                 ->searchable()
-                                ->preload()
+                                ->getSearchResultsUsing(fn (string $search): array => Member::query()
+                                    ->where('membership_status', 'active')
+                                    ->where(fn ($query) => $query
+                                        ->where('full_name', 'like', "%{$search}%")
+                                        ->orWhere('member_number', 'like', "%{$search}%"))
+                                    ->orderBy('full_name')
+                                    ->limit(50)
+                                    ->get()
+                                    ->mapWithKeys(fn (Member $member): array => [$member->id => "{$member->full_name} - {$member->member_number}"])
+                                    ->all())
+                                ->getOptionLabelUsing(function ($value): ?string {
+                                    $member = Member::find($value);
+
+                                    return $member ? "{$member->full_name} - {$member->member_number}" : null;
+                                })
+                                ->helperText('Ketik nama atau nomor anggota untuk mencari.')
                                 ->required()
                                 ->live()
                                 ->afterStateUpdated(function (callable $set) {
@@ -72,7 +76,7 @@ class LoanForm
                                         $loanType = LoanType::find($state);
                                         if ($loanType) {
                                             $set('interest_rate', $loanType->interest_rate);
-                                            $set('admin_fee', $loanType->admin_fee);
+                                            $set('admin_fee', $loanType->admin_fee_type === 'percentage' ? 0 : $loanType->admin_fee);
                                         }
                                     }
                                     self::calculateLoanAmounts($set, $get);
@@ -332,10 +336,10 @@ class LoanForm
 
         $principal = CurrencyInputHelper::parseRupiah($amount);
         $rate = (float) $interestRate;
-        $adminFee = (float) ($get('admin_fee') ?? 0);
         $months = (int) $termMonths;
         $loanTypeId = $get('loan_type_id');
         $loanType = $loanTypeId ? LoanType::find($loanTypeId) : null;
+        $adminFee = $loanType ? $loanType->adminFeeFor($principal) : (float) ($get('admin_fee') ?? 0);
         $provisionFee = 0.0;
         $otherFee = 0.0;
 

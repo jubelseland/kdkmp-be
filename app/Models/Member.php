@@ -169,6 +169,47 @@ class Member extends Model
     }
 
     /**
+     * Nonaktifkan anggota aktif. Data, simpanan, dan riwayat tetap utuh.
+     */
+    public function deactivate(): static
+    {
+        DB::transaction(function (): void {
+            $status = static::query()->whereKey($this->getKey())->lockForUpdate()->value('membership_status');
+
+            if ($status !== 'active') {
+                throw new RuntimeException('Hanya anggota aktif yang dapat dinonaktifkan. Muat ulang halaman untuk melihat status terbaru.');
+            }
+
+            $this->update(['membership_status' => 'inactive']);
+        });
+
+        return $this;
+    }
+
+    /**
+     * Aktifkan kembali anggota nonaktif. Pendaftaran yang ditolak tidak termasuk.
+     */
+    public function reactivate(): static
+    {
+        DB::transaction(function (): void {
+            $row = static::query()->whereKey($this->getKey())->lockForUpdate()->first(['membership_status', 'rejected_at']);
+
+            if ($row?->membership_status !== 'inactive' || $row->rejected_at !== null) {
+                throw new RuntimeException('Hanya anggota nonaktif yang dapat diaktifkan kembali. Pendaftaran yang ditolak harus diajukan ulang.');
+            }
+
+            $this->update(['membership_status' => 'active']);
+        });
+
+        return $this;
+    }
+
+    public function canBeReactivated(): bool
+    {
+        return $this->membership_status === 'inactive' && $this->rejected_at === null;
+    }
+
+    /**
      * Buat semua rekening simpanan otomatis (Pokok, Wajib, Sukarela)
      * Hanya dipanggil setelah approval
      */

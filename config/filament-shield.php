@@ -3,6 +3,8 @@
 use App\Filament\Ops\Pages\Backups;
 use App\Filament\Resources\CashFlowReports\CashFlowReportResource;
 use App\Filament\Resources\GeneralLedgerReports\GeneralLedgerReportResource;
+use App\Filament\Resources\MemberReceivablePayments\MemberReceivablePaymentResource;
+use App\Filament\Resources\MemberReceivables\MemberReceivableResource;
 use App\Filament\Resources\PosShifts\PosShiftResource;
 use App\Filament\Resources\Roles\RoleResource;
 use App\Filament\Resources\TrialBalanceReports\TrialBalanceReportResource;
@@ -203,8 +205,8 @@ return [
             TrialBalanceReportResource::class,
             AdminVerificationResource::class,
             // Belanja kredit anggota memakai izin khusus *:MemberCredit di bawah.
-            \App\Filament\Resources\MemberReceivables\MemberReceivableResource::class,
-            \App\Filament\Resources\MemberReceivablePayments\MemberReceivablePaymentResource::class,
+            MemberReceivableResource::class,
+            MemberReceivablePaymentResource::class,
         ],
     ],
 
@@ -278,6 +280,8 @@ return [
         'WriteOff:MemberCredit' => 'Menghapus buku piutang anggota',
         'ViewReport:MemberCredit' => 'Melihat laporan piutang anggota',
         'ManagePayroll:MemberCredit' => 'Mengelola potong gaji kredit anggota',
+        'Approve:User' => 'Menyetujui akun pengguna',
+        'Reject:User' => 'Menolak akun pengguna',
         'create-backup' => 'Buat cadangan aplikasi',
         'download-backup' => 'Unduh cadangan aplikasi',
         'delete-backup' => 'Hapus cadangan aplikasi',

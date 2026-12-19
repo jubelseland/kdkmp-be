@@ -76,7 +76,7 @@ class LoanForm
                                         $loanType = LoanType::find($state);
                                         if ($loanType) {
                                             $set('interest_rate', $loanType->interest_rate);
-                                            $set('admin_fee', $loanType->admin_fee);
+                                            $set('admin_fee', $loanType->admin_fee_type === 'percentage' ? 0 : $loanType->admin_fee);
                                         }
                                     }
                                     self::calculateLoanAmounts($set, $get);
@@ -336,10 +336,10 @@ class LoanForm
 
         $principal = CurrencyInputHelper::parseRupiah($amount);
         $rate = (float) $interestRate;
-        $adminFee = (float) ($get('admin_fee') ?? 0);
         $months = (int) $termMonths;
         $loanTypeId = $get('loan_type_id');
         $loanType = $loanTypeId ? LoanType::find($loanTypeId) : null;
+        $adminFee = $loanType ? $loanType->adminFeeFor($principal) : (float) ($get('admin_fee') ?? 0);
         $provisionFee = 0.0;
         $otherFee = 0.0;
 

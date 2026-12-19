@@ -52,8 +52,14 @@ class LoanInfolist
                                             ]),
                                         Grid::make(3)
                                             ->schema([
+                                                TextEntry::make('requested_amount')
+                                                    ->label('Jumlah Diajukan')
+                                                    ->money('IDR', decimalPlaces: 0)
+                                                    ->color('gray')
+                                                    ->icon('heroicon-o-document-text')
+                                                    ->visible(fn ($record): bool => $record->isAmountCorrected()),
                                                 TextEntry::make('amount')
-                                                    ->label('Jumlah Pinjaman')
+                                                    ->label(fn ($record): string => $record->isAmountCorrected() ? 'Jumlah Disetujui' : 'Jumlah Pinjaman')
                                                     ->money('IDR', decimalPlaces: 0)
                                                     ->weight('bold')
                                                     ->color('success')

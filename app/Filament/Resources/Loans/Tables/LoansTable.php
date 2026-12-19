@@ -62,6 +62,12 @@ class LoansTable
                     ->prefix('Rp ')
                     ->formatStateUsing(fn ($state) => number_format((float) $state, 0, ',', '.'))
                     ->weight('bold'),
+                TextColumn::make('requested_amount')
+                    ->label('Jumlah Diajukan')
+                    ->alignEnd()
+                    ->prefix('Rp ')
+                    ->formatStateUsing(fn ($state) => number_format((float) $state, 0, ',', '.'))
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('term_months')
                     ->label('Tenor')
                     ->suffix(' Bulan')

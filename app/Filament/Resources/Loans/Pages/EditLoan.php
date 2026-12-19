@@ -18,6 +18,21 @@ class EditLoan extends EditRecord
         return $this->getResource()::getUrl('index');
     }
 
+    /**
+     * Selama masih pending, jumlah yang diedit admin adalah jumlah ajuan yang baru (bukan koreksi persetujuan).
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        if ($this->getRecord()->status === 'pending' && isset($data['amount'])) {
+            $data['requested_amount'] = $data['amount'];
+        }
+
+        return $data;
+    }
+
     protected function getHeaderActions(): array
     {
         return [

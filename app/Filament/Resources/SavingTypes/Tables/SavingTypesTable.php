@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\SavingTypes\Tables;
 
 use App\Filament\Resources\SavingTypes\Actions\BackfillSavingAccountsAction;
+use App\Filament\Resources\SavingTypes\SavingTypeResource;
 use App\Models\SavingType;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -50,7 +51,8 @@ class SavingTypesTable
                 TrashedFilter::make(),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->url(fn (SavingType $record): string => SavingTypeResource::getUrl('edit', ['record' => $record])),
                 ActionGroup::make([
                     BackfillSavingAccountsAction::make(),
                     self::toggleActiveAction(),

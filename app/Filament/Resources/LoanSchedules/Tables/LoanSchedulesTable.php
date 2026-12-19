@@ -5,12 +5,16 @@ namespace App\Filament\Resources\LoanSchedules\Tables;
 use App\Filament\Resources\LoanSchedules\Actions\BulkMarkAsPaidAction;
 use App\Models\LoanSchedule;
 use Filament\Actions\BulkActionGroup;
+use Filament\Tables\Columns\Summarizers\Summarizer;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Facades\DB;
 
 class LoanSchedulesTable
 {
@@ -85,6 +89,12 @@ class LoanSchedulesTable
                     ->formatStateUsing(fn ($state) => number_format((float) $state, 0, ',', '.'))
                     ->alignEnd()
                     ->weight('bold')
+                    ->summarize(
+                        Summarizer::make()
+                            ->label('Total tagihan')
+                            ->using(fn (QueryBuilder $query): float => (float) $query->where('status', '!=', 'paid')->sum(DB::raw('total_amount + penalty_remaining')))
+                            ->formatStateUsing(fn ($state): string => 'Rp '.number_format((float) $state, 0, ',', '.')),
+                    )
                     ->tooltip(fn (LoanSchedule $record): ?string => (float) $record->penalty_remaining > 0
                         ? 'Termasuk sisa denda Rp '.number_format((float) $record->penalty_remaining, 0, ',', '.')
                         : null),
@@ -153,6 +163,20 @@ class LoanSchedulesTable
                         ->where('status', '!=', 'paid')),
             ], layout: FiltersLayout::Modal)
             ->defaultSort('due_date', 'asc')
+            ->groups([
+                Group::make('loan_id')
+                    ->label('Anggota / Pinjaman')
+                    ->getTitleFromRecordUsing(fn (LoanSchedule $record): string => ($record->loan?->member?->full_name ?? '-').' · '.($record->loan?->loan_number ?? '-'))
+                    ->collapsible(),
+                Group::make('due_month')
+                    ->label('Bulan Jatuh Tempo')
+                    ->getKeyFromRecordUsing(fn (LoanSchedule $record): string => $record->due_date?->format('Y-m') ?? '-')
+                    ->getTitleFromRecordUsing(fn (LoanSchedule $record): string => $record->due_date?->translatedFormat('F Y') ?? '-')
+                    ->orderQueryUsing(fn (Builder $query, string $direction): Builder => $query->orderBy('due_date', $direction))
+                    ->scopeQueryByKeyUsing(fn (Builder $query, string $key): Builder => $query->whereRaw("DATE_FORMAT(due_date, '%Y-%m') = ?", [$key]))
+                    ->groupQueryUsing(fn (QueryBuilder $query): QueryBuilder => $query->groupBy(DB::raw("DATE_FORMAT(due_date, '%Y-%m')")))
+                    ->collapsible(),
+            ])
             ->recordActions([
                 // Tidak ada action karena read-only
             ])

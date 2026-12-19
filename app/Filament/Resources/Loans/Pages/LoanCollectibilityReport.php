@@ -14,6 +14,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Maatwebsite\Excel\Facades\Excel;
@@ -68,6 +69,14 @@ class LoanCollectibilityReport extends Page implements HasTable
         return $table
             ->query(fn (): Builder => $service->openLoansQuery((int) Filament::getTenant()?->getKey())->with('member'))
             ->defaultSort('oldest_unpaid_due_date')
+            ->groups([
+                Group::make('collectibility')
+                    ->label('Kolektibilitas')
+                    ->getKeyFromRecordUsing(fn (Loan $record): string => $level($record)['key'])
+                    ->getTitleFromRecordUsing(fn (Loan $record): string => $level($record)['label'])
+                    ->orderQueryUsing(fn (Builder $query, string $direction): Builder => $query->orderBy('oldest_unpaid_due_date', $direction === 'asc' ? 'desc' : 'asc'))
+                    ->collapsible(),
+            ])
             ->columns([
                 TextColumn::make('member.full_name')
                     ->label('Anggota')

@@ -26,9 +26,11 @@ use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class LoansTable
 {
@@ -143,6 +145,19 @@ class LoansTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort('created_at', 'desc')
+            ->groups([
+                Group::make('loanType.name')
+                    ->label('Jenis Pinjaman')
+                    ->collapsible(),
+                Group::make('application_month')
+                    ->label('Bulan Pengajuan')
+                    ->getKeyFromRecordUsing(fn (Loan $record): string => ($record->application_date ?? $record->created_at)?->format('Y-m') ?? '-')
+                    ->getTitleFromRecordUsing(fn (Loan $record): string => ($record->application_date ?? $record->created_at)?->translatedFormat('F Y') ?? '-')
+                    ->orderQueryUsing(fn (Builder $query, string $direction): Builder => $query->orderBy('application_date', $direction))
+                    ->scopeQueryByKeyUsing(fn (Builder $query, string $key): Builder => $query->whereRaw("DATE_FORMAT(COALESCE(application_date, created_at), '%Y-%m') = ?", [$key]))
+                    ->groupQueryUsing(fn (\Illuminate\Database\Query\Builder $query): \Illuminate\Database\Query\Builder => $query->groupBy(DB::raw("DATE_FORMAT(COALESCE(application_date, created_at), '%Y-%m')")))
+                    ->collapsible(),
+            ])
             ->filters([
                 // Filter Status Pinjaman
                 SelectFilter::make('status')

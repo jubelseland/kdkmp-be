@@ -16,6 +16,7 @@ use App\Models\SavingTransaction;
 use App\Models\SavingType;
 use App\Models\SavingWithdrawal;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
@@ -399,4 +400,132 @@ it('mengembalikan stable code saat dokumen koperasi tidak tersedia', function ()
         ->getJson('/api/reports/download-art')
         ->assertNotFound()
         ->assertJsonPath('code', 'report.art_unavailable');
+});
+
+it('menyatukan pencairan pinjaman, transaksi program, dan SHU dalam report', function () {
+    $loanType = LoanType::create([
+        'cooperative_id' => $this->cooperative->id,
+        'name' => 'Pinjaman Cair',
+        'code' => 'LOAN-CAIR',
+        'min_amount' => 100000,
+        'max_amount' => 10000000,
+        'interest_rate' => 2,
+        'admin_fee' => 0,
+        'provision_fee_type' => 'nominal',
+        'provision_fee_value' => 0,
+        'other_fee_type' => 'nominal',
+        'other_fee_value' => 0,
+        'penalty_rate' => 0,
+        'required_documents' => [],
+        'is_active' => true,
+    ]);
+    $baseLoan = [
+        'cooperative_id' => $this->cooperative->id,
+        'member_id' => $this->member->id,
+        'loan_type_id' => $loanType->id,
+        'interest_rate' => 2,
+        'admin_fee' => 0,
+        'provision_fee' => 0,
+        'other_fee' => 0,
+        'term_months' => 10,
+        'total_loan_amount' => 1200000,
+        'amount' => 1000000,
+        'application_date' => '2026-06-01',
+    ];
+    Loan::create($baseLoan + ['loan_number' => 'LOAN-CAIR-001', 'status' => 'active', 'disbursement_date' => '2026-06-10']);
+    Loan::create($baseLoan + ['loan_number' => 'LOAN-CAIR-002', 'status' => 'pending']);
+
+    $programTypeId = DB::table('program_types')->insertGetId([
+        'code' => 'UMRAH-REPORT',
+        'name' => 'Umrah',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    $packageId = DB::table('program_packages')->insertGetId([
+        'cooperative_id' => $this->cooperative->id,
+        'program_type_id' => $programTypeId,
+        'name' => 'Umrah Reguler',
+        'price' => 30000000,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    $accountId = DB::table('program_accounts')->insertGetId([
+        'cooperative_id' => $this->cooperative->id,
+        'member_id' => $this->member->id,
+        'program_package_id' => $packageId,
+        'account_number' => 'UMRAH-REPORT-001',
+        'target_amount' => 30000000,
+        'tenor_months' => 12,
+        'monthly_deposit' => 2500000,
+        'start_date' => '2026-01-01',
+        'end_date' => '2026-12-31',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    DB::table('program_transactions')->insert([
+        'cooperative_id' => $this->cooperative->id,
+        'program_account_id' => $accountId,
+        'reference_number' => 'PRG-REPORT-001',
+        'transaction_type' => 'deposit',
+        'amount' => 2500000,
+        'balance_before' => 0,
+        'balance_after' => 2500000,
+        'confirmation_status' => 'confirmed',
+        'transaction_date' => '2026-07-01',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $periodId = DB::table('shu_periods')->insertGetId([
+        'cooperative_id' => $this->cooperative->id,
+        'period_year' => 2025,
+        'period_start_date' => '2025-01-01',
+        'period_end_date' => '2025-12-31',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    DB::table('shu_distributions')->insert([
+        'cooperative_id' => $this->cooperative->id,
+        'shu_period_id' => $periodId,
+        'member_id' => $this->member->id,
+        'total_amount' => 150000,
+        'status' => 'paid',
+        'paid_at' => '2026-03-15 10:00:00',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $this->actingAs($this->user)
+        ->getJson('/api/reports/transactions?type=loans')
+        ->assertSuccessful()
+        ->assertJsonCount(1, 'data.transactions')
+        ->assertJsonPath('data.transactions.0.type', 'loan_disbursement')
+        ->assertJsonPath('data.transactions.0.type_label', 'Pencairan Pinjaman')
+        ->assertJsonPath('data.transactions.0.reference_number', 'LOAN-CAIR-001')
+        ->assertJsonPath('data.transactions.0.transaction_date', '2026-06-10')
+        ->assertJsonPath('data.transactions.0.description', 'Pencairan Pinjaman - Pinjaman Cair');
+
+    $this->actingAs($this->user)
+        ->getJson('/api/reports/transactions?type=programs')
+        ->assertSuccessful()
+        ->assertJsonCount(1, 'data.transactions')
+        ->assertJsonPath('data.transactions.0.type', 'program')
+        ->assertJsonPath('data.transactions.0.type_label', 'Setoran Program')
+        ->assertJsonPath('data.transactions.0.description', 'Setoran Program - Umrah Reguler')
+        ->assertJsonPath('data.transactions.0.status_label', 'Dikonfirmasi');
+
+    $this->actingAs($this->user)
+        ->getJson('/api/reports/transactions?type=shu')
+        ->assertSuccessful()
+        ->assertJsonCount(1, 'data.transactions')
+        ->assertJsonPath('data.transactions.0.type', 'shu')
+        ->assertJsonPath('data.transactions.0.amount', 150000)
+        ->assertJsonPath('data.transactions.0.transaction_date', '2026-03-15')
+        ->assertJsonPath('data.transactions.0.description', 'Pembagian SHU Tahun 2025')
+        ->assertJsonPath('data.transactions.0.status_label', 'Dibayarkan');
+
+    $this->actingAs($this->user)
+        ->getJson('/api/reports/transactions')
+        ->assertSuccessful()
+        ->assertJsonPath('meta.pagination.total', 5);
 });

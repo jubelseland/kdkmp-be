@@ -36,6 +36,15 @@ class ReportTransactionResource extends ApiJsonResource
             'loan_payment' => 'Pembayaran Pinjaman',
             'order' => 'Belanja',
             'withdrawal' => 'Penarikan Simpanan',
+            'loan_disbursement' => 'Pencairan Pinjaman',
+            'program' => match ($this->sub_type) {
+                'deposit' => 'Setoran Program',
+                'withdrawal' => 'Penarikan Program',
+                'booking' => 'Booking Program',
+                'refund' => 'Pengembalian Program',
+                default => 'Program',
+            },
+            'shu' => 'SHU',
             default => ucfirst((string) $this->type),
         };
     }
@@ -50,6 +59,9 @@ class ReportTransactionResource extends ApiJsonResource
             'loan_payment' => 'Pembayaran Angsuran - '.$this->subject_name,
             'order' => 'Pesanan Marketplace',
             'withdrawal' => 'Penarikan - '.$this->subject_name,
+            'loan_disbursement' => 'Pencairan Pinjaman - '.$this->subject_name,
+            'program' => $this->typeLabel().' - '.$this->subject_name,
+            'shu' => 'Pembagian SHU Tahun '.$this->subject_name,
             default => (string) ($this->subject_name ?? ''),
         };
     }
@@ -80,10 +92,24 @@ class ReportTransactionResource extends ApiJsonResource
             };
         }
 
+        if ($this->type === 'loan_disbursement') {
+            return match ($this->status) {
+                'active' => 'Dicairkan',
+                'completed' => 'Lunas',
+                'defaulted' => 'Macet',
+                default => ucfirst((string) $this->status),
+            };
+        }
+
+        if ($this->type === 'shu') {
+            return 'Dibayarkan';
+        }
+
         return match ($this->status) {
             'pending' => 'Menunggu Konfirmasi',
             'confirmed' => 'Dikonfirmasi',
             'rejected' => 'Ditolak',
+            'cancelled' => 'Dibatalkan',
             default => ucfirst((string) $this->status),
         };
     }

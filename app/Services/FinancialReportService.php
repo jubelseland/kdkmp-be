@@ -18,6 +18,11 @@ use Illuminate\Support\Facades\Log;
 class FinancialReportService
 {
     /**
+     * Nama baris ekuitas untuk laba/rugi yang belum ditutup ke akun SHU (3106).
+     */
+    public const CURRENT_YEAR_SHU_LABEL = 'SHU Tahun Berjalan';
+
+    /**
      * COA yang dipakai untuk laporan suatu koperasi: global + milik koperasi tersebut.
      */
     protected function chartOfAccountsForCooperative(int $cooperativeId): Builder
@@ -306,7 +311,10 @@ class FinancialReportService
 
         // Get assets - IMPORTANT: Tampilkan SEMUA akun walaupun saldonya 0
         // untuk memastikan struktur laporan lengkap dan seimbang
-        $currentAssets = $this->getAccountsByCategory($cooperativeId, 'Aset Lancar', null, $date, true);
+        // Akun penyisihan (saldo normal kredit, mis. 1110, 1117) adalah pengurang aset lancar.
+        $currentAssets = $this->presentContraAssetsAsDeduction(
+            $this->getAccountsByCategory($cooperativeId, 'Aset Lancar', null, $date, true)
+        );
         $fixedAssets = $this->getAccountsByCategory($cooperativeId, 'Aset Tetap', null, $date, true);
         // Contra-asset (akumulasi penyusutan) ditampilkan sebagai pengurang,
         // jadi tidak ditampilkan sebagai baris aset tetap utama.
@@ -632,19 +640,6 @@ class FinancialReportService
               ? $periodBalance['debit']
               : 0;
 
-            // Untuk akun SHU, jika belum ada jurnal penutup,
-            // carry-forward otomatis dari akumulasi laba/rugi historis agar LPK lintas tahun tetap seimbang.
-            if ($account->code === '3106' && abs($ending) < 0.01) {
-                $shuBeforeStart = $this->getUnclosedNetIncomeUntil($cooperativeId, $startDate->copy()->subDay());
-                $shuUntilEnd = $this->getUnclosedNetIncomeUntil($cooperativeId, $endDate);
-                $shuChange = $shuUntilEnd - $shuBeforeStart;
-
-                $beginning = $shuBeforeStart;
-                $ending = $shuUntilEnd;
-                $additions = $shuChange > 0 ? $shuChange : 0;
-                $reductions = $shuChange < 0 ? abs($shuChange) : 0;
-            }
-
             $equityChanges[] = [
                 'account_id' => $account->id,
                 'account_code' => $account->code,
@@ -661,6 +656,29 @@ class FinancialReportService
             $totalReductions += $reductions;
             $totalEnding += $ending;
         }
+
+        // Laba/rugi yang belum dipindahkan ke 3106 lewat jurnal penutup (tahun berjalan, atau tahun lalu yang
+        // belum ditutup) selalu disajikan sebagai baris tersendiri, terpisah dari saldo 3106 yang belum dibagi.
+        $currentYearShuBeginning = $this->getUnclosedNetIncomeUntil($cooperativeId, $startDate->copy()->subDay());
+        $currentYearShuEnding = $this->getUnclosedNetIncomeUntil($cooperativeId, $endDate);
+        $currentYearShuChange = $currentYearShuEnding - $currentYearShuBeginning;
+
+        $equityChanges[] = [
+            'account_id' => null,
+            'account_code' => null,
+            'account_name' => self::CURRENT_YEAR_SHU_LABEL,
+            'normal_balance' => 'credit',
+            'is_current_year_shu' => true,
+            'beginning_balance' => $currentYearShuBeginning,
+            'additions' => max($currentYearShuChange, 0),
+            'reductions' => max(-$currentYearShuChange, 0),
+            'ending_balance' => $currentYearShuEnding,
+        ];
+
+        $totalBeginning += $currentYearShuBeginning;
+        $totalAdditions += max($currentYearShuChange, 0);
+        $totalReductions += max(-$currentYearShuChange, 0);
+        $totalEnding += $currentYearShuEnding;
 
         return [
             'period_start' => $startDate->format('Y-m-d'),
@@ -806,12 +824,32 @@ class FinancialReportService
             $result[] = [
                 'account_code' => $account->code,
                 'account_name' => $account->name,
+                'normal_balance' => $account->normal_balance,
                 // Keep signed amount so totals (LPK) remain mathematically correct.
                 'amount' => $amount,
             ];
         }
 
         return $result;
+    }
+
+    /**
+     * Akun aset bersaldo normal kredit (penyisihan) disajikan bernilai negatif agar mengurangi total aset.
+     *
+     * @param  array<int, array{account_code: string, account_name: string, normal_balance: string, amount: float}>  $assets
+     * @return array<int, array{account_code: string, account_name: string, normal_balance: string, amount: float, is_contra: bool}>
+     */
+    protected function presentContraAssetsAsDeduction(array $assets): array
+    {
+        return array_map(function (array $asset): array {
+            $isContra = $asset['normal_balance'] === 'credit';
+
+            return [
+                ...$asset,
+                'amount' => $isContra ? -$asset['amount'] : $asset['amount'],
+                'is_contra' => $isContra,
+            ];
+        }, $assets);
     }
 
     /**

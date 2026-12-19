@@ -5,20 +5,21 @@ namespace App\Filament\Resources\JournalEntries\Tables;
 use App\Filament\Resources\JournalEntries\Actions\BulkPostJournalEntryAction;
 use App\Filament\Resources\JournalEntries\Actions\PostJournalEntryAction;
 use App\Filament\Resources\JournalEntries\Actions\ReverseJournalEntryAction;
+use App\Models\JournalEntry;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
-use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class JournalEntriesTable
 {
@@ -51,7 +52,7 @@ class JournalEntriesTable
                     ->label('Tipe')
                     ->sortable()
                     ->badge()
-                    ->formatStateUsing(fn($state) => match ($state) {
+                    ->formatStateUsing(fn ($state) => match ($state) {
                         'general' => 'Jurnal Umum',
                         'auto' => 'Jurnal Otomatis',
                         'adjusting' => 'Jurnal Penyesuaian',
@@ -59,7 +60,7 @@ class JournalEntriesTable
                         'opening_balance' => 'Saldo Awal',
                         default => $state,
                     })
-                    ->color(fn($state) => match ($state) {
+                    ->color(fn ($state) => match ($state) {
                         'general' => 'primary',
                         'auto' => 'info',
                         'adjusting' => 'warning',
@@ -70,15 +71,16 @@ class JournalEntriesTable
 
                 TextColumn::make('status')
                     ->label('Status')
+                    ->state(fn (JournalEntry $record): string => $record->display_status)
                     ->sortable()
                     ->badge()
-                    ->formatStateUsing(fn($state) => match ($state) {
+                    ->formatStateUsing(fn ($state) => match ($state) {
                         'draft' => 'Draft',
                         'posted' => 'Posted',
                         'reversed' => 'Reversed',
                         default => $state,
                     })
-                    ->color(fn($state) => match ($state) {
+                    ->color(fn ($state) => match ($state) {
                         'draft' => 'gray',
                         'posted' => 'success',
                         'reversed' => 'danger',
@@ -89,14 +91,14 @@ class JournalEntriesTable
                     ->label('Total Debit')
                     ->sortable()
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->alignEnd(),
 
                 TextColumn::make('total_credit')
                     ->label('Total Kredit')
                     ->sortable()
                     ->prefix('Rp ')
-                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
+                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->alignEnd(),
 
                 IconColumn::make('is_balanced')
@@ -106,7 +108,7 @@ class JournalEntriesTable
                     ->falseIcon('heroicon-o-x-circle')
                     ->trueColor('success')
                     ->falseColor('danger')
-                    ->getStateUsing(fn($record) => $record->isBalanced())
+                    ->getStateUsing(fn ($record) => $record->isBalanced())
                     ->tooltip('Total debit harus sama dengan total kredit'),
 
                 TextColumn::make('postedByUser.name')
@@ -136,7 +138,12 @@ class JournalEntriesTable
                         'draft' => 'Draft',
                         'posted' => 'Posted',
                         'reversed' => 'Reversed',
-                    ]),
+                    ])
+                    ->query(fn (Builder $query, array $data): Builder => match ($data['value'] ?? null) {
+                        'reversed' => $query->reversed(),
+                        'draft', 'posted' => $query->where('status', $data['value'])->whereNull('reversed_at'),
+                        default => $query,
+                    }),
 
                 TrashedFilter::make(),
             ])
@@ -147,7 +154,7 @@ class JournalEntriesTable
                     PostJournalEntryAction::make(),
                     ReverseJournalEntryAction::make(),
                     EditAction::make()
-                        ->visible(fn($record) => $record->status === 'draft'),
+                        ->visible(fn ($record) => $record->status === 'draft'),
                 ]),
             ])
             ->toolbarActions([
@@ -177,7 +184,7 @@ class JournalEntriesTable
                             }
 
                             // Tampilkan notifikasi jika ada yang tidak bisa dihapus
-                            if (!empty($cannotDelete)) {
+                            if (! empty($cannotDelete)) {
                                 $details = collect($cannotDelete)->map(function ($item) {
                                     return "• {$item['number']} - {$item['reason']}";
                                 })->implode("\n");
@@ -194,14 +201,14 @@ class JournalEntriesTable
                             }
 
                             // Hapus hanya records yang bisa dihapus
-                            if (!empty($canDelete)) {
+                            if (! empty($canDelete)) {
                                 foreach ($canDelete as $record) {
                                     $record->delete();
                                 }
 
                                 $successMessage = count($canDelete) === 1
                                     ? '1 jurnal berhasil dihapus'
-                                    : count($canDelete) . ' jurnal berhasil dihapus';
+                                    : count($canDelete).' jurnal berhasil dihapus';
 
                                 Notification::make()
                                     ->title('Berhasil')

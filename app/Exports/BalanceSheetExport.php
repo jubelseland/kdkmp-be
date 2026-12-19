@@ -2,10 +2,10 @@
 
 namespace App\Exports;
 
-use Illuminate\Support\Collection;
 use App\Models\Cooperative;
 use App\Services\FinancialReportService;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithColumnWidths;
 use Maatwebsite\Excel\Concerns\WithCustomStartCell;
@@ -201,7 +201,7 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
         foreach ($this->balanceSheetData['equity']['equity_accounts'] as $item) {
             $rows[] = [
                 'type' => 'item',
-                'description' => $item['account_code'].' - '.$item['account_name'],
+                'description' => (filled($item['account_code']) ? $item['account_code'].' - ' : '').$item['account_name'],
                 'amount' => (float) $item['amount'],
             ];
         }

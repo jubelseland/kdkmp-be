@@ -314,13 +314,13 @@
             'opening_balance' => 'info-value-type-opening',
             default           => 'info-value-type-general',
         };
-        $statusLabel = match ($journal->status) {
+        $statusLabel = match ($journal->display_status) {
             'draft'    => 'Draft',
             'posted'   => 'Posted',
             'reversed' => 'Reversed',
-            default    => $journal->status,
+            default    => $journal->display_status,
         };
-        $statusClass = match ($journal->status) {
+        $statusClass = match ($journal->display_status) {
             'draft'    => 'info-value-status-draft',
             'posted'   => 'info-value-status-posted',
             'reversed' => 'info-value-status-reversed',

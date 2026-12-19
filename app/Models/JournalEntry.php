@@ -158,7 +158,16 @@ class JournalEntry extends Model
      */
     public function scopeReversed($query)
     {
-        return $query->where('status', 'reversed');
+        // Status 'reversed' hanya ada pada data lama; sekarang jurnal yang dibalik tetap posted dengan reversed_at terisi.
+        return $query->where(fn ($q) => $q->whereNotNull('reversed_at')->orWhere('status', 'reversed'));
+    }
+
+    /**
+     * Status untuk tampilan: jurnal posted yang sudah dibalik ditampilkan sebagai 'reversed'.
+     */
+    public function getDisplayStatusAttribute(): string
+    {
+        return $this->reversed_at !== null ? 'reversed' : (string) $this->status;
     }
 
     /**

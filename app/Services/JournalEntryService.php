@@ -136,9 +136,10 @@ class JournalEntryService
             $reverseJournal->journal_date = $journalEntry->journal_date;
             $reverseJournal->description = 'Pembalik: '.$journalEntry->description;
             $reverseJournal->journal_type = $journalEntry->journal_type;
-            $reverseJournal->status = 'draft';
-            $reverseJournal->posted_by = null;
-            $reverseJournal->posted_at = null;
+            // Jurnal asli tetap terhitung di laporan, jadi pembaliknya harus ikut terhitung agar netonya nol.
+            $reverseJournal->status = 'posted';
+            $reverseJournal->posted_by = Auth::id();
+            $reverseJournal->posted_at = now();
             $reverseJournal->reversed_by = null;
             $reverseJournal->reversed_at = null;
             $reverseJournal->notes = $reason ? "Alasan reverse: {$reason}" : "Jurnal pembalik untuk {$journalEntry->journal_number}";
@@ -156,9 +157,8 @@ class JournalEntryService
                 $reverseDetail->save();
             }
 
-            // Mark original journal as reversed
+            // Jurnal asli tetap berstatus posted; penanda dibalik cukup reversed_at/reversed_by.
             $journalEntry->update([
-                'status' => 'reversed',
                 'reversed_by' => Auth::id(),
                 'reversed_at' => now(),
             ]);

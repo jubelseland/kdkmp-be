@@ -377,8 +377,16 @@ class EquityStatementReport extends Page
             'other' => [], // Lainnya (including OCI - 3107, Ekuitas Lainnya)
         ];
 
+        $currentYearShu = null;
+
         foreach ($equityStatement['equity_accounts'] as $account) {
             $code = $account['account_code'];
+
+            if ($account['is_current_year_shu'] ?? false) {
+                $currentYearShu = $account;
+
+                continue;
+            }
 
             if (in_array($code, ['3101', '3102'])) {
                 // Simpanan Pokok, Simpanan Wajib
@@ -398,6 +406,8 @@ class EquityStatementReport extends Page
             }
         }
 
+        $groupedAccounts['shu'] = $this->mergeCurrentYearShuIntoShuAccount($groupedAccounts['shu'], $currentYearShu);
+
         // Get breakdown detail transactions
         $breakdown = $this->getBreakdownDetails($cooperativeId, $startDate, $endDate, $incomeStatement);
 
@@ -413,6 +423,37 @@ class EquityStatementReport extends Page
             'total_ending_equity' => $equityStatement['total_ending_equity'],
             'total_changes' => $equityStatement['total_changes'],
         ];
+    }
+
+    /**
+     * Kolom SHU di laporan ini menyajikan 3106 ditambah laba/rugi yang belum ditutup, jadi baris
+     * SHU Tahun Berjalan dari service digabung ke baris 3106.
+     *
+     * @param  array<int, array<string, mixed>>  $shuAccounts
+     * @param  array<string, mixed>|null  $currentYearShu
+     * @return array<int, array<string, mixed>>
+     */
+    protected function mergeCurrentYearShuIntoShuAccount(array $shuAccounts, ?array $currentYearShu): array
+    {
+        if ($currentYearShu === null) {
+            return $shuAccounts;
+        }
+
+        $merged = $shuAccounts[0] ?? [
+            ...$currentYearShu,
+            'account_code' => '3106',
+            'account_name' => 'Sisa Hasil Usaha',
+            'beginning_balance' => 0,
+            'additions' => 0,
+            'reductions' => 0,
+            'ending_balance' => 0,
+        ];
+
+        foreach (['beginning_balance', 'additions', 'reductions', 'ending_balance'] as $field) {
+            $merged[$field] = (float) $merged[$field] + (float) $currentYearShu[$field];
+        }
+
+        return [$merged, ...array_slice($shuAccounts, 1)];
     }
 
     protected function getBreakdownDetails(int $cooperativeId, string $startDate, string $endDate, array $incomeStatement): array

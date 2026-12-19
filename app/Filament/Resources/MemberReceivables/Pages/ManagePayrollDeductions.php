@@ -89,7 +89,7 @@ class ManagePayrollDeductions extends Page implements HasTable
 
                     Notification::make()->title("Daftar {$batch->batch_number} dibuat")->body('Unduh daftarnya lalu kirim ke pemberi kerja.')->success()->send();
                 }),
-            ...MemberCreditNavigation::actions(except: 'payroll'),
+            ...MemberCreditNavigation::actions(current: 'payroll'),
         ];
     }
 

@@ -71,6 +71,8 @@ Callback bank (bukan FE): `POST /api/snap/v1/transfer-va/payment` — hanya di p
 
 Hanya metode `is_active = true` yang muncul.
 
+Metode internal **tidak** muncul di daftar ini: *Kredit anggota* (hanya kasir) dan *Saldo simpanan*. Untuk membayar dengan saldo simpanan, ambil `payment_method.id` dari [`GET /savings/usable-balance`](../savings/README.md#saldo-yang-bisa-dipakai-membayar) lalu kirim di checkout bersama `payment_pin` ([marketplace](../marketplace/README.md#bayar-dengan-saldo-simpanan)).
+
 ### Detail
 
 `GET /api/v1/payment-methods/{id}`

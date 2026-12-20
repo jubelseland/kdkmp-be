@@ -17,7 +17,7 @@ settings:
 docs: |-
   Saldo simpanan yang boleh dipakai untuk membayar, menurut metode pembayaran "Saldo simpanan" yang diaktifkan koperasi.
 
-  Hanya membaca; belum ada pemotongan saldo. Simpanan wajib (pokok/wajib) tidak pernah masuk.
+  Hanya membaca. Saldonya dipakai di checkout marketplace (payment_method_id = payment_method.id di sini, plus payment_pin) dan kasir POS. Simpanan wajib (pokok/wajib) tidak pernah masuk.
 
   **Response:**
   ```json

@@ -22,6 +22,11 @@ class PaymentPinException extends RuntimeException
         return new self('Anda belum mengatur PIN pembayaran.', 422, 'payment_pin.not_set');
     }
 
+    public static function required(): self
+    {
+        return new self('PIN pembayaran wajib diisi.', 422, 'payment_pin.required');
+    }
+
     public static function alreadySet(): self
     {
         return new self('PIN pembayaran sudah diatur. Gunakan menu ubah PIN.', 422, 'payment_pin.already_set');

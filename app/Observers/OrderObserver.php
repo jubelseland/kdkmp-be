@@ -10,6 +10,7 @@ use App\Services\AutoJournalService;
 use App\Services\CourierAutoAssignService;
 use App\Services\NotificationService;
 use App\Services\OrderInventoryService;
+use App\Services\SavingBalancePaymentService;
 use Illuminate\Support\Facades\Log;
 
 class OrderObserver
@@ -128,6 +129,12 @@ class OrderObserver
                 }
             }
 
+            // Pesanan yang dibayar dengan saldo simpanan: saldo kembali ke rekening asal, dari status mana pun
+            // (dibayar langsung di checkout, jadi bisa batal sejak status confirmed). Idempotent.
+            if ($newStatus === 'cancelled' && $oldStatus !== 'cancelled') {
+                app(SavingBalancePaymentService::class)->refund($order, "Pengembalian pesanan {$order->order_number} dibatalkan");
+            }
+
             if ($newStatus === 'cancelled' && in_array($oldStatus, ['processed', 'on_delivery', 'delivered', 'completed'], true)) {
                 // Idempotent: no-op jika stok order sudah dikembalikan (mis. oleh API cancel).
                 app(OrderInventoryService::class)->restoreForOrder($order);
@@ -165,6 +172,8 @@ class OrderObserver
         }
 
         app(OrderInventoryService::class)->restoreForOrder($order);
+
+        app(SavingBalancePaymentService::class)->refund($order, "Pengembalian pesanan {$order->order_number} dihapus");
 
         // Hanya pesanan selesai yang punya jurnal penjualan.
         if ($order->status === 'completed') {

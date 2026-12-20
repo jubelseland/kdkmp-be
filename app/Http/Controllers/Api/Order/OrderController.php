@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\Order;
 
 use App\Exceptions\OrderOperationException;
+use App\Exceptions\PaymentPinException;
+use App\Exceptions\SavingOperationException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Order\CalculateShippingRequest;
 use App\Http\Requests\Order\CancelOrderRequest;
@@ -59,13 +61,24 @@ class OrderController extends Controller
                 $responseData['payment'] = $paymentPayload;
             }
 
-            $message = $result['gateway_session']
-                ? 'Pesanan berhasil dibuat. Silakan transfer ke nomor Virtual Account berikut.'
-                : 'Pesanan berhasil dibuat';
+            $message = match (true) {
+                $result['gateway_session'] !== null => 'Pesanan berhasil dibuat. Silakan transfer ke nomor Virtual Account berikut.',
+                $result['order']->paymentMethod?->isSavingBalance() === true => 'Pesanan berhasil dibayar dengan saldo simpanan',
+                default => 'Pesanan berhasil dibuat',
+            };
 
             return $this->createdResponse($responseData, $message);
         } catch (OrderOperationException $e) {
             return $this->errorResponse($e->getMessage(), $e->statusCode, $e->errors, $e->errorCode);
+        } catch (PaymentPinException $e) {
+            $extra = array_filter([
+                'locked_until' => $e->lockedUntil?->toISOString(),
+                'remaining_attempts' => $e->remainingAttempts,
+            ], fn (mixed $value): bool => $value !== null);
+
+            return $this->errorResponse($e->getMessage(), $e->statusCode, $extra === [] ? null : $extra, $e->errorCode);
+        } catch (SavingOperationException $e) {
+            return $this->errorResponse($e->getMessage(), $e->statusCode, null, $e->errorCode);
         } catch (RuntimeException $e) {
             return $this->errorResponse($e->getMessage(), 422, null, 'order.operation_failed');
         } catch (\Throwable $e) {

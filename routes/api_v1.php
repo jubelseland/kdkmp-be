@@ -155,6 +155,7 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
                     Route::get('/accounts', 'getSavingAccounts');
                     Route::get('/accounts/{account_id}', 'getSavingAccountDetail');
                     Route::get('/total-balance', 'getTotalBalance');
+                    Route::get('/usable-balance', 'getUsableBalance');
                     Route::get('/transactions', 'getTransactions');
                     Route::get('/transactions/{transaction_id}', 'getTransactionDetail');
                     Route::get('/obligations', 'getSavingObligations');

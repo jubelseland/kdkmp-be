@@ -1,0 +1,48 @@
+info:
+  name: Show Usable Balance
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{base_url}}/savings/usable-balance"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  Saldo simpanan yang boleh dipakai untuk membayar, menurut metode pembayaran "Saldo simpanan" yang diaktifkan koperasi.
+
+  Hanya membaca; belum ada pemotongan saldo. Simpanan wajib (pokok/wajib) tidak pernah masuk.
+
+  **Response:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "enabled": true,
+      "payment_method": {
+        "id": 3,
+        "name": "Saldo Simpanan",
+        "scope": "voluntary",
+        "scope_label": "Hanya Simpanan Sukarela"
+      },
+      "total_usable": 50000,
+      "accounts": [
+        {
+          "id": 10,
+          "account_number": "ACC-001",
+          "saving_type": { "id": 2, "name": "Simpanan Sukarela", "code": "SUKARELA" },
+          "balance": 100000,
+          "reserved_amount": 50000,
+          "usable_amount": 50000
+        }
+      ]
+    }
+  }
+  ```
+  `enabled: false` (dengan `accounts: []`) bila koperasi belum mengaktifkan metodenya.

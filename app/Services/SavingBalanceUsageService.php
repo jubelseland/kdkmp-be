@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Models\Member;
+use App\Models\PaymentMethod;
+use App\Models\SavingAccount;
+use App\Models\SavingWithdrawal;
+use Illuminate\Support\Collection;
+
+/**
+ * Saldo simpanan anggota yang boleh dipakai untuk membayar, menurut metode pembayaran "Saldo simpanan"
+ * yang diaktifkan koperasi. Hanya membaca: belum ada pemotongan saldo.
+ */
+class SavingBalanceUsageService
+{
+    /** Penarikan yang masih menahan saldo; sama dengan `SavingAccount::availableForWithdrawal()`. */
+    private const RESERVING_WITHDRAWAL_STATUSES = ['requested', 'approved'];
+
+    /** Metode saldo simpanan aktif milik koperasi (yang tertua bila ada lebih dari satu). */
+    public function activeMethod(int $cooperativeId): ?PaymentMethod
+    {
+        return PaymentMethod::query()
+            ->where('cooperative_id', $cooperativeId)
+            ->where('type', PaymentMethod::TYPE_SAVING_BALANCE)
+            ->where('is_active', true)
+            ->whereNotNull('saving_balance_scope')
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->first();
+    }
+
+    /**
+     * Rekening anggota yang lolos aturan metode, masing-masing dengan `reserved_amount` dan `usable_amount`
+     * (saldo dikurangi penarikan yang belum dicairkan, tidak pernah negatif).
+     *
+     * @return Collection<int, SavingAccount>
+     */
+    public function usableAccounts(Member $member, PaymentMethod $method): Collection
+    {
+        $accounts = SavingAccount::query()
+            ->with('savingType')
+            ->where('member_id', $member->id)
+            ->where('cooperative_id', $member->cooperative_id)
+            ->orderBy('id')
+            ->get()
+            ->filter(fn (SavingAccount $account): bool => $account->savingType !== null
+                && $method->allowsSavingType($account->savingType))
+            ->values();
+
+        if ($accounts->isEmpty()) {
+            return $accounts;
+        }
+
+        $reserved = SavingWithdrawal::query()
+            ->whereIn('saving_account_id', $accounts->pluck('id'))
+            ->whereIn('status', self::RESERVING_WITHDRAWAL_STATUSES)
+            ->selectRaw('saving_account_id, SUM(amount) as reserved')
+            ->groupBy('saving_account_id')
+            ->pluck('reserved', 'saving_account_id');
+
+        return $accounts->each(function (SavingAccount $account) use ($reserved): void {
+            $held = (float) ($reserved[$account->id] ?? 0);
+
+            $account->setAttribute('reserved_amount', $held);
+            $account->setAttribute('usable_amount', max(0.0, (float) $account->balance - $held));
+        });
+    }
+}

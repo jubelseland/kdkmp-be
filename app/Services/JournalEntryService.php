@@ -233,26 +233,23 @@ class JournalEntryService
 
         return DB::transaction(function () use ($cooperativeId, $startDate, $endDate) {
             // Get Ikhtisar Hasil Usaha account (3108) - akun perantara untuk jurnal penutup
-            $ikhtisarAccount = ChartOfAccount::where('code', AccountCodes::IKHTISAR_HASIL_USAHA)
-                ->where('is_active', true)
-                ->first();
+            $ikhtisarAccount = AutoJournalService::accountFor(AccountCodes::IKHTISAR_HASIL_USAHA, $cooperativeId);
 
-            if (! $ikhtisarAccount) {
+            if (! $ikhtisarAccount || ! $ikhtisarAccount->is_active) {
                 throw new \Exception('Akun Ikhtisar Hasil Usaha (3108) tidak ditemukan. Pastikan akun Ikhtisar Hasil Usaha sudah dibuat.');
             }
 
-            // Get SHU account (3106 - Sisa Hasil Usaha) - COA sekarang global, tidak perlu filter cooperative_id
-            $shuAccount = ChartOfAccount::where('code', AccountCodes::SHU)
-                ->where('is_active', true)
-                ->first();
+            // Akun SHU (3106): akun milik koperasi didahulukan, lalu akun global.
+            $shuAccount = AutoJournalService::accountFor(AccountCodes::SHU, $cooperativeId);
 
-            if (! $shuAccount) {
+            if (! $shuAccount || ! $shuAccount->is_active) {
                 throw new \Exception('Akun SHU (3106 - Sisa Hasil Usaha) tidak ditemukan. Pastikan akun SHU sudah dibuat.');
             }
 
             // Get all income statement accounts with their balances
             // Filter berdasarkan category atau account_type untuk memastikan semua akun income statement terambil
             $accounts = ChartOfAccount::query()
+                ->forCooperative($cooperativeId)
                 ->select([
                     'chart_of_accounts.id',
                     'chart_of_accounts.code',

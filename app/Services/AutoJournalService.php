@@ -895,9 +895,12 @@ class AutoJournalService
             // Get payment method type to determine debit account
             $paymentMethodType = $posTransaction->paymentMethod?->type ?? 'cash';
             // Belanja kredit anggota tidak menerima uang: penjualan dicatat sebagai piutang usaha.
-            $debitAccountCode = $paymentMethodType === PaymentMethod::TYPE_MEMBER_CREDIT
-                ? MemberCreditJournalService::receivableAccountCode($storeType)
-                : self::getDebitAccountCode($paymentMethodType); // Kas atau Bank
+            // Dibayar dengan saldo simpanan: yang berkurang simpanan anggota, bukan kas.
+            $debitAccountCode = match ($paymentMethodType) {
+                PaymentMethod::TYPE_MEMBER_CREDIT => MemberCreditJournalService::receivableAccountCode($storeType),
+                PaymentMethod::TYPE_SAVING_BALANCE => self::savingBalanceDebitCode($posTransaction),
+                default => self::getDebitAccountCode($paymentMethodType), // Kas atau Bank
+            };
 
             Log::info("AutoJournalService: Payment method type: {$paymentMethodType}, Debit account: {$debitAccountCode}");
 

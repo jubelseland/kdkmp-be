@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\AutoJournalService;
 use App\Services\MemberCreditService;
 use App\Services\ProductFifoStockService;
+use App\Services\SavingBalancePaymentService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -105,6 +106,7 @@ class PosTransactionObserver
                 }
 
                 $this->cancelReceivable($transaction);
+                $this->refundSavingBalance($transaction, $newStatus === 'refunded' ? 'diretur' : 'dibatalkan');
             }
         }
     }
@@ -149,6 +151,7 @@ class PosTransactionObserver
         }
 
         $this->cancelReceivable($transaction);
+        $this->refundSavingBalance($transaction, 'dihapus');
     }
 
     /**
@@ -178,6 +181,12 @@ class PosTransactionObserver
         });
 
         app(MemberCreditService::class)->reopenAfterRestore($transaction);
+    }
+
+    /** Belanja yang dibayar dengan saldo simpanan: saldo kembali ke rekening asal. Idempotent. */
+    private function refundSavingBalance(PosTransaction $transaction, string $outcome): void
+    {
+        app(SavingBalancePaymentService::class)->refund($transaction, "Pengembalian transaksi POS {$transaction->transaction_number} {$outcome}");
     }
 
     /** Belanja kredit yang diretur, dibatalkan, atau dihapus: tagihannya ikut dibatalkan dan kelebihan bayar dikembalikan. */

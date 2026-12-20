@@ -247,35 +247,7 @@ class OrderCheckoutService
      */
     private function paySavingBalance(Member $member, Collection $orders, PaymentMethod $method, ?int $requestedAccountId): void
     {
-        $total = round((float) $orders->sum('total_amount'), 2);
-        $accounts = $this->savingUsage->usableAccounts($member, $method);
-
-        if ($accounts->isEmpty()) {
-            throw SavingOperationException::unprocessable('Anda belum punya simpanan yang bisa dipakai untuk membayar.', 'saving_balance.no_usable_account');
-        }
-
-        if ($requestedAccountId !== null) {
-            $account = $accounts->firstWhere('id', $requestedAccountId);
-
-            if (! $account) {
-                throw SavingOperationException::unprocessable('Rekening simpanan ini tidak bisa dipakai untuk membayar.', 'saving_balance.account_not_allowed');
-            }
-        } else {
-            $candidates = $accounts->filter(fn ($candidate): bool => (float) $candidate->usable_amount >= $total)->values();
-
-            if ($candidates->count() > 1) {
-                throw SavingOperationException::unprocessable('Pilih rekening simpanan yang akan dipakai membayar.', 'saving_balance.account_required');
-            }
-
-            $account = $candidates->first() ?? $accounts->sortByDesc('usable_amount')->first();
-        }
-
-        if ((float) $account->usable_amount < $total) {
-            throw SavingOperationException::unprocessable(
-                sprintf('Saldo simpanan yang bisa dipakai Rp %s tidak cukup untuk membayar Rp %s.', number_format((float) $account->usable_amount, 0, ',', '.'), number_format($total, 0, ',', '.')),
-                'saving_balance.insufficient',
-            );
-        }
+        $account = $this->savingUsage->resolveAccountForPayment($member, $method, (float) $orders->sum('total_amount'), $requestedAccountId);
 
         foreach ($orders as $order) {
             $this->savingPayments->pay($member, $order, $method, (int) $account->id, (float) $order->total_amount, "Pembayaran pesanan {$order->order_number}");

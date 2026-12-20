@@ -129,7 +129,7 @@ Termasuk `saving_type` lengkap (`minimum_amount`, `is_mandatory`, `is_withdrawab
 
 `GET /api/v1/savings/usable-balance`
 
-Menampilkan rekening yang boleh dipakai membayar menurut metode pembayaran **Saldo simpanan** yang diaktifkan koperasi, beserta saldo yang bisa dipakai. Hanya membaca: pemakaian saldo di transaksi belum tersedia.
+Menampilkan rekening yang boleh dipakai membayar menurut metode pembayaran **Saldo simpanan** yang diaktifkan koperasi, beserta saldo yang bisa dipakai. Hanya membaca. Saldonya dipakai di checkout marketplace ([marketplace](../marketplace/README.md#checkout)) dan di kasir POS online, keduanya dengan PIN pembayaran ([member](../member/README.md)).
 
 ```json
 {

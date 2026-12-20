@@ -111,12 +111,33 @@ class PaymentMethod extends Model
     public function scopeForCashier(Builder $query): Builder
     {
         return $query
-            // Saldo simpanan belum didukung kasir; dibuka di tahap berikutnya.
+            // Saldo simpanan hanya untuk kasir online (scopeForOnlineCashier); kasir offline tidak bisa memeriksa PIN dan saldo.
             ->where('type', '!=', self::TYPE_SAVING_BALANCE)
             ->where('type', '!=', 'virtual_account')
             ->where(fn (Builder $inner) => $inner
                 ->whereNull('payment_mode')
                 ->orWhere('payment_mode', '!=', PaymentMode::Automatic->value));
+    }
+
+    /**
+     * Metode kasir online: yang boleh di kasir biasa, ditambah saldo simpanan yang sudah dikonfigurasi. Kasir offline
+     * tidak memakainya (forCashier) karena PIN dan saldo hanya bisa diperiksa server.
+     */
+    public function scopeForOnlineCashier(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $inner) => $inner
+            ->where(fn (Builder $cashier) => $cashier->forCashier())
+            ->orWhere(fn (Builder $savingBalance) => $savingBalance
+                ->where('type', self::TYPE_SAVING_BALANCE)
+                ->whereNotNull('saving_balance_scope')));
+    }
+
+    /** Metode boleh dipakai untuk jenis transaksi ini; daftar kosong berarti semua jenis. */
+    public function isAvailableFor(string $transactionType): bool
+    {
+        $allowed = $this->allowed_transaction_types ?? [];
+
+        return $allowed === [] || in_array($transactionType, $allowed, true);
     }
 
     /** Uang tunai yang masuk ke laci kasir. */

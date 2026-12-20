@@ -6062,6 +6062,172 @@
                 }
             }
         },
+        "/cooperative/information": {
+            "get": {
+                "operationId": "cooperativeInformation.show",
+                "description": "Memerlukan data anggota (verifikasi anggota sudah dilakukan).\n\nRate limit: 60 permintaan per menit (`api`).",
+                "tags": [
+                    "CooperativeInformation"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/CooperativeInformationResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "`unauthenticated`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "examples": [
+                                                false
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "unauthenticated"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "code"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "`cooperative.not_found`, `member_not_found`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "examples": [
+                                                false
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "cooperative.not_found",
+                                                "member_not_found"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "code"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "`too_many_requests`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "examples": [
+                                                false
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "too_many_requests"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "code"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "`server_error`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "examples": [
+                                                false
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "server_error"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "code"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/courier/bank-accounts": {
             "get": {
                 "operationId": "courierBankAccount.getBankAccounts",
@@ -33453,6 +33619,34 @@
                     "selfie_photo"
                 ],
                 "title": "CompleteMemberDataRequest"
+            },
+            "CooperativeInformationResource": {
+                "type": "object",
+                "properties": {
+                    "profile": {
+                        "type": "string"
+                    },
+                    "documents": {
+                        "type": "string"
+                    },
+                    "officials": {
+                        "type": "string"
+                    },
+                    "savings": {
+                        "type": "string"
+                    },
+                    "members": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "profile",
+                    "documents",
+                    "officials",
+                    "savings",
+                    "members"
+                ],
+                "title": "CooperativeInformationResource"
             },
             "CooperativeListResource": {
                 "type": "object",

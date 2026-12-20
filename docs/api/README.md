@@ -44,6 +44,7 @@ Accept: application/json
 | 9 | Article | [`article/README.md`](./article/README.md) | ✅ Selesai |
 | 10 | Geocoding | [`geocoding/README.md`](./geocoding/README.md) | ✅ Selesai |
 | 11 | Payment | [`payment/README.md`](./payment/README.md) | ✅ Selesai |
+| 12 | Cooperative | [`cooperative/README.md`](./cooperative/README.md) | ✅ Selesai |
 
 ## Modul siap pakai
 
@@ -53,11 +54,12 @@ Accept: application/json
 - [Marketplace](./marketplace/README.md) — toko, produk, kategori, keranjang, pesanan
 - [Loan](./loan/README.md) — jenis, pengajuan, jadwal, pembayaran angsuran
 - [Member](./member/README.md) — alamat, rekening bank, resign, SHU, notifikasi
-- [Report](./report/README.md) — ringkasan koperasi, feed transaksi, unduh AD/ART
+- [Report](./report/README.md) — feed transaksi anggota
 - [Courier](./courier/README.md) — profil, pesanan, wallet, bank, FCM, edukasi
 - [Article](./article/README.md) — berita/artikel publik
 - [Geocoding](./geocoding/README.md) — alamat ↔ koordinat
 - [Payment](./payment/README.md) — metode bayar & sesi VA ([detail gateway](./payment/gateway.md))
+- [Cooperative](./cooperative/README.md) — informasi koperasi: profil, dokumen, pengurus, simpanan, anggota
 - [_conventions/](./_conventions/overview.md) — kontrak envelope, error `code`, pagination, versioning, idempotency
 
 ## Integrasi eksternal

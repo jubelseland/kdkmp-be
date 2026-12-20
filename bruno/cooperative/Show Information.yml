@@ -1,0 +1,85 @@
+info:
+  name: Show Information
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{base_url}}/cooperative/information"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  Informasi koperasi user yang login untuk menu Informasi Koperasi.
+
+  Tanpa parameter. `data` berisi lima bagian: `profile`, `documents`, `officials`, `savings`, `members`.
+
+  **Response:**
+  ```json
+  {
+    "success": true,
+    "message": "Informasi koperasi berhasil diambil",
+    "data": {
+      "profile": {
+        "id": 12,
+        "name": "Koperasi Desa Merah Putih Sukamaju",
+        "legal_number": "AHU-0012345.AH.01.29",
+        "type": "kdkmp",
+        "established_date": "2024-03-15",
+        "address": "Jl. Raya Sukamaju No. 10",
+        "village": "Sukamaju",
+        "district": "Cibinong",
+        "regency": "Bogor",
+        "province": "Jawa Barat",
+        "phone": "081234567890",
+        "email": "info@kopdes-sukamaju.id",
+        "logo": null,
+        "business_activities": []
+      },
+      "documents": [
+        {
+          "code": "ad",
+          "name": "Anggaran Dasar (AD)",
+          "is_required": true,
+          "is_uploaded": true,
+          "file_name": "ad-sukamaju.pdf",
+          "file_url": "https://.../media/documents/ad-sukamaju.pdf",
+          "uploaded_at": "2026-11-02T08:15:00.000000Z"
+        }
+      ],
+      "officials": {
+        "pengurus": [{ "id": 1, "name": "Budi Santoso", "position": "Ketua", "gender": "male" }],
+        "pengawas": []
+      },
+      "savings": {
+        "total_balance": 152500000,
+        "by_type": [
+          {
+            "id": 1,
+            "code": "POKOK",
+            "name": "Simpanan Pokok",
+            "minimum_amount": 100000,
+            "is_mandatory": true,
+            "is_withdrawable": false,
+            "accounts_count": 120,
+            "total_balance": 12000000
+          }
+        ]
+      },
+      "members": {
+        "total_active": 120,
+        "male": 70,
+        "female": 50,
+        "joined_this_year": 18,
+        "total_inactive": 6
+      }
+    }
+  }
+  ```
+
+  **Error:** 404 `cooperative.not_found` bila user tidak punya koperasi.

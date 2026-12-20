@@ -3,6 +3,7 @@
 namespace App\Support\Shield;
 
 use App\Enums\RoleAudience;
+use App\Services\MemberCreditService;
 use BezhanSalleh\FilamentShield\Facades\FilamentShield;
 use Filament\Resources\Resource;
 
@@ -407,6 +408,7 @@ final class ShieldPermissionUi
     {
         return array_filter([
             self::DOMAIN_SAVINGS => self::savingsReportPermissionOptions(),
+            self::DOMAIN_STORE => self::memberCreditPermissionOptions(),
             self::DOMAIN_FINANCE => self::financeModulePermissionOptions(),
             self::DOMAIN_COOPERATIVE => self::dinasInputPermissionOptions(),
         ]);
@@ -488,6 +490,25 @@ final class ShieldPermissionUi
     }
 
     /**
+     * Belanja kredit anggota (menu Piutang Anggota) — digabung di Sumber Daya / Toko & POS.
+     * Resource piutang dikecualikan dari Shield, jadi tanpa section ini peran koperasi tidak bisa diberi aksesnya.
+     *
+     * @return array<string, string>
+     */
+    public static function memberCreditPermissionOptions(): array
+    {
+        return self::pickCustomPermissions([
+            MemberCreditService::PERMISSION_VIEW_REPORT,
+            MemberCreditService::PERMISSION_SELL,
+            MemberCreditService::PERMISSION_APPROVE_OVER_LIMIT,
+            MemberCreditService::PERMISSION_MANAGE_LIMIT,
+            MemberCreditService::PERMISSION_RECEIVE_PAYMENT,
+            MemberCreditService::PERMISSION_CANCEL_PAYMENT,
+            MemberCreditService::PERMISSION_WRITE_OFF,
+        ]);
+    }
+
+    /**
      * Permission sensitif activity log (cakupan per koperasi).
      *
      * @return array<string, string>
@@ -509,6 +530,7 @@ final class ShieldPermissionUi
         $excluded = [
             ...array_keys(self::financeReportPermissionOptions()),
             ...array_keys(self::activitySensitivePermissionOptions()),
+            ...array_keys(self::memberCreditPermissionOptions()),
         ];
 
         return collect(self::customPermissionOptions())

@@ -7,6 +7,8 @@ use App\Filament\Resources\Roles\Pages\EditRole;
 use App\Models\Cooperative;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\MemberCreditService;
+use App\Support\Shield\ShieldPermissionUi;
 use App\Support\UserDirectory;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
@@ -151,4 +153,34 @@ it('menyimpan batasan koperasi dari form edit role ops', function () {
 
     expect($role->fresh()->cooperatives()->pluck('cooperatives.id')->all())
         ->toBe([(int) $cooperative->id]);
+});
+
+it('memberi izin piutang anggota ke role koperasi dari form edit role ops', function () {
+    $role = Role::findOrCreate('bendahara-piutang', 'web', RoleAudience::Cooperative);
+
+    $ops = User::factory()->ops()->approved()->create();
+    $this->actingAs($ops);
+    Filament::setCurrentPanel(Filament::getPanel('ops'));
+
+    Livewire::test(EditRole::class, [
+        'record' => $role->getKey(),
+    ])
+        ->assertFormFieldVisible('resource_extra_'.ShieldPermissionUi::DOMAIN_STORE)
+        ->fillForm([
+            'name' => $role->name,
+            'guard_name' => 'web',
+            'audience' => RoleAudience::Cooperative->value,
+            'resource_extra_'.ShieldPermissionUi::DOMAIN_STORE => [
+                MemberCreditService::PERMISSION_VIEW_REPORT,
+                MemberCreditService::PERMISSION_RECEIVE_PAYMENT,
+            ],
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    $permissionNames = $role->fresh()->permissions->pluck('name');
+
+    expect($permissionNames)->toContain(MemberCreditService::PERMISSION_VIEW_REPORT)
+        ->and($permissionNames)->toContain(MemberCreditService::PERMISSION_RECEIVE_PAYMENT)
+        ->and($permissionNames)->not->toContain(MemberCreditService::PERMISSION_WRITE_OFF);
 });

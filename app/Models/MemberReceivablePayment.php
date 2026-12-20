@@ -21,10 +21,13 @@ class MemberReceivablePayment extends Model
 
     public const METHOD_BANK_TRANSFER = 'bank_transfer';
 
-    /** Dipotong dari Simpanan Sukarela anggota (dengan persetujuan tertulis). */
+    /** Dipotong dari saldo Simpanan Sukarela anggota. */
     public const METHOD_SAVING_DEDUCTION = 'saving_deduction';
 
-    /** Dipotong dari gaji oleh pemberi kerja; hasilnya diimpor dari daftar potong gaji. */
+    /**
+     * Fitur potong gaji sudah dihapus dan tidak bisa dipilih lagi. Konstanta dan labelnya dipertahankan
+     * agar pelunasan lama yang memakai metode ini tetap terbaca di riwayat, kartu piutang, dan jurnal.
+     */
     public const METHOD_PAYROLL_DEDUCTION = 'payroll_deduction';
 
     public const STATUS_PENDING = 'pending';
@@ -67,7 +70,21 @@ class MemberReceivablePayment extends Model
         ];
     }
 
-    /** @return array<string, string> */
+    /**
+     * Metode yang boleh dipilih untuk pelunasan baru.
+     *
+     * @return array<string, string>
+     */
+    public static function selectableMethodLabels(): array
+    {
+        return array_diff_key(self::methodLabels(), [self::METHOD_PAYROLL_DEDUCTION => true]);
+    }
+
+    /**
+     * Semua label metode, termasuk metode lama yang sudah tidak bisa dipilih (untuk menampilkan riwayat).
+     *
+     * @return array<string, string>
+     */
     public static function methodLabels(): array
     {
         return [

@@ -279,7 +279,6 @@ return [
         'CancelPayment:MemberCredit' => 'Membatalkan pelunasan kredit anggota',
         'WriteOff:MemberCredit' => 'Menghapus buku piutang anggota',
         'ViewReport:MemberCredit' => 'Melihat laporan piutang anggota',
-        'ManagePayroll:MemberCredit' => 'Mengelola potong gaji kredit anggota',
         'Approve:User' => 'Menyetujui akun pengguna',
         'Reject:User' => 'Menolak akun pengguna',
         'create-backup' => 'Buat cadangan aplikasi',

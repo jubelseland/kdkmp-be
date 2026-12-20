@@ -8,7 +8,6 @@ use App\Exceptions\MemberResignationOperationException;
 use App\Helpers\NumberGenerator;
 use App\Models\ChartOfAccount;
 use App\Models\Member;
-use App\Models\MemberCreditConsent;
 use App\Models\MemberCreditLimitChange;
 use App\Models\MemberReceivable;
 use App\Models\MemberReceivableAllocation;
@@ -52,8 +51,6 @@ class MemberCreditService
     public const PERMISSION_WRITE_OFF = 'WriteOff:MemberCredit';
 
     public const PERMISSION_VIEW_REPORT = 'ViewReport:MemberCredit';
-
-    public const PERMISSION_MANAGE_PAYROLL = 'ManagePayroll:MemberCredit';
 
     public function __construct(
         private readonly MemberCreditJournalService $journals,
@@ -193,7 +190,11 @@ class MemberCreditService
             throw new RuntimeException('Jumlah bayar harus lebih dari nol.');
         }
 
-        if (! array_key_exists($method, MemberReceivablePayment::methodLabels())) {
+        if ($method === MemberReceivablePayment::METHOD_PAYROLL_DEDUCTION) {
+            throw new RuntimeException('Pelunasan lewat potong gaji sudah tidak tersedia.');
+        }
+
+        if (! array_key_exists($method, MemberReceivablePayment::selectableMethodLabels())) {
             throw new RuntimeException('Metode pelunasan tidak dikenal.');
         }
 
@@ -242,8 +243,7 @@ class MemberCreditService
             $isCash = $method === MemberReceivablePayment::METHOD_CASH;
             $isSaving = $method === MemberReceivablePayment::METHOD_SAVING_DEDUCTION;
             // Tunai dan potong simpanan langsung berlaku; transfer menunggu konfirmasi.
-            // Potong gaji berasal dari hasil impor yang sudah dipotong pemberi kerja, jadi juga langsung berlaku.
-            $immediate = $isCash || $isSaving || $method === MemberReceivablePayment::METHOD_PAYROLL_DEDUCTION;
+            $immediate = $isCash || $isSaving;
 
             $savingTransaction = $isSaving
                 ? $this->deductVoluntarySavings($member, $amount, $actor)
@@ -579,92 +579,102 @@ class MemberCreditService
     }
 
     /**
-     * Catat persetujuan tertulis anggota untuk potong Simpanan Sukarela (keputusan A8).
-     * Persetujuan lama yang masih berlaku dicabut: hanya satu persetujuan aktif per anggota.
-     */
-    public function recordConsent(Member $member, User $actor, string $reference, ?CarbonInterface $date = null, ?string $notes = null): MemberCreditConsent
-    {
-        $reference = trim($reference);
-
-        if ($reference === '') {
-            throw new RuntimeException('Nomor atau keterangan dokumen persetujuan wajib diisi.');
-        }
-
-        return DB::transaction(function () use ($member, $actor, $reference, $date, $notes): MemberCreditConsent {
-            $locked = $this->lockMember((int) $member->id, (int) $member->cooperative_id);
-
-            MemberCreditConsent::query()->where('member_id', $locked->id)->active()->update([
-                'revoked_at' => now(),
-                'revoked_by' => $actor->id,
-                'revoke_reason' => 'Diganti persetujuan baru',
-            ]);
-
-            return MemberCreditConsent::create([
-                'cooperative_id' => $locked->cooperative_id,
-                'member_id' => $locked->id,
-                'reference' => $reference,
-                'consent_date' => ($date ?? now())->toDateString(),
-                'notes' => filled($notes) ? trim((string) $notes) : null,
-                'recorded_by' => $actor->id,
-            ]);
-        });
-    }
-
-    /** Cabut persetujuan: potong simpanan berikutnya ditolak. Pemotongan yang sudah terjadi tidak berubah. */
-    public function revokeConsent(MemberCreditConsent $consent, User $actor, string $reason): MemberCreditConsent
-    {
-        $reason = trim($reason);
-
-        if ($reason === '') {
-            throw new RuntimeException('Alasan pencabutan wajib diisi.');
-        }
-
-        if ($consent->revoked_at === null) {
-            $consent->forceFill(['revoked_at' => now(), 'revoked_by' => $actor->id, 'revoke_reason' => $reason])->save();
-        }
-
-        return $consent;
-    }
-
-    public function activeConsent(int $memberId): ?MemberCreditConsent
-    {
-        return MemberCreditConsent::query()->where('member_id', $memberId)->active()->latest('id')->first();
-    }
-
-    /** Saldo minimal Simpanan Sukarela yang harus disisakan saat potong simpanan (keputusan A9). */
-    public function minimumSavingsBalance(int $cooperativeId): float
-    {
-        return round((float) DB::table('cooperatives')->where('id', $cooperativeId)->value('member_credit_min_savings_balance'), 2);
-    }
-
-    public function setMinimumSavingsBalance(int $cooperativeId, float $amount): void
-    {
-        if ($amount < 0) {
-            throw new RuntimeException('Saldo minimal tidak boleh minus.');
-        }
-
-        DB::table('cooperatives')->where('id', $cooperativeId)->update(['member_credit_min_savings_balance' => round($amount, 2)]);
-    }
-
-    /**
-     * Gambaran potong simpanan anggota: persetujuan, saldo Simpanan Sukarela, dan jumlah yang boleh dipotong.
+     * Gambaran pelunasan lewat Simpanan Sukarela: ada tidaknya rekening dan saldonya. Seluruh saldo boleh
+     * dipakai; batasnya hanya saldo itu sendiri dan sisa piutang.
      *
-     * @return array{has_consent: bool, consent_reference: string|null, has_account: bool, balance: float, minimum: float, available: float}
+     * @return array{has_account: bool, balance: float}
      */
     public function savingsDeductionInfo(Member $member): array
     {
-        $consent = $this->activeConsent((int) $member->id);
         $account = $this->voluntarySavingAccount($member);
-        $balance = round((float) ($account?->balance ?? 0), 2);
-        $minimum = $this->minimumSavingsBalance((int) $member->cooperative_id);
 
         return [
-            'has_consent' => $consent !== null,
-            'consent_reference' => $consent?->reference,
             'has_account' => $account !== null,
-            'balance' => $balance,
-            'minimum' => $minimum,
-            'available' => round(max(0, $balance - $minimum), 2),
+            'balance' => round((float) ($account?->balance ?? 0), 2),
+        ];
+    }
+
+    /**
+     * Pratinjau pelunasan sebelum disimpan: berapa yang bisa dibayar, tagihan mana yang terlunasi (tertua dulu),
+     * dan sisa piutang serta saldo simpanan sesudahnya. Hanya membaca, tidak mengubah apa pun.
+     *
+     * @return array{
+     *     outstanding: float, pending_transfers: float, payable: float,
+     *     has_savings_account: bool, savings_balance: float, max_amount: float,
+     *     lines: list<array{receivable_id: int, transaction_number: string|null, transaction_date: string, due_date: string, overdue: bool, outstanding: float, applied: float, remaining: float}>,
+     *     amount: float, applied_total: float, remaining_debt: float, savings_after: float|null, error: string|null
+     * }
+     */
+    public function previewPayment(Member $member, float $amount, string $method): array
+    {
+        $amount = round(max(0, $amount), 2);
+        $receivables = MemberReceivable::query()
+            ->where('member_id', $member->id)
+            ->where('cooperative_id', $member->cooperative_id)
+            ->open()
+            ->with('posTransaction:id,transaction_number')
+            ->orderBy('transaction_date')
+            ->orderBy('id')
+            ->get();
+
+        $outstanding = round((float) $receivables->sum('outstanding_amount'), 2);
+        $pendingTransfers = round((float) MemberReceivablePayment::query()
+            ->where('member_id', $member->id)
+            ->where('direction', MemberReceivablePayment::DIRECTION_PAYMENT)
+            ->where('status', MemberReceivablePayment::STATUS_PENDING)
+            ->sum('amount'), 2);
+        $payable = round(max(0, $outstanding - $pendingTransfers), 2);
+
+        $savings = $this->savingsDeductionInfo($member);
+        $isSaving = $method === MemberReceivablePayment::METHOD_SAVING_DEDUCTION;
+        $max = $isSaving ? min($payable, $savings['balance']) : $payable;
+
+        $error = match (true) {
+            $amount <= 0 => null,
+            $payable <= 0 => 'Anggota ini tidak punya tagihan yang perlu dibayar.',
+            $isSaving && ! $savings['has_account'] => 'Anggota belum punya rekening Simpanan Sukarela. Pilih Tunai atau Transfer.',
+            $amount > $payable => 'Jumlah melebihi sisa piutang (Rp '.$this->rupiah($payable).'). Kurangi jumlah bayar atau tekan Bayar semua.',
+            $isSaving && $amount > $savings['balance'] => 'Saldo simpanan hanya Rp '.$this->rupiah($savings['balance']).'. Kurangi jumlah bayar atau pilih Tunai.',
+            default => null,
+        };
+
+        // Tunai dan potong simpanan langsung melunasi tagihan tertua dulu; transfer baru berlaku setelah dikonfirmasi.
+        $left = $error === null ? $amount : 0.0;
+        $lines = [];
+
+        foreach ($receivables as $receivable) {
+            $due = round((float) $receivable->outstanding_amount, 2);
+            $applied = round(min($left, $due), 2);
+            $left = round($left - $applied, 2);
+
+            $lines[] = [
+                'receivable_id' => (int) $receivable->id,
+                'transaction_number' => $receivable->posTransaction?->transaction_number,
+                'transaction_date' => $receivable->transaction_date->format('d/m/Y'),
+                'due_date' => $receivable->due_date->format('d/m/Y'),
+                'overdue' => $receivable->isOverdue(),
+                'outstanding' => $due,
+                'applied' => $applied,
+                'remaining' => round($due - $applied, 2),
+            ];
+        }
+
+        $appliedTotal = $error === null ? $amount : 0.0;
+        $isImmediate = $method !== MemberReceivablePayment::METHOD_BANK_TRANSFER;
+
+        return [
+            'outstanding' => $outstanding,
+            'pending_transfers' => $pendingTransfers,
+            'payable' => $payable,
+            'has_savings_account' => $savings['has_account'],
+            'savings_balance' => $savings['balance'],
+            'max_amount' => round(max(0, $max), 2),
+            'lines' => $lines,
+            'amount' => $amount,
+            'applied_total' => $appliedTotal,
+            'remaining_debt' => round($isImmediate ? $outstanding - $appliedTotal : $outstanding, 2),
+            'savings_after' => $isSaving && $error === null ? round($savings['balance'] - $amount, 2) : null,
+            'error' => $error,
         ];
     }
 
@@ -814,16 +824,12 @@ class MemberCreditService
     }
 
     /**
-     * Potong Simpanan Sukarela untuk pelunasan. Memakai transaksi penarikan dengan penguncian rekening seperti
-     * pencairan penarikan; jurnalnya dibuat MemberCreditJournalService (Debit 2101, Kredit piutang), bukan
+     * Potong Simpanan Sukarela untuk pelunasan, tanpa persetujuan tertulis dan tanpa saldo minimal.
+     * Memakai transaksi penarikan dengan penguncian rekening seperti pencairan penarikan; jurnalnya dibuat MemberCreditJournalService (Debit 2101, Kredit piutang), bukan
      * jurnal penarikan biasa yang mengkredit Kas.
      */
     private function deductVoluntarySavings(Member $member, float $amount, User $actor): SavingTransaction
     {
-        if (! $this->activeConsent((int) $member->id)) {
-            throw new RuntimeException('Potong simpanan ditolak: anggota belum memberi persetujuan tertulis. Catat persetujuannya di halaman Limit anggota.');
-        }
-
         $account = $this->voluntarySavingAccount($member);
 
         if (! $account) {
@@ -832,14 +838,13 @@ class MemberCreditService
 
         $account = SavingAccount::query()->whereKey($account->id)->lockForUpdate()->firstOrFail();
         $balanceBefore = round((float) $account->balance, 2);
-        $minimum = $this->minimumSavingsBalance((int) $member->cooperative_id);
 
-        if ($balanceBefore - $amount < $minimum) {
+        // Seluruh saldo boleh dipakai; satu-satunya batas adalah saldo itu sendiri.
+        if ($amount > $balanceBefore) {
             throw new RuntimeException(sprintf(
-                'Saldo Simpanan Sukarela Rp %s tidak cukup. Setelah dipotong harus tersisa minimal Rp %s, jadi paling banyak Rp %s.',
+                'Saldo Simpanan Sukarela Rp %s tidak cukup untuk membayar Rp %s.',
                 $this->rupiah($balanceBefore),
-                $this->rupiah($minimum),
-                $this->rupiah(max(0, $balanceBefore - $minimum)),
+                $this->rupiah($amount),
             ));
         }
 

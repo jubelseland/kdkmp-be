@@ -2,11 +2,9 @@
 
 namespace App\Filament\Resources\MemberReceivables;
 
+use App\Filament\Clusters\PiutangAnggota\PiutangAnggotaCluster;
 use App\Filament\Resources\MemberReceivables\Pages\ListMemberReceivables;
-use App\Filament\Resources\MemberReceivables\Pages\ManageCreditLimits;
-use App\Filament\Resources\MemberReceivables\Pages\ManagePayrollDeductions;
 use App\Filament\Resources\MemberReceivables\Pages\MemberCreditCard;
-use App\Filament\Resources\MemberReceivables\Pages\ReceivableAgingReport;
 use App\Filament\Resources\MemberReceivables\Pages\ViewMemberReceivable;
 use App\Filament\Resources\MemberReceivables\Schemas\MemberReceivableInfolist;
 use App\Filament\Resources\MemberReceivables\Tables\MemberReceivablesTable;
@@ -16,11 +14,10 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
-use UnitEnum;
 
 /**
- * Piutang belanja kredit anggota. Tagihan hanya dibuat dari kasir, jadi tanpa halaman create/edit;
- * pengurus melihat tagihan, menerima pelunasan, mengatur limit, dan membuka kartu serta umur piutang.
+ * Tagihan belanja kredit anggota, bagian dari cluster Piutang Anggota. Tagihan hanya dibuat dari kasir, jadi tanpa
+ * halaman create/edit; pengurus melihat tagihan, menerima pelunasan, dan membuka kartu piutang anggota.
  */
 class MemberReceivableResource extends Resource
 {
@@ -28,15 +25,17 @@ class MemberReceivableResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedReceiptPercent;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Toko & Penjualan';
+    protected static ?string $cluster = PiutangAnggotaCluster::class;
 
-    protected static ?string $navigationLabel = 'Piutang Anggota';
+    protected static ?string $navigationLabel = 'Tagihan';
+
+    protected static ?int $navigationSort = 1;
 
     protected static ?string $modelLabel = 'Tagihan Kredit';
 
-    protected static ?string $pluralModelLabel = 'Piutang Anggota';
+    protected static ?string $pluralModelLabel = 'Tagihan Kredit';
 
-    protected static ?string $slug = 'piutang-anggota';
+    protected static ?string $slug = 'tagihan';
 
     public static function infolist(Schema $schema): Schema
     {
@@ -52,9 +51,6 @@ class MemberReceivableResource extends Resource
     {
         return [
             'index' => ListMemberReceivables::route('/'),
-            'limits' => ManageCreditLimits::route('/limit'),
-            'aging' => ReceivableAgingReport::route('/umur-piutang'),
-            'payroll' => ManagePayrollDeductions::route('/potong-gaji'),
             'card' => MemberCreditCard::route('/kartu/{member}'),
             'view' => ViewMemberReceivable::route('/{record}'),
         ];

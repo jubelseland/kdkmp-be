@@ -470,12 +470,6 @@ class Member extends Model
         return $this->hasMany(MemberReceivable::class);
     }
 
-    /** Persetujuan tertulis potong Simpanan Sukarela untuk pelunasan belanja kredit. */
-    public function creditConsents(): HasMany
-    {
-        return $this->hasMany(MemberCreditConsent::class);
-    }
-
     public function creditLimitUpdater(): BelongsTo
     {
         return $this->belongsTo(User::class, 'credit_limit_updated_by');

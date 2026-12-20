@@ -2,11 +2,11 @@
 
 namespace Database\Seeders;
 
+use App\Models\Cooperative;
+use App\Models\PaymentMethod;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Services\MemberCreditService;
-use App\Models\Cooperative;
-use App\Models\PaymentMethod;
 use Illuminate\Database\Seeder;
 
 /**
@@ -33,7 +33,6 @@ class MemberCreditPermissionSeeder extends Seeder
             MemberCreditService::PERMISSION_RECEIVE_PAYMENT => [...$cashiers, 'Bendahara'],
             MemberCreditService::PERMISSION_CANCEL_PAYMENT => ['Bendahara'],
             MemberCreditService::PERMISSION_WRITE_OFF => ['Bendahara'],
-            MemberCreditService::PERMISSION_MANAGE_PAYROLL => ['Bendahara'],
             MemberCreditService::PERMISSION_VIEW_REPORT => [...$storeManagers, 'Bendahara'],
         ];
 

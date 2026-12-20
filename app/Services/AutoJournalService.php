@@ -77,6 +77,12 @@ class AutoJournalService
                 return null;
             }
 
+            // Pembayaran belanja dengan saldo simpanan (dan pengembaliannya) tidak menggerakkan kas; jurnalnya ikut
+            // jurnal penjualan pesanan atau POS.
+            if (str_contains((string) $transaction->description, SavingBalancePaymentService::PAYMENT_MARKER)) {
+                return null;
+            }
+
             // Pencairan SHU ke simpanan dijurnal oleh ShuPayoutService (Debit 2114, Kredit 2101), tanpa kas/bank.
             if (str_contains((string) $transaction->description, ShuPayoutService::PAYOUT_MARKER)) {
                 return null;

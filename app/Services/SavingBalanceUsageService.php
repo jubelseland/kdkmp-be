@@ -12,7 +12,7 @@ use Illuminate\Support\Collection;
 
 /**
  * Saldo simpanan anggota yang boleh dipakai untuk membayar, menurut metode pembayaran "Saldo simpanan"
- * yang diaktifkan koperasi. Hanya membaca: belum ada pemotongan saldo.
+ * yang diaktifkan koperasi. Hanya membaca; pemotongan saldo ada di SavingBalancePaymentService.
  */
 class SavingBalanceUsageService
 {
@@ -30,6 +30,20 @@ class SavingBalanceUsageService
             ->orderBy('created_at')
             ->orderBy('id')
             ->first();
+    }
+
+    /**
+     * Saldo satu rekening yang bisa dipakai: saldo dikurangi penarikan yang belum dicairkan. Panggil dengan
+     * baris rekening yang sedang dikunci agar saldonya tidak berubah di antara pengecekan dan pemotongan.
+     */
+    public function usableAmountFor(SavingAccount $account): float
+    {
+        $held = (float) SavingWithdrawal::query()
+            ->where('saving_account_id', $account->id)
+            ->whereIn('status', self::RESERVING_WITHDRAWAL_STATUSES)
+            ->sum('amount');
+
+        return max(0.0, round((float) $account->balance - $held, 2));
     }
 
     /**

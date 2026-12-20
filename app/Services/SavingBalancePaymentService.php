@@ -157,6 +157,92 @@ class SavingBalancePaymentService
         });
     }
 
+    /**
+     * Belanja yang sudah dikembalikan hidup lagi (pesanan diaktifkan atau transaksi dipulihkan): potong ulang rekening
+     * asal. Dipanggil sebelum perubahannya disimpan agar saldo yang sudah terpakai membatalkan pemulihan.
+     *
+     * @throws SavingOperationException
+     */
+    public function assertCanReapply(Model $payable): void
+    {
+        $payment = $this->paymentFor($payable);
+
+        if (! $payment || ! $payment->isRefunded()) {
+            return;
+        }
+
+        $account = SavingAccount::query()->findOrFail($payment->saving_account_id);
+        $usable = $this->usage->usableAmountFor($account);
+
+        if ((float) $payment->amount > $usable) {
+            throw SavingOperationException::unprocessable(
+                sprintf('Tidak bisa diaktifkan kembali: belanja ini dibayar dengan saldo simpanan dan saldo yang bisa dipakai anggota kini Rp %s, kurang dari Rp %s.', $this->rupiah($usable), $this->rupiah((float) $payment->amount)),
+                'saving_balance.insufficient',
+            );
+        }
+    }
+
+    /**
+     * Potong ulang pembayaran yang sudah dikembalikan. Aman dipanggil berulang: tidak berbuat apa-apa bila belanja
+     * tidak dibayar dengan saldo simpanan atau pembayarannya masih berlaku.
+     *
+     * @return SavingBalancePayment|null Pembayaran yang baru dipotong ulang.
+     *
+     * @throws SavingOperationException
+     */
+    public function reapply(Model $payable, string $description): ?SavingBalancePayment
+    {
+        return DB::transaction(function () use ($payable, $description): ?SavingBalancePayment {
+            $payment = SavingBalancePayment::query()
+                ->where('payable_type', $payable->getMorphClass())
+                ->where('payable_id', $payable->getKey())
+                ->lockForUpdate()
+                ->first();
+
+            if (! $payment || ! $payment->isRefunded()) {
+                return null;
+            }
+
+            $account = SavingAccount::query()->whereKey($payment->saving_account_id)->lockForUpdate()->firstOrFail();
+            $amount = round((float) $payment->amount, 2);
+            $usable = $this->usage->usableAmountFor($account);
+
+            if ($amount > $usable) {
+                throw SavingOperationException::unprocessable(
+                    sprintf('Saldo simpanan yang bisa dipakai Rp %s tidak cukup untuk membayar ulang Rp %s.', $this->rupiah($usable), $this->rupiah($amount)),
+                    'saving_balance.insufficient',
+                );
+            }
+
+            $balanceBefore = round((float) $account->balance, 2);
+            $balanceAfter = round($balanceBefore - $amount, 2);
+
+            $account->forceFill([
+                'balance' => $balanceAfter,
+                'total_withdrawals' => round((float) $account->total_withdrawals + $amount, 2),
+            ])->save();
+
+            $transaction = $this->savingTransaction(
+                $account,
+                PaymentMethod::query()->findOrFail($payment->payment_method_id),
+                'penarikan',
+                $amount,
+                $balanceBefore,
+                $balanceAfter,
+                $description,
+            );
+
+            // Transaksi pemotongan dan pengembalian sebelumnya tetap ada di riwayat rekening.
+            $payment->forceFill([
+                'saving_transaction_id' => $transaction->id,
+                'refund_saving_transaction_id' => null,
+                'refunded_at' => null,
+            ])->save();
+
+            return $payment;
+        });
+    }
+
     public function paymentFor(Model $payable): ?SavingBalancePayment
     {
         return SavingBalancePayment::query()

@@ -2,6 +2,7 @@
 
 use App\Enums\CooperativeType;
 use App\Enums\SavingBalanceScope;
+use App\Exceptions\SavingOperationException;
 use App\Filament\Pages\Pos as PosPage;
 use App\Livewire\Pos;
 use App\Models\ChartOfAccount;
@@ -311,4 +312,56 @@ it('menampilkan kolom PIN di modal pembayaran, atau peringatan bila anggota belu
         ->call('openCheckoutModal')
         ->assertSee('belum mengatur PIN pembayaran')
         ->assertDontSee('Serahkan perangkat kepada anggota');
+});
+
+it('memotong ulang saldo saat transaksi POS yang diretur diaktifkan kembali', function () {
+    posSavingCart()->call('checkout', null, '482915');
+    $transaction = PosTransaction::sole();
+
+    app(PosRefundService::class)->refund($transaction, $this->user, 'Salah input');
+    expect((float) $this->account->fresh()->balance)->toBe(100000.0);
+
+    $transaction->fresh()->update(['status' => 'completed']);
+
+    $payment = SavingBalancePayment::sole();
+    expect((float) $this->account->fresh()->balance)->toBe(85000.0)
+        ->and($payment->isRefunded())->toBeFalse()
+        ->and($payment->refund_saving_transaction_id)->toBeNull();
+
+    // Retur kedua tetap mengembalikan saldo satu kali.
+    app(PosRefundService::class)->refund($transaction->fresh(), $this->user, 'Retur lagi');
+    expect((float) $this->account->fresh()->balance)->toBe(100000.0);
+});
+
+it('menolak mengaktifkan kembali transaksi POS bila saldo anggota sudah tidak cukup', function () {
+    posSavingCart()->call('checkout', null, '482915');
+    $transaction = PosTransaction::sole();
+    app(PosRefundService::class)->refund($transaction, $this->user, 'Salah input');
+
+    $this->account->update(['balance' => 5000]);
+
+    expect(fn () => $transaction->fresh()->update(['status' => 'completed']))
+        ->toThrow(SavingOperationException::class, 'Tidak bisa diaktifkan kembali');
+
+    expect($transaction->fresh()->status)->toBe('refunded')
+        ->and((float) $this->account->fresh()->balance)->toBe(5000.0);
+});
+
+it('memotong ulang saldo saat transaksi POS yang dihapus dipulihkan, dan menolaknya bila saldo kurang', function () {
+    posSavingCart()->call('checkout', null, '482915');
+    $transaction = PosTransaction::sole();
+
+    $transaction->delete();
+    expect((float) $this->account->fresh()->balance)->toBe(100000.0);
+
+    $this->account->update(['balance' => 5000]);
+    $deleted = PosTransaction::withTrashed()->findOrFail($transaction->id);
+    expect(fn () => $deleted->restore())->toThrow(SavingOperationException::class);
+    expect(PosTransaction::withTrashed()->findOrFail($transaction->id)->trashed())->toBeTrue();
+
+    $this->account->update(['balance' => 100000]);
+    PosTransaction::withTrashed()->findOrFail($transaction->id)->restore();
+
+    expect((float) $this->account->fresh()->balance)->toBe(85000.0)
+        ->and(SavingBalancePayment::sole()->isRefunded())->toBeFalse();
 });

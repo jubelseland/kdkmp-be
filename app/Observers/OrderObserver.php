@@ -11,6 +11,7 @@ use App\Services\CourierAutoAssignService;
 use App\Services\NotificationService;
 use App\Services\OrderInventoryService;
 use App\Services\SavingBalancePaymentService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class OrderObserver
@@ -187,12 +188,16 @@ class OrderObserver
     /**
      * Handle the Order "restoring" event.
      *
-     * Memotong lagi stok yang dikembalikan saat penghapusan; gagal (stok habis) membatalkan pemulihan.
+     * Memotong lagi stok dan saldo simpanan yang dikembalikan saat penghapusan; gagal (stok habis atau saldo anggota
+     * tidak cukup) membatalkan seluruh pemulihan.
      */
     public function restoring(Order $order): void
     {
         if ($order->status !== 'cancelled') {
-            app(OrderInventoryService::class)->deductForRestoredOrder($order);
+            DB::transaction(function () use ($order): void {
+                app(OrderInventoryService::class)->deductForRestoredOrder($order);
+                app(SavingBalancePaymentService::class)->reapply($order, "Pembayaran ulang pesanan {$order->order_number} dipulihkan");
+            });
         }
     }
 }

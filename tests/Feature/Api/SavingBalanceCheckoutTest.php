@@ -2,6 +2,7 @@
 
 use App\Enums\CooperativeType;
 use App\Enums\SavingBalanceScope;
+use App\Exceptions\SavingOperationException;
 use App\Models\Cart;
 use App\Models\ChartOfAccount;
 use App\Models\Cooperative;
@@ -281,4 +282,33 @@ it('menjurnal penjualan dengan mendebit simpanan sukarela, bukan kas', function 
     $debitCodes = $journal->details()->where('debit_amount', '>', 0)->with('chartOfAccount')->get()->pluck('chartOfAccount.code')->all();
 
     expect($debitCodes)->toContain('2101')->not->toContain('1101');
+});
+
+it('memotong ulang saldo saat pesanan yang dihapus dipulihkan', function () {
+    ($this->checkout)()->assertCreated();
+
+    $order = Order::query()->where('member_id', $this->member->id)->where('total_amount', 10000)->firstOrFail();
+    $before = (float) $this->account->fresh()->balance;
+
+    $order->delete();
+    expect((float) $this->account->fresh()->balance)->toBe($before + 10000.0);
+
+    Order::withTrashed()->findOrFail($order->id)->restore();
+
+    expect((float) $this->account->fresh()->balance)->toBe($before);
+});
+
+it('menolak memulihkan pesanan yang dihapus bila saldo anggota sudah tidak cukup', function () {
+    ($this->checkout)()->assertCreated();
+
+    $order = Order::query()->where('member_id', $this->member->id)->where('total_amount', 10000)->firstOrFail();
+    $order->delete();
+
+    $this->account->update(['balance' => 5000]);
+
+    expect(fn () => Order::withTrashed()->findOrFail($order->id)->restore())
+        ->toThrow(SavingOperationException::class, 'tidak cukup');
+
+    expect(Order::withTrashed()->findOrFail($order->id)->trashed())->toBeTrue()
+        ->and((float) $this->account->fresh()->balance)->toBe(5000.0);
 });

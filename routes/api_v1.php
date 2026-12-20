@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\Article\ArticleController;
 use App\Http\Controllers\Api\Auth\AuthController;
+use App\Http\Controllers\Api\Cooperative\CooperativeInformationController;
 use App\Http\Controllers\Api\Courier\CourierBankAccountController;
 use App\Http\Controllers\Api\Courier\CourierOrderController;
 use App\Http\Controllers\Api\Courier\CourierProfileController;
@@ -284,6 +285,9 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
                     });
                 });
             });
+
+            // Informasi koperasi (profil, dokumen, pengurus, simpanan, anggota)
+            Route::get('/cooperative/information', [CooperativeInformationController::class, 'show']);
 
             // Reports
             Route::controller(ReportController::class)->prefix('reports')->group(function () {

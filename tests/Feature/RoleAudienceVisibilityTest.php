@@ -184,3 +184,15 @@ it('memberi izin piutang anggota ke role koperasi dari form edit role ops', func
         ->and($permissionNames)->toContain(MemberCreditService::PERMISSION_RECEIVE_PAYMENT)
         ->and($permissionNames)->not->toContain(MemberCreditService::PERMISSION_WRITE_OFF);
 });
+
+it('menampilkan kotak pencarian modul pada form edit role ops', function () {
+    $role = Role::findOrCreate('kasir-pencarian', 'web', RoleAudience::Cooperative);
+
+    $ops = User::factory()->ops()->approved()->create();
+    $this->actingAs($ops);
+    Filament::setCurrentPanel(Filament::getPanel('ops'));
+
+    Livewire::test(EditRole::class, [
+        'record' => $role->getKey(),
+    ])->assertSee('Cari modul atau izin');
+});

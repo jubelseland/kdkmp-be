@@ -224,7 +224,7 @@ class InventoryItemObserver
         // Baris disimpan satu per satu, jadi jurnal draft yang sudah ada ditulis ulang agar mencakup semua baris.
         $existingJournal = JournalEntry::where('reference_type', Inventory::class)
             ->where('reference_id', $inventory->id)
-            ->where('notes', 'NOT LIKE', '%Pembalikan%')
+            ->whereNull('reversal_of_id')
             ->latest('id')
             ->first();
 

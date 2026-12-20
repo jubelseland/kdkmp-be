@@ -57,6 +57,8 @@ class ShuCalculationService
             throw new \Exception("Tanggal periode harus sesuai dengan tahun periode ({$periodYear}).");
         }
 
+        app(JournalEntryService::class)->assertNoDraftJournals($cooperativeId, $startDate, $endDate, 'Hitung SHU');
+
         // Ambil data income statement dari FinancialReportService
         $incomeStatement = $this->financialReportService->getIncomeStatement(
             $cooperativeId,
@@ -140,6 +142,8 @@ class ShuCalculationService
         if (! $period->canBeCalculated() && $period->status !== 'calculated') {
             throw new \Exception("Periode SHU tidak dapat dihitung ulang. Status: {$period->status}");
         }
+
+        app(JournalEntryService::class)->assertNoDraftJournals($period->cooperative_id, $period->period_start_date, $period->period_end_date, 'Hitung SHU');
 
         // Ambil data income statement
         $incomeStatement = $this->financialReportService->getIncomeStatement(

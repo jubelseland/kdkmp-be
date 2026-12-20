@@ -2,12 +2,12 @@
 
 namespace App\Observers;
 
-use App\Models\Inventory;
-use App\Models\Store;
 use App\Helpers\NumberGenerator;
+use App\Models\Inventory;
+use App\Models\JournalEntry;
+use App\Models\Store;
 use App\Services\AutoJournalService;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class InventoryObserver
@@ -70,14 +70,14 @@ class InventoryObserver
             }
         }
 
-        if (!$hasRelevantChanges) {
+        if (! $hasRelevantChanges) {
             return;
         }
 
         // Find existing journal
-        $existingJournal = \App\Models\JournalEntry::where('reference_type', Inventory::class)
+        $existingJournal = JournalEntry::where('reference_type', Inventory::class)
             ->where('reference_id', $inventory->id)
-            ->where('notes', 'NOT LIKE', '%Pembalikan%') // Exclude reversal journals
+            ->whereNull('reversal_of_id')
             ->first();
 
         // If journal exists and inventory was edited, create reversal + new journal
@@ -85,6 +85,7 @@ class InventoryObserver
             // Check if journal is already posted
             if ($existingJournal->status === 'posted') {
                 Log::warning("InventoryObserver: Cannot edit inventory #{$inventory->id} - journal already posted. Journal: {$existingJournal->journal_number}");
+
                 return;
             }
 

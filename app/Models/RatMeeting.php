@@ -49,6 +49,12 @@ class RatMeeting extends Model
         'announced_by',
         'started_at',
         'started_by',
+        'ratified_at',
+        'ratified_by',
+        'meeting_date',
+        'chairperson_name',
+        'secretary_name',
+        'ratification_outcome',
         'first_session_scheduled_at',
         'first_session_present_count',
         'adjourned_at',
@@ -71,6 +77,9 @@ class RatMeeting extends Model
             'adjourned_quorum_percentage' => 'decimal:2',
             'session_number' => 'integer',
             'started_at' => 'datetime',
+            'ratified_at' => 'datetime',
+            'meeting_date' => 'date',
+            'ratification_outcome' => 'array',
             'first_session_scheduled_at' => 'datetime',
             'first_session_present_count' => 'integer',
             'adjourned_at' => 'datetime',
@@ -126,6 +135,11 @@ class RatMeeting extends Model
     public function startedByUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'started_by');
+    }
+
+    public function isRatified(): bool
+    {
+        return $this->status === RatMeetingStatus::Ratified;
     }
 
     public function isAdjourned(): bool

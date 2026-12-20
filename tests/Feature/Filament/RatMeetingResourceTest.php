@@ -218,3 +218,30 @@ it('mencatat keputusan pemungutan suara dari tabel mata acara', function (): voi
 
     expect($item->fresh())->result->toBe('approved')->votes_for->toBe(2);
 });
+
+it('mengesahkan rapat lewat aksi dan menampilkan tautan berita acara', function (): void {
+    $meeting = RatMeeting::create([
+        'cooperative_id' => $this->cooperative->id, 'fiscal_year' => 2026, 'meeting_type' => 'luar_biasa',
+        'mode' => 'tatap_muka', 'title' => 'RALB', 'scheduled_at' => '2027-03-15 09:00:00',
+    ]);
+    $meeting->agendaItems()->create(['order' => 1, 'title' => 'Pinjaman bank', 'requires_decision' => true]);
+    RatMeeting::whereKey($meeting->id)->update(['status' => 'in_progress', 'started_at' => now()]);
+
+    Livewire::test(EditRatMeeting::class, ['record' => $meeting->getRouteKey()])
+        ->assertActionVisible('ratify')
+        ->assertActionHidden('minutes')
+        ->callAction('ratify', ['chairperson_name' => 'Budi', 'secretary_name' => 'Siti'])
+        ->assertNotified('Rapat belum dapat disahkan');
+
+    $meeting->agendaItems()->update(['result' => 'approved', 'decision_method' => 'musyawarah']);
+
+    Livewire::test(EditRatMeeting::class, ['record' => $meeting->getRouteKey()])
+        ->callAction('ratify', ['chairperson_name' => 'Budi', 'secretary_name' => 'Siti'])
+        ->assertNotified('Rapat disahkan');
+
+    expect($meeting->fresh()->status)->toBe(RatMeetingStatus::Ratified);
+
+    Livewire::test(EditRatMeeting::class, ['record' => $meeting->getRouteKey()])
+        ->assertActionVisible('minutes')
+        ->assertActionHidden('ratify');
+});

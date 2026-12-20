@@ -5,13 +5,16 @@ namespace App\Filament\Resources\RatMeetings\Pages;
 use App\Enums\RatMeetingStatus;
 use App\Filament\Concerns\HasHubResourceBreadcrumb;
 use App\Filament\Resources\RatMeetings\RatMeetingResource;
+use App\Models\RatAgendaItem;
 use App\Models\RatMeeting;
 use App\Services\RatAttendanceService;
 use App\Services\RatMaterialService;
+use App\Services\RatRatificationService;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Support\Carbon;
@@ -97,6 +100,35 @@ class EditRatMeeting extends EditRecord
                     Notification::make()->title('Rapat ditunda')->success()->send();
                     $this->redirect($this->getResource()::getUrl('edit', ['record' => $record]));
                 }),
+            Action::make('ratify')
+                ->label('Sahkan Rapat')
+                ->icon('heroicon-o-shield-check')
+                ->color('success')
+                ->modalHeading('Sahkan rapat?')
+                ->modalDescription(fn (RatMeeting $record): string => $this->ratificationDescription($record))
+                ->visible(fn (RatMeeting $record): bool => $record->status === RatMeetingStatus::InProgress)
+                ->schema([
+                    TextInput::make('chairperson_name')->label('Pimpinan Rapat')->required()->maxLength(255),
+                    TextInput::make('secretary_name')->label('Notulis')->required()->maxLength(255),
+                ])
+                ->action(function (RatMeeting $record, array $data): void {
+                    try {
+                        app(RatRatificationService::class)->ratify($record, $data['chairperson_name'], $data['secretary_name'], Auth::id());
+                    } catch (\Throwable $exception) {
+                        Notification::make()->title('Rapat belum dapat disahkan')->body($exception->getMessage())->danger()->send();
+
+                        return;
+                    }
+
+                    Notification::make()->title('Rapat disahkan')->success()->send();
+                    $this->redirect($this->getResource()::getUrl('edit', ['record' => $record]));
+                }),
+            Action::make('minutes')
+                ->label('Berita Acara (PDF)')
+                ->icon('heroicon-o-document-arrow-down')
+                ->color('gray')
+                ->visible(fn (RatMeeting $record): bool => $record->isRatified())
+                ->url(fn (RatMeeting $record): string => route('rat-meetings.minutes', $record), shouldOpenInNewTab: true),
             Action::make('cancel')
                 ->label('Batalkan Rapat')
                 ->icon('heroicon-o-x-circle')
@@ -117,6 +149,24 @@ class EditRatMeeting extends EditRecord
             DeleteAction::make()
                 ->visible(fn (RatMeeting $record): bool => $record->isDraft()),
         ];
+    }
+
+    protected function ratificationDescription(RatMeeting $meeting): string
+    {
+        $blockers = app(RatRatificationService::class)->blockers($meeting);
+
+        if ($blockers !== []) {
+            return implode(' ', $blockers);
+        }
+
+        $shu = $meeting->agendaItems()->where('code', RatAgendaItem::CODE_SHU)->first();
+        $followUp = match (true) {
+            ! $meeting->isAnnual() || ! $shu => '',
+            $shu->isApproved() => ' SHU akan dibagikan ke anggota dan jurnal pembagiannya dibuat (draft).',
+            default => ' Pembagian SHU ditolak sehingga SHU tidak dibagikan.',
+        };
+
+        return 'Semua mata acara sudah diputuskan.'.$followUp.' Bila laporan keuangan disetujui, tahun buku dikunci. Pengesahan tidak dapat dibatalkan.';
     }
 
     protected function quorumText(RatMeeting $meeting): string

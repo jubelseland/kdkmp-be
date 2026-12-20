@@ -37,6 +37,7 @@ class PaymentMethodsTable
                         'qris' => 'warning',
                         'ewallet' => 'primary',
                         'member_credit' => 'danger',
+                        'saving_balance' => 'success',
                         'other' => 'gray',
                         default => 'gray',
                     })
@@ -47,6 +48,7 @@ class PaymentMethodsTable
                         'qris' => 'QRIS',
                         'ewallet' => 'E-Wallet',
                         'member_credit' => 'Kredit anggota',
+                        'saving_balance' => 'Saldo simpanan',
                         'other' => 'Lainnya',
                         default => $state,
                     })

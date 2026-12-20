@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\PaymentMethods\Schemas;
 
 use App\Enums\PaymentMode;
+use App\Enums\SavingBalanceScope;
 use App\Rules\SecureImageUpload;
 use App\Support\UploadHelper;
 use Filament\Forms\Components\FileUpload;
@@ -41,13 +42,24 @@ class PaymentMethodForm
                                 'qris' => 'QRIS',
                                 'ewallet' => 'E-Wallet',
                                 'member_credit' => 'Kredit anggota (bayar belakangan)',
+                                'saving_balance' => 'Saldo simpanan anggota',
                                 'other' => 'Lainnya',
                             ])
-                            ->helperText(fn (Get $get): ?string => $get('type') === 'member_credit'
-                                ? 'Hanya muncul di kasir untuk anggota aktif yang punya limit kredit. Tidak tersedia di aplikasi anggota dan kasir offline.'
-                                : null)
+                            ->helperText(fn (Get $get): ?string => match ($get('type')) {
+                                'member_credit' => 'Hanya muncul di kasir untuk anggota aktif yang punya limit kredit. Tidak tersedia di aplikasi anggota dan kasir offline.',
+                                'saving_balance' => 'Membayar dengan saldo simpanan anggota. Pemakaian saldo belum aktif di transaksi; saat ini hanya pengaturan cakupannya. Simpanan wajib tidak pernah bisa dipakai.',
+                                default => null,
+                            })
                             ->required()
                             ->live(),
+
+                        Select::make('saving_balance_scope')
+                            ->label('Simpanan yang Boleh Dipakai')
+                            ->options(SavingBalanceScope::class)
+                            ->default(SavingBalanceScope::Voluntary)
+                            ->required(fn (Get $get): bool => $get('type') === 'saving_balance')
+                            ->visible(fn (Get $get): bool => $get('type') === 'saving_balance')
+                            ->helperText('Sukarela: hanya jenis simpanan bernama sukarela. Semua yang boleh ditarik: jenis simpanan tidak wajib yang bisa ditarik. Jenis wajib (pokok/wajib) tidak pernah ikut.'),
 
                         TextInput::make('name')
                             ->label('Nama Metode Pembayaran')

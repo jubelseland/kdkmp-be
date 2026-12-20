@@ -281,6 +281,7 @@ class SavingWithdrawalService
             $balanceAfter = $balanceBefore - $amount;
 
             $paymentMethod = PaymentMethod::query()
+                ->exceptInternalMethods()
                 ->where('cooperative_id', $withdrawal->cooperative_id)
                 ->where('is_active', true)
                 // Utamakan yang jenisnya sama dengan cara pencairan; bila tidak ada, yang tertua.

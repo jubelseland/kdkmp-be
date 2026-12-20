@@ -234,6 +234,7 @@ class SavingObligationPaymentService
         $cooperativeIds = $records->pluck('cooperative_id')->unique()->filter();
         $missingPaymentMethod = $cooperativeIds->first(
             fn (int $cooperativeId): bool => ! PaymentMethod::query()
+                ->exceptInternalMethods()
                 ->where('cooperative_id', $cooperativeId)
                 ->where('is_active', true)
                 ->exists(),
@@ -302,6 +303,7 @@ class SavingObligationPaymentService
 
                 if ($amount > 0) {
                     $paymentMethod = PaymentMethod::query()
+                        ->exceptInternalMethods()
                         ->where('cooperative_id', $record->cooperative_id)
                         ->where('is_active', true)
                         ->orderBy('created_at')

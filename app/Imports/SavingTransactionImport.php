@@ -94,6 +94,7 @@ class SavingTransactionImport implements SkipsOnError, SkipsOnFailure, ToCollect
                 }
 
                 $paymentMethod = PaymentMethod::query()
+                    ->exceptInternalMethods()
                     ->where('cooperative_id', $cooperativeId)
                     ->where('type', $data['metode_pembayaran'])
                     ->where('is_active', true)

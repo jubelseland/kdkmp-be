@@ -34,6 +34,7 @@ use App\Http\Controllers\Api\Saving\SavingTypeController;
 use App\Http\Controllers\Api\Saving\SavingWithdrawalController;
 use App\Http\Controllers\Api\Store\ProductCategoryController;
 use App\Http\Controllers\Api\Store\ProductController;
+use App\Http\Controllers\Api\Store\ProductFavoriteController;
 use App\Http\Controllers\Api\Store\StoreController;
 use Illuminate\Support\Facades\Route;
 
@@ -275,6 +276,15 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
 
                 Route::apiResource('products', ProductController::class)->only(['index', 'show']);
                 Route::apiResource('categories', ProductCategoryController::class)->only(['index', 'show']);
+
+                // Produk favorit
+                Route::controller(ProductFavoriteController::class)->prefix('favorites')->group(function () {
+                    Route::get('/', 'index')->name('favorites.index');
+                    Route::middleware('throttle:transactions')->group(function () {
+                        Route::post('/', 'store')->name('favorites.store');
+                        Route::delete('/{productId}', 'destroy')->whereNumber('productId')->name('favorites.destroy');
+                    });
+                });
 
                 // Cart & Orders
                 Route::controller(CartController::class)->prefix('cart')->group(function () {

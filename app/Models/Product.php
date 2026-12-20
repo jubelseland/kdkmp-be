@@ -110,6 +110,14 @@ class Product extends Model
         return $this->belongsTo(Store::class);
     }
 
+    /**
+     * Daftar favorit akun pembeli untuk produk ini.
+     */
+    public function favorites(): HasMany
+    {
+        return $this->hasMany(ProductFavorite::class);
+    }
+
     public function simkopdesNationalProduct(): BelongsTo
     {
         return $this->belongsTo(SimkopdesNationalProduct::class, 'simkopdes_product_code', 'product_code');

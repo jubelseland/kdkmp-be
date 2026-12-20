@@ -91,6 +91,7 @@ Folder `fixtures/` berisi file contoh untuk request multipart (PNG/PDF minimal).
 
 | Tanggal | Perubahan |
 | --- | --- |
+| 2026-12-20 | Marketplace: folder favorites (List, Add, Remove Favorite) |
 | 2026-12-16 | Login `login`, daftar wajib `phone`, verifikasi nomor HP, reset lewat WhatsApp, Update Email wajib `current_password`, field Checkout yang tidak dipakai dihapus |
 | 2026-07-22 | Kosmetik: subfolder kebab-case, fixtures upload, runtime vars ID, hapus Content-Type di GET, PATCH cart/bank-account, GET /user |
 | 2026-07-22 | Penamaan seragam: folder kebab-case + file `{Action} {Resource}.yml` |

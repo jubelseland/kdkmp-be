@@ -48,6 +48,11 @@ final class CooperativeHubs
                         'description' => 'Lihat pembagian SHU kepada anggota.',
                         'icon' => 'heroicon-o-gift',
                     ],
+                    Resources\RatMeetings\RatMeetingResource::class => [
+                        'label' => 'Rapat Anggota (RAT)',
+                        'description' => 'Siapkan RAT, periksa kesiapan, dan bekukan bahan rapat.',
+                        'icon' => 'heroicon-o-user-group',
+                    ],
                 ],
             ],
             Pages\FinancialReportsHub::class => [

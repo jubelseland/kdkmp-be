@@ -118,6 +118,11 @@ class Cooperative extends Model implements HasAvatar
     /**
      * Get the members for the cooperative.
      */
+    public function ratMeetings(): HasMany
+    {
+        return $this->hasMany(RatMeeting::class);
+    }
+
     public function members(): HasMany
     {
         return $this->hasMany(Member::class);

@@ -1,0 +1,22 @@
+info:
+  name: Add Favorite
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{base_url}}/favorites"
+  body:
+    type: json
+    data: |-
+      {
+          "product_id": 10
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

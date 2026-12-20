@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Affiliation;
 use App\Enums\CooperativeType;
 use App\Enums\RatMeetingStatus;
 use App\Models\AccountingPeriodLock;
@@ -15,9 +16,12 @@ use App\Models\ShuAllocationType;
 use App\Models\ShuPeriod;
 use App\Models\User;
 use App\Services\RatRatificationService;
+use App\Support\PermissionTeam;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
 
@@ -191,4 +195,40 @@ it('menyajikan berita acara PDF hanya untuk rapat yang disahkan di koperasi send
     ])->id]);
 
     $this->actingAs($other)->get(route('rat-meetings.minutes', $meeting))->assertForbidden();
+
+    $ops = User::factory()->create(['cooperative_id' => null, 'affiliation' => Affiliation::Ops]);
+
+    $this->actingAs($ops)->get(route('rat-meetings.minutes', $meeting))->assertSuccessful();
+});
+
+it('mengizinkan berita acara bagi peran koperasi yang boleh melihat atau mengubah rapat', function (): void {
+    ($this->shuPeriod)();
+    $meeting = ($this->meeting)();
+    $this->service->ratify($meeting->fresh(), 'Budi Santoso', 'Siti Aminah');
+
+    $makeUser = function (array $permissions): User {
+        $user = User::factory()->create(['cooperative_id' => $this->cooperative->id]);
+
+        PermissionTeam::activate(PermissionTeam::GLOBAL_ID);
+        $role = Role::findOrCreate('rat-'.implode('-', $permissions).'-'.uniqid(), 'web');
+        foreach ($permissions as $permission) {
+            Permission::findOrCreate($permission, 'web');
+            $role->givePermissionTo($permission);
+        }
+        PermissionTeam::syncUserRoles($user, [$role->id]);
+
+        return $user->fresh();
+    };
+
+    $editor = $makeUser(['Update:RatMeeting']);
+    $viewer = $makeUser(['View:RatMeeting']);
+    $none = $makeUser(['ViewAny:RatMeeting']);
+
+    foreach ([$editor, $viewer] as $allowed) {
+        PermissionTeam::activate(PermissionTeam::GLOBAL_ID);
+        $this->actingAs($allowed)->get(route('rat-meetings.minutes', $meeting))->assertSuccessful();
+    }
+
+    PermissionTeam::activate(PermissionTeam::GLOBAL_ID);
+    $this->actingAs($none)->get(route('rat-meetings.minutes', $meeting))->assertForbidden();
 });

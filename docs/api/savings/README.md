@@ -77,6 +77,7 @@ Field item: `id`, `name`, `code`, `minimum_amount`, `is_mandatory`, `is_withdraw
         "id": 1,
         "account_number": "TAB-001",
         "balance": 1500000,
+        "available_balance": 1200000,
         "total_deposits": 2000000,
         "total_withdrawals": 500000,
         "saving_type": { "id": 1, "name": "Sukarela", "code": "SUKA", "description": "..." },
@@ -86,10 +87,13 @@ Field item: `id`, `name`, `code`, `minimum_amount`, `is_mandatory`, `is_withdraw
       }
     ],
     "total_accounts": 1,
-    "total_balance": 1500000
+    "total_balance": 1500000,
+    "total_available_balance": 1200000
   }
 }
 ```
+
+`available_balance` = `balance` dikurangi penarikan yang belum dicairkan (`requested` dan `approved`), dan `0` bila jenis simpanan `is_withdrawable = false`. `balance` tidak berubah sampai penarikan dicairkan. Field ini juga ada di detail rekening, `total_available_balance` di `total-balance`, dan `available_balance` di tiap item `balance_by_type`.
 
 List **tidak** menyertakan `member` atau `saving_type.minimum_amount`.
 
@@ -113,6 +117,7 @@ Termasuk `saving_type` lengkap (`minimum_amount`, `is_mandatory`, `is_withdrawab
 {
   "data": {
     "total_balance": 1500000,
+    "total_available_balance": 1200000,
     "total_deposits": 2000000,
     "total_withdrawals": 500000,
     "total_accounts": 2,
@@ -362,7 +367,7 @@ Header: `Idempotency-Key` (wajib di v1)
 
 Saldo rekening **belum** berkurang saat status `requested` (dipotong saat proses admin/disbursement sesuai aturan bisnis server).
 
-- Saldo yang bisa ditarik = `balance` dikurangi penarikan lain yang belum selesai (`requested` dan `approved`), jadi `saving.insufficient_balance` bisa muncul walau `balance` terlihat cukup. Nilai ini belum dikirim API.
+- Saldo yang bisa ditarik = `balance` dikurangi penarikan lain yang belum selesai (`requested` dan `approved`), jadi `saving.insufficient_balance` bisa muncul walau `balance` terlihat cukup. Tampilkan `available_balance` sebagai batas jumlah penarikan.
 - Sembunyikan aksi tarik bila jenis simpanan `is_withdrawable = false` (`saving.not_withdrawable`).
 - `approved` belum final: pengurus masih bisa membatalkannya menjadi `rejected` sebelum dicairkan.
 

@@ -57,6 +57,7 @@ class SavingController extends Controller
                 'accounts' => SavingAccountResource::collection($savingAccounts),
                 'total_accounts' => $savingAccounts->count(),
                 'total_balance' => $totalBalance,
+                'total_available_balance' => (float) $savingAccounts->sum('available_balance'),
             ], 'Daftar rekening tabungan berhasil diambil');
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal mengambil daftar rekening tabungan', $e);
@@ -106,6 +107,7 @@ class SavingController extends Controller
 
             return $this->successResponse([
                 'total_balance' => $totalBalance,
+                'total_available_balance' => (float) $savingAccounts->sum('available_balance'),
                 'total_deposits' => $statistics['total_deposits'],
                 'total_withdrawals' => $statistics['total_withdrawals'],
                 'total_accounts' => $savingAccounts->count(),

@@ -40,7 +40,7 @@ class ShuDistributionService
         }
 
         if ((float) $period->shu_amount <= 0) {
-            throw new \Exception('SHU periode ini nol atau negatif (rugi), sehingga tidak dapat dibagikan kepada anggota.');
+            throw new \Exception('SHU periode ini nol atau negatif (rugi, atau habis menutup rugi tahun sebelumnya), sehingga tidak dapat dibagikan kepada anggota.');
         }
 
         // Ambil pengaturan alokasi aktif

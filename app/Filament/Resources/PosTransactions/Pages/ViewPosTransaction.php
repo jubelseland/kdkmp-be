@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\PosTransactions\Pages;
 
+use App\Filament\Resources\MemberReceivables\MemberReceivableResource;
 use App\Filament\Resources\PosTransactions\Actions\RefundPosTransactionAction;
 use App\Filament\Resources\PosTransactions\PosTransactionResource;
 use App\Filament\Resources\PosTransactions\Schemas\PosTransactionInfolist;
@@ -11,14 +12,26 @@ use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Schema;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Url;
 
 class ViewPosTransaction extends ViewRecord
 {
     protected static string $resource = PosTransactionResource::class;
 
+    /** Asal halaman ini dibuka; hanya 'piutang' yang dikenali, selain itu kembali ke daftar penjualan kasir. */
+    #[Url(as: 'dari')]
+    public ?string $dari = null;
+
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('back')
+                ->label('Kembali')
+                ->icon('heroicon-o-arrow-left')
+                ->color('gray')
+                ->url(fn (): string => $this->dari === 'piutang'
+                    ? MemberReceivableResource::getUrl('index')
+                    : PosTransactionResource::getUrl('index')),
             Action::make('reprint_bluetooth')
                 ->label('Cetak ulang struk')
                 ->icon('heroicon-o-printer')

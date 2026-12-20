@@ -1,10 +1,10 @@
-# Belanja Kredit Anggota (Fase 1, 2, dan 3)
+# Belanja Kredit Anggota
 
 Anggota berbelanja di kasir dan membayar belakangan, dalam batas limit yang ditetapkan koperasi.
 
 Sumber: PRD *Handoff: belanja kredit anggota* (17 Des 2026).
 
-**Status:** fase 1, 2 (potong simpanan sukarela), dan 3 (potong gaji) sudah diimplementasikan. Fase 3 memakai usulan A10 (ekspor daftar tagihan, impor hasil potongan) karena pemberi kerja dan format datanya belum diputuskan; bila pengurus memilih cara lain, ubah `MemberCreditPayrollService`.
+**Status:** fase 1 (limit, kasir, pelunasan tunai/transfer) dan fase 2 (potong Simpanan Sukarela) sudah diimplementasikan. **Fitur Potong Gaji (fase 3) dihapus** (20 Des 2026): tidak ada lagi menu, halaman, ekspor/impor, maupun izin `ManagePayroll:MemberCredit`. Pelunasan lama yang memakai potong gaji tetap tersimpan dan terbaca di riwayat, kartu piutang, dan jurnal. Pelunasan lewat Simpanan Sukarela tidak lagi memerlukan persetujuan tertulis maupun saldo minimal.
 
 > ⚠️ Kolom **Keputusan** di PRD masih kosong. Implementasi ini memakai **usulan** PRD (A1–A13). Bila pengurus atau bendahara memutuskan lain, lihat [Titik penyesuaian](#titik-penyesuaian).
 
@@ -42,59 +42,41 @@ Kasir pilih anggota ─► metode "Kredit anggota" ─► cek limit (server, bar
 | Hapus buku | Status *Dihapus buku* | Tetap | D akun beban pilihan bendahara · K 1103 |
 | **Fase 2** Potong simpanan sukarela | Berkurang, tertua dulu | **Tetap** (tidak ada uang tunai) | D 2101 Simpanan Sukarela · K 1103 |
 | **Fase 2** Pembatalan potong simpanan | Sisa tagihan kembali, saldo simpanan dikembalikan | Tetap | Pembalikan jurnal potong simpanan |
-| **Fase 3** Hasil potong gaji diimpor | Berkurang, tertua dulu | **Tetap** | D 1102 Bank · K 1103 |
 | **Fase 2** Retur setelah dibayar potong simpanan | Tagihan dibatalkan; kelebihan **kembali ke Simpanan Sukarela**, bukan tunai | Tetap | D 1103 · K 2101 |
 
 Toko pertanian (`logistik`, `hasil_pertanian`) memakai akun piutang **1104**, serta akun penjualan dan persediaan pertanian.
 
 ---
 
-## Alur fase 2: potong simpanan sukarela
+## Alur potong simpanan sukarela
 
 ```
-Pengurus catat persetujuan tertulis anggota ─► (opsional) atur saldo minimal yang disisakan
-                  │
 Terima pelunasan, metode "Potong simpanan sukarela"
                   │
-   ada persetujuan aktif? ──tidak──► ditolak
+   rekening Simpanan Sukarela ada? ──tidak──► ditolak
                   │ ya
-   saldo − jumlah ≥ saldo minimal? ──tidak──► ditolak (pesan menyebut batas maksimal)
+   jumlah valid (> 0) dan ≤ sisa piutang? ──tidak──► ditolak
+                  │ ya
+   jumlah ≤ saldo simpanan? ──tidak──► ditolak (pesan menyebut saldo)
                   │ ya
    rekening dikunci, saldo berkurang, tagihan tertua berkurang, jurnal D 2101 / K 1103
 ```
 
-- **Persetujuan tertulis (A8):** berkas fisik disimpan koperasi; aplikasi mencatat nomor/keterangan dokumennya, tanggal, dan pencatatnya. Hanya satu persetujuan aktif per anggota; persetujuan baru menggantikan yang lama. Pencabutan butuh alasan dan hanya berlaku untuk potongan berikutnya.
-- **Saldo minimal (A9):** satu angka per koperasi, diatur pengurus lewat tombol **Saldo minimal simpanan** di halaman Limit anggota. Bawaan Rp0.
+- **Tanpa persetujuan tertulis dan tanpa saldo minimal.** Seluruh saldo Simpanan Sukarela boleh dipakai sampai habis; satu-satunya batas adalah saldo itu sendiri dan sisa piutang.
+- Form **Terima pelunasan** menampilkan nama anggota, total sisa piutang, saldo Simpanan Sukarela, jumlah maksimum yang bisa dibayar, urutan tagihan yang akan dilunasi (tertua dulu), dan ringkasan hasil akhir sebelum disimpan.
 - Jurnal bawaan transaksi simpanan (Debit Simpanan, Kredit **Kas**) sengaja dilewati untuk potongan ini, karena tidak ada uang keluar. Jurnalnya dibuat oleh `MemberCreditJournalService`.
 
-## Alur fase 3: potong gaji
+## Data lama yang dipertahankan
 
-```
-Buat daftar tagihan (pemberi kerja + "jatuh tempo sampai")
-        │  hanya tagihan jatuh tempo; anggota yang masih ada di daftar lain yang menunggu hasil dilewati
-Unduh daftar Excel ─► kirim ke pemberi kerja ─► pemberi kerja mengisi kolom "Dipotong"
-        │
-Impor hasil potongan
-        │  semua baris diperiksa dulu: nomor anggota ada di daftar, tidak dobel, angka valid,
-        │  tidak melebihi yang ditagih dan tidak melebihi sisa tagihan saat ini
-        │  ada satu yang salah ─► tidak ada yang dicatat, pesan menyebut barisnya
-        ▼
-Tiap potongan = pelunasan "Potong gaji" (langsung berlaku, tagihan tertua dulu, jurnal D 1102 / K 1103)
-```
-
-- Satu daftar hanya bisa diimpor **sekali**. Daftar yang belum diisi hasilnya boleh dibatalkan (alasan wajib).
-- Salah potong dikoreksi dengan **membatalkan pelunasannya** di menu Pelunasan Kredit (izin Bendahara), bukan mengimpor ulang.
-- Menu: *Piutang Anggota → Potong gaji*. Izin `ManagePayroll:MemberCredit`, bawaan untuk Bendahara.
-- Kolom berkas impor: **Nomor Anggota** dan **Dipotong** (kosong atau 0 = tidak terpotong). Angka boleh `250000` atau `250.000`.
+Migrasi `2026_12_20_090000_remove_payroll_and_savings_minimum_from_member_credit` hanya membuang kolom `cooperatives.member_credit_min_savings_balance` (pengaturan saldo minimal) dan izin `ManagePayroll:MemberCredit`. Tabel `member_credit_payroll_batches`, `member_credit_payroll_items`, dan `member_credit_consents` **tidak dihapus**: tabel itu menyimpan bukti asal-usul pelunasan lama (potong gaji dan potong simpanan bersetujuan) dan tidak lagi dibaca kode aplikasi. Metode `payroll_deduction` tetap berlabel **Potong gaji** di riwayat, tetapi tidak bisa dipilih untuk pelunasan baru.
 
 ## Cara pakai
 
 1. **Aktifkan metode:** *Pengaturan → Metode Pembayaran → Tambah*, jenis **Kredit anggota (bayar belakangan)**.
-2. **Isi limit:** *Toko & Penjualan → Piutang Anggota → Limit anggota*. Limit bisa diubah per anggota atau banyak sekaligus, dan alasan wajib diisi. Limit awal Rp0.
-   Untuk potong simpanan, klik **Catat persetujuan potong simpanan** pada anggota yang bersangkutan, dan atur **Saldo minimal simpanan** bila perlu.
+2. **Isi limit:** *Toko & Penjualan → Piutang Anggota → Limit Anggota*. Limit bisa diubah per anggota atau banyak sekaligus, dan alasan wajib diisi. Limit awal Rp0.
 3. **Jual:** di kasir, pilih anggota lalu pilih metode **Kredit anggota**. Layar menampilkan limit, terpakai, sisa, dan jatuh tempo. Struk mencetak **KREDIT**, jatuh tempo, dan total piutang.
-4. **Terima pelunasan:** lewat tombol **Pelunasan kredit** di kasir (uang tunai masuk laci shift), atau lewat *Piutang Anggota → Terima pelunasan*. Metode: Tunai, Transfer bank, atau **Potong simpanan sukarela**. Bukti pelunasan langsung dicetak.
-5. **Pantau:** gunakan *Piutang Anggota* (daftar tagihan dan ringkasan), *Kartu piutang* (riwayat dengan saldo berjalan, bisa diekspor), dan *Umur piutang* (belum jatuh tempo, 1–30, 31–60, >60 hari, bisa diekspor).
+4. **Terima pelunasan:** lewat tombol **Pelunasan kredit** di kasir (uang tunai masuk laci shift), atau lewat tombol **Terima pelunasan** di kanan atas halaman *Piutang Anggota*. Metode: Tunai, Transfer bank, atau **Potong simpanan sukarela**. Bukti pelunasan langsung dicetak.
+5. **Pantau:** gunakan tab *Tagihan* (daftar tagihan dan ringkasan; nomor transaksi membuka detail transaksi kasir), *Kartu piutang* (menu ⋮ pada baris; riwayat dengan saldo berjalan, bisa diekspor), dan tab *Umur Piutang* (belum jatuh tempo, 1–30, 31–60, >60 hari, bisa diekspor).
 
 ## Hak akses
 
@@ -104,7 +86,7 @@ Izin baru ada di *Peran (Shield)*. Seeder [`MemberCreditPermissionSeeder`](../..
 |---|---|---|
 | `SellOnCredit:MemberCredit` | Menjual kredit dalam limit | Ketua, WK Usaha, WK Anggota, Sekretaris |
 | `ApproveOverLimit:MemberCredit` | Menyetujui penjualan lewat limit | Ketua, WK Usaha |
-| `ManageLimit:MemberCredit` | Mengatur limit, mencatat/mencabut persetujuan potong simpanan, mengatur saldo minimal | Ketua, WK Usaha |
+| `ManageLimit:MemberCredit` | Mengatur limit | Ketua, WK Usaha |
 | `ReceivePayment:MemberCredit` | Menerima pelunasan | Semua peran di atas + Bendahara |
 | `CancelPayment:MemberCredit` | Membatalkan pelunasan | Bendahara |
 | `WriteOff:MemberCredit` | Menghapus buku piutang | Bendahara |
@@ -125,36 +107,27 @@ Semua pengguna kasir bisa melihat sisa limit saat menjual. Tagihan dan pembayara
 | [`app/Services/MemberCreditJournalService.php`](../../app/Services/MemberCreditJournalService.php) | Jurnal pelunasan, pengembalian, pembatalan, hapus buku |
 | [`app/Services/MemberReceivablePaymentReceiptBuilder.php`](../../app/Services/MemberReceivablePaymentReceiptBuilder.php) | Bukti pelunasan untuk printer thermal |
 | [`app/Models/MemberReceivable.php`](../../app/Models/MemberReceivable.php), [`MemberReceivablePayment.php`](../../app/Models/MemberReceivablePayment.php), [`MemberReceivableAllocation.php`](../../app/Models/MemberReceivableAllocation.php), [`MemberCreditLimitChange.php`](../../app/Models/MemberCreditLimitChange.php) | Model tagihan, pembayaran, alokasi, jejak limit |
-| [`app/Filament/Resources/MemberReceivables/`](../../app/Filament/Resources/MemberReceivables/) | Menu **Piutang Anggota**: daftar tagihan, detail, Limit anggota, Kartu piutang, Umur piutang, aksi Terima pelunasan dan Hapus buku |
-| [`app/Filament/Resources/MemberReceivablePayments/`](../../app/Filament/Resources/MemberReceivablePayments/) | Menu **Pelunasan Kredit**: konfirmasi transfer, batal, cetak bukti |
+| [`app/Filament/Clusters/PiutangAnggota/`](../../app/Filament/Clusters/PiutangAnggota/) | Cluster **Piutang Anggota** dengan subnavigasi Tagihan, Pelunasan, Limit Anggota, Umur Piutang |
+| [`app/Filament/Resources/MemberReceivables/`](../../app/Filament/Resources/MemberReceivables/) | Tab **Tagihan**: daftar tagihan, detail, Kartu piutang, aksi Terima pelunasan dan Hapus buku |
+| [`app/Filament/Resources/MemberReceivablePayments/`](../../app/Filament/Resources/MemberReceivablePayments/) | Tab **Pelunasan**: konfirmasi transfer, batal, cetak bukti |
+| [`app/Filament/Pages/MemberCredit/`](../../app/Filament/Pages/MemberCredit/) | Tab **Limit Anggota** dan **Umur Piutang** |
 | [`app/Policies/MemberReceivablePolicy.php`](../../app/Policies/MemberReceivablePolicy.php), [`MemberReceivablePaymentPolicy.php`](../../app/Policies/MemberReceivablePaymentPolicy.php) | Aturan akses, dibatasi per koperasi |
 | [`app/Exports/MemberCreditSheetExport.php`](../../app/Exports/MemberCreditSheetExport.php) | Ekspor Excel kartu dan umur piutang |
-| [`resources/views/filament/member-credit/`](../../resources/views/filament/member-credit/) | Tampilan kartu piutang, daftar tagihan terbuka, dan halaman tabel |
+| [`resources/views/filament/member-credit/`](../../resources/views/filament/member-credit/) | Tampilan kartu piutang, ringkasan form pelunasan, dan halaman tabel |
 | [`database/seeders/MemberCreditPermissionSeeder.php`](../../database/seeders/MemberCreditPermissionSeeder.php) | Pemetaan izin ke peran |
 | [`tests/Feature/MemberCreditTest.php`](../../tests/Feature/MemberCreditTest.php) | Tes kriteria terima fase 1 (17 tes) |
 | [`tests/Feature/Filament/MemberCreditPagesTest.php`](../../tests/Feature/Filament/MemberCreditPagesTest.php) | Tes layar panel: tagihan, limit, kartu, umur piutang, pelunasan, isolasi koperasi |
 
-#### Fase 2
+#### Potong simpanan sukarela
 
 | Berkas | Isi |
 |---|---|
-| [`database/migrations/2026_12_17_000003_add_savings_deduction_to_member_credit.php`](../../database/migrations/2026_12_17_000003_add_savings_deduction_to_member_credit.php) | Kolom `member_credit_min_savings_balance` di `cooperatives`, tabel `member_credit_consents`, kolom `saving_transaction_id` di pelunasan |
-| [`app/Models/MemberCreditConsent.php`](../../app/Models/MemberCreditConsent.php) | Persetujuan tertulis potong simpanan (dicabut, tidak dihapus) |
-| [`app/Services/MemberCreditService.php`](../../app/Services/MemberCreditService.php) | `deductVoluntarySavings()`, `creditBackToSavings()`, `recordConsent()`, `revokeConsent()`, `minimumSavingsBalance()`, `savingsDeductionInfo()`; pembatalan dan retur mengembalikan saldo |
+| [`database/migrations/2026_12_17_000003_add_savings_deduction_to_member_credit.php`](../../database/migrations/2026_12_17_000003_add_savings_deduction_to_member_credit.php) | Kolom `saving_transaction_id` di pelunasan (juga membuat tabel `member_credit_consents` dan kolom saldo minimal, yang kini tidak dipakai) |
+| [`database/migrations/2026_12_20_090000_remove_payroll_and_savings_minimum_from_member_credit.php`](../../database/migrations/2026_12_20_090000_remove_payroll_and_savings_minimum_from_member_credit.php) | Membuang kolom saldo minimal dan izin `ManagePayroll:MemberCredit` |
+| [`app/Services/MemberCreditService.php`](../../app/Services/MemberCreditService.php) | `deductVoluntarySavings()`, `creditBackToSavings()`, `savingsDeductionInfo()`, `previewPayment()`; pembatalan dan retur mengembalikan saldo |
 | [`app/Services/MemberCreditJournalService.php`](../../app/Services/MemberCreditJournalService.php), [`AutoJournalService.php`](../../app/Services/AutoJournalService.php) | Jurnal D 2101 / K 1103; transaksi simpanan bertanda `[MEMBER_CREDIT_OFFSET]` tidak dijurnal sebagai penarikan |
-| [`ManageCreditLimits.php`](../../app/Filament/Resources/MemberReceivables/Pages/ManageCreditLimits.php), [`ReceivePaymentAction.php`](../../app/Filament/Resources/MemberReceivables/Actions/ReceivePaymentAction.php) | Aksi persetujuan, saldo minimal, dan info saldo di form pelunasan |
-| [`tests/Feature/MemberCreditSavingsTest.php`](../../tests/Feature/MemberCreditSavingsTest.php) | 9 tes fase 2 |
-
-#### Fase 3
-
-| Berkas | Isi |
-|---|---|
-| [`database/migrations/2026_12_17_000004_create_member_credit_payroll_tables.php`](../../database/migrations/2026_12_17_000004_create_member_credit_payroll_tables.php) | Tabel daftar (`member_credit_payroll_batches`) dan isinya per anggota (`member_credit_payroll_items`) |
-| [`app/Models/MemberCreditPayrollBatch.php`](../../app/Models/MemberCreditPayrollBatch.php), [`MemberCreditPayrollItem.php`](../../app/Models/MemberCreditPayrollItem.php) | Model daftar dan isinya |
-| [`app/Services/MemberCreditPayrollService.php`](../../app/Services/MemberCreditPayrollService.php) | `createBatch()`, `exportRows()`, `importResults()`, `cancelBatch()` |
-| [`app/Imports/MemberCreditPayrollImport.php`](../../app/Imports/MemberCreditPayrollImport.php) | Pembaca berkas hasil potongan |
-| [`app/Filament/Resources/MemberReceivables/Pages/ManagePayrollDeductions.php`](../../app/Filament/Resources/MemberReceivables/Pages/ManagePayrollDeductions.php) | Layar daftar, unduh, impor, batalkan |
-| [`tests/Feature/MemberCreditPayrollTest.php`](../../tests/Feature/MemberCreditPayrollTest.php) | 9 tes fase 3 |
+| [`ReceivePaymentAction.php`](../../app/Filament/Resources/MemberReceivables/Actions/ReceivePaymentAction.php), [`payment-summary.blade.php`](../../resources/views/filament/member-credit/payment-summary.blade.php) | Form pelunasan dengan ringkasan anggota, saldo, urutan tagihan, dan hasil akhir |
+| [`tests/Feature/MemberCreditSavingsTest.php`](../../tests/Feature/MemberCreditSavingsTest.php) | Tes potong simpanan |
 
 ### Diubah (fase 1)
 
@@ -186,9 +159,9 @@ Semua pengguna kasir bisa melihat sisa limit saat menjual. Tagihan dan pembayara
 | A5 Bayar sebagian | Boleh, tagihan tertua dulu | `MemberCreditService::allocate()` |
 | A6 Lewat limit | Hanya dengan persetujuan pengurus toko dan alasan | Izin `ApproveOverLimit:MemberCredit` |
 | A7 Campur tunai + kredit | Tidak | — |
-| A8 Potong simpanan | Dengan persetujuan tertulis anggota | `MemberCreditService::deductVoluntarySavings()` |
-| A9 Saldo minimal | Diatur pengurus per koperasi, bawaan Rp0 | Tombol *Saldo minimal simpanan* |
-| A10 Potong gaji | Ekspor daftar tagihan, impor hasil potongan | `MemberCreditPayrollService` |
+| A8 Potong simpanan | Langsung dari saldo Simpanan Sukarela, tanpa persetujuan tertulis | `MemberCreditService::deductVoluntarySavings()` |
+| A9 Saldo minimal | Tidak ada; saldo boleh dipakai sampai habis | — |
+| A10 Potong gaji | Dihapus | — |
 | A11 Anggota keluar | Ditahan sampai lunas | `assertNoOutstandingReceivable()` |
 | A12 SHU | Dihitung saat belanja (tidak ada perubahan; penjualan POS selesai sudah dihitung) | `ShuDistributionService` |
 | A13 Hapus buku | Hanya bendahara, dengan nomor keputusan pengurus | Izin `WriteOff:MemberCredit` |
@@ -207,5 +180,5 @@ Semua pengguna kasir bisa melihat sisa limit saat menjual. Tagihan dan pembayara
 ```bash
 php artisan migrate
 php artisan db:seed --class=MemberCreditPermissionSeeder
-php artisan test --compact tests/Feature/MemberCreditTest.php tests/Feature/MemberCreditSavingsTest.php tests/Feature/MemberCreditPayrollTest.php tests/Feature/Filament/MemberCreditPagesTest.php
+php artisan test --compact tests/Feature/MemberCreditTest.php tests/Feature/MemberCreditSavingsTest.php tests/Feature/Filament/MemberCreditPagesTest.php
 ```

@@ -10,9 +10,8 @@ Anggota bisa belanja di kasir dulu dan bayar belakangan, dalam batas limit yang 
 ```
 Atur limit ──► Belanja kredit di kasir ──► Tagihan (piutang) ──► Pelunasan ──► Lunas
                                                                   │
-                          Fase 1: tunai / transfer                │
-                          Fase 2: potong Simpanan Sukarela        │
-                          Fase 3: potong gaji (impor hasil)       ▼
+                          Tunai / transfer                        │
+                          Potong Simpanan Sukarela                ▼
                                                         Kartu piutang & umur piutang
 ```
 
@@ -21,8 +20,7 @@ Atur limit ──► Belanja kredit di kasir ──► Tagihan (piutang) ──�
 3. **Pelunasan**, tagihan tertua dilunasi dulu:
    - **Tunai**: masuk laci shift kasir.
    - **Transfer**: menunggu konfirmasi bendahara.
-   - **Potong simpanan sukarela** (fase 2): perlu persetujuan tertulis anggota dan menyisakan saldo minimal.
-   - **Potong gaji** (fase 3): buat daftar tagihan jatuh tempo, kirim ke pemberi kerja, lalu impor hasil potongannya. Satu daftar hanya bisa diimpor sekali.
+   - **Potong simpanan sukarela**: langsung dari saldo Simpanan Sukarela anggota. Tanpa persetujuan tertulis dan tanpa saldo minimal; saldo boleh dipakai sampai habis. Ditolak hanya bila anggota tidak punya rekening Simpanan Sukarela, saldo tidak cukup, jumlah tidak valid, atau melebihi sisa piutang.
 4. **Retur** belanja kredit membatalkan tagihan dan mengembalikan stok dan limit. Kelebihan bayar kembali ke asalnya (tunai atau Simpanan Sukarela).
 5. **Anggota yang masih berutang tidak bisa mengundurkan diri**; piutang macet hanya bisa dihapus buku oleh bendahara dengan keputusan pengurus.
 
@@ -30,17 +28,21 @@ Semua perubahan tagihan tercatat siapa, kapan, dan alasannya. Tagihan dan peluna
 
 ## Arah link (ganti `{koperasi}` dengan slug koperasi)
 
-| Layar | Link | Menu |
+Semua layar piutang ada dalam satu menu **Toko & Penjualan → Piutang Anggota**. Berpindah antar layar lewat tab di atas halaman (Tagihan, Pelunasan, Limit Anggota, Umur Piutang); halaman yang sedang dibuka ditandai.
+
+| Layar | Link | Tab |
 |---|---|---|
 | Kasir (belanja kredit, tombol Pelunasan kredit) | `/admin/{koperasi}/pos` | Kasir |
-| Daftar tagihan, terima pelunasan | `/admin/{koperasi}/piutang-anggota` | Toko & Penjualan → Piutang Anggota |
-| Limit anggota, persetujuan potong simpanan, saldo minimal | `/admin/{koperasi}/piutang-anggota/limit` | tombol **Limit anggota** |
-| Laporan umur piutang | `/admin/{koperasi}/piutang-anggota/umur-piutang` | tombol **Umur piutang** |
-| Kartu piutang per anggota | `/admin/{koperasi}/piutang-anggota/kartu/{id anggota}` | aksi **Kartu piutang** |
-| Potong gaji (buat daftar, unduh, impor) | `/admin/{koperasi}/piutang-anggota/potong-gaji` | tombol **Potong gaji** |
-| Riwayat pelunasan, konfirmasi transfer, pembatalan | `/admin/{koperasi}/pelunasan-kredit` | Toko & Penjualan → Pelunasan Kredit |
+| Daftar tagihan, terima pelunasan | `/admin/{koperasi}/piutang-anggota/tagihan` | Tagihan |
+| Detail tagihan | `/admin/{koperasi}/piutang-anggota/tagihan/{id}` | menu ⋮ → Lihat |
+| Riwayat pelunasan, konfirmasi transfer, pembatalan | `/admin/{koperasi}/piutang-anggota/pelunasan` | Pelunasan |
+| Limit anggota | `/admin/{koperasi}/piutang-anggota/limit-anggota` | Limit Anggota |
+| Laporan umur piutang | `/admin/{koperasi}/piutang-anggota/umur-piutang` | Umur Piutang |
+| Kartu piutang per anggota | `/admin/{koperasi}/piutang-anggota/tagihan/kartu/{id anggota}` | menu ⋮ → Kartu piutang |
 
-Contoh: `http://127.0.0.1:8000/admin/kdmp-kosambi-sukadiri/piutang-anggota`.
+Nomor transaksi di tabel Tagihan adalah tautan ke detail transaksi kasir (`/admin/{koperasi}/pos-transactions/{id}`), hanya untuk pengguna yang berhak melihat transaksi kasir. Tombol **Terima pelunasan** ada di kanan atas halaman Tagihan dan Pelunasan, hanya untuk pengguna dengan izin `ReceivePayment:MemberCredit`. Semua aksi per baris tabel berada dalam satu menu titik tiga di ujung kanan.
+
+Contoh: `http://127.0.0.1:8000/admin/kdmp-kosambi-sukadiri/piutang-anggota/tagihan`.
 
 ## Sebelum dipakai di server
 ```

@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\MemberReceivables\Pages;
 
 use App\Filament\Resources\MemberReceivables\Actions\ReceivePaymentAction;
-use App\Filament\Resources\MemberReceivables\MemberCreditNavigation;
 use App\Filament\Resources\MemberReceivables\MemberReceivableResource;
 use App\Filament\Resources\MemberReceivables\Widgets\MemberReceivableOverview;
 use Filament\Resources\Pages\ListRecords;
@@ -16,7 +15,6 @@ class ListMemberReceivables extends ListRecords
     {
         return [
             ReceivePaymentAction::make(),
-            ...MemberCreditNavigation::actions(current: 'index'),
         ];
     }
 

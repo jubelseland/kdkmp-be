@@ -6,7 +6,6 @@ use App\Models\Cooperative;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryDetail;
 use App\Models\Member;
-use App\Models\MemberCreditConsent;
 use App\Models\MemberReceivable;
 use App\Models\MemberReceivablePayment;
 use App\Models\PaymentMethod;
@@ -22,7 +21,7 @@ use App\Services\PosRefundService;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Fase 2 belanja kredit anggota: pelunasan dengan potong Simpanan Sukarela.
+ * Fase 2 belanja kredit anggota: pelunasan dengan potong Simpanan Sukarela, tanpa persetujuan tertulis dan tanpa saldo minimal.
  * Anggota punya limit Rp500.000, belanja kredit Rp200.000, dan Simpanan Sukarela Rp300.000.
  */
 beforeEach(function () {
@@ -71,20 +70,22 @@ function deductSavings(float $amount)
     return test()->service->receivePayment(test()->member, $amount, MemberReceivablePayment::METHOD_SAVING_DEDUCTION, test()->user);
 }
 
-function grantConsent(): void
-{
-    test()->service->recordConsent(test()->member, test()->user, 'Formulir PS-014/2026');
-}
+it('memotong simpanan tanpa persetujuan tertulis anggota', function () {
+    // Tidak ada langkah persetujuan: anggota yang punya rekening dan saldo langsung bisa dipotong.
+    $payment = deductSavings(50000);
 
-it('menolak potong simpanan tanpa persetujuan tertulis anggota', function () {
-    expect(fn () => deductSavings(50000))->toThrow(RuntimeException::class, 'belum memberi persetujuan tertulis');
+    expect($payment->status)->toBe(MemberReceivablePayment::STATUS_CONFIRMED)
+        ->and((float) $this->savings->refresh()->balance)->toBe(250000.0);
+});
 
-    expect((float) $this->savings->refresh()->balance)->toBe(300000.0)
+it('menolak potong simpanan bila anggota tidak punya rekening Simpanan Sukarela', function () {
+    DB::table('saving_accounts')->where('id', $this->savings->id)->delete();
+
+    expect(fn () => deductSavings(50000))->toThrow(RuntimeException::class, 'belum punya rekening Simpanan Sukarela')
         ->and(MemberReceivablePayment::count())->toBe(0);
 });
 
 it('memotong simpanan sukarela: tagihan berkurang, saldo berkurang, kas shift tidak tersentuh', function () {
-    grantConsent();
 
     $payment = deductSavings(50000);
 
@@ -100,36 +101,84 @@ it('memotong simpanan sukarela: tagihan berkurang, saldo berkurang, kas shift ti
         ->and($this->service->outstandingTotal($this->member->id))->toBe(150000.0);
 });
 
-it('menyisakan saldo minimal yang ditentukan pengurus', function () {
-    grantConsent();
-    $this->service->setMinimumSavingsBalance($this->cooperative->id, 200000);
+it('memakai saldo simpanan sampai habis, tanpa saldo minimal', function () {
+    $this->savings->forceFill(['balance' => 200000])->save();
 
-    expect($this->service->savingsDeductionInfo($this->member)['available'])->toBe(100000.0);
+    expect($this->service->savingsDeductionInfo($this->member))->toBe(['has_account' => true, 'balance' => 200000.0]);
 
-    expect(fn () => deductSavings(150000))->toThrow(RuntimeException::class, 'minimal Rp 200.000');
-    expect((float) $this->savings->refresh()->balance)->toBe(300000.0);
+    $payment = deductSavings(200000);
 
-    deductSavings(100000);
-
-    expect((float) $this->savings->refresh()->balance)->toBe(200000.0);
+    expect((float) $this->savings->refresh()->balance)->toBe(0.0)
+        ->and($this->service->outstandingTotal($this->member->id))->toBe(0.0)
+        ->and($payment->status)->toBe(MemberReceivablePayment::STATUS_CONFIRMED);
 });
 
-it('menolak potong simpanan setelah persetujuan dicabut, dan persetujuan baru menggantikan yang lama', function () {
-    grantConsent();
-    $first = $this->service->activeConsent($this->member->id);
+it('menolak potong simpanan yang melebihi saldo', function () {
+    $this->savings->forceFill(['balance' => 100000])->save();
 
-    $this->service->revokeConsent($first, $this->user, 'Anggota menarik persetujuan');
-    expect(fn () => deductSavings(10000))->toThrow(RuntimeException::class, 'belum memberi persetujuan');
+    expect(fn () => deductSavings(150000))->toThrow(RuntimeException::class, 'tidak cukup')
+        ->and((float) $this->savings->refresh()->balance)->toBe(100000.0)
+        ->and(MemberReceivablePayment::count())->toBe(0);
+});
 
-    grantConsent();
-    $this->service->recordConsent($this->member, $this->user, 'Formulir PS-099/2026');
+it('menolak potong simpanan yang melebihi sisa piutang, walau saldo cukup', function () {
+    expect(fn () => deductSavings(250000))->toThrow(RuntimeException::class, 'melebihi sisa tagihan')
+        ->and((float) $this->savings->refresh()->balance)->toBe(300000.0);
+});
 
-    expect(MemberCreditConsent::where('member_id', $this->member->id)->whereNull('revoked_at')->count())->toBe(1)
-        ->and($this->service->activeConsent($this->member->id)->reference)->toBe('Formulir PS-099/2026');
+it('menolak jumlah bayar yang tidak valid', function () {
+    expect(fn () => deductSavings(0))->toThrow(RuntimeException::class, 'harus lebih dari nol')
+        ->and(fn () => deductSavings(-5000))->toThrow(RuntimeException::class, 'harus lebih dari nol');
+});
+
+it('tidak lagi menerima pelunasan baru lewat potong gaji, tetapi riwayat lamanya tetap terbaca', function () {
+    expect(fn () => $this->service->receivePayment($this->member, 10000, MemberReceivablePayment::METHOD_PAYROLL_DEDUCTION, $this->user))
+        ->toThrow(RuntimeException::class, 'potong gaji sudah tidak tersedia');
+
+    expect(MemberReceivablePayment::selectableMethodLabels())->not->toHaveKey(MemberReceivablePayment::METHOD_PAYROLL_DEDUCTION)
+        ->and(MemberReceivablePayment::methodLabels())->toHaveKey(MemberReceivablePayment::METHOD_PAYROLL_DEDUCTION);
+
+    // Pelunasan lama bermetode potong gaji tetap bisa dibaca di kartu piutang.
+    $legacy = MemberReceivablePayment::create([
+        'cooperative_id' => $this->cooperative->id, 'member_id' => $this->member->id, 'payment_number' => 'PLK-LAMA-1',
+        'direction' => MemberReceivablePayment::DIRECTION_PAYMENT, 'method' => MemberReceivablePayment::METHOD_PAYROLL_DEDUCTION,
+        'amount' => 20000, 'status' => MemberReceivablePayment::STATUS_CONFIRMED, 'received_by' => $this->user->id,
+        'paid_at' => now(), 'confirmed_at' => now(), 'confirmed_by' => $this->user->id,
+    ]);
+
+    expect($this->service->ledger($this->member)->pluck('description')->implode(' '))->toContain('PLK-LAMA-1')
+        ->and($legacy->refresh()->method)->toBe('payroll_deduction');
+});
+
+it('pratinjau pelunasan menunjukkan urutan tagihan tertua dan hasil akhirnya tanpa menyimpan apa pun', function () {
+    $second = PosTransaction::create([
+        'cooperative_id' => $this->cooperative->id, 'store_id' => $this->store->id, 'member_id' => $this->member->id,
+        'cashier_id' => $this->user->id, 'payment_method_id' => $this->credit->id, 'subtotal' => 100000, 'total_amount' => 100000, 'cash_received' => 0,
+        'change_amount' => 0, 'status' => 'completed', 'transaction_date' => now()->addDay(),
+    ]);
+    DB::transaction(fn () => $this->service->recordCreditSale($second, $this->user));
+
+    $preview = $this->service->previewPayment($this->member, 250000, MemberReceivablePayment::METHOD_SAVING_DEDUCTION);
+
+    expect($preview['outstanding'])->toBe(300000.0)
+        ->and($preview['max_amount'])->toBe(300000.0)
+        ->and($preview['lines'])->toHaveCount(2)
+        ->and($preview['lines'][0]['applied'])->toBe(200000.0)
+        ->and($preview['lines'][0]['remaining'])->toBe(0.0)
+        ->and($preview['lines'][1]['applied'])->toBe(50000.0)
+        ->and($preview['remaining_debt'])->toBe(50000.0)
+        ->and($preview['savings_after'])->toBe(50000.0)
+        ->and($preview['error'])->toBeNull();
+
+    expect(MemberReceivablePayment::count())->toBe(0)
+        ->and((float) $this->savings->refresh()->balance)->toBe(300000.0);
+
+    $tooMuch = $this->service->previewPayment($this->member, 350000, MemberReceivablePayment::METHOD_SAVING_DEDUCTION);
+    expect($tooMuch['error'])->toContain('melebihi sisa piutang')
+        ->and($tooMuch['applied_total'])->toBe(0.0);
 });
 
 it('menjurnal potong simpanan sebagai Debit 2101 Kredit 1103, bukan penarikan tunai', function () {
-    grantConsent();
     $payment = deductSavings(50000);
 
     $accountId = fn (string $code) => ChartOfAccount::where('code', $code)->value('id');
@@ -145,7 +194,6 @@ it('menjurnal potong simpanan sebagai Debit 2101 Kredit 1103, bukan penarikan tu
 });
 
 it('mengembalikan saldo simpanan saat potong simpanan dibatalkan', function () {
-    grantConsent();
     $payment = deductSavings(50000);
 
     $this->service->cancelPayment($payment, $this->user, 'Salah anggota');
@@ -160,7 +208,6 @@ it('mengembalikan saldo simpanan saat potong simpanan dibatalkan', function () {
 });
 
 it('retur belanja yang dibayar dengan potong simpanan mengembalikan ke simpanan, bukan uang tunai', function () {
-    grantConsent();
     deductSavings(50000);
 
     app(PosRefundService::class)->refund($this->sale->refresh(), $this->user, 'Batal beli');
@@ -179,7 +226,6 @@ it('retur belanja yang dibayar dengan potong simpanan mengembalikan ke simpanan,
 it('semua jurnal seimbang dan saldo piutang 1103 sama dengan kartu piutang', function () {
     // Transaksi uji dibuat langsung, jadi jurnal penjualannya (Debit 1103 Piutang) dibuat di sini.
     AutoJournalService::createFromPosTransaction($this->sale);
-    grantConsent();
     deductSavings(80000);
     $cancelled = deductSavings(20000);
     $this->service->cancelPayment($cancelled, $this->user, 'Salah input');
@@ -196,7 +242,6 @@ it('semua jurnal seimbang dan saldo piutang 1103 sama dengan kartu piutang', fun
 });
 
 it('tidak memotong simpanan anggota koperasi lain', function () {
-    grantConsent();
     $other = Cooperative::create(['name' => 'Koperasi Lain', 'slug' => 'koperasi-lain-2', 'village_id' => 1, 'status' => 'active', 'type' => CooperativeType::Umum]);
     $outsider = User::factory()->create(['cooperative_id' => $other->id]);
 

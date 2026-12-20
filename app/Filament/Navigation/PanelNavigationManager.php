@@ -57,7 +57,7 @@ class PanelNavigationManager extends NavigationManager
             return;
         }
 
-        $registered = array_flip([...$this->panel->getResources(), ...$this->panel->getPages()]);
+        $registered = array_flip([...$this->panel->getResources(), ...$this->panel->getPages(), ...$this->panel->getClusters()]);
         $specs = [];
 
         foreach (CooperativeMenu::pinned() as $class => $spec) {

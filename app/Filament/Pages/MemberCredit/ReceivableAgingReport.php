@@ -1,17 +1,20 @@
 <?php
 
-namespace App\Filament\Resources\MemberReceivables\Pages;
+namespace App\Filament\Pages\MemberCredit;
 
 use App\Exports\MemberCreditSheetExport;
-use App\Filament\Resources\MemberReceivables\MemberCreditNavigation;
+use App\Filament\Clusters\PiutangAnggota\PiutangAnggotaCluster;
 use App\Filament\Resources\MemberReceivables\MemberReceivableResource;
+use App\Filament\Support\RowActions;
 use App\Models\Member;
 use App\Models\User;
 use App\Services\MemberCreditService;
 use App\Support\SafePermission;
+use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
-use Filament\Resources\Pages\Page;
+use Filament\Pages\Page;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -38,13 +41,21 @@ class ReceivableAgingReport extends Page implements HasTable
         'overdue_60_plus' => ['> 60 hari', 61, null],
     ];
 
-    protected static string $resource = MemberReceivableResource::class;
+    protected static ?string $cluster = PiutangAnggotaCluster::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChartBar;
+
+    protected static ?string $slug = 'umur-piutang';
+
+    protected static ?string $navigationLabel = 'Umur Piutang';
+
+    protected static ?int $navigationSort = 4;
 
     protected string $view = 'filament.member-credit.table-page';
 
     protected static ?string $title = 'Umur Piutang Anggota';
 
-    public static function canAccess(array $parameters = []): bool
+    public static function canAccess(): bool
     {
         $user = Auth::user();
 
@@ -71,7 +82,6 @@ class ReceivableAgingReport extends Page implements HasTable
                     ),
                     'Umur_Piutang_Anggota_'.now()->format('Y-m-d_His').'.xlsx',
                 )),
-            ...MemberCreditNavigation::actions(current: 'aging'),
         ];
     }
 
@@ -138,6 +148,22 @@ class ReceivableAgingReport extends Page implements HasTable
                         default => $query,
                     }),
             ])
-            ->recordUrl(fn (Member $record): string => MemberReceivableResource::getUrl('card', ['member' => $record->id]));
+            ->recordActions([
+                ...RowActions::make([
+                    fn (): Action => Action::make('card')
+                        ->label('Kartu piutang')
+                        ->icon('heroicon-o-identification')
+                        ->url(fn (Member $record): string => MemberReceivableResource::getUrl('card', ['member' => $record->id])),
+                ]),
+            ])
+            // Baris membuka kartu piutang anggota; menunggak ditandai merah.
+            ->recordUrl(fn (Member $record): string => MemberReceivableResource::getUrl('card', ['member' => $record->id]))
+            ->recordClasses(fn (Member $record): ?string => (float) ($record->overdue_1_30 ?? 0) + (float) ($record->overdue_31_60 ?? 0) + (float) ($record->overdue_60_plus ?? 0) > 0
+                ? 'bg-danger-50/60 dark:bg-danger-400/5'
+                : null)
+            ->searchPlaceholder('Cari nama atau nomor anggota')
+            ->emptyStateIcon('heroicon-o-check-circle')
+            ->emptyStateHeading('Tidak ada piutang berjalan')
+            ->emptyStateDescription('Belum ada anggota dengan tagihan kredit yang belum lunas.');
     }
 }

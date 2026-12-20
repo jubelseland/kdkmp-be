@@ -5,7 +5,9 @@ namespace App\Filament\Resources\MemberReceivablePayments\Tables;
 use App\Filament\Resources\MemberReceivablePayments\Actions\CancelPaymentAction;
 use App\Filament\Resources\MemberReceivablePayments\Actions\ConfirmPaymentAction;
 use App\Filament\Resources\MemberReceivablePayments\Actions\PrintPaymentReceiptAction;
+use App\Filament\Support\RowActions;
 use App\Models\MemberReceivablePayment;
+use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
@@ -80,10 +82,18 @@ class MemberReceivablePaymentsTable
                         ->when($data['from'] ?? null, fn (Builder $query, $date) => $query->whereDateFrom('paid_at', $date))
                         ->when($data['until'] ?? null, fn (Builder $query, $date) => $query->whereDateUntil('paid_at', $date))),
             ])
+            ->searchPlaceholder('Cari nomor pelunasan, nama, atau nomor anggota')
+            ->persistFiltersInSession()
+            ->emptyStateIcon('heroicon-o-banknotes')
+            ->emptyStateHeading('Belum ada pelunasan')
+            ->emptyStateDescription('Pelunasan muncul di sini setelah Anda menekan Terima pelunasan di kanan atas, atau dari tombol Pelunasan kredit di kasir.')
+            // Titik tiga hanya bila ≥2 aksi tampil di baris; 1 aksi tampil langsung; 0 aksi tanpa tombol (RowActions).
             ->recordActions([
-                ConfirmPaymentAction::make(),
-                PrintPaymentReceiptAction::make(),
-                CancelPaymentAction::make(),
+                ...RowActions::make([
+                    fn (): Action => ConfirmPaymentAction::make(),
+                    fn (): Action => PrintPaymentReceiptAction::make(),
+                    fn (): Action => CancelPaymentAction::make(),
+                ]),
             ]);
     }
 }

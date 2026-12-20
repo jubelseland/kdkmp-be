@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\MemberReceivables\Actions;
 
 use App\Models\Member;
-use App\Models\MemberReceivable;
 use App\Models\MemberReceivablePayment;
 use App\Models\User;
 use App\Services\MemberCreditService;
@@ -16,9 +15,11 @@ use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
-use Filament\Schemas\Components\Text;
+use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View as ViewComponent;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
@@ -41,7 +42,9 @@ class ReceivePaymentAction
             ->visible(fn (): bool => ($user = Auth::user()) instanceof User
                 && SafePermission::userCanAny($user, [MemberCreditService::PERMISSION_RECEIVE_PAYMENT]))
             ->modalHeading('Terima pelunasan kredit anggota')
-            ->modalWidth('lg')
+            ->modalWidth('2xl')
+            ->extraModalWindowAttributes(['class' => 'pay-modal'], merge: true)
+            ->modalCancelActionLabel('Batal')
             ->modalSubmitActionLabel('Terima pembayaran')
             ->fillForm(fn (): array => [
                 'member_id' => $memberId,
@@ -51,6 +54,7 @@ class ReceivePaymentAction
             ])
             ->schema([
                 Hidden::make('idempotency_key'),
+                ViewComponent::make('filament.member-credit.payment-styles'),
                 Select::make('member_id')
                     ->label('Anggota')
                     ->searchable()
@@ -72,20 +76,10 @@ class ReceivePaymentAction
                         ->get()
                         ->mapWithKeys(fn (Member $member): array => [$member->id => "{$member->full_name} · {$member->member_number}"])
                         ->all()),
-                ViewComponent::make('filament.member-credit.open-receivables')
-                    ->viewData(fn (Get $get): array => [
-                        'receivables' => $get('member_id')
-                            ? MemberReceivable::query()
-                                ->where('member_id', $get('member_id'))
-                                ->where('cooperative_id', self::cooperativeId())
-                                ->open()
-                                ->with('posTransaction')
-                                ->orderBy('transaction_date')
-                                ->orderBy('id')
-                                ->get()
-                            : collect(),
-                    ])
-                    ->visible(fn (Get $get): bool => filled($get('member_id'))),
+                // Satu ringkasan sederhana: sisa piutang (dan saldo simpanan hanya bila Potong Simpanan).
+                ViewComponent::make('filament.member-credit.payment-summary')
+                    ->viewData(fn (Get $get): array => self::viewData($get))
+                    ->visible(fn (Get $get): bool => self::selectedMember($get('member_id')) !== null),
                 TextInput::make('amount')
                     ->label('Jumlah bayar')
                     ->prefix('Rp')
@@ -93,23 +87,61 @@ class ReceivePaymentAction
                     ->numeric()
                     ->minValue(1)
                     ->required()
-                    ->helperText('Boleh bayar sebagian; tagihan tertua dilunasi dulu.'),
-                Select::make('method')
-                    ->label('Metode')
-                    ->options(MemberReceivablePayment::methodLabels())
+                    ->live(debounce: 500)
+                    ->extraInputAttributes(['style' => 'font-size:1.125rem;font-weight:600'])
+                    ->helperText('Boleh bayar sebagian.')
+                    ->suffixAction(
+                        Action::make('payAll')
+                            ->label('Bayar semua')
+                            ->icon(Heroicon::OutlinedCheckCircle)
+                            ->visible(fn (Get $get): bool => self::maxPayable($get) > 0)
+                            ->action(fn (Get $get, Set $set) => $set('amount', self::maxPayable($get))),
+                    )
+                    ->rules([
+                        fn (Get $get): \Closure => function (string $attribute, mixed $value, \Closure $fail) use ($get): void {
+                            $member = self::selectedMember($get('member_id'));
+
+                            if (! $member) {
+                                return;
+                            }
+
+                            $error = app(MemberCreditService::class)->previewPayment($member, self::parseAmount($value), (string) $get('method'))['error'];
+
+                            if ($error !== null) {
+                                $fail($error);
+                            }
+                        },
+                    ]),
+                // Hasil dalam satu kalimat, peringatan shift, dan rincian tagihan yang bisa dibuka.
+                ViewComponent::make('filament.member-credit.payment-result')
+                    ->viewData(fn (Get $get): array => self::viewData($get) + ['noShift' => ! self::currentShiftId()])
+                    ->visible(fn (Get $get): bool => self::selectedMember($get('member_id')) !== null),
+                ToggleButtons::make('method')
+                    ->label('Cara bayar')
+                    ->options(array_intersect_key(self::methodButtonLabels(), MemberReceivablePayment::selectableMethodLabels()))
+                    ->icons([
+                        MemberReceivablePayment::METHOD_CASH => Heroicon::OutlinedBanknotes,
+                        MemberReceivablePayment::METHOD_BANK_TRANSFER => Heroicon::OutlinedBuildingLibrary,
+                        MemberReceivablePayment::METHOD_SAVING_DEDUCTION => Heroicon::OutlinedWallet,
+                    ])
+                    ->inline()
                     ->required()
                     ->live(),
-                Text::make(fn (Get $get): string => self::methodHint($get('method'), $get('member_id')))
-                    ->color('gray'),
                 TextInput::make('reference')
-                    ->label('No. referensi transfer')
+                    ->label('Nomor bukti transfer')
+                    ->helperText('Tulis nomor yang tertera di bukti transfer.')
                     ->maxLength(100)
                     ->required(fn (Get $get): bool => $get('method') === MemberReceivablePayment::METHOD_BANK_TRANSFER)
                     ->visible(fn (Get $get): bool => $get('method') === MemberReceivablePayment::METHOD_BANK_TRANSFER),
-                Textarea::make('notes')
-                    ->label('Catatan')
-                    ->rows(2)
-                    ->maxLength(500),
+                // Catatan opsional: hanya tautan kecil; kolomnya dibuka bila diklik dan isinya tetap tersimpan saat ditutup.
+                Group::make([
+                    ViewComponent::make('filament.member-credit.payment-notes-toggle'),
+                    Textarea::make('notes')
+                        ->label('Catatan (boleh dikosongkan)')
+                        ->rows(2)
+                        ->maxLength(500)
+                        ->extraFieldWrapperAttributes(['x-show' => 'open', 'x-cloak' => true]),
+                ])->extraAttributes(['x-data' => '{ open: false, hasNote: false }']),
             ])
             ->action(function (array $data, Action $action, $livewire): void {
                 $user = Auth::user();
@@ -153,34 +185,53 @@ class ReceivePaymentAction
             });
     }
 
-    private static function methodHint(?string $method, mixed $memberId): string
+    /** Label tombol cara bayar, singkat dan sederhana. */
+    private static function methodButtonLabels(): array
     {
-        if ($method === MemberReceivablePayment::METHOD_BANK_TRANSFER) {
-            return 'Transfer dicatat menunggu konfirmasi. Sisa tagihan berkurang setelah dana dipastikan masuk rekening koperasi.';
+        return [
+            MemberReceivablePayment::METHOD_CASH => 'Tunai',
+            MemberReceivablePayment::METHOD_BANK_TRANSFER => 'Transfer',
+            MemberReceivablePayment::METHOD_SAVING_DEDUCTION => 'Potong Simpanan',
+        ];
+    }
+
+    /** Data untuk tampilan ringkasan dan hasil; dihitung ulang setiap anggota, jumlah, atau cara bayar berubah. */
+    private static function viewData(Get $get): array
+    {
+        $member = self::selectedMember($get('member_id'));
+
+        return $member ? [
+            'member' => $member,
+            'method' => (string) $get('method'),
+            'preview' => app(MemberCreditService::class)->previewPayment($member, self::parseAmount($get('amount')), (string) $get('method')),
+        ] : [];
+    }
+
+    /** Jumlah terbesar yang boleh dibayar untuk anggota dan cara bayar yang dipilih (untuk tombol Bayar semua). */
+    private static function maxPayable(Get $get): float
+    {
+        $member = self::selectedMember($get('member_id'));
+
+        return $member
+            ? app(MemberCreditService::class)->previewPayment($member, 0, (string) $get('method'))['max_amount']
+            : 0.0;
+    }
+
+    private static function selectedMember(mixed $memberId): ?Member
+    {
+        return filled($memberId)
+            ? Member::query()->where('cooperative_id', self::cooperativeId())->find($memberId)
+            : null;
+    }
+
+    /** Jumlah bayar dari isian form: angka biasa, atau teks bertitik ribuan seperti "75.000". */
+    private static function parseAmount(mixed $value): float
+    {
+        if (is_string($value) && preg_match('/^\d{1,3}(\.\d{3})+$|,/', $value)) {
+            return (float) preg_replace('/\D/', '', explode(',', $value)[0]);
         }
 
-        if ($method === MemberReceivablePayment::METHOD_SAVING_DEDUCTION) {
-            $member = $memberId ? Member::query()->where('cooperative_id', self::cooperativeId())->find($memberId) : null;
-
-            if (! $member) {
-                return 'Pilih anggota untuk melihat saldo Simpanan Sukarela.';
-            }
-
-            $info = app(MemberCreditService::class)->savingsDeductionInfo($member);
-            $rupiah = fn (float $amount): string => 'Rp '.number_format($amount, 0, ',', '.');
-
-            if (! $info['has_consent']) {
-                return 'Anggota belum memberi persetujuan tertulis potong simpanan. Catat dulu di halaman Limit anggota.';
-            }
-
-            return $info['has_account']
-                ? "Persetujuan: {$info['consent_reference']}. Saldo Simpanan Sukarela {$rupiah($info['balance'])}, sisa minimal {$rupiah($info['minimum'])}, paling banyak dipotong {$rupiah($info['available'])}."
-                : 'Anggota belum punya rekening Simpanan Sukarela.';
-        }
-
-        return self::currentShiftId()
-            ? 'Uang tunai masuk ke laci shift kasir Anda.'
-            : 'Anda tidak punya shift kasir terbuka; uang tunai dicatat ke kas koperasi.';
+        return is_numeric($value) ? max(0, (float) $value) : 0.0;
     }
 
     private static function cooperativeId(): ?int

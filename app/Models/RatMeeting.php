@@ -113,6 +113,11 @@ class RatMeeting extends Model
         return $this->hasMany(RatMeetingMaterial::class);
     }
 
+    public function agendaItems(): HasMany
+    {
+        return $this->hasMany(RatAgendaItem::class)->orderBy('order');
+    }
+
     public function attendees(): HasMany
     {
         return $this->hasMany(RatMeetingAttendee::class);

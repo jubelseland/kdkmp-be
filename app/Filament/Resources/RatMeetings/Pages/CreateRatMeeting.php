@@ -5,6 +5,7 @@ namespace App\Filament\Resources\RatMeetings\Pages;
 use App\Enums\RatMeetingStatus;
 use App\Filament\Concerns\HasHubResourceBreadcrumb;
 use App\Filament\Resources\RatMeetings\RatMeetingResource;
+use App\Services\RatAgendaService;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Support\Facades\Auth;
@@ -30,6 +31,11 @@ class CreateRatMeeting extends CreateRecord
         $data['status'] = RatMeetingStatus::Draft;
 
         return $data;
+    }
+
+    protected function afterCreate(): void
+    {
+        app(RatAgendaService::class)->createDefaultAgenda($this->getRecord());
     }
 
     protected function getRedirectUrl(): string

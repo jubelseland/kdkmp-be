@@ -6,11 +6,13 @@ use App\Filament\Resources\RatMeetings\Pages\CreateRatMeeting;
 use App\Filament\Resources\RatMeetings\Pages\EditRatMeeting;
 use App\Filament\Resources\RatMeetings\Pages\ListRatMeetings;
 use App\Filament\Resources\RatMeetings\RatMeetingResource;
+use App\Filament\Resources\RatMeetings\RelationManagers\AgendaItemsRelationManager;
 use App\Filament\Resources\RatMeetings\RelationManagers\AttendeesRelationManager;
 use App\Models\Cooperative;
 use App\Models\Member;
 use App\Models\RatMeeting;
 use App\Models\User;
+use App\Services\RatAttendanceService;
 use App\Services\RatMaterialService;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -164,4 +166,55 @@ it('menunda rapat yang kuorumnya tidak tercapai', function (): void {
         ->assertNotified('Rapat ditunda');
 
     expect($meeting->fresh())->session_number->toBe(2)->status->toBe(RatMeetingStatus::Announced);
+});
+
+it('mengisi mata acara bawaan saat RAT tahunan dibuat lalu dapat ditambah', function (): void {
+    Livewire::test(CreateRatMeeting::class)
+        ->fillForm([
+            'meeting_type' => 'tahunan', 'fiscal_year' => 2026, 'mode' => 'tatap_muka',
+            'title' => 'RAT Tahun Buku 2026', 'scheduled_at' => '2027-03-15 09:00', 'location' => 'Balai Desa',
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $meeting = RatMeeting::sole();
+
+    expect($meeting->agendaItems()->count())->toBe(9);
+
+    Livewire::test(AgendaItemsRelationManager::class, ['ownerRecord' => $meeting, 'pageClass' => EditRatMeeting::class])
+        ->assertSee('Penetapan pembagian SHU')
+        ->callTableAction('create', data: ['title' => 'Perubahan AD/ART', 'requires_decision' => true, 'is_special_decision' => true, 'special_threshold_percentage' => 75])
+        ->assertHasNoTableActionErrors();
+
+    expect($meeting->agendaItems()->reorder()->latest('id')->first())
+        ->order->toBe(10)
+        ->is_special_decision->toBeTrue();
+});
+
+it('mencatat keputusan pemungutan suara dari tabel mata acara', function (): void {
+    foreach (range(1, 3) as $i) {
+        Member::create([
+            'cooperative_id' => $this->cooperative->id, 'full_name' => "Anggota {$i}", 'member_number' => "M-00{$i}",
+            'membership_status' => 'active', 'phone' => '0812'.random_int(10000000, 99999999),
+        ]);
+    }
+
+    $meeting = RatMeeting::create([
+        'cooperative_id' => $this->cooperative->id, 'fiscal_year' => 2026, 'meeting_type' => 'luar_biasa',
+        'mode' => 'tatap_muka', 'title' => 'RALB', 'scheduled_at' => '2027-03-15 09:00:00',
+    ]);
+    $item = $meeting->agendaItems()->create(['order' => 1, 'title' => 'Pinjaman bank', 'requires_decision' => true]);
+
+    $meeting = app(RatMaterialService::class)->announce($meeting);
+    $meeting->attendees()->get()->each(fn ($attendee) => app(RatAttendanceService::class)->checkIn($attendee));
+    app(RatAttendanceService::class)->start($meeting->fresh());
+
+    Livewire::test(AgendaItemsRelationManager::class, ['ownerRecord' => $meeting->fresh(), 'pageClass' => EditRatMeeting::class])
+        ->assertSee('1 mata acara belum diputuskan.')
+        ->assertTableActionHidden('edit', $item)
+        ->callTableAction('decide', $item, ['method' => 'voting', 'votes_for' => 2, 'votes_against' => 1, 'votes_abstain' => 0, 'minutes' => 'Setuju pinjaman.'])
+        ->assertHasNoTableActionErrors()
+        ->assertNotified('Mata acara Disetujui');
+
+    expect($item->fresh())->result->toBe('approved')->votes_for->toBe(2);
 });

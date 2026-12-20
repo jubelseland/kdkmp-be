@@ -45,8 +45,16 @@ class RatReadinessService
             ->count();
 
         $shuReady = $shuPeriod && in_array($shuPeriod->status, ['calculated', 'distributed'], true);
+        $decisionItems = $meeting->agendaItems()->where('requires_decision', true)->count();
 
         return [
+            [
+                'key' => 'agenda',
+                'label' => 'Mata acara rapat sudah disusun',
+                'passed' => $decisionItems > 0,
+                'required' => true,
+                'detail' => $decisionItems > 0 ? "{$decisionItems} mata acara memerlukan keputusan." : 'Susun mata acara, minimal satu yang memerlukan keputusan.',
+            ],
             [
                 'key' => 'no_draft_journals',
                 'label' => 'Tidak ada jurnal draft pada tahun buku',

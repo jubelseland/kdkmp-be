@@ -11,6 +11,7 @@ use App\Models\JournalEntryDetail;
 use App\Models\RatMeeting;
 use App\Models\RatMeetingMaterial;
 use App\Models\ShuPeriod;
+use App\Services\RatAgendaService;
 use App\Services\RatMaterialService;
 use App\Services\RatReadinessService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -44,7 +45,7 @@ beforeEach(function (): void {
         }
     };
 
-    $this->meeting = fn (array $attributes = []): RatMeeting => RatMeeting::create([
+    $meetingFactory = fn (array $attributes = []): RatMeeting => RatMeeting::create([
         'cooperative_id' => $this->cooperative->id, 'fiscal_year' => 2026, 'meeting_type' => RatMeetingType::Annual,
         'mode' => 'tatap_muka', 'title' => 'RAT Tahun Buku 2026', 'scheduled_at' => '2027-03-15 09:00:00',
         'status' => RatMeetingStatus::Draft, ...$attributes,
@@ -70,6 +71,14 @@ beforeEach(function (): void {
         ]);
 
         return $period;
+    };
+
+    // RAT tahunan wajib punya mata acara yang memerlukan keputusan sebelum diumumkan.
+    $this->meeting = function (array $attributes = []) use ($meetingFactory): RatMeeting {
+        $meeting = $meetingFactory($attributes);
+        app(RatAgendaService::class)->createDefaultAgenda($meeting);
+
+        return $meeting;
     };
 
     $this->documents = ['board_report_path' => 'rat/lpj.pdf', 'supervisor_report_path' => 'rat/pengawas.pdf', 'work_plan_path' => 'rat/rapb.pdf'];

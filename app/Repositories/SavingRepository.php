@@ -19,6 +19,7 @@ class SavingRepository implements SavingRepositoryInterface
     public function getAccountsByMember(int $memberId, int $cooperativeId): Collection
     {
         return SavingAccount::with(['savingType', 'cooperative'])
+            ->withSum(['savingWithdrawals as reserved_amount' => fn ($query) => $query->whereIn('status', ['requested', 'approved'])], 'amount')
             ->where('member_id', $memberId)
             ->where('cooperative_id', $cooperativeId)
             ->get();
@@ -29,6 +30,7 @@ class SavingRepository implements SavingRepositoryInterface
         return SavingAccount::with(['savingType', 'cooperative', 'savingTransactions' => function ($query) {
             $query->orderBy('created_at', 'desc')->limit(10);
         }])
+            ->withSum(['savingWithdrawals as reserved_amount' => fn ($query) => $query->whereIn('status', ['requested', 'approved'])], 'amount')
             ->where('id', $accountId)
             ->where('member_id', $memberId)
             ->where('cooperative_id', $cooperativeId)
@@ -273,6 +275,7 @@ class SavingRepository implements SavingRepositoryInterface
     public function getBalanceByType(int $memberId, int $cooperativeId): array
     {
         return SavingAccount::with('savingType')
+            ->withSum(['savingWithdrawals as reserved_amount' => fn ($query) => $query->whereIn('status', ['requested', 'approved'])], 'amount')
             ->where('member_id', $memberId)
             ->where('cooperative_id', $cooperativeId)
             ->get()
@@ -284,6 +287,7 @@ class SavingRepository implements SavingRepositoryInterface
                     'saving_type_id' => $firstAccount->saving_type_id,
                     'saving_type_name' => $firstAccount->savingType->name,
                     'total_balance' => (float) $accounts->sum('balance'),
+                    'available_balance' => (float) $accounts->sum('available_balance'),
                     'account_count' => $accounts->count(),
                 ];
             })

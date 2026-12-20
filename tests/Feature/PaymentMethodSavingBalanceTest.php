@@ -4,10 +4,13 @@ use App\Enums\CooperativeType;
 use App\Enums\SavingBalanceScope;
 use App\Filament\Resources\PaymentMethods\Pages\ListPaymentMethods;
 use App\Models\Cooperative;
+use App\Models\Member;
 use App\Models\PaymentMethod;
+use App\Models\SavingAccount;
 use App\Models\SavingType;
 use App\Models\User;
 use App\Repositories\PaymentMethodRepository;
+use App\Services\MemberCreditService;
 use Filament\Actions\CreateAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -126,4 +129,33 @@ it('form mewajibkan cakupan simpanan untuk metode saldo simpanan', function () {
             'requires_proof' => false,
         ])
         ->assertHasActionErrors(['saving_balance_scope' => 'required']);
+});
+
+it('transaksi simpanan internal pelunasan kredit tidak memakai metode saldo simpanan', function () {
+    $balance = savingBalanceMethod(SavingBalanceScope::Voluntary);
+    $cash = PaymentMethod::create([
+        'cooperative_id' => $this->cooperative->id, 'name' => 'Tunai', 'type' => 'cash', 'is_active' => true, 'requires_proof' => false,
+    ]);
+    $member = Member::create([
+        'cooperative_id' => $this->cooperative->id,
+        'full_name' => 'Anggota Internal',
+        'member_number' => 'M-INT-001',
+        'membership_status' => 'active',
+        'phone' => '081200000099',
+    ]);
+    $account = SavingAccount::create([
+        'cooperative_id' => $this->cooperative->id,
+        'member_id' => $member->id,
+        'saving_type_id' => savingTypeFor($this->cooperative, 'Simpanan Sukarela')->id,
+        'account_number' => 'ACC-INT-001',
+        'balance' => 100000,
+        'total_deposits' => 100000,
+        'total_withdrawals' => 0,
+    ]);
+
+    $method = new ReflectionMethod(MemberCreditService::class, 'savingTransaction');
+    $transaction = $method->invoke(app(MemberCreditService::class), $account, 'penarikan', 1000.0, 100000.0, 99000.0, null, 'Uji internal');
+
+    expect($balance->id)->toBeLessThan($cash->id)
+        ->and($transaction->payment_method_id)->toBe($cash->id);
 });

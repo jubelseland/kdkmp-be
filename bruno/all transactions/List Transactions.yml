@@ -10,7 +10,7 @@ http:
     - name: type
       value: ""
       type: query
-      description: savings | loans | orders | withdrawals
+      description: savings | loans | orders | withdrawals | programs | shu
       disabled: true
     - name: status
       value: ""
@@ -55,6 +55,9 @@ docs: |-
     - `loans`: Pembayaran pinjaman
     - `orders`: Pesanan marketplace
     - `withdrawals`: Penarikan simpanan
+    - `programs`: Transaksi program tabungan (setoran, penarikan, booking, pengembalian)
+    - `shu`: SHU yang sudah dibayarkan
+  - `loans` juga memuat pencairan pinjaman (`loan_disbursement`)
   - `status` (optional): Filter berdasarkan status transaksi
   - `date_from` (optional): Filter dari tanggal (YYYY-MM-DD)
   - `date_to` (optional): Filter sampai tanggal (YYYY-MM-DD)

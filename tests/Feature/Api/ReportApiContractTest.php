@@ -2,8 +2,6 @@
 
 use App\Enums\CooperativeType;
 use App\Models\Cooperative;
-use App\Models\CooperativeDocument;
-use App\Models\CooperativeDocumentType;
 use App\Models\Loan;
 use App\Models\LoanPayment;
 use App\Models\LoanType;
@@ -102,43 +100,6 @@ beforeEach(function () {
         'order_date' => '2026-07-20 09:00:00',
         'created_at' => '2026-07-20 09:00:00',
     ]);
-});
-
-it('mengunci kontrak ringkasan report', function () {
-    $response = $this->actingAs($this->user)->getJson('/api/reports/summary');
-
-    $response->assertSuccessful()
-        ->assertJsonPath('success', true)
-        ->assertJsonPath('data.members.total', 1)
-        ->assertJsonPath('data.members.male', 1)
-        ->assertJsonPath('data.members.female', 0)
-        ->assertJsonPath('data.savings.total', 125000)
-        ->assertJsonPath('data.savings.by_type.0.code', 'SUKARELA-REPORT')
-        ->assertJsonPath('data.cooperative.name', 'Koperasi Report')
-        ->assertJsonPath('data.cooperative.established_date', '2020-01-15')
-        ->assertJsonPath('data.ad.file_exists', false)
-        ->assertJsonPath('data.art.file_exists', false)
-        ->assertJsonStructure([
-            'data' => [
-                'members' => ['total', 'male', 'female'],
-                'savings' => [
-                    'total',
-                    'by_type' => [['id', 'code', 'name', 'total_balance']],
-                ],
-                'cooperative' => [
-                    'id',
-                    'name',
-                    'legal_number',
-                    'address',
-                    'phone',
-                    'email',
-                    'established_date',
-                    'logo',
-                ],
-                'ad' => ['file_exists', 'file_url', 'file_name'],
-                'art' => ['file_exists', 'file_url', 'file_name'],
-            ],
-        ]);
 });
 
 it('mengunci kontrak transaksi report dengan pagination database', function () {
@@ -331,75 +292,6 @@ it('tidak menampilkan transaksi anggota lain', function () {
         ->assertSuccessful()
         ->assertJsonPath('meta.pagination.total', 2)
         ->assertJsonMissing(['reference_number' => 'TRX-REPORT-OTHER']);
-});
-
-/** Unggah berkas AD/ART lewat tabel dokumen koperasi, seperti tab Dokumen di panel. */
-function uploadLegalDocument(Cooperative $cooperative, string $code, string $path): void
-{
-    Storage::disk('s3')->put($path, 'pdf');
-
-    $type = CooperativeDocumentType::query()->firstOrCreate(['code' => $code], ['name' => strtoupper($code)]);
-
-    CooperativeDocument::create([
-        'cooperative_id' => $cooperative->id,
-        'cooperative_document_type_id' => $type->id,
-        'file_path' => $path,
-        'uploaded_at' => now(),
-    ]);
-}
-
-it('membaca AD dan ART dari tab Dokumen', function (string $code) {
-    uploadLegalDocument($this->cooperative, $code, "cooperatives/documents/{$code}-baru.pdf");
-
-    $this->actingAs($this->user)->getJson('/api/reports/summary')
-        ->assertSuccessful()
-        ->assertJsonPath("data.{$code}.file_exists", true)
-        ->assertJsonPath("data.{$code}.file_name", "{$code}-baru.pdf");
-
-    $this->actingAs($this->user)->get("/api/reports/download-{$code}")
-        ->assertSuccessful()
-        ->assertHeader('Content-Type', 'application/pdf');
-})->with(['ad', 'art']);
-
-it('mendahulukan tab Dokumen daripada berkas lama pada data koperasi', function () {
-    Storage::disk('s3')->put('cooperatives/ad/lama.pdf', 'pdf');
-    $this->cooperative->update(['ad_file' => 'cooperatives/ad/lama.pdf']);
-    uploadLegalDocument($this->cooperative, 'ad', 'cooperatives/documents/ad-baru.pdf');
-
-    $this->actingAs($this->user)->getJson('/api/reports/summary')
-        ->assertJsonPath('data.ad.file_name', 'ad-baru.pdf');
-});
-
-it('memakai berkas lama bila dokumen belum diunggah di tab Dokumen', function () {
-    Storage::disk('s3')->put('cooperatives/ad/lama.pdf', 'pdf');
-    $this->cooperative->update(['ad_file' => 'cooperatives/ad/lama.pdf']);
-
-    $this->actingAs($this->user)->getJson('/api/reports/summary')
-        ->assertJsonPath('data.ad.file_exists', true)
-        ->assertJsonPath('data.ad.file_name', 'lama.pdf')
-        ->assertJsonPath('data.art.file_exists', false);
-
-    $this->actingAs($this->user)->get('/api/reports/download-ad')->assertSuccessful();
-});
-
-it('tidak memakai dokumen milik koperasi lain', function () {
-    $other = Cooperative::create(['slug' => 'koperasi-lain-'.uniqid(), 'name' => 'Lain', 'type' => CooperativeType::Umum, 'status' => 'active']);
-    uploadLegalDocument($other, 'ad', 'cooperatives/documents/ad-lain.pdf');
-
-    $this->actingAs($this->user)->getJson('/api/reports/summary')
-        ->assertJsonPath('data.ad.file_exists', false);
-});
-
-it('mengembalikan stable code saat dokumen koperasi tidak tersedia', function () {
-    $this->actingAs($this->user)
-        ->getJson('/api/reports/download-ad')
-        ->assertNotFound()
-        ->assertJsonPath('code', 'report.ad_unavailable');
-
-    $this->actingAs($this->user)
-        ->getJson('/api/reports/download-art')
-        ->assertNotFound()
-        ->assertJsonPath('code', 'report.art_unavailable');
 });
 
 it('menyatukan pencairan pinjaman, transaksi program, dan SHU dalam report', function () {

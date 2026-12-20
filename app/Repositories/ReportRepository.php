@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Models\Member;
-use App\Models\SavingAccount;
 use App\Repositories\Contracts\ReportRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Query\Builder;
@@ -13,50 +11,6 @@ use Illuminate\Support\Facades\DB;
 
 class ReportRepository implements ReportRepositoryInterface
 {
-    public function activeMemberSummary(int $cooperativeId): array
-    {
-        $summary = Member::query()
-            ->where('cooperative_id', $cooperativeId)
-            ->where('membership_status', 'active')
-            ->selectRaw('COUNT(*) as total')
-            ->selectRaw("SUM(CASE WHEN gender = 'male' THEN 1 ELSE 0 END) as male")
-            ->selectRaw("SUM(CASE WHEN gender = 'female' THEN 1 ELSE 0 END) as female")
-            ->first();
-
-        return [
-            'total' => (int) ($summary?->total ?? 0),
-            'male' => (int) ($summary?->male ?? 0),
-            'female' => (int) ($summary?->female ?? 0),
-        ];
-    }
-
-    public function savingsSummary(int $cooperativeId): array
-    {
-        $total = (float) SavingAccount::query()
-            ->where('cooperative_id', $cooperativeId)
-            ->sum('balance');
-
-        $byType = SavingAccount::query()
-            ->join('saving_types', 'saving_accounts.saving_type_id', '=', 'saving_types.id')
-            ->where('saving_accounts.cooperative_id', $cooperativeId)
-            ->selectRaw('saving_types.id, saving_types.code, saving_types.name, SUM(saving_accounts.balance) as total_balance')
-            ->groupBy('saving_types.id', 'saving_types.code', 'saving_types.name')
-            ->orderBy('saving_types.name')
-            ->get()
-            ->map(fn (object $item): array => [
-                'id' => (int) $item->id,
-                'code' => (string) $item->code,
-                'name' => (string) $item->name,
-                'total_balance' => (float) $item->total_balance,
-            ])
-            ->all();
-
-        return [
-            'total' => $total,
-            'by_type' => $byType,
-        ];
-    }
-
     public function paginateMemberTransactions(
         int $memberId,
         int $cooperativeId,

@@ -120,6 +120,31 @@ count($incomeStatement['expenses']) > 0;
     </x-filament::section>
   </div>
 
+   $memberSummary = $incomeStatement['member_summary'] ?? null; 
+  ($memberSummary && ($memberSummary['member'] + $memberSummary['non_member']) > 0)
+  <x-filament::section>
+    <x-slot name="heading">Pendapatan Usaha: Anggota dan Non Anggota</x-slot>
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div>
+        <div class="text-sm text-gray-500 dark:text-gray-400">Dari anggota</div>
+        <div class="text-xl font-bold text-success-600">Rp {{ number_format($memberSummary['member'], 0, ',', '.') }}</div>
+      </div>
+      <div>
+        <div class="text-sm text-gray-500 dark:text-gray-400">Dari non anggota</div>
+        <div class="text-xl font-bold text-warning-600">Rp {{ number_format($memberSummary['non_member'], 0, ',', '.') }}</div>
+      </div>
+      <div>
+        <div class="text-sm text-gray-500 dark:text-gray-400">Porsi dari anggota</div>
+        <div class="text-xl font-bold">{{ number_format($memberSummary['member_percentage'], 1, ',', '.') }}%</div>
+      </div>
+      <div>
+        <div class="text-sm text-gray-500 dark:text-gray-400">Belum dibedakan</div>
+        <div class="text-xl font-bold">Rp {{ number_format($memberSummary['undifferentiated'], 0, ',', '.') }}</div>
+      </div>
+    </div>
+  </x-filament::section>
+  
+
   <!-- Hierarchical Table -->
   <x-filament::section>
     <x-slot name="heading">Detail Laporan Perhitungan Hasil Usaha</x-slot>

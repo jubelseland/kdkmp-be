@@ -18,6 +18,7 @@ use App\Models\PosTransaction;
 use App\Models\ProgramTransaction;
 use App\Models\SavingTransaction;
 use App\Support\AccountCodes;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -205,6 +206,41 @@ class AutoJournalService
     }
 
     /**
+     * Buat jurnal pembalik (draft) dari jurnal asli: debit dan kredit ditukar, ditautkan lewat reversal_of_id,
+     * dan jurnal asli ditandai sudah dibalik agar tidak bisa dibalik lagi secara manual.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private static function createReversalOf(JournalEntry $original, array $attributes): JournalEntry
+    {
+        $attributes['journal_date'] = app(AccountingPeriodLockService::class)->reversalDate(
+            (int) $original->cooperative_id,
+            $attributes['journal_date'] ?? $original->journal_date,
+            'Pembalikan jurnal'
+        )->toDateString();
+
+        $reversal = JournalEntry::create([
+            ...$attributes,
+            'reversal_of_id' => $original->id,
+        ]);
+
+        foreach ($original->details as $index => $detail) {
+            JournalEntryDetail::create([
+                'journal_entry_id' => $reversal->id,
+                'chart_of_account_id' => $detail->chart_of_account_id,
+                'debit_amount' => $detail->credit_amount,
+                'credit_amount' => $detail->debit_amount,
+                'description' => 'Pembalikan: '.($detail->description ?? ''),
+                'order' => $index,
+            ]);
+        }
+
+        $original->forceFill(['reversed_at' => now(), 'reversed_by' => Auth::id()])->saveQuietly();
+
+        return $reversal;
+    }
+
+    /**
      * Create reversal journal entry for saving transaction
      */
     public static function reverseFromSavingTransaction(SavingTransaction $transaction): ?JournalEntry
@@ -213,6 +249,7 @@ class AutoJournalService
             // Find original journal entry
             $originalJournal = JournalEntry::where('reference_type', SavingTransaction::class)
                 ->where('reference_id', $transaction->id)
+                ->whereNull('reversal_of_id')
                 ->first();
 
             if (! $originalJournal) {
@@ -221,10 +258,8 @@ class AutoJournalService
                 return null;
             }
 
-            // Check if reversal already exists (check by notes containing "Pembalikan")
-            $existingReversal = JournalEntry::where('reference_type', SavingTransaction::class)
-                ->where('reference_id', $transaction->id)
-                ->where('notes', 'LIKE', '%Pembalikan%')
+            // Cek apakah jurnal asli ini sudah pernah dibalik
+            $existingReversal = JournalEntry::where('reversal_of_id', $originalJournal->id)
                 ->first();
 
             if ($existingReversal) {
@@ -233,12 +268,9 @@ class AutoJournalService
                 return $existingReversal;
             }
 
-            // Load original journal details
-            $originalDetails = $originalJournal->details;
-
             // Create reversal journal entry
-            return DB::transaction(function () use ($transaction, $originalJournal, $originalDetails) {
-                $reversalJournal = JournalEntry::create([
+            return DB::transaction(function () use ($transaction, $originalJournal) {
+                $reversalJournal = self::createReversalOf($originalJournal, [
                     'cooperative_id' => $transaction->cooperative_id,
                     'journal_date' => $originalJournal->journal_date,
                     'description' => 'Pembalikan: '.$originalJournal->description,
@@ -248,18 +280,6 @@ class AutoJournalService
                     'status' => 'draft',
                     'notes' => "Pembalikan jurnal otomatis dari transaksi simpanan #{$transaction->reference_number}",
                 ]);
-
-                // Reverse all details (swap debit and credit)
-                foreach ($originalDetails as $index => $detail) {
-                    JournalEntryDetail::create([
-                        'journal_entry_id' => $reversalJournal->id,
-                        'chart_of_account_id' => $detail->chart_of_account_id,
-                        'debit_amount' => $detail->credit_amount, // Swap
-                        'credit_amount' => $detail->debit_amount, // Swap
-                        'description' => 'Pembalikan: '.($detail->description ?? ''),
-                        'order' => $index,
-                    ]);
-                }
 
                 Log::info("Reversal journal created for saving transaction #{$transaction->id}: {$reversalJournal->journal_number}");
 
@@ -572,6 +592,7 @@ class AutoJournalService
             // Find original journal entry
             $originalJournal = JournalEntry::where('reference_type', Loan::class)
                 ->where('reference_id', $loan->id)
+                ->whereNull('reversal_of_id')
                 ->first();
 
             if (! $originalJournal) {
@@ -580,10 +601,8 @@ class AutoJournalService
                 return null;
             }
 
-            // Check if reversal already exists (check by notes containing "Pembalikan")
-            $existingReversal = JournalEntry::where('reference_type', Loan::class)
-                ->where('reference_id', $loan->id)
-                ->where('notes', 'LIKE', '%Pembalikan%')
+            // Cek apakah jurnal asli ini sudah pernah dibalik
+            $existingReversal = JournalEntry::where('reversal_of_id', $originalJournal->id)
                 ->first();
 
             if ($existingReversal) {
@@ -592,12 +611,9 @@ class AutoJournalService
                 return $existingReversal;
             }
 
-            // Load original journal details
-            $originalDetails = $originalJournal->details;
-
             // Create reversal journal entry
-            return DB::transaction(function () use ($loan, $originalJournal, $originalDetails) {
-                $reversalJournal = JournalEntry::create([
+            return DB::transaction(function () use ($loan, $originalJournal) {
+                $reversalJournal = self::createReversalOf($originalJournal, [
                     'cooperative_id' => $loan->cooperative_id,
                     'journal_date' => $originalJournal->journal_date,
                     'description' => 'Pembalikan: '.$originalJournal->description,
@@ -607,18 +623,6 @@ class AutoJournalService
                     'status' => 'draft',
                     'notes' => "Pembalikan jurnal otomatis dari pinjaman #{$loan->loan_number}",
                 ]);
-
-                // Reverse all details (swap debit and credit)
-                foreach ($originalDetails as $index => $detail) {
-                    JournalEntryDetail::create([
-                        'journal_entry_id' => $reversalJournal->id,
-                        'chart_of_account_id' => $detail->chart_of_account_id,
-                        'debit_amount' => $detail->credit_amount, // Swap
-                        'credit_amount' => $detail->debit_amount, // Swap
-                        'description' => 'Pembalikan: '.($detail->description ?? ''),
-                        'order' => $index,
-                    ]);
-                }
 
                 Log::info("Reversal journal created for loan #{$loan->id}: {$reversalJournal->journal_number}");
 
@@ -767,6 +771,7 @@ class AutoJournalService
             // Find original journal entry
             $originalJournal = JournalEntry::where('reference_type', LoanPayment::class)
                 ->where('reference_id', $loanPayment->id)
+                ->whereNull('reversal_of_id')
                 ->first();
 
             if (! $originalJournal) {
@@ -775,10 +780,8 @@ class AutoJournalService
                 return null;
             }
 
-            // Check if reversal already exists (check by notes containing "Pembalikan")
-            $existingReversal = JournalEntry::where('reference_type', LoanPayment::class)
-                ->where('reference_id', $loanPayment->id)
-                ->where('notes', 'LIKE', '%Pembalikan%')
+            // Cek apakah jurnal asli ini sudah pernah dibalik
+            $existingReversal = JournalEntry::where('reversal_of_id', $originalJournal->id)
                 ->first();
 
             if ($existingReversal) {
@@ -787,12 +790,9 @@ class AutoJournalService
                 return $existingReversal;
             }
 
-            // Load original journal details
-            $originalDetails = $originalJournal->details;
-
             // Create reversal journal entry
-            return DB::transaction(function () use ($loanPayment, $originalJournal, $originalDetails) {
-                $reversalJournal = JournalEntry::create([
+            return DB::transaction(function () use ($loanPayment, $originalJournal) {
+                $reversalJournal = self::createReversalOf($originalJournal, [
                     'cooperative_id' => $loanPayment->cooperative_id,
                     'journal_date' => $originalJournal->journal_date,
                     'description' => 'Pembalikan: '.$originalJournal->description,
@@ -802,18 +802,6 @@ class AutoJournalService
                     'status' => 'draft',
                     'notes' => "Pembalikan jurnal otomatis dari pembayaran angsuran #{$loanPayment->reference_number}",
                 ]);
-
-                // Reverse all details (swap debit and credit)
-                foreach ($originalDetails as $index => $detail) {
-                    JournalEntryDetail::create([
-                        'journal_entry_id' => $reversalJournal->id,
-                        'chart_of_account_id' => $detail->chart_of_account_id,
-                        'debit_amount' => $detail->credit_amount, // Swap
-                        'credit_amount' => $detail->debit_amount, // Swap
-                        'description' => 'Pembalikan: '.($detail->description ?? ''),
-                        'order' => $index,
-                    ]);
-                }
 
                 Log::info("Reversal journal created for loan payment #{$loanPayment->id}: {$reversalJournal->journal_number}");
 
@@ -848,10 +836,7 @@ class AutoJournalService
             // Check if journal already exists for this transaction (exclude reversal journals)
             $existingJournal = JournalEntry::where('reference_type', PosTransaction::class)
                 ->where('reference_id', $posTransaction->id)
-                ->where(function ($query): void {
-                    $query->whereNull('notes')
-                        ->orWhere('notes', 'NOT LIKE', '%Pembalikan%');
-                })
+                ->whereNull('reversal_of_id')
                 ->orderBy('id')
                 ->first();
 
@@ -938,10 +923,7 @@ class AutoJournalService
 
                 $existingJournal = JournalEntry::where('reference_type', PosTransaction::class)
                     ->where('reference_id', $posTransaction->id)
-                    ->where(function ($query): void {
-                        $query->whereNull('notes')
-                            ->orWhere('notes', 'NOT LIKE', '%Pembalikan%');
-                    })
+                    ->whereNull('reversal_of_id')
                     ->orderBy('id')
                     ->lockForUpdate()
                     ->first();
@@ -1046,10 +1028,7 @@ class AutoJournalService
                 // Find original journal entry (bukan jurnal pembalik)
                 $originalJournal = JournalEntry::where('reference_type', PosTransaction::class)
                     ->where('reference_id', $posTransaction->id)
-                    ->where(function ($query): void {
-                        $query->whereNull('notes')
-                            ->orWhere('notes', 'NOT LIKE', '%Pembalikan%');
-                    })
+                    ->whereNull('reversal_of_id')
                     ->orderBy('id')
                     ->lockForUpdate()
                     ->first();
@@ -1060,10 +1039,8 @@ class AutoJournalService
                     return null;
                 }
 
-                // Check if reversal already exists (check by notes containing "Pembalikan")
-                $existingReversal = JournalEntry::where('reference_type', PosTransaction::class)
-                    ->where('reference_id', $posTransaction->id)
-                    ->where('notes', 'LIKE', '%Pembalikan%')
+                // Cek apakah jurnal asli ini sudah pernah dibalik
+                $existingReversal = JournalEntry::where('reversal_of_id', $originalJournal->id)
                     ->orderBy('id')
                     ->lockForUpdate()
                     ->first();
@@ -1073,10 +1050,6 @@ class AutoJournalService
 
                     return $existingReversal;
                 }
-
-                // Load original journal details
-                $originalDetails = $originalJournal->details;
-
                 // Retur belanja kredit dibukukan pada hari retur, karena piutangnya berkurang saat itu.
                 $posTransaction->loadMissing('paymentMethod');
                 $journalDate = $posTransaction->paymentMethod?->isMemberCredit()
@@ -1084,7 +1057,7 @@ class AutoJournalService
                     : $originalJournal->journal_date;
 
                 // Create reversal journal entry
-                $reversalJournal = JournalEntry::create([
+                $reversalJournal = self::createReversalOf($originalJournal, [
                     'cooperative_id' => $posTransaction->cooperative_id,
                     'journal_date' => $journalDate,
                     'description' => 'Pembalikan: '.$originalJournal->description,
@@ -1095,18 +1068,6 @@ class AutoJournalService
                     'notes' => "Pembalikan jurnal otomatis dari transaksi POS #{$posTransaction->transaction_number}",
                 ]);
 
-                // Reverse all details (swap debit and credit)
-                foreach ($originalDetails as $index => $detail) {
-                    JournalEntryDetail::create([
-                        'journal_entry_id' => $reversalJournal->id,
-                        'chart_of_account_id' => $detail->chart_of_account_id,
-                        'debit_amount' => $detail->credit_amount, // Swap
-                        'credit_amount' => $detail->debit_amount, // Swap
-                        'description' => 'Pembalikan: '.($detail->description ?? ''),
-                        'order' => $index,
-                    ]);
-                }
-
                 Log::info("Reversal journal created for POS transaction #{$posTransaction->id}: {$reversalJournal->journal_number}");
 
                 return $reversalJournal;
@@ -1116,24 +1077,6 @@ class AutoJournalService
 
             return null;
         }
-    }
-
-    /**
-     * Hapus jurnal pembalik POS (dipakai saat transaksi yang dihapus dipulihkan kembali).
-     */
-    public static function deletePosReversalJournals(PosTransaction $posTransaction): void
-    {
-        JournalEntry::where('reference_type', PosTransaction::class)
-            ->where('reference_id', $posTransaction->id)
-            ->where('notes', 'LIKE', '%Pembalikan%')
-            ->get()
-            ->each(function (JournalEntry $journal): void {
-                try {
-                    $journal->delete();
-                } catch (\Throwable $e) {
-                    Log::warning("Failed to delete reversal journal #{$journal->id} for POS transaction #{$posTransaction->id}: ".$e->getMessage());
-                }
-            });
     }
 
     /**
@@ -1181,7 +1124,7 @@ class AutoJournalService
             if (! $forceCreate && ! $replace) {
                 $existingJournal = JournalEntry::where('reference_type', Inventory::class)
                     ->where('reference_id', $inventory->id)
-                    ->where('notes', 'NOT LIKE', '%Pembalikan%') // Exclude reversal journals
+                    ->whereNull('reversal_of_id')
                     ->first();
 
                 if ($existingJournal) {
@@ -1458,7 +1401,7 @@ class AutoJournalService
             if (! $originalJournal) {
                 $originalJournal = JournalEntry::where('reference_type', Inventory::class)
                     ->where('reference_id', $inventory->id)
-                    ->where('notes', 'NOT LIKE', '%Pembalikan%') // Exclude reversal journals
+                    ->whereNull('reversal_of_id')
                     ->first();
             }
 
@@ -1469,9 +1412,7 @@ class AutoJournalService
             }
 
             // Check if reversal already exists for this specific original journal
-            $existingReversal = JournalEntry::where('reference_type', Inventory::class)
-                ->where('reference_id', $inventory->id)
-                ->where('notes', 'LIKE', "%Reversal dari jurnal #{$originalJournal->journal_number}%")
+            $existingReversal = JournalEntry::where('reversal_of_id', $originalJournal->id)
                 ->first();
 
             if ($existingReversal) {
@@ -1480,12 +1421,9 @@ class AutoJournalService
                 return $existingReversal;
             }
 
-            // Load original journal details
-            $originalDetails = $originalJournal->details;
-
             // Create reversal journal entry
-            return DB::transaction(function () use ($inventory, $originalJournal, $originalDetails) {
-                $reversalJournal = JournalEntry::create([
+            return DB::transaction(function () use ($inventory, $originalJournal) {
+                $reversalJournal = self::createReversalOf($originalJournal, [
                     'cooperative_id' => $inventory->cooperative_id,
                     'journal_date' => $originalJournal->journal_date,
                     'description' => 'Pembalikan: '.$originalJournal->description,
@@ -1495,18 +1433,6 @@ class AutoJournalService
                     'status' => 'draft',
                     'notes' => "Pembalikan jurnal otomatis dari transaksi inventory #{$inventory->reference_number}. Reversal dari jurnal #{$originalJournal->journal_number}",
                 ]);
-
-                // Reverse all details (swap debit and credit)
-                foreach ($originalDetails as $index => $detail) {
-                    JournalEntryDetail::create([
-                        'journal_entry_id' => $reversalJournal->id,
-                        'chart_of_account_id' => $detail->chart_of_account_id,
-                        'debit_amount' => $detail->credit_amount, // Swap
-                        'credit_amount' => $detail->debit_amount, // Swap
-                        'description' => 'Pembalikan: '.($detail->description ?? ''),
-                        'order' => $index,
-                    ]);
-                }
 
                 Log::info("Reversal journal created for inventory #{$inventory->id}: {$reversalJournal->journal_number}");
 
@@ -1755,7 +1681,7 @@ class AutoJournalService
             // Find original journal entry
             $originalJournal = JournalEntry::where('reference_type', Order::class)
                 ->where('reference_id', $order->id)
-                ->where('notes', 'NOT LIKE', '%Pembalikan%') // Exclude reversal journals
+                ->whereNull('reversal_of_id')
                 ->first();
 
             if (! $originalJournal) {
@@ -1765,9 +1691,7 @@ class AutoJournalService
             }
 
             // Check if reversal already exists
-            $existingReversal = JournalEntry::where('reference_type', Order::class)
-                ->where('reference_id', $order->id)
-                ->where('notes', 'LIKE', '%Pembalikan%')
+            $existingReversal = JournalEntry::where('reversal_of_id', $originalJournal->id)
                 ->first();
 
             if ($existingReversal) {
@@ -1776,12 +1700,9 @@ class AutoJournalService
                 return $existingReversal;
             }
 
-            // Load original journal details
-            $originalDetails = $originalJournal->details;
-
             // Create reversal journal entry
-            return DB::transaction(function () use ($order, $originalJournal, $originalDetails) {
-                $reversalJournal = JournalEntry::create([
+            return DB::transaction(function () use ($order, $originalJournal) {
+                $reversalJournal = self::createReversalOf($originalJournal, [
                     'cooperative_id' => $order->cooperative_id,
                     'journal_date' => $originalJournal->journal_date,
                     'description' => 'Pembalikan: '.$originalJournal->description,
@@ -1791,18 +1712,6 @@ class AutoJournalService
                     'status' => 'draft',
                     'notes' => "Pembalikan jurnal otomatis dari order #{$order->order_number}. Reversal dari jurnal #{$originalJournal->journal_number}",
                 ]);
-
-                // Reverse all details (swap debit and credit)
-                foreach ($originalDetails as $index => $detail) {
-                    JournalEntryDetail::create([
-                        'journal_entry_id' => $reversalJournal->id,
-                        'chart_of_account_id' => $detail->chart_of_account_id,
-                        'debit_amount' => $detail->credit_amount, // Swap
-                        'credit_amount' => $detail->debit_amount, // Swap
-                        'description' => 'Pembalikan: '.($detail->description ?? ''),
-                        'order' => $index,
-                    ]);
-                }
 
                 Log::info("Reversal journal created for order #{$order->id}: {$reversalJournal->journal_number}");
 

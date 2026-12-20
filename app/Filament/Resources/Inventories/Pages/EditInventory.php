@@ -3,8 +3,8 @@
 namespace App\Filament\Resources\Inventories\Pages;
 
 use App\Filament\Resources\Inventories\InventoryResource;
+use App\Models\Inventory;
 use App\Models\JournalEntry;
-use Filament\Actions\DeleteAction;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 
@@ -46,10 +46,10 @@ class EditInventory extends EditRecord
 
     protected function getPostedJournal(): ?JournalEntry
     {
-        return JournalEntry::where('reference_type', \App\Models\Inventory::class)
+        return JournalEntry::where('reference_type', Inventory::class)
             ->where('reference_id', $this->record->id)
             ->where('status', 'posted')
-            ->where('notes', 'NOT LIKE', '%Pembalikan%') // Exclude reversal journals
+            ->whereNull('reversal_of_id')
             ->first();
     }
 

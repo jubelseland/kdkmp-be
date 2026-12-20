@@ -1,6 +1,6 @@
 # Marketplace API
 
-Toko, produk, kategori, keranjang, dan pesanan (checkout, ongkir, batalkan, konfirmasi terima).
+Toko, produk, kategori, keranjang, pesanan (checkout, ongkir, batalkan, konfirmasi terima), dan riwayat belanja kasir toko.
 
 Fondasi: [overview](../_conventions/overview.md) · [error handling](../_conventions/error-handling.md) · [pagination](../_conventions/pagination.md) · [idempotency](../_conventions/idempotency.md)
 
@@ -41,6 +41,8 @@ Semua endpoint di modul ini: Sanctum + `member.exists`.
 | POST | `/orders/checkout` | Checkout dari keranjang |
 | PUT | `/orders/{id}/cancel` | Batalkan |
 | PUT | `/orders/{id}/confirm-delivery` | Konfirmasi diterima |
+| GET | `/pos-purchases` | Riwayat belanja di kasir toko (paginated) |
+| GET | `/pos-purchases/{id}` | Detail belanja kasir beserta item |
 
 Tipe produk/toko umum: `grocery` \| `pharmacy` \| `general`.
 
@@ -361,6 +363,52 @@ Bila anggota tidak mengonfirmasi, pesanan `delivered` selesai otomatis setelah 2
 
 ---
 
+## 6. Belanja di kasir toko (POS)
+
+Riwayat belanja anggota di kasir toko (offline), pelengkap `/orders` (online). Cocok untuk tab "Offline" di riwayat belanja.
+
+Syarat: `phone.verified` + `member.exists` (termasuk kasir menautkan anggota saat transaksi). Hanya belanja atas nama member yang login; pembeli umum tidak tampil. Transaksi `cancelled` tidak tampil.
+
+### List
+
+`GET /api/v1/pos-purchases`
+
+| Query | Nilai |
+| --- | --- |
+| `status` | `completed` \| `refunded` |
+| `start_date`, `end_date` | `Y-m-d` (`end_date` ≥ `start_date`) |
+| `page`, `per_page` | default 15, max 100 |
+
+**200** — `data.purchases[]` + `meta.pagination` + `links`, urut tanggal terbaru.
+
+| Field | Keterangan |
+| --- | --- |
+| `id`, `transaction_number` | Nomor struk |
+| `status`, `status_label` | `completed`→Selesai, `refunded`→Dikembalikan |
+| `total_amount`, `items_count` | |
+| `store` | `{ id, name }` |
+| `payment_method` | `{ id, name }` |
+| `receivable` | `null` bila bukan kredit; bila kredit: `status` (`open` \| `overdue` \| `paid` \| …), `status_label`, `amount`, `paid_amount`, `outstanding_amount`, `due_date` |
+| `transaction_date` | `Y-m-d` |
+| `created_at` | ISO `Z` |
+
+`overdue` dihitung saat dibaca (tagihan terbuka yang lewat `due_date`), bukan status tersimpan.
+
+### Detail
+
+`GET /api/v1/pos-purchases/{id}`
+
+Field daftar ditambah `subtotal`, `discount_percentage`, `discount_amount`, `tax_amount`, `cash_received`, `change_amount`, dan `items[]`:
+`id`, `product_id`, `product_name`, `sku`, `image` (URL atau `null`), `unit_label`, `quantity`, `unit_price`, `discount_per_item`, `subtotal`.
+
+Nama produk, SKU, dan harga adalah snapshot saat transaksi. HPP, laba, kasir, dan shift tidak ditampilkan.
+
+| HTTP | `code` |
+| --- | --- |
+| 404 | `pos_purchase.not_found` (bukan milik member, atau sudah dibatalkan) |
+| 422 | `validation_failed` (filter daftar tidak valid) |
+
+---
 ## Ringkasan `code`
 
 | `code` | HTTP | Kapan |
@@ -369,6 +417,7 @@ Bila anggota tidak mengonfirmasi, pesanan `delivered` selesai otomatis setelah 2
 | `product.not_found` | 404 | Produk tidak ada |
 | `category.not_found` | 404 | Kategori tidak ada |
 | `order.not_found` | 404 | Pesanan tidak ada / bukan milik member |
+| `pos_purchase.not_found` | 404 | Belanja kasir tidak ada / bukan milik member / dibatalkan |
 | `order.cart_item_not_found` | 404 | Item keranjang tidak ada |
 | `order.product_not_found` | 404 | Produk saat add cart |
 | `order.payment_method_not_found` | 404 | Metode bayar tidak valid |

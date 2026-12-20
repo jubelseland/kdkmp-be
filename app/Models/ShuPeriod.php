@@ -16,6 +16,7 @@ class ShuPeriod extends Model
         'period_year',
         'period_start_date',
         'period_end_date',
+        'rat_date',
         'total_revenue',
         'total_cogs',
         'total_expense',
@@ -32,6 +33,7 @@ class ShuPeriod extends Model
     protected $casts = [
         'period_start_date' => 'date',
         'period_end_date' => 'date',
+        'rat_date' => 'date',
         'distribution_rules' => 'array',
         'total_revenue' => 'decimal:2',
         'total_cogs' => 'decimal:2',

@@ -31,7 +31,7 @@ Lingkup: **hanya transaksi member yang login** (gabungan sumber).
 
 | Query | Nilai |
 | --- | --- |
-| `type` | Filter sumber: `savings` \| `loans` \| `orders` \| `withdrawals` |
+| `type` | Filter sumber: `savings` \| `loans` \| `orders` \| `withdrawals` \| `programs` \| `shu` |
 | `status` | string (status mentah sumber, max 50) |
 | `date_from`, `date_to` | `Y-m-d` (`date_to` ≥ `date_from`) |
 | `page`, `per_page` | default 15, max 100 |
@@ -67,8 +67,17 @@ Lingkup: **hanya transaksi member yang login** (gabungan sumber).
 | --- | --- | --- |
 | `savings` | `savings` | Simpanan |
 | `loans` | `loan_payment` | Pembayaran Pinjaman |
+| `loans` | `loan_disbursement` | Pencairan Pinjaman |
 | `orders` | `order` | Belanja |
 | `withdrawals` | `withdrawal` | Penarikan Simpanan |
+| `programs` | `program` | Setoran Program \| Penarikan Program \| Booking Program \| Pengembalian Program (menurut jenis transaksi) |
+| `shu` | `shu` | SHU |
+
+- `loans` memuat dua jenis: angsuran (`loan_payment`) dan pencairan (`loan_disbursement`, hanya pinjaman berstatus `active`/`completed`/`defaulted` yang sudah punya tanggal pencairan; tanggalnya `disbursement_date`, nominalnya pokok pinjaman).
+- `shu` hanya SHU berstatus `paid`; tanggalnya tanggal dibayar, `description` = `Pembagian SHU Tahun {tahun}`.
+- `programs` hanya transaksi rekening program milik member; `reference_number` dari transaksi program.
+- `reference_number` SHU bernilai `null`.
+- Belanja kasir toko tidak masuk feed ini; lihat `GET /pos-purchases` di [Marketplace](../marketplace/README.md).
 
 ### `status_label` (ringkas)
 
@@ -76,7 +85,9 @@ Lingkup: **hanya transaksi member yang login** (gabungan sumber).
 | --- | --- |
 | Order | `pending`→Menunggu Konfirmasi, `completed`→Selesai, `cancelled`→Dibatalkan, … |
 | Withdrawal | `requested`→Diajukan, `approved`→Disetujui, `disbursed`→Dicairkan, … |
-| Savings / loan payment | `pending`→Menunggu Konfirmasi, `confirmed`→Dikonfirmasi, `rejected`→Ditolak |
+| Savings / loan payment / program | `pending`→Menunggu Konfirmasi, `confirmed`→Dikonfirmasi, `rejected`→Ditolak, `cancelled`→Dibatalkan |
+| Pencairan pinjaman | `active`→Dicairkan, `completed`→Lunas, `defaulted`→Macet |
+| SHU | selalu `paid`→Dibayarkan |
 
 `transaction_date` = `Y-m-d`; `created_at` = ISO `Z`.
 

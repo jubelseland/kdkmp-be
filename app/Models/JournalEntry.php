@@ -7,6 +7,7 @@ use App\Services\AccountingPeriodLockService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class JournalEntry extends Model
@@ -26,6 +27,7 @@ class JournalEntry extends Model
         'posted_at',
         'reversed_by',
         'reversed_at',
+        'reversal_of_id',
         'notes',
     ];
 
@@ -64,6 +66,8 @@ class JournalEntry extends Model
         });
 
         static::updating(function (self $journalEntry) {
+            $journalEntry->assertPostedJournalNotModified();
+
             if (! $journalEntry->cooperative_id || ! $journalEntry->journal_date) {
                 return;
             }
@@ -76,6 +80,10 @@ class JournalEntry extends Model
         });
 
         static::deleting(function (self $journalEntry) {
+            if ($journalEntry->isFinalized()) {
+                throw new \RuntimeException('Jurnal yang sudah diposting tidak dapat dihapus. Gunakan jurnal pembalik.');
+            }
+
             if (! $journalEntry->cooperative_id || ! $journalEntry->journal_date) {
                 return;
             }
@@ -111,6 +119,61 @@ class JournalEntry extends Model
     public function cooperative(): BelongsTo
     {
         return $this->belongsTo(Cooperative::class);
+    }
+
+    /**
+     * Jurnal asli yang dibalik oleh jurnal ini (null bila ini bukan jurnal pembalik).
+     */
+    public function reversalOf(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'reversal_of_id');
+    }
+
+    /**
+     * Jurnal pembalik dari jurnal ini.
+     */
+    public function reversal(): HasOne
+    {
+        return $this->hasOne(self::class, 'reversal_of_id');
+    }
+
+    /**
+     * Jurnal yang sudah diposting (atau berstatus reversed dari cara lama) tidak boleh diubah isinya.
+     */
+    public function isFinalized(): bool
+    {
+        return in_array($this->getOriginal('status') ?? $this->status, ['posted', 'reversed'], true);
+    }
+
+    /**
+     * Pada jurnal yang sudah diposting hanya penanda pembalikan dan catatan yang boleh berubah.
+     *
+     * @throws \RuntimeException
+     */
+    public function assertPostedJournalNotModified(): void
+    {
+        if (! $this->isFinalized()) {
+            return;
+        }
+
+        $changed = array_diff(array_keys($this->getDirty()), ['reversed_by', 'reversed_at', 'notes', 'updated_at', 'deleted_at']);
+
+        if ($changed !== []) {
+            throw new \RuntimeException('Jurnal yang sudah diposting tidak dapat diubah ('.implode(', ', $changed).'). Gunakan jurnal pembalik.');
+        }
+    }
+
+    public function isReversal(): bool
+    {
+        return $this->reversal_of_id !== null;
+    }
+
+    /**
+     * Hanya jurnal asli, tanpa jurnal pembalik.
+     */
+    public function scopeOriginals($query)
+    {
+        return $query->whereNull('reversal_of_id');
     }
 
     /**

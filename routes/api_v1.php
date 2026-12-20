@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\Member\ShuController;
 use App\Http\Controllers\Api\Order\CartController;
 use App\Http\Controllers\Api\Order\OrderController;
 use App\Http\Controllers\Api\PaymentGatewaySessionController;
+use App\Http\Controllers\Api\Pos\PosPurchaseController;
 use App\Http\Controllers\Api\ProgramTabungan\ProgramAccountController;
 use App\Http\Controllers\Api\ProgramTabungan\ProgramObligationController;
 use App\Http\Controllers\Api\ProgramTabungan\ProgramPackageController;
@@ -292,6 +293,12 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
             // Reports
             Route::controller(ReportController::class)->prefix('reports')->group(function () {
                 Route::get('/transactions', 'getAllTransactions');
+            });
+
+            // Riwayat belanja di kasir toko (POS) milik anggota
+            Route::controller(PosPurchaseController::class)->prefix('pos-purchases')->group(function () {
+                Route::get('/', 'index');
+                Route::get('/{id}', 'show');
             });
 
             // Program Tabungan - Packages Management (requires member)

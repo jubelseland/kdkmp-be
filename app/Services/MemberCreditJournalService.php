@@ -77,9 +77,9 @@ class MemberCreditJournalService
     {
         try {
             return DB::transaction(function () use ($payment): ?JournalEntry {
-                $original = $this->findJournal($payment, reversal: false);
+                $original = $this->findJournal($payment);
 
-                if (! $original || $this->findJournal($payment, reversal: true)) {
+                if (! $original || JournalEntry::where('reversal_of_id', $original->id)->exists()) {
                     return null;
                 }
 
@@ -90,6 +90,7 @@ class MemberCreditJournalService
                     'journal_type' => 'auto',
                     'reference_type' => MemberReceivablePayment::class,
                     'reference_id' => $payment->id,
+                    'reversal_of_id' => $original->id,
                     'status' => 'draft',
                     'notes' => self::REVERSAL_MARK." pelunasan piutang {$payment->payment_number}: {$payment->cancel_reason}",
                 ]);
@@ -231,7 +232,7 @@ class MemberCreditJournalService
             }
 
             return DB::transaction(function () use ($reference, $description, $lines, $accounts, $notes): JournalEntry {
-                $existing = $this->findJournal($reference, reversal: false);
+                $existing = $this->findJournal($reference);
 
                 if ($existing) {
                     return $existing;
@@ -269,14 +270,12 @@ class MemberCreditJournalService
         }
     }
 
-    private function findJournal(MemberReceivablePayment|MemberReceivable $reference, bool $reversal): ?JournalEntry
+    private function findJournal(MemberReceivablePayment|MemberReceivable $reference): ?JournalEntry
     {
         return JournalEntry::query()
             ->where('reference_type', $reference::class)
             ->where('reference_id', $reference->id)
-            ->where(fn ($query) => $reversal
-                ? $query->where('notes', 'LIKE', self::REVERSAL_MARK.'%')
-                : $query->whereNull('notes')->orWhere('notes', 'NOT LIKE', self::REVERSAL_MARK.'%'))
+            ->whereNull('reversal_of_id')
             ->orderBy('id')
             ->lockForUpdate()
             ->first();

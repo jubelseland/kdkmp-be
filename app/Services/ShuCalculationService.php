@@ -57,6 +57,9 @@ class ShuCalculationService
             throw new \Exception("Tanggal periode harus sesuai dengan tahun periode ({$periodYear}).");
         }
 
+        app(JournalEntryService::class)->assertNoDraftJournals($cooperativeId, $startDate, $endDate, 'Hitung SHU');
+        $this->assertNoUndistributedEarlierPeriod($cooperativeId, $periodYear);
+
         // Ambil data income statement dari FinancialReportService
         $incomeStatement = $this->financialReportService->getIncomeStatement(
             $cooperativeId,
@@ -131,6 +134,27 @@ class ShuCalculationService
     }
 
     /**
+     * SHU tahun sebelumnya yang laba dan belum dibagikan harus diselesaikan dulu (dibagikan lewat RAT),
+     * agar tidak ada dua tahun SHU yang menggantung. Periode rugi tidak menghalangi karena memang tak dibagikan.
+     *
+     * @throws \Exception
+     */
+    protected function assertNoUndistributedEarlierPeriod(int $cooperativeId, int $periodYear): void
+    {
+        $pending = ShuPeriod::query()
+            ->where('cooperative_id', $cooperativeId)
+            ->where('period_year', '<', $periodYear)
+            ->whereIn('status', ['draft', 'calculated'])
+            ->where('shu_amount', '>', 0)
+            ->orderBy('period_year')
+            ->first();
+
+        if ($pending) {
+            throw new \Exception("SHU tahun {$pending->period_year} masih berstatus {$pending->status} dan belum dibagikan. Bagikan SHU tahun tersebut terlebih dahulu sebelum menghitung SHU tahun {$periodYear}.");
+        }
+    }
+
+    /**
      * Recalculate SHU untuk periode yang sudah ada
      *
      * @throws \Exception
@@ -140,6 +164,9 @@ class ShuCalculationService
         if (! $period->canBeCalculated() && $period->status !== 'calculated') {
             throw new \Exception("Periode SHU tidak dapat dihitung ulang. Status: {$period->status}");
         }
+
+        app(JournalEntryService::class)->assertNoDraftJournals($period->cooperative_id, $period->period_start_date, $period->period_end_date, 'Hitung SHU');
+        $this->assertNoUndistributedEarlierPeriod($period->cooperative_id, (int) $period->period_year);
 
         // Ambil data income statement
         $incomeStatement = $this->financialReportService->getIncomeStatement(

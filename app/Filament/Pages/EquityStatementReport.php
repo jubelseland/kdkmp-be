@@ -4,8 +4,6 @@ namespace App\Filament\Pages;
 
 use App\Exports\EquityStatementExport;
 use App\Filament\Concerns\HasHubPageBreadcrumb;
-use App\Models\ChartOfAccount;
-use App\Models\JournalEntryDetail;
 use App\Models\ShuPeriod;
 use App\Services\FinancialReportService;
 use BackedEnum;
@@ -498,66 +496,19 @@ class EquityStatementReport extends Page
 
     protected function getHibahReceived(int $cooperativeId, Carbon $startDate, Carbon $endDate): float
     {
-        // Get transactions to Hibah account (3103) in period
-        $hibahAccount = ChartOfAccount::where('code', '3103')->first();
-        if (! $hibahAccount) {
-            return 0;
-        }
-
-        // Get period transactions directly
-        $periodBalance = JournalEntryDetail::whereHas('journalEntry', function ($query) use ($cooperativeId, $startDate, $endDate) {
-            $query->where('cooperative_id', $cooperativeId)
-                ->where('status', 'posted')
-                ->whereBetween('journal_date', [$startDate, $endDate]);
-        })
-            ->where('chart_of_account_id', $hibahAccount->id)
-            ->selectRaw('SUM(debit_amount) as total_debit, SUM(credit_amount) as total_credit')
-            ->first();
-
-        // For equity accounts, credit = addition
-        return (float) ($periodBalance->total_credit ?? 0);
+        // Akun ekuitas: kredit = penambahan
+        return (new FinancialReportService)->getAccountMovementByCode($cooperativeId, '3103', $startDate, $endDate)['credit'];
     }
 
     protected function getModalAddition(int $cooperativeId, Carbon $startDate, Carbon $endDate, string $accountCode): float
     {
-        $account = ChartOfAccount::where('code', $accountCode)->first();
-        if (! $account) {
-            return 0;
-        }
-
-        // Get period transactions directly
-        $periodBalance = JournalEntryDetail::whereHas('journalEntry', function ($query) use ($cooperativeId, $startDate, $endDate) {
-            $query->where('cooperative_id', $cooperativeId)
-                ->where('status', 'posted')
-                ->whereBetween('journal_date', [$startDate, $endDate]);
-        })
-            ->where('chart_of_account_id', $account->id)
-            ->selectRaw('SUM(debit_amount) as total_debit, SUM(credit_amount) as total_credit')
-            ->first();
-
-        // For equity accounts, credit = addition
-        return (float) ($periodBalance->total_credit ?? 0);
+        return (new FinancialReportService)->getAccountMovementByCode($cooperativeId, $accountCode, $startDate, $endDate)['credit'];
     }
 
     protected function getModalReduction(int $cooperativeId, Carbon $startDate, Carbon $endDate, string $accountCode): float
     {
-        $account = ChartOfAccount::where('code', $accountCode)->first();
-        if (! $account) {
-            return 0;
-        }
-
-        // Get period transactions directly
-        $periodBalance = JournalEntryDetail::whereHas('journalEntry', function ($query) use ($cooperativeId, $startDate, $endDate) {
-            $query->where('cooperative_id', $cooperativeId)
-                ->where('status', 'posted')
-                ->whereBetween('journal_date', [$startDate, $endDate]);
-        })
-            ->where('chart_of_account_id', $account->id)
-            ->selectRaw('SUM(debit_amount) as total_debit, SUM(credit_amount) as total_credit')
-            ->first();
-
-        // For equity accounts, debit = reduction
-        return (float) ($periodBalance->total_debit ?? 0);
+        // Akun ekuitas: debit = pengurangan
+        return (new FinancialReportService)->getAccountMovementByCode($cooperativeId, $accountCode, $startDate, $endDate)['debit'];
     }
 
     protected function getEmptyEquityStatement(string $startDate, string $endDate): array

@@ -13,6 +13,7 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
@@ -169,13 +170,22 @@ class ShuPeriodsTable
                 Action::make('distribute-shu')
                     ->label('Bagikan SHU')
                     ->icon('heroicon-o-gift')
-                    ->requiresConfirmation()
                     ->modalHeading('Bagikan SHU dan Buat Jurnal')
                     ->modalDescription('Aksi ini akan membagikan SHU ke anggota dan membuat jurnal pembagian SHU secara otomatis.')
+                    ->schema([
+                        DatePicker::make('rat_date')
+                            ->label('Tanggal RAT')
+                            ->helperText('Jurnal pembagian SHU dibukukan pada tanggal ini.')
+                            ->default(fn (ShuPeriod $record) => $record->rat_date ?? now())
+                            ->required()
+                            ->native(false),
+                    ])
                     ->visible(fn (ShuPeriod $record) => $record->status === 'calculated')
-                    ->action(function (ShuPeriod $record) {
+                    ->action(function (ShuPeriod $record, array $data) {
                         try {
                             // 1. Bagikan SHU ke anggota
+                            $record->update(['rat_date' => $data['rat_date']]);
+
                             $result = app(ShuDistributionService::class)->distributeShu($record, Auth::id());
 
                             // 2. Refresh record untuk mendapatkan status terbaru

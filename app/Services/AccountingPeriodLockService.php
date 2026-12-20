@@ -21,6 +21,25 @@ class AccountingPeriodLockService
             ->exists();
     }
 
+    /**
+     * Tanggal pembukuan jurnal pembalik: tanggal jurnal asli, atau hari ini bila periodenya sudah dikunci.
+     *
+     * @throws \RuntimeException bila periode hari ini pun terkunci
+     */
+    public function reversalDate(int $cooperativeId, CarbonInterface|string $originalDate, string $actionLabel = 'Pembalikan jurnal'): CarbonInterface
+    {
+        $original = $this->normalizeDate($originalDate);
+
+        if (! $this->isLocked($cooperativeId, $original)) {
+            return $original;
+        }
+
+        $today = Carbon::today();
+        $this->assertUnlocked($cooperativeId, $today, $actionLabel);
+
+        return $today;
+    }
+
     public function assertUnlocked(int $cooperativeId, CarbonInterface|string $date, string $actionLabel = 'Aksi'): void
     {
         $periodDate = $this->normalizeDate($date);

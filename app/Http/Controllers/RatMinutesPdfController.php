@@ -7,6 +7,7 @@ use App\Models\Cooperative;
 use App\Models\RatMeeting;
 use App\Models\User;
 use App\Services\RatAttendanceService;
+use App\Support\PermissionTeam;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
@@ -18,7 +19,16 @@ class RatMinutesPdfController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        abort_unless($user->can('View:RatMeeting') && $user->cooperative_id === $ratMeeting->cooperative_id, 403, 'Akses ditolak.');
+        $sameCooperative = $user->isSuperAdmin() || (int) $user->cooperative_id === (int) $ratMeeting->cooperative_id;
+
+        abort_unless($sameCooperative, 403, 'Akses ditolak.');
+
+        // Peran terikat koperasi (team); rute ini di luar panel tenant sehingga team harus diaktifkan manual.
+        PermissionTeam::activate((int) $ratMeeting->cooperative_id);
+
+        $canOpen = $user->can('View:RatMeeting') || $user->can('Update:RatMeeting');
+
+        abort_unless($canOpen && $sameCooperative, 403, 'Akses ditolak.');
         abort_unless($ratMeeting->isRatified(), 404, 'Berita acara tersedia setelah rapat disahkan.');
 
         $ratMeeting->load(['cooperative', 'agendaItems', 'attendees' => fn ($query) => $query->orderBy('member_number')]);

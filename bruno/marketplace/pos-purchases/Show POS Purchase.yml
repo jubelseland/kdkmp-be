@@ -1,0 +1,28 @@
+info:
+  name: Show POS Purchase
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{base_url}}/pos-purchases/{{pos_purchase_id}}"
+  auth: inherit
+
+runtime:
+  variables:
+    - name: pos_purchase_id
+      value: "1"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  Detail belanja kasir beserta item yang dibeli.
+
+  Tambahan dari daftar: `subtotal`, `discount_percentage`, `discount_amount`, `tax_amount`, `cash_received`, `change_amount`, dan `items[]`
+  (`product_id`, `product_name`, `sku`, `image`, `unit_label`, `quantity`, `unit_price`, `discount_per_item`, `subtotal`).
+
+  Tanpa data internal (HPP, laba, kasir, shift). 404 `pos_purchase.not_found` bila bukan milik anggota atau sudah dibatalkan.

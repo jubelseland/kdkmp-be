@@ -94,7 +94,9 @@ class ShuDistributionService
             $members[$memberId] = ['jasa_modal' => $amount, 'jasa_usaha' => 0.0];
         }
 
-        foreach ($this->jasaUsahaShares($period, $jasaUsahaAmount, $eligibleMemberIds) as $memberId => $amount) {
+        $jasaUsaha = $this->jasaUsahaShares($period, $jasaUsahaAmount, $eligibleMemberIds);
+
+        foreach ($jasaUsaha['shares'] as $memberId => $amount) {
             $members[$memberId] ??= ['jasa_modal' => 0.0, 'jasa_usaha' => 0.0];
             $members[$memberId]['jasa_usaha'] = $amount;
         }
@@ -114,6 +116,8 @@ class ShuDistributionService
                 'excluded_saving_types' => $savingTypes->where('counts_for_shu_capital', false)->pluck('name')->values()->all(),
                 'jasa_modal_percentage' => (float) $jasaModalItem->percentage,
                 'jasa_usaha_percentage' => (float) $jasaUsahaItem->percentage,
+                'jasa_usaha_units' => $jasaUsaha['units'],
+                'non_member_reserve' => $jasaUsaha['non_member_reserve'],
                 'shu_amount' => (float) $period->shu_amount,
             ],
         ];
@@ -221,12 +225,13 @@ class ShuDistributionService
     }
 
     /**
-     * Bagian Jasa Usaha tiap anggota yang berhak berdasarkan transaksi pembelian dan bunga pinjaman yang dibayar
+     * Dasar pembagian Jasa Usaha per anggota, dipisah per unit: perdagangan (pembelian Order + POS)
+     * dan simpan pinjam (bunga pinjaman yang dibayar).
      *
      * @param  list<int>  $eligibleMemberIds
-     * @return array<int, float>
+     * @return array{perdagangan: array<int, float>, simpan_pinjam: array<int, float>}
      */
-    protected function jasaUsahaShares(ShuPeriod $period, float $totalAmount, array $eligibleMemberIds): array
+    protected function jasaUsahaBases(ShuPeriod $period, array $eligibleMemberIds): array
     {
         // Ambil semua anggota aktif yang punya transaksi dalam periode
         $startDate = $period->period_start_date;
@@ -263,23 +268,107 @@ class ShuDistributionService
             ->get()
             ->keyBy('member_id');
 
-        // Gabungkan semua transaksi per anggota
-        $memberTransactions = [];
-        $allMemberIds = collect()
-            ->merge($orderTransactions->keys())
-            ->merge($posTransactions->keys())
-            ->merge($loanTransactions->keys())
-            ->unique()
-            ->intersect($eligibleMemberIds);
+        $eligible = collect($eligibleMemberIds);
+        $trade = [];
+        $loans = [];
 
-        foreach ($allMemberIds as $memberId) {
-            $orderTotal = $orderTransactions->get($memberId)?->total ?? 0;
-            $posTotal = $posTransactions->get($memberId)?->total ?? 0;
-            $loanTotal = $loanTransactions->get($memberId)?->total ?? 0;
-            $memberTransactions[$memberId] = $orderTotal + $posTotal + $loanTotal;
+        foreach ($orderTransactions->keys()->merge($posTransactions->keys())->unique()->intersect($eligible) as $memberId) {
+            $trade[(int) $memberId] = (float) ($orderTransactions->get($memberId)?->total ?? 0) + (float) ($posTransactions->get($memberId)?->total ?? 0);
         }
 
-        return $this->proportionalShares($totalAmount, $memberTransactions, 'Total transaksi = 0, tidak dapat membagikan Jasa Usaha.');
+        foreach ($loanTransactions->keys()->unique()->intersect($eligible) as $memberId) {
+            $loans[(int) $memberId] = (float) $loanTransactions->get($memberId)->total;
+        }
+
+        return ['perdagangan' => $trade, 'simpan_pinjam' => $loans];
+    }
+
+    /**
+     * Bagian Jasa Usaha tiap anggota yang berhak. Pot Jasa Usaha dibagi per unit usaha menurut laba kotor
+     * unit tersebut dari transaksi anggota, lalu tiap pot dibagi menurut kontribusi anggota di unit itu.
+     * Bagian laba dari non anggota dan pot unit yang tak punya penerima tidak dibagikan ke anggota.
+     * Bila laporan belum punya laba per unit, dipakai dasar gabungan seperti sebelumnya.
+     *
+     * @param  list<int>  $eligibleMemberIds
+     * @return array{shares: array<int, float>, units: array<string, float>, non_member_reserve: float}
+     */
+    protected function jasaUsahaShares(ShuPeriod $period, float $totalAmount, array $eligibleMemberIds): array
+    {
+        $bases = $this->jasaUsahaBases($period, $eligibleMemberIds);
+        $weights = $this->businessUnitWeights($period);
+
+        if ($weights === null) {
+            $combined = [];
+
+            foreach ($bases as $unitBasis) {
+                foreach ($unitBasis as $memberId => $basis) {
+                    $combined[$memberId] = ($combined[$memberId] ?? 0.0) + $basis;
+                }
+            }
+
+            return [
+                'shares' => $this->proportionalShares($totalAmount, $combined, 'Total transaksi = 0, tidak dapat membagikan Jasa Usaha.'),
+                'units' => [],
+                'non_member_reserve' => 0.0,
+            ];
+        }
+
+        $shares = [];
+        $units = [];
+
+        foreach (['perdagangan', 'simpan_pinjam'] as $unit) {
+            $units[$unit] = round($totalAmount * $weights[$unit], 2);
+
+            foreach ($this->proportionalShares($units[$unit], $bases[$unit], "Dasar Jasa Usaha unit {$unit} = 0, pot unit tidak dibagikan.") as $memberId => $amount) {
+                $shares[$memberId] = ($shares[$memberId] ?? 0.0) + $amount;
+            }
+        }
+
+        return [
+            'shares' => $shares,
+            'units' => $units,
+            'non_member_reserve' => round($totalAmount * $weights['non_member'], 2),
+        ];
+    }
+
+    /**
+     * Porsi tiap unit atas pot Jasa Usaha, dari laba kotor (pendapatan dikurangi HPP) unit pada periode SHU.
+     * Laba kotor perdagangan dipecah menurut porsi pendapatan anggota dan non anggota. Null bila tak ada laba kotor.
+     *
+     * @return array{perdagangan: float, simpan_pinjam: float, non_member: float}|null
+     */
+    protected function businessUnitWeights(ShuPeriod $period): ?array
+    {
+        $income = app(FinancialReportService::class)->getIncomeStatement(
+            $period->cooperative_id,
+            $period->period_start_date,
+            $period->period_end_date
+        );
+
+        $sum = fn (array $byUnit, array $units): float => collect($units)->sum(fn (string $unit): float => (float) collect($byUnit[$unit] ?? [])->sum('amount'));
+
+        $tradeUnits = ['Gerai Sembako', 'Hasil Pertanian'];
+        $tradeRevenue = $sum($income['revenues'] ?? [], $tradeUnits);
+        $tradeProfit = max(0.0, $tradeRevenue - $sum($income['cogs'] ?? [], $tradeUnits));
+        $loanProfit = max(0.0, $sum($income['revenues'] ?? [], ['Unit Simpan Pinjam']) - $sum($income['cogs'] ?? [], ['Unit Simpan Pinjam']));
+
+        $nonMemberRatio = $tradeRevenue > 0
+            ? min(1.0, (float) ($income['member_summary']['non_member'] ?? 0) / $tradeRevenue)
+            : 0.0;
+
+        $memberTrade = $tradeProfit * (1 - $nonMemberRatio);
+        $nonMember = $tradeProfit * $nonMemberRatio;
+        $total = $memberTrade + $loanProfit + $nonMember;
+
+        if ($total <= 0) {
+            return null;
+        }
+
+        return [
+            'perdagangan' => $memberTrade / $total,
+            'simpan_pinjam' => $loanProfit / $total,
+            'non_member' => $nonMember / $total,
+        ];
     }
 
     /**

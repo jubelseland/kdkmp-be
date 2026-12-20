@@ -35,6 +35,8 @@ final class AccountCodes
 
     public const PENDAPATAN_PROVISI_PINJAMAN = '4113';
 
+    public const CADANGAN_UMUM = '3104';
+
     public const PENDAPATAN_LAINNYA = '4205';
 
     public const BEBAN_PAJAK = '5210';

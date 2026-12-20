@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\SavingTransaction;
+use App\Models\ShuPeriod;
 use App\Services\ShuPayoutService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,7 @@ class AuditAccountingIntegrity extends Command
         $this->checkLegacyReversedJournals($coopId);
         $this->checkShuPayoutsBookedAsCash($coopId);
         $this->checkShuPeriods($coopId);
+        $this->checkShuDistributionJournalsToSavings($coopId);
 
         $this->newLine();
         $this->info('Selesai. Tidak ada data yang diubah.');
@@ -115,6 +117,39 @@ class AuditAccountingIntegrity extends Command
             ])->all()
         );
         $this->warn('   Total salah catat: Rp '.number_format((float) $rows->sum('debit_amount'), 0, ',', '.').' (Kas/Bank terlalu besar; perlu jurnal koreksi Dr 2114 / Cr Kas atau Bank sesuai akun yang kena).');
+    }
+
+    /**
+     * Jurnal pembagian SHU lama yang langsung mengkredit Simpanan Sukarela (2101). Pencairan ke simpanan
+     * kemudian mengkredit 2101 lagi sehingga simpanan tercatat dua kali.
+     */
+    protected function checkShuDistributionJournalsToSavings(?int $coopId): void
+    {
+        $this->newLine();
+        $this->info('4. Jurnal pembagian SHU yang mengkredit Simpanan Sukarela langsung');
+
+        $savingAccountIds = DB::table('chart_of_accounts')->where('code', '2101')->pluck('id');
+
+        $rows = DB::table('journal_entries as j')
+            ->join('journal_entry_details as d', 'd.journal_entry_id', '=', 'j.id')
+            ->where('j.reference_type', ShuPeriod::class)
+            ->whereNull('j.deleted_at')
+            ->whereIn('d.chart_of_account_id', $savingAccountIds)
+            ->where('d.credit_amount', '>', 0)
+            ->when($coopId, fn ($q) => $q->where('j.cooperative_id', $coopId))
+            ->orderBy('j.cooperative_id')
+            ->get(['j.cooperative_id', 'j.journal_number', 'j.journal_date', 'j.status', 'd.credit_amount']);
+
+        if ($rows->isEmpty()) {
+            $this->line('   Tidak ada.');
+
+            return;
+        }
+
+        $this->table(
+            ['Koperasi', 'Jurnal', 'Tanggal', 'Status', 'Kredit ke 2101'],
+            $rows->map(fn ($r): array => [$r->cooperative_id, $r->journal_number, $r->journal_date, $r->status, number_format((float) $r->credit_amount, 0, ',', '.')])->all()
+        );
     }
 
     /**

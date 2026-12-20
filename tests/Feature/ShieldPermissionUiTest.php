@@ -4,6 +4,7 @@ use App\Enums\RoleAudience;
 use App\Filament\Resources\Loans\LoanResource;
 use App\Filament\Resources\Members\MemberResource;
 use App\Filament\Resources\Roles\RoleResource;
+use App\Services\MemberCreditService;
 use App\Support\Shield\ShieldPermissionUi;
 
 it('mengelompokkan page pimpinan ke portal pimpinan', function () {
@@ -168,4 +169,29 @@ it('permission unggah bukti tindak lanjut tampil di form role koperasi', functio
     ])
         ->and($hiddenForCooperative)->not->toContain('Submit:CooperativeMonitoringFinding')
         ->and($hiddenForCooperative)->not->toContain('View:CooperativeMonitoring');
+});
+
+it('permission piutang anggota tampil di toko untuk role koperasi bukan tab sistem ops', function () {
+    $storeExtras = ShieldPermissionUi::resourceExtraPermissionOptions()[ShieldPermissionUi::DOMAIN_STORE] ?? [];
+    $ops = ShieldPermissionUi::opsCustomPermissionOptions();
+    $hiddenForCooperative = ShieldPermissionUi::hiddenPermissionKeysForAudience(RoleAudience::Cooperative);
+    $hiddenForPlatform = ShieldPermissionUi::hiddenPermissionKeysForAudience(RoleAudience::Platform);
+
+    $memberCreditPermissions = [
+        MemberCreditService::PERMISSION_VIEW_REPORT,
+        MemberCreditService::PERMISSION_SELL,
+        MemberCreditService::PERMISSION_APPROVE_OVER_LIMIT,
+        MemberCreditService::PERMISSION_MANAGE_LIMIT,
+        MemberCreditService::PERMISSION_RECEIVE_PAYMENT,
+        MemberCreditService::PERMISSION_CANCEL_PAYMENT,
+        MemberCreditService::PERMISSION_WRITE_OFF,
+    ];
+
+    expect($storeExtras)->toHaveKeys($memberCreditPermissions);
+
+    foreach ($memberCreditPermissions as $permission) {
+        expect($ops)->not->toHaveKey($permission)
+            ->and($hiddenForCooperative)->not->toContain($permission)
+            ->and($hiddenForPlatform)->toContain($permission);
+    }
 });

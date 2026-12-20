@@ -1,6 +1,6 @@
 # Payment API
 
-Metode pembayaran koperasi dan sesi gateway (VA BTN). Detail integrasi VA untuk FE: [gateway.md](./gateway.md).
+Metode pembayaran koperasi dan sesi gateway (VA BTN). Detail integrasi VA untuk FE: [gateway.md](./gateway.md). Bayar dengan saldo simpanan + PIN: [saving-balance.md](./saving-balance.md).
 
 Fondasi: [overview](../_conventions/overview.md) · [error handling](../_conventions/error-handling.md) · [idempotency](../_conventions/idempotency.md)
 

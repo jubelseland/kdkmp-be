@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -210,6 +211,14 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenant
     public function member(): HasOne
     {
         return $this->hasOne(Member::class);
+    }
+
+    /**
+     * Produk marketplace yang disimpan akun ini sebagai favorit.
+     */
+    public function productFavorites(): HasMany
+    {
+        return $this->hasMany(ProductFavorite::class);
     }
 
     /**

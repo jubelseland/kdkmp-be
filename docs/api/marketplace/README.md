@@ -1,6 +1,6 @@
 # Marketplace API
 
-Toko, produk, kategori, keranjang, pesanan (checkout, ongkir, batalkan, konfirmasi terima), dan riwayat belanja kasir toko.
+Toko, produk, kategori, produk favorit, keranjang, pesanan (checkout, ongkir, batalkan, konfirmasi terima), dan riwayat belanja kasir toko.
 
 Fondasi: [overview](../_conventions/overview.md) · [error handling](../_conventions/error-handling.md) · [pagination](../_conventions/pagination.md) · [idempotency](../_conventions/idempotency.md)
 
@@ -17,6 +17,7 @@ Semua endpoint di modul ini: Sanctum + `member.exists`.
 | Mutasi | Extra |
 | --- | --- |
 | Cart store/update/destroy | `throttle:transactions` |
+| Favorit store/destroy | `throttle:transactions` |
 | Checkout | `throttle:checkout` + idempotency (`Idempotency-Key` wajib di `/api/v1`) |
 | Cancel / confirm-delivery | `throttle:transactions` |
 
@@ -31,6 +32,9 @@ Semua endpoint di modul ini: Sanctum + `member.exists`.
 | GET | `/products/{id\|slug}` | Detail produk |
 | GET | `/categories` | Kategori (tanpa pagination) |
 | GET | `/categories/{id\|slug}` | Detail kategori |
+| GET | `/favorites` | Daftar produk favorit (paginated) |
+| POST | `/favorites` | Simpan produk ke favorit |
+| DELETE | `/favorites/{productId}` | Hapus produk dari favorit |
 | GET | `/cart` | Keranjang (grup per toko) |
 | POST | `/cart` | Tambah item |
 | PUT/PATCH | `/cart/{cart}` | Ubah qty |
@@ -104,7 +108,8 @@ Response: `data.store`, `data.products[]` + pagination. List **tanpa** `purchase
 | `page`, `per_page` | max 100 |
 
 **200** — `data.products[]` + pagination.  
-Field list: `id`, `sku`, `name`, `slug`, `selling_price`, `store`, `categories`, `units`, timestamps.  
+Field list: `id`, `sku`, `name`, `slug`, `selling_price`, `is_favorited`, `store`, `categories`, `units`, timestamps.  
+`is_favorited` (boolean): `true` bila produk ada di favorit akun yang login (lihat [Produk favorit](#7-produk-favorit)). Field ini juga ada di detail produk dan `GET /stores/{id}/products`.  
 **Tanpa** `purchase_price` di list.
 
 ### Detail
@@ -433,6 +438,47 @@ Nama produk, SKU, dan harga adalah snapshot saat transaksi. HPP, laba, kasir, da
 | --- | --- |
 | 404 | `pos_purchase.not_found` (bukan milik member, atau sudah dibatalkan) |
 | 422 | `validation_failed` (filter daftar tidak valid) |
+
+---
+
+## 7. Produk favorit
+
+Produk yang disimpan akun pembeli untuk dilihat lagi nanti. Terbuka juga bagi pelanggan umum (bukan anggota). Favorit tersimpan per akun dan hanya mencakup produk aktif di koperasi akun tersebut.
+
+### List
+
+`GET /api/v1/favorites`
+
+| Query | Keterangan |
+| --- | --- |
+| `page`, `per_page` | default 15, max 100 |
+
+**200** — `data.products[]` (bentuk sama dengan `GET /products`, `is_favorited` selalu `true`) + `meta.pagination` + `links`, urut terakhir difavoritkan lebih dulu. Produk yang sudah nonaktif tidak ikut tampil; bila diaktifkan lagi, produk muncul kembali.
+
+### Simpan
+
+`POST /api/v1/favorites`
+
+```json
+{ "product_id": 1 }
+```
+
+**201** — produk baru masuk favorit. **200** — sudah ada di favorit (aman dipanggil ulang).
+
+```json
+{ "data": { "product_id": 1, "is_favorited": true } }
+```
+
+| HTTP | `code` |
+| --- | --- |
+| 404 | `product.not_found` (tidak ada, nonaktif, atau milik koperasi lain) |
+| 422 | `validation_failed` |
+
+### Hapus
+
+`DELETE /api/v1/favorites/{productId}`
+
+**200** — `data: { "product_id": 1, "is_favorited": false }`. Aman dipanggil ulang walau produk tidak ada di favorit.
 
 ---
 ## Ringkasan `code`

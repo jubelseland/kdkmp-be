@@ -227,6 +227,8 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
                 Route::middleware('throttle:transactions')->group(function () {
                     Route::post('/', 'store');
                     Route::put('/', 'update');
+                    Route::post('/reset/send-otp', 'sendResetCode');
+                    Route::post('/reset', 'reset');
                 });
             });
 

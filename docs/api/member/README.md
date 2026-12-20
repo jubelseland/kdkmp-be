@@ -46,6 +46,8 @@ Fondasi: [overview](../_conventions/overview.md) · [error handling](../_convent
 | GET | `/member/payment-pin` | Status PIN pembayaran |
 | POST | `/member/payment-pin` | Atur PIN pertama kali |
 | PUT | `/member/payment-pin` | Ubah PIN |
+| POST | `/member/payment-pin/reset/send-otp` | Kirim kode reset PIN ke WhatsApp |
+| POST | `/member/payment-pin/reset` | Reset PIN dengan kode WhatsApp |
 | GET | `/notifications` | Notifikasi (paginated) |
 | GET | `/notifications/unread-count` | Jumlah belum dibaca |
 | PUT | `/notifications/{id}/read` | Tandai dibaca |
@@ -269,7 +271,16 @@ PIN ditolak bila angka berulang (`111111`), berurutan (`123456`, `654321`), atau
 
 ### Penguncian
 
-5 kali salah memasukkan PIN (termasuk PIN lama saat ubah PIN) mengunci PIN 30 menit. Selama terkunci, PIN yang benar pun ditolak. Percobaan benar mereset hitungan. Lupa PIN: hubungi admin koperasi (reset lewat OTP menyusul).
+5 kali salah memasukkan PIN (termasuk PIN lama saat ubah PIN) mengunci PIN 30 menit. Selama terkunci, PIN yang benar pun ditolak. Percobaan benar mereset hitungan. Lupa PIN: reset lewat kode WhatsApp (di bawah) atau minta admin koperasi.
+
+### Lupa PIN (reset lewat WhatsApp)
+
+1. `POST /api/v1/member/payment-pin/reset/send-otp` (tanpa body) mengirim kode 6 angka ke nomor akun yang sudah terverifikasi. Jeda 60 detik antar kiriman, maksimal 5 kali per jam (`429 too_many_requests`). Nomor belum terverifikasi: `422 auth.phone_missing`.
+2. `POST /api/v1/member/payment-pin/reset` dengan `code`, `pin`, `pin_confirmation`. Kode berlaku 10 menit, sekali pakai, 5 kali salah membatalkannya (`422 auth.otp_invalid`, `422 auth.reset_token_expired`).
+
+Reset tetap bisa dilakukan saat PIN terkunci dan langsung membuka kuncinya. PIN lemah ditolak (`payment_pin.weak`) tanpa menghabiskan kode.
+
+Admin koperasi punya aksi **Buka Kunci PIN** (PIN tetap) dan **Reset PIN Pembayaran** (PIN dihapus; anggota mengatur ulang dengan password akunnya) di halaman anggota.
 
 | HTTP | `code` | Keterangan |
 | --- | --- | --- |

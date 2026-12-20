@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Exceptions\PaymentPinException;
 use App\Models\Member;
 use App\Models\User;
+use App\Services\Auth\PhoneVerificationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
@@ -24,6 +25,8 @@ class MemberPaymentPinService
 
     /** PIN yang terlalu umum, selain angka berulang dan berurutan. */
     private const COMMON_PINS = ['121212', '112233', '123123', '123321', '102030', '696969'];
+
+    public function __construct(private readonly PhoneVerificationService $phoneVerification) {}
 
     /**
      * @return array{has_pin: bool, is_locked: bool, locked_until: ?string, remaining_attempts: ?int, set_at: ?string}
@@ -87,6 +90,52 @@ class MemberPaymentPinService
 
             $this->store($locked, $newPin);
         });
+    }
+
+    /**
+     * Kirim kode reset PIN ke WhatsApp pemilik akun.
+     */
+    public function sendResetCode(User $user): void
+    {
+        $this->phoneVerification->sendForPinReset($user);
+    }
+
+    /**
+     * Pasang PIN baru setelah kode WhatsApp benar. Berlaku walau PIN lama terkunci. Kekuatan PIN dicek lebih
+     * dulu agar kode tidak terpakai oleh PIN yang ditolak.
+     */
+    public function resetWithCode(Member $member, User $user, string $code, string $pin): void
+    {
+        $this->assertStrong($pin);
+
+        $this->phoneVerification->verifyForPinReset($user, $code);
+
+        DB::transaction(function () use ($member, $pin): void {
+            $locked = Member::query()->whereKey($member->id)->lockForUpdate()->firstOrFail();
+
+            $this->store($locked, $pin);
+        });
+    }
+
+    /**
+     * Admin: hapus PIN anggota. Anggota harus mengatur ulang PIN dengan password akunnya.
+     */
+    public function clear(Member $member): void
+    {
+        $member->forceFill([
+            'payment_pin' => null,
+            'payment_pin_set_at' => null,
+            'payment_pin_failed_attempts' => 0,
+            'payment_pin_locked_until' => null,
+        ])->save();
+    }
+
+    /**
+     * Admin: buka kunci tanpa mengganti PIN.
+     */
+    public function unlock(Member $member): void
+    {
+        $member->forceFill(['payment_pin_failed_attempts' => 0, 'payment_pin_locked_until' => null])->save();
     }
 
     /**

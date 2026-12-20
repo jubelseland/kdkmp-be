@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\Member;
 
+use App\Exceptions\AuthOperationException;
 use App\Exceptions\PaymentPinException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Member\ChangePaymentPinRequest;
+use App\Http\Requests\Member\ResetPaymentPinRequest;
 use App\Http\Requests\Member\SetPaymentPinRequest;
 use App\Services\MemberPaymentPinService;
 use App\Traits\ApiResponse;
@@ -62,6 +64,45 @@ class MemberPaymentPinController extends Controller
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal mengubah PIN pembayaran', $e);
         }
+    }
+
+    public function sendResetCode(Request $request): JsonResponse
+    {
+        try {
+            $this->pins->sendResetCode($request->user());
+
+            return $this->successResponse(null, 'Kode reset PIN telah dikirim ke WhatsApp Anda.');
+        } catch (AuthOperationException $e) {
+            return $this->authError($e);
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengirim kode reset PIN', $e);
+        }
+    }
+
+    public function reset(ResetPaymentPinRequest $request): JsonResponse
+    {
+        try {
+            $member = $request->attributes->get('member');
+
+            $this->pins->resetWithCode($member, $request->user(), (string) $request->validated('code'), (string) $request->validated('pin'));
+
+            return $this->successResponse($this->pins->status($member), 'PIN pembayaran berhasil direset');
+        } catch (PaymentPinException $e) {
+            return $this->pinError($e);
+        } catch (AuthOperationException $e) {
+            return $this->authError($e);
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mereset PIN pembayaran', $e);
+        }
+    }
+
+    private function authError(AuthOperationException $e): JsonResponse
+    {
+        if ($e->statusCode >= 500) {
+            return $this->serverErrorResponse($e->getMessage(), $e->getPrevious());
+        }
+
+        return $this->errorResponse($e->getMessage(), $e->statusCode, $e->errors, $e->errorCode);
     }
 
     private function pinError(PaymentPinException $e): JsonResponse

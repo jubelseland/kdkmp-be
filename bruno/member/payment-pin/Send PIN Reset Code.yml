@@ -1,0 +1,19 @@
+info:
+  name: Send PIN Reset Code
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{base_url}}/member/payment-pin/reset/send-otp"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  Kirim kode reset PIN (6 angka) ke WhatsApp akun. Nomor harus sudah terverifikasi.
+  Jeda 60 detik, maksimal 5 kali per jam (`429`).

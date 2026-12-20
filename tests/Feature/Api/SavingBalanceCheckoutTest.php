@@ -14,11 +14,13 @@ use App\Models\Product;
 use App\Models\ProductStockLayer;
 use App\Models\SavingAccount;
 use App\Models\SavingBalancePayment;
+use App\Models\SavingTransaction;
 use App\Models\SavingType;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\OrderLifecycleService;
 use App\Services\SavingBalancePaymentService;
+use App\Support\InternalMarkers;
 use App\Support\MemberNumberGenerator;
 use Illuminate\Support\Facades\Hash;
 
@@ -311,4 +313,33 @@ it('menolak memulihkan pesanan yang dihapus bila saldo anggota sudah tidak cukup
 
     expect(Order::withTrashed()->findOrFail($order->id)->trashed())->toBeTrue()
         ->and((float) $this->account->fresh()->balance)->toBe(5000.0);
+});
+
+it('tidak mengirim penanda teknis jurnal ke client di riwayat simpanan dan laporan', function () {
+    ($this->checkout)()->assertCreated();
+
+    $order = Order::query()->where('member_id', $this->member->id)->where('total_amount', 10000)->firstOrFail();
+    app(OrderLifecycleService::class)->rejectByAdmin($order, 'Uji', $this->user->id);
+
+    $stored = SavingTransaction::query()->where('saving_account_id', $this->account->id)->pluck('description');
+    expect($stored->filter(fn ($text) => str_contains($text, SavingBalancePaymentService::PAYMENT_MARKER)))->not->toBeEmpty();
+
+    $list = $this->actingAs($this->user)->getJson('/api/v1/savings/transactions?per_page=50')->assertSuccessful();
+    $descriptions = collect($list->json('data.transactions'))->pluck('description');
+    expect($descriptions->filter(fn ($text) => str_contains((string) $text, 'Pembayaran pesanan')))->not->toBeEmpty()
+        ->and($descriptions->filter(fn ($text) => str_contains((string) $text, '[')))->toBeEmpty();
+
+    $id = collect($list->json('data.transactions'))->firstWhere(fn ($row) => str_contains((string) $row['description'], 'Pembayaran pesanan'))['id'];
+    expect($this->actingAs($this->user)->getJson("/api/v1/savings/transactions/{$id}")->assertSuccessful()->json('data.description'))->not->toContain('[');
+
+    $report = $this->actingAs($this->user)->getJson('/api/v1/reports/transactions?per_page=50')->assertSuccessful();
+    expect($report->getContent())->toContain('Pembayaran pesanan')->not->toContain('SAVING_BALANCE_PAYMENT');
+});
+
+it('membuang semua penanda teknis dari teks', function () {
+    expect(InternalMarkers::strip('Potong simpanan [MEMBER_CREDIT_OFFSET]'))->toBe('Potong simpanan')
+        ->and(InternalMarkers::strip('Pencairan SHU [SHU_PAYOUT]'))->toBe('Pencairan SHU')
+        ->and(InternalMarkers::strip('Bayar [SAVING_BALANCE_PAYMENT] lagi'))->toBe('Bayar lagi')
+        ->and(InternalMarkers::strip('Setoran biasa'))->toBe('Setoran biasa')
+        ->and(InternalMarkers::strip(null))->toBeNull();
 });

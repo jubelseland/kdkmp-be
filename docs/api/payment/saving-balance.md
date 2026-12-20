@@ -202,7 +202,7 @@ Kegagalan checkout bersifat **atomik**: saldo kurang atau stok kurang membatalka
 ## 6. Setelah pembayaran
 
 - **Pembatalan/penolakan oleh admin:** saldo otomatis kembali ke rekening asal. FE cukup memuat ulang `usable-balance` / `savings/accounts`; tidak ada endpoint refund.
-- **Riwayat simpanan** (`GET /savings/transactions`, dan sumber simpanan di `GET /reports/transactions`): pembayaran muncul sebagai transaksi `penarikan`, pengembaliannya sebagai `sukarela`, keduanya `confirmed`. Deskripsinya berisi penanda teknis `[SAVING_BALANCE_PAYMENT]` di akhir teks; **sembunyikan potongan itu di tampilan** (hapus teks `[SAVING_BALANCE_PAYMENT]` dan spasi di depannya).
+- **Riwayat simpanan** (`GET /savings/transactions`, dan sumber simpanan di `GET /reports/transactions`): pembayaran muncul sebagai transaksi `penarikan`, pengembaliannya sebagai `sukarela`, keduanya `confirmed`. Teks `description`-nya sudah bersih dari penanda teknis jurnal (server membuangnya), mis. "Pembayaran pesanan ORD2026..." dan "Pengembalian pesanan ORD2026... dibatalkan".
 - **Detail pesanan:** nama metode bayar tampil sebagai nama metode yang dikonfigurasi koperasi (mis. "Saldo Simpanan").
 - Akun anggota yang belum punya PIN tidak terpengaruh; fitur ini opsional per koperasi dan bisa dimatikan admin (`enabled: false`).
 
@@ -228,5 +228,5 @@ POST /orders/checkout  (Idempotency-Key: B)   → 201, orders[].status = "confir
 - [ ] Beberapa rekening cukup → pemilih rekening wajib.
 - [ ] Saldo kurang → pesan jelas, keranjang tetap utuh.
 - [ ] Pesanan hasil checkout langsung berstatus `confirmed` dan tidak menampilkan layar VA.
-- [ ] Teks `[SAVING_BALANCE_PAYMENT]` tidak terlihat di riwayat simpanan.
+- [ ] Riwayat simpanan menampilkan "Pembayaran pesanan ..." dan "Pengembalian pesanan ..." tanpa teks dalam kurung siku.
 - [ ] Saldo di layar simpanan kembali bertambah setelah admin membatalkan pesanan.

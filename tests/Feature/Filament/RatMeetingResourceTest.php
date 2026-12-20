@@ -6,9 +6,12 @@ use App\Filament\Resources\RatMeetings\Pages\CreateRatMeeting;
 use App\Filament\Resources\RatMeetings\Pages\EditRatMeeting;
 use App\Filament\Resources\RatMeetings\Pages\ListRatMeetings;
 use App\Filament\Resources\RatMeetings\RatMeetingResource;
+use App\Filament\Resources\RatMeetings\RelationManagers\AttendeesRelationManager;
 use App\Models\Cooperative;
+use App\Models\Member;
 use App\Models\RatMeeting;
 use App\Models\User;
+use App\Services\RatMaterialService;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
@@ -56,7 +59,7 @@ it('menampilkan kesiapan dan menolak pengumuman bila syarat belum terpenuhi', fu
     ]);
 
     Livewire::test(EditRatMeeting::class, ['record' => $meeting->getRouteKey()])
-        ->assertSee('Kesiapan RAT')
+        ->assertSee('Kesiapan dan Bahan')
         ->assertSee('Jurnal penutup tahun buku sudah diposting')
         ->callAction('announce')
         ->assertNotified('Rapat belum dapat diumumkan');
@@ -98,4 +101,67 @@ it('hanya menampilkan rapat milik koperasi aktif', function (): void {
     Livewire::test(ListRatMeetings::class)
         ->assertCanSeeTableRecords([$own])
         ->assertCanNotSeeTableRecords([$foreign]);
+});
+
+it('menyimpan aturan kuorum dari langkah wizard', function (): void {
+    Livewire::test(CreateRatMeeting::class)
+        ->fillForm([
+            'meeting_type' => 'tahunan', 'fiscal_year' => 2026, 'mode' => 'hibrida',
+            'title' => 'RAT Tahun Buku 2026', 'scheduled_at' => '2027-03-15 09:00',
+            'location' => 'Balai Desa', 'online_url' => 'https://meet.example.test/rat',
+            'quorum_percentage' => 60, 'adjourned_quorum_percentage' => 30,
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    expect(RatMeeting::sole())
+        ->quorum_percentage->toEqual(60)
+        ->adjourned_quorum_percentage->toEqual(30);
+});
+
+it('mencatat kehadiran dari tabel daftar hadir lalu memulai rapat', function (): void {
+    foreach (range(1, 3) as $i) {
+        Member::create([
+            'cooperative_id' => $this->cooperative->id, 'full_name' => "Anggota {$i}", 'member_number' => "M-00{$i}",
+            'membership_status' => 'active', 'phone' => '0812'.random_int(10000000, 99999999),
+        ]);
+    }
+
+    $meeting = app(RatMaterialService::class)->announce(RatMeeting::create([
+        'cooperative_id' => $this->cooperative->id, 'fiscal_year' => 2026, 'meeting_type' => 'luar_biasa',
+        'mode' => 'tatap_muka', 'title' => 'RALB', 'scheduled_at' => '2027-03-15 09:00:00',
+    ]));
+
+    $attendees = $meeting->attendees()->orderBy('member_number')->get();
+
+    Livewire::test(AttendeesRelationManager::class, ['ownerRecord' => $meeting, 'pageClass' => EditRatMeeting::class])
+        ->assertCanSeeTableRecords($attendees)
+        ->assertSee('Hadir 0 dari 3 anggota berhak')
+        ->callTableAction('checkIn', $attendees[0])
+        ->callTableBulkAction('bulkCheckIn', [$attendees[1]])
+        ->assertSee('Kuorum tercapai.');
+
+    Livewire::test(EditRatMeeting::class, ['record' => $meeting->getRouteKey()])
+        ->assertActionHidden('adjourn')
+        ->callAction('start');
+
+    expect($meeting->fresh()->status)->toBe(RatMeetingStatus::InProgress);
+});
+
+it('menunda rapat yang kuorumnya tidak tercapai', function (): void {
+    Member::create([
+        'cooperative_id' => $this->cooperative->id, 'full_name' => 'Anggota', 'member_number' => 'M-001',
+        'membership_status' => 'active', 'phone' => '0812'.random_int(10000000, 99999999),
+    ]);
+
+    $meeting = app(RatMaterialService::class)->announce(RatMeeting::create([
+        'cooperative_id' => $this->cooperative->id, 'fiscal_year' => 2026, 'meeting_type' => 'luar_biasa',
+        'mode' => 'tatap_muka', 'title' => 'RALB', 'scheduled_at' => '2027-03-15 09:00:00',
+    ]));
+
+    Livewire::test(EditRatMeeting::class, ['record' => $meeting->getRouteKey()])
+        ->callAction('adjourn', ['rescheduled_at' => '2027-03-22 09:00', 'reason' => 'Kuorum tidak tercapai.'])
+        ->assertNotified('Rapat ditunda');
+
+    expect($meeting->fresh())->session_number->toBe(2)->status->toBe(RatMeetingStatus::Announced);
 });

@@ -45,6 +45,13 @@ class RatMeetingResource extends Resource
         return RatMeetingsTable::configure($table);
     }
 
+    public static function getRelations(): array
+    {
+        return [
+            RelationManagers\AttendeesRelationManager::class,
+        ];
+    }
+
     public static function getPages(): array
     {
         return [

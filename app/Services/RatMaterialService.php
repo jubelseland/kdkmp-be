@@ -62,6 +62,8 @@ class RatMaterialService
                 'announced_by' => $announcedBy,
             ]);
 
+            app(RatAttendanceService::class)->inviteEligibleMembers($meeting);
+
             return $meeting->refresh();
         });
     }

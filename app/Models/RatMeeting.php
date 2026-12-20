@@ -19,7 +19,14 @@ class RatMeeting extends Model
     use SoftDeletes;
 
     /** Kolom yang tidak boleh berubah setelah rapat diumumkan, karena bahannya sudah dibekukan. */
-    public const FROZEN_ATTRIBUTES = ['cooperative_id', 'fiscal_year', 'shu_period_id', 'meeting_type', 'board_report_path', 'supervisor_report_path', 'work_plan_path'];
+    public const FROZEN_ATTRIBUTES = ['cooperative_id', 'fiscal_year', 'shu_period_id', 'meeting_type', 'board_report_path', 'supervisor_report_path', 'work_plan_path', 'quorum_percentage', 'adjourned_quorum_percentage'];
+
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'status' => 'draft',
+        'quorum_percentage' => 50,
+        'session_number' => 1,
+    ];
 
     protected $fillable = [
         'cooperative_id',
@@ -31,12 +38,21 @@ class RatMeeting extends Model
         'scheduled_at',
         'location',
         'online_url',
+        'quorum_percentage',
+        'adjourned_quorum_percentage',
         'board_report_path',
         'supervisor_report_path',
         'work_plan_path',
         'status',
+        'session_number',
         'announced_at',
         'announced_by',
+        'started_at',
+        'started_by',
+        'first_session_scheduled_at',
+        'first_session_present_count',
+        'adjourned_at',
+        'adjournment_reason',
         'cancelled_at',
         'cancellation_reason',
         'notes',
@@ -51,6 +67,13 @@ class RatMeeting extends Model
             'status' => RatMeetingStatus::class,
             'scheduled_at' => 'datetime',
             'announced_at' => 'datetime',
+            'quorum_percentage' => 'decimal:2',
+            'adjourned_quorum_percentage' => 'decimal:2',
+            'session_number' => 'integer',
+            'started_at' => 'datetime',
+            'first_session_scheduled_at' => 'datetime',
+            'first_session_present_count' => 'integer',
+            'adjourned_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];
     }
@@ -88,6 +111,33 @@ class RatMeeting extends Model
     public function materials(): HasMany
     {
         return $this->hasMany(RatMeetingMaterial::class);
+    }
+
+    public function attendees(): HasMany
+    {
+        return $this->hasMany(RatMeetingAttendee::class);
+    }
+
+    public function startedByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'started_by');
+    }
+
+    public function isAdjourned(): bool
+    {
+        return $this->session_number > 1;
+    }
+
+    /**
+     * Ambang kuorum sesi yang berjalan; null berarti tanpa batas minimum (rapat lanjutan setelah ditunda).
+     */
+    public function activeQuorumPercentage(): ?float
+    {
+        if (! $this->isAdjourned()) {
+            return (float) $this->quorum_percentage;
+        }
+
+        return $this->adjourned_quorum_percentage === null ? null : (float) $this->adjourned_quorum_percentage;
     }
 
     public function isDraft(): bool

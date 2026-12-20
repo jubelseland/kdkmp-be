@@ -14,6 +14,8 @@ use App\Models\Loan;
 use App\Models\LoanPayment;
 use App\Models\Order;
 use App\Models\PaymentMethod;
+use App\Models\SavingBalancePayment;
+use Illuminate\Database\Eloquent\Model;
 use App\Models\PosTransaction;
 use App\Models\ProgramTransaction;
 use App\Models\SavingTransaction;
@@ -74,6 +76,12 @@ class AutoJournalService
             // Potong simpanan untuk pelunasan kredit anggota dijurnal oleh MemberCreditJournalService
             // (Debit Simpanan Sukarela, Kredit Piutang), bukan sebagai penarikan tunai/bank.
             if (str_contains((string) $transaction->description, MemberCreditJournalService::SAVING_OFFSET_MARKER)) {
+                return null;
+            }
+
+            // Pembayaran belanja dengan saldo simpanan (dan pengembaliannya) tidak menggerakkan kas; jurnalnya ikut
+            // jurnal penjualan pesanan atau POS.
+            if (str_contains((string) $transaction->description, SavingBalancePaymentService::PAYMENT_MARKER)) {
                 return null;
             }
 
@@ -304,6 +312,20 @@ class AutoJournalService
             'cash' => '1101', // Kas
             default => '1101', // Default ke Kas untuk safety
         };
+    }
+
+    /**
+     * Akun simpanan yang didebit saat belanja dibayar dengan saldo simpanan, menurut jenis simpanan rekening yang dipotong.
+     */
+    private static function savingBalanceDebitCode(Model $payable): string
+    {
+        $payment = SavingBalancePayment::query()
+            ->with('savingAccount.savingType')
+            ->where('payable_type', $payable->getMorphClass())
+            ->where('payable_id', $payable->getKey())
+            ->first();
+
+        return self::getAccountCodeForSavingType(mb_strtolower((string) $payment?->savingAccount?->savingType?->name));
     }
 
     /**
@@ -873,9 +895,12 @@ class AutoJournalService
             // Get payment method type to determine debit account
             $paymentMethodType = $posTransaction->paymentMethod?->type ?? 'cash';
             // Belanja kredit anggota tidak menerima uang: penjualan dicatat sebagai piutang usaha.
-            $debitAccountCode = $paymentMethodType === PaymentMethod::TYPE_MEMBER_CREDIT
-                ? MemberCreditJournalService::receivableAccountCode($storeType)
-                : self::getDebitAccountCode($paymentMethodType); // Kas atau Bank
+            // Dibayar dengan saldo simpanan: yang berkurang simpanan anggota, bukan kas.
+            $debitAccountCode = match ($paymentMethodType) {
+                PaymentMethod::TYPE_MEMBER_CREDIT => MemberCreditJournalService::receivableAccountCode($storeType),
+                PaymentMethod::TYPE_SAVING_BALANCE => self::savingBalanceDebitCode($posTransaction),
+                default => self::getDebitAccountCode($paymentMethodType), // Kas atau Bank
+            };
 
             Log::info("AutoJournalService: Payment method type: {$paymentMethodType}, Debit account: {$debitAccountCode}");
 
@@ -1489,7 +1514,10 @@ class AutoJournalService
 
             // Get payment method type to determine debit account
             $paymentMethodType = $order->paymentMethod?->type ?? 'cash';
-            $debitAccountCode = self::getDebitAccountCode($paymentMethodType); // Kas atau Bank
+            // Dibayar dengan saldo simpanan: yang berkurang adalah simpanan anggota (utang koperasi), bukan kas.
+            $debitAccountCode = $paymentMethodType === PaymentMethod::TYPE_SAVING_BALANCE
+                ? self::savingBalanceDebitCode($order)
+                : self::getDebitAccountCode($paymentMethodType); // Kas atau Bank
 
             Log::info("AutoJournalService: Payment method type: {$paymentMethodType}, Debit account: {$debitAccountCode}");
 

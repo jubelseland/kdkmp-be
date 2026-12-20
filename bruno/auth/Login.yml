@@ -10,7 +10,7 @@ http:
     type: json
     data: |-
       {
-        "login": "082117468876",
+        "login": "102004260001",
         "password": "password"
       }
 

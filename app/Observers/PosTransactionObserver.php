@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\AutoJournalService;
 use App\Services\MemberCreditService;
 use App\Services\ProductFifoStockService;
+use App\Services\SavingBalancePaymentService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -41,6 +42,31 @@ class PosTransactionObserver
     }
 
     /**
+     * Handle the PosTransaction "updating" event.
+     *
+     * Transaksi yang dibatalkan atau diretur lalu diaktifkan lagi harus bisa dibayar ulang dengan saldo simpanan
+     * anggota; bila tidak cukup, perubahan status ditolak sebelum tersimpan.
+     */
+    public function updating(PosTransaction $transaction): void
+    {
+        if ($transaction->isDirty('status') && $transaction->status === 'completed' && $transaction->getOriginal('status') !== 'completed') {
+            app(SavingBalancePaymentService::class)->assertCanReapply($transaction);
+        }
+    }
+
+    /**
+     * Handle the PosTransaction "restoring" event.
+     *
+     * Saldo anggota diperiksa sebelum pemulihan disimpan, supaya transaksi tidak hidup lagi tanpa pembayaran.
+     */
+    public function restoring(PosTransaction $transaction): void
+    {
+        if ($transaction->status === 'completed') {
+            app(SavingBalancePaymentService::class)->assertCanReapply($transaction);
+        }
+    }
+
+    /**
      * Handle the PosTransaction "created" event.
      */
     public function created(PosTransaction $transaction): void
@@ -66,6 +92,7 @@ class PosTransactionObserver
             if ($newStatus === 'completed' && $oldStatus !== 'completed') {
                 // Kembali aktif (mis. dipulihkan): tagihan belanja kredit yang dibatalkan dibuka lagi.
                 app(MemberCreditService::class)->reopenAfterRestore($transaction);
+                app(SavingBalancePaymentService::class)->reapply($transaction, "Pembayaran ulang transaksi POS {$transaction->transaction_number} diaktifkan kembali");
 
                 // Transaction was completed - create journal
                 $journal = AutoJournalService::createFromPosTransaction($transaction);
@@ -105,6 +132,7 @@ class PosTransactionObserver
                 }
 
                 $this->cancelReceivable($transaction);
+                $this->refundSavingBalance($transaction, $newStatus === 'refunded' ? 'diretur' : 'dibatalkan');
             }
         }
     }
@@ -149,6 +177,7 @@ class PosTransactionObserver
         }
 
         $this->cancelReceivable($transaction);
+        $this->refundSavingBalance($transaction, 'dihapus');
     }
 
     /**
@@ -178,6 +207,13 @@ class PosTransactionObserver
         });
 
         app(MemberCreditService::class)->reopenAfterRestore($transaction);
+        app(SavingBalancePaymentService::class)->reapply($transaction, "Pembayaran ulang transaksi POS {$transaction->transaction_number} dipulihkan");
+    }
+
+    /** Belanja yang dibayar dengan saldo simpanan: saldo kembali ke rekening asal. Idempotent. */
+    private function refundSavingBalance(PosTransaction $transaction, string $outcome): void
+    {
+        app(SavingBalancePaymentService::class)->refund($transaction, "Pengembalian transaksi POS {$transaction->transaction_number} {$outcome}");
     }
 
     /** Belanja kredit yang diretur, dibatalkan, atau dihapus: tagihannya ikut dibatalkan dan kelebihan bayar dikembalikan. */

@@ -28,6 +28,10 @@ class CheckoutRequest extends FormRequest
             'delivery_type' => ['required', 'in:pickup,delivery'],
             'delivery_address_id' => ['required_if:delivery_type,delivery', 'nullable', 'exists:member_addresses,id'],
             'payment_method_id' => ['required', 'exists:payment_methods,id'],
+            /** PIN pembayaran 6 angka; wajib bila metode yang dipilih adalah saldo simpanan. */
+            'payment_pin' => ['nullable', 'string', 'digits:6'],
+            /** Rekening simpanan yang dipotong; boleh dikosongkan bila hanya satu rekening yang bisa menutup total. */
+            'saving_account_id' => ['nullable', 'integer'],
             'prescription_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
             'transfer_proof' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
             'order_notes' => ['nullable', 'string', 'max:1000'],
@@ -48,6 +52,7 @@ class CheckoutRequest extends FormRequest
             'delivery_address_id.exists' => 'Alamat pengiriman tidak ditemukan',
             'payment_method_id.required' => 'Metode pembayaran wajib dipilih',
             'payment_method_id.exists' => 'Metode pembayaran tidak ditemukan',
+            'payment_pin.digits' => 'PIN pembayaran harus terdiri dari 6 angka',
             'prescription_file.file' => 'Resep harus berupa file',
             'prescription_file.mimes' => 'Resep harus berformat jpg, jpeg, png, atau pdf',
             'prescription_file.max' => 'Resep maksimal 5MB',

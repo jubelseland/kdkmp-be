@@ -71,7 +71,7 @@ class ShuCalculationService
 
         // Hitung SHU dari income statement (PHU): laba sebelum pajak, pajak, laba bersih.
         // Pajak wajib sudah dijurnal (5210) bila koperasi untung; lihat resolveFigures().
-        ['totalRevenue' => $totalRevenue, 'totalCOGS' => $totalCOGS, 'totalExpenses' => $totalExpenses, 'shuBeforeTax' => $shuBeforeTax, 'taxAmount' => $taxAmount, 'shuAmount' => $shuAmount] = $this->resolveFigures($incomeStatement, $periodYear);
+        ['totalRevenue' => $totalRevenue, 'totalCOGS' => $totalCOGS, 'totalExpenses' => $totalExpenses, 'shuBeforeTax' => $shuBeforeTax, 'taxAmount' => $taxAmount, 'shuAmount' => $shuAmount, 'priorLossOffset' => $priorLossOffset] = $this->resolveFigures($incomeStatement, $periodYear, $cooperativeId, $startDate);
 
         // Pastikan SHU tidak negatif (jika negatif, berarti rugi)
         if ($shuAmount < 0) {
@@ -90,6 +90,7 @@ class ShuCalculationService
             $shuBeforeTax,
             $taxAmount,
             $shuAmount,
+            $priorLossOffset,
             $allocationSetting,
             $calculatedBy,
             $notes
@@ -105,6 +106,7 @@ class ShuCalculationService
                 'shu_before_tax' => $shuBeforeTax,
                 'tax_amount' => $taxAmount,
                 'shu_amount' => $shuAmount,
+                'prior_loss_offset' => $priorLossOffset,
                 'status' => 'calculated',
                 'calculated_at' => now(),
                 'calculated_by' => $calculatedBy ?? Auth::id(),
@@ -175,7 +177,7 @@ class ShuCalculationService
             $period->period_end_date
         );
 
-        ['totalRevenue' => $totalRevenue, 'totalCOGS' => $totalCOGS, 'totalExpenses' => $totalExpenses, 'shuBeforeTax' => $shuBeforeTax, 'taxAmount' => $taxAmount, 'shuAmount' => $shuAmount] = $this->resolveFigures($incomeStatement, (int) $period->period_year);
+        ['totalRevenue' => $totalRevenue, 'totalCOGS' => $totalCOGS, 'totalExpenses' => $totalExpenses, 'shuBeforeTax' => $shuBeforeTax, 'taxAmount' => $taxAmount, 'shuAmount' => $shuAmount, 'priorLossOffset' => $priorLossOffset] = $this->resolveFigures($incomeStatement, (int) $period->period_year, $period->cooperative_id, Carbon::parse($period->period_start_date));
 
         $allocationSetting = $this->getActiveAllocationSetting($period->cooperative_id);
 
@@ -187,6 +189,7 @@ class ShuCalculationService
             $shuBeforeTax,
             $taxAmount,
             $shuAmount,
+            $priorLossOffset,
             $allocationSetting,
             $calculatedBy
         ) {
@@ -197,6 +200,7 @@ class ShuCalculationService
                 'shu_before_tax' => $shuBeforeTax,
                 'tax_amount' => $taxAmount,
                 'shu_amount' => $shuAmount,
+                'prior_loss_offset' => $priorLossOffset,
                 'status' => 'calculated',
                 'calculated_at' => now(),
                 'calculated_by' => $calculatedBy ?? Auth::id(),
@@ -220,7 +224,7 @@ class ShuCalculationService
      *
      * @throws \Exception
      */
-    protected function resolveFigures(array $incomeStatement, int $periodYear): array
+    protected function resolveFigures(array $incomeStatement, int $periodYear, int $cooperativeId, Carbon $startDate): array
     {
         $totalRevenue = (float) ($incomeStatement['total_revenue'] ?? 0);
         $totalCOGS = (float) ($incomeStatement['total_cogs'] ?? 0);
@@ -233,9 +237,15 @@ class ShuCalculationService
         }
 
         $taxAmount = $taxIsBooked ? (float) ($incomeStatement['tax'] ?? 0) : 0.0;
-        $shuAmount = $shuBeforeTax - $taxAmount;
+        $netIncome = $shuBeforeTax - $taxAmount;
 
-        return compact('totalRevenue', 'totalCOGS', 'totalExpenses', 'shuBeforeTax', 'taxAmount', 'shuAmount');
+        // Rugi tahun-tahun sebelumnya yang belum tertutup dikurangkan dari laba tahun ini sebelum dibagikan.
+        $priorLossOffset = $netIncome > 0
+            ? min($netIncome, $this->financialReportService->getAccumulatedLossUntil($cooperativeId, $startDate->copy()->subDay()))
+            : 0.0;
+        $shuAmount = $netIncome - $priorLossOffset;
+
+        return compact('totalRevenue', 'totalCOGS', 'totalExpenses', 'shuBeforeTax', 'taxAmount', 'shuAmount', 'priorLossOffset');
     }
 
     /**

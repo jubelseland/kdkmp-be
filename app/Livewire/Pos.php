@@ -3,6 +3,8 @@
 namespace App\Livewire;
 
 use App\Enums\PaymentMode;
+use App\Exceptions\PaymentPinException;
+use App\Exceptions\SavingOperationException;
 use App\Filament\Pages\Pos as PosPage;
 use App\Filament\Resources\MemberReceivables\Actions\ReceivePaymentAction;
 use App\Filament\Resources\Products\ProductResource;
@@ -15,14 +17,18 @@ use App\Models\PosTransactionDetail;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductUnit;
+use App\Models\SavingAccount;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\AutoJournalService;
 use App\Services\MemberCreditService;
+use App\Services\MemberPaymentPinService;
 use App\Services\PosReceiptPayloadBuilder;
 use App\Services\PosShiftReportBuilder;
 use App\Services\PosShiftService;
 use App\Services\ProductFifoStockService;
+use App\Services\SavingBalancePaymentService;
+use App\Services\SavingBalanceUsageService;
 use App\Support\MediaUrl;
 use App\Support\SafePermission;
 use Filament\Actions\Action;
@@ -81,6 +87,21 @@ class Pos extends Component implements HasActions, HasSchemas
 
     /** Metode terpilih adalah belanja kredit anggota (bayar belakangan). */
     public bool $is_credit = false;
+
+    /** Metode terpilih adalah saldo simpanan anggota: dipotong dari satu rekening dan memerlukan PIN anggota. */
+    public bool $is_saving_balance = false;
+
+    /** Rekening simpanan yang dipotong; kosong berarti otomatis bila hanya satu rekening yang menutup total. */
+    public ?int $saving_account_id = null;
+
+    /**
+     * Rekening simpanan anggota terpilih yang bisa membayar dan status PIN-nya; null untuk pembeli umum. PIN sendiri
+     * tidak pernah disimpan di komponen: dikirim sekali lewat checkout().
+     *
+     * @var array{has_pin: bool, is_locked: bool, accounts: list<array{id: int, name: string, usable: float}>}|null
+     */
+    #[Locked]
+    public ?array $savingBalance = null;
 
     /**
      * Limit kredit anggota terpilih; null untuk pembeli umum.
@@ -211,11 +232,13 @@ class Pos extends Component implements HasActions, HasSchemas
         $this->payment_methods = $this->availablePaymentMethodsQuery()
             ->get()
             ->reject(fn (PaymentMethod $method): bool => $method->isMemberCredit() && ! $this->canSellOnCredit)
+            ->reject(fn (PaymentMethod $method): bool => $method->isSavingBalance() && ! $method->isAvailableFor('pos'))
             ->map(fn (PaymentMethod $method): array => [
                 'id' => $method->id,
                 'name' => $method->name,
                 'is_cash' => $this->isCashMethod($method),
                 'is_credit' => $method->isMemberCredit(),
+                'is_saving_balance' => $method->isSavingBalance(),
                 'qr_url' => $method->type === 'qris' ? MediaUrl::fromKey($method->account_details['qr_image'] ?? null) : null,
                 'merchant_name' => $method->type === 'qris' ? ($method->account_details['merchant_name'] ?? null) : null,
             ])
@@ -223,6 +246,7 @@ class Pos extends Component implements HasActions, HasSchemas
             ->all();
 
         $this->payment_method_id = $this->defaultPaymentMethodId();
+        $this->refreshSavingBalance();
     }
 
     /**
@@ -234,6 +258,7 @@ class Pos extends Component implements HasActions, HasSchemas
     {
         return collect($this->payment_methods)
             ->reject(fn (array $method): bool => $method['is_credit'] && ! ($this->memberCredit['eligible'] ?? false))
+            ->reject(fn (array $method): bool => ($method['is_saving_balance'] ?? false) && ($this->savingBalance['accounts'] ?? []) === [])
             ->values()
             ->all();
     }
@@ -251,6 +276,50 @@ class Pos extends Component implements HasActions, HasSchemas
             $this->is_credit = false;
             $this->is_cash = true;
             $this->credit_override_reason = '';
+        }
+    }
+
+    /**
+     * Muat rekening simpanan anggota terpilih yang bisa dipakai membayar, beserta status PIN-nya. Tanpa anggota atau
+     * tanpa rekening, metode saldo simpanan disembunyikan dan tidak boleh tetap terpilih.
+     */
+    protected function refreshSavingBalance(): void
+    {
+        $cooperativeId = Auth::user()?->cooperative_id;
+        $savingMethod = collect($this->payment_methods)->firstWhere('is_saving_balance', true);
+        $paymentMethod = $savingMethod ? $this->availablePaymentMethodsQuery()->find($savingMethod['id']) : null;
+        $member = $this->member_id
+            ? Member::query()->where('cooperative_id', $cooperativeId)->where('membership_status', 'active')->find((int) $this->member_id)
+            : null;
+
+        if (! $member || ! $paymentMethod) {
+            $this->savingBalance = null;
+        } else {
+            $this->savingBalance = [
+                'has_pin' => $member->payment_pin !== null,
+                'is_locked' => $member->payment_pin !== null && $member->payment_pin_locked_until?->isFuture() === true,
+                'accounts' => app(SavingBalanceUsageService::class)->usableAccounts($member, $paymentMethod)
+                    ->map(fn (SavingAccount $account): array => [
+                        'id' => (int) $account->id,
+                        'name' => (string) ($account->savingType?->name ?? 'Simpanan'),
+                        'usable' => (float) $account->usable_amount,
+                    ])
+                    ->values()
+                    ->all(),
+            ];
+        }
+
+        $accountIds = array_column($this->savingBalance['accounts'] ?? [], 'id');
+
+        if ($this->saving_account_id !== null && ! in_array($this->saving_account_id, $accountIds, true)) {
+            $this->saving_account_id = null;
+        }
+
+        // Anggota diganti atau tidak punya rekening yang bisa dipakai: metode ini tidak boleh tetap terpilih.
+        if ($this->is_saving_balance && $accountIds === []) {
+            $this->payment_method_id = $this->defaultPaymentMethodId();
+            $this->is_saving_balance = false;
+            $this->is_cash = true;
         }
     }
 
@@ -614,6 +683,11 @@ class Pos extends Component implements HasActions, HasSchemas
         $paymentMethod = $this->availablePaymentMethodsQuery()->find($value);
         $this->is_cash = $paymentMethod !== null && $this->isCashMethod($paymentMethod);
         $this->is_credit = $paymentMethod !== null && $paymentMethod->isMemberCredit();
+        $this->is_saving_balance = $paymentMethod !== null && $paymentMethod->isSavingBalance();
+
+        if ($this->is_saving_balance) {
+            $this->refreshSavingBalance();
+        }
 
         if ($this->is_credit) {
             $this->refreshMemberCredit();
@@ -670,6 +744,7 @@ class Pos extends Component implements HasActions, HasSchemas
         }
 
         $this->refreshMemberCredit();
+        $this->refreshSavingBalance();
 
         $this->syncCartPricesToMemberContext();
         $this->calculateTotal();
@@ -1115,7 +1190,7 @@ class Pos extends Component implements HasActions, HasSchemas
         return PaymentMethod::query()
             ->where('cooperative_id', Auth::user()?->cooperative_id)
             ->where('is_active', true)
-            ->forCashier();
+            ->forOnlineCashier();
     }
 
     protected function isCashMethod(PaymentMethod $paymentMethod): bool
@@ -1512,6 +1587,9 @@ class Pos extends Component implements HasActions, HasSchemas
         $this->change = 0;
         $this->is_cash = true;
         $this->is_credit = false;
+        $this->is_saving_balance = false;
+        $this->saving_account_id = null;
+        $this->savingBalance = null;
         $this->credit_override_reason = '';
         $this->memberCredit = null;
         $this->member_id = null;
@@ -1534,7 +1612,7 @@ class Pos extends Component implements HasActions, HasSchemas
         return number_format($value, 0, ',', '.');
     }
 
-    public function checkout(?string $formattedCashReceived = null)
+    public function checkout(?string $formattedCashReceived = null, ?string $paymentPin = null)
     {
         $user = Auth::user();
         if (! $user instanceof User) {
@@ -1553,6 +1631,21 @@ class Pos extends Component implements HasActions, HasSchemas
         if ($paymentMethod) {
             $this->is_cash = $this->isCashMethod($paymentMethod);
             $this->is_credit = $paymentMethod->isMemberCredit();
+            $this->is_saving_balance = $paymentMethod->isSavingBalance();
+        }
+
+        if ($this->is_saving_balance) {
+            if (! $paymentMethod?->isAvailableFor('pos')) {
+                $this->rejectCheckout('Saldo simpanan ditolak', 'Metode ini tidak tersedia di kasir.');
+
+                return;
+            }
+
+            if (! $this->member_id) {
+                $this->rejectCheckout('Saldo simpanan ditolak', 'Pembayaran dengan saldo simpanan hanya untuk anggota. Pilih anggota terlebih dahulu.');
+
+                return;
+            }
         }
 
         if ($this->is_credit) {
@@ -1678,6 +1771,44 @@ class Pos extends Component implements HasActions, HasSchemas
         };
         $change_value = $this->is_cash ? max(0, round($this->change, 2)) : 0;
         $isCredit = $this->is_credit;
+        $savingMember = null;
+        $savingAccountId = null;
+
+        if ($this->is_saving_balance) {
+            if (preg_match('/^\d{6}$/', (string) $paymentPin) !== 1) {
+                $this->addError('payment_pin', 'Masukkan PIN pembayaran anggota (6 angka).');
+
+                return;
+            }
+
+            $savingMember = Member::query()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('membership_status', 'active')
+                ->find((int) $this->member_id);
+
+            if (! $savingMember) {
+                $this->rejectCheckout('Saldo simpanan ditolak', 'Anggota tidak ditemukan atau tidak aktif.');
+
+                return;
+            }
+
+            // Rekening dan saldo dicek dulu supaya salah rekening atau saldo kurang tidak menghabiskan percobaan PIN.
+            // PIN diperiksa di luar transaksi penjualan agar percobaan salah tetap tersimpan bila penjualan gagal.
+            try {
+                $savingAccountId = (int) app(SavingBalanceUsageService::class)
+                    ->resolveAccountForPayment($savingMember, $paymentMethod, (float) $this->grand_total, $this->saving_account_id)->id;
+                app(MemberPaymentPinService::class)->verify($savingMember, (string) $paymentPin);
+            } catch (PaymentPinException $e) {
+                $this->addError('payment_pin', $e->getMessage());
+
+                return;
+            } catch (SavingOperationException $e) {
+                $this->addError('saving_account_id', $e->getMessage());
+
+                return;
+            }
+        }
+
         $overLimitReason = $this->canApproveOverLimit ? trim($this->credit_override_reason) : '';
 
         try {
@@ -1693,6 +1824,9 @@ class Pos extends Component implements HasActions, HasSchemas
                 $shift,
                 $isCredit,
                 $overLimitReason,
+                $savingMember,
+                $savingAccountId,
+                $paymentMethod,
             ) {
                 $transactionNumber = PosTransaction::generateTransactionNumber($cooperativeId);
 
@@ -1750,6 +1884,18 @@ class Pos extends Component implements HasActions, HasSchemas
                 }
 
                 // Limit dicek di server dengan mengunci baris anggota; bila ditolak, seluruh penjualan dibatalkan.
+                // Dalam transaksi yang sama dengan penjualan: stok atau saldo kurang membatalkan keduanya.
+                if ($savingMember !== null) {
+                    app(SavingBalancePaymentService::class)->pay(
+                        $savingMember,
+                        $txn,
+                        $paymentMethod,
+                        $savingAccountId,
+                        (float) $txn->total_amount,
+                        "Pembayaran transaksi POS {$txn->transaction_number}",
+                    );
+                }
+
                 if ($isCredit) {
                     app(MemberCreditService::class)->recordCreditSale($txn, $user, $overLimitReason !== '' ? $overLimitReason : null);
                 }

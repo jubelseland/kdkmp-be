@@ -221,10 +221,15 @@ Termasuk `units[]`. Harga beli (`purchase_price`) **tidak** dikirim ke anggota.
 | `delivery_type` | `pickup` \| `delivery` |
 | `type` | `grocery` \| `pharmacy` \| `general` |
 | `start_date`, `end_date` | `Y-m-d` |
+| `search` | Maks. 100 karakter. Dicocokkan ke nomor pesanan, nama produk, nama metode bayar, dan nominal total |
 | `page`, `per_page` | |
 
+`search` berupa nominal (`130000`, `130.000`, `Rp 130.000`, `Rp 130.000,00`) dicocokkan sebagian ke `total_amount`, jadi `130` juga menemukan `21300`. Kata kunci yang mengandung huruf, mis. `qris` atau `T303`, tidak dianggap nominal. Pencarian berjalan di server untuk semua halaman, dan `meta.pagination` mengikuti hasil pencarian.
+
 **200** — `data.orders[]` + pagination.  
-Field: `id`, `order_number`, `checkout_group`, `status`, `delivery_type`, `total_amount`, `product_types`, `order_date` (`Y-m-d`), `created_at` (`Z`).
+Field: `id`, `order_number`, `checkout_group`, `status`, `delivery_type`, `total_amount`, `product_types`, `items_summary`, `order_date` (`Y-m-d`), `created_at` (`Z`).
+
+`items_summary`: dua nama produk pertama (tanpa duplikat), lalu `+N` untuk sisanya, mis. `"Beras Premium, Minyak Sania +2"`. `null` bila pesanan tanpa item.
 
 ### Detail
 
@@ -305,10 +310,31 @@ Body JSON atau multipart.
 | `delivery_address_id` | Wajib jika `delivery`; alamat harus punya koordinat |
 | `prescription_file` | Opsional; jpg/png/pdf max 5MB (farmasi) |
 | `transfer_proof` | Opsional; jpg/png/pdf max 5MB |
+| `payment_pin` | PIN pembayaran 6 angka. **Wajib** bila `payment_method_id` adalah metode saldo simpanan |
+| `saving_account_id` | Rekening simpanan yang dipotong. Boleh dikosongkan bila hanya satu rekening yang bisa menutup total |
 
 Satu checkout menghasilkan **satu pesanan per toko** (ongkir, status, dan kurir masing-masing). Semua pesanan itu berbagi `checkout_group`. Response berisi `data.orders[]` dan `data.total_payable` (jumlah yang harus dibayar); field pesanan di level `data` adalah pesanan pertama. Panggil `calculate-shipping` sekali per toko.
 
 Pembayaran otomatis memakai **satu VA** senilai `total_payable`. Lunas mengonfirmasi semua pesanan; VA kedaluwarsa membatalkan semuanya. Untuk pembayaran non-tunai (VA, transfer, QRIS), selama pembayaran gabungan belum diverifikasi (semua pesanan masih `pending`), membatalkan satu pesanan lewat `PUT /orders/{id}/cancel` ikut membatalkan seluruh pesanan dalam `checkout_group` itu, jadi beri peringatan sebelum membatalkan dan muat ulang daftar pesanan sesudahnya. Untuk pembayaran tunai, hanya pesanan yang dipilih yang batal. Setelah lunas (`confirmed`), anggota tidak bisa membatalkan.
+
+#### Bayar dengan saldo simpanan
+
+Metode saldo simpanan tidak muncul di daftar metode pembayaran. Ambil `payment_method.id` dan rekening yang bisa dipakai dari `GET /savings/usable-balance` ([savings](../savings/README.md)); anggota mengatur PIN lewat `/member/payment-pin` ([member](../member/README.md)).
+
+- Hanya untuk **anggota aktif**; pelanggan umum ditolak (`order.saving_balance_member_only`).
+- Seluruh `total_payable` (semua pesanan checkout) dipotong dari **satu rekening**; tidak ada pembayaran terpecah. Bila lebih dari satu rekening bisa menutup total dan `saving_account_id` kosong: `saving_balance.account_required`.
+- PIN diperiksa lebih dulu. Lima kali salah mengunci PIN 30 menit (`423 payment_pin.locked`); hitungan salah tetap tersimpan walau checkout gagal.
+- Pemotongan dan pembuatan pesanan satu kesatuan: stok atau saldo kurang membatalkan keduanya. Pesanan langsung berstatus `confirmed` (sudah lunas), tanpa VA; response `201` dengan pesan "Pesanan berhasil dibayar dengan saldo simpanan".
+- Pesanan batal atau ditolak admin: saldo otomatis kembali ke rekening asal. Anggota tetap tidak bisa membatalkan sendiri pesanan `confirmed`.
+- `payment_pin` tidak ikut dihitung dalam sidik jari `Idempotency-Key`, dan tidak pernah disimpan.
+
+| HTTP | `code` |
+| --- | --- |
+| 422 | `payment_pin.required` / `payment_pin.not_set` / `payment_pin.invalid` (`errors.remaining_attempts`) |
+| 423 | `payment_pin.locked` (`errors.locked_until`) |
+| 422 | `order.saving_balance_member_only` |
+| 422 | `saving_balance.insufficient` / `saving_balance.no_usable_account` |
+| 422 | `saving_balance.account_required` / `saving_balance.account_not_allowed` |
 
 Ongkir, biaya admin, dan diskon **dihitung server**. Nilai `delivery_fee`, `admin_fee`, dan `discount` dari client diabaikan.
 
@@ -421,6 +447,8 @@ Nama produk, SKU, dan harga adalah snapshot saat transaksi. HPP, laba, kasir, da
 | `order.cart_item_not_found` | 404 | Item keranjang tidak ada |
 | `order.product_not_found` | 404 | Produk saat add cart |
 | `order.payment_method_not_found` | 404 | Metode bayar tidak valid |
+| `order.saving_balance_member_only` | 422 | Saldo simpanan hanya untuk anggota aktif |
+| `payment_pin.*` / `saving_balance.*` | 422/423 | PIN dan saldo simpanan (lihat Checkout) |
 | `order.delivery_address_not_found` | 404 | Alamat tidak valid |
 | `order.cart_empty` | 422 | Keranjang kosong / filter kosong |
 | `order.insufficient_stock` | 422 | Stok tidak cukup |

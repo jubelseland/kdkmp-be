@@ -516,7 +516,7 @@
         <div
             class="app-pos-dialog max-w-2xl">
             <div class="app-pos-dialog-inner">
-                <form wire:key="pos-payment-{{ $is_cash ? 'cash' : ($is_credit ? 'credit' : 'non-cash') }}" class="app-pos-dialog-form"
+                <form wire:key="pos-payment-{{ $is_cash ? 'cash' : ($is_credit ? 'credit' : ($is_saving_balance ? 'saving' : 'non-cash')) }}" class="app-pos-dialog-form"
                     @if ($is_cash)
                     x-data="{
                         grandTotal: {{ (float) $grand_total }},
@@ -576,6 +576,10 @@
                         },
                     }"
                     x-on:submit.prevent="handleSubmit()"
+                    @elseif ($is_saving_balance)
+                    {{-- PIN hanya hidup di Alpine dan dikirim sekali lewat checkout(); tidak pernah menjadi properti Livewire. --}}
+                    x-data="{ pin: '' }"
+                    x-on:submit.prevent="(async () => { try { await posGuardPayment(() => $wire.checkout(null, pin)); } finally { pin = ''; } })()"
                     @else
                     x-on:submit.prevent="posGuardPayment(() => $wire.checkout())"
                     @endif
@@ -641,7 +645,7 @@
                                                 wire:click="$set('payment_method_id', {{ $method['id'] }})"
                                                 class="app-pos-method">
                                                 <x-filament::icon
-                                                    :icon="$method['is_cash'] ? 'heroicon-o-banknotes' : ($method['is_credit'] ? 'heroicon-o-clock' : 'heroicon-o-credit-card')"
+                                                    :icon="$method['is_cash'] ? 'heroicon-o-banknotes' : ($method['is_credit'] ? 'heroicon-o-clock' : (($method['is_saving_balance'] ?? false) ? 'heroicon-o-wallet' : 'heroicon-o-credit-card'))"
                                                     class="h-5 w-5" />
                                                 <span>{{ $method['name'] }}</span>
                                             </button>
@@ -751,6 +755,49 @@
                                         Sisa limit setelah belanja: Rp {{ number_format($memberCredit['available'] - $grand_total, 0, ',', '.') }}. Tidak ada uang yang diterima.
                                     </p>
                                 @endif
+                            @elseif ($is_saving_balance && $savingBalance)
+                                {{-- Saldo simpanan: anggota memasukkan PIN sendiri; kasir tidak melihat atau mengetiknya. --}}
+                                @php $savingAccounts = $savingBalance['accounts']; @endphp
+                                <div class="app-pos-box space-y-3 text-sm">
+                                    <p>Saldo simpanan <strong>{{ $selectedMember['name'] ?? 'Anggota' }}</strong> dipotong Rp {{ number_format($grand_total, 0, ',', '.') }}. Tidak ada uang yang diterima.</p>
+
+                                    @if (! $savingBalance['has_pin'])
+                                        <p class="text-warning-700 dark:text-warning-400" role="alert">Anggota belum mengatur PIN pembayaran. Minta anggota mengaturnya di aplikasi, atau pilih metode lain.</p>
+                                    @elseif ($savingBalance['is_locked'])
+                                        <p class="text-warning-700 dark:text-warning-400" role="alert">PIN anggota sedang terkunci karena terlalu banyak percobaan salah. Pilih metode lain atau minta admin membuka kuncinya.</p>
+                                    @else
+                                        @if (count($savingAccounts) > 1)
+                                            <div>
+                                                <label class="app-pos-label" for="pos-saving-account">Rekening simpanan</label>
+                                                <select id="pos-saving-account" wire:model.live="saving_account_id" class="app-pos-input">
+                                                    <option value="">Pilih rekening</option>
+                                                    @foreach ($savingAccounts as $savingAccount)
+                                                        <option value="{{ $savingAccount['id'] }}" @disabled($savingAccount['usable'] < $grand_total)>
+                                                            {{ $savingAccount['name'] }} — bisa dipakai Rp {{ number_format($savingAccount['usable'], 0, ',', '.') }}
+                                                        </option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                        @else
+                                            <p>{{ $savingAccounts[0]['name'] }} — bisa dipakai Rp {{ number_format($savingAccounts[0]['usable'], 0, ',', '.') }}</p>
+                                        @endif
+                                        @error('saving_account_id')
+                                            <span class="app-pos-error">{{ $message }}</span>
+                                        @enderror
+
+                                        <div>
+                                            <label class="app-pos-label" for="pos-payment-pin">PIN pembayaran anggota</label>
+                                            <input id="pos-payment-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6"
+                                                autocomplete="off" x-model="pin" x-init="$nextTick(() => $el.focus())"
+                                                x-on:input="pin = pin.replace(/\D/g, '').slice(0, 6)"
+                                                class="app-pos-input tracking-widest" placeholder="••••••">
+                                            @error('payment_pin')
+                                                <span class="app-pos-error">{{ $message }}</span>
+                                            @enderror
+                                            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Serahkan perangkat kepada anggota untuk mengetik PIN-nya sendiri.</p>
+                                        </div>
+                                    @endif
+                                </div>
                             @else
                                 <div class="app-pos-box flex items-center gap-3">
                                     <x-filament::icon icon="heroicon-o-information-circle" class="h-6 w-6 shrink-0" />
@@ -806,7 +853,11 @@
                             @else
                             wire:loading.attr="disabled"
                             wire:target="checkout"
+                            @if ($is_saving_balance)
+                            x-bind:disabled="pin.length !== 6 || ! @js((bool) ($savingBalance['has_pin'] ?? false) && ! ($savingBalance['is_locked'] ?? false))"
+                            @else
                             x-init="$nextTick(() => $el.focus())"
+                            @endif
                             @endif
                             class="app-pos-btn app-pos-btn-primary app-pos-btn-pay flex-[2]">
                             @if ($is_cash)

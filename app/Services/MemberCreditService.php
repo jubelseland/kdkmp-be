@@ -888,6 +888,7 @@ class MemberCreditService
         $paymentMethod = PaymentMethod::query()
             ->where('cooperative_id', $account->cooperative_id)
             ->where('is_active', true)
+            ->where('type', '!=', PaymentMethod::TYPE_SAVING_BALANCE)
             ->orderByRaw('type = ? desc', [PaymentMethod::TYPE_MEMBER_CREDIT])
             ->orderBy('id')
             ->first();

@@ -18,11 +18,13 @@ class PaymentMethodObserver
     public function creating(PaymentMethod $paymentMethod): void
     {
         $this->normalizeAutomaticMethod($paymentMethod);
+        $this->normalizeSavingBalanceScope($paymentMethod);
     }
 
     public function updating(PaymentMethod $paymentMethod): void
     {
         $this->normalizeAutomaticMethod($paymentMethod);
+        $this->normalizeSavingBalanceScope($paymentMethod);
     }
 
     public function created(PaymentMethod $paymentMethod): void
@@ -54,6 +56,14 @@ class PaymentMethodObserver
     {
         if ($paymentMethod->cooperative_id) {
             $this->cacheService->clearCooperativeCache($paymentMethod->cooperative_id);
+        }
+    }
+
+    /** Cakupan hanya berarti untuk metode saldo simpanan; jenis lain tidak menyimpannya. */
+    protected function normalizeSavingBalanceScope(PaymentMethod $paymentMethod): void
+    {
+        if (! $paymentMethod->isSavingBalance()) {
+            $paymentMethod->saving_balance_scope = null;
         }
     }
 

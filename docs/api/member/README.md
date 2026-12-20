@@ -16,9 +16,9 @@ Fondasi: [overview](../_conventions/overview.md) · [error handling](../_convent
 | --- | --- |
 | Alamat | Sanctum + `shopper` (tanpa keanggotaan dan tanpa verifikasi HP) |
 | Bank | Sanctum + `phone.verified` + `member.exists` |
-| Resign, SHU | Sanctum + `phone.verified` + `member.exists` + `member.access` |
+| Resign, SHU, PIN pembayaran | Sanctum + `phone.verified` + `member.exists` + `member.access` |
 | Notifikasi | Sanctum saja (**tanpa** `member.exists`) |
-| Mutasi alamat/bank/resign + mark-read notifikasi | + `throttle:transactions` |
+| Mutasi alamat/bank/resign/PIN + mark-read notifikasi | + `throttle:transactions` |
 | Idempotency | Tidak dipakai di modul ini |
 
 ## Daftar endpoint
@@ -43,6 +43,11 @@ Fondasi: [overview](../_conventions/overview.md) · [error handling](../_convent
 | GET | `/member/shu` | Distribusi SHU (paginated) |
 | GET | `/member/shu/summary` | Ringkasan |
 | GET | `/member/shu/{id}` | Detail distribusi |
+| GET | `/member/payment-pin` | Status PIN pembayaran |
+| POST | `/member/payment-pin` | Atur PIN pertama kali |
+| PUT | `/member/payment-pin` | Ubah PIN |
+| POST | `/member/payment-pin/reset/send-otp` | Kirim kode reset PIN ke WhatsApp |
+| POST | `/member/payment-pin/reset` | Reset PIN dengan kode WhatsApp |
 | GET | `/notifications` | Notifikasi (paginated) |
 | GET | `/notifications/unread-count` | Jumlah belum dibaca |
 | PUT | `/notifications/{id}/read` | Tandai dibaca |
@@ -221,7 +226,76 @@ List **tanpa** `shu_period.notes` (ada di detail).
 
 ---
 
-## 5. Notifikasi (`/notifications`)
+## 5. PIN pembayaran (`/member/payment-pin`)
+
+PIN 6 angka untuk membayar dengan saldo simpanan. Pembayarannya belum tersedia; endpoint ini baru menyiapkan PIN. Hash PIN tersimpan di server dan tidak pernah dikirim ke client.
+
+### Status
+
+`GET /api/v1/member/payment-pin`
+
+```json
+{
+  "data": {
+    "has_pin": true,
+    "is_locked": false,
+    "locked_until": null,
+    "remaining_attempts": 5,
+    "set_at": "2026-12-20T14:00:00.000000Z"
+  }
+}
+```
+
+`remaining_attempts` bernilai `null` bila belum punya PIN atau sedang terkunci.
+
+### Atur PIN
+
+`POST /api/v1/member/payment-pin` — **201**
+
+| Body | Keterangan |
+| --- | --- |
+| `pin` | 6 angka |
+| `pin_confirmation` | harus sama dengan `pin` |
+| `password` | password akun (konfirmasi identitas) |
+
+PIN ditolak bila angka berulang (`111111`), berurutan (`123456`, `654321`), atau umum (`121212`).
+
+### Ubah PIN
+
+`PUT /api/v1/member/payment-pin`
+
+| Body | Keterangan |
+| --- | --- |
+| `current_pin` | PIN saat ini |
+| `pin`, `pin_confirmation` | PIN baru, 6 angka, harus berbeda dari yang lama |
+
+### Penguncian
+
+5 kali salah memasukkan PIN (termasuk PIN lama saat ubah PIN) mengunci PIN 30 menit. Selama terkunci, PIN yang benar pun ditolak. Percobaan benar mereset hitungan. Lupa PIN: reset lewat kode WhatsApp (di bawah) atau minta admin koperasi.
+
+### Lupa PIN (reset lewat WhatsApp)
+
+1. `POST /api/v1/member/payment-pin/reset/send-otp` (tanpa body) mengirim kode 6 angka ke nomor akun yang sudah terverifikasi. Jeda 60 detik antar kiriman, maksimal 5 kali per jam (`429 too_many_requests`). Nomor belum terverifikasi: `422 auth.phone_missing`.
+2. `POST /api/v1/member/payment-pin/reset` dengan `code`, `pin`, `pin_confirmation`. Kode berlaku 10 menit, sekali pakai, 5 kali salah membatalkannya (`422 auth.otp_invalid`, `422 auth.reset_token_expired`).
+
+Reset tetap bisa dilakukan saat PIN terkunci dan langsung membuka kuncinya. PIN lemah ditolak (`payment_pin.weak`) tanpa menghabiskan kode.
+
+Admin koperasi punya aksi **Buka Kunci PIN** (PIN tetap) dan **Reset PIN Pembayaran** (PIN dihapus; anggota mengatur ulang dengan password akunnya) di halaman anggota.
+
+| HTTP | `code` | Keterangan |
+| --- | --- | --- |
+| 422 | `payment_pin.invalid_password` | Password akun salah (atur PIN) |
+| 422 | `payment_pin.weak` | PIN terlalu mudah |
+| 422 | `payment_pin.already_set` | Sudah punya PIN; gunakan ubah |
+| 422 | `payment_pin.not_set` | Belum punya PIN |
+| 422 | `payment_pin.invalid` | PIN salah; `errors.remaining_attempts` |
+| 422 | `payment_pin.same_as_current` | PIN baru sama dengan lama |
+| 423 | `payment_pin.locked` | Terkunci; `errors.locked_until` (ISO `Z`) |
+| 422 | `validation_failed` | Format atau konfirmasi tidak valid |
+
+---
+
+## 6. Notifikasi (`/notifications`)
 
 Berbasis **user** (boleh tanpa data member).
 
@@ -273,6 +347,7 @@ Sukses tanpa `data`.
 | `resignation.create_failed` | 422 | Resign |
 | `shu.not_found` | 404 | SHU |
 | `notification.not_found` | 404 | Notifikasi |
+| `payment_pin.*` | 422/423 | PIN pembayaran (lihat bagian PIN pembayaran) |
 | `member_not_found` | 404 | Middleware `member.exists` |
 | `validation_failed` | 422 | Form Request |
 | `too_many_requests` | 429 | Throttle |

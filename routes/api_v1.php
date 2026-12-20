@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\Loan\LoanScheduleController;
 use App\Http\Controllers\Api\Loan\LoanTypeController;
 use App\Http\Controllers\Api\Member\MemberAddressController;
 use App\Http\Controllers\Api\Member\MemberBankAccountController;
+use App\Http\Controllers\Api\Member\MemberPaymentPinController;
 use App\Http\Controllers\Api\Member\MemberResignationController;
 use App\Http\Controllers\Api\Member\NotificationController;
 use App\Http\Controllers\Api\Member\PaymentMethodController;
@@ -155,6 +156,7 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
                     Route::get('/accounts', 'getSavingAccounts');
                     Route::get('/accounts/{account_id}', 'getSavingAccountDetail');
                     Route::get('/total-balance', 'getTotalBalance');
+                    Route::get('/usable-balance', 'getUsableBalance');
                     Route::get('/transactions', 'getTransactions');
                     Route::get('/transactions/{transaction_id}', 'getTransactionDetail');
                     Route::get('/obligations', 'getSavingObligations');
@@ -219,6 +221,17 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
             });
 
             // SHU (Sisa Hasil Usaha)
+            // PIN pembayaran (untuk membayar dengan saldo simpanan)
+            Route::prefix('member/payment-pin')->middleware('member.access')->controller(MemberPaymentPinController::class)->group(function () {
+                Route::get('/', 'show');
+                Route::middleware('throttle:transactions')->group(function () {
+                    Route::post('/', 'store');
+                    Route::put('/', 'update');
+                    Route::post('/reset/send-otp', 'sendResetCode');
+                    Route::post('/reset', 'reset');
+                });
+            });
+
             Route::prefix('member/shu')->middleware('member.access')->controller(ShuController::class)->group(function () {
                 Route::get('/', 'index');
                 Route::get('/summary', 'summary');

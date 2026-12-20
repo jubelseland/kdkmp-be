@@ -27,6 +27,7 @@ Fondasi: [overview](../_conventions/overview.md) · [error handling](../_convent
 | GET | `/savings/accounts` | Daftar rekening |
 | GET | `/savings/accounts/{id}` | Detail rekening |
 | GET | `/savings/total-balance` | Ringkasan saldo |
+| GET | `/savings/usable-balance` | Saldo yang boleh dipakai untuk membayar |
 | GET | `/savings/transactions` | Riwayat transaksi (paginated) |
 | GET | `/savings/transactions/{id}` | Detail transaksi |
 | GET | `/savings/obligations` | Tagihan wajib (paginated) |
@@ -121,6 +122,44 @@ Termasuk `saving_type` lengkap (`minimum_amount`, `is_mandatory`, `is_withdrawab
   }
 }
 ```
+
+---
+
+### Saldo yang bisa dipakai membayar
+
+`GET /api/v1/savings/usable-balance`
+
+Menampilkan rekening yang boleh dipakai membayar menurut metode pembayaran **Saldo simpanan** yang diaktifkan koperasi, beserta saldo yang bisa dipakai. Hanya membaca. Saldonya dipakai di checkout marketplace ([marketplace](../marketplace/README.md#checkout)) dan di kasir POS online, keduanya dengan PIN pembayaran ([member](../member/README.md)).
+
+```json
+{
+  "data": {
+    "enabled": true,
+    "payment_method": { "id": 3, "name": "Saldo Simpanan", "scope": "voluntary", "scope_label": "Hanya Simpanan Sukarela" },
+    "total_usable": 50000,
+    "accounts": [
+      {
+        "id": 10,
+        "account_number": "ACC-001",
+        "saving_type": { "id": 2, "name": "Simpanan Sukarela", "code": "SUKARELA" },
+        "balance": 100000,
+        "reserved_amount": 50000,
+        "usable_amount": 50000
+      }
+    ]
+  }
+}
+```
+
+| Field | Keterangan |
+| --- | --- |
+| `enabled` | `false` bila koperasi belum punya metode Saldo simpanan yang aktif dan punya cakupan; `accounts` kosong, `payment_method` `null` |
+| `payment_method.scope` | `voluntary` (hanya simpanan sukarela) \| `withdrawable` (semua yang boleh ditarik) |
+| `reserved_amount` | Penarikan berstatus `requested`/`approved` yang menahan saldo |
+| `usable_amount` | `balance` − `reserved_amount`, tidak pernah negatif |
+| `total_usable` | Jumlah `usable_amount` semua rekening di daftar |
+
+Rekening yang masuk: bukan simpanan wajib (pokok/wajib), `is_withdrawable`, aktif, dan sesuai cakupan. Sukarela dikenali dari nama jenis simpanan.
 
 ---
 

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\ChartOfAccount;
 use App\Models\FixedAsset;
 use App\Models\JournalEntryDetail;
+use App\Support\AccountCodes;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -695,6 +696,19 @@ class FinancialReportService
             'total_ending_equity' => $totalEnding,
             'total_changes' => $totalEnding - $totalBeginning,
         ];
+    }
+
+    /**
+     * Rugi akumulasi yang belum tertutup sampai tanggal tertentu: saldo SHU (3106) ditambah laba/rugi yang belum
+     * ditutup. Nol bila posisinya laba (SHU tahun lalu yang laba dibagikan lewat RAT, bukan dikurangkan).
+     */
+    public function getAccumulatedLossUntil(int $cooperativeId, Carbon $date): float
+    {
+        $shuAccount = AutoJournalService::accountFor(AccountCodes::SHU, $cooperativeId);
+        $movement = $shuAccount ? ($this->getAccountBalancesUntil($cooperativeId, $date)[$shuAccount->id] ?? null) : null;
+        $shuBalance = $movement ? (float) $movement['credit'] - (float) $movement['debit'] : 0.0;
+
+        return round(max(0.0, -($shuBalance + $this->getUnclosedNetIncomeUntil($cooperativeId, $date))), 2);
     }
 
     /**

@@ -25,7 +25,7 @@ final class PaymentGatewayApiHelper
             ->whereKey($paymentMethodId)
             ->where('cooperative_id', $cooperativeId)
             ->where('is_active', true)
-            ->exceptMemberCredit()
+            ->exceptInternalMethods()
             ->first();
 
         if (! $paymentMethod) {

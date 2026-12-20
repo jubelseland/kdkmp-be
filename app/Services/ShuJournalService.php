@@ -7,6 +7,7 @@ use App\Models\JournalEntry;
 use App\Models\JournalEntryDetail;
 use App\Models\ShuPeriod;
 use App\Models\ShuPeriodAllocation;
+use App\Support\AccountCodes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -15,6 +16,27 @@ use Illuminate\Support\Facades\Log;
  */
 class ShuJournalService
 {
+    /**
+     * Kode akun utang SHU yang dikredit jurnal pembagian periode ini, agar pencairan mendebit akun yang sama
+     * (jurnal lama memakai 2114, jurnal baru 2117).
+     */
+    public static function payableAccountCodeForPeriod(ShuPeriod $period): string
+    {
+        $usesLegacyAccount = JournalEntry::query()
+            ->where('reference_type', ShuPeriod::class)
+            ->where('reference_id', $period->id)
+            ->whereHas('details', fn ($details) => $details
+                ->where('credit_amount', '>', 0)
+                ->whereHas('chartOfAccount', fn ($account) => $account->where('code', AccountCodes::DANA_SHU_LAINNYA)))
+            ->exists();
+
+        if ($usesLegacyAccount || ! ChartOfAccount::where('code', AccountCodes::UTANG_SHU_ANGGOTA)->exists()) {
+            return AccountCodes::DANA_SHU_LAINNYA;
+        }
+
+        return AccountCodes::UTANG_SHU_ANGGOTA;
+    }
+
     /**
      * Buat jurnal pembagian SHU berdasarkan alokasi
      *
@@ -56,16 +78,16 @@ class ShuJournalService
         $allocationsWithoutCoa = $allocations->filter(fn (ShuPeriodAllocation $allocation) => $allocation->chart_of_account_id === null);
 
         // Akun SHU (3106 - Sisa Hasil Usaha)
-        $shuAccount = ChartOfAccount::where('code', '3106')->first();
+        $shuAccount = ChartOfAccount::where('code', AccountCodes::SHU)->first();
         if (! $shuAccount) {
             throw new \Exception('Akun SHU (3106 - Sisa Hasil Usaha) tidak ditemukan.');
         }
 
-        // Akun untuk Jasa Modal dan Jasa Usaha (2114 - Dana-dana SHU lainnya atau akun khusus)
-        // Jika tidak ada, gunakan 2114 sebagai default
-        $jasaAccount = ChartOfAccount::where('code', '2114')->first();
+        // Utang SHU anggota (2117); koperasi yang belum punya akun ini memakai 2114 lama.
+        $jasaAccount = ChartOfAccount::where('code', AccountCodes::UTANG_SHU_ANGGOTA)->first()
+            ?? ChartOfAccount::where('code', AccountCodes::DANA_SHU_LAINNYA)->first();
         if (! $jasaAccount) {
-            throw new \Exception('Akun 2114 (Dana-dana SHU lainnya) tidak ditemukan untuk Jasa Modal dan Jasa Usaha.');
+            throw new \Exception('Akun 2117 (Utang SHU Anggota) tidak ditemukan untuk Jasa Modal dan Jasa Usaha.');
         }
 
         return DB::transaction(function () use (
@@ -137,7 +159,7 @@ class ShuJournalService
             }
 
             if ($jasaTotal > 0) {
-                // Credit ke akun 2114 (Dana-dana SHU lainnya) untuk Jasa Modal dan Jasa Usaha
+                // Credit ke utang SHU anggota untuk Jasa Modal dan Jasa Usaha
                 JournalEntryDetail::create([
                     'journal_entry_id' => $journalEntry->id,
                     'chart_of_account_id' => $jasaAccount->id,

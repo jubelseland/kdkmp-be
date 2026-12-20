@@ -30,7 +30,7 @@ beforeEach(function (): void {
     ]);
     $this->user = User::factory()->create(['cooperative_id' => $this->cooperative->id]);
     foreach (require database_path('seeders/chart_of_accounts_data.php') as $account) {
-        if (in_array($account['code'], ['2101', '2114', '1101'], true)) {
+        if (in_array($account['code'], ['2101', '2114', '2117', '1101'], true)) {
             ChartOfAccount::create([...$account, 'cooperative_id' => null]);
         }
     }
@@ -118,7 +118,7 @@ it('tidak membolehkan penarikan SHU anggota keluar dibatalkan', function (): voi
         ->toThrow(RuntimeException::class);
 });
 
-it('menjurnal pencairan SHU ke simpanan sebagai Debit 2114 Kredit 2101 tanpa kas atau bank', function (): void {
+it('menjurnal pencairan SHU ke simpanan sebagai Debit 2117 Kredit 2101 tanpa kas atau bank', function (): void {
     $distribution = ($this->distributionFor)('active');
 
     $result = app(ShuPayoutService::class)->pay($distribution, $this->user->id);
@@ -136,7 +136,7 @@ it('menjurnal pencairan SHU ke simpanan sebagai Debit 2114 Kredit 2101 tanpa kas
     ])->all();
 
     expect($lines)->toBe([
-        '2114' => [150000.0, 0.0],
+        '2117' => [150000.0, 0.0],
         '2101' => [0.0, 150000.0],
     ]);
 });

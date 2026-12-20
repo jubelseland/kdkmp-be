@@ -12,6 +12,7 @@ use App\Models\SavingTransaction;
 use App\Models\SavingType;
 use App\Models\SavingWithdrawal;
 use App\Models\ShuDistribution;
+use App\Support\AccountCodes;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -20,7 +21,7 @@ class ShuPayoutService
 {
     /**
      * Penanda pada deskripsi transaksi simpanan hasil pencairan SHU. Transaksi ini tidak melibatkan
-     * kas/bank, jadi dijurnal sendiri (Debit 2114, Kredit 2101), bukan sebagai setoran sukarela.
+     * kas/bank, jadi dijurnal sendiri (Debit utang SHU anggota, Kredit 2101), bukan sebagai setoran sukarela.
      */
     public const PAYOUT_MARKER = '[SHU_PAYOUT]';
 
@@ -96,7 +97,7 @@ class ShuPayoutService
     }
 
     /**
-     * Jurnal pencairan SHU ke simpanan: Debit 2114 (utang SHU anggota), Kredit 2101 (simpanan sukarela).
+     * Jurnal pencairan SHU ke simpanan: Debit utang SHU anggota (2117, atau 2114 untuk jurnal lama), Kredit 2101 (simpanan sukarela).
      * Tidak melibatkan kas/bank karena uangnya baru keluar saat anggota menarik simpanan.
      *
      * @throws \RuntimeException
@@ -104,11 +105,11 @@ class ShuPayoutService
     protected function createPayoutJournal(SavingTransaction $transaction, ShuDistribution $distribution): JournalEntry
     {
         $cooperativeId = (int) $distribution->cooperative_id;
-        $shuPayable = AutoJournalService::accountFor('2114', $cooperativeId);
-        $savingAccount = AutoJournalService::accountFor('2101', $cooperativeId);
+        $shuPayable = AutoJournalService::accountFor(ShuJournalService::payableAccountCodeForPeriod($distribution->shuPeriod), $cooperativeId);
+        $savingAccount = AutoJournalService::accountFor(AccountCodes::SIMPANAN_SUKARELA, $cooperativeId);
 
         if (! $shuPayable || ! $savingAccount) {
-            throw new \RuntimeException('Akun 2114 (Dana-dana SHU) atau 2101 (Simpanan Sukarela) belum tersedia di bagan akun, sehingga pencairan SHU tidak dapat dijurnal.');
+            throw new \RuntimeException('Akun utang SHU anggota (2117/2114) atau 2101 (Simpanan Sukarela) belum tersedia di bagan akun, sehingga pencairan SHU tidak dapat dijurnal.');
         }
 
         $journal = JournalEntry::create([

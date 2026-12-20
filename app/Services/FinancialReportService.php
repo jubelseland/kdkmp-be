@@ -174,8 +174,8 @@ class FinancialReportService
                 } elseif (str_starts_with($account->code, '4107') || str_starts_with($account->code, '4108')) {
                     // Perkebunan: 4107, 4108
                     $revenuesByUnit['Hasil Pertanian'][] = $accountData; // Digabung dengan Pertanian
-                } elseif (str_starts_with($account->code, '4109')) {
-                    // Jasa Pinjaman: 4109
+                } elseif (str_starts_with($account->code, '4109') || str_starts_with($account->code, '4112') || str_starts_with($account->code, '4113')) {
+                    // Jasa, denda, dan provisi pinjaman: 4109, 4112, 4113
                     $revenuesByUnit['Unit Simpan Pinjam'][] = $accountData;
                 } elseif (str_starts_with($account->code, '4110') || str_starts_with($account->code, '4111')) {
                     // Konsinyasi, Jasa Kurir: 4110, 4111

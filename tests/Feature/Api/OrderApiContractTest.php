@@ -370,3 +370,119 @@ it('menolak filter list order/cart yang tidak valid dengan validation_failed', f
         ->assertJsonPath('code', 'validation_failed')
         ->assertJsonValidationErrors(['type.0']);
 });
+
+/**
+ * @param  array<int, string>  $productNames
+ */
+function createSearchableOrder(object $test, string $orderNumber, float $totalAmount, array $productNames, ?PaymentMethod $paymentMethod = null): Order
+{
+    $order = Order::create([
+        'cooperative_id' => $test->cooperative->id,
+        'member_id' => $test->member->id,
+        'order_number' => $orderNumber,
+        'subtotal' => $totalAmount,
+        'discount' => 0,
+        'delivery_fee' => 0,
+        'admin_fee' => 0,
+        'total_amount' => $totalAmount,
+        'delivery_type' => 'pickup',
+        'status' => 'pending',
+        'payment_method_id' => ($paymentMethod ?? $test->paymentMethod)->id,
+        'order_date' => '2026-07-21',
+    ]);
+
+    foreach ($productNames as $productName) {
+        OrderDetail::create([
+            'order_id' => $order->id,
+            'product_id' => $test->product->id,
+            'store_id' => $test->store->id,
+            'product_name' => $productName,
+            'product_sku' => $test->product->sku,
+            'unit_label' => 'pcs',
+            'conversion_factor' => 1,
+            'unit_price' => 1000,
+            'quantity' => 1,
+            'subtotal' => 1000,
+            'cost_price' => 500,
+        ]);
+    }
+
+    return $order;
+}
+
+it('mengirim items_summary berisi dua nama produk pertama dan sisa jumlahnya', function () {
+    $order = createSearchableOrder($this, 'ORD-SUMMARY-001', 130000, [
+        'Beras Premium',
+        'Minyak Sania',
+        'Gula Pasir',
+        'Minyak Sania',
+        'Telur Ayam',
+    ]);
+
+    $orders = collect($this->actingAs($this->user)->getJson('/api/orders')->assertSuccessful()->json('data.orders'))
+        ->keyBy('id');
+
+    expect($orders[$order->id]['items_summary'])->toBe('Beras Premium, Minyak Sania +2')
+        ->and($orders[$this->order->id]['items_summary'])->toBe('Beras 5kg');
+});
+
+it('mencari pesanan berdasarkan nama produk, nomor pesanan, dan metode bayar', function () {
+    $qris = PaymentMethod::create([
+        'cooperative_id' => $this->cooperative->id,
+        'name' => 'QRIS',
+        'type' => 'qris',
+        'is_active' => true,
+        'requires_proof' => false,
+    ]);
+    $order = createSearchableOrder($this, 'ORD-T303-XYZ', 130000, ['Minyak Sania'], $qris);
+
+    foreach (['minyak', 'T303', 'qris'] as $keyword) {
+        $this->actingAs($this->user)
+            ->getJson('/api/orders?search='.urlencode($keyword))
+            ->assertSuccessful()
+            ->assertJsonCount(1, 'data.orders')
+            ->assertJsonPath('data.orders.0.id', $order->id)
+            ->assertJsonPath('meta.pagination.total', 1);
+    }
+});
+
+it('mencari pesanan berdasarkan nominal total dalam berbagai format', function (string $keyword) {
+    $order = createSearchableOrder($this, 'ORD-NOMINAL-001', 130000, ['Minyak Sania']);
+
+    $this->actingAs($this->user)
+        ->getJson('/api/orders?search='.urlencode($keyword))
+        ->assertSuccessful()
+        ->assertJsonCount(1, 'data.orders')
+        ->assertJsonPath('data.orders.0.id', $order->id);
+})->with(['130000', '130.000', 'Rp 130.000', 'Rp130.000,00', '130']);
+
+it('mencocokkan sebagian nominal dengan semua total yang mengandungnya', function () {
+    $first = createSearchableOrder($this, 'ORD-NOMINAL-001', 130000, ['Minyak Sania']);
+    $second = createSearchableOrder($this, 'ORD-NOMINAL-002', 21300, ['Gula Pasir']);
+
+    $ids = collect($this->actingAs($this->user)->getJson('/api/orders?search=130')->assertSuccessful()->json('data.orders'))
+        ->pluck('id')
+        ->sort()
+        ->values()
+        ->all();
+
+    expect($ids)->toBe(collect([$first->id, $second->id])->sort()->values()->all());
+});
+
+it('tidak menganggap kata kunci berhuruf sebagai nominal', function () {
+    createSearchableOrder($this, 'ORD-NOMINAL-001', 303000, ['Minyak Sania']);
+
+    $this->actingAs($this->user)
+        ->getJson('/api/orders?search=T303')
+        ->assertSuccessful()
+        ->assertJsonCount(0, 'data.orders');
+});
+
+it('mengembalikan semua pesanan saat search kosong', function () {
+    createSearchableOrder($this, 'ORD-NOMINAL-001', 130000, ['Minyak Sania']);
+
+    $this->actingAs($this->user)
+        ->getJson('/api/orders?search=')
+        ->assertSuccessful()
+        ->assertJsonCount(2, 'data.orders');
+});

@@ -221,10 +221,15 @@ Termasuk `units[]`. Harga beli (`purchase_price`) **tidak** dikirim ke anggota.
 | `delivery_type` | `pickup` \| `delivery` |
 | `type` | `grocery` \| `pharmacy` \| `general` |
 | `start_date`, `end_date` | `Y-m-d` |
+| `search` | Maks. 100 karakter. Dicocokkan ke nomor pesanan, nama produk, nama metode bayar, dan nominal total |
 | `page`, `per_page` | |
 
+`search` berupa nominal (`130000`, `130.000`, `Rp 130.000`, `Rp 130.000,00`) dicocokkan sebagian ke `total_amount`, jadi `130` juga menemukan `21300`. Kata kunci yang mengandung huruf, mis. `qris` atau `T303`, tidak dianggap nominal. Pencarian berjalan di server untuk semua halaman, dan `meta.pagination` mengikuti hasil pencarian.
+
 **200** — `data.orders[]` + pagination.  
-Field: `id`, `order_number`, `checkout_group`, `status`, `delivery_type`, `total_amount`, `product_types`, `order_date` (`Y-m-d`), `created_at` (`Z`).
+Field: `id`, `order_number`, `checkout_group`, `status`, `delivery_type`, `total_amount`, `product_types`, `items_summary`, `order_date` (`Y-m-d`), `created_at` (`Z`).
+
+`items_summary`: dua nama produk pertama (tanpa duplikat), lalu `+N` untuk sisanya, mis. `"Beras Premium, Minyak Sania +2"`. `null` bila pesanan tanpa item.
 
 ### Detail
 

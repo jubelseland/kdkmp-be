@@ -39,6 +39,10 @@ class ShuDistributionService
             throw new \Exception("Periode SHU tidak dapat dibagikan. Status: {$period->status}");
         }
 
+        if ((float) $period->shu_amount <= 0) {
+            throw new \Exception('SHU periode ini nol atau negatif (rugi), sehingga tidak dapat dibagikan kepada anggota.');
+        }
+
         // Ambil pengaturan alokasi aktif
         $allocationSetting = ShuAllocationSetting::where('cooperative_id', $period->cooperative_id)
             ->where('is_active', true)

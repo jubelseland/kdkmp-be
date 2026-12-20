@@ -17,6 +17,7 @@ use App\Models\PaymentMethod;
 use App\Models\PosTransaction;
 use App\Models\ProgramTransaction;
 use App\Models\SavingTransaction;
+use App\Support\AccountCodes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -72,6 +73,11 @@ class AutoJournalService
             // Potong simpanan untuk pelunasan kredit anggota dijurnal oleh MemberCreditJournalService
             // (Debit Simpanan Sukarela, Kredit Piutang), bukan sebagai penarikan tunai/bank.
             if (str_contains((string) $transaction->description, MemberCreditJournalService::SAVING_OFFSET_MARKER)) {
+                return null;
+            }
+
+            // Pencairan SHU ke simpanan dijurnal oleh ShuPayoutService (Debit 2114, Kredit 2101), tanpa kas/bank.
+            if (str_contains((string) $transaction->description, ShuPayoutService::PAYOUT_MARKER)) {
                 return null;
             }
 
@@ -360,7 +366,7 @@ class AutoJournalService
             // Account codes for loan disbursement
             // Debit: Pinjaman Anggota (1109) - pinjaman yang diberikan kepada anggota (full amount)
             // Credit: Kas/Bank (1101/1102) - uang yang dicairkan (amount - total biaya)
-            // Credit: Pendapatan Lainnya (4205) - total biaya (admin/provisi/lain-lain)
+            // Credit: Pendapatan Provisi dan Administrasi (4113) - total biaya (admin/provisi/lain-lain)
 
             $adminFee = (float) ($loan->admin_fee ?? 0);
             $provisionFee = (float) ($loan->provision_fee ?? 0);
@@ -379,15 +385,16 @@ class AutoJournalService
                 default => '1101', // Default ke Kas
             };
 
-            $debitAccountCode = '1109'; // Pinjaman Anggota (lebih tepat untuk pinjaman kepada anggota)
-            $revenueAccountCode = '4205'; // Pendapatan Lainnya (untuk admin_fee)
+            $debitAccountCode = AccountCodes::PINJAMAN_ANGGOTA; // Pinjaman Anggota (lebih tepat untuk pinjaman kepada anggota)
+            $revenueAccountCode = AccountCodes::PENDAPATAN_PROVISI_PINJAMAN; // Provisi, administrasi, dan biaya pinjaman lain
 
             Log::info("AutoJournalService: Account codes - Debit: {$debitAccountCode}, Credit Cash: {$cashAccountCode}, Credit Revenue: {$revenueAccountCode}");
             Log::info("AutoJournalService: Loan amount: {$loan->amount}, Total fee: {$totalFee}, Disbursed amount: {$disbursedAmount}");
 
             $debitAccount = self::accountFor($debitAccountCode, $loan->cooperative_id);
             $cashAccount = self::accountFor($cashAccountCode, $loan->cooperative_id);
-            $revenueAccount = self::accountFor($revenueAccountCode, $loan->cooperative_id);
+            $revenueAccount = self::accountFor($revenueAccountCode, $loan->cooperative_id)
+                ?? self::accountFor(AccountCodes::PENDAPATAN_LAINNYA, $loan->cooperative_id);
 
             if (! $debitAccount) {
                 Log::error("AutoJournalService: Debit account not found for loan #{$loan->id}. Account code: {$debitAccountCode}");
@@ -489,7 +496,7 @@ class AutoJournalService
                 return null;
             }
 
-            $provisionAccount = ChartOfAccount::where('code', '1110')->first();
+            $provisionAccount = ChartOfAccount::where('code', AccountCodes::PENYISIHAN_PINJAMAN)->first();
             $expenseAccount = ChartOfAccount::where('code', '5214')->first();
 
             if (! $provisionAccount || ! $expenseAccount) {
@@ -651,21 +658,22 @@ class AutoJournalService
             // Debit: Kas/Bank (1101/1102) - uang yang diterima (berdasarkan payment method)
             // Credit: Pinjaman Anggota (1109) - untuk principal_payment (konsisten dengan jurnal pencairan)
             // Credit: Pendapatan Jasa Pinjaman Anggota (4109) - untuk interest_payment
-            // Credit: Pendapatan Lainnya (4205) - untuk late_fee_payment (jika ada)
+            // Credit: Pendapatan Denda Pinjaman (4112) - untuk late_fee_payment (jika ada)
 
             // Get payment method type to determine debit account
             $paymentMethodType = $loanPayment->paymentMethod?->type ?? 'cash';
             $debitAccountCode = self::getDebitAccountCode($paymentMethodType); // Kas atau Bank
-            $pinjamanAccountCode = '1109'; // Pinjaman Anggota (konsisten dengan jurnal pencairan)
-            $bungaAccountCode = '4109'; // Pendapatan Jasa Pinjaman Anggota
-            $dendaAccountCode = '4205'; // Pendapatan Lainnya
+            $pinjamanAccountCode = AccountCodes::PINJAMAN_ANGGOTA; // Pinjaman Anggota (konsisten dengan jurnal pencairan)
+            $bungaAccountCode = AccountCodes::PENDAPATAN_JASA_PINJAMAN; // Pendapatan Jasa Pinjaman Anggota
+            $dendaAccountCode = AccountCodes::PENDAPATAN_DENDA_PINJAMAN;
 
             Log::info("AutoJournalService: Payment method type: {$paymentMethodType}, Debit account: {$debitAccountCode}");
 
             $debitAccount = self::accountFor($debitAccountCode, $loanPayment->cooperative_id);
             $pinjamanAccount = self::accountFor($pinjamanAccountCode, $loanPayment->cooperative_id);
             $bungaAccount = self::accountFor($bungaAccountCode, $loanPayment->cooperative_id);
-            $dendaAccount = self::accountFor($dendaAccountCode, $loanPayment->cooperative_id);
+            $dendaAccount = self::accountFor($dendaAccountCode, $loanPayment->cooperative_id)
+                ?? self::accountFor(AccountCodes::PENDAPATAN_LAINNYA, $loanPayment->cooperative_id);
 
             if (! $debitAccount || ! $pinjamanAccount || ! $bungaAccount || ! $dendaAccount) {
                 Log::error("AutoJournalService: One or more accounts not found for loan payment #{$loanPayment->id}");

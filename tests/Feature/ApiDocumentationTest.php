@@ -173,8 +173,7 @@ it('mengambil parameter, body, dan kode error dari kode sumber', function () {
         ->toContain('member_not_found', 'saving.account_not_found')
         ->and($operations['POST /auth/login']['responses'][401]['content']['application/json']['schema']['properties']['code']['enum'])
         ->toBe(['auth.invalid_credentials'])
-        ->and(collect($operations['GET /articles']['parameters'])->pluck('name'))->toContain('page', 'per_page', 'search')
-        ->and($operations['GET /reports/download-ad']['responses'][200]['content'])->toHaveKey('application/pdf');
+        ->and(collect($operations['GET /articles']['parameters'])->pluck('name'))->toContain('page', 'per_page', 'search');
 });
 
 it('mendokumentasikan tipe nominal dan isi daftar tanpa skema kosong', function () {

@@ -76,5 +76,7 @@ it('membuat jurnal pembalik dengan tanggal sama seperti jurnal asli', function (
     $reverseJournal = app(JournalEntryService::class)->reverse($journal->fresh(), 'Koreksi uji');
 
     expect($reverseJournal->journal_date->format('Y-m-d'))->toBe($originalDate)
-        ->and($journal->fresh()->status)->toBe('reversed');
+        ->and($journal->fresh()->status)->toBe('posted')
+        ->and($journal->fresh()->reversed_at)->not->toBeNull()
+        ->and($journal->fresh()->display_status)->toBe('reversed');
 });

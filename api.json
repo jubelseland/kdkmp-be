@@ -6062,6 +6062,172 @@
                 }
             }
         },
+        "/cooperative/information": {
+            "get": {
+                "operationId": "cooperativeInformation.show",
+                "description": "Memerlukan data anggota (verifikasi anggota sudah dilakukan).\n\nRate limit: 60 permintaan per menit (`api`).",
+                "tags": [
+                    "CooperativeInformation"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/CooperativeInformationResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "`unauthenticated`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "examples": [
+                                                false
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "unauthenticated"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "code"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "`cooperative.not_found`, `member_not_found`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "examples": [
+                                                false
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "cooperative.not_found",
+                                                "member_not_found"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "code"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "`too_many_requests`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "examples": [
+                                                false
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "too_many_requests"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "code"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "`server_error`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "examples": [
+                                                false
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "server_error"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "code"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/courier/bank-accounts": {
             "get": {
                 "operationId": "courierBankAccount.getBankAccounts",
@@ -26822,173 +26988,6 @@
                 }
             }
         },
-        "/reports/summary": {
-            "get": {
-                "operationId": "report.summary",
-                "description": "Memerlukan data anggota (verifikasi anggota sudah dilakukan).\n\nRate limit: 60 permintaan per menit (`api`).",
-                "tags": [
-                    "Report"
-                ],
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean"
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        },
-                                        "data": {
-                                            "$ref": "#/components/schemas/ReportSummaryResource"
-                                        }
-                                    },
-                                    "required": [
-                                        "success",
-                                        "message",
-                                        "data"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "`unauthenticated`",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean",
-                                            "examples": [
-                                                false
-                                            ]
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string",
-                                            "enum": [
-                                                "unauthenticated"
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "success",
-                                        "message",
-                                        "code"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "`member_not_found`, `report.cooperative_not_assigned`, `report.cooperative_not_found`",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean",
-                                            "examples": [
-                                                false
-                                            ]
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string",
-                                            "enum": [
-                                                "member_not_found",
-                                                "report.cooperative_not_assigned",
-                                                "report.cooperative_not_found"
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "success",
-                                        "message",
-                                        "code"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "429": {
-                        "description": "`too_many_requests`",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean",
-                                            "examples": [
-                                                false
-                                            ]
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string",
-                                            "enum": [
-                                                "too_many_requests"
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "success",
-                                        "message",
-                                        "code"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "500": {
-                        "description": "`server_error`",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean",
-                                            "examples": [
-                                                false
-                                            ]
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string",
-                                            "enum": [
-                                                "server_error"
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "success",
-                                        "message",
-                                        "code"
-                                    ]
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
         "/reports/transactions": {
             "get": {
                 "operationId": "report.getAllTransactions",
@@ -27269,490 +27268,6 @@
                                                     "type": "string"
                                                 }
                                             }
-                                        }
-                                    },
-                                    "required": [
-                                        "success",
-                                        "message",
-                                        "code"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "429": {
-                        "description": "`too_many_requests`",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean",
-                                            "examples": [
-                                                false
-                                            ]
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string",
-                                            "enum": [
-                                                "too_many_requests"
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "success",
-                                        "message",
-                                        "code"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "500": {
-                        "description": "`server_error`",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean",
-                                            "examples": [
-                                                false
-                                            ]
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string",
-                                            "enum": [
-                                                "server_error"
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "success",
-                                        "message",
-                                        "code"
-                                    ]
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/download-ad": {
-            "get": {
-                "operationId": "report.downloadAd",
-                "description": "Memerlukan data anggota (verifikasi anggota sudah dilakukan).\n\nRate limit: 60 permintaan per menit (`api`).",
-                "tags": [
-                    "Report"
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Berkas PDF.",
-                        "content": {
-                            "application/pdf": {
-                                "schema": {
-                                    "type": "string",
-                                    "format": "binary"
-                                }
-                            }
-                        },
-                        "headers": {
-                            "Content-Disposition": {
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "`unauthenticated`",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean",
-                                            "examples": [
-                                                false
-                                            ]
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string",
-                                            "enum": [
-                                                "unauthenticated"
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "success",
-                                        "message",
-                                        "code"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "`member_not_found`, `report.ad_not_found`, `report.ad_unavailable`, `report.cooperative_not_assigned`, `report.cooperative_not_found`",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean",
-                                            "examples": [
-                                                false
-                                            ]
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string",
-                                            "enum": [
-                                                "member_not_found",
-                                                "report.ad_not_found",
-                                                "report.ad_unavailable",
-                                                "report.cooperative_not_assigned",
-                                                "report.cooperative_not_found"
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "success",
-                                        "message",
-                                        "code"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "429": {
-                        "description": "`too_many_requests`",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean",
-                                            "examples": [
-                                                false
-                                            ]
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string",
-                                            "enum": [
-                                                "too_many_requests"
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "success",
-                                        "message",
-                                        "code"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "500": {
-                        "description": "`server_error`",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean",
-                                            "examples": [
-                                                false
-                                            ]
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string",
-                                            "enum": [
-                                                "server_error"
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "success",
-                                        "message",
-                                        "code"
-                                    ]
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/download-art": {
-            "get": {
-                "operationId": "report.downloadArt",
-                "description": "Memerlukan data anggota (verifikasi anggota sudah dilakukan).\n\nRate limit: 60 permintaan per menit (`api`).",
-                "tags": [
-                    "Report"
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Berkas PDF.",
-                        "content": {
-                            "application/pdf": {
-                                "schema": {
-                                    "type": "string",
-                                    "format": "binary"
-                                }
-                            }
-                        },
-                        "headers": {
-                            "Content-Disposition": {
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "`unauthenticated`",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean",
-                                            "examples": [
-                                                false
-                                            ]
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string",
-                                            "enum": [
-                                                "unauthenticated"
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "success",
-                                        "message",
-                                        "code"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "`member_not_found`, `report.art_not_found`, `report.art_unavailable`, `report.cooperative_not_assigned`, `report.cooperative_not_found`",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean",
-                                            "examples": [
-                                                false
-                                            ]
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string",
-                                            "enum": [
-                                                "member_not_found",
-                                                "report.art_not_found",
-                                                "report.art_unavailable",
-                                                "report.cooperative_not_assigned",
-                                                "report.cooperative_not_found"
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "success",
-                                        "message",
-                                        "code"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "429": {
-                        "description": "`too_many_requests`",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean",
-                                            "examples": [
-                                                false
-                                            ]
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string",
-                                            "enum": [
-                                                "too_many_requests"
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "success",
-                                        "message",
-                                        "code"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "500": {
-                        "description": "`server_error`",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean",
-                                            "examples": [
-                                                false
-                                            ]
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string",
-                                            "enum": [
-                                                "server_error"
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "success",
-                                        "message",
-                                        "code"
-                                    ]
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/download-ad-art": {
-            "get": {
-                "operationId": "report.downloadAdArt",
-                "description": "Memerlukan data anggota (verifikasi anggota sudah dilakukan).\n\nRate limit: 60 permintaan per menit (`api`).",
-                "summary": "Endpoint lama untuk kompatibilitas client",
-                "tags": [
-                    "Report"
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Berkas PDF.",
-                        "content": {
-                            "application/pdf": {
-                                "schema": {
-                                    "type": "string",
-                                    "format": "binary"
-                                }
-                            }
-                        },
-                        "headers": {
-                            "Content-Disposition": {
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "`unauthenticated`",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean",
-                                            "examples": [
-                                                false
-                                            ]
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string",
-                                            "enum": [
-                                                "unauthenticated"
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "success",
-                                        "message",
-                                        "code"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "`member_not_found`, `report.ad_not_found`, `report.ad_unavailable`, `report.cooperative_not_assigned`, `report.cooperative_not_found`",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean",
-                                            "examples": [
-                                                false
-                                            ]
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string",
-                                            "enum": [
-                                                "member_not_found",
-                                                "report.ad_not_found",
-                                                "report.ad_unavailable",
-                                                "report.cooperative_not_assigned",
-                                                "report.cooperative_not_found"
-                                            ]
                                         }
                                     },
                                     "required": [
@@ -34105,6 +33620,34 @@
                 ],
                 "title": "CompleteMemberDataRequest"
             },
+            "CooperativeInformationResource": {
+                "type": "object",
+                "properties": {
+                    "profile": {
+                        "type": "string"
+                    },
+                    "documents": {
+                        "type": "string"
+                    },
+                    "officials": {
+                        "type": "string"
+                    },
+                    "savings": {
+                        "type": "string"
+                    },
+                    "members": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "profile",
+                    "documents",
+                    "officials",
+                    "savings",
+                    "members"
+                ],
+                "title": "CooperativeInformationResource"
+            },
             "CooperativeListResource": {
                 "type": "object",
                 "properties": {
@@ -39595,183 +39138,6 @@
                     "password_confirmation"
                 ],
                 "title": "RegisterRequest"
-            },
-            "ReportSummaryResource": {
-                "type": "object",
-                "properties": {
-                    "members": {
-                        "type": "object",
-                        "properties": {
-                            "total": {
-                                "type": "integer"
-                            },
-                            "male": {
-                                "type": "integer"
-                            },
-                            "female": {
-                                "type": "integer"
-                            }
-                        },
-                        "required": [
-                            "total",
-                            "male",
-                            "female"
-                        ]
-                    },
-                    "savings": {
-                        "type": "object",
-                        "properties": {
-                            "total": {
-                                "type": "number"
-                            },
-                            "by_type": {
-                                "type": "array",
-                                "items": {
-                                    "type": "object",
-                                    "properties": {
-                                        "id": {
-                                            "type": "integer"
-                                        },
-                                        "code": {
-                                            "type": "string"
-                                        },
-                                        "name": {
-                                            "type": "string"
-                                        },
-                                        "total_balance": {
-                                            "type": "number"
-                                        }
-                                    },
-                                    "required": [
-                                        "id",
-                                        "code",
-                                        "name",
-                                        "total_balance"
-                                    ]
-                                }
-                            }
-                        },
-                        "required": [
-                            "total",
-                            "by_type"
-                        ]
-                    },
-                    "cooperative": {
-                        "type": "object",
-                        "properties": {
-                            "id": {
-                                "type": "integer"
-                            },
-                            "name": {
-                                "type": "string"
-                            },
-                            "legal_number": {
-                                "type": [
-                                    "string",
-                                    "null"
-                                ]
-                            },
-                            "address": {
-                                "type": [
-                                    "string",
-                                    "null"
-                                ]
-                            },
-                            "phone": {
-                                "type": [
-                                    "string",
-                                    "null"
-                                ]
-                            },
-                            "email": {
-                                "type": [
-                                    "string",
-                                    "null"
-                                ]
-                            },
-                            "established_date": {
-                                "type": [
-                                    "string",
-                                    "null"
-                                ]
-                            },
-                            "logo": {
-                                "type": [
-                                    "string",
-                                    "null"
-                                ]
-                            }
-                        },
-                        "required": [
-                            "id",
-                            "name",
-                            "legal_number",
-                            "address",
-                            "phone",
-                            "email",
-                            "established_date",
-                            "logo"
-                        ]
-                    },
-                    "ad": {
-                        "type": "object",
-                        "properties": {
-                            "file_exists": {
-                                "type": "boolean"
-                            },
-                            "file_url": {
-                                "type": [
-                                    "string",
-                                    "null"
-                                ]
-                            },
-                            "file_name": {
-                                "type": [
-                                    "string",
-                                    "null"
-                                ]
-                            }
-                        },
-                        "required": [
-                            "file_exists",
-                            "file_url",
-                            "file_name"
-                        ]
-                    },
-                    "art": {
-                        "type": "object",
-                        "properties": {
-                            "file_exists": {
-                                "type": "boolean"
-                            },
-                            "file_url": {
-                                "type": [
-                                    "string",
-                                    "null"
-                                ]
-                            },
-                            "file_name": {
-                                "type": [
-                                    "string",
-                                    "null"
-                                ]
-                            }
-                        },
-                        "required": [
-                            "file_exists",
-                            "file_url",
-                            "file_name"
-                        ]
-                    }
-                },
-                "required": [
-                    "members",
-                    "savings",
-                    "cooperative",
-                    "ad",
-                    "art"
-                ],
-                "title": "ReportSummaryResource"
             },
             "ReportTransactionResource": {
                 "type": "object",

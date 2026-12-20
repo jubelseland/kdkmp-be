@@ -67,14 +67,8 @@ class ShuCalculationService
         $allocationSetting = $this->getActiveAllocationSetting($cooperativeId);
 
         // Hitung SHU dari income statement (PHU): laba sebelum pajak, pajak, laba bersih.
-        // Pajak: dari jurnal Beban Pajak (5210) bila ada; jika belum, estimasi dari config accounting.php.
-        $totalRevenue = $incomeStatement['total_revenue'] ?? 0;
-        $totalCOGS = $incomeStatement['total_cogs'] ?? 0;
-        $totalExpenses = $incomeStatement['total_expenses'] ?? 0;
-        $shuBeforeTax = $incomeStatement['income_before_tax'] ?? ($totalRevenue - $totalCOGS - $totalExpenses);
-        $fallbackTax = $totalRevenue * (float) config('accounting.fallback_tax_rate_on_revenue', 0.005);
-        $taxAmount = $incomeStatement['tax'] ?? $fallbackTax;
-        $shuAmount = $incomeStatement['net_income'] ?? ($shuBeforeTax - $taxAmount);
+        // Pajak wajib sudah dijurnal (5210) bila koperasi untung; lihat resolveFigures().
+        ['totalRevenue' => $totalRevenue, 'totalCOGS' => $totalCOGS, 'totalExpenses' => $totalExpenses, 'shuBeforeTax' => $shuBeforeTax, 'taxAmount' => $taxAmount, 'shuAmount' => $shuAmount] = $this->resolveFigures($incomeStatement, $periodYear);
 
         // Pastikan SHU tidak negatif (jika negatif, berarti rugi)
         if ($shuAmount < 0) {
@@ -154,13 +148,7 @@ class ShuCalculationService
             $period->period_end_date
         );
 
-        $totalRevenue = $incomeStatement['total_revenue'] ?? 0;
-        $totalCOGS = $incomeStatement['total_cogs'] ?? 0;
-        $totalExpenses = $incomeStatement['total_expenses'] ?? 0;
-        $shuBeforeTax = $incomeStatement['income_before_tax'] ?? ($totalRevenue - $totalCOGS - $totalExpenses);
-        $fallbackTax = $totalRevenue * (float) config('accounting.fallback_tax_rate_on_revenue', 0.005);
-        $taxAmount = $incomeStatement['tax'] ?? $fallbackTax;
-        $shuAmount = $incomeStatement['net_income'] ?? ($shuBeforeTax - $taxAmount);
+        ['totalRevenue' => $totalRevenue, 'totalCOGS' => $totalCOGS, 'totalExpenses' => $totalExpenses, 'shuBeforeTax' => $shuBeforeTax, 'taxAmount' => $taxAmount, 'shuAmount' => $shuAmount] = $this->resolveFigures($incomeStatement, (int) $period->period_year);
 
         $allocationSetting = $this->getActiveAllocationSetting($period->cooperative_id);
 
@@ -193,6 +181,34 @@ class ShuCalculationService
 
             return $period->fresh();
         });
+    }
+
+    /**
+     * Ambil angka PHU dari laporan laba rugi. Bila koperasi untung, pajak harus sudah dijurnal dan
+     * diposting ke Beban Pajak (5210); estimasi dari pendapatan tidak dipakai lagi karena angkanya
+     * bisa berbeda dengan jurnal yang nanti dibuat. Bila rugi, tidak ada pajak.
+     *
+     * @param  array<string, mixed>  $incomeStatement
+     * @return array{totalRevenue: float, totalCOGS: float, totalExpenses: float, shuBeforeTax: float, taxAmount: float, shuAmount: float}
+     *
+     * @throws \Exception
+     */
+    protected function resolveFigures(array $incomeStatement, int $periodYear): array
+    {
+        $totalRevenue = (float) ($incomeStatement['total_revenue'] ?? 0);
+        $totalCOGS = (float) ($incomeStatement['total_cogs'] ?? 0);
+        $totalExpenses = (float) ($incomeStatement['total_expenses'] ?? 0);
+        $shuBeforeTax = (float) ($incomeStatement['income_before_tax'] ?? ($totalRevenue - $totalCOGS - $totalExpenses));
+        $taxIsBooked = ($incomeStatement['tax_source'] ?? null) === 'booked';
+
+        if ($shuBeforeTax > 0 && ! $taxIsBooked) {
+            throw new \Exception("Beban pajak (akun 5210) tahun {$periodYear} belum dijurnal dan diposting. Catat dan posting jurnal pajak (Debit Beban Pajak, Kredit Utang Pajak) terlebih dahulu, lalu hitung SHU.");
+        }
+
+        $taxAmount = $taxIsBooked ? (float) ($incomeStatement['tax'] ?? 0) : 0.0;
+        $shuAmount = $shuBeforeTax - $taxAmount;
+
+        return compact('totalRevenue', 'totalCOGS', 'totalExpenses', 'shuBeforeTax', 'taxAmount', 'shuAmount');
     }
 
     /**

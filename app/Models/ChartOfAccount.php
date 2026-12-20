@@ -169,11 +169,24 @@ class ChartOfAccount extends Model
     }
 
     /**
+     * Akun kontra: saldo normalnya berlawanan dengan sisi alami jenis akunnya
+     * (mis. penyisihan aset bersaldo kredit, prive ekuitas bersaldo debit).
+     */
+    public function isContra(): bool
+    {
+        $naturalSide = in_array($this->account_type, ['asset', 'expense'], true) ? 'debit' : 'credit';
+
+        return $this->normal_balance !== $naturalSide;
+    }
+
+    /**
      * Check if account can be deleted (no transactions and no children).
      */
     public function canBeDeleted(): bool
     {
-        return ! $this->is_locked && $this->children()->count() === 0;
+        return ! $this->is_locked
+            && $this->children()->count() === 0
+            && ! $this->journalEntryDetails()->exists();
     }
 
     /**

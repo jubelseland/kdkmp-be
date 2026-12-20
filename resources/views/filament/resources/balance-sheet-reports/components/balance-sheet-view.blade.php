@@ -383,7 +383,7 @@ count($balanceSheetData['equity']['equity_accounts']) > 0;
           @foreach($balanceSheetData['equity']['equity_accounts'] as $equity)
           <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">
             <td class="px-6 py-2 text-sm text-gray-700 dark:text-gray-300">
-              {{ $equity['account_code'] }} - {{ $equity['account_name'] }}
+              {{ filled($equity['account_code']) ? $equity['account_code'].' - ' : '' }}{{ $equity['account_name'] }}
             </td>
             <td class="px-4 py-2 text-sm text-right text-gray-900 dark:text-white font-medium">
               @if(abs($equity['amount']) > 0.01)

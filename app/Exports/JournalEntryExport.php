@@ -2,10 +2,10 @@
 
 namespace App\Exports;
 
-use Illuminate\Support\Collection;
 use App\Models\Cooperative;
 use App\Models\JournalEntryDetail;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithColumnWidths;
 use Maatwebsite\Excel\Concerns\WithCustomStartCell;
@@ -65,8 +65,10 @@ class JournalEntryExport implements FromCollection, WithColumnWidths, WithCustom
                     $q->where('journal_type', $this->journalType);
                 }
 
-                if ($this->status) {
-                    $q->where('status', $this->status);
+                if ($this->status === 'reversed') {
+                    $q->reversed();
+                } elseif ($this->status) {
+                    $q->where('status', $this->status)->whereNull('reversed_at');
                 }
             })
             ->join('journal_entries', 'journal_entry_details.journal_entry_id', '=', 'journal_entries.id')
@@ -97,11 +99,11 @@ class JournalEntryExport implements FromCollection, WithColumnWidths, WithCustom
                     'opening_balance' => 'Saldo Awal',
                     default => $je->journal_type ?? '',
                 },
-                match ($je->status ?? '') {
+                match ($je?->display_status ?? '') {
                     'draft' => 'Draft',
                     'posted' => 'Posted',
                     'reversed' => 'Reversed',
-                    default => $je->status ?? '',
+                    default => $je?->display_status ?? '',
                 },
                 $je->description ?? '',
                 $coa->code ?? '',

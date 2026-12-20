@@ -6,6 +6,7 @@ use App\Models\SavingObligation;
 use App\Models\SavingTransaction;
 use App\Services\AutoJournalService;
 use App\Services\NotificationService;
+use App\Services\ShuPayoutService;
 use App\Services\Simkopdes\SimkopdesOutboxService;
 use Illuminate\Support\Facades\Log;
 
@@ -113,6 +114,11 @@ class SavingTransactionObserver
      */
     private function postJournal(SavingTransaction $transaction): void
     {
+        // Pencairan SHU dijurnal sendiri oleh ShuPayoutService, jadi bukan kegagalan jurnal.
+        if (str_contains((string) $transaction->description, ShuPayoutService::PAYOUT_MARKER)) {
+            return;
+        }
+
         if (AutoJournalService::createFromSavingTransaction($transaction) === null) {
             NotificationService::notifyJournalFailed($transaction);
         }

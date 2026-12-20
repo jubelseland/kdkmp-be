@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Helpers\NumberGenerator;
+use App\Models\JournalEntry;
+use App\Models\JournalEntryDetail;
 use App\Models\Member;
 use App\Models\PaymentMethod;
 use App\Models\SavingAccount;
@@ -10,12 +12,19 @@ use App\Models\SavingTransaction;
 use App\Models\SavingType;
 use App\Models\SavingWithdrawal;
 use App\Models\ShuDistribution;
+use App\Support\AccountCodes;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class ShuPayoutService
 {
+    /**
+     * Penanda pada deskripsi transaksi simpanan hasil pencairan SHU. Transaksi ini tidak melibatkan
+     * kas/bank, jadi dijurnal sendiri (Debit utang SHU anggota, Kredit 2101), bukan sebagai setoran sukarela.
+     */
+    public const PAYOUT_MARKER = '[SHU_PAYOUT]';
+
     /**
      * Proses pencairan SHU ke Simpanan Sukarela
      */
@@ -62,7 +71,7 @@ class ShuPayoutService
                     'balance_after' => $balanceAfter,
                     'payment_method_id' => $paymentMethod->id,
                     'confirmation_status' => 'confirmed', // Langsung confirmed karena ini pencairan internal
-                    'description' => "Pencairan SHU Periode {$distribution->shuPeriod->period_year} - Jasa Modal: Rp ".number_format($distribution->jasa_modal_amount, 0, ',', '.').', Jasa Usaha: Rp '.number_format($distribution->jasa_usaha_amount, 0, ',', '.'),
+                    'description' => "Pencairan SHU Periode {$distribution->shuPeriod->period_year} - Jasa Modal: Rp ".number_format($distribution->jasa_modal_amount, 0, ',', '.').', Jasa Usaha: Rp '.number_format($distribution->jasa_usaha_amount, 0, ',', '.').' '.self::PAYOUT_MARKER,
                     'reference_number' => $referenceNumber,
                     'transaction_date' => now()->toDateString(),
                 ]);
@@ -70,6 +79,8 @@ class ShuPayoutService
                 // Update balance rekening simpanan
                 $savingAccount->increment('balance', $amount);
                 $savingAccount->increment('total_deposits', $amount);
+
+                $this->createPayoutJournal($transaction, $distribution);
 
                 Log::info("ShuPayoutService: Pencairan SHU berhasil untuk distribusi #{$distribution->id}, transaksi #{$transaction->id}");
 
@@ -83,6 +94,54 @@ class ShuPayoutService
 
             throw $th;
         }
+    }
+
+    /**
+     * Jurnal pencairan SHU ke simpanan: Debit utang SHU anggota (2117, atau 2114 untuk jurnal lama), Kredit 2101 (simpanan sukarela).
+     * Tidak melibatkan kas/bank karena uangnya baru keluar saat anggota menarik simpanan.
+     *
+     * @throws \RuntimeException
+     */
+    protected function createPayoutJournal(SavingTransaction $transaction, ShuDistribution $distribution): JournalEntry
+    {
+        $cooperativeId = (int) $distribution->cooperative_id;
+        $shuPayable = AutoJournalService::accountFor(ShuJournalService::payableAccountCodeForPeriod($distribution->shuPeriod), $cooperativeId);
+        $savingAccount = AutoJournalService::accountFor(AccountCodes::SIMPANAN_SUKARELA, $cooperativeId);
+
+        if (! $shuPayable || ! $savingAccount) {
+            throw new \RuntimeException('Akun utang SHU anggota (2117/2114) atau 2101 (Simpanan Sukarela) belum tersedia di bagan akun, sehingga pencairan SHU tidak dapat dijurnal.');
+        }
+
+        $journal = JournalEntry::create([
+            'cooperative_id' => $cooperativeId,
+            'journal_date' => $transaction->transaction_date,
+            'description' => "Pencairan SHU {$distribution->shuPeriod->period_year} ke Simpanan Sukarela",
+            'journal_type' => 'auto',
+            'reference_type' => SavingTransaction::class,
+            'reference_id' => $transaction->id,
+            'status' => 'draft',
+            'notes' => "Jurnal otomatis pencairan SHU #{$transaction->reference_number}",
+        ]);
+
+        JournalEntryDetail::create([
+            'journal_entry_id' => $journal->id,
+            'chart_of_account_id' => $shuPayable->id,
+            'debit_amount' => $transaction->amount,
+            'credit_amount' => 0,
+            'description' => 'Pencairan SHU anggota',
+            'order' => 0,
+        ]);
+
+        JournalEntryDetail::create([
+            'journal_entry_id' => $journal->id,
+            'chart_of_account_id' => $savingAccount->id,
+            'debit_amount' => 0,
+            'credit_amount' => $transaction->amount,
+            'description' => 'Simpanan sukarela dari SHU',
+            'order' => 1,
+        ]);
+
+        return $journal;
     }
 
     public function approve(ShuDistribution $distribution, ?int $approvedById = null): ShuDistribution

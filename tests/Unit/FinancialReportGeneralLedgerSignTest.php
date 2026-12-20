@@ -1015,7 +1015,10 @@ it('shows negative unclosed shu as signed amount on balance sheet equity', funct
     $hibahRow = collect($balanceSheet['equity']['equity_accounts'])->firstWhere('account_code', '3103');
 
     expect($hibahRow['amount'])->toBe(6_000_000.0);
-    expect($shu['amount'])->toBe(-300_000.0);
+    $currentYearShu = collect($balanceSheet['equity']['equity_accounts'])->firstWhere('account_name', FinancialReportService::CURRENT_YEAR_SHU_LABEL);
+
+    expect($shu['amount'])->toBe(0.0);
+    expect($currentYearShu['amount'])->toBe(-300_000.0);
     expect($balanceSheet['equity']['total_equity'])->toBe(5_700_000.0);
     expect($balanceSheet['is_balanced'])->toBeTrue();
 });

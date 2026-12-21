@@ -11,6 +11,7 @@ use App\Support\PermissionTeam;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 
 class RatMinutesPdfController extends Controller
 {
@@ -33,7 +34,7 @@ class RatMinutesPdfController extends Controller
         abort_unless($canOpen && $sameCooperative, 403, 'Akses ditolak.');
         abort_unless($ratMeeting->isRatified(), 404, 'Berita acara tersedia setelah rapat disahkan.');
 
-        $ratMeeting->load(['cooperative', 'agendaItems', 'attendees' => fn ($query) => $query->orderBy('member_number')]);
+        $ratMeeting->load(['cooperative.village.district', 'agendaItems', 'attendees' => fn ($query) => $query->orderBy('member_number')]);
 
         $quorum = app(RatAttendanceService::class)->quorum($ratMeeting);
         $cooperative = $ratMeeting->cooperative;
@@ -50,6 +51,16 @@ class RatMinutesPdfController extends Controller
 
     private function logoDataUri(?Cooperative $cooperative): string
     {
+        if ($cooperative?->logo) {
+            try {
+                $disk = Storage::disk('s3');
+
+                return 'data:'.($disk->mimeType($cooperative->logo) ?: 'image/png').';base64,'.base64_encode($disk->get($cooperative->logo));
+            } catch (\Throwable) {
+                // Lanjut ke logo bawaan
+            }
+        }
+
         $path = public_path('assets/logos/'.($cooperative?->type === CooperativeType::Umum ? 'logo-koperasi.png' : 'logo-kdkmp.png'));
 
         return file_exists($path) ? 'data:image/png;base64,'.base64_encode(file_get_contents($path)) : '';

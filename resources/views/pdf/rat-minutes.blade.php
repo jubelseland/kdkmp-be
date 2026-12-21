@@ -11,25 +11,29 @@
   <meta charset="UTF-8">
   <title>Berita Acara {{ $meeting->title }}</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 10pt; color: #1a1a1a; line-height: 1.5; }
-    .page { padding: 30px 40px; }
-    .header { display: table; width: 100%; border-bottom: 2px solid #cc0000; margin-bottom: 16px; padding-bottom: 10px; }
-    .header .logo { display: table-cell; width: 80px; vertical-align: middle; }
-    .header .logo img { max-width: 70px; max-height: 70px; }
-    .header .name { display: table-cell; vertical-align: middle; }
-    .header .name h1 { font-size: 13pt; }
-    .header .name p { font-size: 9pt; color: #555; }
-    h2 { text-align: center; font-size: 12pt; margin: 6px 0 2px; text-transform: uppercase; }
-    .subtitle { text-align: center; margin-bottom: 14px; color: #444; }
-    h3 { font-size: 10.5pt; margin: 14px 0 6px; border-bottom: 1px solid #ddd; padding-bottom: 2px; }
+    @page { margin: 50px 62px 56px 62px; }
+    h1, h2, h3, p, ul, table { margin: 0; padding: 0; }
+    * { box-sizing: border-box; }
+    body { font-family: Helvetica, Arial, sans-serif; font-size: 11pt; color: #000; line-height: 1.5; }
+    p { text-align: justify; }
+    table.letterhead { width: 100%; border-collapse: collapse; border-bottom: 1.5px solid #000; margin-bottom: 18px; }
+    table.letterhead td { vertical-align: middle; padding: 0 0 8px 0; }
+    table.letterhead td.logo { width: 125px; padding-right: 12px; }
+    table.letterhead td.logo img { width: 115px; height: 115px; }
+    table.letterhead td.identity { text-align: center; }
+    .identity .name { font-size: 14.5pt; font-weight: bold; text-transform: uppercase; line-height: 1.35; }
+    .identity .legal { font-size: 11.5pt; font-weight: bold; margin-top: 6px; }
+    .identity .contact { font-size: 10pt; line-height: 1.5; }
+    h2 { text-align: center; font-size: 12.5pt; margin: 4px 0 2px; text-transform: uppercase; }
+    .subtitle { text-align: center; margin-bottom: 14px; }
+    h3 { font-size: 11pt; margin: 16px 0 6px; }
     table.grid { width: 100%; border-collapse: collapse; }
-    table.grid th, table.grid td { border: 1px solid #bbb; padding: 4px 6px; text-align: left; vertical-align: top; font-size: 9pt; }
-    table.grid th { background: #f2f2f2; }
+    table.grid th, table.grid td { border: 1px solid #333; padding: 4px 7px; text-align: left; vertical-align: top; font-size: 10pt; }
+    table.grid th { background: #efefef; }
     .right { text-align: right; }
-    .approved { color: #1a7f37; font-weight: bold; }
-    .rejected { color: #b42318; font-weight: bold; }
-    .muted { color: #666; }
+    .approved { font-weight: bold; }
+    .rejected { font-weight: bold; }
+    .muted { color: #444; }
     .signatures { display: table; width: 100%; margin-top: 36px; page-break-inside: avoid; }
     .signature { display: table-cell; width: 50%; text-align: center; }
     .signature .space { height: 70px; }
@@ -38,13 +42,30 @@
 </head>
 <body>
 <div class="page">
-  <div class="header">
-    <div class="logo">@if ($logoDataUri)<img src="{{ $logoDataUri }}" alt="">@endif</div>
-    <div class="name">
-      <h1>{{ $cooperative->name }}</h1>
-      @if ($cooperative->nik)<p>NIK Koperasi: {{ $cooperative->nik }}</p>@endif
-    </div>
-  </div>
+  @php
+    $village = $cooperative->village;
+    $addressLine = collect([
+      $cooperative->address,
+      ($cooperative->rt || $cooperative->rw) ? trim("RT {$cooperative->rt}/RW {$cooperative->rw}") : null,
+      $village?->name,
+      $village?->district?->name ? "Kec. {$village->district->name}" : null,
+    ])->filter()->implode(', ');
+    $contactLine = collect([
+      $cooperative->phone ? "Telp: {$cooperative->phone}" : null,
+      $cooperative->email ? "Email: {$cooperative->email}" : null,
+    ])->filter()->implode(' | ');
+  @endphp
+  <table class="letterhead">
+    <tr>
+      <td class="logo">@if ($logoDataUri)<img src="{{ $logoDataUri }}" alt="">@endif</td>
+      <td class="identity">
+        <div class="name">{{ $cooperative->name }}</div>
+        @if ($cooperative->legal_number)<div class="legal">Badan Hukum: {{ $cooperative->legal_number }}</div>@endif
+        @if ($addressLine)<div class="contact">Alamat: {{ $addressLine }}</div>@endif
+        @if ($contactLine)<div class="contact">{{ $contactLine }}</div>@endif
+      </td>
+    </tr>
+  </table>
 
   <h2>Berita Acara {{ $meeting->meeting_type->getLabel() }}</h2>
   <p class="subtitle">{{ $meeting->title }} @if ($meeting->isAnnual()) &middot; Tahun Buku {{ $meeting->fiscal_year }} @endif</p>

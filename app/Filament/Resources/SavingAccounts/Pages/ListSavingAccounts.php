@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\SavingAccounts\Pages;
 
 use App\Exports\SavingOpeningBalanceTemplateExport;
+use App\Filament\Actions\DownloadTemplateAction;
 use App\Filament\Resources\SavingAccounts\SavingAccountResource;
 use App\Filament\Resources\SavingAccounts\Widgets\SavingAccounts;
 use App\Imports\SavingOpeningBalanceImport;
@@ -38,7 +39,6 @@ class ListSavingAccounts extends ListRecords
         return [
             ActionGroup::make([
                 $this->importOpeningBalanceAction(),
-                $this->downloadOpeningTemplateAction(),
                 $this->openingSummaryAction(),
             ])
                 ->label('Saldo Awal Migrasi')
@@ -95,6 +95,7 @@ class ListSavingAccounts extends ListRecords
                     ->dehydrated()
                     ->required(),
                 FileUpload::make('file')
+                    ->hintAction(DownloadTemplateAction::make(fn () => Excel::download(new SavingOpeningBalanceTemplateExport($this->cooperative()), 'Templat_Saldo_Awal_Simpanan.xlsx')))
                     ->label('File Excel')
                     ->acceptedFileTypes([
                         'application/vnd.ms-excel',
@@ -134,15 +135,6 @@ class ListSavingAccounts extends ListRecords
                     ->persistent()
                     ->send();
             });
-    }
-
-    private function downloadOpeningTemplateAction(): Action
-    {
-        return Action::make('downloadOpeningTemplate')
-            ->label('Unduh Templat')
-            ->icon('heroicon-o-arrow-down-tray')
-            ->authorize(fn (): bool => Auth::user()?->can('Create:SavingTransaction') ?? false)
-            ->action(fn () => Excel::download(new SavingOpeningBalanceTemplateExport($this->cooperative()), 'Templat_Saldo_Awal_Simpanan.xlsx'));
     }
 
     private function openingSummaryAction(): Action

@@ -2,12 +2,14 @@
 
 namespace App\Filament\Resources\ShuPeriods\Tables;
 
+use App\Filament\Resources\ShuPeriods\Actions\MigrationContributionActions;
 use App\Models\Member;
 use App\Models\ShuPeriod;
 use App\Services\ShuCalculationService;
 use App\Services\ShuDistributionService;
 use App\Services\ShuJournalService;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -43,6 +45,21 @@ class ShuPeriodsTable
                 ->orderBy('full_name')
                 ->get(['id', 'full_name', 'member_number']),
         ]);
+    }
+
+    private static function viewAllocationAction(string $name): Action
+    {
+        return Action::make($name)
+            ->label('Lihat Alokasi')
+            ->icon('heroicon-o-chart-pie')
+            ->color('gray')
+            ->modalHeading(fn (ShuPeriod $record) => "Alokasi SHU {$record->period_year}")
+            ->modalWidth('6xl')
+            ->modalContent(fn (ShuPeriod $record) => view('filament.resources.shu-periods.components.allocation-summary', [
+                'record' => $record,
+                'allocations' => $record->allocations()->orderBy('order')->get(),
+            ]))
+            ->modalSubmitAction(false);
     }
 
     public static function configure(Table $table): Table
@@ -121,22 +138,12 @@ class ShuPeriodsTable
                 TrashedFilter::make(),
             ])
             ->recordActions([
-                Action::make('view-allocation')
-                    ->label('Lihat Alokasi')
-                    ->icon('heroicon-o-chart-pie')
-                    ->modalHeading(fn (ShuPeriod $record) => "Alokasi SHU {$record->period_year}")
-                    ->modalWidth('6xl')
-                    ->visible(fn (ShuPeriod $record) => $record->allocations()->exists())
-                    ->modalContent(fn (ShuPeriod $record) => view('filament.resources.shu-periods.components.allocation-summary', [
-                        'record' => $record,
-                        'allocations' => $record->allocations()->orderBy('order')->get(),
-                    ]))
-                    ->modalSubmitAction(false),
                 Action::make('calculate-shu')
                     ->label('Hitung SHU')
+                    ->button()
                     ->icon('heroicon-o-calculator')
                     ->requiresConfirmation()
-                    ->visible(fn (ShuPeriod $record) => in_array($record->status, ['draft', 'calculated']))
+                    ->visible(fn (ShuPeriod $record) => $record->status === 'draft')
                     ->action(function (ShuPeriod $record) {
                         try {
                             app(ShuCalculationService::class)->recalculateShu($record, Auth::id());
@@ -162,6 +169,7 @@ class ShuPeriodsTable
                 Action::make('preview-shu')
                     ->label('Pratinjau Pembagian')
                     ->icon('heroicon-o-eye')
+                    ->color('gray')
                     ->modalHeading(fn (ShuPeriod $record) => "Pratinjau Pembagian SHU {$record->period_year}")
                     ->modalWidth('6xl')
                     ->visible(fn (ShuPeriod $record) => $record->status === 'calculated')
@@ -169,6 +177,7 @@ class ShuPeriodsTable
                     ->modalSubmitAction(false),
                 Action::make('distribute-shu')
                     ->label('Bagikan SHU')
+                    ->button()
                     ->icon('heroicon-o-gift')
                     ->modalHeading('Bagikan SHU dan Buat Jurnal')
                     ->modalDescription('Aksi ini akan membagikan SHU ke anggota dan membuat jurnal pembagian SHU secara otomatis.')
@@ -231,7 +240,41 @@ class ShuPeriodsTable
                                 ->send();
                         }
                     }),
-                EditAction::make(),
+                MigrationContributionActions::import(),
+                self::viewAllocationAction('view-allocation')
+                    ->visible(fn (ShuPeriod $record) => in_array($record->status, ['distributed', 'closed']) && $record->allocations()->exists()),
+                ActionGroup::make([
+                    self::viewAllocationAction('view-allocation-menu')
+                        ->visible(fn (ShuPeriod $record) => $record->status === 'calculated' && $record->allocations()->exists()),
+                    Action::make('recalculate-shu')
+                        ->label('Hitung Ulang')
+                        ->icon('heroicon-o-calculator')
+                        ->requiresConfirmation()
+                        ->visible(fn (ShuPeriod $record) => $record->status === 'calculated')
+                        ->action(function (ShuPeriod $record) {
+                            try {
+                                app(ShuCalculationService::class)->recalculateShu($record, Auth::id());
+
+                                Notification::make()
+                                    ->title('SHU berhasil dihitung')
+                                    ->body("Periode {$record->period_year} telah diperbarui.")
+                                    ->success()
+                                    ->send();
+                            } catch (\Throwable $th) {
+                                Log::error('Failed to calculate SHU', [
+                                    'period_id' => $record->id,
+                                    'message' => $th->getMessage(),
+                                ]);
+
+                                Notification::make()
+                                    ->title('Gagal menghitung SHU')
+                                    ->body($th->getMessage())
+                                    ->danger()
+                                    ->send();
+                            }
+                        }),
+                    EditAction::make(),
+                ]),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

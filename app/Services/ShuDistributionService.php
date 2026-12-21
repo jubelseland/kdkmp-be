@@ -11,6 +11,7 @@ use App\Models\PosTransaction;
 use App\Models\SavingType;
 use App\Models\ShuAllocationSetting;
 use App\Models\ShuDistribution;
+use App\Models\ShuMigrationContribution;
 use App\Models\ShuPeriod;
 use App\Support\ShuAllocationCalculator;
 use Illuminate\Support\Facades\DB;
@@ -278,6 +279,23 @@ class ShuDistributionService
 
         foreach ($loanTransactions->keys()->unique()->intersect($eligible) as $memberId) {
             $loans[(int) $memberId] = (float) $loanTransactions->get($memberId)->total;
+        }
+
+        // 3. Jasa usaha di luar aplikasi (pembukuan lama koperasi yang baru migrasi)
+        $migrated = ShuMigrationContribution::query()
+            ->where('cooperative_id', $period->cooperative_id)
+            ->where('period_year', $period->period_year)
+            ->whereIn('member_id', $eligibleMemberIds)
+            ->get();
+
+        foreach ($migrated as $row) {
+            if ((float) $row->trade_amount > 0) {
+                $trade[$row->member_id] = ($trade[$row->member_id] ?? 0.0) + (float) $row->trade_amount;
+            }
+
+            if ((float) $row->loan_interest_amount > 0) {
+                $loans[$row->member_id] = ($loans[$row->member_id] ?? 0.0) + (float) $row->loan_interest_amount;
+            }
         }
 
         return ['perdagangan' => $trade, 'simpan_pinjam' => $loans];

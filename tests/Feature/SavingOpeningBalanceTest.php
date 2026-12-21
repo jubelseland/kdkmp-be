@@ -14,6 +14,7 @@ use App\Models\SavingType;
 use App\Models\User;
 use App\Services\SavingOpeningBalanceService;
 use Carbon\Carbon;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
@@ -128,11 +129,11 @@ it('menyediakan menu saldo awal di halaman rekening simpanan', function (): void
 
     Livewire::test(ListSavingAccounts::class)
         ->assertActionExists('importOpeningBalance')
-        ->assertActionExists('downloadOpeningTemplate')
         ->mountAction('openingSummary')
         ->assertMountedActionModalSee('Belum ada saldo awal yang diimpor.')
         ->unmountAction()
-        ->callAction('downloadOpeningTemplate')
+        ->mountAction('importOpeningBalance')
+        ->callAction(TestAction::make('downloadTemplate')->schemaComponent('file'))
         ->assertFileDownloaded('Templat_Saldo_Awal_Simpanan.xlsx');
 });
 

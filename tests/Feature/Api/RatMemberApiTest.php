@@ -1,0 +1,162 @@
+<?php
+
+use App\Enums\CooperativeType;
+use App\Models\Cooperative;
+use App\Models\Member;
+use App\Models\RatMeeting;
+use App\Models\User;
+use App\Services\RatAttendanceService;
+use App\Services\RatMaterialService;
+
+beforeEach(function (): void {
+    $this->cooperative = Cooperative::create([
+        'village_id' => null, 'slug' => 'koperasi-erat-'.uniqid(), 'name' => 'Koperasi eRAT',
+        'type' => CooperativeType::Umum, 'status' => 'active',
+    ]);
+
+    $makeMember = function (string $number): array {
+        $user = User::factory()->create(['cooperative_id' => $this->cooperative->id]);
+        $member = Member::create([
+            'cooperative_id' => $this->cooperative->id, 'user_id' => $user->id, 'full_name' => "Anggota {$number}",
+            'member_number' => $number, 'membership_status' => 'active', 'phone' => '0812'.random_int(10000000, 99999999),
+        ]);
+
+        return [$user, $member];
+    };
+
+    [$this->user, $this->member] = $makeMember('M-001');
+    [$this->otherUser] = $makeMember('M-002');
+
+    // Rapat luar biasa dengan mode tertentu, sudah diumumkan; kedua anggota otomatis diundang.
+    $this->announced = function (string $mode = 'hibrida'): RatMeeting {
+        $meeting = RatMeeting::create([
+            'cooperative_id' => $this->cooperative->id, 'fiscal_year' => 2026, 'meeting_type' => 'luar_biasa',
+            'mode' => $mode, 'title' => 'RALB Uji', 'scheduled_at' => '2027-03-15 09:00:00', 'location' => 'Balai Desa',
+        ]);
+        $meeting->agendaItems()->create(['order' => 1, 'title' => 'Pinjaman bank', 'requires_decision' => true]);
+
+        return app(RatMaterialService::class)->announce($meeting);
+    };
+});
+
+it('menampilkan daftar rapat yang mengundang anggota beserta status kehadirannya', function (): void {
+    $meeting = ($this->announced)();
+
+    $this->actingAs($this->user)->getJson('/api/v1/member/rat/meetings')
+        ->assertSuccessful()
+        ->assertJsonPath('data.meetings.0.id', $meeting->id)
+        ->assertJsonPath('data.meetings.0.status', 'announced')
+        ->assertJsonPath('data.meetings.0.mode', 'hibrida')
+        ->assertJsonPath('data.meetings.0.my_attendance.status', 'invited')
+        ->assertJsonPath('data.meetings.0.my_attendance.rsvp', null);
+});
+
+it('tidak menampilkan rapat draf, rapat koperasi lain, atau rapat yang tidak mengundang anggota', function (): void {
+    RatMeeting::create([
+        'cooperative_id' => $this->cooperative->id, 'fiscal_year' => 2026, 'meeting_type' => 'luar_biasa',
+        'mode' => 'daring', 'title' => 'Draf', 'scheduled_at' => '2027-03-15 09:00:00',
+    ]);
+    $meeting = ($this->announced)();
+
+    $newcomerUser = User::factory()->create(['cooperative_id' => $this->cooperative->id]);
+    Member::create([
+        'cooperative_id' => $this->cooperative->id, 'user_id' => $newcomerUser->id, 'full_name' => 'Anggota Baru',
+        'member_number' => 'M-009', 'membership_status' => 'active', 'phone' => '0812'.random_int(10000000, 99999999),
+    ]);
+
+    $this->actingAs($this->user)->getJson('/api/v1/member/rat/meetings')
+        ->assertJsonCount(1, 'data.meetings');
+    $this->actingAs($newcomerUser)->getJson('/api/v1/member/rat/meetings')
+        ->assertJsonCount(0, 'data.meetings');
+    $this->actingAs($newcomerUser)->getJson("/api/v1/member/rat/meetings/{$meeting->id}")->assertNotFound();
+});
+
+it('menampilkan detail rapat dengan agenda dan bahan, tanpa hasil sebelum disahkan', function (): void {
+    $meeting = ($this->announced)();
+    $meeting->agendaItems()->update(['result' => 'approved']);
+
+    $this->actingAs($this->user)->getJson("/api/v1/member/rat/meetings/{$meeting->id}")
+        ->assertSuccessful()
+        ->assertJsonPath('data.online_url', null)
+        ->assertJsonPath('data.agenda.0.title', 'Pinjaman bank')
+        ->assertJsonPath('data.agenda.0.result', null)
+        ->assertJsonPath('data.agenda.0.voting_open', false)
+        ->assertJsonPath('data.documents.board_report', false);
+});
+
+it('menampilkan hasil keputusan setelah rapat disahkan', function (): void {
+    $meeting = ($this->announced)();
+    $meeting->agendaItems()->update(['result' => 'approved', 'decision_method' => 'musyawarah']);
+    RatMeeting::whereKey($meeting->id)->update(['status' => 'ratified', 'ratified_at' => now()]);
+
+    $this->actingAs($this->user)->getJson("/api/v1/member/rat/meetings/{$meeting->id}")
+        ->assertJsonPath('data.agenda.0.result', 'approved')
+        ->assertJsonPath('data.agenda.0.result_label', 'Disetujui');
+});
+
+it('mengonfirmasi rencana hadir selama rapat diumumkan dan menolaknya setelah dimulai', function (): void {
+    $meeting = ($this->announced)();
+
+    $this->actingAs($this->user)->postJson("/api/v1/member/rat/meetings/{$meeting->id}/rsvp", ['attending' => true])
+        ->assertSuccessful()
+        ->assertJsonPath('data.rsvp', 'attending');
+
+    $this->actingAs($this->user)->postJson("/api/v1/member/rat/meetings/{$meeting->id}/rsvp", ['attending' => false])
+        ->assertJsonPath('data.rsvp', 'not_attending');
+
+    $this->actingAs($this->user)->postJson("/api/v1/member/rat/meetings/{$meeting->id}/rsvp", [])->assertUnprocessable();
+
+    RatMeeting::whereKey($meeting->id)->update(['status' => 'in_progress', 'started_at' => now()]);
+
+    $this->actingAs($this->user)->postJson("/api/v1/member/rat/meetings/{$meeting->id}/rsvp", ['attending' => true])
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'rat.not_allowed');
+});
+
+it('check-in mandiri hanya saat rapat berlangsung dan tercatat sebagai kehadiran daring', function (): void {
+    $meeting = ($this->announced)('hibrida');
+
+    $this->actingAs($this->user)->postJson("/api/v1/member/rat/meetings/{$meeting->id}/check-in")->assertUnprocessable();
+
+    RatMeeting::whereKey($meeting->id)->update(['status' => 'in_progress', 'started_at' => now()]);
+
+    $this->actingAs($this->user)->postJson("/api/v1/member/rat/meetings/{$meeting->id}/check-in")
+        ->assertSuccessful()
+        ->assertJsonPath('data.status', 'present')
+        ->assertJsonPath('data.attendance_mode', 'daring');
+
+    $this->actingAs($this->user)->postJson("/api/v1/member/rat/meetings/{$meeting->id}/check-in")->assertSuccessful();
+
+    expect(app(RatAttendanceService::class)->quorum($meeting->fresh())['present'])->toBe(1);
+});
+
+it('menolak check-in mandiri pada rapat tatap muka', function (): void {
+    $meeting = ($this->announced)('tatap_muka');
+    RatMeeting::whereKey($meeting->id)->update(['status' => 'in_progress', 'started_at' => now()]);
+
+    $this->actingAs($this->user)->postJson("/api/v1/member/rat/meetings/{$meeting->id}/check-in")
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'rat.not_allowed');
+});
+
+it('menyajikan isi bahan rapat yang dibekukan', function (): void {
+    $meeting = ($this->announced)();
+    $material = $meeting->materials()->create([
+        'material_type' => 'balance_sheet', 'title' => 'Neraca', 'payload' => ['total_assets' => 1000], 'captured_at' => now(),
+    ]);
+
+    $this->actingAs($this->user)->getJson("/api/v1/member/rat/meetings/{$meeting->id}/materials/{$material->id}")
+        ->assertSuccessful()
+        ->assertJsonPath('data.title', 'Neraca')
+        ->assertJsonPath('data.payload.total_assets', 1000);
+
+    $this->actingAs($this->user)->getJson("/api/v1/member/rat/meetings/{$meeting->id}/materials/999999")->assertNotFound();
+
+    $this->actingAs($this->user)->getJson("/api/v1/member/rat/meetings/{$meeting->id}")
+        ->assertJsonPath('data.materials.0.title', 'Neraca')
+        ->assertJsonMissingPath('data.materials.0.payload');
+});
+
+it('menolak akses tanpa autentikasi', function (): void {
+    $this->getJson('/api/v1/member/rat/meetings')->assertUnauthorized();
+});

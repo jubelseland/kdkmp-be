@@ -16,12 +16,18 @@ class RatMeetingAttendee extends Model
 
     public const STATUS_PRESENT = 'present';
 
+    public const RSVP_ATTENDING = 'attending';
+
+    public const RSVP_NOT_ATTENDING = 'not_attending';
+
     protected $fillable = [
         'rat_meeting_id',
         'member_id',
         'member_number',
         'member_name',
         'status',
+        'rsvp',
+        'rsvp_at',
         'attendance_mode',
         'checked_in_at',
         'checked_in_by',
@@ -32,6 +38,7 @@ class RatMeetingAttendee extends Model
         return [
             'attendance_mode' => RatMeetingMode::class,
             'checked_in_at' => 'datetime',
+            'rsvp_at' => 'datetime',
         ];
     }
 

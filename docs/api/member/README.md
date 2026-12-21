@@ -43,6 +43,11 @@ Fondasi: [overview](../_conventions/overview.md) · [error handling](../_convent
 | GET | `/member/shu` | Distribusi SHU (paginated) |
 | GET | `/member/shu/summary` | Ringkasan |
 | GET | `/member/shu/{id}` | Detail distribusi |
+| GET | `/member/rat/meetings` | Rapat anggota yang mengundang saya (paginated) |
+| GET | `/member/rat/meetings/{id}` | Detail rapat: agenda, bahan, status kehadiran saya |
+| GET | `/member/rat/meetings/{id}/materials/{materialId}` | Isi bahan rapat yang dibekukan |
+| POST | `/member/rat/meetings/{id}/rsvp` | Konfirmasi rencana hadir |
+| POST | `/member/rat/meetings/{id}/check-in` | Check-in mandiri (rapat daring/hibrida) |
 | GET | `/member/payment-pin` | Status PIN pembayaran |
 | POST | `/member/payment-pin` | Atur PIN pertama kali |
 | PUT | `/member/payment-pin` | Ubah PIN |
@@ -360,3 +365,31 @@ Sukses tanpa `data`.
 2. Tanggal bisnis resign/SHU periode = `Y-m-d`; timestamp & `approved_at`/`paid_at`/`read_at` = ISO `Z`.
 3. Profil anggota (update nama/foto/dll.) ada di [Auth](../auth/README.md), bukan di sini.
 4. Branch error lewat `code`, bukan teks `message`.
+
+---
+
+## e-RAT (`/member/rat`)
+
+Middleware: Sanctum + `phone.verified` + `member.exists` + `member.access`; mutasi + `throttle:transactions`. Hanya rapat yang sudah diumumkan dan mengundang anggota tersebut yang terlihat; selain itu **404** (`rat.not_found`).
+
+### List / detail
+
+`GET /member/rat/meetings` → `data.meetings[]` (paginated, `per_page` max 100): `id`, `title`, `meeting_type(_label)`, `fiscal_year`, `mode(_label)`, `scheduled_at`, `location`, `status(_label)`, `my_attendance`.
+
+`GET /member/rat/meetings/{id}` menambah `online_url`, `quorum_percentage`, `documents` (flag tersedia), `materials[]` (tanpa isi), dan `agenda[]`. Hasil keputusan (`result`, `votes_*`) baru terisi setelah rapat berstatus `ratified`.
+
+`my_attendance`: `rsvp` (`attending` \| `not_attending` \| `null`), `rsvp_at`, `status` (`invited` \| `present`), `attendance_mode`, `checked_in_at`.
+
+### Bahan rapat
+
+`GET /member/rat/meetings/{id}/materials/{materialId}` → `id`, `material_type`, `title`, `captured_at`, `payload` (laporan keuangan atau perhitungan SHU yang dibekukan saat rapat diumumkan).
+
+### Konfirmasi hadir
+
+`POST /member/rat/meetings/{id}/rsvp` body `{"attending": true}`. Hanya saat status `announced`.
+
+### Check-in mandiri
+
+`POST /member/rat/meetings/{id}/check-in` tanpa body. Hanya saat status `in_progress` dan mode `daring` atau `hibrida`; dicatat sebagai kehadiran daring. Rapat tatap muka dicek-in pengurus. Memanggil ulang tidak berefek.
+
+Penolakan aturan → **422** dengan `code: rat.not_allowed`.

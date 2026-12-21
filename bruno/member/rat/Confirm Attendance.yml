@@ -1,0 +1,29 @@
+info:
+  name: Confirm Attendance
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{base_url}}/member/rat/meetings/{{rat_meeting_id}}/rsvp"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "attending": true
+      }
+  auth: inherit
+
+runtime:
+  variables:
+    - name: rat_meeting_id
+      value: "1"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

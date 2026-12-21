@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 
 class ShuAllocationSetting extends Model
 {
@@ -46,12 +47,47 @@ class ShuAllocationSetting extends Model
         return $this->hasMany(ShuAllocationItem::class)->orderBy('order');
     }
 
+    /** Tipe yang harus selalu ada agar SHU bisa dibagikan ke anggota. */
+    public const REQUIRED_CODES = ['jasa_modal', 'jasa_usaha'];
+
     /**
-     * Get total percentage of all items.
+     * Total persentase item aktif. Item nonaktif tidak dibagikan, jadi tidak boleh ikut memenuhi 100%.
      */
     public function getTotalPercentageAttribute(): float
     {
-        return $this->items()->sum('percentage');
+        return (float) $this->items()->where('is_active', true)->sum('percentage');
+    }
+
+    /**
+     * Simpan persentase semua pos sekaligus. Pos tanpa persentase dinonaktifkan, kecuali pos wajib.
+     *
+     * @param  array<int|string, int|float|string|null>  $percentages  id tipe alokasi => persen
+     */
+    public function syncPercentages(array $percentages): void
+    {
+        $types = ShuAllocationType::query()->forCooperative((int) $this->cooperative_id)->get();
+        $items = $this->items()->get()->keyBy('shu_allocation_type_id');
+
+        DB::transaction(function () use ($percentages, $types, $items): void {
+            foreach ($types as $type) {
+                $percentage = round((float) ($percentages[$type->id] ?? 0), 2);
+                $isActive = $percentage > 0 || in_array($type->code, self::REQUIRED_CODES, true);
+                $item = $items->get($type->id);
+
+                if ($item) {
+                    $item->update(['percentage' => $percentage, 'is_active' => $isActive]);
+                } elseif ($isActive) {
+                    $this->items()->create([
+                        'shu_allocation_type_id' => $type->id,
+                        'percentage' => $percentage,
+                        'is_active' => true,
+                        'order' => $type->order,
+                    ]);
+                }
+            }
+
+            $this->items()->whereNotIn('shu_allocation_type_id', $types->pluck('id'))->update(['is_active' => false]);
+        });
     }
 
     /**
@@ -61,8 +97,8 @@ class ShuAllocationSetting extends Model
     public function remainingPercentageCapacity(?int $excludeShuAllocationItemId = null): float
     {
         $used = $excludeShuAllocationItemId !== null
-            ? (float) $this->items()->whereKeyNot($excludeShuAllocationItemId)->sum('percentage')
-            : (float) $this->items()->sum('percentage');
+            ? (float) $this->items()->where('is_active', true)->whereKeyNot($excludeShuAllocationItemId)->sum('percentage')
+            : $this->total_percentage;
 
         return round(max(0.0, 100.0 - $used), 2);
     }

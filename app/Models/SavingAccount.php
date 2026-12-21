@@ -20,12 +20,16 @@ class SavingAccount extends Model
         'balance',
         'total_deposits',
         'total_withdrawals',
+        'opening_balance',
+        'opening_imported_at',
     ];
 
     protected $casts = [
         'balance' => 'decimal:2',
         'total_deposits' => 'decimal:2',
         'total_withdrawals' => 'decimal:2',
+        'opening_balance' => 'decimal:2',
+        'opening_imported_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',

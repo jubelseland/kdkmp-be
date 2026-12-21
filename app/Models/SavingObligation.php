@@ -24,6 +24,7 @@ class SavingObligation extends Model
         'status',
         'paid_off_date',
         'is_release',
+        'opening_paid_amount',
     ];
 
     protected $casts = [
@@ -31,6 +32,7 @@ class SavingObligation extends Model
         'period_month' => 'integer',
         'obligated_amount' => 'decimal:2',
         'paid_amount' => 'decimal:2',
+        'opening_paid_amount' => 'decimal:2',
         'remaining_amount' => 'decimal:2',
         'paid_off_date' => 'date',
         'is_release' => 'boolean',
@@ -120,6 +122,8 @@ class SavingObligation extends Model
             ->where('confirmation_status', 'confirmed')
             ->whereIn('transaction_type', ['pokok', 'wajib', 'sukarela'])
             ->sum('amount');
+
+        $totalPaid += (float) $this->opening_paid_amount;
 
         $this->update([
             'paid_amount' => $totalPaid,

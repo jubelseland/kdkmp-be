@@ -122,7 +122,7 @@ class LoanCollectibilityReport extends Page implements HasTable
 
                         return $query->whereHas('loanSchedules', fn (Builder $schedules) => $schedules
                             ->where('status', '!=', 'paid')
-                            ->whereDate('due_date', '<=', today()->subDays($service->minDaysLate($key))));
+                            ->whereDateUntil('due_date', today()->subDays($service->minDaysLate($key))));
                     }),
             ])
             ->recordUrl(fn (Loan $record): string => LoanResource::getUrl('view', ['record' => $record]));

@@ -40,7 +40,7 @@ class LoansTable
             ->modifyQueryUsing(fn (Builder $query) => $query->withMin(
                 ['loanSchedules as oldest_overdue_due_date' => fn (Builder $schedules) => $schedules
                     ->where('status', '!=', 'paid')
-                    ->whereDate('due_date', '<', now()->toDateString())],
+                    ->whereDateBefore('due_date', now()->toDateString())],
                 'due_date',
             ))
             ->columns([
@@ -210,7 +210,7 @@ class LoansTable
                     ->toggle()
                     ->query(fn (Builder $query): Builder => $query->whereHas('loanSchedules', fn (Builder $schedules) => $schedules
                         ->where('status', '!=', 'paid')
-                        ->whereDate('due_date', '<', now()->toDateString()))),
+                        ->whereDateBefore('due_date', now()->toDateString()))),
 
                 TrashedFilter::make(),
             ], layout: FiltersLayout::Modal)

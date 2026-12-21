@@ -108,7 +108,7 @@ test('dinas panel orders its menu by daily work', function () {
 
     expect($menu->keys()->all())->toBe(['', 'Manajemen Koperasi', 'Manajemen Pengguna', 'Konten & Edukasi', 'Master Data', 'Data Wilayah', 'Log & Aktivitas'])
         ->and($menu[''])->toBe(['Dashboard', 'Koperasi Teraktif', 'Peta Lokasi'])
-        ->and($menu['Manajemen Koperasi'])->toBe(['Data Koperasi', 'Verifikasi Tindak Lanjut'])
+        ->and($menu['Manajemen Koperasi'])->toBe(['Data Koperasi', 'Verifikasi Tindak Lanjut', 'Rapat Anggota (RAT)'])
         ->and($menu['Manajemen Pengguna'])->toBe(['Data Pengguna', 'Verifikasi Admin Koperasi'])
         ->and($menu['Konten & Edukasi'])->toBe(['Artikel & Berita', 'Pusat Edukasi Kurir'])
         ->and($menu['Master Data'])->toBe(['Periode Pelaporan', 'Jenis Dokumen KDKMP', 'Jenis Tabungan', 'Pengaturan']);

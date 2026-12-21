@@ -198,7 +198,7 @@ class ShuDistributionService
                 if ($policy === ShuResignedMemberPolicy::Include) {
                     $query->orWhere(fn ($resigned) => $resigned
                         ->where('membership_status', 'resigned')
-                        ->whereDate('resign_date', '>=', $period->period_start_date));
+                        ->whereDateFrom('resign_date', $period->period_start_date));
                 }
             })
             ->pluck('id')

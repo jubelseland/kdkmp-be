@@ -6,10 +6,11 @@ namespace App\Http\Controllers\Api\Member;
 
 use App\Enums\RatMeetingStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Member\CastRatVoteRequest;
+use App\Http\Requests\Member\RsvpRatMeetingRequest;
 use App\Http\Resources\Member\RatMeetingDetailResource;
 use App\Http\Resources\Member\RatMeetingListResource;
 use App\Models\Member;
-use App\Models\RatAgendaItem;
 use App\Models\RatMeeting;
 use App\Models\RatMeetingAttendee;
 use App\Services\RatAttendanceService;
@@ -20,7 +21,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
 
 /**
  * e-RAT anggota: undangan, bahan rapat, konfirmasi hadir, dan check-in mandiri.
@@ -132,9 +132,9 @@ class RatMeetingController extends Controller
         }
     }
 
-    public function rsvp(Request $request, int $id): JsonResponse
+    public function rsvp(RsvpRatMeetingRequest $request, int $id): JsonResponse
     {
-        $validated = $request->validate(['attending' => ['required', 'boolean']]);
+        $validated = $request->validated();
 
         return $this->mutateAttendance($request, $id, 'Konfirmasi kehadiran disimpan', fn (RatMeetingAttendee $attendee) => $this->attendance->respond($attendee, (bool) $validated['attending']));
     }
@@ -144,11 +144,9 @@ class RatMeetingController extends Controller
         return $this->mutateAttendance($request, $id, 'Kehadiran Anda tercatat', fn (RatMeetingAttendee $attendee) => $this->attendance->selfCheckIn($attendee));
     }
 
-    public function vote(Request $request, int $id, int $agendaId): JsonResponse
+    public function vote(CastRatVoteRequest $request, int $id, int $agendaId): JsonResponse
     {
-        $validated = $request->validate([
-            'choice' => ['required', 'string', Rule::in([RatAgendaItem::CHOICE_FOR, RatAgendaItem::CHOICE_AGAINST, RatAgendaItem::CHOICE_ABSTAIN])],
-        ]);
+        $validated = $request->validated();
 
         try {
             $member = $this->member($request);

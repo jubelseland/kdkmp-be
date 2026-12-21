@@ -484,8 +484,8 @@ describe('nomor transaksi di tabel tagihan', function () {
         $transaction = $this->receivable->posTransaction;
 
         expect($column->getUrl())
-            ->toBe(PosTransactionResource::getUrl('view', ['record' => $transaction->id, 'tenant' => $this->cooperative], panel: 'admin'))
-            ->toEndWith('/admin/'.$this->cooperative->slug.'/pos-transactions/'.$transaction->id);
+            ->toBe(PosTransactionResource::getUrl('view', ['record' => $transaction->id, 'tenant' => $this->cooperative, 'dari' => 'piutang'], panel: 'admin'))
+            ->toEndWith('/admin/'.$this->cooperative->slug.'/pos-transactions/'.$transaction->id.'?dari=piutang');
 
         $this->withoutVite()->get($column->getUrl())->assertOk();
     });

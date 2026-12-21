@@ -14,12 +14,12 @@ use App\Models\Loan;
 use App\Models\LoanPayment;
 use App\Models\Order;
 use App\Models\PaymentMethod;
-use App\Models\SavingBalancePayment;
-use Illuminate\Database\Eloquent\Model;
 use App\Models\PosTransaction;
 use App\Models\ProgramTransaction;
+use App\Models\SavingBalancePayment;
 use App\Models\SavingTransaction;
 use App\Support\AccountCodes;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -531,7 +531,7 @@ class AutoJournalService
             $alreadyExists = JournalEntry::query()
                 ->where('cooperative_id', $cooperativeId)
                 ->where('reference_type', 'loan_provision')
-                ->whereDate('journal_date', $journalDate)
+                ->whereOnDate('journal_date', $journalDate)
                 ->exists();
 
             if ($alreadyExists) {
@@ -552,7 +552,7 @@ class AutoJournalService
                 ->whereHas('journalEntry', fn ($query) => $query
                     ->where('cooperative_id', $cooperativeId)
                     ->where('status', '!=', 'reversed')
-                    ->whereDate('journal_date', '<=', $journalDate))
+                    ->whereDateUntil('journal_date', $journalDate))
                 ->selectRaw('COALESCE(SUM(credit_amount - debit_amount), 0) as balance')
                 ->value('balance');
 

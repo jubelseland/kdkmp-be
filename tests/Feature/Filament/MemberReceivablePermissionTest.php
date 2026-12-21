@@ -74,7 +74,7 @@ it('menautkan nomor transaksi ke detail POS hanya untuk pengguna yang berhak mel
     receivableUserWith([MemberCreditService::PERMISSION_VIEW_REPORT, 'View:PosTransaction', 'ViewAny:PosTransaction']);
 
     expect(receivableTransactionColumnUrl())
-        ->toBe(PosTransactionResource::getUrl('view', ['record' => $this->transaction->id, 'tenant' => $this->cooperative], panel: 'admin'));
+        ->toBe(PosTransactionResource::getUrl('view', ['record' => $this->transaction->id, 'tenant' => $this->cooperative, 'dari' => 'piutang'], panel: 'admin'));
 });
 
 it('tidak menautkan nomor transaksi bagi pengguna tanpa izin melihat transaksi kasir', function () {

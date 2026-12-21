@@ -93,6 +93,6 @@ it('mencatat audit trail jurnal ke activity log', function () {
 
     expect($activity)->not()->toBeNull();
     expect($activity->description)->toBe('Audit jurnal: created');
-    expect($activity->getExtraProperty('after.journal_number'))->toBe($journal->journal_number);
-    expect($activity->getExtraProperty('after.details.0.debit_amount'))->toEqual(200000.0);
+    expect($activity->getProperty('after.journal_number'))->toBe($journal->journal_number);
+    expect($activity->getProperty('after.details.0.debit_amount'))->toEqual(200000.0);
 });

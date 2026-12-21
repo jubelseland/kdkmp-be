@@ -132,7 +132,7 @@ class SavingOpeningBalanceService
 
         $hasEarlierTransaction = $account->savingTransactions()
             ->where('confirmation_status', 'confirmed')
-            ->whereDate('transaction_date', '<=', $cutoff->toDateString())
+            ->whereDateUntil('transaction_date', $cutoff->toDateString())
             ->exists();
 
         if ($hasEarlierTransaction) {

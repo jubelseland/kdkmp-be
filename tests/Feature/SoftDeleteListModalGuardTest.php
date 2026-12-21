@@ -12,6 +12,7 @@ use App\Services\MemberAdminCreateService;
 use App\Services\SavingTypeService;
 use App\Services\ShuPeriodAdminCreateService;
 use App\Services\UserAdminCreateService;
+use Filament\Facades\Filament;
 use Illuminate\Validation\ValidationException;
 
 it('merestore saving type soft-deleted via service (path list modal)', function (): void {
@@ -194,12 +195,14 @@ it('merestore user soft-deleted via service (path list modal)', function (): voi
     ]);
     $deleted->delete();
 
+    Filament::setCurrentPanel(Filament::getPanel('superadmin'));
+
     $result = app(UserAdminCreateService::class)->createOrRestore([
         'cooperative_id' => $cooperative->id,
         'name' => 'User Baru',
         'email' => $email,
         'password' => 'password123',
-    ]);
+    ], User::factory()->dinas()->create());
 
     expect($result->restored)->toBeTrue()
         ->and($result->user->id)->toBe($deleted->id)
@@ -225,12 +228,15 @@ it('menolak user jika email aktif sudah ada', function (): void {
         'email' => $email,
     ]);
 
+    Filament::setCurrentPanel(Filament::getPanel('superadmin'));
+    $actor = User::factory()->dinas()->create();
+
     expect(fn () => app(UserAdminCreateService::class)->createOrRestore([
         'cooperative_id' => $cooperative->id,
         'name' => 'Duplikat',
         'email' => $email,
         'password' => 'password123',
-    ]))->toThrow(ValidationException::class);
+    ], $actor))->toThrow(ValidationException::class);
 });
 
 it('merestore shu period soft-deleted via service (path list modal)', function (): void {

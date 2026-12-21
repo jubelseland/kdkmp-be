@@ -5,7 +5,9 @@ namespace App\Observers;
 use App\Models\PosTransaction;
 use App\Models\PosTransactionDetail;
 use App\Models\Product;
+use App\Models\StockMovement;
 use App\Services\ProductFifoStockService;
+use App\Services\StockMovementService;
 use Illuminate\Support\Facades\DB;
 
 class PosTransactionDetailObserver
@@ -16,7 +18,8 @@ class PosTransactionDetailObserver
      */
     public function created(PosTransactionDetail $detail): void
     {
-        if (! $this->isOfficialPos($detail)) {
+        $transaction = $this->officialTransaction($detail);
+        if (! $transaction) {
             return;
         }
 
@@ -29,8 +32,14 @@ class PosTransactionDetailObserver
 
         // Lapisan FIFO dikonsumsi oleh pembuat detail (kasir / sinkron offline) sebelum create().
         // Harga modal 0 adalah nilai sah, jadi tidak boleh dipakai sebagai tanda "belum dialokasikan".
-        DB::transaction(function () use ($detail, $baseQty) {
-            Product::query()->whereKey($detail->product_id)->lockForUpdate()->first()?->decrement('stock_quantity', $baseQty);
+        DB::transaction(function () use ($detail, $baseQty, $transaction) {
+            $product = Product::query()->whereKey($detail->product_id)->lockForUpdate()->first();
+            if (! $product) {
+                return;
+            }
+
+            $product->decrement('stock_quantity', $baseQty);
+            $this->recordMovement($product, StockMovement::TYPE_POS_SALE, -$baseQty, $transaction);
         });
     }
 
@@ -40,7 +49,8 @@ class PosTransactionDetailObserver
      */
     public function updated(PosTransactionDetail $detail): void
     {
-        if (! $this->isOfficialPos($detail) || ! $detail->isDirty('quantity')) {
+        $transaction = $this->officialTransaction($detail);
+        if (! $transaction || ! $detail->isDirty('quantity')) {
             return;
         }
 
@@ -55,7 +65,7 @@ class PosTransactionDetailObserver
 
         $fifo = app(ProductFifoStockService::class);
 
-        DB::transaction(function () use ($detail, $delta, $fifo) {
+        DB::transaction(function () use ($detail, $delta, $fifo, $transaction) {
             $product = Product::query()->whereKey($detail->product_id)->lockForUpdate()->first();
             if (! $product) {
                 return;
@@ -75,6 +85,7 @@ class PosTransactionDetailObserver
                 ])->save();
 
                 $product->decrement('stock_quantity', $delta);
+                $this->recordMovement($product, StockMovement::TYPE_POS_SALE, -$delta, $transaction, 'Jumlah baris transaksi ditambah');
 
                 return;
             }
@@ -82,6 +93,7 @@ class PosTransactionDetailObserver
             // Kurangi kuantitas jual → kembalikan stok + lapisan.
             $returnQty = abs($delta);
             $product->increment('stock_quantity', $returnQty);
+            $this->recordMovement($product, StockMovement::TYPE_RETURN, $returnQty, $transaction, 'Jumlah baris transaksi dikurangi');
 
             $unitCostPerTransaction = (float) ($detail->cost_price ?? $product->purchase_price ?? 0);
             $fifo->restoreAfterSale($product, $returnQty, $this->transactionToBaseUnitCost($detail, $unitCostPerTransaction));
@@ -98,7 +110,8 @@ class PosTransactionDetailObserver
      */
     public function deleted(PosTransactionDetail $detail): void
     {
-        if (! $this->isOfficialPos($detail)) {
+        $transaction = $this->officialTransaction($detail);
+        if (! $transaction) {
             return;
         }
 
@@ -111,13 +124,14 @@ class PosTransactionDetailObserver
 
         $fifo = app(ProductFifoStockService::class);
 
-        DB::transaction(function () use ($detail, $baseQty, $fifo) {
+        DB::transaction(function () use ($detail, $baseQty, $fifo, $transaction) {
             $product = Product::query()->whereKey($detail->product_id)->lockForUpdate()->first();
             if (! $product) {
                 return;
             }
 
             $product->increment('stock_quantity', $baseQty);
+            $this->recordMovement($product, StockMovement::TYPE_RETURN, $baseQty, $transaction, 'Baris transaksi dihapus');
             $unitCostPerTransaction = (float) ($detail->cost_price ?? $product->purchase_price ?? 0);
             $fifo->restoreAfterSale($product, $baseQty, $this->transactionToBaseUnitCost($detail, $unitCostPerTransaction));
         });
@@ -204,16 +218,32 @@ class PosTransactionDetailObserver
      */
     protected function isOfficialPos(PosTransactionDetail $detail): bool
     {
+        return $this->officialTransaction($detail) !== null;
+    }
+
+    protected function officialTransaction(PosTransactionDetail $detail): ?PosTransaction
+    {
         $transaction = PosTransaction::withTrashed()
             ->whereKey($detail->pos_transaction_id)
             ->first();
 
         if (! $transaction || $transaction->trashed() || $transaction->status !== 'completed') {
-            return false;
+            return null;
         }
 
-        $store = $transaction->store;
+        return optional($transaction->store)->is_official ? $transaction : null;
+    }
 
-        return (bool) optional($store)->is_official;
+    protected function recordMovement(Product $product, string $type, int $delta, PosTransaction $transaction, ?string $note = null): void
+    {
+        app(StockMovementService::class)->record(
+            $product,
+            $type,
+            $delta,
+            $transaction,
+            $transaction->transaction_number,
+            $transaction->cashier_id ? (int) $transaction->cashier_id : null,
+            $note,
+        );
     }
 }

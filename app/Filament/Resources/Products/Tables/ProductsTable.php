@@ -2,6 +2,9 @@
 
 namespace App\Filament\Resources\Products\Tables;
 
+use App\Filament\Resources\Products\ProductResource;
+use App\Models\Product;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -193,6 +196,13 @@ class ProductsTable
             ->recordActions([
                 ViewAction::make(),
                 EditAction::make(),
+                Action::make('stock_card')
+                    ->label('Kartu Stok')
+                    ->icon('heroicon-o-clipboard-document-list')
+                    ->color('gray')
+                    ->visible(fn (Product $record): bool => (bool) $record->store?->is_official
+                        && (auth()->user()?->can('viewStockCard', $record) ?? false))
+                    ->url(fn (Product $record): string => ProductResource::getUrl('stock-card', ['record' => $record])),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

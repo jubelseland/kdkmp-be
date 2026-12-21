@@ -5,8 +5,10 @@ namespace App\Observers;
 use App\Models\Inventory;
 use App\Models\InventoryItem;
 use App\Models\JournalEntry;
+use App\Models\StockMovement;
 use App\Services\AutoJournalService;
 use App\Services\ProductFifoStockService;
+use App\Services\StockMovementService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -17,7 +19,7 @@ class InventoryItemObserver
      */
     public function created(InventoryItem $inventoryItem): void
     {
-        $this->applyStockChange($inventoryItem, $this->resolveDeltaForType($inventoryItem), false);
+        $this->applyStockChange($inventoryItem, $this->resolveDeltaForType($inventoryItem), false, 'created');
 
         // Trigger journal creation after item is created
         $this->triggerJournalCreation($inventoryItem);
@@ -31,7 +33,7 @@ class InventoryItemObserver
         $delta = $this->resolveDeltaForUpdate($inventoryItem);
 
         if ($delta !== 0) {
-            $this->applyStockChange($inventoryItem, $delta, false);
+            $this->applyStockChange($inventoryItem, $delta, false, 'updated');
         }
     }
 
@@ -55,7 +57,7 @@ class InventoryItemObserver
             $skipInboundShrinkFifo = true;
         }
 
-        $this->applyStockChange($inventoryItem, $delta, $skipInboundShrinkFifo);
+        $this->applyStockChange($inventoryItem, $delta, $skipInboundShrinkFifo, 'deleted');
     }
 
     /**
@@ -128,7 +130,7 @@ class InventoryItemObserver
     /**
      * Apply stock delta to related product safely.
      */
-    protected function applyStockChange(InventoryItem $inventoryItem, int $delta, bool $skipInboundShrinkFifo = false): void
+    protected function applyStockChange(InventoryItem $inventoryItem, int $delta, bool $skipInboundShrinkFifo = false, string $context = 'created'): void
     {
         if ($delta === 0 || ! $inventoryItem->product) {
             return;
@@ -137,7 +139,7 @@ class InventoryItemObserver
         $product = $inventoryItem->product;
         $inventory = $inventoryItem->inventory;
 
-        DB::transaction(function () use ($product, $delta, $inventory, $inventoryItem, $skipInboundShrinkFifo) {
+        DB::transaction(function () use ($product, $delta, $inventory, $inventoryItem, $skipInboundShrinkFifo, $context) {
             $product->refresh();
             $currentStock = (int) ($product->stock_quantity ?? 0);
             $newStock = max(0, $currentStock + $delta);
@@ -188,6 +190,21 @@ class InventoryItemObserver
             if ($inventory && $inventory->type === 'in' && $delta > 0) {
                 $fifo->addInboundFromInventoryItem($inventoryItem, $delta);
             }
+
+            // Selisih nyata (stok tidak pernah di bawah 0), bukan delta yang diminta.
+            app(StockMovementService::class)->record(
+                $product,
+                $context === 'deleted' ? StockMovement::TYPE_DELETE : (string) ($inventory?->type ?? StockMovement::TYPE_ADJUSTMENT),
+                $newStock - $currentStock,
+                $inventory,
+                $inventory?->reference_number,
+                null,
+                match ($context) {
+                    'updated' => 'Koreksi jumlah pada dokumen',
+                    'deleted' => 'Baris dokumen dihapus',
+                    default => null,
+                },
+            );
         });
     }
 

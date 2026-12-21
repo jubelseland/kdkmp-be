@@ -5,10 +5,12 @@ namespace App\Observers;
 use App\Helpers\NumberGenerator;
 use App\Models\PosTransaction;
 use App\Models\Product;
+use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\AutoJournalService;
 use App\Services\MemberCreditService;
 use App\Services\ProductFifoStockService;
+use App\Services\StockMovementService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -76,7 +78,8 @@ class PosTransactionObserver
                 }
             } elseif (in_array($newStatus, ['cancelled', 'refunded']) && $oldStatus === 'completed') {
                 $fifo = app(ProductFifoStockService::class);
-                DB::transaction(function () use ($transaction, $fifo) {
+                $movementType = $newStatus === 'refunded' ? StockMovement::TYPE_RETURN : StockMovement::TYPE_CANCEL;
+                DB::transaction(function () use ($transaction, $fifo, $movementType) {
                     foreach ($transaction->details as $item) {
                         $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
                         if (! $product) {
@@ -88,6 +91,7 @@ class PosTransactionObserver
                             continue;
                         }
                         $product->increment('stock_quantity', $baseQty);
+                        $this->recordMovement($product, $movementType, $baseQty, $transaction);
                         $fifo->restoreAfterSale(
                             $product,
                             $baseQty,
@@ -135,6 +139,7 @@ class PosTransactionObserver
                     continue;
                 }
                 $product->increment('stock_quantity', $baseQty);
+                $this->recordMovement($product, StockMovement::TYPE_DELETE, $baseQty, $transaction);
                 $fifo->restoreAfterSale(
                     $product,
                     $baseQty,
@@ -174,10 +179,25 @@ class PosTransactionObserver
                 }
                 $fifo->consumeFifoLayers($product, $baseQty);
                 $product->decrement('stock_quantity', $baseQty);
+                $this->recordMovement($product, StockMovement::TYPE_RESTORE, -$baseQty, $transaction);
             }
         });
 
         app(MemberCreditService::class)->reopenAfterRestore($transaction);
+    }
+
+    private function recordMovement(Product $product, string $type, int $delta, PosTransaction $transaction): void
+    {
+        $actor = Auth::user();
+
+        app(StockMovementService::class)->record(
+            $product,
+            $type,
+            $delta,
+            $transaction,
+            $transaction->transaction_number,
+            $actor instanceof User ? $actor : ($transaction->cashier_id ? (int) $transaction->cashier_id : null),
+        );
     }
 
     /** Belanja kredit yang diretur, dibatalkan, atau dihapus: tagihannya ikut dibatalkan dan kelebihan bayar dikembalikan. */

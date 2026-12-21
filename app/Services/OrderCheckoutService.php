@@ -13,6 +13,7 @@ use App\Models\PaymentGatewaySession;
 use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\ProductUnit;
+use App\Models\StockMovement;
 use App\Models\User;
 use App\Repositories\Contracts\CartRepositoryInterface;
 use App\Repositories\Contracts\MemberAddressRepositoryInterface;
@@ -246,6 +247,7 @@ class OrderCheckoutService
             ]);
 
             $product->decrement('stock_quantity', $baseQty);
+            app(StockMovementService::class)->record($product, StockMovement::TYPE_ORDER, -$baseQty, $order, $order->order_number, $order->user_id ? (int) $order->user_id : null);
         }
     }
 

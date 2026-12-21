@@ -6,6 +6,7 @@ use App\Exceptions\OrderOperationException;
 use App\Models\Courier;
 use App\Models\DeliverySetting;
 use App\Models\Order;
+use App\Models\StockMovement;
 use App\Services\AutoJournalService;
 use App\Services\CourierAutoAssignService;
 use App\Services\NotificationService;
@@ -164,7 +165,7 @@ class OrderObserver
             return;
         }
 
-        app(OrderInventoryService::class)->restoreForOrder($order);
+        app(OrderInventoryService::class)->restoreForOrder($order, StockMovement::TYPE_DELETE);
 
         // Hanya pesanan selesai yang punya jurnal penjualan.
         if ($order->status === 'completed') {

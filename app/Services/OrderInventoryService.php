@@ -6,12 +6,14 @@ namespace App\Services;
 
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\StockMovement;
 use Illuminate\Support\Facades\DB;
 
 class OrderInventoryService
 {
     public function __construct(
         private readonly ProductFifoStockService $fifoStockService,
+        private readonly StockMovementService $stockMovements,
     ) {}
 
     /**
@@ -21,9 +23,9 @@ class OrderInventoryService
      * di bawah lock, sehingga pemanggilan ganda (API + observer) tidak
      * pernah mengembalikan stok dua kali.
      */
-    public function restoreForOrder(Order $order): void
+    public function restoreForOrder(Order $order, string $movementType = StockMovement::TYPE_CANCEL): void
     {
-        DB::transaction(function () use ($order): void {
+        DB::transaction(function () use ($order, $movementType): void {
             // withTrashed: restore juga dipanggil dari event deleted (soft delete) di observer.
             $lockedOrder = Order::withTrashed()->whereKey($order->id)->lockForUpdate()->first();
 
@@ -58,6 +60,7 @@ class OrderInventoryService
                 }
 
                 $product->increment('stock_quantity', $baseQty);
+                $this->stockMovements->record($product, $movementType, $baseQty, $lockedOrder, $lockedOrder->order_number, $lockedOrder->user_id ? (int) $lockedOrder->user_id : null);
                 $costPerTransactionUnit = (float) ($detail->cost_price ?? $product->purchase_price ?? 0);
                 $this->fifoStockService->restoreAfterSale($product, $baseQty, $costPerTransactionUnit / $factor);
             }
@@ -93,6 +96,7 @@ class OrderInventoryService
 
                 $this->fifoStockService->consumeFifoLayers($product, $baseQty);
                 $product->decrement('stock_quantity', $baseQty);
+                $this->stockMovements->record($product, StockMovement::TYPE_RESTORE, -$baseQty, $lockedOrder, $lockedOrder->order_number, $lockedOrder->user_id ? (int) $lockedOrder->user_id : null);
             }
 
             $lockedOrder->forceFill(['stock_restored_at' => null])->saveQuietly();

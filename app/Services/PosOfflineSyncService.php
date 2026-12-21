@@ -8,6 +8,7 @@ use App\Models\PaymentMethod;
 use App\Models\PosTransaction;
 use App\Models\PosTransactionDetail;
 use App\Models\Product;
+use App\Models\StockMovement;
 use App\Models\Store;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -225,6 +226,15 @@ class PosOfflineSyncService
                 // agar stok tidak minus dan tetap cocok dengan lapisan FIFO (syarat checkout berikutnya).
                 if ($shortfall > 0) {
                     Product::query()->whereKey($product->id)->increment('stock_quantity', $shortfall);
+                    app(StockMovementService::class)->record(
+                        $product,
+                        StockMovement::TYPE_ADJUSTMENT,
+                        $shortfall,
+                        $transaction,
+                        $transaction->transaction_number,
+                        $user,
+                        'Kasir offline: stok kurang saat sinkron, stok dikosongkan',
+                    );
                 }
             }
 

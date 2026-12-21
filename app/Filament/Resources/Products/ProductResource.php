@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Products;
 
 use App\Filament\Resources\Products\Pages\CreateProduct;
 use App\Filament\Resources\Products\Pages\EditProduct;
+use App\Filament\Resources\Products\Pages\ImportProducts;
 use App\Filament\Resources\Products\Pages\ListProducts;
 use App\Filament\Resources\Products\Pages\StockCard;
 use App\Filament\Resources\Products\Schemas\ProductForm;
@@ -56,6 +57,7 @@ class ProductResource extends Resource
         return [
             'index' => ListProducts::route('/'),
             'create' => CreateProduct::route('/create'),
+            'import' => ImportProducts::route('/import'),
             'edit' => EditProduct::route('/{record}/edit'),
             'stock-card' => StockCard::route('/{record}/stock-card'),
         ];

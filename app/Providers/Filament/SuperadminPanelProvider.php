@@ -21,6 +21,7 @@ use App\Filament\Resources\Users\UserResource;
 use App\Filament\Resources\Villages\VillageResource;
 use App\Filament\Superadmin\Pages\Dashboard;
 use App\Http\Middleware\SetPermissionTeam;
+use App\Livewire\Actions\Logout;
 use App\Livewire\UpdatePassword;
 use App\Support\PanelSpaExceptions;
 use App\Support\UploadHelper;
@@ -64,6 +65,7 @@ class SuperadminPanelProvider extends PanelProvider
             ->defaultThemeMode(ThemeMode::Light)
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->brandName('Dinas')
+            ->homeUrl(fn (): string => Logout::homeUrlWithTrailingSlash())
             ->brandLogo(asset('assets/logos/logo-dashboard-kdkmp.png'))
             ->brandLogoHeight('3rem')
             ->favicon(asset('assets/icons/favicon-maskot-32.png'))

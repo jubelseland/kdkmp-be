@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Filament\AvatarProviders\InitialsAvatarProvider;
 use App\Filament\Navigation\CooperativeMenu;
 use App\Http\Middleware\SetPermissionTeam;
+use App\Livewire\Actions\Logout;
 use App\Livewire\UpdatePassword;
 use App\Models\Cooperative;
 use App\Onboarding\CooperativeOnboarding;
@@ -60,6 +61,7 @@ class AdminPanelProvider extends PanelProvider
                 ...PanelSpaExceptions::for('admin'),
             ])
             ->brandName('Koperasi Merah Putih')
+            ->homeUrl(fn (): string => Logout::homeUrlWithTrailingSlash())
             ->brandLogo(asset('assets/logos/logo-dashboard-kdkmp.png'))
             ->brandLogoHeight('3rem')
             ->favicon(asset('assets/icons/favicon-maskot-32.png'))

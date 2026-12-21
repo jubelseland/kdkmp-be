@@ -7,6 +7,7 @@ use App\Filament\Pimpinan\Pages\Dashboard;
 use App\Filament\Resources\Cooperatives\CooperativeResource;
 use App\Filament\Resources\Cooperatives\Resources\Monitorings\MonitoringResource;
 use App\Http\Middleware\SetPermissionTeam;
+use App\Livewire\Actions\Logout;
 use App\Livewire\UpdatePassword;
 use App\Support\PanelSpaExceptions;
 use App\Support\UploadHelper;
@@ -49,6 +50,7 @@ class PimpinanPanelProvider extends PanelProvider
             ->defaultThemeMode(ThemeMode::Light)
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->brandName('Pimpinan')
+            ->homeUrl(fn (): string => Logout::homeUrlWithTrailingSlash())
             ->brandLogo(asset('assets/logos/logo-dashboard-kdkmp.png'))
             ->brandLogoHeight('3rem')
             ->favicon(asset('assets/icons/favicon-maskot-32.png'))

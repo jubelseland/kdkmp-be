@@ -5,6 +5,7 @@ use App\Filament\Navigation\CooperativeHubs;
 use App\Filament\Navigation\CooperativeMenu;
 use App\Filament\Navigation\CooperativeSettings;
 use App\Filament\Pages\Dashboard;
+use App\Livewire\Actions\Logout;
 use App\Models\Cooperative;
 use App\Models\User;
 use Filament\Facades\Filament;
@@ -132,4 +133,23 @@ it('menamai grup pengelolaan data koperasi Administrasi, bukan Koperasi', functi
 })->with([
     'admin KDKMP' => ['admin', CooperativeType::KDKMP],
     'koperasi umum' => ['koperasi', CooperativeType::Umum],
+]);
+
+test('every panel logo leads to the public home page, without a sidebar entry', function (string $panelId, ?CooperativeType $type) {
+    $names = collect(menuFor($panelId, $type))
+        ->flatMap(fn (NavigationGroup $group) => $group->getItems())
+        ->map(fn ($item): string => $item->getLabel());
+
+    $homeUrl = Logout::homeUrlWithTrailingSlash();
+
+    expect($names)->not->toContain('Halaman Beranda')
+        ->and(Filament::getHomeUrl())->toBe($homeUrl)
+        ->and(Filament::getCurrentPanel()->getSpaUrlExceptions())->toContain($homeUrl);
+})->with([
+    'admin' => ['admin', CooperativeType::KDKMP],
+    'koperasi' => ['koperasi', CooperativeType::Umum],
+    'ops' => ['ops', null],
+    'pimpinan' => ['pimpinan', null],
+    'superadmin' => ['superadmin', null],
+    'superadmin-umum' => ['superadmin-umum', null],
 ]);

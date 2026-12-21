@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\PaymentGatewayCallbackController;
 use App\Http\Controllers\Api\Simkopdes\SimkopdesCooperativeMemberController;
 use App\Http\Controllers\Api\Simkopdes\SimkopdesPartnerAuthController;
+use App\Http\Middleware\EnsureBtnVaEnabled;
 use Illuminate\Support\Facades\Route;
 
 require_once __DIR__.'/api_v1.php';
@@ -26,7 +27,7 @@ Route::middleware('legacy.api')->group(function (): void {
 |--------------------------------------------------------------------------
 */
 Route::post('/snap/v1/transfer-va/payment', [PaymentGatewayCallbackController::class, 'handleBtnVaPayment'])
-    ->middleware('throttle:btn-va-callback')
+    ->middleware([EnsureBtnVaEnabled::class, 'throttle:btn-va-callback'])
     ->name('webhooks.btn.va.payment');
 
 /*

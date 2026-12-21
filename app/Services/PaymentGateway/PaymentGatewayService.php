@@ -45,6 +45,10 @@ class PaymentGatewayService
         float $amount,
         ?string $description = null,
     ): PaymentGatewaySession {
+        if (! config('services.btn.va_enabled')) {
+            throw new RuntimeException('Pembayaran Virtual Account sedang tidak tersedia.');
+        }
+
         if (! $paymentMethod->isAutomatic()) {
             throw new RuntimeException('Metode pembayaran bukan mode otomatis.');
         }

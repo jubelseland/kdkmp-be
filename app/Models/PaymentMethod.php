@@ -94,6 +94,18 @@ class PaymentMethod extends Model
         };
     }
 
+    /** Menyembunyikan metode otomatis (VA BTN) selama integrasinya dimatikan. */
+    public function scopeExceptDisabledGateway(Builder $query): Builder
+    {
+        if (config('services.btn.va_enabled')) {
+            return $query;
+        }
+
+        return $query->where(fn (Builder $inner) => $inner
+            ->whereNull('payment_mode')
+            ->orWhere('payment_mode', '!=', PaymentMode::Automatic->value));
+    }
+
     /**
      * Metode yang hanya dipakai di jalurnya sendiri (kredit anggota di kasir, saldo simpanan): tidak untuk
      * simpanan, pinjaman, atau pembayaran yang butuh uang masuk langsung.

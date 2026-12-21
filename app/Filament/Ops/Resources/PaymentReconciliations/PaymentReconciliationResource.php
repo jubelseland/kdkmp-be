@@ -50,7 +50,7 @@ class PaymentReconciliationResource extends Resource
     {
         $user = Auth::user();
 
-        return $user instanceof User && $user->isSuperAdmin();
+        return config('services.btn.va_enabled') && $user instanceof User && $user->isSuperAdmin();
     }
 
     public static function infolist(Schema $schema): Schema

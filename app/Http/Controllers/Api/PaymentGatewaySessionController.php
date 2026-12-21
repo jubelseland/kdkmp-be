@@ -40,7 +40,7 @@ class PaymentGatewaySessionController extends Controller
                 );
             }
 
-            if ($gatewaySession->isPending()) {
+            if (config('services.btn.va_enabled') && $gatewaySession->isPending()) {
                 $result = $this->processor->inquireAndSettle($gatewaySession);
                 $gatewaySession = $result['session'];
             }

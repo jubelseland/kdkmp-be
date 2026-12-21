@@ -29,6 +29,9 @@ class PaymentMethodForm
                             ->default(PaymentMode::Manual)
                             ->required()
                             ->live()
+                            // Tanpa gateway hanya ada mode manual, jadi pilihannya disembunyikan.
+                            ->visible(fn (): bool => config('services.btn.va_enabled'))
+                            ->dehydratedWhenHidden()
                             ->helperText('Manual: konfirmasi admin. Otomatis: settlement via payment gateway (mis. VA BTN).'),
 
                         Select::make('type')
@@ -63,7 +66,9 @@ class PaymentMethodForm
 
                         TextInput::make('name')
                             ->label('Nama Metode Pembayaran')
-                            ->placeholder('Contoh: Transfer BCA / VA BTN / QRIS')
+                            ->placeholder(fn (): string => config('services.btn.va_enabled')
+                                ? 'Contoh: Transfer BCA / VA BTN / QRIS'
+                                : 'Contoh: Transfer BCA / QRIS')
                             ->required()
                             ->maxLength(255),
 

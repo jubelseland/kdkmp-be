@@ -29,7 +29,7 @@ class ListJournalEntries extends ListRecords
     protected function getHeaderActions(): array
     {
         $lockPeriodAction = Action::make('lock_period')
-            ->label('Lock Periode')
+            ->label('Kunci Periode')
             ->icon('heroicon-o-lock-closed')
             ->color('danger')
             ->form([
@@ -64,8 +64,7 @@ class ListJournalEntries extends ListRecords
                     ->label('Catatan')
                     ->rows(2)
                     ->maxLength(500)
-                    ->placeholder('Opsional')
-                    ->helperText(fn (): string => $this->getLockedPeriodsHelperText()),
+                    ->placeholder('Opsional'),
             ])
             ->action(function (array $data): void {
                 $cooperativeId = filament()->getTenant()?->getKey();
@@ -97,12 +96,12 @@ class ListJournalEntries extends ListRecords
             })
             ->requiresConfirmation()
             ->modalHeading('Kunci Periode Akuntansi')
-            ->modalDescription('Setelah periode dikunci, jurnal pada periode tersebut tidak bisa dibuat, diubah, dihapus, diposting, atau di-reverse.');
+            ->modalDescription(fn (): string => 'Setelah periode dikunci, jurnal pada periode tersebut tidak bisa dibuat, diubah, dihapus, diposting, atau di-reverse. '.$this->getLockedPeriodsHelperText());
 
         $unlockPeriodAction = Action::make('unlock_period')
-            ->label('Unlock Periode')
+            ->label('Buka Kunci Periode')
             ->icon('heroicon-o-lock-open')
-            ->color('warning')
+            ->color('gray')
             ->form([
                 Select::make('period_month')
                     ->label('Bulan')
@@ -130,8 +129,7 @@ class ListJournalEntries extends ListRecords
                             ->all()
                     )
                     ->default((int) now()->year)
-                    ->required()
-                    ->helperText(fn (): string => $this->getLockedPeriodsHelperText()),
+                    ->required(),
             ])
             ->action(function (array $data): void {
                 $cooperativeId = filament()->getTenant()?->getKey();
@@ -168,7 +166,7 @@ class ListJournalEntries extends ListRecords
             })
             ->requiresConfirmation()
             ->modalHeading('Buka Kunci Periode Akuntansi')
-            ->modalDescription('Aksi ini akan membuka kembali periode agar transaksi jurnal bisa diproses lagi.');
+            ->modalDescription(fn (): string => 'Periode yang dibuka bisa diproses jurnalnya lagi. '.$this->getLockedPeriodsHelperText());
 
         return [
             CreateAction::make()
@@ -177,18 +175,19 @@ class ListJournalEntries extends ListRecords
                 ->url(fn (): string => JournalEntryResource::getUrl('create')),
             ActionGroup::make([
                 GenerateClosingEntriesAction::make(),
-                CreateOpeningBalanceAction::make(),
                 $lockPeriodAction,
                 $unlockPeriodAction,
+                // Grup tanpa dropdown memberi garis pembatas: saldo awal hanya dipakai sekali saat migrasi.
+                ActionGroup::make([CreateOpeningBalanceAction::make()])->dropdown(false),
             ])
                 ->label('Proses Periode')
                 ->icon('heroicon-o-adjustments-horizontal')
-                ->color('warning')
+                ->color('gray')
                 ->button(),
             Action::make('export_excel')
-                ->label('Export Excel')
+                ->label('Ekspor Excel')
                 ->icon('heroicon-o-document-arrow-up')
-                ->color('success')
+                ->color('gray')
                 ->form([
                     Select::make('period')
                         ->label('Pilih Periode')

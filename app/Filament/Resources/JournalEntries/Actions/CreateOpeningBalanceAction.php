@@ -63,9 +63,9 @@ class CreateOpeningBalanceAction
     public static function make(): Action
     {
         return Action::make('create_opening_balance')
-            ->label('Input Saldo Awal')
+            ->label('Saldo Awal (Migrasi)')
             ->icon('heroicon-o-arrow-down-on-square')
-            ->color('info')
+            ->color('gray')
             ->modalHeading('Input Saldo Awal Akun')
             ->modalDescription('Masukkan saldo awal untuk setiap akun khusus onboarding/migrasi awal. Saldo awal akan dicatat sebagai jurnal dengan tipe "Saldo Awal".')
             ->modalWidth('7xl')

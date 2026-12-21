@@ -69,6 +69,10 @@ class RatAgendaService
             throw new \Exception("Mata acara \"{$item->title}\" tidak memerlukan keputusan.");
         }
 
+        if ($item->isVotingOpen()) {
+            throw new \Exception('Voting elektronik sedang dibuka. Tutup atau batalkan voting terlebih dahulu.');
+        }
+
         $present = app(RatAttendanceService::class)->quorum($meeting)['present'];
         $attributes = [
             'decision_method' => $decision['method'],

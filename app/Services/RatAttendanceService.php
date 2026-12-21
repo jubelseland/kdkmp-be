@@ -7,6 +7,7 @@ use App\Enums\RatMeetingStatus;
 use App\Models\Member;
 use App\Models\RatMeeting;
 use App\Models\RatMeetingAttendee;
+use App\Models\RatVoteReceipt;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
@@ -81,6 +82,10 @@ class RatAttendanceService
     public function undoCheckIn(RatMeetingAttendee $attendee): RatMeetingAttendee
     {
         $this->assertAttendanceOpen($attendee->loadMissing('meeting')->meeting);
+
+        if (RatVoteReceipt::query()->where('rat_meeting_attendee_id', $attendee->id)->exists()) {
+            throw new \Exception('Kehadiran tidak dapat dibatalkan karena peserta sudah memberikan suara.');
+        }
 
         $attendee->update([
             'status' => RatMeetingAttendee::STATUS_INVITED,

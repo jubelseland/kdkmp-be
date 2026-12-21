@@ -20,14 +20,18 @@ use Filament\Actions\CreateAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Placeholder;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Maatwebsite\Excel\Facades\Excel;
 
 class ListSavingAccounts extends ListRecords
@@ -93,6 +97,7 @@ class ListSavingAccounts extends ListRecords
                     ->maxDate(now())
                     ->disabled(fn (): bool => app(SavingOpeningBalanceService::class)->hasImported($this->cooperative()))
                     ->dehydrated()
+                    ->live()
                     ->required(),
                 FileUpload::make('file')
                     ->hintAction(DownloadTemplateAction::make(fn () => Excel::download(new SavingOpeningBalanceTemplateExport($this->cooperative()), 'Templat_Saldo_Awal_Simpanan.xlsx')))
@@ -102,24 +107,26 @@ class ListSavingAccounts extends ListRecords
                         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                     ])
                     ->maxSize(5120)
-                    ->disk('local')
-                    ->directory('temp-imports')
-                    ->visibility('private')
+                    ->storeFiles(false)
+                    ->live()
                     ->required(),
+                Placeholder::make('preview')
+                    ->label('Pratinjau')
+                    ->visible(fn (Get $get): bool => filled($get('file')))
+                    ->content(fn (Get $get): View => $this->openingPreview($get('file'), $get('cutoff_date'))),
             ])
+            ->modalWidth('4xl')
             ->action(function (array $data): void {
                 $cooperative = $this->cooperative();
                 $importer = new SavingOpeningBalanceImport($cooperative);
 
                 try {
                     app(SavingOpeningBalanceService::class)->setCutoffDate($cooperative, Carbon::parse($data['cutoff_date']));
-                    Excel::import($importer, Storage::disk('local')->path($data['file']));
+                    $this->readOpeningFile($importer, $data['file']);
                 } catch (\Exception $exception) {
                     Notification::make()->title('Impor saldo awal gagal')->body($exception->getMessage())->danger()->persistent()->send();
 
                     return;
-                } finally {
-                    Storage::disk('local')->delete($data['file']);
                 }
 
                 $body = "{$importer->accountCount} rekening dari {$importer->memberCount} anggota diisi.";
@@ -135,6 +142,45 @@ class ListSavingAccounts extends ListRecords
                     ->persistent()
                     ->send();
             });
+    }
+
+    private function openingPreview(mixed $state, ?string $cutoffDate): View
+    {
+        $result = null;
+        $failure = null;
+
+        if (blank($cutoffDate)) {
+            $failure = 'Isi tanggal cut-off lebih dulu.';
+        } elseif (collect(Arr::wrap($state))->first() instanceof TemporaryUploadedFile) {
+            try {
+                $importer = new SavingOpeningBalanceImport($this->cooperative(), Carbon::parse($cutoffDate));
+                $this->readOpeningFile($importer, $state);
+                $result = $importer->preview;
+            } catch (\Exception $exception) {
+                $failure = $exception->getMessage();
+            }
+        }
+
+        return view('filament.resources.saving-accounts.components.opening-balance-preview', [
+            'result' => $result,
+            'failure' => $failure,
+        ]);
+    }
+
+    private function readOpeningFile(SavingOpeningBalanceImport $importer, mixed $state): void
+    {
+        /** @var TemporaryUploadedFile $file */
+        $file = collect(Arr::wrap($state))->first();
+
+        // Disalin ke berkas lokal: disk unggahan sementara bisa berupa S3.
+        $path = tempnam(sys_get_temp_dir(), 'saldo').'.'.($file->getClientOriginalExtension() ?: 'xlsx');
+
+        try {
+            file_put_contents($path, $file->get());
+            Excel::import($importer, $path);
+        } finally {
+            @unlink($path);
+        }
     }
 
     private function openingSummaryAction(): Action

@@ -1,7 +1,6 @@
 @php
     $rupiah = fn (float $value): string => 'Rp '.number_format($value, 0, ',', '.');
     $cell = 'padding:6px 8px;border-bottom:1px solid rgba(128,128,128,.25);text-align:left;';
-    $limit = 100;
     // Urutan di sini menentukan urutan baris: yang mengubah data lama paling atas.
     $statuses = ['delete' => ['Dihapus', '#dc2626'], 'replace' => ['Diganti', '#d97706'], 'new' => ['Baru', '#16a34a'], 'same' => ['Tidak berubah', '#6b7280']];
     $rows = collect($result['rows'] ?? [])->sortBy(fn (array $row): int => array_search($row['status'], array_keys($statuses), true));
@@ -47,19 +46,9 @@
         </table>
 
         @if ($rows->isNotEmpty())
-            <div style="max-height:320px;overflow:auto;margin-bottom:8px;">
-                <table style="width:100%;border-collapse:collapse;">
-                    <thead>
-                        <tr>
-                            <th style="{{ $cell }}">Anggota</th>
-                            <th style="{{ $cell }}">Belanja</th>
-                            <th style="{{ $cell }}">Jasa pinjaman</th>
-                            <th style="{{ $cell }}">Hasil</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($rows->take($limit) as $row)
-                            <tr>
+            <x-import-preview-table :headers="['Anggota', 'Belanja', 'Jasa pinjaman', 'Hasil']">
+                        @foreach ($rows as $row)
+                            <tr data-search="{{ mb_strtolower($row['name'].' '.$row['number']) }}">
                                 <td style="{{ $cell }}">{{ $row['name'] }}<br>{{ $row['number'] }}</td>
                                 @foreach (['trade', 'loan_interest'] as $key)
                                     <td style="{{ $cell }}">{{ $rupiah($row[$key]) }}
@@ -71,18 +60,12 @@
                                 <td style="{{ $cell }}color:{{ $statuses[$row['status']][1] }};">{{ $statuses[$row['status']][0] }}</td>
                             </tr>
                         @endforeach
-                    </tbody>
-                </table>
-            </div>
-
-            @if ($rows->count() > $limit)
-                <p style="margin-bottom:8px;">Hanya {{ $limit }} baris pertama yang ditampilkan; semuanya tetap diproses.</p>
-            @endif
+            </x-import-preview-table>
         @endif
 
         @if ($result['errors'] !== [])
             <div style="max-height:200px;overflow:auto;color:#dc2626;">
-                @foreach (array_slice($result['errors'], 0, 100) as $error)
+                @foreach ($result['errors'] as $error)
                     <div>{{ $error }}</div>
                 @endforeach
             </div>

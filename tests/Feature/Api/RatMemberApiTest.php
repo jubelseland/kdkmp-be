@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\RatAttendanceService;
 use App\Services\RatMaterialService;
 use App\Services\RatVotingService;
+use Illuminate\Support\Facades\Storage;
 
 beforeEach(function (): void {
     $this->cooperative = Cooperative::create([
@@ -221,4 +222,29 @@ it('suara terhitung dan keputusan tercatat saat pengurus menutup voting', functi
     }
 
     expect(app(RatVotingService::class)->close($item->fresh())->result)->toBe('approved');
+});
+
+it('mengunduh dokumen laporan rapat sebagai PDF bagi anggota yang diundang', function (): void {
+    Storage::fake('s3-proxy');
+    Storage::disk('s3-proxy')->put('cooperatives/rat/lpj.pdf', '%PDF-1.4 uji');
+
+    $meeting = ($this->announced)();
+    RatMeeting::whereKey($meeting->id)->update(['board_report_path' => 'cooperatives/rat/lpj.pdf', 'supervisor_report_path' => 'cooperatives/rat/hilang.pdf']);
+
+    $this->actingAs($this->user)->get("/api/v1/member/rat/meetings/{$meeting->id}/documents/board_report")
+        ->assertSuccessful()
+        ->assertHeader('content-type', 'application/pdf')
+        ->assertContent('%PDF-1.4 uji');
+
+    // Berkas belum diunggah, berkas hilang dari penyimpanan, dan jenis tidak dikenal.
+    $this->actingAs($this->user)->getJson("/api/v1/member/rat/meetings/{$meeting->id}/documents/work_plan")->assertNotFound()->assertJsonPath('code', 'rat.document_not_found');
+    $this->actingAs($this->user)->getJson("/api/v1/member/rat/meetings/{$meeting->id}/documents/supervisor_report")->assertNotFound();
+    $this->actingAs($this->user)->getJson("/api/v1/member/rat/meetings/{$meeting->id}/documents/rahasia")->assertNotFound();
+
+    $outsider = User::factory()->create(['cooperative_id' => $this->cooperative->id]);
+    Member::create([
+        'cooperative_id' => $this->cooperative->id, 'user_id' => $outsider->id, 'full_name' => 'Anggota Baru',
+        'member_number' => 'M-010', 'membership_status' => 'active', 'phone' => '0812'.random_int(10000000, 99999999),
+    ]);
+    $this->actingAs($outsider)->getJson("/api/v1/member/rat/meetings/{$meeting->id}/documents/board_report")->assertNotFound();
 });

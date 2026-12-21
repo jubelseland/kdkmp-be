@@ -18,6 +18,8 @@ use App\Traits\ApiResponse;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 /**
@@ -93,6 +95,40 @@ class RatMeetingController extends Controller
             ], 'Bahan rapat berhasil diambil');
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal mengambil bahan rapat', $e);
+        }
+    }
+
+    /**
+     * Unduh dokumen laporan rapat (PDF) yang diunggah pengurus.
+     */
+    public function document(Request $request, int $id, string $type): JsonResponse|Response
+    {
+        try {
+            $column = [
+                'board_report' => 'board_report_path',
+                'supervisor_report' => 'supervisor_report_path',
+                'work_plan' => 'work_plan_path',
+            ][$type] ?? null;
+
+            $meeting = $this->findMeeting($this->member($request), $id);
+
+            if (! $meeting) {
+                return $this->notFoundResponse('Rapat anggota tidak ditemukan', 'rat.not_found');
+            }
+
+            $path = $column ? $meeting->{$column} : null;
+            $disk = Storage::disk('s3-proxy');
+
+            if (! $path || ! $disk->exists($path)) {
+                return $this->notFoundResponse('Dokumen rapat tidak tersedia', 'rat.document_not_found');
+            }
+
+            return response($disk->get($path), 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="'.$type.'-rat-'.$meeting->fiscal_year.'.pdf"',
+            ]);
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengambil dokumen rapat', $e);
         }
     }
 

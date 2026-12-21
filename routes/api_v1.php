@@ -244,6 +244,7 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
             Route::prefix('member/rat')->middleware('member.access')->controller(RatMeetingController::class)->group(function () {
                 Route::get('/meetings', 'index');
                 Route::get('/meetings/{id}', 'show')->whereNumber('id');
+                Route::get('/meetings/{id}/documents/{type}', 'document')->whereNumber('id')->whereIn('type', ['board_report', 'supervisor_report', 'work_plan']);
                 Route::get('/meetings/{id}/materials/{materialId}', 'material')->whereNumber(['id', 'materialId']);
 
                 Route::middleware('throttle:transactions')->group(function () {

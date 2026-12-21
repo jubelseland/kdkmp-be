@@ -46,6 +46,7 @@ Fondasi: [overview](../_conventions/overview.md) · [error handling](../_convent
 | GET | `/member/rat/meetings` | Rapat anggota yang mengundang saya (paginated) |
 | GET | `/member/rat/meetings/{id}` | Detail rapat: agenda, bahan, status kehadiran saya |
 | GET | `/member/rat/meetings/{id}/materials/{materialId}` | Isi bahan rapat yang dibekukan |
+| GET | `/member/rat/meetings/{id}/documents/{type}` | Unduh PDF laporan (`board_report`, `supervisor_report`, `work_plan`) |
 | POST | `/member/rat/meetings/{id}/rsvp` | Konfirmasi rencana hadir |
 | POST | `/member/rat/meetings/{id}/check-in` | Check-in mandiri (rapat daring/hibrida) |
 | POST | `/member/rat/meetings/{id}/agenda/{agendaId}/vote` | Beri suara rahasia pada mata acara yang voting-nya dibuka |
@@ -384,6 +385,10 @@ Middleware: Sanctum + `phone.verified` + `member.exists` + `member.access`; muta
 ### Bahan rapat
 
 `GET /member/rat/meetings/{id}/materials/{materialId}` → `id`, `material_type`, `title`, `captured_at`, `payload` (laporan keuangan atau perhitungan SHU yang dibekukan saat rapat diumumkan).
+
+### Dokumen laporan
+
+`GET /member/rat/meetings/{id}/documents/{type}` dengan `type` = `board_report` (laporan pertanggungjawaban pengurus), `supervisor_report` (laporan pengawas), atau `work_plan` (rencana kerja dan RAPB). **200** mengembalikan berkas `application/pdf` (bukan JSON). Flag tersedia ada di `data.documents` pada detail rapat; bila berkas belum diunggah atau hilang **404** (`rat.document_not_found`).
 
 ### Konfirmasi hadir
 

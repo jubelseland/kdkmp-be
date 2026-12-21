@@ -80,11 +80,13 @@ Schedule::command('saving:remind-interest')
 Schedule::command('payments:inquire-pending-gateway-sessions --limit=50')
     ->everyFiveMinutes()
     ->description('Fallback callback BTN: inquiry VA pending dan settle jika sudah dibayar')
+    ->when(fn (): bool => config('services.btn.va_enabled'))
     ->withoutOverlapping();
 
 Schedule::command('payments:reconcile-btn-va')
     ->dailyAt('02:00')
     ->description('Rekonsiliasi pembayaran VA BTN kemarin dengan laporan bank')
+    ->when(fn (): bool => config('services.btn.va_enabled'))
     ->withoutOverlapping();
 
 Schedule::command('payments:prune-cancelled-transactions --days=90')

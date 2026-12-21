@@ -106,19 +106,63 @@ class ProductFifoStockService
             return;
         }
 
-        $unitCost = max(0.0, (float) ($inventoryItem->cost_price ?? 0));
         $openedAt = $inventoryItem->created_at ?? now();
 
-        ProductStockLayer::query()->create([
-            'product_id' => $product->id,
-            'cooperative_id' => $product->cooperative_id,
-            'quantity_remaining' => $qty,
-            'unit_cost' => round($unitCost, 2),
-            'inventory_item_id' => $inventoryItem->id,
-            'opened_at' => $openedAt,
-        ]);
+        // Nilai lapisan mengikuti nota (bukan harga dasar yang sudah dibulatkan) supaya sama dengan jurnal.
+        $total = $this->inboundValue($inventoryItem, $qty);
 
+        $this->createInboundLayers($product, $qty, $total, $inventoryItem->id, $openedAt);
         $this->refreshProductPurchasePriceFromLayers($product);
+    }
+
+    /**
+     * Nilai barang masuk untuk $qty unit dasar dari satu baris inventory.
+     */
+    private function inboundValue(InventoryItem $inventoryItem, int $qty): float
+    {
+        if ($inventoryItem->line_total === null) {
+            return round(max(0.0, (float) ($inventoryItem->cost_price ?? 0)) * $qty, 2);
+        }
+
+        // Koreksi jumlah: hanya selisih nilai yang menjadi lapisan baru.
+        if ($qty !== (int) $inventoryItem->quantity && $inventoryItem->wasChanged('line_total')) {
+            $previous = (float) ($inventoryItem->getOriginal('line_total') ?? 0);
+
+            return round(max(0.0, (float) $inventoryItem->line_total - $previous), 2);
+        }
+
+        return round(max(0.0, (float) $inventoryItem->line_total), 2);
+    }
+
+    /**
+     * Buat lapisan FIFO bernilai tepat $total. Harga per unit dibulatkan ke sen; sisa pembulatan
+     * dibagikan ke beberapa unit (1 sen per unit) sehingga jumlah nilai lapisan = nilai nota.
+     */
+    private function createInboundLayers(Product $product, int $qty, float $total, int $inventoryItemId, mixed $openedAt): void
+    {
+        $cents = (int) round($total * 100);
+        $perUnit = intdiv($cents, $qty);
+        $remainder = $cents - $perUnit * $qty;
+
+        $parts = [[$qty - $remainder, $perUnit]];
+        if ($remainder > 0) {
+            $parts[] = [$remainder, $perUnit + 1];
+        }
+
+        foreach ($parts as [$partQty, $partCents]) {
+            if ($partQty <= 0) {
+                continue;
+            }
+
+            ProductStockLayer::query()->create([
+                'product_id' => $product->id,
+                'cooperative_id' => $product->cooperative_id,
+                'quantity_remaining' => $partQty,
+                'unit_cost' => $partCents / 100,
+                'inventory_item_id' => $inventoryItemId,
+                'opened_at' => $openedAt,
+            ]);
+        }
     }
 
     /**

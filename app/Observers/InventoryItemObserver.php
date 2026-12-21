@@ -267,8 +267,14 @@ class InventoryItemObserver
                 return $cost * $deltaQty;
             }
 
-            return $cost * (int) ($item->quantity ?? 0);
+            return $item->lineTotal();
         });
+
+        // Total dokumen barang masuk mengikuti nota (jumlah nilai baris), apa pun isian formnya.
+        if ($inventory->type === 'in' && $inventory->inventoryItems->contains(fn ($item) => $item->line_total !== null)
+            && round((float) $inventory->total, 2) !== round((float) $total, 2)) {
+            $inventory->forceFill(['total' => $total])->saveQuietly();
+        }
 
         // Only create journal if total > 0
         if ($total > 0) {

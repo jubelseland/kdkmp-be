@@ -1248,10 +1248,12 @@ class AutoJournalService
             // Calculate total from items if total is 0
             // Barang keluar selalu dihitung dari baris, karena harganya baru diketahui setelah FIFO terpakai.
             $total = $inventory->type === 'out' ? 0 : $inventory->total;
+            // Barang masuk dalam satuan beli: nilai jurnal = jumlah nilai nota, bukan harga dasar yang dibulatkan.
+            if ($inventory->type === 'in' && $inventory->inventoryItems->contains(fn ($item) => $item->line_total !== null)) {
+                $total = 0;
+            }
             if ($total == 0) {
-                $total = $inventory->inventoryItems->sum(function ($item) {
-                    return ($item->cost_price ?? 0) * ($item->quantity ?? 0);
-                });
+                $total = $inventory->inventoryItems->sum(fn ($item) => $item->lineTotal());
             }
 
             if ($total == 0) {

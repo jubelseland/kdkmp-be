@@ -7,6 +7,7 @@ use App\Models\RatMeeting;
 use App\Models\User;
 use App\Services\RatAttendanceService;
 use App\Services\RatMaterialService;
+use App\Services\RatVotingService;
 
 beforeEach(function (): void {
     $this->cooperative = Cooperative::create([
@@ -159,4 +160,65 @@ it('menyajikan isi bahan rapat yang dibekukan', function (): void {
 
 it('menolak akses tanpa autentikasi', function (): void {
     $this->getJson('/api/v1/member/rat/meetings')->assertUnauthorized();
+});
+
+it('anggota yang hadir memberi suara rahasia dan tidak dapat memilih dua kali', function (): void {
+    $meeting = ($this->announced)('daring');
+    $item = $meeting->agendaItems()->first();
+    RatMeeting::whereKey($meeting->id)->update(['status' => 'in_progress', 'started_at' => now()]);
+
+    $this->actingAs($this->user)->postJson("/api/v1/member/rat/meetings/{$meeting->id}/agenda/{$item->id}/vote", ['choice' => 'for'])
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'rat.not_allowed');
+
+    $this->actingAs($this->user)->postJson("/api/v1/member/rat/meetings/{$meeting->id}/check-in")->assertSuccessful();
+    app(RatVotingService::class)->open($item->fresh());
+
+    $this->actingAs($this->user)->getJson("/api/v1/member/rat/meetings/{$meeting->id}")
+        ->assertJsonPath('data.agenda.0.voting_open', true)
+        ->assertJsonPath('data.agenda.0.has_voted', false);
+
+    $this->actingAs($this->user)->postJson("/api/v1/member/rat/meetings/{$meeting->id}/agenda/{$item->id}/vote", ['choice' => 'against'])
+        ->assertSuccessful()
+        ->assertJsonPath('data.has_voted', true)
+        ->assertJsonMissingPath('data.choice');
+
+    $this->actingAs($this->user)->postJson("/api/v1/member/rat/meetings/{$meeting->id}/agenda/{$item->id}/vote", ['choice' => 'for'])
+        ->assertUnprocessable();
+
+    $this->actingAs($this->user)->getJson("/api/v1/member/rat/meetings/{$meeting->id}")
+        ->assertJsonPath('data.agenda.0.has_voted', true);
+
+    // Anggota lain belum memilih; status "sudah memilih" tidak bocor antar anggota.
+    $this->actingAs($this->otherUser)->getJson("/api/v1/member/rat/meetings/{$meeting->id}")
+        ->assertJsonPath('data.agenda.0.has_voted', false);
+
+    expect($item->fresh())->ballots_against->toBe(1)->ballots_for->toBe(0);
+});
+
+it('menolak pilihan suara tidak valid, voting yang belum dibuka, dan mata acara lain', function (): void {
+    $meeting = ($this->announced)('daring');
+    $item = $meeting->agendaItems()->first();
+    RatMeeting::whereKey($meeting->id)->update(['status' => 'in_progress', 'started_at' => now()]);
+    $this->actingAs($this->user)->postJson("/api/v1/member/rat/meetings/{$meeting->id}/check-in")->assertSuccessful();
+
+    $url = "/api/v1/member/rat/meetings/{$meeting->id}/agenda/{$item->id}/vote";
+
+    $this->actingAs($this->user)->postJson($url, ['choice' => 'ragu'])->assertUnprocessable();
+    $this->actingAs($this->user)->postJson($url, ['choice' => 'for'])->assertUnprocessable()->assertJsonPath('code', 'rat.not_allowed');
+    $this->actingAs($this->user)->postJson("/api/v1/member/rat/meetings/{$meeting->id}/agenda/999999/vote", ['choice' => 'for'])->assertNotFound();
+});
+
+it('suara terhitung dan keputusan tercatat saat pengurus menutup voting', function (): void {
+    $meeting = ($this->announced)('daring');
+    $item = $meeting->agendaItems()->first();
+    RatMeeting::whereKey($meeting->id)->update(['status' => 'in_progress', 'started_at' => now()]);
+    app(RatVotingService::class)->open($item->fresh());
+
+    foreach ([[$this->user, 'for'], [$this->otherUser, 'for']] as [$user, $choice]) {
+        $this->actingAs($user)->postJson("/api/v1/member/rat/meetings/{$meeting->id}/check-in")->assertSuccessful();
+        $this->actingAs($user)->postJson("/api/v1/member/rat/meetings/{$meeting->id}/agenda/{$item->id}/vote", ['choice' => $choice])->assertSuccessful();
+    }
+
+    expect(app(RatVotingService::class)->close($item->fresh())->result)->toBe('approved');
 });

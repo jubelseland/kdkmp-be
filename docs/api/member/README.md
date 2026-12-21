@@ -48,6 +48,7 @@ Fondasi: [overview](../_conventions/overview.md) · [error handling](../_convent
 | GET | `/member/rat/meetings/{id}/materials/{materialId}` | Isi bahan rapat yang dibekukan |
 | POST | `/member/rat/meetings/{id}/rsvp` | Konfirmasi rencana hadir |
 | POST | `/member/rat/meetings/{id}/check-in` | Check-in mandiri (rapat daring/hibrida) |
+| POST | `/member/rat/meetings/{id}/agenda/{agendaId}/vote` | Beri suara rahasia pada mata acara yang voting-nya dibuka |
 | GET | `/member/payment-pin` | Status PIN pembayaran |
 | POST | `/member/payment-pin` | Atur PIN pertama kali |
 | PUT | `/member/payment-pin` | Ubah PIN |
@@ -391,5 +392,11 @@ Middleware: Sanctum + `phone.verified` + `member.exists` + `member.access`; muta
 ### Check-in mandiri
 
 `POST /member/rat/meetings/{id}/check-in` tanpa body. Hanya saat status `in_progress` dan mode `daring` atau `hibrida`; dicatat sebagai kehadiran daring. Rapat tatap muka dicek-in pengurus. Memanggil ulang tidak berefek.
+
+### Voting
+
+`POST /member/rat/meetings/{id}/agenda/{agendaId}/vote` body `{"choice": "for"}` (`for` \| `against` \| `abstain`). Syarat: rapat `in_progress`, saya sudah hadir (check-in), dan pengurus sudah membuka voting mata acara itu. Satu suara per mata acara; suara bersifat rahasia (server hanya mencatat bahwa saya sudah memilih, bukan pilihan saya) dan tidak dapat diubah. **200** → `data.has_voted: true`.
+
+Status voting ada di `data.agenda[]` pada detail rapat: `voting_open` dan `has_voted` (milik saya sendiri). Hasil keputusan setelah rapat disahkan ada di `result`, `result_label`, `votes_for`, `votes_against`, `votes_abstain`.
 
 Penolakan aturan → **422** dengan `code: rat.not_allowed`.

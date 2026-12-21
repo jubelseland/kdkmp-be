@@ -249,6 +249,7 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
                 Route::middleware('throttle:transactions')->group(function () {
                     Route::post('/meetings/{id}/rsvp', 'rsvp')->whereNumber('id');
                     Route::post('/meetings/{id}/check-in', 'checkIn')->whereNumber('id');
+                    Route::post('/meetings/{id}/agenda/{agendaId}/vote', 'vote')->whereNumber(['id', 'agendaId']);
                 });
             });
 

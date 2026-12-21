@@ -9,13 +9,16 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Member\RatMeetingDetailResource;
 use App\Http\Resources\Member\RatMeetingListResource;
 use App\Models\Member;
+use App\Models\RatAgendaItem;
 use App\Models\RatMeeting;
 use App\Models\RatMeetingAttendee;
 use App\Services\RatAttendanceService;
+use App\Services\RatVotingService;
 use App\Traits\ApiResponse;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * e-RAT anggota: undangan, bahan rapat, konfirmasi hadir, dan check-in mandiri.
@@ -26,6 +29,7 @@ class RatMeetingController extends Controller
 
     public function __construct(
         private readonly RatAttendanceService $attendance,
+        private readonly RatVotingService $voting,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -104,6 +108,34 @@ class RatMeetingController extends Controller
         return $this->mutateAttendance($request, $id, 'Kehadiran Anda tercatat', fn (RatMeetingAttendee $attendee) => $this->attendance->selfCheckIn($attendee));
     }
 
+    public function vote(Request $request, int $id, int $agendaId): JsonResponse
+    {
+        $validated = $request->validate([
+            'choice' => ['required', 'string', Rule::in([RatAgendaItem::CHOICE_FOR, RatAgendaItem::CHOICE_AGAINST, RatAgendaItem::CHOICE_ABSTAIN])],
+        ]);
+
+        try {
+            $member = $this->member($request);
+            $meeting = $this->findMeeting($member, $id);
+            $attendee = $meeting?->attendees()->where('member_id', $member->id)->first();
+            $item = $meeting?->agendaItems()->find($agendaId);
+
+            if (! $meeting || ! $attendee || ! $item) {
+                return $this->notFoundResponse('Mata acara tidak ditemukan', 'rat.not_found');
+            }
+
+            try {
+                $this->voting->castVote($item, $attendee, $validated['choice']);
+            } catch (\Exception $exception) {
+                return $this->unprocessableResponse($exception->getMessage(), null, 'rat.not_allowed');
+            }
+
+            return $this->successResponse(['agenda_item_id' => $item->id, 'has_voted' => true], 'Suara Anda tercatat');
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mencatat suara', $e);
+        }
+    }
+
     /**
      * @param  \Closure(RatMeetingAttendee): RatMeetingAttendee  $mutation
      */
@@ -157,7 +189,14 @@ class RatMeetingController extends Controller
         $query = $this->invitedMeetings($member)->with(['attendees' => fn ($q) => $q->where('member_id', $member->id)]);
 
         if ($withDetail) {
-            $query->with(['materials', 'agendaItems']);
+            $query->with([
+                'materials',
+                'agendaItems',
+                'agendaItems.voteReceipts' => fn ($q) => $q->whereIn(
+                    'rat_meeting_attendee_id',
+                    RatMeetingAttendee::query()->select('id')->where('member_id', $member->id),
+                ),
+            ]);
         }
 
         return $query->find($id);

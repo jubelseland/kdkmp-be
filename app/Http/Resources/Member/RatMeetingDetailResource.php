@@ -49,6 +49,7 @@ class RatMeetingDetailResource extends RatMeetingListResource
                 'requires_decision' => $item->requires_decision,
                 'is_special_decision' => $item->is_special_decision,
                 'voting_open' => $item->isVotingOpen(),
+                'has_voted' => $item->voteReceipts->isNotEmpty(),
                 // Hasil keputusan baru terbuka bagi anggota setelah rapat disahkan.
                 'result' => $ratified ? $item->result : null,
                 'result_label' => $ratified ? $item->resultLabel() : null,

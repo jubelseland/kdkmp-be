@@ -126,6 +126,9 @@ class CreateOpeningBalanceAction
                                     ->preload()
                                     ->required()
                                     ->live()
+                                    ->distinct()
+                                    ->disableOptionsWhenSelectedInSiblingRepeaterItems()
+                                    ->validationMessages(['distinct' => 'Akun ini sudah ada di baris lain.'])
                                     ->columnSpan(6),
 
                                 TextInput::make('debit_amount')

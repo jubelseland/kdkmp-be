@@ -16,6 +16,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 use Maatwebsite\Excel\Facades\Excel;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -389,4 +390,62 @@ it('menampilkan pratinjau di modal setelah file dipilih', function (): void {
         ->assertMountedActionModalSee(['1 baru', 'Orang Pratinjau']);
 
     expect(Member::query()->count())->toBe(0);
+});
+
+it('memperingatkan nomor HP yang tidak bisa dipakai login di pratinjau', function (): void {
+    $cooperative = createCooperativeForMemberImport();
+    Auth::login(User::factory()->create(['cooperative_id' => $cooperative->id]));
+    User::factory()->create(['phone' => '6281200000009']);
+    $row = fn (string $nik, string $phone): Collection => collect([
+        'nama_lengkap' => 'Anggota '.$nik, 'jenis_kelamin' => 'L', 'nik' => $nik, 'no_telepon' => $phone,
+    ]);
+
+    $importer = new MemberImport(dryRun: true);
+    $importer->collection(collect([
+        $row('3201234567890001', '081200000001'),
+        $row('3201234567890002', '081200000001'),
+        $row('3201234567890003', '081200000009'),
+    ]));
+
+    expect(array_column($importer->getPreviewRows(), 'warning'))->sequence(
+        fn ($warning) => $warning->toBeNull(),
+        fn ($warning) => $warning->toContain('sudah dipakai'),
+        fn ($warning) => $warning->toContain('sudah dipakai'),
+    );
+});
+
+it('memakai kata sandi bawaan hanya bila diatur di lingkungan', function (): void {
+    config(['auth.member_import_default_password' => 'sandi-uji-coba']);
+    $cooperative = createCooperativeForMemberImport();
+    Auth::login(User::factory()->create(['cooperative_id' => $cooperative->id]));
+
+    (new MemberImport)->collection(collect([collect([
+        'nama_lengkap' => 'Anggota Uji', 'jenis_kelamin' => 'L', 'nik' => '3201234567890031', 'no_telepon' => '081200000031',
+    ])]));
+
+    $user = Member::query()->where('nik', '3201234567890031')->firstOrFail()->user;
+
+    expect(Hash::check('sandi-uji-coba', $user->password))->toBeTrue();
+});
+
+it('tidak membuat akun untuk nomor HP yang sudah dipakai, kecuali ada email asli', function (): void {
+    $cooperative = createCooperativeForMemberImport();
+    Auth::login(User::factory()->create(['cooperative_id' => $cooperative->id]));
+    $row = fn (string $nik, array $extra = []): Collection => collect([
+        'nama_lengkap' => 'Anggota '.$nik, 'jenis_kelamin' => 'L', 'nik' => $nik, 'no_telepon' => '081200000077', ...$extra,
+    ]);
+
+    $importer = new MemberImport;
+    $importer->collection(collect([
+        $row('3201234567890001'),
+        $row('3201234567890002'),
+        $row('3201234567890003', ['email' => 'asli@example.com']),
+    ]));
+
+    $members = Member::query()->orderBy('nik')->get();
+
+    expect($importer->getSuccessCount())->toBe(3)
+        ->and($members[0]->user_id)->not->toBeNull()
+        ->and($members[1]->user_id)->toBeNull()
+        ->and($members[2]->user_id)->not->toBeNull();
 });

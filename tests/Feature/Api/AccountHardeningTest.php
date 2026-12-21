@@ -36,6 +36,7 @@ beforeEach(function (): void {
 });
 
 it('tidak memberi akun hasil impor kata sandi bawaan', function (): void {
+    config(['auth.member_import_default_password' => null]);
     ($this->import)();
 
     expect(Hash::check('kdkmp123', ($this->imported)()->user->password))->toBeFalse()

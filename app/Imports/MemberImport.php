@@ -7,6 +7,7 @@ use App\Enums\Occupation;
 use App\Models\Member;
 use App\Models\User;
 use App\Services\MemberActivationService;
+use App\Support\PhoneNumber;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -44,11 +45,14 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
 
     protected $activatedCount = 0;
 
-    /** @var list<array{row: int, nik: string, name: string, status: string, note: string}> */
+    /** @var list<array{row: int, nik: string, name: string, status: string, note: string, warning: ?string}> */
     protected array $previewRows = [];
 
     /** @var array<string, int> NIK yang sudah dipakai baris sebelumnya => nomor barisnya */
     protected array $seenNiks = [];
+
+    /** @var array<string, true> nomor HP yang sudah diambil akun baru pada baris sebelumnya */
+    protected array $claimedPhones = [];
 
     /**
      * @param  bool  $activate  anggota lama hasil migrasi: baris yang masih pending langsung diaktifkan
@@ -237,7 +241,8 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
 
         $attributes = $this->attributesFrom($row, $gender, $phone, $emergencyPhone);
 
-        if (! $member?->user_id) {
+        // Tanpa email asli dan nomor HP yang bisa dipakai, akunnya tidak akan pernah bisa dimasuki.
+        if (! $member?->user_id && (! empty($row['email']) || $this->phoneProblem($phone) === null)) {
             $attributes['user_id'] = $this->resolveAccount($row, $cooperativeId, $existingMemberId)->id;
         }
 
@@ -286,12 +291,13 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
     /**
      * @param  array<string, mixed>  $row
      * @param  array<string, mixed>  $attributes
-     * @return array{row: int, nik: string, name: string, status: string, note: string}
+     * @return array{row: int, nik: string, name: string, status: string, note: string, warning: ?string}
      */
     private function previewRow(int $number, array $row, array $attributes, int $cooperativeId, ?int $existingMemberId): array
     {
         $member = $existingMemberId ? Member::withTrashed()->findOrFail($existingMemberId) : null;
         $notes = [];
+        $warning = null;
 
         if (! $member?->user_id && ! empty($row['email'])) {
             $this->findAccount(strtolower(trim($row['email'])), $cooperativeId, $existingMemberId);
@@ -319,18 +325,45 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
         }
 
         if (! $member?->user_id) {
-            $notes[] = 'Akun login dibuatkan';
+            $phone = $attributes['phone'] ?? $member?->phone;
+            $problem = $this->phoneProblem($phone);
+
+            if ($problem === null) {
+                $this->claimedPhones[PhoneNumber::normalize($phone)] = true;
+                $notes[] = 'Akun login dibuatkan';
+            } elseif (! empty($row['email'])) {
+                $notes[] = 'Akun login dibuatkan';
+                $warning = $problem.', login hanya lewat email';
+            } else {
+                $warning = $problem.', akun login tidak dibuat';
+            }
         }
 
         if ($this->activate && (! $member || $member->membership_status === 'pending')) {
             $notes[] = 'Langsung diaktifkan';
         }
 
-        return ['row' => $number, 'nik' => $row['nik'], 'name' => $row['nama_lengkap'], 'status' => $status, 'note' => implode('. ', $notes)];
+        return ['row' => $number, 'nik' => $row['nik'], 'name' => $row['nama_lengkap'], 'status' => $status, 'note' => implode('. ', $notes), 'warning' => $warning];
+    }
+
+    /** Satu nomor HP hanya untuk satu akun di seluruh sistem. Null bila nomor ini masih bisa dipakai. */
+    private function phoneProblem(?string $phone): ?string
+    {
+        $normalized = PhoneNumber::normalize($phone);
+
+        if ($normalized === null) {
+            return 'Nomor HP tidak sah';
+        }
+
+        if (isset($this->claimedPhones[$normalized]) || User::withTrashed()->where('phone', $normalized)->exists()) {
+            return 'Nomor HP sudah dipakai';
+        }
+
+        return null;
     }
 
     /**
-     * @return list<array{row: int, nik: string, name: string, status: string, note: string}>
+     * @return list<array{row: int, nik: string, name: string, status: string, note: string, warning: ?string}>
      */
     public function getPreviewRows(): array
     {
@@ -363,7 +396,7 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
         return $this->findAccount($email, $cooperativeId, $existingMemberId) ?? User::create([
             'name' => $row['nama_lengkap'],
             'email' => $email,
-            'password' => Hash::make(! empty($row['password']) ? $row['password'] : Str::password(32)),
+            'password' => Hash::make($row['password'] ?? null ?: config('auth.member_import_default_password') ?: Str::password(32)),
             'cooperative_id' => $cooperativeId,
         ]);
     }

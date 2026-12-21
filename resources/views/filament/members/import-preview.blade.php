@@ -16,6 +16,10 @@
             <strong style="color:#dc2626;">{{ count($errors) }} gagal</strong>
         </p>
 
+        @if ($rows->whereNotNull('warning')->isNotEmpty())
+            <p style="margin-bottom:8px;color:#d97706;">{{ $rows->whereNotNull('warning')->count() }} baris perlu diperiksa nomor HP-nya. Data anggotanya tetap diimpor; lihat keterangan di tiap baris soal akun loginnya.</p>
+        @endif
+
         @if (count($errors) > 0)
             <p style="margin-bottom:8px;">Baris gagal akan dilewati. Perbaiki di Excel lalu unggah ulang, atau lanjutkan untuk mengimpor baris lainnya.</p>
         @endif
@@ -40,12 +44,16 @@
                         </tr>
                     @endforeach
 
-                    @foreach ($rows->sortBy(fn (array $row): int => array_search($row['status'], array_keys($statuses), true))->take($limit) as $row)
+                    @foreach ($rows->sortBy(fn (array $row): array => [$row['warning'] === null, array_search($row['status'], array_keys($statuses), true)])->take($limit) as $row)
                         <tr>
                             <td style="{{ $cell }}">{{ $row['row'] }}</td>
                             <td style="{{ $cell }}">{{ $row['name'] }}<br>{{ $row['nik'] }}</td>
                             <td style="{{ $cell }}color:{{ $statuses[$row['status']][1] }};">{{ $statuses[$row['status']][0] }}</td>
-                            <td style="{{ $cell }}">{{ $row['note'] }}</td>
+                            <td style="{{ $cell }}">{{ $row['note'] }}
+                                @if ($row['warning'])
+                                    <div style="color:#d97706;">{{ $row['warning'] }}</div>
+                                @endif
+                            </td>
                         </tr>
                     @endforeach
                 </tbody>

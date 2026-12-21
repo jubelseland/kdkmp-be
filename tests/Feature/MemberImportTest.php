@@ -7,6 +7,7 @@ use App\Exports\MemberTemplateExport;
 use App\Imports\MemberImport;
 use App\Models\Cooperative;
 use App\Models\Member;
+use App\Models\SavingType;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
@@ -34,7 +35,7 @@ it('template menandai kolom wajib dengan asterisk', function (): void {
         ->and($headings[1])->toBe('Jenis Kelamin *')
         ->and($headings[2])->toBe('NIK *')
         ->and($headings[3])->toBe('No. Telepon *')
-        ->and($headings[4])->toBe('Email');
+        ->and($headings)->toHaveCount(6);
 });
 
 it('template export memuat sheet data dan petunjuk', function (): void {
@@ -46,18 +47,68 @@ it('template export memuat sheet data dan petunjuk', function (): void {
 
     $spreadsheet = IOFactory::load($path);
 
-    expect($spreadsheet->getSheetCount())->toBe(3)
+    expect($spreadsheet->getSheetCount())->toBe(2)
         ->and($spreadsheet->getSheet(0)->getTitle())->toBe('Data Anggota')
         ->and($spreadsheet->getSheet(1)->getTitle())->toBe('Petunjuk')
-        ->and($spreadsheet->getSheet(2)->getTitle())->toBe('Pilihan');
-
-    $dataSheet = $spreadsheet->getSheet(0);
-
-    expect($dataSheet->getCell('K2')->getDataValidation()->getFormula1())->toBe("'Pilihan'!\$A\$2:\$A\$75")
-        ->and($dataSheet->getCell('L2')->getDataValidation()->getFormula1())->toBe("'Pilihan'!\$B\$2:\$B\$14");
+        ->and($spreadsheet->getSheet(0)->getCell('A2')->getValue())->toBeNull()
+        ->and($spreadsheet->getSheet(1)->getCell('A12')->getValue())->toBe('Status')
+        ->and($spreadsheet->getSheet(0)->getCell('B2')->getDataValidation()->getFormula1())->toBe('"L,P"')
+        ->and($spreadsheet->getSheet(0)->getCell('C2')->getDataValidation()->getFormula1())->toBe('16')
+        ->and($spreadsheet->getSheet(0)->getCell('F2')->getDataValidation()->getType())->toBe('date');
 
     @unlink($path);
 });
+
+it('mengisi templat dengan anggota yang sudah ada tanpa merusak NIK dan telepon', function (): void {
+    $cooperative = createCooperativeForMemberImport();
+    Member::create([
+        'cooperative_id' => $cooperative->id, 'nik' => '3201234567890001', 'full_name' => 'Anggota Ada',
+        'gender' => 'female', 'phone' => '081200000001', 'address' => 'Jl. Ada 1', 'join_date' => '2023-02-01',
+    ]);
+
+    Excel::store(new MemberTemplateExport($cooperative), 'test-member-filled.xlsx', 'local');
+    $path = storage_path('app/private/test-member-filled.xlsx');
+    $sheet = IOFactory::load($path)->getSheet(0);
+    @unlink($path);
+
+    expect($sheet->getCell('B2')->getValue())->toBe('P')
+        ->and($sheet->getCell('C2')->getValue())->toBe('3201234567890001')
+        ->and($sheet->getCell('D2')->getValue())->toBe('081200000001')
+        ->and($sheet->getCell('F2')->getValue())->toBe('2023-02-01');
+});
+
+it('langsung mengaktifkan anggota lama bila dipilih saat impor', function (): void {
+    $cooperative = createCooperativeForMemberImport();
+    Auth::login(User::factory()->create(['cooperative_id' => $cooperative->id]));
+
+    foreach (['Pokok' => 'SP', 'Wajib' => 'SW', 'Sukarela' => 'SS'] as $name => $code) {
+        SavingType::create([
+            'cooperative_id' => $cooperative->id, 'name' => "Simpanan {$name}", 'code' => $code,
+            'minimum_amount' => 0, 'is_active' => true,
+        ]);
+    }
+
+    $importer = new MemberImport(activate: true);
+    $importer->collection(collect([collect([
+        'nama_lengkap' => 'Anggota Lama', 'jenis_kelamin' => 'L', 'nik' => '3201234567890044',
+        'no_telepon' => '081234567844', 'tanggal_bergabung' => '2020-05-01',
+    ])]));
+
+    $member = Member::query()->where('nik', '3201234567890044')->firstOrFail();
+
+    expect($importer->getErrors())->toBe([])
+        ->and($importer->getActivatedCount())->toBe(1)
+        ->and($member->membership_status)->toBe('active')
+        ->and($member->join_date->toDateString())->toBe('2020-05-01')
+        ->and($member->savingAccounts()->count())->toBe(3);
+});
+
+it('menolak impor langsung aktif bila jenis simpanan belum lengkap', function (): void {
+    $cooperative = createCooperativeForMemberImport();
+    Auth::login(User::factory()->create(['cooperative_id' => $cooperative->id]));
+
+    (new MemberImport(activate: true))->collection(collect());
+})->throws(Exception::class, 'jenis simpanan');
 
 it('mengimpor baris dengan header template baru', function (): void {
     $cooperative = createCooperativeForMemberImport();

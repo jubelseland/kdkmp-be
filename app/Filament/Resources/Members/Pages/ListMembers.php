@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Members\Pages;
 
 use App\Exports\MemberExport;
 use App\Exports\MemberTemplateExport;
+use App\Filament\Resources\Members\Actions\PullSimkopdesMembersAction;
 use App\Filament\Resources\Members\Actions\SyncSimkopdesMembersAction;
 use App\Filament\Resources\Members\MemberResource;
 use App\Filament\Resources\Members\Widgets\StatsMember;
@@ -18,6 +19,7 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
@@ -36,6 +38,7 @@ class ListMembers extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            PullSimkopdesMembersAction::make(),
             SyncSimkopdesMembersAction::make(),
             Action::make('import_excel')
                 ->label('Import Excel')
@@ -54,6 +57,11 @@ class ListMembers extends ListRecords
                                 Unduh template Excel
                             </a>
                         ')),
+
+                    Toggle::make('activate')
+                        ->label('Langsung aktifkan (tanpa persetujuan)')
+                        ->helperText('Centang untuk anggota lama. Rekening simpanan dibuat otomatis; simpanan pokok yang sudah dibayar diisi lewat Impor Saldo Awal.')
+                        ->visible(fn (): bool => Auth::user()?->can('Update:Member') ?? false),
 
                     FileUpload::make('file')
                         ->label('File Excel')
@@ -76,7 +84,7 @@ class ListMembers extends ListRecords
                         $filePath = Storage::disk('local')->path($data['file']);
 
                         // Create importer instance
-                        $importer = new MemberImport;
+                        $importer = new MemberImport((bool) ($data['activate'] ?? false));
 
                         // Import the file
                         Excel::import($importer, $filePath);
@@ -113,7 +121,7 @@ class ListMembers extends ListRecords
                         } else {
                             Notification::make()
                                 ->title('Import Berhasil!')
-                                ->body("Berhasil import {$successCount} data anggota. Semua anggota berstatus 'Pending' dan menunggu persetujuan.")
+                                ->body("Berhasil import {$successCount} data anggota, {$importer->getActivatedCount()} langsung diaktifkan. Anggota baru lainnya menunggu persetujuan.")
                                 ->success()
                                 ->duration(5000)
                                 ->send();
@@ -361,8 +369,11 @@ class ListMembers extends ListRecords
      */
     public function downloadTemplate()
     {
+        // Templat berisi data anggota, jadi hanya untuk yang boleh menambah anggota.
+        abort_unless(Auth::user()?->can('Create:Member') ?? false, 403);
+
         return Excel::download(
-            new MemberTemplateExport,
+            new MemberTemplateExport(Filament::getTenant()),
             'Template_Import_Anggota.xlsx'
         );
     }

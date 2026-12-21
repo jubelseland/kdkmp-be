@@ -6,6 +6,7 @@ use App\Enums\Education;
 use App\Enums\Occupation;
 use App\Models\Member;
 use App\Models\User;
+use App\Services\MemberActivationService;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -33,6 +34,11 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
 
     protected $failureCount = 0;
 
+    protected $activatedCount = 0;
+
+    /** @param bool $activate anggota lama hasil migrasi: baris yang masih pending langsung diaktifkan */
+    public function __construct(private readonly bool $activate = false) {}
+
     /**
      * Process each row from Excel
      */
@@ -42,6 +48,10 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
 
         if (! $cooperativeId) {
             throw new \Exception('Cooperative ID tidak ditemukan. Pastikan Anda sudah login.');
+        }
+
+        if ($this->activate && ($reason = app(MemberActivationService::class)->blockingReason((int) $cooperativeId)) !== null) {
+            throw new \Exception($reason);
         }
 
         foreach ($rows as $index => $row) {
@@ -115,7 +125,7 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
                     foreach ($unknownOptions as $column => $value) {
                         $validator->errors()->add(
                             $column,
-                            ucfirst($column)." \"{$value}\" tidak dikenal. Pilih sesuai daftar di sheet Pilihan pada template.",
+                            ucfirst($column)." \"{$value}\" tidak dikenal. Kosongkan kolom ini, lalu isi lewat menu Data Anggota.",
                         );
                     }
 
@@ -167,7 +177,11 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
                 $joinDate = $row['tanggal_bergabung'] ?? null;
 
                 DB::transaction(function () use ($row, $gender, $phone, $emergencyPhone, $cooperativeId, $existingMemberId): void {
-                    $this->saveRow($row, $gender, $phone, $emergencyPhone, (int) $cooperativeId, $existingMemberId);
+                    $member = $this->saveRow($row, $gender, $phone, $emergencyPhone, (int) $cooperativeId, $existingMemberId);
+
+                    if ($this->activate && $member->membership_status === 'pending') {
+                        $this->activateRow($member);
+                    }
                 });
 
                 $this->successCount++;
@@ -188,7 +202,7 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
      *
      * @param  array<string, mixed>  $row
      */
-    protected function saveRow(array $row, string $gender, string $phone, ?string $emergencyPhone, int $cooperativeId, ?int $existingMemberId): void
+    protected function saveRow(array $row, string $gender, string $phone, ?string $emergencyPhone, int $cooperativeId, ?int $existingMemberId): Member
     {
         $member = $existingMemberId ? Member::withTrashed()->findOrFail($existingMemberId) : null;
 
@@ -212,14 +226,12 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
         }
 
         if (! $member) {
-            Member::create([
+            return Member::create([
                 ...$attributes,
                 'nik' => $row['nik'],
                 'cooperative_id' => $cooperativeId,
                 'membership_status' => 'pending',
             ]);
-
-            return;
         }
 
         if ($member->trashed()) {
@@ -227,6 +239,19 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
         }
 
         $member->update($attributes);
+
+        return $member;
+    }
+
+    private function activateRow(Member $member): void
+    {
+        $reason = app(MemberActivationService::class)->activate($member->refresh(), Auth::id());
+
+        if ($reason !== null) {
+            throw new RuntimeException($reason);
+        }
+
+        $this->activatedCount++;
     }
 
     /**
@@ -526,6 +551,11 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
     /**
      * Get failure count
      */
+    public function getActivatedCount(): int
+    {
+        return $this->activatedCount;
+    }
+
     public function getFailureCount(): int
     {
         return $this->failureCount;

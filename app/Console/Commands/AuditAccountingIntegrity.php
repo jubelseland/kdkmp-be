@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\JournalEntry;
 use App\Models\SavingTransaction;
 use App\Models\ShuPeriod;
 use App\Services\ShuPayoutService;
@@ -16,7 +17,7 @@ class AuditAccountingIntegrity extends Command
 {
     protected $signature = 'accounting:audit-integrity {--cooperative= : Batasi ke satu koperasi (ID)}';
 
-    protected $description = 'Cek baca-saja: jurnal pembalik lama, pencairan SHU yang salah tercatat, dan periode SHU berpajak estimasi/rugi';
+    protected $description = 'Cek baca-saja: jurnal pembalik lama, pencairan SHU yang salah tercatat, dan periode SHU berpajak estimasi/rugi, dan saldo awal otomatis yang membuat saldo dobel';
 
     public function handle(): int
     {
@@ -26,11 +27,46 @@ class AuditAccountingIntegrity extends Command
         $this->checkShuPayoutsBookedAsCash($coopId);
         $this->checkShuPeriods($coopId);
         $this->checkShuDistributionJournalsToSavings($coopId);
+        $this->checkGeneratedCarryForwardJournals($coopId);
 
         $this->newLine();
         $this->info('Selesai. Tidak ada data yang diubah.');
 
         return self::SUCCESS;
+    }
+
+    /** Jurnal saldo awal hasil pembuatan otomatis tahunan menghitung saldo lama dua kali bila diposting. */
+    protected function checkGeneratedCarryForwardJournals(?int $coopId): void
+    {
+        $this->newLine();
+        $this->info('5. Jurnal saldo awal otomatis (saldo dobel)');
+
+        $rows = JournalEntry::query()
+            ->where('journal_type', 'opening_balance')
+            ->where('notes', 'like', JournalEntry::GENERATED_CARRY_FORWARD_NOTE.'%')
+            ->when($coopId, fn ($q) => $q->where('cooperative_id', $coopId))
+            // Yang sudah dibalik tidak lagi memengaruhi saldo.
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('journal_entries as r')
+                ->whereColumn('r.reference_id', 'journal_entries.id')
+                ->where('r.reference_type', 'journal_entry')
+                ->where('r.status', 'posted')
+                ->whereNull('r.deleted_at'))
+            ->orderBy('cooperative_id')->orderBy('journal_date')
+            ->get();
+
+        if ($rows->isEmpty()) {
+            $this->line('   Tidak ada.');
+
+            return;
+        }
+
+        $this->table(
+            ['Koperasi', 'Jurnal', 'Tanggal', 'Status', 'Tindakan'],
+            $rows->map(fn (JournalEntry $journal): array => [
+                $journal->cooperative_id, $journal->journal_number, $journal->journal_date->toDateString(), $journal->status,
+                $journal->status === 'draft' ? 'Hapus; jangan diposting' : 'SALDO DOBEL: batalkan jurnal ini, lalu periksa neraca',
+            ])->all()
+        );
     }
 
     /**

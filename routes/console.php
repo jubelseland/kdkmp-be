@@ -58,13 +58,6 @@ Schedule::command('journal:generate-closing-entries')
     ->description('Generate jurnal penutup otomatis untuk tutup buku akhir tahun (31 Desember)')
     ->withoutOverlapping();
 
-// Schedule command untuk generate saldo awal tahun baru otomatis pada 1 Januari setiap tahun
-// Saldo awal akan dibuat dari saldo akhir tahun sebelumnya (misal: pada 1 Jan 2026, akan membuat saldo awal dari saldo akhir 31 Des 2025)
-Schedule::command('journal:generate-opening-balance')
-    ->yearlyOn(1, 1, '00:05')
-    ->description('Generate saldo awal tahun baru otomatis dari saldo akhir tahun sebelumnya (1 Januari)')
-    ->withoutOverlapping();
-
 // Awal bulan: buat dan rilis tagihan simpanan untuk jenis dengan tagihan otomatis
 Schedule::command('saving:generate-obligations')
     ->monthlyOn(1, '00:30')

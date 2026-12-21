@@ -38,6 +38,10 @@ class JournalEntryService
             'Posting jurnal'
         );
 
+        if ($journalEntry->isGeneratedCarryForward()) {
+            throw new \Exception('Jurnal saldo awal otomatis ini tidak boleh diposting karena saldo tahun lalu akan terhitung dua kali. Hapus jurnalnya.');
+        }
+
         // Validate that journal can be posted
         if (! $journalEntry->canBePosted()) {
             $reasons = [];

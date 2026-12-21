@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Mata acara rapat anggota. Mata acara yang memerlukan keputusan diputuskan dengan musyawarah mufakat
@@ -26,6 +27,16 @@ class RatAgendaItem extends Model
     public const METHOD_CONSENSUS = 'musyawarah';
 
     public const METHOD_VOTING = 'voting';
+
+    public const VOTING_OPEN = 'open';
+
+    public const VOTING_CLOSED = 'closed';
+
+    public const CHOICE_FOR = 'for';
+
+    public const CHOICE_AGAINST = 'against';
+
+    public const CHOICE_ABSTAIN = 'abstain';
 
     public const RESULT_APPROVED = 'approved';
 
@@ -52,6 +63,12 @@ class RatAgendaItem extends Model
         'minutes',
         'decided_at',
         'decided_by',
+        'voting_status',
+        'voting_opened_at',
+        'voting_closed_at',
+        'ballots_for',
+        'ballots_against',
+        'ballots_abstain',
     ];
 
     protected function casts(): array
@@ -66,6 +83,11 @@ class RatAgendaItem extends Model
             'votes_against' => 'integer',
             'votes_abstain' => 'integer',
             'decided_at' => 'datetime',
+            'voting_opened_at' => 'datetime',
+            'voting_closed_at' => 'datetime',
+            'ballots_for' => 'integer',
+            'ballots_against' => 'integer',
+            'ballots_abstain' => 'integer',
         ];
     }
 
@@ -94,6 +116,16 @@ class RatAgendaItem extends Model
     public function meeting(): BelongsTo
     {
         return $this->belongsTo(RatMeeting::class, 'rat_meeting_id');
+    }
+
+    public function voteReceipts(): HasMany
+    {
+        return $this->hasMany(RatVoteReceipt::class, 'rat_agenda_item_id');
+    }
+
+    public function isVotingOpen(): bool
+    {
+        return $this->voting_status === self::VOTING_OPEN;
     }
 
     public function decidedByUser(): BelongsTo

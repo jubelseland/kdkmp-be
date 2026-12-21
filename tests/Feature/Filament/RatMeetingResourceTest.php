@@ -14,6 +14,7 @@ use App\Models\RatMeeting;
 use App\Models\User;
 use App\Services\RatAttendanceService;
 use App\Services\RatMaterialService;
+use App\Services\RatVotingService;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
@@ -244,4 +245,40 @@ it('mengesahkan rapat lewat aksi dan menampilkan tautan berita acara', function 
     Livewire::test(EditRatMeeting::class, ['record' => $meeting->getRouteKey()])
         ->assertActionVisible('minutes')
         ->assertActionHidden('ratify');
+});
+
+it('membuka, mengisi, dan menutup voting elektronik lewat aksi mata acara', function (): void {
+    foreach ([1, 2] as $i) {
+        Member::create([
+            'cooperative_id' => $this->cooperative->id, 'full_name' => "Anggota {$i}", 'member_number' => "M-00{$i}",
+            'membership_status' => 'active', 'phone' => '0812'.random_int(10000000, 99999999),
+        ]);
+    }
+
+    $meeting = RatMeeting::create([
+        'cooperative_id' => $this->cooperative->id, 'fiscal_year' => 2026, 'meeting_type' => 'luar_biasa',
+        'mode' => 'hibrida', 'title' => 'RALB', 'scheduled_at' => '2027-03-15 09:00:00',
+    ]);
+    $item = $meeting->agendaItems()->create(['order' => 1, 'title' => 'Pinjaman bank', 'requires_decision' => true]);
+
+    $meeting = app(RatMaterialService::class)->announce($meeting);
+    $meeting->attendees()->get()->each(fn ($attendee) => app(RatAttendanceService::class)->checkIn($attendee));
+    app(RatAttendanceService::class)->start($meeting->fresh());
+
+    $component = Livewire::test(AgendaItemsRelationManager::class, ['ownerRecord' => $meeting->fresh(), 'pageClass' => EditRatMeeting::class])
+        ->assertTableActionVisible('openVoting', $item)
+        ->assertTableActionHidden('closeVoting', $item)
+        ->callTableAction('openVoting', $item)
+        ->assertNotified('Voting dibuka')
+        ->assertTableActionHidden('openVoting', $item)
+        ->assertTableActionHidden('decide', $item)
+        ->assertTableActionVisible('closeVoting', $item);
+
+    $component->callTableAction('closeVoting', $item)->assertNotified('Aksi voting gagal');
+
+    $meeting->attendees()->get()->each(fn ($attendee) => app(RatVotingService::class)->castVote($item, $attendee, 'for'));
+
+    $component->callTableAction('closeVoting', $item)->assertNotified('Voting ditutup dan keputusan dicatat');
+
+    expect($item->fresh())->result->toBe('approved')->votes_for->toBe(2);
 });

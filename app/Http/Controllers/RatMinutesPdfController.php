@@ -19,12 +19,14 @@ class RatMinutesPdfController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        $sameCooperative = $user->isSuperAdmin() || (int) $user->cooperative_id === (int) $ratMeeting->cooperative_id;
+        $sameCooperative = $user->isSuperAdmin()
+            || ($user->canAccessDinasWorkspace() && ! $user->isCooperativeUser())
+            || (int) $user->cooperative_id === (int) $ratMeeting->cooperative_id;
 
         abort_unless($sameCooperative, 403, 'Akses ditolak.');
 
-        // Peran terikat koperasi (team); rute ini di luar panel tenant sehingga team harus diaktifkan manual.
-        PermissionTeam::activate((int) $ratMeeting->cooperative_id);
+        // Peran terikat team (koperasi sendiri, atau global untuk dinas); rute ini di luar panel sehingga team harus diaktifkan manual.
+        PermissionTeam::activate(PermissionTeam::forUser($user));
 
         $canOpen = $user->can('View:RatMeeting') || $user->can('Update:RatMeeting');
 

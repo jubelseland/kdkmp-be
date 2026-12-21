@@ -7,6 +7,7 @@ use App\Models\RatAgendaItem;
 use App\Models\RatMeeting;
 use App\Services\RatAgendaService;
 use App\Services\RatAttendanceService;
+use App\Services\RatVotingService;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -84,6 +85,7 @@ class AgendaItemsRelationManager extends RelationManager
             ->description(fn (): ?string => $this->summary())
             ->defaultSort('order')
             ->reorderable('order', fn (): bool => $this->meeting()->isDraft())
+            ->poll(fn (): ?string => $this->meeting()->agendaItems()->where('voting_status', RatAgendaItem::VOTING_OPEN)->exists() ? '10s' : null)
             ->paginated(false)
             ->columns([
                 TextColumn::make('order')
@@ -140,7 +142,7 @@ class AgendaItemsRelationManager extends RelationManager
                     ->label(fn (RatAgendaItem $record): string => $record->isDecided() ? 'Ubah Keputusan' : 'Catat Keputusan')
                     ->icon('heroicon-o-check-badge')
                     ->color('primary')
-                    ->visible(fn (RatAgendaItem $record): bool => $this->inProgress() && $record->requires_decision)
+                    ->visible(fn (RatAgendaItem $record): bool => $this->inProgress() && $record->requires_decision && ! $record->isVotingOpen())
                     ->modalHeading(fn (RatAgendaItem $record): string => "Keputusan: {$record->title}")
                     ->fillForm(fn (RatAgendaItem $record): array => [
                         'method' => $record->decision_method ?? RatAgendaItem::METHOD_CONSENSUS,
@@ -162,6 +164,37 @@ class AgendaItemsRelationManager extends RelationManager
 
                         Notification::make()->title("Mata acara {$decided->resultLabel()}")->success()->send();
                     }),
+                Action::make('openVoting')
+                    ->label('Buka Voting')
+                    ->icon('heroicon-o-hand-raised')
+                    ->color('success')
+                    ->visible(fn (RatAgendaItem $record): bool => $this->inProgress() && $record->requires_decision && ! $record->isDecided() && ! $record->isVotingOpen())
+                    ->requiresConfirmation()
+                    ->modalHeading('Buka voting elektronik?')
+                    ->modalDescription('Anggota yang sudah hadir dapat memberikan suara rahasia lewat aplikasi. Hanya satu mata acara yang dapat dibuka dalam satu waktu.')
+                    ->action(fn (RatAgendaItem $record) => $this->runVotingAction('Voting dibuka', fn () => app(RatVotingService::class)->open($record))),
+                Action::make('closeVoting')
+                    ->label('Tutup Voting')
+                    ->icon('heroicon-o-lock-closed')
+                    ->color('warning')
+                    ->visible(fn (RatAgendaItem $record): bool => $this->inProgress() && $record->isVotingOpen())
+                    ->requiresConfirmation()
+                    ->modalHeading('Tutup voting dan catat keputusan?')
+                    ->modalDescription(function (RatAgendaItem $record): string {
+                        $turnout = app(RatVotingService::class)->turnout($record);
+
+                        return "{$turnout['voted']} dari {$turnout['present']} anggota hadir sudah memberikan suara. Keputusan dicatat otomatis dari suara yang masuk.";
+                    })
+                    ->action(fn (RatAgendaItem $record) => $this->runVotingAction('Voting ditutup dan keputusan dicatat', fn () => app(RatVotingService::class)->close($record, Auth::id()))),
+                Action::make('cancelVoting')
+                    ->label('Batalkan Voting')
+                    ->icon('heroicon-o-x-circle')
+                    ->color('gray')
+                    ->visible(fn (RatAgendaItem $record): bool => $this->inProgress() && $record->isVotingOpen())
+                    ->requiresConfirmation()
+                    ->modalHeading('Batalkan voting?')
+                    ->modalDescription('Semua suara yang sudah masuk dibuang dan anggota dapat memilih ulang bila voting dibuka kembali.')
+                    ->action(fn (RatAgendaItem $record) => $this->runVotingAction('Voting dibatalkan', fn () => app(RatVotingService::class)->cancel($record))),
                 Action::make('minutes')
                     ->label('Notulen')
                     ->icon('heroicon-o-pencil-square')
@@ -241,6 +274,19 @@ class AgendaItemsRelationManager extends RelationManager
         }
 
         return $pending > 0 ? "{$pending} mata acara belum diputuskan." : 'Semua mata acara yang memerlukan keputusan sudah diputuskan.';
+    }
+
+    protected function runVotingAction(string $successTitle, \Closure $callback): void
+    {
+        try {
+            $callback();
+        } catch (\Throwable $exception) {
+            Notification::make()->title('Aksi voting gagal')->body($exception->getMessage())->danger()->send();
+
+            return;
+        }
+
+        Notification::make()->title($successTitle)->success()->send();
     }
 
     protected function inProgress(): bool

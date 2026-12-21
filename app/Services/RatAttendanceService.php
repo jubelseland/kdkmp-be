@@ -7,6 +7,7 @@ use App\Enums\RatMeetingStatus;
 use App\Models\Member;
 use App\Models\RatMeeting;
 use App\Models\RatMeetingAttendee;
+use App\Models\RatVoteReceipt;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
@@ -76,11 +77,60 @@ class RatAttendanceService
     }
 
     /**
+     * Konfirmasi rencana hadir oleh anggota; hanya selama rapat sudah diumumkan dan belum dimulai.
+     *
+     * @throws \Exception
+     */
+    public function respond(RatMeetingAttendee $attendee, bool $attending): RatMeetingAttendee
+    {
+        $meeting = $attendee->loadMissing('meeting')->meeting;
+
+        if ($meeting->status !== RatMeetingStatus::Announced) {
+            throw new \Exception('Konfirmasi kehadiran hanya dapat diberikan sebelum rapat dimulai.');
+        }
+
+        $attendee->update([
+            'rsvp' => $attending ? RatMeetingAttendee::RSVP_ATTENDING : RatMeetingAttendee::RSVP_NOT_ATTENDING,
+            'rsvp_at' => now(),
+        ]);
+
+        return $attendee->refresh();
+    }
+
+    /**
+     * Check-in mandiri oleh anggota: hanya untuk rapat daring atau hibrida yang sedang berlangsung.
+     *
+     * @throws \Exception
+     */
+    public function selfCheckIn(RatMeetingAttendee $attendee): RatMeetingAttendee
+    {
+        $meeting = $attendee->loadMissing('meeting')->meeting;
+
+        if ($meeting->mode === RatMeetingMode::InPerson) {
+            throw new \Exception('Rapat ini dilaksanakan tatap muka; kehadiran dicatat oleh pengurus di lokasi rapat.');
+        }
+
+        if ($meeting->status !== RatMeetingStatus::InProgress) {
+            throw new \Exception('Check-in hanya dapat dilakukan saat rapat berlangsung.');
+        }
+
+        if ($attendee->isPresent()) {
+            return $attendee;
+        }
+
+        return $this->checkIn($attendee, RatMeetingMode::Online);
+    }
+
+    /**
      * @throws \Exception
      */
     public function undoCheckIn(RatMeetingAttendee $attendee): RatMeetingAttendee
     {
         $this->assertAttendanceOpen($attendee->loadMissing('meeting')->meeting);
+
+        if (RatVoteReceipt::query()->where('rat_meeting_attendee_id', $attendee->id)->exists()) {
+            throw new \Exception('Kehadiran tidak dapat dibatalkan karena peserta sudah memberikan suara.');
+        }
 
         $attendee->update([
             'status' => RatMeetingAttendee::STATUS_INVITED,

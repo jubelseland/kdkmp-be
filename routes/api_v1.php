@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\Member\MemberPaymentPinController;
 use App\Http\Controllers\Api\Member\MemberResignationController;
 use App\Http\Controllers\Api\Member\NotificationController;
 use App\Http\Controllers\Api\Member\PaymentMethodController;
+use App\Http\Controllers\Api\Member\RatMeetingController;
 use App\Http\Controllers\Api\Member\ShuController;
 use App\Http\Controllers\Api\Order\CartController;
 use App\Http\Controllers\Api\Order\OrderController;
@@ -237,6 +238,20 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
                 Route::get('/', 'index');
                 Route::get('/summary', 'summary');
                 Route::get('/{id}', 'show');
+            });
+
+            // e-RAT: undangan, bahan, konfirmasi hadir, check-in mandiri
+            Route::prefix('member/rat')->middleware('member.access')->controller(RatMeetingController::class)->group(function () {
+                Route::get('/meetings', 'index');
+                Route::get('/meetings/{id}', 'show')->whereNumber('id');
+                Route::get('/meetings/{id}/documents/{type}', 'document')->whereNumber('id')->whereIn('type', ['board_report', 'supervisor_report', 'work_plan']);
+                Route::get('/meetings/{id}/materials/{materialId}', 'material')->whereNumber(['id', 'materialId']);
+
+                Route::middleware('throttle:transactions')->group(function () {
+                    Route::post('/meetings/{id}/rsvp', 'rsvp')->whereNumber('id');
+                    Route::post('/meetings/{id}/check-in', 'checkIn')->whereNumber('id');
+                    Route::post('/meetings/{id}/agenda/{agendaId}/vote', 'vote')->whereNumber(['id', 'agendaId']);
+                });
             });
 
             // Loans

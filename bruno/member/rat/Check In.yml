@@ -1,0 +1,20 @@
+info:
+  name: Check In
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{base_url}}/member/rat/meetings/{{rat_meeting_id}}/check-in"
+  auth: inherit
+
+runtime:
+  variables:
+    - name: rat_meeting_id
+      value: "1"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

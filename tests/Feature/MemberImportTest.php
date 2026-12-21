@@ -4,13 +4,19 @@ use App\Enums\CooperativeType;
 use App\Exports\MemberExport;
 use App\Exports\MemberTemplateDataSheet;
 use App\Exports\MemberTemplateExport;
+use App\Filament\Resources\Members\Pages\ListMembers;
 use App\Imports\MemberImport;
 use App\Models\Cooperative;
 use App\Models\Member;
 use App\Models\SavingType;
 use App\Models\User;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
+use Livewire\Livewire;
 use Maatwebsite\Excel\Facades\Excel;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
@@ -337,4 +343,50 @@ it('export anggota menampilkan label pekerjaan dan pendidikan', function (): voi
 
     expect($row[10])->toBe('Karyawan Swasta')
         ->and($row[11])->toBe('Sarjana (S1/D4)');
+});
+
+it('meringkas hasil impor tanpa menyimpan apa pun', function (): void {
+    $cooperative = createCooperativeForMemberImport();
+    Auth::login(User::factory()->create(['cooperative_id' => $cooperative->id]));
+    Member::create([
+        'cooperative_id' => $cooperative->id, 'nik' => '3201234567890001', 'full_name' => 'Nama Lama',
+        'gender' => 'male', 'phone' => '081200000001',
+    ]);
+    $users = User::query()->count();
+    $row = fn (string $name, string $nik): Collection => collect([
+        'nama_lengkap' => $name, 'jenis_kelamin' => 'L', 'nik' => $nik, 'no_telepon' => '081200000001',
+    ]);
+
+    $importer = new MemberImport(dryRun: true);
+    $importer->collection(collect([
+        $row('Nama Baru', '3201234567890001'),
+        $row('Orang Baru', '3201234567890002'),
+        $row('Ganda', '3201234567890002'),
+        $row('NIK Pendek', '123'),
+    ]));
+
+    expect(array_column($importer->getPreviewRows(), 'status'))->toBe(['update', 'new'])
+        ->and($importer->getPreviewRows()[0]['note'])->toContain('Berubah: nama')
+        ->and($importer->getFailureCount())->toBe(2)
+        ->and(Member::query()->count())->toBe(1)
+        ->and(Member::query()->value('full_name'))->toBe('Nama Lama')
+        ->and(User::query()->count())->toBe($users);
+});
+
+it('menampilkan pratinjau di modal setelah file dipilih', function (): void {
+    $cooperative = createCooperativeForMemberImport();
+    $cooperative->update(['slug' => 'koperasi-pratinjau']);
+    Gate::before(fn (): bool => true);
+    Filament::setCurrentPanel(Filament::getPanel('koperasi'));
+    Filament::setTenant($cooperative, isQuiet: true);
+    $this->actingAs(User::factory()->create(['cooperative_id' => $cooperative->id]));
+
+    $csv = "nama_lengkap,jenis_kelamin,nik,no_telepon\nOrang Pratinjau,L,3201234567890002,081200000002\n";
+
+    Livewire::test(ListMembers::class)
+        ->mountAction('import_excel')
+        ->setActionData(['file' => [UploadedFile::fake()->createWithContent('anggota.csv', $csv)]])
+        ->assertMountedActionModalSee(['1 baru', 'Orang Pratinjau']);
+
+    expect(Member::query()->count())->toBe(0);
 });

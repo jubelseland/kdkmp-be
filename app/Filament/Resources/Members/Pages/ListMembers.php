@@ -25,10 +25,13 @@ use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Maatwebsite\Excel\Facades\Excel;
 
 class ListMembers extends ListRecords
@@ -59,11 +62,13 @@ class ListMembers extends ListRecords
                         ')),
 
                     Toggle::make('activate')
+                        ->live()
                         ->label('Langsung aktifkan (tanpa persetujuan)')
                         ->helperText('Centang untuk anggota lama. Rekening simpanan dibuat otomatis; simpanan pokok yang sudah dibayar diisi lewat Impor Saldo Awal.')
                         ->visible(fn (): bool => Auth::user()?->can('Update:Member') ?? false),
 
                     FileUpload::make('file')
+                        ->live()
                         ->label('File Excel')
                         ->acceptedFileTypes([
                             'application/vnd.ms-excel',
@@ -75,10 +80,15 @@ class ListMembers extends ListRecords
                         ->disk('local')
                         ->directory('temp-imports')
                         ->visibility('private'),
+
+                    Placeholder::make('preview')
+                        ->label('Pratinjau (belum ada yang disimpan)')
+                        ->visible(fn (Get $get): bool => filled($get('file')))
+                        ->content(fn (Get $get): View => $this->importPreview($get('file'), (bool) $get('activate'))),
                 ])
                 ->modalHeading('Import Data Anggota')
                 ->modalSubmitActionLabel('Import')
-                ->modalWidth('md')
+                ->modalWidth('4xl')
                 ->action(function (array $data) {
                     try {
                         $filePath = Storage::disk('local')->path($data['file']);
@@ -362,6 +372,34 @@ class ListMembers extends ListRecords
                 'end' => Carbon::now()->endOfMonth()->format('Y-m-d'),
             ],
         };
+    }
+
+    /** Jalankan impor tanpa menyimpan, agar pengguna melihat hasilnya lebih dulu. */
+    private function importPreview(mixed $state, bool $activate): View
+    {
+        $file = collect(Arr::wrap($state))->first();
+        $importer = new MemberImport($activate, dryRun: true);
+        $failure = null;
+
+        if ($file instanceof TemporaryUploadedFile) {
+            // Disalin ke berkas lokal: disk unggahan sementara bisa berupa S3.
+            $path = tempnam(sys_get_temp_dir(), 'anggota').'.'.($file->getClientOriginalExtension() ?: 'xlsx');
+
+            try {
+                file_put_contents($path, $file->get());
+                Excel::import($importer, $path);
+            } catch (\Exception $exception) {
+                $failure = $exception->getMessage();
+            } finally {
+                @unlink($path);
+            }
+        }
+
+        return view('filament.members.import-preview', [
+            'failure' => $failure,
+            'errors' => $importer->getErrors(),
+            'rows' => collect($importer->getPreviewRows()),
+        ]);
     }
 
     /**

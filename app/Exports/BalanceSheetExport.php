@@ -28,9 +28,14 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
 
     protected array $balanceSheetData;
 
+    protected ?string $compareDate = null;
+
+    /** @var array<string, mixed>|null */
+    protected ?array $compareData = null;
+
     protected ?Cooperative $cooperative = null;
 
-    public function __construct(int $cooperativeId, string $reportDate)
+    public function __construct(int $cooperativeId, string $reportDate, ?string $compareDate = null)
     {
         $this->cooperativeId = $cooperativeId;
         $this->reportDate = $reportDate;
@@ -38,6 +43,16 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
 
         $service = new FinancialReportService;
         $this->balanceSheetData = $service->getBalanceSheet($cooperativeId, $reportDate);
+
+        if ($compareDate) {
+            $this->compareDate = $compareDate;
+            $this->compareData = $service->getBalanceSheet($cooperativeId, $compareDate);
+        }
+    }
+
+    protected function lastColumn(): string
+    {
+        return $this->compareData ? 'D' : 'B';
     }
 
     public function startCell(): string
@@ -45,7 +60,11 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
         return 'A5'; // Start data from row 5 (after header rows, tanpa summary cards)
     }
 
-    public function collection(): Collection
+    /**
+     * @param  array<string, mixed>  $data
+     * @return list<array<string, mixed>>
+     */
+    protected function buildRows(array $data): array
     {
         $rows = [];
 
@@ -60,7 +79,7 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
             'description' => 'Aset Lancar',
             'amount' => null,
         ];
-        foreach ($this->balanceSheetData['assets']['current_assets'] as $item) {
+        foreach ($data['assets']['current_assets'] as $item) {
             $rows[] = [
                 'type' => 'item',
                 'description' => $item['account_code'].' - '.$item['account_name'],
@@ -70,7 +89,7 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
         $rows[] = [
             'type' => 'subtotal',
             'description' => 'Total Aset Lancar',
-            'amount' => (float) $this->balanceSheetData['assets']['total_current_assets'],
+            'amount' => (float) $data['assets']['total_current_assets'],
         ];
         $rows[] = [
             'type' => 'empty',
@@ -82,7 +101,7 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
             'description' => 'Aset Tetap',
             'amount' => null,
         ];
-        foreach ($this->balanceSheetData['assets']['fixed_assets'] as $item) {
+        foreach ($data['assets']['fixed_assets'] as $item) {
             $rows[] = [
                 'type' => 'item',
                 'description' => $item['account_code'].' - '.$item['account_name'],
@@ -101,7 +120,7 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
         $rows[] = [
             'type' => 'subtotal',
             'description' => 'Total Aset Tetap',
-            'amount' => (float) $this->balanceSheetData['assets']['total_fixed_assets'],
+            'amount' => (float) $data['assets']['total_fixed_assets'],
         ];
         $rows[] = [
             'type' => 'empty',
@@ -113,7 +132,7 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
             'description' => 'Aset Tak Berwujud',
             'amount' => null,
         ];
-        foreach ($this->balanceSheetData['assets']['intangible_assets'] ?? [] as $item) {
+        foreach ($data['assets']['intangible_assets'] ?? [] as $item) {
             $rows[] = [
                 'type' => 'item',
                 'description' => $item['account_code'].' - '.$item['account_name'],
@@ -123,12 +142,12 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
         $rows[] = [
             'type' => 'subtotal',
             'description' => 'Total Aset Tak Berwujud',
-            'amount' => (float) ($this->balanceSheetData['assets']['total_intangible_assets'] ?? 0),
+            'amount' => (float) ($data['assets']['total_intangible_assets'] ?? 0),
         ];
         $rows[] = [
             'type' => 'total',
             'description' => 'Total Aset',
-            'amount' => (float) $this->balanceSheetData['assets']['total_assets'],
+            'amount' => (float) $data['assets']['total_assets'],
         ];
         $rows[] = [
             'type' => 'empty',
@@ -147,7 +166,7 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
             'description' => 'Kewajiban Jangka Pendek',
             'amount' => null,
         ];
-        foreach ($this->balanceSheetData['liabilities']['current_liabilities'] as $item) {
+        foreach ($data['liabilities']['current_liabilities'] as $item) {
             $rows[] = [
                 'type' => 'item',
                 'description' => $item['account_code'].' - '.$item['account_name'],
@@ -157,7 +176,7 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
         $rows[] = [
             'type' => 'subtotal',
             'description' => 'Total Kewajiban Jangka Pendek',
-            'amount' => (float) $this->balanceSheetData['liabilities']['total_current_liabilities'],
+            'amount' => (float) $data['liabilities']['total_current_liabilities'],
         ];
         $rows[] = [
             'type' => 'empty',
@@ -169,7 +188,7 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
             'description' => 'Kewajiban Jangka Panjang',
             'amount' => null,
         ];
-        foreach ($this->balanceSheetData['liabilities']['long_term_liabilities'] as $item) {
+        foreach ($data['liabilities']['long_term_liabilities'] as $item) {
             $rows[] = [
                 'type' => 'item',
                 'description' => $item['account_code'].' - '.$item['account_name'],
@@ -179,12 +198,12 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
         $rows[] = [
             'type' => 'subtotal',
             'description' => 'Total Kewajiban Jangka Panjang',
-            'amount' => (float) $this->balanceSheetData['liabilities']['total_long_term_liabilities'],
+            'amount' => (float) $data['liabilities']['total_long_term_liabilities'],
         ];
         $rows[] = [
             'type' => 'total',
             'description' => 'Total Kewajiban',
-            'amount' => (float) $this->balanceSheetData['liabilities']['total_liabilities'],
+            'amount' => (float) $data['liabilities']['total_liabilities'],
         ];
         $rows[] = [
             'type' => 'empty',
@@ -198,7 +217,7 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
             'description' => 'EKUITAS',
             'amount' => null,
         ];
-        foreach ($this->balanceSheetData['equity']['equity_accounts'] as $item) {
+        foreach ($data['equity']['equity_accounts'] as $item) {
             $rows[] = [
                 'type' => 'item',
                 'description' => (filled($item['account_code']) ? $item['account_code'].' - ' : '').$item['account_name'],
@@ -208,7 +227,7 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
         $rows[] = [
             'type' => 'total',
             'description' => 'Total Ekuitas',
-            'amount' => (float) $this->balanceSheetData['equity']['total_equity'],
+            'amount' => (float) $data['equity']['total_equity'],
         ];
         $rows[] = [
             'type' => 'empty',
@@ -218,27 +237,58 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
         $rows[] = [
             'type' => 'grandtotal',
             'description' => 'Total Kewajiban dan Ekuitas',
-            'amount' => (float) $this->balanceSheetData['total_liabilities_and_equity'],
+            'amount' => (float) $data['total_liabilities_and_equity'],
         ];
+
+        return $rows;
+    }
+
+    public function collection(): Collection
+    {
+        $rows = $this->buildRows($this->balanceSheetData);
+
+        if ($this->compareData) {
+            $compare = [];
+
+            foreach ($this->buildRows($this->compareData) as $row) {
+                $compare[$row['type'].'|'.$row['description']] = $row['amount'];
+            }
+
+            foreach ($rows as &$row) {
+                $row['compare'] = $row['amount'] === null ? null : (float) ($compare[$row['type'].'|'.$row['description']] ?? 0);
+            }
+            unset($row);
+        }
 
         return collect($rows);
     }
 
     public function headings(): array
     {
+        if (! $this->compareData) {
+            return ['Keterangan', 'Jumlah (Rp)'];
+        }
+
         return [
             'Keterangan',
-            'Jumlah (Rp)',
+            Carbon::parse($this->reportDate)->format('d/m/Y'),
+            Carbon::parse($this->compareDate)->format('d/m/Y'),
+            'Selisih',
         ];
     }
 
     public function map($row): array
     {
         // Hanya return description dan amount, tanpa type
-        return [
-            $row['description'],
-            $row['amount'] !== null ? (float) $row['amount'] : '',
-        ];
+        $amount = $row['amount'] !== null ? (float) $row['amount'] : '';
+
+        if (! $this->compareData) {
+            return [$row['description'], $amount];
+        }
+
+        $compare = $row['compare'] ?? null;
+
+        return [$row['description'], $amount, $compare ?? '', $amount !== '' && $compare !== null ? $amount - $compare : ''];
     }
 
     public function columnWidths(): array
@@ -246,6 +296,8 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
         return [
             'A' => 60,  // Keterangan
             'B' => 20,  // Jumlah
+            'C' => 20,  // Pembanding
+            'D' => 20,  // Selisih
         ];
     }
 
@@ -261,7 +313,7 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
         // Add header rows
         // Row 1: Title "LAPORAN POSISI KEUANGAN"
         $sheet->setCellValue('A1', 'LAPORAN POSISI KEUANGAN');
-        $sheet->mergeCells('A1:B1');
+        $sheet->mergeCells('A1:'.$this->lastColumn().'1');
         $sheet->getStyle('A1')->applyFromArray([
             'font' => [
                 'bold' => true,
@@ -276,7 +328,7 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
 
         // Row 2: Cooperative name
         $sheet->setCellValue('A2', $cooperativeName);
-        $sheet->mergeCells('A2:B2');
+        $sheet->mergeCells('A2:'.$this->lastColumn().'2');
         $sheet->getStyle('A2')->applyFromArray([
             'font' => [
                 'bold' => true,
@@ -291,7 +343,7 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
 
         // Row 3: Date
         $sheet->setCellValue('A3', $dateText);
-        $sheet->mergeCells('A3:B3');
+        $sheet->mergeCells('A3:'.$this->lastColumn().'3');
         $sheet->getStyle('A3')->applyFromArray([
             'font' => [
                 'size' => 12,
@@ -307,7 +359,7 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
         $sheet->getRowDimension(4)->setRowHeight(10);
 
         // Row 5: Headers (from WithHeadings) - Background merah dengan teks putih (konsisten dengan Neraca Saldo & Buku Besar)
-        $sheet->getStyle('A5:B5')->applyFromArray([
+        $sheet->getStyle('A5:'.$this->lastColumn().'5')->applyFromArray([
             'font' => [
                 'bold' => true,
                 'size' => 12,
@@ -339,6 +391,7 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
             AfterSheet::class => function (AfterSheet $event) {
                 $sheet = $event->sheet->getDelegate();
                 $highestRow = $sheet->getHighestRow();
+                $lastCol = $this->lastColumn();
 
                 // Style data rows
                 $dataStartRow = 6; // After header row (row 5)
@@ -348,7 +401,7 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
                 $collection = $this->collection();
                 foreach ($collection as $row) {
                     $rowType = $row['type'];
-                    $rowStyle = $sheet->getStyle("A{$currentRow}:B{$currentRow}");
+                    $rowStyle = $sheet->getStyle("A{$currentRow}:{$lastCol}{$currentRow}");
 
                     // Tidak perlu border untuk semua rows (clean format, sesuai gambar)
                     // Hanya total rows yang punya background color untuk emphasis
@@ -391,9 +444,9 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
                                 ],
                             ]);
                             if ($row['amount'] !== null) {
-                                $sheet->getStyle("B{$currentRow}")->getNumberFormat()
+                                $sheet->getStyle("B{$currentRow}:{$lastCol}{$currentRow}")->getNumberFormat()
                                     ->setFormatCode('#,##0');
-                                $sheet->getStyle("B{$currentRow}")->getAlignment()
+                                $sheet->getStyle("B{$currentRow}:{$lastCol}{$currentRow}")->getAlignment()
                                     ->setHorizontal(Alignment::HORIZONTAL_RIGHT);
                             }
                             break;
@@ -410,9 +463,9 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
                                 ],
                             ]);
                             if ($row['amount'] !== null) {
-                                $sheet->getStyle("B{$currentRow}")->getNumberFormat()
+                                $sheet->getStyle("B{$currentRow}:{$lastCol}{$currentRow}")->getNumberFormat()
                                     ->setFormatCode('#,##0');
-                                $sheet->getStyle("B{$currentRow}")->getAlignment()
+                                $sheet->getStyle("B{$currentRow}:{$lastCol}{$currentRow}")->getAlignment()
                                     ->setHorizontal(Alignment::HORIZONTAL_RIGHT);
                             }
                             break;
@@ -436,9 +489,9 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
                                 ],
                             ]);
                             if ($row['amount'] !== null) {
-                                $sheet->getStyle("B{$currentRow}")->getNumberFormat()
+                                $sheet->getStyle("B{$currentRow}:{$lastCol}{$currentRow}")->getNumberFormat()
                                     ->setFormatCode('#,##0');
-                                $sheet->getStyle("B{$currentRow}")->getAlignment()
+                                $sheet->getStyle("B{$currentRow}:{$lastCol}{$currentRow}")->getAlignment()
                                     ->setHorizontal(Alignment::HORIZONTAL_RIGHT);
                             }
                             break;
@@ -456,9 +509,9 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
                                 ],
                             ]);
                             if ($row['amount'] !== null) {
-                                $sheet->getStyle("B{$currentRow}")->getNumberFormat()
+                                $sheet->getStyle("B{$currentRow}:{$lastCol}{$currentRow}")->getNumberFormat()
                                     ->setFormatCode('#,##0');
-                                $sheet->getStyle("B{$currentRow}")->getAlignment()
+                                $sheet->getStyle("B{$currentRow}:{$lastCol}{$currentRow}")->getAlignment()
                                     ->setHorizontal(Alignment::HORIZONTAL_RIGHT);
                             }
                             break;
@@ -476,9 +529,9 @@ class BalanceSheetExport implements FromCollection, WithColumnWidths, WithCustom
                                 ],
                             ]);
                             if ($row['amount'] !== null) {
-                                $sheet->getStyle("B{$currentRow}")->getNumberFormat()
+                                $sheet->getStyle("B{$currentRow}:{$lastCol}{$currentRow}")->getNumberFormat()
                                     ->setFormatCode('#,##0');
-                                $sheet->getStyle("B{$currentRow}")->getAlignment()
+                                $sheet->getStyle("B{$currentRow}:{$lastCol}{$currentRow}")->getAlignment()
                                     ->setHorizontal(Alignment::HORIZONTAL_RIGHT);
                             }
                             break;

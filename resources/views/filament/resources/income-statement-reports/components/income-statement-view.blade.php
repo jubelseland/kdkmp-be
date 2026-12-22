@@ -120,8 +120,10 @@ count($incomeStatement['expenses']) > 0;
     </x-filament::section>
   </div>
 
-   $memberSummary = $incomeStatement['member_summary'] ?? null; 
-  ($memberSummary && ($memberSummary['member'] + $memberSummary['non_member']) > 0)
+  @php
+    $memberSummary = $incomeStatement['member_summary'] ?? null;
+  @endphp
+  @if($memberSummary && ($memberSummary['member'] + $memberSummary['non_member']) > 0)
   <x-filament::section>
     <x-slot name="heading">Pendapatan Usaha: Anggota dan Non Anggota</x-slot>
     <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -143,7 +145,7 @@ count($incomeStatement['expenses']) > 0;
       </div>
     </div>
   </x-filament::section>
-  
+  @endif
 
   <!-- Hierarchical Table -->
   <x-filament::section>

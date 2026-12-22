@@ -86,6 +86,35 @@ it('meringkas pendapatan usaha dari anggota dan non anggota', function (): void 
         ->and($summary['member_percentage'])->toBe(86.67);
 });
 
+it('merender laporan hasil usaha dan hanya menampilkan ringkasan anggota bila ada datanya', function (): void {
+    $render = fn (): string => view('filament.resources.income-statement-reports.components.income-statement-view', [
+        'incomeStatement' => (new FinancialReportService)->getIncomeStatement($this->cooperative->id, '2026-01-01', '2026-12-31'),
+        'startDate' => '2026-01-01',
+        'endDate' => '2026-12-31',
+    ])->render();
+
+    // Hanya beban: laporan tampil tanpa ringkasan anggota.
+    ($this->post)('2026-03-01', ['5214' => [100_000, 0], '1101' => [0, 100_000]]);
+    expect($render())
+        ->toContain('Detail Laporan Perhitungan Hasil Usaha')
+        ->not->toContain('Pendapatan Usaha: Anggota dan Non Anggota')
+        ->not->toContain('$memberSummary');
+
+    $summary = [
+        'member' => 300_000, 'non_member' => 100_000, 'member_percentage' => 75.0, 'undifferentiated' => 0,
+    ];
+    $statement = (new FinancialReportService)->getIncomeStatement($this->cooperative->id, '2026-01-01', '2026-12-31');
+
+    expect(view('filament.resources.income-statement-reports.components.income-statement-view', [
+        'incomeStatement' => [...$statement, 'member_summary' => $summary],
+        'startDate' => '2026-01-01',
+        'endDate' => '2026-12-31',
+    ])->render())
+        ->toContain('Pendapatan Usaha: Anggota dan Non Anggota')
+        ->toContain('Rp 300.000')
+        ->toContain('75,0%');
+});
+
 it('jurnal penutup memakai akun SHU dan ikhtisar milik koperasi bila ada', function (): void {
     foreach (['3106' => 'SHU Koperasi Ini', '3108' => 'Ikhtisar Koperasi Ini'] as $code => $name) {
         ChartOfAccount::create([

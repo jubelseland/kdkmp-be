@@ -15,9 +15,9 @@ class GenerateClosingEntriesAction
     public static function make(): Action
     {
         return Action::make('generate_closing_entries')
-            ->label('Generate Jurnal Penutup')
+            ->label('Buat Jurnal Penutup')
             ->icon('heroicon-o-document-plus')
-            ->color('warning')
+            ->color('gray')
             ->form([
                 DatePicker::make('start_date')
                     ->label('Tanggal Mulai')
@@ -113,7 +113,7 @@ class GenerateClosingEntriesAction
                         ->send();
                 } catch (\Exception $e) {
                     Notification::make()
-                        ->title('Gagal Generate Jurnal Penutup')
+                        ->title('Gagal Membuat Jurnal Penutup')
                         ->body($e->getMessage())
                         ->danger()
                         ->duration(10000)

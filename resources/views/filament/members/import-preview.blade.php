@@ -1,5 +1,4 @@
 @php
-    $limit = 100;
     $counts = $rows->countBy('status');
     $statuses = ['new' => ['Baru', '#16a34a'], 'update' => ['Diperbarui', '#d97706'], 'same' => ['Tidak berubah', '#6b7280']];
     $cell = 'padding:6px 8px;border-bottom:1px solid rgba(128,128,128,.25);text-align:left;vertical-align:top;';
@@ -24,19 +23,9 @@
             <p style="margin-bottom:8px;">Baris gagal akan dilewati. Perbaiki di Excel lalu unggah ulang, atau lanjutkan untuk mengimpor baris lainnya.</p>
         @endif
 
-        <div style="max-height:320px;overflow:auto;">
-            <table style="width:100%;border-collapse:collapse;">
-                <thead>
-                    <tr>
-                        <th style="{{ $cell }}">Baris</th>
-                        <th style="{{ $cell }}">Nama / NIK</th>
-                        <th style="{{ $cell }}">Hasil</th>
-                        <th style="{{ $cell }}">Keterangan</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (array_slice($errors, 0, $limit) as $error)
-                        <tr>
+        <x-import-preview-table :headers="['Baris', 'Nama / NIK', 'Hasil', 'Keterangan']" placeholder="Cari nama atau NIK">
+                    @foreach ($errors as $error)
+                        <tr data-search="{{ mb_strtolower(($error['data']['nama_lengkap'] ?? '').' '.($error['data']['nik'] ?? '').' gagal') }}">
                             <td style="{{ $cell }}">{{ $error['row'] }}</td>
                             <td style="{{ $cell }}">{{ $error['data']['nama_lengkap'] ?? '-' }}<br>{{ $error['data']['nik'] ?? '-' }}</td>
                             <td style="{{ $cell }}color:#dc2626;">Gagal</td>
@@ -44,8 +33,8 @@
                         </tr>
                     @endforeach
 
-                    @foreach ($rows->sortBy(fn (array $row): array => [$row['warning'] === null, array_search($row['status'], array_keys($statuses), true)])->take($limit) as $row)
-                        <tr>
+                    @foreach ($rows->sortBy(fn (array $row): array => [$row['warning'] === null, array_search($row['status'], array_keys($statuses), true)]) as $row)
+                        <tr data-search="{{ mb_strtolower($row['name'].' '.$row['nik'].' '.$statuses[$row['status']][0]) }}">
                             <td style="{{ $cell }}">{{ $row['row'] }}</td>
                             <td style="{{ $cell }}">{{ $row['name'] }}<br>{{ $row['nik'] }}</td>
                             <td style="{{ $cell }}color:{{ $statuses[$row['status']][1] }};">{{ $statuses[$row['status']][0] }}</td>
@@ -56,12 +45,6 @@
                             </td>
                         </tr>
                     @endforeach
-                </tbody>
-            </table>
-        </div>
-
-        @if ($rows->count() > $limit || count($errors) > $limit)
-            <p style="margin-top:8px;">Hanya {{ $limit }} baris pertama tiap kelompok yang ditampilkan; semuanya tetap diproses.</p>
-        @endif
+        </x-import-preview-table>
     @endif
 </div>

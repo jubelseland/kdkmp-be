@@ -17,6 +17,7 @@ use Carbon\Carbon;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
@@ -24,6 +25,8 @@ use Livewire\Livewire;
 use Maatwebsite\Excel\Excel as ExcelWriter;
 use Maatwebsite\Excel\Facades\Excel;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 uses(RefreshDatabase::class);
 
@@ -137,12 +140,116 @@ it('menyediakan menu saldo awal di halaman rekening simpanan', function (): void
         ->assertFileDownloaded('Templat_Saldo_Awal_Simpanan.xlsx');
 });
 
-it('menulis NIK pada templat sebagai teks utuh', function (): void {
+it('menulis templat berisi nomor anggota dan nama tanpa NIK', function (): void {
     $path = tempnam(sys_get_temp_dir(), 'templat');
     file_put_contents($path, Excel::raw(new SavingOpeningBalanceTemplateExport($this->cooperative), ExcelWriter::XLSX));
 
     $sheet = IOFactory::load($path)->getActiveSheet();
     unlink($path);
 
-    expect($sheet->getCell('B2')->getValue())->toBe('3201000000000001');
+    expect($sheet->rangeToArray('A1:C2'))->toBe([
+        ['no_anggota', 'nama', 'simpanan_pokok'],
+        ['AGT-001', 'Anggota Lama', ''],
+    ]);
+});
+
+it('menyertakan lembar isian dan petunjuk pada templat', function (): void {
+    $path = tempnam(sys_get_temp_dir(), 'templat');
+    file_put_contents($path, Excel::raw(new SavingOpeningBalanceTemplateExport($this->cooperative), ExcelWriter::XLSX));
+
+    $book = IOFactory::load($path);
+    unlink($path);
+
+    expect($book->getSheetNames())->toBe(['Saldo Awal', 'Petunjuk'])
+        ->and($book->getSheet(0)->getCell('C2')->getDataValidation()->getFormula1())->toBe('0');
+});
+
+it('memeriksa berkas di pratinjau tanpa menyimpan apa pun', function (): void {
+    $row = ['no_anggota' => 'AGT-001', 'simpanan_wajib' => 600000, 'simpanan_sukarela' => 250000];
+
+    $result = app(SavingOpeningBalanceService::class)->preview(
+        $this->cooperative,
+        [$row, $row, ['no_anggota' => 'TIDAK-ADA', 'simpanan_wajib' => 1000]],
+        Carbon::parse('2025-12-31'),
+    );
+
+    expect($result['rows'])->toHaveCount(1)
+        ->and($result['totals'])->toBe(['pokok' => 0.0, 'wajib' => 600000.0, 'sukarela' => 250000.0])
+        ->and($result['errors'])->toHaveCount(2)
+        ->and(SavingAccount::query()->whereNotNull('opening_imported_at')->count())->toBe(0);
+});
+
+it('menampilkan pratinjau lalu mengimpor berkas yang diunggah', function (): void {
+    Filament::setCurrentPanel(Filament::getPanel('koperasi'));
+    Filament::setTenant($this->cooperative, isQuiet: true);
+    $this->actingAs(User::factory()->create(['cooperative_id' => $this->cooperative->id]));
+
+    $book = new Spreadsheet;
+    $book->getActiveSheet()->fromArray([
+        ['no_anggota', 'nik', 'nama', 'simpanan_pokok', 'simpanan_wajib', 'simpanan_sukarela'],
+        ['AGT-001', null, null, 100000, 600000, null],
+    ]);
+    $path = tempnam(sys_get_temp_dir(), 'saldo');
+    (new Xlsx($book))->save($path);
+    $file = UploadedFile::fake()->createWithContent('saldo.xlsx', file_get_contents($path));
+    unlink($path);
+
+    Livewire::test(ListSavingAccounts::class)
+        ->mountAction('importOpeningBalance')
+        ->setActionData(['file' => $file])
+        ->assertMountedActionModalSee('Rp 700.000')
+        ->callMountedAction()
+        ->assertNotified('Impor saldo awal berhasil');
+
+    expect((float) openingAccount($this->member, 'SW')->balance)->toBe(600000.0);
+});
+
+it('tidak menagih simpanan pokok dua kali, sebelum atau sesudah anggota diaktifkan', function (bool $activatedFirst): void {
+    if ($activatedFirst) {
+        $this->member->createSimpananPokokObligation();
+    }
+
+    importOpeningRows($this->cooperative, ['no_anggota' => 'AGT-001', 'simpanan_pokok' => 100000]);
+
+    $this->member->createSimpananPokokObligation();
+    $this->member->createAllSavingAccounts();
+
+    $obligation = SavingObligation::query()->where('member_id', $this->member->id)->sole();
+
+    expect($obligation->status)->toBe('paid')
+        ->and((float) openingAccount($this->member, 'SP')->balance)->toBe(100000.0);
+})->with(['diaktifkan lalu diimpor' => true, 'diimpor lalu diaktifkan' => false]);
+
+it('memperingatkan tagihan yang tetap belum lunas setelah impor', function (): void {
+    $this->member->createSimpananPokokObligation();
+    $wajib = SavingType::query()->where('code', 'SW')->sole();
+    foreach ([12, 1] as $month) {
+        SavingObligation::query()->create([
+            'cooperative_id' => $this->cooperative->id, 'member_id' => $this->member->id, 'saving_type_id' => $wajib->id,
+            'period_year' => $month === 12 ? 2025 : 2026, 'period_month' => $month, 'status' => 'pending',
+        ]);
+    }
+
+    $preview = fn (array $row): array => app(SavingOpeningBalanceService::class)
+        ->preview($this->cooperative, [['no_anggota' => 'AGT-001'] + $row], Carbon::parse('2025-12-31'))['warnings'];
+
+    $short = $preview(['simpanan_pokok' => 50000]);
+    $full = $preview(['simpanan_pokok' => 100000]);
+
+    expect($short)->toHaveCount(2)
+        ->and($short[0])->toContain('1 anggota masih akan ditagih', 'Anggota Lama')
+        ->and($full)->toHaveCount(1)
+        ->and($full[0])->toStartWith('1 tagihan simpanan bulanan');
+});
+
+it('menyertakan semua baris di pratinjau untuk dipaginasi di browser', function (): void {
+    $rows = collect(range(1, 150))->map(fn (int $i): array => ['number' => "AGT-{$i}", 'name' => "Anggota {$i}", 'amounts' => ['wajib' => 1000.0]])->all();
+
+    $html = view('filament.resources.saving-accounts.components.opening-balance-preview', [
+        'failure' => null,
+        'result' => ['rows' => $rows, 'totals' => ['pokok' => 0.0, 'wajib' => 150000.0, 'sukarela' => 0.0], 'errors' => [], 'warnings' => []],
+    ])->render();
+
+    expect(substr_count($html, 'data-search='))->toBe(150)
+        ->and($html)->toContain('data-search="anggota 150 agt-150"', 'Cari nama atau nomor anggota', 'perPage: 25');
 });

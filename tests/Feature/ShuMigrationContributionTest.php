@@ -105,7 +105,7 @@ it('menyertakan lembar petunjuk dan pembatas angka di templat', function (): voi
     $book = IOFactory::load(Storage::disk('local')->path('jasa.xlsx'));
 
     expect($book->getSheetNames())->toBe(['Jasa Usaha', 'Petunjuk'])
-        ->and($book->getSheet(0)->getCell('D2')->getDataValidation()->getType())->toBe(DataValidation::TYPE_DECIMAL)
+        ->and($book->getSheet(0)->getCell('C2')->getDataValidation()->getType())->toBe(DataValidation::TYPE_DECIMAL)
         ->and($book->getSheet(1)->getCell('A1')->getValue())->toContain('01/01/2026');
 });
 

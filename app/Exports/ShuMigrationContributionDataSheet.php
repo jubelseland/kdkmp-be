@@ -35,7 +35,7 @@ class ShuMigrationContributionDataSheet extends DefaultValueBinder implements Fr
 
     public function headings(): array
     {
-        return ['no_anggota', 'nik', 'nama', 'total_belanja', 'jasa_pinjaman'];
+        return ['no_anggota', 'nama', 'total_belanja', 'jasa_pinjaman'];
     }
 
     public function collection(): Collection
@@ -52,17 +52,16 @@ class ShuMigrationContributionDataSheet extends DefaultValueBinder implements Fr
             ->get()
             ->map(fn (Member $member): array => [
                 $member->member_number,
-                $member->nik,
                 $member->full_name,
                 $existing->has($member->id) ? (float) $existing[$member->id]->trade_amount : null,
                 $existing->has($member->id) ? (float) $existing[$member->id]->loan_interest_amount : null,
             ]);
     }
 
-    /** Nomor anggota dan NIK ditulis sebagai teks; sebagai angka, NIK 16 digit dibulatkan Excel. */
+    /** Nomor anggota ditulis sebagai teks; sebagai angka, nol di depannya hilang. */
     public function bindValue(Cell $cell, mixed $value): bool
     {
-        if (in_array($cell->getColumn(), ['A', 'B'], true) && $value !== null) {
+        if ($cell->getColumn() === 'A' && $value !== null) {
             $cell->setValueExplicit((string) $value, DataType::TYPE_STRING);
 
             return true;
@@ -73,22 +72,22 @@ class ShuMigrationContributionDataSheet extends DefaultValueBinder implements Fr
 
     public function columnFormats(): array
     {
-        return ['B' => NumberFormat::FORMAT_TEXT];
+        return ['A' => NumberFormat::FORMAT_TEXT];
     }
 
     public function styles(Worksheet $sheet): array
     {
-        $sheet->getStyle('A1:E1')->applyFromArray([
+        $sheet->getStyle('A1:D1')->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'DC2626']],
         ]);
-        $sheet->freezePane('D2');
+        $sheet->freezePane('C2');
 
-        $range = 'D2:E'.self::LAST_ROW;
+        $range = 'C2:D'.self::LAST_ROW;
         $sheet->getStyle($range)->getNumberFormat()->setFormatCode('#,##0');
 
         // Teks dan angka negatif ditolak Excel saat diisi; impor tetap memvalidasi ulang di server.
-        $sheet->getCell('D2')->getDataValidation()
+        $sheet->getCell('C2')->getDataValidation()
             ->setType(DataValidation::TYPE_DECIMAL)
             ->setOperator(DataValidation::OPERATOR_GREATERTHANOREQUAL)
             ->setFormula1('0')

@@ -12,6 +12,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
 
@@ -110,32 +111,48 @@ class SavingTypeForm
                             ->columnSpanFull(),
                     ]),
                 Section::make('Jasa Simpanan')
-                    ->description('Bunga atas saldo anggota. Biarkan 0 bila jenis simpanan ini tidak diberi jasa. Sesuaikan dengan AD/ART atau keputusan RAT.')
+                    ->description('Bunga atas saldo anggota. Sesuaikan dengan AD/ART atau keputusan RAT.')
                     ->columns(2)
                     ->schema([
+                        // Bukan kolom sendiri: jasa dianggap aktif bila tarifnya di atas 0.
+                        Toggle::make('has_interest')
+                            ->label('Beri Jasa Simpanan')
+                            ->default(false)
+                            ->live()
+                            // Tarif 0 bawaan dikosongkan agar pengurus langsung mengisi angkanya.
+                            ->afterStateUpdated(function (bool $state, Get $get, Set $set): void {
+                                if ($state && (float) $get('interest_rate') <= 0) {
+                                    $set('interest_rate', null);
+                                }
+                            })
+                            ->dehydrated(false)
+                            ->afterStateHydrated(fn (Toggle $component, ?SavingType $record) => $component->state((float) ($record?->interest_rate ?? 0) > 0))
+                            ->columnSpanFull(),
                         TextInput::make('interest_rate')
                             ->label('Tarif per Tahun')
                             ->suffix('%')
                             ->numeric()
-                            ->minValue(0)
+                            ->minValue(fn (Get $get): float => $get('has_interest') ? 0.01 : 0)
                             ->maxValue(100)
                             ->step(0.01)
-                            ->default(0)
-                            ->live(onBlur: true)
-                            ->required(),
+                            ->visible(fn (Get $get): bool => (bool) $get('has_interest'))
+                            // Toggle mati menyimpan 0, walau isiannya tersembunyi.
+                            ->dehydratedWhenHidden()
+                            ->dehydrateStateUsing(fn ($state, Get $get) => $get('has_interest') ? $state : 0)
+                            ->required(fn (Get $get): bool => (bool) $get('has_interest')),
                         Select::make('interest_basis')
                             ->label('Dihitung dari')
                             ->options(SavingInterestBasis::class)
                             ->default(SavingInterestBasis::DailyAverage->value)
                             ->selectablePlaceholder(false)
-                            ->visible(fn (Get $get): bool => (float) $get('interest_rate') > 0)
+                            ->visible(fn (Get $get): bool => (bool) $get('has_interest'))
                             ->required(),
                         Select::make('interest_payout')
                             ->label('Cara Bayar')
                             ->options(SavingInterestPayout::class)
                             ->default(SavingInterestPayout::ToBalance->value)
                             ->selectablePlaceholder(false)
-                            ->visible(fn (Get $get): bool => (float) $get('interest_rate') > 0)
+                            ->visible(fn (Get $get): bool => (bool) $get('has_interest'))
                             ->required(),
                     ]),
             ])->columns(1);

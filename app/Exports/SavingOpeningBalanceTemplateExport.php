@@ -3,51 +3,47 @@
 namespace App\Exports;
 
 use App\Models\Cooperative;
-use App\Models\Member;
-use Illuminate\Support\Collection;
-use Maatwebsite\Excel\Concerns\FromCollection;
-use Maatwebsite\Excel\Concerns\ShouldAutoSize;
-use Maatwebsite\Excel\Concerns\WithColumnFormatting;
-use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
-use Maatwebsite\Excel\Concerns\WithHeadings;
-use PhpOffice\PhpSpreadsheet\Cell\Cell;
-use PhpOffice\PhpSpreadsheet\Cell\DataType;
-use PhpOffice\PhpSpreadsheet\Cell\DefaultValueBinder;
-use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
+use Maatwebsite\Excel\Concerns\Export;
+use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 
-/** Templat saldo awal: seluruh anggota koperasi sudah terisi, pengurus tinggal mengisi nominal. */
-class SavingOpeningBalanceTemplateExport extends DefaultValueBinder implements FromCollection, ShouldAutoSize, WithColumnFormatting, WithCustomValueBinder, WithHeadings
+class SavingOpeningBalanceTemplateExport implements Export, WithMultipleSheets
 {
     public function __construct(private readonly Cooperative $cooperative) {}
 
-    public function headings(): array
+    /**
+     * @return array<int, SavingOpeningBalanceDataSheet|TemplateGuideSheet>
+     */
+    public function sheets(): array
     {
-        return ['no_anggota', 'nik', 'nama', 'simpanan_pokok', 'simpanan_wajib', 'simpanan_sukarela'];
+        return [
+            new SavingOpeningBalanceDataSheet($this->cooperative),
+            $this->guide(),
+        ];
     }
 
-    public function collection(): Collection
+    private function guide(): TemplateGuideSheet
     {
-        return Member::query()
-            ->where('cooperative_id', $this->cooperative->id)
-            ->orderBy('member_number')
-            ->get()
-            ->map(fn (Member $member): array => [$member->member_number, $member->nik, $member->full_name, null, null, null]);
-    }
-
-    /** Nomor anggota dan NIK ditulis sebagai teks; sebagai angka, NIK 16 digit dibulatkan Excel. */
-    public function bindValue(Cell $cell, mixed $value): bool
-    {
-        if (in_array($cell->getColumn(), ['A', 'B'], true) && $value !== null) {
-            $cell->setValueExplicit((string) $value, DataType::TYPE_STRING);
-
-            return true;
-        }
-
-        return parent::bindValue($cell, $value);
-    }
-
-    public function columnFormats(): array
-    {
-        return ['B' => NumberFormat::FORMAT_TEXT];
+        return new TemplateGuideSheet(
+            [
+                'Isi lembar "Saldo Awal" dengan saldo simpanan tiap anggota pada akhir tanggal cut-off.',
+                'Cocokkan total tiap jenis simpanan dengan akun simpanan pada jurnal Saldo Awal.',
+            ],
+            [
+                ['no_anggota', 'Sudah terisi', 'A-001', 'Jangan diubah; dipakai untuk mengenali anggota'],
+                ['nama', 'Sudah terisi', 'Budi Santoso', 'Hanya keterangan, tidak diimpor'],
+                ['simpanan_pokok', 'Bila ada', '100000', 'Simpanan pokok yang sudah dibayar; tidak ditagih lagi'],
+                ['simpanan_wajib', 'Bila ada', '600000', 'Total simpanan wajib yang terkumpul'],
+                ['simpanan_sukarela', 'Bila ada', '250000', 'Saldo simpanan sukarela'],
+            ],
+            [
+                'Kosong / 0' => 'Jenis simpanan itu dilewati.',
+                'Unggah ulang' => 'Saldo yang sudah pernah diimpor ditolak, tidak diganti.',
+                'File' => '.xls / .xlsx, maksimal 5 MB',
+            ],
+            [
+                ['A-001', 'Budi Santoso', '100000', '600000', '250000'],
+                ['A-002', 'Siti Aminah', '100000', '450000', ''],
+            ],
+        );
     }
 }

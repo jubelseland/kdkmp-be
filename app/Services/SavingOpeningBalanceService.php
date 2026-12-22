@@ -82,22 +82,114 @@ class SavingOpeningBalanceService
 
         return DB::transaction(function () use ($cooperative, $member, $amounts, $cutoff): int {
             foreach ($amounts as $keyword => $amount) {
-                $type = SavingType::query()
-                    ->where('cooperative_id', $cooperative->id)
-                    ->where('is_active', true)
-                    ->where('name', 'like', "%{$keyword}%")
-                    ->orderBy('id')
-                    ->first();
-
-                if (! $type) {
-                    throw new \Exception("Jenis simpanan {$keyword} belum dibuat atau tidak aktif.");
-                }
-
-                $this->fillAccount($member, $type, $amount, $cutoff);
+                $this->fillAccount($member, $this->savingType($cooperative, $keyword), $amount, $cutoff);
             }
 
             return count($amounts);
         });
+    }
+
+    /**
+     * Periksa isi berkas dengan aturan yang sama seperti impor, tanpa menyimpan apa pun.
+     *
+     * @param  iterable<int, array<string, mixed>>  $rows
+     * @return array{rows: list<array{number: ?string, name: string, amounts: array<string, float>}>, totals: array<string, float>, errors: list<string>, warnings: list<string>}
+     */
+    public function preview(Cooperative $cooperative, iterable $rows, CarbonInterface $cutoff): array
+    {
+        $result = ['rows' => [], 'totals' => array_fill_keys(array_values(self::COLUMNS), 0.0), 'errors' => []];
+        $seen = [];
+        $pokok = [];
+
+        foreach ($rows as $index => $row) {
+            try {
+                $amounts = $this->amounts($row);
+
+                if ($amounts === []) {
+                    continue;
+                }
+
+                $member = $this->findMember($cooperative, $row);
+
+                foreach (array_keys($amounts) as $keyword) {
+                    $type = $this->savingType($cooperative, $keyword);
+
+                    if (isset($seen[$member->id][$type->id])) {
+                        throw new \Exception("Saldo {$type->name} anggota ini tertulis lebih dari sekali di berkas.");
+                    }
+
+                    $account = SavingAccount::withTrashed()->where('member_id', $member->id)->where('saving_type_id', $type->id)->first();
+
+                    if ($account) {
+                        $this->assertCanFill($account, $type, $cutoff);
+                    }
+                }
+            } catch (\Exception $exception) {
+                $result['errors'][] = 'Baris '.($index + 2).': '.$exception->getMessage();
+
+                continue;
+            }
+
+            foreach ($amounts as $keyword => $amount) {
+                $seen[$member->id][$this->savingType($cooperative, $keyword)->id] = true;
+                $result['totals'][$keyword] += $amount;
+            }
+
+            $result['rows'][] = ['number' => $member->member_number, 'name' => $member->full_name, 'amounts' => $amounts];
+            $pokok[$member->id] = $amounts['pokok'] ?? 0.0;
+        }
+
+        $result['warnings'] = $this->billingWarnings($cooperative, $pokok, $cutoff);
+
+        return $result;
+    }
+
+    /**
+     * Tagihan yang tetap belum lunas setelah impor. Hanya diberitahukan: dari total saldo tidak bisa
+     * diketahui bulan mana yang sudah dibayar, jadi pengurus yang memutuskan.
+     *
+     * @param  array<int, float>  $pokok  id anggota => saldo pokok di berkas
+     * @return list<string>
+     */
+    protected function billingWarnings(Cooperative $cooperative, array $pokok, CarbonInterface $cutoff): array
+    {
+        $unpaid = SavingObligation::query()
+            ->where('cooperative_id', $cooperative->id)
+            ->where('status', '!=', 'paid')
+            ->with(['member:id,full_name', 'savingType:id,name'])
+            ->get()
+            ->filter(fn (SavingObligation $obligation): bool => $obligation->member !== null && $obligation->savingType !== null);
+
+        [$principal, $periodic] = $unpaid->partition(
+            fn (SavingObligation $obligation): bool => stripos($obligation->savingType->name, 'pokok') !== false
+        );
+
+        $stillBilled = $principal->filter(
+            fn (SavingObligation $obligation): bool => (float) $obligation->remaining_amount > ($pokok[$obligation->member_id] ?? 0.0)
+        );
+
+        $beforeCutoff = $periodic->filter(
+            fn (SavingObligation $obligation): bool => $obligation->period_year * 100 + $obligation->period_month <= (int) $cutoff->format('Ym')
+        );
+
+        $names = function (Collection $obligations): string {
+            $names = $obligations->pluck('member.full_name')->unique()->values();
+
+            return $names->take(5)->implode(', ').($names->count() > 5 ? ', dan '.($names->count() - 5).' lainnya' : '');
+        };
+
+        $warnings = [];
+
+        if ($stillBilled->isNotEmpty()) {
+            $count = $stillBilled->pluck('member_id')->unique()->count();
+            $warnings[] = "{$count} anggota masih akan ditagih simpanan pokok karena saldo pokoknya di berkas kosong atau kurang: {$names($stillBilled)}. Lengkapi bila mereka sebenarnya sudah membayar.";
+        }
+
+        if ($beforeCutoff->isNotEmpty()) {
+            $warnings[] = "{$beforeCutoff->count()} tagihan simpanan bulanan sampai tanggal cut-off masih belum lunas dan tidak ditutup oleh impor: {$names($beforeCutoff)}. Bila sudah termasuk di saldo, hapus tagihannya di menu Tagihan Simpanan.";
+        }
+
+        return $warnings;
     }
 
     /**
@@ -126,6 +218,33 @@ class SavingOpeningBalanceService
         $account = $member->createSavingAccount($type);
         $account = SavingAccount::query()->lockForUpdate()->findOrFail($account->id);
 
+        $this->assertCanFill($account, $type, $cutoff);
+
+        $account->update([
+            'balance' => (float) $account->balance + $amount,
+            'total_deposits' => (float) $account->total_deposits + $amount,
+            'opening_balance' => $amount,
+            'opening_imported_at' => now(),
+        ]);
+
+        $this->settleObligation($member, $type, $amount, $cutoff);
+    }
+
+    /** @throws \Exception */
+    protected function savingType(Cooperative $cooperative, string $keyword): SavingType
+    {
+        return SavingType::query()
+            ->where('cooperative_id', $cooperative->id)
+            ->where('is_active', true)
+            ->where('name', 'like', "%{$keyword}%")
+            ->orderBy('id')
+            ->first()
+            ?? throw new \Exception("Jenis simpanan {$keyword} belum dibuat atau tidak aktif.");
+    }
+
+    /** @throws \Exception */
+    protected function assertCanFill(SavingAccount $account, SavingType $type, CarbonInterface $cutoff): void
+    {
         if ($account->opening_imported_at) {
             throw new \Exception("Saldo awal {$type->name} anggota ini sudah pernah diimpor.");
         }
@@ -138,15 +257,6 @@ class SavingOpeningBalanceService
         if ($hasEarlierTransaction) {
             throw new \Exception("Rekening {$type->name} sudah punya transaksi sampai tanggal cut-off; saldo awal akan tercatat ganda.");
         }
-
-        $account->update([
-            'balance' => (float) $account->balance + $amount,
-            'total_deposits' => (float) $account->total_deposits + $amount,
-            'opening_balance' => $amount,
-            'opening_imported_at' => now(),
-        ]);
-
-        $this->settleObligation($member, $type, $amount, $cutoff);
     }
 
     /** Simpanan pokok yang dibawa dari pembukuan lama tidak boleh ditagih ulang. */

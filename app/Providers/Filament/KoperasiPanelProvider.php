@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\AvatarProviders\InitialsAvatarProvider;
 use App\Filament\Navigation\CooperativeMenu;
+use App\Http\Middleware\RejectClosedCooperative;
 use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\Actions\Logout;
 use App\Livewire\UpdatePassword;
@@ -92,6 +93,7 @@ class KoperasiPanelProvider extends PanelProvider
             ])
             ->tenantMiddleware([
                 SetPermissionTeam::class,
+                RejectClosedCooperative::class,
             ], isPersistent: true)
             ->plugin(
                 SkeletonLoadingPlugin::make()

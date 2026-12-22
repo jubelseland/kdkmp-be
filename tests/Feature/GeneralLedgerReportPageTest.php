@@ -111,3 +111,10 @@ it('menguraikan saldo awal menjadi jurnal-jurnalnya lalu kembali ke periode semu
         ->call('backToSelectedPeriod')
         ->assertSee('Lihat rinciannya');
 });
+
+it('menulis saldo nol tanpa sisi debit atau kredit di riwayat akun', function (): void {
+    Livewire::test(GeneralLedgerDetailModal::class, ['accountCode' => '1199', 'startDate' => now()->startOfMonth()->toDateString(), 'endDate' => now()->toDateString()])
+        ->assertSee('Rp 0')
+        ->assertDontSee('Rp 0 D')
+        ->assertDontSee('Rp 0 K');
+});

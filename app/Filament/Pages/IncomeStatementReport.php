@@ -9,27 +9,34 @@ use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Carbon\Carbon;
 use Filament\Actions\Action;
-use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Select;
-use Filament\Notifications\Notification;
-use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
 use Filament\Pages\Page;
-use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Utilities\Get;
-use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Facades\Excel;
 use UnitEnum;
 
 class IncomeStatementReport extends Page
 {
-    use HasFiltersForm, HasPageShield;
     use HasHubPageBreadcrumb;
+    use HasPageShield;
+
+    /** Kategori akun yang membentuk laporan hasil usaha. */
+    public const REPORT_CATEGORIES = [
+        'Pendapatan Operasional',
+        'Pendapatan Non Operasional',
+        'Harga Pokok Penjualan',
+        'Beban Operasional',
+        'Beban Non Operasional',
+        'Beban Perkoperasian',
+        'Beban Lain-lain',
+        'Pendapatan',
+        'HPP',
+        'Beban',
+    ];
 
     protected string $view = 'filament.pages.income-statement-report';
-
-    public array $pageFilters = [];
 
     protected static ?string $slug = 'income-statement-reports';
 
@@ -45,28 +52,136 @@ class IncomeStatementReport extends Page
 
     protected ?string $heading = 'Laporan Perhitungan Hasil Usaha';
 
+    /** Awal periode (Y-m-d); bawaannya awal tahun ini. */
+    public ?string $startDate = null;
+
+    /** Akhir periode (Y-m-d); bawaannya akhir tahun ini. */
+    public ?string $endDate = null;
+
     public function mount(): void
     {
-        // Initialize pageFilters dengan default tahun ini jika belum ada
-        if (empty($this->pageFilters)) {
-            $this->pageFilters = [
-                'start_date' => Carbon::now()->startOfYear()->format('Y-m-d'),
-                'end_date' => Carbon::now()->endOfYear()->format('Y-m-d'),
-            ];
-        }
+        $this->startDate = Carbon::now()->startOfYear()->format('Y-m-d');
+        $this->endDate = Carbon::now()->endOfYear()->format('Y-m-d');
     }
 
     public function getSubheading(): ?string
     {
-        $startDate = $this->getFilterStartDate();
-        $endDate = $this->getFilterEndDate();
-
-        $startFormatted = Carbon::parse($startDate)->format('d/m/Y');
-        $endFormatted = Carbon::parse($endDate)->format('d/m/Y');
-
-        return "Periode: {$startFormatted} - {$endFormatted}";
+        return 'Periode '.Carbon::parse($this->getFilterStartDate())->format('d/m/Y').' - '.Carbon::parse($this->getFilterEndDate())->format('d/m/Y');
     }
 
+    public function getFilterStartDate(): string
+    {
+        return $this->parseDate($this->startDate, Carbon::now()->startOfYear());
+    }
+
+    public function getFilterEndDate(): string
+    {
+        return $this->parseDate($this->endDate, Carbon::now()->endOfYear());
+    }
+
+    protected function parseDate(?string $value, Carbon $default): string
+    {
+        try {
+            return filled($value) ? Carbon::parse($value)->format('Y-m-d') : $default->format('Y-m-d');
+        } catch (\Exception) {
+            return $default->format('Y-m-d');
+        }
+    }
+
+    /** @return array<string, string> kunci periode cepat dan labelnya */
+    public function getQuickPeriods(): array
+    {
+        return [
+            'this_year' => 'Tahun ini',
+            'last_year' => 'Tahun lalu ('.Carbon::now()->subYear()->year.')',
+            'this_month' => 'Bulan ini',
+            'last_month' => 'Bulan lalu',
+        ];
+    }
+
+    public function setPeriod(string $period): void
+    {
+        $range = $this->getDateRangeFromPeriod($period);
+        $this->startDate = $range['start'];
+        $this->endDate = $range['end'];
+    }
+
+    public function setYear(int $year): void
+    {
+        $this->startDate = Carbon::create($year)->startOfYear()->format('Y-m-d');
+        $this->endDate = Carbon::create($year)->endOfYear()->format('Y-m-d');
+    }
+
+    /**
+     * Tahun yang punya jurnal pendapatan atau beban terposting, untuk petunjuk saat periode kosong.
+     *
+     * @return list<int>
+     */
+    public function getYearsWithActivity(): array
+    {
+        $cooperativeId = filament()->getTenant()?->id;
+
+        if (! $cooperativeId) {
+            return [];
+        }
+
+        return DB::table('journal_entry_details as d')
+            ->join('journal_entries as j', 'j.id', '=', 'd.journal_entry_id')
+            ->join('chart_of_accounts as a', 'a.id', '=', 'd.chart_of_account_id')
+            ->where('j.cooperative_id', $cooperativeId)
+            ->where('j.status', 'posted')
+            ->where('j.journal_type', '!=', 'closing')
+            ->whereNull('j.deleted_at')
+            ->whereIn('a.category', self::REPORT_CATEGORIES)
+            ->selectRaw('YEAR(j.journal_date) as activity_year')
+            ->distinct()
+            ->orderByDesc('activity_year')
+            ->pluck('activity_year')
+            ->map(fn ($year): int => (int) $year)
+            ->all();
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('export_excel')
+                ->label('Ekspor Excel')
+                ->icon('heroicon-o-document-arrow-up')
+                ->color('gray')
+                ->requiresConfirmation()
+                ->modalHeading('Ekspor Laporan PHU')
+                ->modalDescription(fn (): string => 'Periode '.Carbon::parse($this->getFilterStartDate())->format('d/m/Y').' sampai '.Carbon::parse($this->getFilterEndDate())->format('d/m/Y').', sesuai pilihan di halaman ini.')
+                ->modalSubmitActionLabel('Unduh')
+                ->action(function () {
+                    $startDate = $this->getFilterStartDate();
+                    $endDate = $this->getFilterEndDate();
+
+                    return Excel::download(
+                        new IncomeStatementExport(filament()->getTenant()?->id, $startDate, $endDate),
+                        'Laporan_PHU_'.$startDate.'_to_'.$endDate.'.xlsx'
+                    );
+                }),
+        ];
+    }
+
+    /** Rincian Buku Besar sebuah akun selama periode laporan. */
+    public function ledgerAction(): Action
+    {
+        return Action::make('ledger')
+            ->modalHeading(fn (array $arguments): string => 'Buku Besar - '.($arguments['code'] ?? ''))
+            ->modalWidth('6xl')
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Tutup')
+            ->modalContent(fn (array $arguments): View => view('filament.resources.general-ledger-reports.components.ledger-detail-modal', [
+                'accountCode' => (string) ($arguments['code'] ?? ''),
+                'startDate' => $this->getFilterStartDate(),
+                'endDate' => $this->getFilterEndDate(),
+            ]));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     public function getIncomeStatementData(): array
     {
         $cooperativeId = filament()->getTenant()?->id;
@@ -78,22 +193,21 @@ class IncomeStatementReport extends Page
         }
 
         try {
-            $service = new FinancialReportService;
-
-            return $service->getIncomeStatement($cooperativeId, $startDate, $endDate);
+            return (new FinancialReportService)->getIncomeStatement($cooperativeId, $startDate, $endDate);
         } catch (\Exception $e) {
             Log::error('Error getting income statement: '.$e->getMessage(), [
                 'cooperative_id' => $cooperativeId,
                 'start_date' => $startDate,
                 'end_date' => $endDate,
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
             ]);
 
             return $this->getEmptyIncomeStatement($startDate, $endDate);
         }
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     protected function getEmptyIncomeStatement(string $startDate, string $endDate): array
     {
         return [
@@ -121,251 +235,19 @@ class IncomeStatementReport extends Page
         ];
     }
 
-    public function getFilterStartDate(): string
-    {
-        $filters = $this->pageFilters ?? [];
-        $startDate = $filters['start_date'] ?? Carbon::now()->startOfYear();
-
-        if ($startDate instanceof Carbon) {
-            return $startDate->format('Y-m-d');
-        } elseif (is_string($startDate)) {
-            try {
-                return Carbon::parse($startDate)->format('Y-m-d');
-            } catch (\Exception $e) {
-                return Carbon::now()->startOfYear()->format('Y-m-d');
-            }
-        }
-
-        return Carbon::now()->startOfYear()->format('Y-m-d');
-    }
-
-    public function getFilterEndDate(): string
-    {
-        $filters = $this->pageFilters ?? [];
-        $endDate = $filters['end_date'] ?? Carbon::now()->endOfYear();
-
-        if ($endDate instanceof Carbon) {
-            return $endDate->format('Y-m-d');
-        } elseif (is_string($endDate)) {
-            try {
-                return Carbon::parse($endDate)->format('Y-m-d');
-            } catch (\Exception $e) {
-                return Carbon::now()->endOfYear()->format('Y-m-d');
-            }
-        }
-
-        return Carbon::now()->endOfYear()->format('Y-m-d');
-    }
-
-    public function filtersForm(Schema $schema): Schema
-    {
-        return $schema
-            ->components([
-                Section::make('Filter Laporan')
-                    ->description('Pilih periode untuk melihat laporan perhitungan hasil usaha')
-                    ->schema([
-                        DatePicker::make('start_date')
-                            ->label('Tanggal Mulai')
-                            ->default(Carbon::now()->startOfYear())
-                            ->maxDate(fn ($get) => $get('end_date') ?? Carbon::now())
-                            ->required()
-                            ->live()
-                            ->afterStateUpdated(function () {
-                                $this->dispatch('filtersUpdated');
-                                $this->dispatch('$refresh');
-                            }),
-                        DatePicker::make('end_date')
-                            ->label('Tanggal Akhir')
-                            ->default(Carbon::now()->endOfYear())
-                            ->minDate(fn ($get) => $get('start_date'))
-                            ->maxDate(Carbon::now())
-                            ->required()
-                            ->live()
-                            ->afterStateUpdated(function () {
-                                $this->dispatch('filtersUpdated');
-                                $this->dispatch('$refresh');
-                            }),
-                    ])
-                    ->columns(2),
-            ]);
-    }
-
-    protected function getHeaderActions(): array
-    {
-        return [
-            // Filter Periode Action
-            Action::make('filter_period')
-                ->label('Filter Periode')
-                ->icon('heroicon-o-funnel')
-                ->form([
-                    Select::make('period')
-                        ->label('Pilih Periode')
-                        ->placeholder('Pilih salah satu opsi')
-                        ->options([
-                            'this_month' => 'Bulan Ini',
-                            'this_year' => 'Tahun Ini',
-                            'last_month' => 'Bulan Lalu',
-                            'last_year' => 'Tahun Lalu',
-                            'custom' => 'Kustom (Pilih Tanggal)',
-                        ])
-                        ->default(fn () => $this->getCurrentPeriod())
-                        ->native(false)
-                        ->reactive()
-                        ->afterStateUpdated(function ($set, $state) {
-                            if ($state !== 'custom') {
-                                $set('start_date', null);
-                                $set('end_date', null);
-                            } else {
-                                // Set default dates from current filters
-                                $set('start_date', $this->getFilterStartDate());
-                                $set('end_date', $this->getFilterEndDate());
-                            }
-                        }),
-                    DatePicker::make('start_date')
-                        ->label('Tanggal Mulai')
-                        ->default(fn () => $this->getFilterStartDate())
-                        ->maxDate(fn (Get $get) => $get('end_date') ?: now())
-                        ->maxDate(now())
-                        ->visible(fn (Get $get) => $get('period') === 'custom')
-                        ->reactive()
-                        ->required(fn (Get $get) => $get('period') === 'custom'),
-                    DatePicker::make('end_date')
-                        ->label('Tanggal Akhir')
-                        ->default(fn () => $this->getFilterEndDate())
-                        ->minDate(fn (Get $get) => $get('start_date'))
-                        ->maxDate(now())
-                        ->visible(fn (Get $get) => $get('period') === 'custom')
-                        ->reactive()
-                        ->required(fn (Get $get) => $get('period') === 'custom'),
-                ])
-                ->modalHeading('Filter Periode Laporan')
-                ->modalDescription('Pilih periode untuk melihat laporan perhitungan hasil usaha')
-                ->action(function (array $data) {
-                    $period = $data['period'] ?? 'this_month';
-                    $startDate = $data['start_date'] ?? null;
-                    $endDate = $data['end_date'] ?? null;
-
-                    if ($period === 'custom') {
-                        if (! $startDate || ! $endDate) {
-                            Notification::make()
-                                ->title('Error')
-                                ->body('Tanggal mulai dan tanggal akhir harus diisi.')
-                                ->danger()
-                                ->send();
-
-                            return;
-                        }
-                        $this->pageFilters['start_date'] = Carbon::parse($startDate)->format('Y-m-d');
-                        $this->pageFilters['end_date'] = Carbon::parse($endDate)->format('Y-m-d');
-                    } else {
-                        $dateRange = $this->getDateRangeFromPeriod($period);
-                        $this->pageFilters['start_date'] = $dateRange['start'];
-                        $this->pageFilters['end_date'] = $dateRange['end'];
-                    }
-
-                    // Trigger update untuk Livewire component
-                    // Dispatch event dengan parameter untuk update component
-                    $this->dispatch(
-                        'filtersUpdated',
-                        startDate: $this->pageFilters['start_date'],
-                        endDate: $this->pageFilters['end_date']
-                    );
-
-                    // Force page refresh untuk update wire:key di view
-                    // Ini akan membuat Livewire component ter-re-mount dengan props baru
-                    $this->dispatch('$refresh');
-
-                    Notification::make()
-                        ->title('Filter Diperbarui')
-                        ->body('Periode laporan telah diperbarui.')
-                        ->success()
-                        ->send();
-                }),
-            Action::make('export_excel')
-                ->label('Export Excel')
-                ->icon('heroicon-o-document-arrow-up')
-                ->color('success')
-                ->form([
-                    Select::make('period')
-                        ->label('Pilih Periode')
-                        ->placeholder('Pilih salah satu opsi')
-                        ->options([
-                            'this_month' => 'Bulan Ini',
-                            'this_year' => 'Tahun Ini',
-                            'last_month' => 'Bulan Lalu',
-                            'last_year' => 'Tahun Lalu',
-                            'custom' => 'Kustom (Pilih Tanggal)',
-                        ])
-                        ->default('this_month')
-                        ->native(false)
-                        ->reactive()
-                        ->afterStateUpdated(function ($set, $state) {
-                            if ($state !== 'custom') {
-                                $set('start_date', null);
-                                $set('end_date', null);
-                            }
-                        }),
-                    DatePicker::make('start_date')
-                        ->label('Tanggal Mulai')
-                        ->maxDate(fn (Get $get) => $get('end_date') ?: now())
-                        ->maxDate(now())
-                        ->visible(fn (Get $get) => $get('period') === 'custom')
-                        ->reactive()
-                        ->required(fn (Get $get) => $get('period') === 'custom'),
-                    DatePicker::make('end_date')
-                        ->label('Tanggal Akhir')
-                        ->minDate(fn (Get $get) => $get('start_date'))
-                        ->maxDate(now())
-                        ->visible(fn (Get $get) => $get('period') === 'custom')
-                        ->reactive()
-                        ->required(fn (Get $get) => $get('period') === 'custom'),
-                ])
-                ->modalHeading('Export Laporan PHU')
-                ->modalDescription('Pilih periode untuk export data laporan perhitungan hasil usaha')
-                ->action(function (array $data) {
-                    $cooperativeId = filament()->getTenant()?->id;
-
-                    // Hitung start_date dan end_date berdasarkan periode
-                    $period = $data['period'] ?? 'this_month';
-                    $startDate = $data['start_date'] ?? null;
-                    $endDate = $data['end_date'] ?? null;
-
-                    if ($period === 'custom') {
-                        if (! $startDate || ! $endDate) {
-                            throw new \Exception('Tanggal mulai dan tanggal akhir harus diisi.');
-                        }
-                        $startDate = Carbon::parse($startDate)->format('Y-m-d');
-                        $endDate = Carbon::parse($endDate)->format('Y-m-d');
-                    } else {
-                        $dateRange = $this->getDateRangeFromPeriod($period);
-                        $startDate = $dateRange['start'];
-                        $endDate = $dateRange['end'];
-                    }
-
-                    $fileName = 'Laporan_PHU_'.Carbon::parse($startDate)->format('Y-m-d').'_to_'.Carbon::parse($endDate)->format('Y-m-d').'.xlsx';
-
-                    return Excel::download(
-                        new IncomeStatementExport($cooperativeId, $startDate, $endDate),
-                        $fileName
-                    );
-                }),
-        ];
-    }
-
+    /**
+     * @return array{start: string, end: string}
+     */
     protected function getDateRangeFromPeriod(string $period): array
     {
         return match ($period) {
-            'this_month' => [
-                'start' => Carbon::now()->startOfMonth()->format('Y-m-d'),
-                'end' => Carbon::now()->endOfMonth()->format('Y-m-d'),
-            ],
             'this_year' => [
                 'start' => Carbon::now()->startOfYear()->format('Y-m-d'),
                 'end' => Carbon::now()->endOfYear()->format('Y-m-d'),
             ],
             'last_month' => [
-                'start' => Carbon::now()->subMonth()->startOfMonth()->format('Y-m-d'),
-                'end' => Carbon::now()->subMonth()->endOfMonth()->format('Y-m-d'),
+                'start' => Carbon::now()->subMonthNoOverflow()->startOfMonth()->format('Y-m-d'),
+                'end' => Carbon::now()->subMonthNoOverflow()->endOfMonth()->format('Y-m-d'),
             ],
             'last_year' => [
                 'start' => Carbon::now()->subYear()->startOfYear()->format('Y-m-d'),
@@ -376,35 +258,5 @@ class IncomeStatementReport extends Page
                 'end' => Carbon::now()->endOfMonth()->format('Y-m-d'),
             ],
         };
-    }
-
-    protected function getCurrentPeriod(): string
-    {
-        $startDate = $this->getFilterStartDate();
-        $endDate = $this->getFilterEndDate();
-
-        $start = Carbon::parse($startDate);
-        $end = Carbon::parse($endDate);
-
-        // Check if matches predefined periods
-        // this_month: start of month to end of month
-        if ($start->isSameDay(Carbon::now()->startOfMonth()) && $end->isSameDay(Carbon::now()->endOfMonth())) {
-            return 'this_month';
-        }
-        // this_year: start of year to end of year
-        if ($start->isSameDay(Carbon::now()->startOfYear()) && $end->isSameDay(Carbon::now()->endOfYear())) {
-            return 'this_year';
-        }
-        // last_month: start to end of last month
-        if ($start->isSameDay(Carbon::now()->subMonth()->startOfMonth()) && $end->isSameDay(Carbon::now()->subMonth()->endOfMonth())) {
-            return 'last_month';
-        }
-        // last_year: start to end of last year
-        if ($start->isSameDay(Carbon::now()->subYear()->startOfYear()) && $end->isSameDay(Carbon::now()->subYear()->endOfYear())) {
-            return 'last_year';
-        }
-
-        // If doesn't match any predefined period, return 'custom'
-        return 'custom';
     }
 }

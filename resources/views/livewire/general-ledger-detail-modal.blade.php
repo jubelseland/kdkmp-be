@@ -4,7 +4,9 @@
     @php
         $normalSide = $account->normal_balance === 'debit' ? 'D' : 'K';
         $oppositeSide = $normalSide === 'D' ? 'K' : 'D';
-        $balanceText = fn (float $amount): string => 'Rp '.number_format(abs($amount), 0, ',', '.').' '.($amount >= 0 ? $normalSide : $oppositeSide);
+        $balanceText = fn (float $amount): string => abs($amount) < 0.5
+            ? 'Rp 0'
+            : 'Rp '.number_format(abs($amount), 0, ',', '.').' '.($amount >= 0 ? $normalSide : $oppositeSide);
         $amountText = fn (float $amount): string => $amount > 0 ? 'Rp '.number_format($amount, 0, ',', '.') : '-';
 
         $beginning = $ledgerData['beginning_balance'];

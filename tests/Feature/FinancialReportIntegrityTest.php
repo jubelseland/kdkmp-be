@@ -179,7 +179,8 @@ it('menggabungkan SHU tahun berjalan ke kolom SHU di halaman perubahan ekuitas',
     Filament::setTenant($this->cooperative, isQuiet: true);
 
     $data = Livewire::test(EquityStatementReport::class)
-        ->set('pageFilters', ['start_date' => '2026-01-01', 'end_date' => '2026-02-28'])
+        ->set('startDate', '2026-01-01')
+        ->set('endDate', '2026-02-28')
         ->instance()
         ->getEquityStatementData();
 

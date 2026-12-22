@@ -472,6 +472,7 @@ class FinancialReportService
             }
 
             $ledgerEntries[] = [
+                'journal_entry_id' => $detail->journal_entry_id,
                 'date' => $detail->journalEntry->journal_date->format('Y-m-d'),
                 'journal_number' => $detail->journalEntry->journal_number,
                 'description' => $detail->description ?? $detail->journalEntry->description,

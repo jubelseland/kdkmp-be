@@ -2,7 +2,8 @@
 
 use App\Enums\Affiliation;
 use App\Enums\CooperativeType;
-use App\Filament\Ops\Pages\CooperativeReset;
+use App\Filament\Resources\Cooperatives\Actions\ResetCooperativeDataAction;
+use App\Filament\Resources\Cooperatives\Pages\ViewCooperative;
 use App\Jobs\ResetCooperativeData;
 use App\Models\Cooperative;
 use App\Models\User;
@@ -13,6 +14,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+
+function resetButton(): TestAction
+{
+    return TestAction::make('resetData')->schemaComponent('relationManagerTabs.dangerZone', 'content');
+}
 
 beforeEach(function (): void {
     config(['backup.backup.destination.disks' => ['backups-s3']]);
@@ -37,23 +43,38 @@ beforeEach(function (): void {
         'updated_at' => now(),
     ]);
 
-    Filament::setCurrentPanel(Filament::getPanel('ops'));
+    Filament::setCurrentPanel(Filament::getPanel('superadmin-umum'));
+    $this->view = fn () => Livewire::test(ViewCooperative::class, ['record' => $this->cooperative->getRouteKey()]);
 });
 
-it('hanya bisa dibuka oleh akun Ops', function (): void {
+it('hanya menampilkan tombol reset untuk akun Ops', function (): void {
     $this->actingAs($this->ops);
-    expect(CooperativeReset::canAccess())->toBeTrue();
+    ($this->view)()->assertSee('Reset data koperasi')->assertActionVisible(resetButton());
+
+    // Dinas membuka panel /dinas, yang hanya berisi koperasi KDKMP.
+    $this->cooperative->update(['type' => CooperativeType::KDKMP]);
+    Filament::setCurrentPanel(Filament::getPanel('superadmin'));
+    ($this->view)()->assertActionVisible(resetButton());
 
     $this->actingAs(User::factory()->dinas()->create());
-    expect(CooperativeReset::canAccess())->toBeFalse();
+    // Dinas tidak selalu punya izin membuka halaman, jadi aturan tombolnya diuji langsung.
+    expect(ResetCooperativeDataAction::make()->isVisible())->toBeFalse();
+});
+
+it('tidak menampilkan tombol reset di dalam panel koperasi', function (): void {
+    $this->actingAs($this->ops);
+    Filament::setCurrentPanel(Filament::getPanel('koperasi'));
+    Filament::setTenant($this->cooperative);
+
+    ($this->view)()->assertDontSee('Reset data koperasi');
 });
 
 it('mengantrekan reset dan menutup koperasi setelah nama diketik benar', function (): void {
     Queue::fake();
     $this->actingAs($this->ops);
 
-    Livewire::test(CooperativeReset::class)
-        ->callAction(TestAction::make('reset')->table($this->cooperative), ['confirmation' => 'Koperasi Halaman'])
+    ($this->view)()
+        ->callAction(resetButton(), ['confirmation' => 'Koperasi Halaman'])
         ->assertHasNoFormErrors();
 
     Queue::assertPushed(ResetCooperativeData::class, fn (ResetCooperativeData $job): bool => $job->cooperativeId === $this->cooperative->id
@@ -61,12 +82,23 @@ it('mengantrekan reset dan menutup koperasi setelah nama diketik benar', functio
     expect(app(CooperativeResetClosure::class)->isClosed($this->cooperative->id))->toBeTrue();
 });
 
+it('mengunci tombol konfirmasi sampai nama cocok', function (): void {
+    $this->actingAs($this->ops);
+
+    $page = ($this->view)()->mountAction(resetButton());
+    $attributes = $page->instance()->getMountedAction()->getModalSubmitAction()->getExtraAttributes();
+
+    expect($attributes['x-bind:disabled'])
+        ->toContain('data?.confirmation')
+        ->toContain('Koperasi Halaman');
+});
+
 it('menolak nama koperasi yang salah', function (): void {
     Queue::fake();
     $this->actingAs($this->ops);
 
-    Livewire::test(CooperativeReset::class)
-        ->callAction(TestAction::make('reset')->table($this->cooperative), ['confirmation' => 'Koperasi Lain'])
+    ($this->view)()
+        ->callAction(resetButton(), ['confirmation' => 'Koperasi Lain'])
         ->assertHasFormErrors(['confirmation']);
 
     Queue::assertNothingPushed();

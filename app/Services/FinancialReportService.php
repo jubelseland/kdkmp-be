@@ -525,7 +525,8 @@ class FinancialReportService
         $totalFinancing = array_sum(array_column($financingCashFlow, 'net_amount'));
 
         $netCashFlow = $totalOperating + $totalInvesting + $totalFinancing;
-        $endingCashBalance = $beginningCashBalance + $netCashFlow;
+        $openingBalanceCash = $this->getOpeningBalanceCash($cooperativeId, $startDate, $endDate);
+        $endingCashBalance = $beginningCashBalance + $openingBalanceCash + $netCashFlow;
 
         $endingCashFromBS = $this->getTotalCashEquivalentBalance($cooperativeId, $endDate);
 
@@ -549,6 +550,7 @@ class FinancialReportService
                 'total' => $totalFinancing,
             ],
             'net_cash_flow' => $netCashFlow,
+            'opening_balance_cash' => $openingBalanceCash,
             'ending_cash_balance' => $endingCashBalance,
             'ending_cash_from_balance_sheet' => $endingCashFromBS, // Untuk validasi
             'is_balanced' => $isBalanced, // Validasi saldo akhir = Kas + Bank di Balance Sheet
@@ -575,13 +577,14 @@ class FinancialReportService
         $beginningCashBalance = $this->getTotalCashEquivalentBalance($cooperativeId, $startDate->copy()->subDay());
 
         $totals = $this->queryCashFlowJournalDetailLines($cooperativeId, $startDate, $endDate)
+            ->where('journal_entries.journal_type', '!=', 'opening_balance')
             ->whereIn('other_detail_coa.cash_flow_category', ['operating', 'investing', 'financing'])
             ->selectRaw('other_detail_coa.cash_flow_category as category, SUM(jed.debit_amount - jed.credit_amount) as total')
             ->groupBy('other_detail_coa.cash_flow_category')
             ->pluck('total', 'category');
 
         $netCashFlow = (float) $totals->sum();
-        $endingCashBalance = $beginningCashBalance + $netCashFlow;
+        $endingCashBalance = $beginningCashBalance + $this->getOpeningBalanceCash($cooperativeId, $startDate, $endDate) + $netCashFlow;
         $endingCashFromBalanceSheet = $this->getTotalCashEquivalentBalance($cooperativeId, $endDate);
 
         return [
@@ -1109,6 +1112,31 @@ class FinancialReportService
     /**
      * Get cash flow by category (Direct Method - based on Kas transactions)
      */
+    /**
+     * Kas dan bank yang berasal dari jurnal saldo awal migrasi pada periode ini. Ini saldo bawaan
+     * dari pembukuan lama, bukan arus kas kegiatan, sehingga dilaporkan terpisah.
+     */
+    public function getOpeningBalanceCash(int $cooperativeId, $startDate, $endDate): float
+    {
+        $accountIds = $this->resolveCashEquivalentAccountIds($cooperativeId);
+
+        if ($accountIds === []) {
+            return 0.0;
+        }
+
+        $row = DB::table('journal_entry_details as jed')
+            ->join('journal_entries', 'jed.journal_entry_id', '=', 'journal_entries.id')
+            ->whereIn('jed.chart_of_account_id', $accountIds)
+            ->where('journal_entries.cooperative_id', $cooperativeId)
+            ->where('journal_entries.status', 'posted')
+            ->where('journal_entries.journal_type', 'opening_balance')
+            ->whereBetween('journal_entries.journal_date', [Carbon::parse($startDate)->format('Y-m-d'), Carbon::parse($endDate)->format('Y-m-d')])
+            ->selectRaw('COALESCE(SUM(jed.debit_amount - jed.credit_amount), 0) as total')
+            ->first();
+
+        return (float) ($row->total ?? 0);
+    }
+
     protected function getCashFlowByCategory(int $cooperativeId, string $cashFlowCategory, Carbon $startDate, Carbon $endDate): array
     {
         $cashFlowCategory = match (strtolower($cashFlowCategory)) {
@@ -1123,20 +1151,24 @@ class FinancialReportService
         }
 
         $cashFlowItems = $this->queryCashFlowJournalDetailLines($cooperativeId, $startDate, $endDate)
+            ->where('journal_entries.journal_type', '!=', 'opening_balance')
             ->where('other_detail_coa.cash_flow_category', $cashFlowCategory)
             ->select([
-                'journal_entries.description as account_name',
+                'other_detail_coa.code as account_code',
+                'other_detail_coa.name as account_name',
                 DB::raw('(jed.debit_amount - jed.credit_amount) as net_amount'),
             ])
             ->get()
-            ->groupBy('account_name')
+            ->groupBy('account_code')
             ->map(function ($group) {
                 return [
+                    'account_code' => $group->first()->account_code,
                     'account_name' => $group->first()->account_name,
                     'description' => $group->first()->account_name,
                     'net_amount' => (float) $group->sum('net_amount'),
                 ];
             })
+            ->sortBy('account_code')
             ->values()
             ->toArray();
 

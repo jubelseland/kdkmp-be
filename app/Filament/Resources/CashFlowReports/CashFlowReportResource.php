@@ -3,9 +3,11 @@
 namespace App\Filament\Resources\CashFlowReports;
 
 use App\Filament\Resources\CashFlowReports\Pages\ListCashFlowReports;
+use App\Filament\Resources\JournalEntries\JournalEntryResource;
 use App\Models\User;
 use App\Support\SafePermission;
 use Filament\Resources\Resource;
+use Filament\Support\Enums\IconPosition;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
@@ -32,6 +34,8 @@ class CashFlowReportResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->heading('Rincian transaksi kas')
+            ->description('Setiap baris adalah mutasi kas atau bank dari satu jurnal pada periode di atas.')
             ->columns([
                 TextColumn::make('category')
                     ->label('Kategori')
@@ -58,8 +62,20 @@ class CashFlowReportResource extends Resource
                         'Pendanaan' => 'success',
                         default => 'gray',
                     }),
+                TextColumn::make('journal_date')
+                    ->label('Tanggal')
+                    ->date('d/m/Y'),
+                TextColumn::make('journal_number')
+                    ->label('No. Jurnal')
+                    ->url(fn ($record): ?string => $record->journal_entry_id ? JournalEntryResource::getUrl('view', ['record' => $record->journal_entry_id]) : null)
+                    ->openUrlInNewTab()
+                    ->color('primary')
+                    ->icon(Heroicon::ArrowTopRightOnSquare)
+                    ->iconPosition(IconPosition::After)
+                    ->extraAttributes(['style' => 'text-decoration:underline;'])
+                    ->tooltip('Buka jurnal di tab baru'),
                 TextColumn::make('account_name')
-                    ->label('Nama Akun')
+                    ->label('Keterangan Jurnal')
                     ->searchable()
                     ->wrap(),
                 TextColumn::make('cash_amount')

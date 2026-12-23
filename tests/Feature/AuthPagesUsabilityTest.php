@@ -42,11 +42,6 @@ test('confirm password page is in Indonesian', function () {
         ->assertDontSee('This is a secure area');
 });
 
-test('onboarding can grow taller than the screen so buttons stay reachable', function () {
-    $html = $this->withoutVite()->get(route('onboarding'))->assertOk()->getContent();
-
-    expect($html)
-        ->toContain('min-h-dvh')
-        ->not->toContain('height:100dvh')
-        ->not->toContain('absolute inset-x-0 bottom-4');
+test('onboarding redirects to the member registration page', function () {
+    $this->get(route('onboarding'))->assertRedirect('/register');
 });

@@ -34,18 +34,28 @@
                 </div>
             </div>
 
-            <div class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-6 px-10 text-center">
-                <img src="{{ asset('assets/logos/logo-digikop-mark-putih.svg') }}" alt="DIGIKOP KORPRI Banten"
-                    width="671" height="574" class="h-36 w-auto drop-shadow-2xl xl:h-44">
-                <div>
-                    <p class="text-sm font-semibold tracking-wide text-[#e8d48b]">DIGIKOP KORPRI Banten</p>
-                    <h1 class="mt-2 text-3xl font-bold text-white xl:text-4xl">
-                        Koperasi Pegawai Pemprov Banten
-                    </h1>
-                    <p class="mt-3 max-w-md text-sm leading-6 text-slate-200">
-                        Simpan pinjam, pengadaan, kendaraan, dan layanan pendukung untuk anggota ASN.
-                    </p>
+            <div class="absolute inset-0 z-10 flex flex-col items-center justify-center px-10 text-center">
+                <div class="relative">
+                    <div aria-hidden="true" class="absolute left-1/2 top-1/2 -z-10 size-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/10 blur-2xl xl:size-80"></div>
+                    <img src="{{ asset('assets/logos/logo-digikop-mark-putih.svg') }}" alt="DIGIKOP KORPRI Banten"
+                        width="671" height="574" class="h-32 w-auto drop-shadow-2xl xl:h-40">
                 </div>
+
+                <img src="{{ asset('assets/logos/logo-digikop-wordmark-putih.svg') }}" alt=""
+                    width="897" height="300" class="mt-8 h-16 w-auto xl:h-20">
+
+                <span aria-hidden="true" class="mt-8 h-px w-16 bg-gradient-to-r from-transparent via-[#e8d48b] to-transparent"></span>
+
+                <h1 class="sr-only">DIGIKOP KORPRI Banten</h1>
+                <p class="mx-auto mt-6 max-w-xs text-balance text-xl font-semibold leading-snug text-white xl:text-2xl">
+                    Layanan Digital KPRI KORPRI Provinsi Banten
+                </p>
+
+                <ul class="mt-8 flex flex-wrap items-center justify-center gap-2" aria-label="Layanan">
+                    @foreach (['Simpan Pinjam', 'Pengadaan', 'Kendaraan'] as $layanan)
+                        <li class="rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-white backdrop-blur-sm">{{ $layanan }}</li>
+                    @endforeach
+                </ul>
             </div>
         </div>
 

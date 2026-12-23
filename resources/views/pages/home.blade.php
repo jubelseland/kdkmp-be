@@ -31,11 +31,7 @@
 
         <x-landing.features.service-grid />
 
-        <x-landing.ornament.section-divider variant="1" from="#dde8f5" to="#0b3a6e" />
-
-        <x-landing.registration.steps />
-
-        <x-landing.ornament.section-divider variant="3" from="#0b3a6e" to="#eaf1f9" />
+        <x-landing.ornament.section-divider variant="3" from="#dde8f5" to="#eaf1f9" />
 
         <x-landing.content.image-titles />
 

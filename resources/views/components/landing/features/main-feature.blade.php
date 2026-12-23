@@ -12,11 +12,6 @@ $benefits = [
         'body' => 'Pengadaan barang dan jasa serta skema kepemilikan kendaraan melalui jalur koperasi yang resmi.',
         'link' => ['Lihat layanan', route('layanan')],
     ],
-    [
-        'title' => 'Pendaftaran lewat aplikasi',
-        'body' => 'Calon anggota mengunduh aplikasi, mendaftar di dalamnya, lalu melengkapi berkas sesuai panduan pengurus.',
-        'link' => ['Download aplikasi', '#'],
-    ],
 ];
 @endphp
 

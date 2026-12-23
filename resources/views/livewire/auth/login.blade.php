@@ -145,9 +145,6 @@ new #[Layout('components.layouts.auth')] #[Title('Masuk')] class extends Compone
     $accentLink = $kdkmpAuth
         ? '!text-red-600 hover:!text-red-700'
         : ($asnAuth ? '!text-[#0b3a6e] hover:!text-[#1a5fad]' : '!text-[#0b3a6e] hover:!text-[#072845]');
-    $secondaryLink = $kdkmpAuth
-        ? 'text-red-600 hover:text-red-700 font-semibold'
-        : ($asnAuth ? 'text-[#0b3a6e] hover:text-[#1a5fad] font-semibold' : 'text-[#0b3a6e] hover:text-[#072845] font-semibold');
     $submitBtn = $kdkmpAuth
         ? 'bg-red-600 hover:bg-red-700 focus-visible:outline-red-600'
         : ($asnAuth ? 'bg-[#0b3a6e] hover:bg-[#072845] focus-visible:outline-[#c9a227]' : 'bg-[#0b3a6e] hover:bg-[#072845] focus-visible:outline-[#0b3a6e]');
@@ -221,14 +218,4 @@ new #[Layout('components.layouts.auth')] #[Title('Masuk')] class extends Compone
         </div>
     </form>
 
-    <div class="space-x-1 text-sm text-center rtl:space-x-reverse text-zinc-600">
-        <span class="text-zinc-700">Belum punya akun?</span>
-        @if ($authPortal === 'kdkmp')
-            <a href="{{ route('portal.kdkmp.register') }}" class="{{ $secondaryLink }}" wire:navigate>Daftar sekarang</a>
-        @elseif ($authPortal === 'general')
-            <a href="{{ route('portal.general.register') }}" class="{{ $secondaryLink }}" wire:navigate>Daftar sekarang</a>
-        @else
-            <a href="{{ route('register') }}" class="{{ $secondaryLink }}" wire:navigate>Daftar anggota</a>
-        @endif
-    </div>
 </div>

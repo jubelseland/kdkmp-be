@@ -40,3 +40,6 @@ yarn-error.log
 /public/assets/images/1.png
 /public/assets/images/2.png
 /public/assets/images/3.png
+
+# Cadangan .env berisi rahasia, jangan di-commit
+.env.bak*

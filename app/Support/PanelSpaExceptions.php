@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Livewire\Actions\Logout;
 use Filament\Facades\Filament;
 use Filament\Panel;
 
@@ -25,6 +26,8 @@ final class PanelSpaExceptions
 
                 return [$url, "{$url}/*", "{$url}?*"];
             })
+            // Logo panel menuju beranda publik, yang juga harus dimuat penuh.
+            ->push(Logout::homeUrlWithTrailingSlash(), rtrim(Logout::homeUrlWithTrailingSlash(), '/'))
             ->values()
             ->all();
     }

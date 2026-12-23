@@ -6,12 +6,15 @@ use App\Services\LoanCollectibilityService;
 use Filament\Facades\Filament;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use MortalKiller\FilamentSkeletonLoading\Concerns\HasSkeletonPlaceholder;
 
 /**
  * Ringkasan kolektibilitas pinjaman: sisa pokok, NPL, PPAP, dan jumlah pinjaman per kualitas.
  */
 class LoanCollectibilityStats extends StatsOverviewWidget
 {
+    use HasSkeletonPlaceholder;
+
     protected ?string $pollingInterval = null;
 
     private const LEVEL_COLORS = [

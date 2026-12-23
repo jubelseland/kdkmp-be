@@ -38,6 +38,12 @@ class JournalEntryService
             'Posting jurnal'
         );
 
+        if ($journalEntry->isGeneratedCarryForward()) {
+            throw new \Exception('Jurnal saldo awal otomatis ini tidak boleh diposting karena saldo tahun lalu akan terhitung dua kali. Hapus jurnalnya.');
+        }
+
+        $this->assertNoOtherPostedOpeningBalance($journalEntry);
+
         // Validate that journal can be posted
         if (! $journalEntry->canBePosted()) {
             $reasons = [];
@@ -80,6 +86,32 @@ class JournalEntryService
 
             return $postedJournal;
         });
+    }
+
+    /**
+     * Saldo awal kedua pada tanggal yang sama membuat neraca dobel. Jurnal yang sudah dibalik tidak dihitung.
+     *
+     * @throws \Exception
+     */
+    private function assertNoOtherPostedOpeningBalance(JournalEntry $journalEntry): void
+    {
+        if ($journalEntry->journal_type !== 'opening_balance') {
+            return;
+        }
+
+        $existing = JournalEntry::query()
+            ->where('cooperative_id', $journalEntry->cooperative_id)
+            ->where('journal_type', 'opening_balance')
+            ->where('status', 'posted')
+            ->whereDate('journal_date', $journalEntry->journal_date)
+            ->whereNull('reversal_of_id')
+            ->whereNull('reversed_at')
+            ->whereKeyNot($journalEntry->getKey())
+            ->value('journal_number');
+
+        if ($existing) {
+            throw new \Exception("Sudah ada jurnal saldo awal yang diposting pada tanggal ini ({$existing}). Balik (reverse) jurnal itu dulu, atau hapus draf ini.");
+        }
     }
 
     /**

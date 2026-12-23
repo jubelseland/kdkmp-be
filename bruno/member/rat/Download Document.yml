@@ -1,0 +1,22 @@
+info:
+  name: Download Document
+  type: http
+  seq: 7
+
+http:
+  method: GET
+  url: "{{base_url}}/member/rat/meetings/{{rat_meeting_id}}/documents/{{rat_document_type}}"
+  auth: inherit
+
+runtime:
+  variables:
+    - name: rat_meeting_id
+      value: "1"
+    - name: rat_document_type
+      value: board_report
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

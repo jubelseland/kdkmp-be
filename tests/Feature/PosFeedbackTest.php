@@ -155,12 +155,15 @@ it('memberi tahu stok hampir habis sekali saja', function () {
     $component->call('addToOrder', $this->product->id)->assertNotNotified('Stok hampir habis');
 });
 
-it('meminta klik kedua sebelum mengosongkan keranjang', function () {
+it('meminta konfirmasi sebelum mengosongkan keranjang', function () {
     Livewire::test(Pos::class)
         ->assertDontSee('Kosongkan')
         ->call('addToOrder', $this->product->id)
-        ->assertSee('Klik lagi untuk mengosongkan')
-        ->assertDontSeeHtml('wire:click="resetOrder"');
+        ->mountAction('clearCart')
+        ->assertActionMounted('clearCart')
+        ->assertCount('order_items', 1)
+        ->callMountedAction()
+        ->assertCount('order_items', 0);
 });
 
 it('menyambung dan mencetak tanpa dialog browser', function (string $path) {

@@ -4,6 +4,8 @@ namespace App\Filament\Resources\Members\Pages;
 
 use App\Exports\MemberExport;
 use App\Exports\MemberTemplateExport;
+use App\Filament\Actions\DownloadTemplateAction;
+use App\Filament\Resources\Members\Actions\PullSimkopdesMembersAction;
 use App\Filament\Resources\Members\Actions\SyncSimkopdesMembersAction;
 use App\Filament\Resources\Members\MemberResource;
 use App\Filament\Resources\Members\Widgets\StatsMember;
@@ -18,15 +20,18 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\HtmlString;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Maatwebsite\Excel\Facades\Excel;
 
 class ListMembers extends ListRecords
@@ -36,26 +41,22 @@ class ListMembers extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            PullSimkopdesMembersAction::make(),
             SyncSimkopdesMembersAction::make(),
             Action::make('import_excel')
                 ->label('Import Excel')
                 ->icon('heroicon-o-document-arrow-down')
                 ->color('success')
                 ->form([
-                    Placeholder::make('download_hint')
-                        ->label('Unduh Template')
-                        ->content(new HtmlString('
-                            <a href="#" 
-                               wire:click.prevent="downloadTemplate"
-                               class="text-danger-600 hover:text-danger-700 font-medium underline inline-flex items-center gap-1 cursor-pointer">
-                                <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-                                </svg>
-                                Unduh template Excel
-                            </a>
-                        ')),
+                    Toggle::make('activate')
+                        ->live()
+                        ->label('Langsung aktifkan (tanpa persetujuan)')
+                        ->helperText('Centang untuk anggota lama. Rekening simpanan dibuat otomatis; simpanan pokok yang sudah dibayar diisi lewat Impor Saldo Awal.')
+                        ->visible(fn (): bool => Auth::user()?->can('Update:Member') ?? false),
 
                     FileUpload::make('file')
+                        ->hintAction(DownloadTemplateAction::make(fn () => $this->downloadTemplate()))
+                        ->live()
                         ->label('File Excel')
                         ->acceptedFileTypes([
                             'application/vnd.ms-excel',
@@ -63,20 +64,25 @@ class ListMembers extends ListRecords
                         ])
                         ->maxSize(5120) // 5MB
                         ->required()
-                        ->helperText('Format: .xls, .xlsx | Maksimal: 5MB. Kolom bertanda * wajib diisi. Lihat sheet Petunjuk di template.')
+                        ->helperText('Format: .xls, .xlsx | Maksimal: 5MB. Kolom bertanda * wajib diisi. Lihat lembar Petunjuk di templat.')
                         ->disk('local')
                         ->directory('temp-imports')
                         ->visibility('private'),
+
+                    Placeholder::make('preview')
+                        ->label('Pratinjau (belum ada yang disimpan)')
+                        ->visible(fn (Get $get): bool => filled($get('file')))
+                        ->content(fn (Get $get): View => $this->importPreview($get('file'), (bool) $get('activate'))),
                 ])
                 ->modalHeading('Import Data Anggota')
                 ->modalSubmitActionLabel('Import')
-                ->modalWidth('md')
+                ->modalWidth('4xl')
                 ->action(function (array $data) {
                     try {
                         $filePath = Storage::disk('local')->path($data['file']);
 
                         // Create importer instance
-                        $importer = new MemberImport;
+                        $importer = new MemberImport((bool) ($data['activate'] ?? false));
 
                         // Import the file
                         Excel::import($importer, $filePath);
@@ -113,7 +119,7 @@ class ListMembers extends ListRecords
                         } else {
                             Notification::make()
                                 ->title('Import Berhasil!')
-                                ->body("Berhasil import {$successCount} data anggota. Semua anggota berstatus 'Pending' dan menunggu persetujuan.")
+                                ->body("Berhasil import {$successCount} data anggota, {$importer->getActivatedCount()} langsung diaktifkan. Anggota baru lainnya menunggu persetujuan.")
                                 ->success()
                                 ->duration(5000)
                                 ->send();
@@ -356,13 +362,44 @@ class ListMembers extends ListRecords
         };
     }
 
+    /** Jalankan impor tanpa menyimpan, agar pengguna melihat hasilnya lebih dulu. */
+    private function importPreview(mixed $state, bool $activate): View
+    {
+        $file = collect(Arr::wrap($state))->first();
+        $importer = new MemberImport($activate, dryRun: true);
+        $failure = null;
+
+        if ($file instanceof TemporaryUploadedFile) {
+            // Disalin ke berkas lokal: disk unggahan sementara bisa berupa S3.
+            $path = tempnam(sys_get_temp_dir(), 'anggota').'.'.($file->getClientOriginalExtension() ?: 'xlsx');
+
+            try {
+                file_put_contents($path, $file->get());
+                Excel::import($importer, $path);
+            } catch (\Exception $exception) {
+                $failure = $exception->getMessage();
+            } finally {
+                @unlink($path);
+            }
+        }
+
+        return view('filament.members.import-preview', [
+            'failure' => $failure,
+            'errors' => $importer->getErrors(),
+            'rows' => collect($importer->getPreviewRows()),
+        ]);
+    }
+
     /**
      * Download template Excel for import
      */
     public function downloadTemplate()
     {
+        // Templat berisi data anggota, jadi hanya untuk yang boleh menambah anggota.
+        abort_unless(Auth::user()?->can('Create:Member') ?? false, 403);
+
         return Excel::download(
-            new MemberTemplateExport,
+            new MemberTemplateExport(Filament::getTenant()),
             'Template_Import_Anggota.xlsx'
         );
     }

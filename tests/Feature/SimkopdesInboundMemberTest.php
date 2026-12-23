@@ -213,3 +213,35 @@ it('returns 422 when cooperative nikop is unknown', function (): void {
         'Authorization' => 'Bearer '.$token,
     ])->assertStatus(422);
 });
+
+it('keeps cooperative data of an existing member on inbound sync', function (): void {
+    $cooperative = Cooperative::create([
+        'village_id' => null, 'nik' => '12345678901', 'name' => 'Koperasi Data Lama',
+        'address' => 'Jl. Koperasi No. 1', 'type' => CooperativeType::KDKMP->value, 'status' => 'active',
+    ]);
+
+    $member = Member::create([
+        'cooperative_id' => $cooperative->id, 'member_number' => 'M-OLD', 'nik' => '1611050102890001',
+        'full_name' => 'Nama Lama', 'gender' => 'female', 'address' => 'Jl. Rumah Anggota 9',
+        'phone' => '0800', 'join_date' => '2020-03-01', 'membership_status' => 'suspended',
+    ]);
+
+    $token = (string) $this->postJson('/api/technology-provider-member/auth', [
+        'source_identification_number' => 'KDKMP-TNG-TEST-SIN',
+    ])->json('token');
+
+    $this->postJson('/api/technology-provider-member/sync-cooperative-member', [
+        'data' => SimkopdesCrypto::fromConfig()->encryptJson([
+            'nama' => 'Nama Lama', 'jenis_kelamin' => '', 'nik' => '1611050102890001',
+            'phone' => null, 'nikop' => '12345678901',
+        ]),
+    ], ['Authorization' => 'Bearer '.$token])->assertOk();
+
+    $member->refresh();
+
+    expect($member->address)->toBe('Jl. Rumah Anggota 9')
+        ->and($member->join_date->toDateString())->toBe('2020-03-01')
+        ->and($member->membership_status)->toBe('suspended')
+        ->and($member->phone)->toBe('0800')
+        ->and($member->gender)->toBe('female');
+});

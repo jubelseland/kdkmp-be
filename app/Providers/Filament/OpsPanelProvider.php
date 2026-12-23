@@ -9,6 +9,7 @@ use App\Filament\Ops\Pages\Dashboard;
 use App\Filament\Resources\Roles\RoleResource;
 use App\Filament\Resources\Users\UserResource;
 use App\Http\Middleware\SetPermissionTeam;
+use App\Livewire\Actions\Logout;
 use App\Livewire\UpdatePassword;
 use App\Models\User;
 use App\Onboarding\CooperativeOnboarding;
@@ -59,6 +60,7 @@ class OpsPanelProvider extends PanelProvider
             ->defaultThemeMode(ThemeMode::Light)
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->brandName('Ops')
+            ->homeUrl(fn (): string => Logout::homeUrlWithTrailingSlash())
             ->brandLogo(asset('assets/logos/logo-dashboard-kdkmp.png'))
             ->brandLogoHeight('3rem')
             ->favicon(asset('assets/icons/favicon-maskot-32.png'))

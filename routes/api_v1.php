@@ -14,9 +14,11 @@ use App\Http\Controllers\Api\Loan\LoanScheduleController;
 use App\Http\Controllers\Api\Loan\LoanTypeController;
 use App\Http\Controllers\Api\Member\MemberAddressController;
 use App\Http\Controllers\Api\Member\MemberBankAccountController;
+use App\Http\Controllers\Api\Member\MemberPaymentPinController;
 use App\Http\Controllers\Api\Member\MemberResignationController;
 use App\Http\Controllers\Api\Member\NotificationController;
 use App\Http\Controllers\Api\Member\PaymentMethodController;
+use App\Http\Controllers\Api\Member\RatMeetingController;
 use App\Http\Controllers\Api\Member\ShuController;
 use App\Http\Controllers\Api\Order\CartController;
 use App\Http\Controllers\Api\Order\OrderController;
@@ -33,6 +35,7 @@ use App\Http\Controllers\Api\Saving\SavingTypeController;
 use App\Http\Controllers\Api\Saving\SavingWithdrawalController;
 use App\Http\Controllers\Api\Store\ProductCategoryController;
 use App\Http\Controllers\Api\Store\ProductController;
+use App\Http\Controllers\Api\Store\ProductFavoriteController;
 use App\Http\Controllers\Api\Store\StoreController;
 use Illuminate\Support\Facades\Route;
 
@@ -155,6 +158,7 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
                     Route::get('/accounts', 'getSavingAccounts');
                     Route::get('/accounts/{account_id}', 'getSavingAccountDetail');
                     Route::get('/total-balance', 'getTotalBalance');
+                    Route::get('/usable-balance', 'getUsableBalance');
                     Route::get('/transactions', 'getTransactions');
                     Route::get('/transactions/{transaction_id}', 'getTransactionDetail');
                     Route::get('/obligations', 'getSavingObligations');
@@ -219,10 +223,35 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
             });
 
             // SHU (Sisa Hasil Usaha)
+            // PIN pembayaran (untuk membayar dengan saldo simpanan)
+            Route::prefix('member/payment-pin')->middleware('member.access')->controller(MemberPaymentPinController::class)->group(function () {
+                Route::get('/', 'show');
+                Route::middleware('throttle:transactions')->group(function () {
+                    Route::post('/', 'store');
+                    Route::put('/', 'update');
+                    Route::post('/reset/send-otp', 'sendResetCode');
+                    Route::post('/reset', 'reset');
+                });
+            });
+
             Route::prefix('member/shu')->middleware('member.access')->controller(ShuController::class)->group(function () {
                 Route::get('/', 'index');
                 Route::get('/summary', 'summary');
                 Route::get('/{id}', 'show');
+            });
+
+            // e-RAT: undangan, bahan, konfirmasi hadir, check-in mandiri
+            Route::prefix('member/rat')->middleware('member.access')->controller(RatMeetingController::class)->group(function () {
+                Route::get('/meetings', 'index');
+                Route::get('/meetings/{id}', 'show')->whereNumber('id');
+                Route::get('/meetings/{id}/documents/{type}', 'document')->whereNumber('id')->whereIn('type', ['board_report', 'supervisor_report', 'work_plan']);
+                Route::get('/meetings/{id}/materials/{materialId}', 'material')->whereNumber(['id', 'materialId']);
+
+                Route::middleware('throttle:transactions')->group(function () {
+                    Route::post('/meetings/{id}/rsvp', 'rsvp')->whereNumber('id');
+                    Route::post('/meetings/{id}/check-in', 'checkIn')->whereNumber('id');
+                    Route::post('/meetings/{id}/agenda/{agendaId}/vote', 'vote')->whereNumber(['id', 'agendaId']);
+                });
             });
 
             // Loans
@@ -262,6 +291,15 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
 
                 Route::apiResource('products', ProductController::class)->only(['index', 'show']);
                 Route::apiResource('categories', ProductCategoryController::class)->only(['index', 'show']);
+
+                // Produk favorit
+                Route::controller(ProductFavoriteController::class)->prefix('favorites')->group(function () {
+                    Route::get('/', 'index')->name('favorites.index');
+                    Route::middleware('throttle:transactions')->group(function () {
+                        Route::post('/', 'store')->name('favorites.store');
+                        Route::delete('/{productId}', 'destroy')->whereNumber('productId')->name('favorites.destroy');
+                    });
+                });
 
                 // Cart & Orders
                 Route::controller(CartController::class)->prefix('cart')->group(function () {

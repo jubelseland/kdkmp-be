@@ -23,7 +23,7 @@ class SavingTransactionRecentResource extends ApiJsonResource
             'amount' => (float) $this->amount,
             'balance_after' => (float) $this->balance_after,
             'confirmation_status' => $this->confirmation_status,
-            'description' => $this->description,
+            'description' => $this->publicDescription(),
             'transaction_date' => $this->transaction_date?->format('Y-m-d'),
             'created_at' => $this->created_at?->toISOString(),
         ];

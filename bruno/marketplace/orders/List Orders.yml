@@ -32,6 +32,11 @@ http:
       type: query
       description: YYYY-MM-DD
       disabled: true
+    - name: search
+      value: ""
+      type: query
+      description: "Nomor pesanan, nama produk, metode bayar, atau nominal (130000 | 130.000 | Rp 130.000)"
+      disabled: true
     - name: page
       value: "1"
       type: query

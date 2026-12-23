@@ -32,6 +32,11 @@ class GenerateOpeningBalance extends Command
      */
     public function handle()
     {
+        // Laporan menjumlahkan semua jurnal sejak awal, jadi saldo awal tahunan membuat saldo dobel.
+        $this->error('Perintah ini dinonaktifkan: saldo tahun lalu sudah terbawa otomatis di laporan.');
+
+        return self::FAILURE;
+
         // Default: tahun saat ini
         $newYear = $this->option('year') ? (int) $this->option('year') : Carbon::now()->year;
         $cooperativeId = $this->option('cooperative') ? (int) $this->option('cooperative') : null;

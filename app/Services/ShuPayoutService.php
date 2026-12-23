@@ -272,7 +272,7 @@ class ShuPayoutService
     private function getPaymentMethodForShuPayout(int $cooperativeId): PaymentMethod
     {
         // Cari payment method khusus untuk pencairan SHU atau transaksi internal
-        $paymentMethod = PaymentMethod::where('cooperative_id', $cooperativeId)
+        $paymentMethod = PaymentMethod::query()->exceptInternalMethods()->where('cooperative_id', $cooperativeId)
             ->where('is_active', true)
             ->where(function ($query) {
                 $query->where('name', 'LIKE', '%pencairan shu%')
@@ -284,7 +284,7 @@ class ShuPayoutService
 
         // Jika tidak ada, cari payment method dengan type "other" atau "cash"
         if (! $paymentMethod) {
-            $paymentMethod = PaymentMethod::where('cooperative_id', $cooperativeId)
+            $paymentMethod = PaymentMethod::query()->exceptInternalMethods()->where('cooperative_id', $cooperativeId)
                 ->where('is_active', true)
                 ->whereIn('type', ['other', 'cash'])
                 ->orderByRaw("CASE WHEN type = 'other' THEN 1 ELSE 2 END")
@@ -293,7 +293,7 @@ class ShuPayoutService
 
         // Jika masih tidak ada, ambil payment method aktif pertama
         if (! $paymentMethod) {
-            $paymentMethod = PaymentMethod::where('cooperative_id', $cooperativeId)
+            $paymentMethod = PaymentMethod::query()->exceptInternalMethods()->where('cooperative_id', $cooperativeId)
                 ->where('is_active', true)
                 ->first();
         }

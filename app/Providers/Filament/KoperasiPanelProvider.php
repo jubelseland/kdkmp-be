@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Filament\AvatarProviders\InitialsAvatarProvider;
 use App\Filament\Navigation\CooperativeMenu;
 use App\Http\Middleware\SetPermissionTeam;
+use App\Livewire\Actions\Logout;
 use App\Livewire\UpdatePassword;
 use App\Models\Cooperative;
 use App\Onboarding\CooperativeOnboarding;
@@ -57,6 +58,7 @@ class KoperasiPanelProvider extends PanelProvider
                 ...PanelSpaExceptions::for('koperasi'),
             ])
             ->brandName('Koperasi Eksisting')
+            ->homeUrl(fn (): string => Logout::homeUrlWithTrailingSlash())
             ->brandLogo(asset('assets/logos/logo-dashboard-eksisting.png'))
             ->brandLogoHeight('3rem')
             ->favicon(asset('assets/icons/favicon-maskot-32.png'))

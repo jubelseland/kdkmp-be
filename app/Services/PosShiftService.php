@@ -168,7 +168,7 @@ class PosShiftService
         $cashRefunds = round((float) PosTransaction::query()
             ->where('refund_shift_id', $shift->id)
             ->where('status', 'refunded')
-            ->whereHas('paymentMethod', fn ($query) => $query->where('type', '!=', PaymentMethod::TYPE_MEMBER_CREDIT))
+            ->whereHas('paymentMethod', fn ($query) => $query->whereNotIn('type', PaymentMethod::TYPES_WITHOUT_CASH_MOVEMENT))
             ->sum('total_amount'), 2);
 
         return [

@@ -3,10 +3,10 @@
 namespace App\Filament\Ops\Resources\PaymentReviews;
 
 use App\Filament\Concerns\CachesNavigationBadgeCount;
-use App\Filament\Resources\PaymentGatewayCallbackEvents\Schemas\PaymentGatewayCallbackEventInfolist;
 use App\Filament\Ops\Resources\PaymentReviews\Pages\ListPaymentReviews;
 use App\Filament\Ops\Resources\PaymentReviews\Pages\ViewPaymentReview;
 use App\Filament\Ops\Resources\PaymentReviews\Tables\PaymentReviewsTable;
+use App\Filament\Resources\PaymentGatewayCallbackEvents\Schemas\PaymentGatewayCallbackEventInfolist;
 use App\Models\PaymentGatewayCallbackEvent;
 use App\Models\User;
 use BackedEnum;
@@ -48,7 +48,7 @@ class PaymentReviewResource extends Resource
     {
         $user = Auth::user();
 
-        return $user instanceof User && $user->isSuperAdmin();
+        return config('services.btn.va_enabled') && $user instanceof User && $user->isSuperAdmin();
     }
 
     public static function infolist(Schema $schema): Schema

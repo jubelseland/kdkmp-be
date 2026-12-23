@@ -41,6 +41,11 @@ class PaymentGatewayCallbackEventResource extends Resource
 
     protected static ?int $navigationSort = 1;
 
+    public static function canAccess(): bool
+    {
+        return config('services.btn.va_enabled') && parent::canAccess();
+    }
+
     public static function infolist(Schema $schema): Schema
     {
         return PaymentGatewayCallbackEventInfolist::configure($schema);

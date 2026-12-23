@@ -228,6 +228,7 @@ class SavingInterestService
     private function internalPaymentMethodId(int $cooperativeId): int
     {
         $id = PaymentMethod::query()
+            ->exceptInternalMethods()
             ->where('cooperative_id', $cooperativeId)
             ->where('is_active', true)
             ->orderByRaw("CASE type WHEN 'other' THEN 1 WHEN 'cash' THEN 2 ELSE 3 END")

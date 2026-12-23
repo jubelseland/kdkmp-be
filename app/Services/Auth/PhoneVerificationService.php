@@ -63,6 +63,26 @@ class PhoneVerificationService
     }
 
     /**
+     * Kirim kode untuk mereset PIN pembayaran ke nomor akun yang sudah terverifikasi.
+     */
+    public function sendForPinReset(User $user): void
+    {
+        if (! $user->phone || ! $user->phone_verified_at) {
+            throw AuthOperationException::phoneMissing();
+        }
+
+        $this->sendCode('pin-reset:'.$user->id, $user->phone, $user->phone, 'Kode reset PIN pembayaran Anda');
+    }
+
+    /**
+     * Periksa dan habiskan kode reset PIN. Kode salah dihitung dan dibatasi seperti OTP lainnya.
+     */
+    public function verifyForPinReset(User $user, string $token): void
+    {
+        $this->checkCode('pin-reset:'.$user->id, $token, $user->phone);
+    }
+
+    /**
      * Kirim kode ke nomor calon pendaftar, sebelum akunnya ada.
      */
     public function sendForRegistration(string $phone): void
@@ -99,8 +119,9 @@ class PhoneVerificationService
 
     /**
      * @param  string|null  $accountPhone  Nomor akun saat kode dikirim; kode batal bila nomor itu sudah berubah.
+     * @param  string  $label  Awal kalimat pesan WhatsApp.
      */
-    private function sendCode(string $subject, string $phone, ?string $accountPhone = null): void
+    private function sendCode(string $subject, string $phone, ?string $accountPhone = null, string $label = 'Kode verifikasi nomor HP Anda'): void
     {
         // Jeda 60 detik antar kiriman, paling banyak 5 kali per jam.
         $cooldownKey = 'phone-otp-cooldown:'.$subject;
@@ -115,7 +136,7 @@ class PhoneVerificationService
 
         $result = $this->whatsApp->sendMessage(
             $phone,
-            "Kode verifikasi nomor HP Anda: {$token}\nBerlaku ".self::OTP_TTL_MINUTES.' menit. Jangan berikan kode ini kepada siapa pun.',
+            "{$label}: {$token}\nBerlaku ".self::OTP_TTL_MINUTES.' menit. Jangan berikan kode ini kepada siapa pun.',
         );
 
         if (! $result['success']) {

@@ -26,7 +26,7 @@ class SavingTransactionDetailResource extends ApiJsonResource
             'balance_after' => (float) $this->balance_after,
             'confirmation_status' => $this->confirmation_status,
             'rejection_reason' => $this->rejection_reason,
-            'description' => $this->description,
+            'description' => $this->publicDescription(),
             'transaction_date' => $this->transaction_date?->format('Y-m-d'),
             'transfer_proof_url' => MediaUrl::fromKey($this->transfer_proof),
             'saving_account' => $this->whenLoaded('savingAccount', fn () => [

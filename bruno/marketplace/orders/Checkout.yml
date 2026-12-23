@@ -28,6 +28,16 @@ http:
         type: text
         value: "3"
         description: integer | Required | ID metode pembayaran
+      - name: payment_pin
+        type: text
+        value: "482915"
+        description: "string | Required* | PIN pembayaran 6 angka; wajib bila payment_method_id adalah metode saldo simpanan"
+        disabled: true
+      - name: saving_account_id
+        type: text
+        value: "1"
+        description: "integer | NULLABLE | Rekening simpanan yang dipotong (kosong = otomatis bila hanya satu rekening yang cukup)"
+        disabled: true
       - name: prescription_file
         type: file
         value: []

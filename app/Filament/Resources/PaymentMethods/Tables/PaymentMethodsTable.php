@@ -12,12 +12,14 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class PaymentMethodsTable
 {
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->exceptDisabledGateway())
             ->columns([
                 ImageColumn::make('icon')
                     ->label('Logo')
@@ -37,6 +39,7 @@ class PaymentMethodsTable
                         'qris' => 'warning',
                         'ewallet' => 'primary',
                         'member_credit' => 'danger',
+                        'saving_balance' => 'success',
                         'other' => 'gray',
                         default => 'gray',
                     })
@@ -47,6 +50,7 @@ class PaymentMethodsTable
                         'qris' => 'QRIS',
                         'ewallet' => 'E-Wallet',
                         'member_credit' => 'Kredit anggota',
+                        'saving_balance' => 'Saldo simpanan',
                         'other' => 'Lainnya',
                         default => $state,
                     })
@@ -61,7 +65,8 @@ class PaymentMethodsTable
                         default => 'gray',
                     })
                     ->formatStateUsing(fn (?PaymentMode $state): string => $state?->label() ?? 'Manual')
-                    ->toggleable(),
+                    ->toggleable()
+                    ->visible(fn (): bool => config('services.btn.va_enabled')),
                 TextColumn::make('allowed_transaction_types')
                     ->label('Transaksi yang Diizinkan')
                     ->placeholder('Semua')

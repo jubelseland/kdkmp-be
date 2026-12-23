@@ -19,7 +19,9 @@ use App\Http\Resources\Saving\SavingPaymentTransactionResource;
 use App\Http\Resources\Saving\SavingTransactionDetailResource;
 use App\Http\Resources\Saving\SavingTransactionListResource;
 use App\Http\Resources\Saving\SavingTransactionResource;
+use App\Http\Resources\Saving\SavingUsableAccountResource;
 use App\Repositories\Contracts\SavingRepositoryInterface;
+use App\Services\SavingBalanceUsageService;
 use App\Services\SavingDepositService;
 use App\Services\SavingObligationPaymentService;
 use App\Support\PaymentGatewayApiHelper;
@@ -55,6 +57,7 @@ class SavingController extends Controller
                 'accounts' => SavingAccountResource::collection($savingAccounts),
                 'total_accounts' => $savingAccounts->count(),
                 'total_balance' => $totalBalance,
+                'total_available_balance' => (float) $savingAccounts->sum('available_balance'),
             ], 'Daftar rekening tabungan berhasil diambil');
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal mengambil daftar rekening tabungan', $e);
@@ -104,6 +107,7 @@ class SavingController extends Controller
 
             return $this->successResponse([
                 'total_balance' => $totalBalance,
+                'total_available_balance' => (float) $savingAccounts->sum('available_balance'),
                 'total_deposits' => $statistics['total_deposits'],
                 'total_withdrawals' => $statistics['total_withdrawals'],
                 'total_accounts' => $savingAccounts->count(),
@@ -120,6 +124,43 @@ class SavingController extends Controller
             ], 'Total saldo berhasil diambil');
         } catch (\Throwable $e) {
             return $this->serverErrorResponse('Gagal mengambil total saldo', $e);
+        }
+    }
+
+    /**
+     * Saldo simpanan yang boleh dipakai untuk membayar, menurut metode "Saldo simpanan" koperasi.
+     * GET /api/savings/usable-balance
+     */
+    public function getUsableBalance(Request $request, SavingBalanceUsageService $usage): JsonResponse
+    {
+        try {
+            $member = $request->attributes->get('member');
+            $method = $usage->activeMethod((int) $member->cooperative_id);
+
+            if (! $method) {
+                return $this->successResponse([
+                    'enabled' => false,
+                    'payment_method' => null,
+                    'total_usable' => 0.0,
+                    'accounts' => [],
+                ], 'Pembayaran dengan saldo simpanan belum diaktifkan koperasi');
+            }
+
+            $accounts = $usage->usableAccounts($member, $method);
+
+            return $this->successResponse([
+                'enabled' => true,
+                'payment_method' => [
+                    'id' => $method->id,
+                    'name' => $method->name,
+                    'scope' => $method->saving_balance_scope->value,
+                    'scope_label' => $method->saving_balance_scope->label(),
+                ],
+                'total_usable' => (float) $accounts->sum('usable_amount'),
+                'accounts' => SavingUsableAccountResource::collection($accounts)->resolve(),
+            ], 'Saldo simpanan yang bisa dipakai berhasil diambil');
+        } catch (\Throwable $e) {
+            return $this->serverErrorResponse('Gagal mengambil saldo simpanan yang bisa dipakai', $e);
         }
     }
 

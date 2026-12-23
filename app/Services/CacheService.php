@@ -104,7 +104,8 @@ class CacheService
   {
     return Cache::remember("payment_methods.cooperative.{$cooperativeId}", self::SHORT_CACHE_DURATION, function () use ($cooperativeId) {
       return PaymentMethod::where('cooperative_id', $cooperativeId)
-        ->exceptMemberCredit()
+        ->exceptInternalMethods()
+        ->exceptDisabledGateway()
         ->where('is_active', true)
         ->orderBy('name')
         ->get();

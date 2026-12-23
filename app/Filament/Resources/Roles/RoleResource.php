@@ -14,6 +14,7 @@ use App\Models\Role;
 use App\Support\Shield\ShieldPermissionUi;
 use BezhanSalleh\FilamentShield\Resources\Roles\RoleResource as ShieldRoleResource;
 use BezhanSalleh\FilamentShield\Support\Utils;
+use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -23,12 +24,15 @@ use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
+use Livewire\Component as Livewire;
 
 class RoleResource extends ShieldRoleResource
 {
@@ -121,6 +125,28 @@ class RoleResource extends ShieldRoleResource
                     ->columnSpanFull(),
                 static::getShieldFormComponents(),
             ]);
+    }
+
+    public static function getShieldFormComponents(): Component
+    {
+        return Grid::make(1)
+            ->schema([
+                View::make('filament.resources.roles.permission-search'),
+                parent::getShieldFormComponents(),
+            ])
+            ->columnSpanFull();
+    }
+
+    /**
+     * Tombol pilih semua/batalkan semua bergantian tampil (x-show). Bila tombol yang
+     * sedang fokus tersembunyi, komponen Tabs Filament memindahkan fokus ke header tab dan
+     * men-scroll halaman ke atas. Mencegah fokus saat mousedown menghindari lompatan itu.
+     */
+    public static function bulkToggleableAction(Action $action, Component $component, Livewire $livewire, Set $set, bool $resetState = false): void
+    {
+        parent::bulkToggleableAction($action, $component, $livewire, $set, $resetState);
+
+        $action->extraAttributes(['x-on:mousedown.prevent' => ''], merge: true);
     }
 
     public static function getTabFormComponentForResources(): Component
@@ -222,12 +248,14 @@ class RoleResource extends ShieldRoleResource
                 $resourceSections->push(
                     Section::make(match ($domain) {
                         ShieldPermissionUi::DOMAIN_SAVINGS => 'Laporan simpanan',
+                        ShieldPermissionUi::DOMAIN_STORE => 'Piutang anggota (belanja kredit)',
                         ShieldPermissionUi::DOMAIN_FINANCE => 'Laporan keuangan',
                         ShieldPermissionUi::DOMAIN_COOPERATIVE => 'Input dinas (tab profil KDKMP)',
                         default => 'Permission tambahan',
                     })
                         ->description(match ($domain) {
                             ShieldPermissionUi::DOMAIN_SAVINGS => 'Halaman laporan simpanan anggota.',
+                            ShieldPermissionUi::DOMAIN_STORE => 'Menu Piutang Anggota: tagihan, pelunasan, limit, umur piutang, serta jual kredit di kasir.',
                             ShieldPermissionUi::DOMAIN_FINANCE => 'Posisi keuangan, ekuitas, perhitungan hasil usaha, arus kas, buku besar, dan neraca saldo.',
                             ShieldPermissionUi::DOMAIN_COOPERATIVE => 'Dokumen, monitoring/monev, skor kinerja, dan unggah bukti tindak lanjut oleh koperasi. Bukan bagian dari izin Data Koperasi.',
                             default => null,

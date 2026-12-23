@@ -1,0 +1,29 @@
+info:
+  name: Set PIN
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{base_url}}/member/payment-pin"
+  body:
+    type: json
+    data: |-
+      {
+        "pin": "482915",
+        "pin_confirmation": "482915",
+        "password": "password"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  Atur PIN pembayaran pertama kali (6 angka). Perlu password akun.
+
+  Error: `422 payment_pin.invalid_password`, `422 payment_pin.weak` (angka berulang/berurutan/umum),
+  `422 payment_pin.already_set` (pakai Change PIN), `422 validation_failed`.

@@ -20,6 +20,7 @@ class SavingAccountResource extends ApiJsonResource
             'id' => $this->id,
             'account_number' => $this->account_number,
             'balance' => (float) $this->balance,
+            'available_balance' => $this->available_balance,
             'total_deposits' => (float) $this->total_deposits,
             'total_withdrawals' => (float) $this->total_withdrawals,
             'saving_type' => $this->whenLoaded('savingType', fn () => [

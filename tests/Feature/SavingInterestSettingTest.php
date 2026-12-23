@@ -52,6 +52,7 @@ it('tidak memberi jasa simpanan kecuali koperasi mengaturnya', function (): void
 
 it('menyimpan tarif, dasar hitung, dan cara bayar dari form', function (): void {
     ($this->editPage)()
+        ->fillForm(['has_interest' => true])
         ->fillForm(['interest_rate' => 4.5])
         ->fillForm([
             'interest_basis' => SavingInterestBasis::LowestBalance->value,
@@ -69,10 +70,38 @@ it('menyimpan tarif, dasar hitung, dan cara bayar dari form', function (): void 
 
 it('menolak tarif di luar 0 sampai 100 persen', function (float $rate): void {
     ($this->editPage)()
+        ->fillForm(['has_interest' => true])
         ->fillForm(['interest_rate' => $rate])
         ->call('save')
         ->assertHasFormErrors(['interest_rate']);
 })->with([-1, 101]);
+
+it('menyembunyikan isian jasa sampai toggle dinyalakan', function (): void {
+    ($this->editPage)()
+        ->assertFormSet(['has_interest' => false])
+        ->assertFormFieldIsHidden('interest_rate')
+        ->assertFormFieldIsHidden('interest_basis')
+        ->assertFormFieldIsHidden('interest_payout')
+        ->fillForm(['has_interest' => true])
+        ->assertFormSet(['interest_rate' => null])
+        ->assertFormFieldIsVisible('interest_rate')
+        ->assertFormFieldIsVisible('interest_basis')
+        ->assertFormFieldIsVisible('interest_payout')
+        ->call('save')
+        ->assertHasFormErrors(['interest_rate']);
+});
+
+it('menyalakan toggle untuk jenis yang sudah bertarif dan menyimpan 0 saat dimatikan', function (): void {
+    $this->type->update(['interest_rate' => 6]);
+
+    ($this->editPage)()
+        ->assertFormSet(['has_interest' => true])
+        ->fillForm(['has_interest' => false])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect((float) $this->type->fresh()->interest_rate)->toBe(0.0);
+});
 
 it('memakai pengaturan baru saat jenis simpanan dipulihkan dari arsip', function (): void {
     $this->type->update(['interest_rate' => 12]);

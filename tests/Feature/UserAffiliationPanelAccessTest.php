@@ -5,6 +5,7 @@ use App\Enums\CooperativeType;
 use App\Filament\Pimpinan\Pages\Dashboard as PimpinanDashboard;
 use App\Models\Cooperative;
 use App\Models\User;
+use App\Support\AuthPanelRedirect;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
 use Livewire\Volt\Volt as LivewireVolt;
@@ -142,7 +143,10 @@ it('login pimpinan diarahkan ke portal pimpinan', function () {
         ->set('password', 'password')
         ->call('login')
         ->assertHasNoErrors()
-        ->assertRedirect(Filament::getPanel('pimpinan')->getUrl());
+        ->assertSet('processing', true);
+
+    $this->assertAuthenticatedAs($user);
+    expect(AuthPanelRedirect::urlFor($user))->toBe(Filament::getPanel('pimpinan')->getUrl());
 });
 
 it('menampilkan kondisi 274 KDKMP di dashboard pimpinan', function () {

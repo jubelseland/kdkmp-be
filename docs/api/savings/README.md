@@ -27,6 +27,7 @@ Fondasi: [overview](../_conventions/overview.md) · [error handling](../_convent
 | GET | `/savings/accounts` | Daftar rekening |
 | GET | `/savings/accounts/{id}` | Detail rekening |
 | GET | `/savings/total-balance` | Ringkasan saldo |
+| GET | `/savings/usable-balance` | Saldo yang boleh dipakai untuk membayar |
 | GET | `/savings/transactions` | Riwayat transaksi (paginated) |
 | GET | `/savings/transactions/{id}` | Detail transaksi |
 | GET | `/savings/obligations` | Tagihan wajib (paginated) |
@@ -76,6 +77,7 @@ Field item: `id`, `name`, `code`, `minimum_amount`, `is_mandatory`, `is_withdraw
         "id": 1,
         "account_number": "TAB-001",
         "balance": 1500000,
+        "available_balance": 1200000,
         "total_deposits": 2000000,
         "total_withdrawals": 500000,
         "saving_type": { "id": 1, "name": "Sukarela", "code": "SUKA", "description": "..." },
@@ -85,10 +87,13 @@ Field item: `id`, `name`, `code`, `minimum_amount`, `is_mandatory`, `is_withdraw
       }
     ],
     "total_accounts": 1,
-    "total_balance": 1500000
+    "total_balance": 1500000,
+    "total_available_balance": 1200000
   }
 }
 ```
+
+`available_balance` = `balance` dikurangi penarikan yang belum dicairkan (`requested` dan `approved`), dan `0` bila jenis simpanan `is_withdrawable = false`. `balance` tidak berubah sampai penarikan dicairkan. Field ini juga ada di detail rekening, `total_available_balance` di `total-balance`, dan `available_balance` di tiap item `balance_by_type`.
 
 List **tidak** menyertakan `member` atau `saving_type.minimum_amount`.
 
@@ -112,6 +117,7 @@ Termasuk `saving_type` lengkap (`minimum_amount`, `is_mandatory`, `is_withdrawab
 {
   "data": {
     "total_balance": 1500000,
+    "total_available_balance": 1200000,
     "total_deposits": 2000000,
     "total_withdrawals": 500000,
     "total_accounts": 2,
@@ -121,6 +127,44 @@ Termasuk `saving_type` lengkap (`minimum_amount`, `is_mandatory`, `is_withdrawab
   }
 }
 ```
+
+---
+
+### Saldo yang bisa dipakai membayar
+
+`GET /api/v1/savings/usable-balance`
+
+Menampilkan rekening yang boleh dipakai membayar menurut metode pembayaran **Saldo simpanan** yang diaktifkan koperasi, beserta saldo yang bisa dipakai. Hanya membaca. Saldonya dipakai di checkout marketplace ([marketplace](../marketplace/README.md#checkout)) dan di kasir POS online, keduanya dengan PIN pembayaran ([member](../member/README.md)).
+
+```json
+{
+  "data": {
+    "enabled": true,
+    "payment_method": { "id": 3, "name": "Saldo Simpanan", "scope": "voluntary", "scope_label": "Hanya Simpanan Sukarela" },
+    "total_usable": 50000,
+    "accounts": [
+      {
+        "id": 10,
+        "account_number": "ACC-001",
+        "saving_type": { "id": 2, "name": "Simpanan Sukarela", "code": "SUKARELA" },
+        "balance": 100000,
+        "reserved_amount": 50000,
+        "usable_amount": 50000
+      }
+    ]
+  }
+}
+```
+
+| Field | Keterangan |
+| --- | --- |
+| `enabled` | `false` bila koperasi belum punya metode Saldo simpanan yang aktif dan punya cakupan; `accounts` kosong, `payment_method` `null` |
+| `payment_method.scope` | `voluntary` (hanya simpanan sukarela) \| `withdrawable` (semua yang boleh ditarik) |
+| `reserved_amount` | Penarikan berstatus `requested`/`approved` yang menahan saldo |
+| `usable_amount` | `balance` − `reserved_amount`, tidak pernah negatif |
+| `total_usable` | Jumlah `usable_amount` semua rekening di daftar |
+
+Rekening yang masuk: bukan simpanan wajib (pokok/wajib), `is_withdrawable`, aktif, dan sesuai cakupan. Sukarela dikenali dari nama jenis simpanan.
 
 ---
 
@@ -323,7 +367,7 @@ Header: `Idempotency-Key` (wajib di v1)
 
 Saldo rekening **belum** berkurang saat status `requested` (dipotong saat proses admin/disbursement sesuai aturan bisnis server).
 
-- Saldo yang bisa ditarik = `balance` dikurangi penarikan lain yang belum selesai (`requested` dan `approved`), jadi `saving.insufficient_balance` bisa muncul walau `balance` terlihat cukup. Nilai ini belum dikirim API.
+- Saldo yang bisa ditarik = `balance` dikurangi penarikan lain yang belum selesai (`requested` dan `approved`), jadi `saving.insufficient_balance` bisa muncul walau `balance` terlihat cukup. Tampilkan `available_balance` sebagai batas jumlah penarikan.
 - Sembunyikan aksi tarik bila jenis simpanan `is_withdrawable = false` (`saving.not_withdrawable`).
 - `approved` belum final: pengurus masih bisa membatalkannya menjadi `rejected` sebelum dicairkan.
 

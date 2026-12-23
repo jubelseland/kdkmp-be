@@ -14,6 +14,8 @@ class JournalEntry extends Model
 {
     use SoftDeletes;
 
+    public const GENERATED_CARRY_FORWARD_NOTE = 'Jurnal Saldo Awal - Generate otomatis';
+
     protected $fillable = [
         'cooperative_id',
         'journal_number',
@@ -307,6 +309,16 @@ class JournalEntry extends Model
     /**
      * Check if journal entry can be posted.
      */
+    /**
+     * Jurnal saldo awal hasil pembuatan otomatis tahunan (fitur yang sudah dihapus). Laporan menjumlahkan
+     * semua jurnal sejak awal, sehingga memposting jurnal ini menghitung saldo lama dua kali.
+     */
+    public function isGeneratedCarryForward(): bool
+    {
+        return $this->journal_type === 'opening_balance'
+            && str_starts_with((string) $this->notes, self::GENERATED_CARRY_FORWARD_NOTE);
+    }
+
     public function canBePosted(): bool
     {
         return $this->status === 'draft'

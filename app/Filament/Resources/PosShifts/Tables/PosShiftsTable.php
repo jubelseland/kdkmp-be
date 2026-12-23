@@ -130,8 +130,8 @@ class PosShiftsTable
                         DatePicker::make('until')->label('Sampai tanggal'),
                     ])
                     ->query(fn (Builder $query, array $data): Builder => $query
-                        ->when($data['from'] ?? null, fn (Builder $query, $date) => $query->whereDate('opened_at', '>=', $date))
-                        ->when($data['until'] ?? null, fn (Builder $query, $date) => $query->whereDate('opened_at', '<=', $date))),
+                        ->when($data['from'] ?? null, fn (Builder $query, $date) => $query->whereDateFrom('opened_at', $date))
+                        ->when($data['until'] ?? null, fn (Builder $query, $date) => $query->whereDateUntil('opened_at', $date))),
             ])
             ->recordActions([
                 ViewAction::make(),

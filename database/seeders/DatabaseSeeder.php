@@ -24,6 +24,7 @@ class DatabaseSeeder extends Seeder
             RoleAudienceSeeder::class,
             ReportingPeriodPermissionSeeder::class,
             CooperativeDocumentPermissionSeeder::class,
+            RatMeetingPermissionSeeder::class,
             CooperativeDocumentTypeSeeder::class,
             CooperativeMonitoringPermissionSeeder::class,
             CooperativePerformanceAssessmentPermissionSeeder::class,

@@ -34,6 +34,7 @@ class IndexOrderRequest extends FormRequest
             'start_date' => ['sometimes', 'date_format:Y-m-d'],
             'end_date' => ['sometimes', 'date_format:Y-m-d', 'after_or_equal:start_date'],
             'type' => ['sometimes', 'string', Rule::in(['grocery', 'pharmacy', 'general'])],
+            'search' => ['sometimes', 'nullable', 'string', 'max:100'],
         ];
     }
 
@@ -44,6 +45,7 @@ class IndexOrderRequest extends FormRequest
      *     from_date: string|null,
      *     to_date: string|null,
      *     product_type: string|null,
+     *     search: string|null,
      *     per_page: int
      * }
      */
@@ -55,6 +57,7 @@ class IndexOrderRequest extends FormRequest
             'from_date' => $this->validated('start_date'),
             'to_date' => $this->validated('end_date'),
             'product_type' => $this->validated('type'),
+            'search' => filled($this->validated('search')) ? trim((string) $this->validated('search')) : null,
             'per_page' => (int) ($this->validated('per_page') ?? 15),
         ];
     }

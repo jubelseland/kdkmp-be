@@ -20,12 +20,16 @@ class SavingAccount extends Model
         'balance',
         'total_deposits',
         'total_withdrawals',
+        'opening_balance',
+        'opening_imported_at',
     ];
 
     protected $casts = [
         'balance' => 'decimal:2',
         'total_deposits' => 'decimal:2',
         'total_withdrawals' => 'decimal:2',
+        'opening_balance' => 'decimal:2',
+        'opening_imported_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',
@@ -69,6 +73,24 @@ class SavingAccount extends Model
     public function savingWithdrawals(): HasMany
     {
         return $this->hasMany(SavingWithdrawal::class);
+    }
+
+    /**
+     * Saldo yang bisa ditarik untuk ditampilkan ke anggota: saldo dikurangi penarikan yang belum dicairkan,
+     * dan nol bila jenis simpanannya tidak bisa ditarik. Tidak mengunci baris; bila daftar dimuat dengan
+     * withSum 'reserved_amount' tidak ada query tambahan.
+     */
+    public function getAvailableBalanceAttribute(): float
+    {
+        if ($this->savingType?->is_withdrawable === false) {
+            return 0.0;
+        }
+
+        $reserved = array_key_exists('reserved_amount', $this->attributes)
+            ? (float) $this->attributes['reserved_amount']
+            : (float) $this->savingWithdrawals()->whereIn('status', ['requested', 'approved'])->sum('amount');
+
+        return max(0.0, (float) $this->balance - $reserved);
     }
 
     /**

@@ -126,12 +126,13 @@ class ProcessIdempotencyKey
     }
 
     /**
-     * Payload untuk hashing: seluruh input kecuali file upload (tidak deterministik).
+     * Payload untuk hashing: seluruh input kecuali file upload (tidak deterministik) dan PIN. Hash tanpa kunci atas
+     * PIN 6 angka bisa ditebak habis bila tabel idempotensi bocor, dan PIN tidak menentukan hasil permintaan.
      *
      * @return array<string, mixed>
      */
     private function hashablePayload(Request $request): array
     {
-        return $request->except(array_keys($request->allFiles()));
+        return $request->except([...array_keys($request->allFiles()), 'payment_pin']);
     }
 }

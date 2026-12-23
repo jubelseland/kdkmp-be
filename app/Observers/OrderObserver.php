@@ -11,6 +11,8 @@ use App\Services\AutoJournalService;
 use App\Services\CourierAutoAssignService;
 use App\Services\NotificationService;
 use App\Services\OrderInventoryService;
+use App\Services\SavingBalancePaymentService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class OrderObserver
@@ -129,6 +131,12 @@ class OrderObserver
                 }
             }
 
+            // Pesanan yang dibayar dengan saldo simpanan: saldo kembali ke rekening asal, dari status mana pun
+            // (dibayar langsung di checkout, jadi bisa batal sejak status confirmed). Idempotent.
+            if ($newStatus === 'cancelled' && $oldStatus !== 'cancelled') {
+                app(SavingBalancePaymentService::class)->refund($order, "Pengembalian pesanan {$order->order_number} dibatalkan");
+            }
+
             if ($newStatus === 'cancelled' && in_array($oldStatus, ['processed', 'on_delivery', 'delivered', 'completed'], true)) {
                 // Idempotent: no-op jika stok order sudah dikembalikan (mis. oleh API cancel).
                 app(OrderInventoryService::class)->restoreForOrder($order);
@@ -167,6 +175,8 @@ class OrderObserver
 
         app(OrderInventoryService::class)->restoreForOrder($order, StockMovement::TYPE_DELETE);
 
+        app(SavingBalancePaymentService::class)->refund($order, "Pengembalian pesanan {$order->order_number} dihapus");
+
         // Hanya pesanan selesai yang punya jurnal penjualan.
         if ($order->status === 'completed') {
             $reversalJournal = AutoJournalService::reverseFromOrder($order);
@@ -179,12 +189,16 @@ class OrderObserver
     /**
      * Handle the Order "restoring" event.
      *
-     * Memotong lagi stok yang dikembalikan saat penghapusan; gagal (stok habis) membatalkan pemulihan.
+     * Memotong lagi stok dan saldo simpanan yang dikembalikan saat penghapusan; gagal (stok habis atau saldo anggota
+     * tidak cukup) membatalkan seluruh pemulihan.
      */
     public function restoring(Order $order): void
     {
         if ($order->status !== 'cancelled') {
-            app(OrderInventoryService::class)->deductForRestoredOrder($order);
+            DB::transaction(function () use ($order): void {
+                app(OrderInventoryService::class)->deductForRestoredOrder($order);
+                app(SavingBalancePaymentService::class)->reapply($order, "Pembayaran ulang pesanan {$order->order_number} dipulihkan");
+            });
         }
     }
 }

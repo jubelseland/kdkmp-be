@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\InternalMarkers;
 use App\Traits\GuardsFinancialDeletion;
 use App\Traits\TracksGatewayCancellation;
 use Illuminate\Database\Eloquent\Model;
@@ -101,5 +102,11 @@ class SavingTransaction extends Model
     public function isDeletionLocked(bool $forceDelete = false): bool
     {
         return $this->getOriginal('confirmation_status') === 'confirmed';
+    }
+
+    /** Deskripsi untuk client: tanpa penanda teknis jurnal. */
+    public function publicDescription(): ?string
+    {
+        return InternalMarkers::strip($this->description);
     }
 }

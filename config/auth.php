@@ -121,4 +121,17 @@ return [
 
     'phone_verification' => env('AUTH_PHONE_VERIFICATION', true),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Kata sandi bawaan akun hasil impor anggota
+    |--------------------------------------------------------------------------
+    |
+    | Hanya untuk lingkungan uji coba. Siapa pun yang tahu nomor HP anggota bisa
+    | masuk memakai kata sandi ini, jadi biarkan kosong di produksi: akun
+    | diberi kata sandi acak.
+    |
+    */
+
+    'member_import_default_password' => env('MEMBER_IMPORT_DEFAULT_PASSWORD'),
+
 ];

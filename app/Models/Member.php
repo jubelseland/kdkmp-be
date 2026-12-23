@@ -44,7 +44,15 @@ class Member extends Model
         'terms_accepted_at',
     ];
 
+    /** Hash PIN tidak boleh ikut serialisasi model. */
+    protected $hidden = [
+        'payment_pin',
+    ];
+
     protected $casts = [
+        'payment_pin_set_at' => 'datetime',
+        'payment_pin_failed_attempts' => 'integer',
+        'payment_pin_locked_until' => 'datetime',
         'birth_date' => 'date',
         'join_date' => 'date',
         'resign_date' => 'date',

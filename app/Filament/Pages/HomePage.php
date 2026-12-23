@@ -2,7 +2,6 @@
 
 namespace App\Filament\Pages;
 
-use App\Filament\Navigation\CooperativeMenu;
 use Filament\Pages\Page;
 
 class HomePage extends Page
@@ -20,11 +19,8 @@ class HomePage extends Page
         return 'heroicon-o-home';
     }
 
-    /** Di panel dinas tautan ini ada di menu pengguna (lihat DinasMenu). */
-    public static function shouldRegisterNavigation(): bool
-    {
-        return CooperativeMenu::isCooperativePanel();
-    }
+    /** Tidak tampil di sidebar: beranda dibuka lewat logo panel (dan menu pengguna di panel dinas). */
+    protected static bool $shouldRegisterNavigation = false;
 
     public static function getNavigationUrl(): string
     {

@@ -7,6 +7,8 @@ use App\Filament\Resources\Members\Actions\DeactivateMemberAction;
 use App\Filament\Resources\Members\Actions\GrantManagerAccessAction;
 use App\Filament\Resources\Members\Actions\ReactivateMemberAction;
 use App\Filament\Resources\Members\Actions\RejectMemberAction;
+use App\Filament\Resources\Members\Actions\ResetMemberPaymentPinAction;
+use App\Filament\Resources\Members\Actions\UnlockMemberPaymentPinAction;
 use App\Filament\Resources\Members\MemberResource;
 use BackedEnum;
 use Filament\Actions\ActionGroup;
@@ -50,6 +52,8 @@ class ViewMember extends ViewRecord
             EditAction::make(),
             ActionGroup::make([
                 GrantManagerAccessAction::make(),
+                UnlockMemberPaymentPinAction::make(),
+                ResetMemberPaymentPinAction::make(),
                 DeleteAction::make(),
             ])
                 ->label('Lainnya')

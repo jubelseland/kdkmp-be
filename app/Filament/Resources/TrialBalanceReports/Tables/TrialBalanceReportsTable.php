@@ -2,12 +2,14 @@
 
 namespace App\Filament\Resources\TrialBalanceReports\Tables;
 
+use App\Filament\Resources\TrialBalanceReports\TrialBalanceReportResource;
 use Carbon\Carbon;
+use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
-use Filament\Tables\Columns\Summarizers\Summarizer;
 use Filament\Tables\Table;
+use Illuminate\Contracts\View\View;
 
 class TrialBalanceReportsTable
 {
@@ -15,10 +17,6 @@ class TrialBalanceReportsTable
     {
         return $table
             ->columns([
-                TextColumn::make('row_number')
-                    ->label('No')
-                    ->rowIndex()
-                    ->alignCenter(),
                 TextColumn::make('code')
                     ->label('Kode Akun')
                     ->searchable()
@@ -29,136 +27,68 @@ class TrialBalanceReportsTable
                     ->searchable()
                     ->sortable()
                     ->wrap(),
+                TextColumn::make('account_type')
+                    ->label('Jenis')
+                    ->badge()
+                    ->color('gray')
+                    ->formatStateUsing(fn (?string $state): string => TrialBalanceReportResource::ACCOUNT_TYPES[$state] ?? (string) $state),
                 TextColumn::make('debit')
                     ->label('Debit')
-                    ->money('IDR', decimalPlaces: 0)
-                    ->summarize(
-                        Summarizer::make()
-                            ->label('Total Debit')
-                            ->money('IDR', decimalPlaces: 0)
-                            ->using(function ($query) {
-                                // Calculate total from records
-                                $records = $query->get();
-                                $total = 0;
-                                foreach ($records as $record) {
-                                    $totalDebit = $record->total_debit ?? 0;
-                                    $totalCredit = $record->total_credit ?? 0;
-                                    $normalBalance = $record->normal_balance ?? 'debit';
-
-                                    if ($normalBalance === 'debit') {
-                                        $balance = $totalDebit - $totalCredit;
-                                        if ($balance > 0.01) {
-                                            $total += $balance;
-                                        }
-                                    } else {
-                                        // Normal balance credit, but if negative, show in debit
-                                        $balance = $totalCredit - $totalDebit;
-                                        if ($balance < -0.01) {
-                                            $total += abs($balance);
-                                        }
-                                    }
-                                }
-                                return $total;
-                            })
-                    )
                     ->alignEnd()
-                    ->sortable(false) // Disable sorting karena dihitung secara dinamis
-                    ->state(function ($record) {
-                        $totalDebit = $record->total_debit ?? 0;
-                        $totalCredit = $record->total_credit ?? 0;
-                        $normalBalance = $record->normal_balance ?? 'debit';
-
-                        // Calculate balance based on normal balance
-                        if ($normalBalance === 'debit') {
-                            $balance = $totalDebit - $totalCredit;
-                            return $balance > 0.01 ? $balance : null;
-                        } else {
-                            // Normal balance credit, but if negative, show in debit
-                            $balance = $totalCredit - $totalDebit;
-                            return $balance < -0.01 ? abs($balance) : null;
-                        }
-                    })
-                    ->placeholder('-'),
+                    ->state(fn ($record): float => TrialBalanceReportResource::columns($record)['debit'])
+                    ->formatStateUsing(fn ($state): string => TrialBalanceReportResource::amountText((float) $state)),
                 TextColumn::make('credit')
                     ->label('Kredit')
-                    ->money('IDR', decimalPlaces: 0)
-                    ->summarize(
-                        Summarizer::make()
-                            ->label('Total Kredit')
-                            ->money('IDR', decimalPlaces: 0)
-                            ->using(function ($query) {
-                                // Calculate total from records
-                                $records = $query->get();
-                                $total = 0;
-                                foreach ($records as $record) {
-                                    $totalDebit = $record->total_debit ?? 0;
-                                    $totalCredit = $record->total_credit ?? 0;
-                                    $normalBalance = $record->normal_balance ?? 'debit';
-
-                                    if ($normalBalance === 'credit') {
-                                        $balance = $totalCredit - $totalDebit;
-                                        if ($balance > 0.01) {
-                                            $total += $balance;
-                                        }
-                                    } else {
-                                        // Normal balance debit, but if negative, show in credit
-                                        $balance = $totalDebit - $totalCredit;
-                                        if ($balance < -0.01) {
-                                            $total += abs($balance);
-                                        }
-                                    }
-                                }
-                                return $total;
-                            })
-                    )
                     ->alignEnd()
-                    ->sortable(false) // Disable sorting karena dihitung secara dinamis
-                    ->state(function ($record) {
-                        $totalDebit = $record->total_debit ?? 0;
-                        $totalCredit = $record->total_credit ?? 0;
-                        $normalBalance = $record->normal_balance ?? 'debit';
+                    ->state(fn ($record): float => TrialBalanceReportResource::columns($record)['credit'])
+                    ->formatStateUsing(fn ($state): string => TrialBalanceReportResource::amountText((float) $state)),
+            ])
+            ->recordActions([
+                Action::make('ledger')
+                    ->label('Buku Besar')
+                    ->icon('heroicon-o-book-open')
+                    ->color('gray')
+                    ->modalHeading(fn ($record): string => "Buku Besar - {$record->code} - {$record->name}")
+                    ->modalWidth('6xl')
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Tutup')
+                    ->modalContent(function ($record, $livewire): View {
+                        $asOf = Carbon::parse(TrialBalanceReportResource::reportDate($livewire->tableFilters ?? []));
 
-                        // Calculate balance based on normal balance
-                        if ($normalBalance === 'credit') {
-                            $balance = $totalCredit - $totalDebit;
-                            return $balance > 0.01 ? $balance : null;
-                        } else {
-                            // Normal balance debit, but if negative, show in credit
-                            $balance = $totalDebit - $totalCredit;
-                            return $balance < -0.01 ? abs($balance) : null;
-                        }
-                    })
-                    ->placeholder('-'),
+                        return view('filament.resources.general-ledger-reports.components.ledger-detail-modal', [
+                            'accountCode' => $record->code,
+                            'startDate' => $asOf->copy()->startOfYear()->format('Y-m-d'),
+                            'endDate' => $asOf->format('Y-m-d'),
+                        ]);
+                    }),
             ])
             ->filters([
-                Filter::make('date_range')
-                    ->form([
-                        DatePicker::make('start_date')
-                            ->label('Tanggal Mulai')
-                            ->default(Carbon::now()->startOfMonth())
-                            ->maxDate(fn($get) => $get('end_date') ?? Carbon::now()),
-                        DatePicker::make('end_date')
-                            ->label('Tanggal Akhir')
-                            ->default(Carbon::now())
-                            ->minDate(fn($get) => $get('start_date'))
-                            ->maxDate(Carbon::now()),
+                Filter::make('hide_empty')
+                    ->label('Sembunyikan akun tanpa saldo')
+                    ->toggle()
+                    ->default()
+                    // Disaring dengan HAVING, sehingga harus lewat baseQuery.
+                    ->baseQuery(fn ($query) => $query->havingRaw('ABS(total_debit - total_credit) >= 0.01')),
+
+                Filter::make('as_of')
+                    ->label('Per tanggal')
+                    ->schema([
+                        DatePicker::make('date')
+                            ->label('Per tanggal')
+                            ->default(now())
+                            ->native(false)
+                            ->displayFormat('d/m/Y'),
                     ])
-                    ->indicateUsing(function (array $data): ?string {
-                        if (!$data['start_date'] && !$data['end_date']) {
-                            return null;
-                        }
-
-                        $start = $data['start_date'] ? Carbon::parse($data['start_date'])->format('d/m/Y') : '-';
-                        $end = $data['end_date'] ? Carbon::parse($data['end_date'])->format('d/m/Y') : '-';
-
-                        return "Periode: {$start} - {$end} (Neraca Saldo per {$end})";
-                    })
-                    ->columnSpan(2),
+                    ->indicateUsing(fn (array $data): ?string => filled($data['date'] ?? null)
+                        ? 'Per tanggal: '.Carbon::parse($data['date'])->format('d/m/Y')
+                        : null),
             ])
+            ->contentFooter(fn ($livewire): View => view('filament.resources.trial-balance-reports.components.trial-balance-footer', [
+                'totals' => TrialBalanceReportResource::totals($livewire->getFilteredTableQuery()->get()),
+            ]))
             ->paginated(false)
             ->defaultSort('code')
-            ->deferLoading()
-            ->emptyStateHeading('Tidak ada data neraca saldo')
-            ->emptyStateDescription('Pilih tanggal untuk melihat neraca saldo');
+            ->emptyStateHeading('Tidak ada saldo pada tanggal ini')
+            ->emptyStateDescription('Belum ada jurnal yang diposting sampai tanggal yang dipilih.');
     }
 }

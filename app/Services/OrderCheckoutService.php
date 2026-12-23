@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Exceptions\OrderOperationException;
+use App\Exceptions\PaymentPinException;
+use App\Exceptions\SavingOperationException;
 use App\Models\Cart;
+use App\Models\Member;
 use App\Models\MemberAddress;
 use App\Models\Order;
 use App\Models\OrderDetail;
@@ -18,6 +21,7 @@ use App\Models\User;
 use App\Repositories\Contracts\CartRepositoryInterface;
 use App\Repositories\Contracts\MemberAddressRepositoryInterface;
 use App\Repositories\Contracts\OrderRepositoryInterface;
+use App\Services\Settlement\OrderPaymentSettlementService;
 use App\Support\PaymentGatewayApiHelper;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
@@ -34,6 +38,9 @@ class OrderCheckoutService
         private readonly MemberAddressRepositoryInterface $memberAddressRepository,
         private readonly ProductFifoStockService $fifoStockService,
         private readonly OrderInventoryService $inventoryService,
+        private readonly SavingBalancePaymentService $savingPayments,
+        private readonly SavingBalanceUsageService $savingUsage,
+        private readonly MemberPaymentPinService $paymentPins,
     ) {}
 
     /**
@@ -42,6 +49,8 @@ class OrderCheckoutService
      *     delivery_type: string,
      *     delivery_address_id?: int|null,
      *     payment_method_id: int,
+     *     payment_pin?: string|null,
+     *     saving_account_id?: int|null,
      *     order_notes?: string|null,
      *     prescription_file?: UploadedFile|null,
      *     transfer_proof?: UploadedFile|null
@@ -82,6 +91,19 @@ class OrderCheckoutService
             );
         }
 
+        $paysWithSavingBalance = $paymentMethod->isSavingBalance();
+
+        if ($paysWithSavingBalance && ! $member) {
+            throw OrderOperationException::unprocessable(
+                'Pembayaran dengan saldo simpanan hanya untuk anggota koperasi.',
+                'order.saving_balance_member_only',
+            );
+        }
+
+        if ($paysWithSavingBalance && blank($data['payment_pin'] ?? null)) {
+            throw PaymentPinException::required();
+        }
+
         $itemsByStore = $cartItems->groupBy(fn (Cart $item): int => (int) $item->product->store_id)->sortKeys();
 
         $hasPharmacyProducts = $cartItems->some(fn (Cart $item): bool => $this->needsPrescription($item));
@@ -94,7 +116,12 @@ class OrderCheckoutService
             );
         }
 
-        $orders = DB::transaction(function () use ($data, $buyer, $memberId, $cooperativeId, $cartItems, $itemsByStore, $deliveryAddress, $paymentMethod, $prescriptionFile): Collection {
+        // PIN diperiksa di luar transaksi pesanan: percobaan salah harus tetap tercatat walau pesanan gagal dibuat.
+        if ($paysWithSavingBalance) {
+            $this->paymentPins->verify($member, (string) $data['payment_pin']);
+        }
+
+        $orders = DB::transaction(function () use ($data, $buyer, $member, $memberId, $cooperativeId, $cartItems, $itemsByStore, $deliveryAddress, $paymentMethod, $prescriptionFile, $paysWithSavingBalance): Collection {
             [, $errors] = $this->validateCartStockAndSubtotal($cartItems, $memberId);
 
             if ($errors !== []) {
@@ -149,6 +176,11 @@ class OrderCheckoutService
 
                 return $order;
             });
+
+            // Dalam transaksi yang sama dengan pembuatan pesanan: stok kurang atau saldo kurang membatalkan keduanya.
+            if ($paysWithSavingBalance) {
+                $this->paySavingBalance($member, $orders, $paymentMethod, isset($data['saving_account_id']) ? (int) $data['saving_account_id'] : null);
+            }
 
             $this->cartRepository->softDeleteByIds($cartItems->pluck('id')->map(fn ($id): int => (int) $id)->all());
 
@@ -205,6 +237,24 @@ class OrderCheckoutService
             'orders' => $orders,
             'gateway_session' => $gatewaySession,
         ];
+    }
+
+    /**
+     * Potong satu rekening simpanan untuk seluruh pesanan checkout ini, lalu tandai pesanan sudah dibayar.
+     *
+     * @param  Collection<int, Order>  $orders
+     *
+     * @throws SavingOperationException
+     */
+    private function paySavingBalance(Member $member, Collection $orders, PaymentMethod $method, ?int $requestedAccountId): void
+    {
+        $account = $this->savingUsage->resolveAccountForPayment($member, $method, (float) $orders->sum('total_amount'), $requestedAccountId);
+
+        foreach ($orders as $order) {
+            $this->savingPayments->pay($member, $order, $method, (int) $account->id, (float) $order->total_amount, "Pembayaran pesanan {$order->order_number}");
+
+            app(OrderPaymentSettlementService::class)->confirmPayment($order);
+        }
     }
 
     private function needsPrescription(Cart $item): bool
@@ -306,6 +356,28 @@ class OrderCheckoutService
 
     private function resolvePaymentMethod(int $cooperativeId, int $paymentMethodId): PaymentMethod
     {
+        // Saldo simpanan bukan metode umum (PaymentGatewayApiHelper menolaknya); marketplace memakainya lewat jalur sendiri.
+        $savingBalance = PaymentMethod::query()
+            ->whereKey($paymentMethodId)
+            ->where('cooperative_id', $cooperativeId)
+            ->where('is_active', true)
+            ->where('type', PaymentMethod::TYPE_SAVING_BALANCE)
+            ->whereNotNull('saving_balance_scope')
+            ->first();
+
+        if ($savingBalance) {
+            $allowed = $savingBalance->allowed_transaction_types ?? [];
+
+            if ($allowed !== [] && ! in_array('marketplace', $allowed, true)) {
+                throw OrderOperationException::notFound(
+                    'Metode pembayaran tidak ditemukan atau tidak aktif',
+                    'order.payment_method_not_found',
+                );
+            }
+
+            return $savingBalance;
+        }
+
         try {
             $paymentMethod = PaymentGatewayApiHelper::resolvePaymentMethod(
                 $paymentMethodId,

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Resources\Report;
 
 use App\Http\Resources\ApiJsonResource;
+use App\Support\InternalMarkers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
@@ -51,8 +52,10 @@ class ReportTransactionResource extends ApiJsonResource
 
     private function description(): string
     {
-        if (filled($this->description)) {
-            return (string) $this->description;
+        $description = InternalMarkers::strip($this->description);
+
+        if (filled($description)) {
+            return $description;
         }
 
         return match ($this->type) {

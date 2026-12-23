@@ -62,8 +62,7 @@ class SuperadminPanelProvider extends PanelProvider
             ->defaultThemeMode(ThemeMode::Light)
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->brandName('Dinas')
-            ->brandLogo(asset('assets/logos/logo-digikop-mark.svg'))
-            ->darkModeBrandLogo(asset('assets/logos/logo-digikop-mark-putih.svg'))
+            ->brandLogo(asset('assets/logos/logo-digikop-mark-putih.svg'))
             ->brandLogoHeight('3rem')
             ->favicon(asset('assets/icons/favicon-digikop-32.png'))
             ->colors([

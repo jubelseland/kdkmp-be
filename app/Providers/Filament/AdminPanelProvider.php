@@ -58,8 +58,7 @@ class AdminPanelProvider extends PanelProvider
                 ...PanelSpaExceptions::for('admin'),
             ])
             ->brandName('Koperasi Merah Putih')
-            ->brandLogo(asset('assets/logos/logo-digikop-mark.svg'))
-            ->darkModeBrandLogo(asset('assets/logos/logo-digikop-mark-putih.svg'))
+            ->brandLogo(asset('assets/logos/logo-digikop-mark-putih.svg'))
             ->brandLogoHeight('3rem')
             ->favicon(asset('assets/icons/favicon-digikop-32.png'))
             ->colors([

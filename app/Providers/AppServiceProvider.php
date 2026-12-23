@@ -194,7 +194,6 @@ class AppServiceProvider extends ServiceProvider
                 ->icons(PanelSwitchMenu::icons());
         });
 
-        $this->registerSimkopdesFilamentTopbarBadge();
         $this->registerCollapsedSidebarGroups();
         $this->registerSidebarFooter();
         $this->registerScrollbarAutohide();
@@ -463,26 +462,6 @@ class AppServiceProvider extends ServiceProvider
         FilamentView::registerRenderHook(
             PanelsRenderHook::BODY_END,
             fn (): string => view('filament.hooks.scrollbar-autohide')->render(),
-        );
-    }
-
-    protected function registerSimkopdesFilamentTopbarBadge(): void
-    {
-        FilamentView::registerRenderHook(
-            PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-            function (): string {
-                $panel = Filament::getCurrentPanel();
-
-                if (! $panel || ! in_array($panel->getId(), ['admin', 'superadmin'], true)) {
-                    return '';
-                }
-
-                if (! $panel->hasTopbar()) {
-                    return '';
-                }
-
-                return view('filament.topbar.simkopdes-integration')->render();
-            },
         );
     }
 }

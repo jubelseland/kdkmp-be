@@ -10,17 +10,6 @@
 @source '../../../../vendor/jeffgreco13/filament-breezy/resources/**/*';
 @source '../../../../vendor/bezhansalleh/filament-panel-switch/resources/views/**/*.blade.php';
 
-/* Badge SIMKOPDES: sembunyikan di mobile, tampil di desktop */
-.simkopdes-topbar-badge {
-    display: none;
-}
-
-@media (width >= 48rem) {
-    .simkopdes-topbar-badge {
-        display: flex;
-    }
-}
-
 /* Judul inline di toolbar tabel (sejajar search) */
 .fi-btn.fi-ta-inline-heading {
     padding-inline: 0 !important;

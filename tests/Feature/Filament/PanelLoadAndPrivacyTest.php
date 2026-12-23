@@ -3,7 +3,6 @@
 use App\Filament\AvatarProviders\InitialsAvatarProvider;
 use App\Models\User;
 use Filament\Facades\Filament;
-use Illuminate\Support\Facades\Blade;
 
 test('every panel polls notifications sparingly and builds avatars locally', function () {
     $panels = Filament::getPanels();
@@ -37,9 +36,4 @@ test('default avatar escapes markup in names', function () {
 
     expect(simplexml_load_string($svg))->not->toBeFalse()
         ->and($svg)->not->toContain('<script>');
-});
-
-test('topbar simkopdes logo is not lazy loaded', function () {
-    expect(Blade::render("@include('filament.topbar.simkopdes-integration')"))
-        ->toContain('loading="eager"');
 });

@@ -55,8 +55,7 @@ class KoperasiPanelProvider extends PanelProvider
                 ...PanelSpaExceptions::for('koperasi'),
             ])
             ->brandName('Koperasi Eksisting')
-            ->brandLogo(asset('assets/logos/logo-digikop-mark.svg'))
-            ->darkModeBrandLogo(asset('assets/logos/logo-digikop-mark-putih.svg'))
+            ->brandLogo(asset('assets/logos/logo-digikop-mark-putih.svg'))
             ->brandLogoHeight('3rem')
             ->favicon(asset('assets/icons/favicon-digikop-32.png'))
             ->colors([

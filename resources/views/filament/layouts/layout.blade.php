@@ -4,13 +4,6 @@
 @endphp
 
 <div class="app-pos-bar">
-    {{-- Sama seperti panel: badge integrasi hanya tampil di panel admin (KDKMP). --}}
-    @if (filament()->getCurrentPanel()?->getId() === 'admin')
-        <div class="app-pos-integration">
-            @include('filament.topbar.simkopdes-integration')
-        </div>
-    @endif
-
     <div class="app-pos-bar-title">
         <h1>POS Kasir</h1>
         @if ($tenant)

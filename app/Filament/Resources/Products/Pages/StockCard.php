@@ -128,8 +128,8 @@ class StockCard extends Page implements HasTable
                     ])
                     ->columns(2)
                     ->query(fn (Builder $query, array $data): Builder => $query
-                        ->when($data['from'] ?? null, fn (Builder $q, $date) => $q->whereDate('occurred_at', '>=', $date))
-                        ->when($data['until'] ?? null, fn (Builder $q, $date) => $q->whereDate('occurred_at', '<=', $date))),
+                        ->when($data['from'] ?? null, fn (Builder $q, $date) => $q->whereDateFrom('occurred_at', $date))
+                        ->when($data['until'] ?? null, fn (Builder $q, $date) => $q->whereDateUntil('occurred_at', $date))),
                 SelectFilter::make('type')
                     ->label('Jenis')
                     ->options(StockMovement::TYPE_LABELS)

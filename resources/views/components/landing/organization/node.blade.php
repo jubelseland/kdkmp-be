@@ -13,7 +13,7 @@ $tint = ['bg-white', 'bg-[#f3e6b0]', 'bg-[#d9e6f7]', 'bg-slate-200'][min($depth,
     <span class="org-avatar {{ $tint }} shadow-[0_14px_30px_-10px_rgba(7,40,69,0.45)] ring-4 ring-white {{ $depth === 0 ? 'outline outline-2 outline-offset-2 outline-[#c9a227]' : '' }}"
       style="--avatar: {{ $size }}">
       @if($emblem)
-      <img src="{{ asset('assets/logos/logo-korpri.png') }}" alt="" width="130" height="132" class="size-full object-contain p-[18%]">
+      <img src="{{ asset('assets/logos/logo-digikop-mark.svg') }}" alt="" width="671" height="574" class="size-full object-contain p-[18%]">
       @else
       <svg viewBox="0 0 64 64" class="size-full text-[#0b3a6e]/70" fill="currentColor" aria-hidden="true">
         <circle cx="32" cy="24" r="11"/>

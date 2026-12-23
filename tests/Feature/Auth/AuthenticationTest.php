@@ -26,16 +26,15 @@ test('portal kdkmp login tetap merah setelah password salah', function () {
     LivewireVolt::test('auth.login')
         ->set('authPortal', 'kdkmp')
         ->assertSeeHtml('bg-red-600')
-        ->assertSeeHtml('logo-auth-kdkmp.webp')
+        ->assertSeeHtml('logo-digikop-mark.svg')
         ->set('email', $user->email)
         ->set('password', 'wrong-password')
         ->call('login')
         ->assertHasErrors('email')
         ->assertSet('authPortal', 'kdkmp')
         ->assertSeeHtml('bg-red-600')
-        ->assertSeeHtml('logo-auth-kdkmp.webp')
-        ->assertDontSeeHtml('bg-[#A72283]')
-        ->assertDontSeeHtml('logo-auth-eksisting.webp');
+        ->assertSeeHtml('logo-digikop-mark.svg')
+        ->assertDontSeeHtml('bg-[#0b3a6e]');
 });
 
 test('users can authenticate using the login screen', function () {

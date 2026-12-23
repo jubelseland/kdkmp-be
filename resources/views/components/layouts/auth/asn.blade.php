@@ -35,14 +35,10 @@
             </div>
 
             <div class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-6 px-10 text-center">
-                <div class="flex items-center gap-6">
-                    <img src="{{ asset('assets/logos/lambang-banten-hd.webp') }}" alt="Lambang Provinsi Banten"
-                        width="608" height="640" class="h-32 w-auto drop-shadow-2xl xl:h-40">
-                    <img src="{{ asset('assets/logos/logo-korpri.svg') }}" alt="Logo KORPRI"
-                        width="640" height="640" class="h-36 w-auto drop-shadow-2xl xl:h-44">
-                </div>
+                <img src="{{ asset('assets/logos/logo-digikop-mark-putih.svg') }}" alt="DIGIKOP KORPRI Banten"
+                    width="671" height="574" class="h-36 w-auto drop-shadow-2xl xl:h-44">
                 <div>
-                    <p class="text-sm font-semibold tracking-wide text-[#e8d48b]">KPRI KORPRI Banten</p>
+                    <p class="text-sm font-semibold tracking-wide text-[#e8d48b]">DIGIKOP KORPRI Banten</p>
                     <h1 class="mt-2 text-3xl font-bold text-white xl:text-4xl">
                         Koperasi Pegawai Pemprov Banten
                     </h1>

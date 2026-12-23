@@ -18,7 +18,7 @@
     'dateModified' => $article->updated_at?->toAtomString(),
     'image' => [$article->featured_image ? $article->featured_image_url : asset('assets/images/og-kpri.jpg')],
     'author' => ['@type' => 'Person', 'name' => $article->author->name],
-    'publisher' => ['@type' => 'Organization', 'name' => 'KPRI KORPRI Banten', 'logo' => ['@type' => 'ImageObject', 'url' => asset('assets/logos/logo-korpri.png')]],
+    'publisher' => ['@type' => 'Organization', 'name' => 'KPRI KORPRI Banten', 'logo' => ['@type' => 'ImageObject', 'url' => asset('assets/logos/logo-digikop-512.png')]],
     'mainEntityOfPage' => route('news.show', $article->slug),
 ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}</script>
 @endpush

@@ -2,7 +2,7 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 
 <head>
-  @include('partials.head', ['withoutTitle' => true, 'korpriIcons' => true, 'forceLightMode' => true])
+  @include('partials.head', ['withoutTitle' => true, 'forceLightMode' => true])
 
   @php
     $seoTitle = trim($__env->yieldContent('title')) ?: 'KPRI KORPRI Banten';
@@ -21,7 +21,7 @@
           'name' => 'KPRI KORPRI Banten',
           'description' => 'Koperasi pegawai Republik Indonesia di lingkungan Pemerintah Provinsi Banten.',
           'url' => url('/'),
-          'logo' => asset('assets/logos/logo-korpri.png'),
+          'logo' => asset('assets/logos/logo-digikop-512.png'),
           'telephone' => '+62-254-7823993',
           'contactPoint' => [['@type' => 'ContactPoint', 'telephone' => '+62-811-8809-2890', 'contactType' => 'customer service', 'areaServed' => 'ID', 'availableLanguage' => 'id']],
           'address' => [

@@ -1,0 +1,364 @@
+{
+ "source": "Logo resmi klien (JPEG 1600x1600), di-trace ke vektor. Koordinat = piksel gambar asli 1600x1600.",
+ "colors": {
+  "gold": "#DEAA31",
+  "navy": "#104E6A",
+  "goldS": "#C79427",
+  "navyS": "#0F465F"
+ },
+ "viewBox_full": [
+  352,
+  348,
+  897,
+  910
+ ],
+ "viewBox_icon": [
+  473,
+  348,
+  671,
+  574
+ ],
+ "icon_draw_order": [
+  "g_tail",
+  "g_arrow_and_rightloop",
+  "g_left",
+  "n_top",
+  "n_arrowback",
+  "n_leftloop",
+  "n_right",
+  "n_bottomleft",
+  "n_bottom",
+  "s_fold_left",
+  "s_fold_right",
+  "ns_top",
+  "ns_right_a",
+  "ns_right_b",
+  "ns_right_fold",
+  "ns_bottomleft"
+ ],
+ "icon_reveal": {
+  "g_tail": [
+   {
+    "key": "tail",
+    "points": [
+     [
+      640,
+      615
+     ],
+     [
+      825,
+      385
+     ]
+    ],
+    "strokeWidth": 230,
+    "start_s": 0.3,
+    "duration_s": 0.194
+   }
+  ],
+  "n_top": [
+   {
+    "key": "top",
+    "points": [
+     [
+      785,
+      350
+     ],
+     [
+      965,
+      610
+     ]
+    ],
+    "strokeWidth": 200,
+    "start_s": 0.494,
+    "duration_s": 0.207
+   }
+  ],
+  "n_right": [
+   {
+    "key": "right",
+    "points": [
+     [
+      935,
+      585
+     ],
+     [
+      1050,
+      690
+     ],
+     [
+      1090,
+      770
+     ]
+    ],
+    "strokeWidth": 190,
+    "start_s": 0.701,
+    "duration_s": 0.161
+   }
+  ],
+  "g_arrow_and_rightloop": [
+   {
+    "key": "loop",
+    "points": [
+     [
+      1090,
+      680
+     ],
+     [
+      1102,
+      830
+     ],
+     [
+      960,
+      900
+     ]
+    ],
+    "strokeWidth": 190,
+    "start_s": 0.862,
+    "duration_s": 0.203
+   },
+   {
+    "key": "arrow",
+    "points": [
+     [
+      545,
+      945
+     ],
+     [
+      1145,
+      345
+     ]
+    ],
+    "strokeWidth": 420,
+    "start_s": 1.844,
+    "duration_s": 0.556
+   }
+  ],
+  "n_bottom": [
+   {
+    "key": "bottom",
+    "points": [
+     [
+      1120,
+      870
+     ],
+     [
+      1020,
+      912
+     ],
+     [
+      820,
+      740
+     ]
+    ],
+    "strokeWidth": 190,
+    "start_s": 1.064,
+    "duration_s": 0.244
+   }
+  ],
+  "n_leftloop": [
+   {
+    "key": "leftloop",
+    "points": [
+     [
+      805,
+      700
+     ],
+     [
+      690,
+      590
+     ],
+     [
+      555,
+      605
+     ]
+    ],
+    "strokeWidth": 190,
+    "start_s": 1.308,
+    "duration_s": 0.193
+   }
+  ],
+  "g_left": [
+   {
+    "key": "left",
+    "points": [
+     [
+      665,
+      605
+     ],
+     [
+      530,
+      720
+     ],
+     [
+      505,
+      860
+     ]
+    ],
+    "strokeWidth": 200,
+    "start_s": 1.502,
+    "duration_s": 0.21
+   }
+  ],
+  "n_bottomleft": [
+   {
+    "key": "bottomleft",
+    "points": [
+     [
+      510,
+      750
+     ],
+     [
+      655,
+      890
+     ]
+    ],
+    "strokeWidth": 190,
+    "start_s": 1.711,
+    "duration_s": 0.132
+   }
+  ],
+  "n_arrowback": [
+   {
+    "key": "arrowback",
+    "points": [
+     [
+      1080,
+      418
+     ],
+     [
+      840,
+      418
+     ]
+    ],
+    "strokeWidth": 110,
+    "start_s": 2.233,
+    "duration_s": 0.35
+   }
+  ]
+ },
+ "shadow_pieces_use_mask_of": {
+  "ns_top": "n_top",
+  "ns_right_a": "n_right",
+  "ns_right_b": "n_right",
+  "ns_right_fold": "n_right",
+  "ns_bottomleft": "n_bottomleft",
+  "s_fold_left": "g_left",
+  "s_fold_right": "g_arrow_and_rightloop"
+ },
+ "digikop_letters": {
+  "t_big_0": {
+   "start_s": 2.55,
+   "strokes": [
+    {
+     "path": "M388.5 970 L388.5 1134",
+     "strokeWidth": 62
+    },
+    {
+     "path": "M383 998.5 L440 998.5 A53.5 53.5 0 0 1 440 1105.5 L383 1105.5",
+     "strokeWidth": 60
+    }
+   ]
+  },
+  "t_big_1": {
+   "start_s": 3.05,
+   "strokes": [
+    {
+     "path": "M548.5 970 L548.5 1134",
+     "strokeWidth": 62
+    }
+   ]
+  },
+  "t_big_2": {
+   "start_s": 3.22,
+   "strokes": [
+    {
+     "path": "M689.5 1016.8 A51.5 62.5 0 1 0 700.7 1067.9",
+     "strokeWidth": 58
+    },
+    {
+     "path": "M652 1058 L701 1058 L701 1128",
+     "strokeWidth": 54
+    }
+   ]
+  },
+  "t_big_3": {
+   "start_s": 3.39,
+   "strokes": [
+    {
+     "path": "M761 970 L761 1134",
+     "strokeWidth": 62
+    }
+   ]
+  },
+  "t_big_4": {
+   "start_s": 3.56,
+   "strokes": [
+    {
+     "path": "M823.5 970 L823.5 1134",
+     "strokeWidth": 62
+    },
+    {
+     "path": "M832 1075 L948 966",
+     "strokeWidth": 60
+    },
+    {
+     "path": "M858 1043 L950 1136",
+     "strokeWidth": 62
+    }
+   ]
+  },
+  "t_big_5": {
+   "start_s": 3.73,
+   "strokes": [
+    {
+     "path": "M1007 995.5 A63.5 58.5 0 1 0 1007 1112.5 A63.5 58.5 0 1 0 1007 995.5",
+     "strokeWidth": 58
+    }
+   ]
+  },
+  "t_big_6": {
+   "start_s": 3.9,
+   "strokes": [
+    {
+     "path": "M1124.5 970 L1124.5 1134",
+     "strokeWidth": 62
+    },
+    {
+     "path": "M1120 998.5 L1185.6 998.5 A26.9 26.9 0 0 1 1185.6 1052.3 L1120 1052.3",
+     "strokeWidth": 58
+    }
+   ]
+  }
+ },
+ "digikop_stroke_duration_s": {
+  "straight": 0.16,
+  "arc": 0.24,
+  "O_full_circle": 0.34,
+  "first_D_stem": 0.2,
+  "next_stroke_starts_at": "85% of previous",
+  "curve": "cubic(0.45,0,0.25,1)"
+ },
+ "fold_shadow": {
+  "color": "#06121B",
+  "opacity": 0.85,
+  "blur_sigma": 3,
+  "applies_to": "stroke ke-2 dst tiap huruf, di-clip di dalam huruf, HANYA selama huruf sedang dibangun"
+ },
+ "letter_finish": "Setelah stroke terakhir sebuah huruf selesai (+0.05 dtk), gambar path huruf asli utuh di atasnya (opacity 0->1 dalam 0.18 dtk) lalu buang layer stroke/bayangan. Hasil akhir harus identik piksel dengan digikop_logo.svg: tanpa garis sambungan, tanpa bayangan, warna #104E6A murni.",
+ "word_camera": {
+  "center": [
+   800.5,
+   1052
+  ],
+  "scale_from": 1.18,
+  "scale_to": 1.0,
+  "shiftX": "(1229 - tepiKananHurufTerakhir)/2, transisi 0.2 dtk per huruf"
+ },
+ "korpri_banten": {
+  "start_s": 4.39,
+  "stagger_s": 0.03,
+  "duration_s": 0.5,
+  "effect": "fade in + naik 16 unit"
+ },
+ "total_s": 5.22
+}

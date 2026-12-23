@@ -23,15 +23,18 @@ $active = fn (string ...$routes) => request()->routeIs(...$routes);
         : 'mt-3 max-w-6xl rounded-[2rem] bg-[#072845]/90 px-4 py-2 shadow-lg ring-1 ring-white/15 backdrop-blur-md sm:px-5 lg:px-6')">
 
     <div class="flex lg:flex-1">
-      <a href="{{ route('home') }}" aria-label="KPRI KORPRI Banten, ke beranda" class="-m-1.5 flex items-center gap-2.5 p-1.5">
-        <img src="{{ asset('assets/logos/lambang-banten.png') }}" alt="Lambang Provinsi Banten"
-          width="126" height="132" class="h-9 w-auto sm:h-10">
-        <img src="{{ asset('assets/logos/logo-korpri.png') }}" alt="Logo KORPRI"
-          width="130" height="132" class="h-9 w-auto sm:h-10">
+      <a href="{{ route('home') }}" aria-label="DIGIKOP KORPRI Banten, ke beranda" class="-m-1.5 flex items-center gap-2.5 p-1.5">
+        {{-- Mode terang di atas hero gelap; mode gelap saat pill putih (scrolled) atau halaman non-home --}}
+        <img src="{{ asset('assets/logos/logo-digikop-mark-putih.svg') }}" alt="DIGIKOP KORPRI Banten"
+          width="671" height="574" class="h-9 w-auto sm:h-10 {{ $isHomePage ? '' : 'hidden' }}"
+          :class="scrolled ? '!hidden' : ''">
+        <img src="{{ asset('assets/logos/logo-digikop-mark.svg') }}" alt="" aria-hidden="true"
+          width="671" height="574" class="hidden h-9 w-auto sm:h-10 {{ $isHomePage ? '' : '!block' }}"
+          :class="scrolled ? '!block' : ''">
         <span
           class="ml-1 hidden text-left text-sm font-bold leading-tight sm:block {{ $isHomePage ? 'text-white' : 'text-[#0b3a6e]' }}"
           :class="scrolled ? '!text-[#0b3a6e]' : ''">
-          KPRI KORPRI<br class="hidden xl:inline"> Banten
+          DIGIKOP<br class="hidden xl:inline"> KORPRI Banten
         </span>
       </a>
     </div>

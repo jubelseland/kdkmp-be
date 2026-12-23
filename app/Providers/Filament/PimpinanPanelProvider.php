@@ -47,9 +47,10 @@ class PimpinanPanelProvider extends PanelProvider
             ->defaultThemeMode(ThemeMode::Light)
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->brandName('Pimpinan')
-            ->brandLogo(asset('assets/logos/logo-dashboard-kdkmp.png'))
+            ->brandLogo(asset('assets/logos/logo-digikop-mark.svg'))
+            ->darkModeBrandLogo(asset('assets/logos/logo-digikop-mark-putih.svg'))
             ->brandLogoHeight('3rem')
-            ->favicon(asset('assets/icons/favicon-maskot-32.png'))
+            ->favicon(asset('assets/icons/favicon-digikop-32.png'))
             ->colors([
                 'primary' => Color::hex('#0b3a6e'),
             ])

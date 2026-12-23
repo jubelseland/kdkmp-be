@@ -24,8 +24,6 @@ test('images visible on first paint are not lazy loaded', function (string $file
         ->and(imageTagsFor($html, $file)[0])->not->toContain('loading="lazy"');
 })->with([
     'pengukuhan-penyerahan-panji.webp',
-    'logo-simkopdes-light.webp',
-    'img-google-play.svg',
 ]);
 
 test('shared logo and badge stay lazy by default', function (string $component) {
@@ -35,8 +33,10 @@ test('shared logo and badge stay lazy by default', function (string $component) 
     '<x-landing.download.play-store-badge />',
 ]);
 
-test('navbar logo shrinks where it would collide with the menu', function () {
+test('navbar shows the DIGIKOP mark in a compact size that clears the menu', function () {
     $html = $this->withoutVite()->get(route('home'))->assertOk()->getContent();
 
-    expect($html)->toContain('class="h-12 w-auto sm:h-16 lg:h-12 xl:h-16"');
+    expect(imageTagsFor($html, 'logo-digikop-mark-putih.svg'))->not->toBeEmpty()
+        ->and(imageTagsFor($html, 'logo-digikop-mark.svg'))->not->toBeEmpty()
+        ->and($html)->toContain('h-9 w-auto sm:h-10');
 });

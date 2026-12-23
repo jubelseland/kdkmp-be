@@ -1,12 +1,12 @@
 @php
 // Path relatif: mask CSS lintas origin diblokir, jadi jangan bergantung pada APP_URL.
-$watermark = parse_url(asset('assets/logos/logo-korpri.svg'), PHP_URL_PATH);
+$watermark = parse_url(asset('assets/logos/logo-digikop-mark.svg'), PHP_URL_PATH);
 @endphp
 <x-landing.ornament.batik-band variant="1" :fade="false" class="relative z-10 -mb-5 h-14 sm:-mb-7 sm:h-20" />
 <footer class="relative isolate overflow-hidden bg-[#072845]" aria-labelledby="footer-heading" id="kontak">
     <h2 id="footer-heading" class="sr-only">Footer</h2>
 
-    {{-- Lambang KORPRI sebagai latar satu tone, terpotong di sudut kanan bawah --}}
+    {{-- Lambang DIGIKOP sebagai latar satu tone, terpotong di sudut kanan bawah --}}
     <div aria-hidden="true"
         class="pointer-events-none absolute -bottom-24 -right-24 -z-10 h-[26rem] w-[26rem] bg-white/[0.08] sm:-right-12 lg:-bottom-28 lg:right-[4%] lg:h-[32rem] lg:w-[32rem]"
         style="-webkit-mask: url('{{ $watermark }}') center / contain no-repeat; mask: url('{{ $watermark }}') center / contain no-repeat;"></div>
@@ -15,17 +15,12 @@ $watermark = parse_url(asset('assets/logos/logo-korpri.svg'), PHP_URL_PATH);
         <div class="xl:grid xl:grid-cols-3 xl:gap-8">
             <div data-reveal class="flex flex-col items-start gap-4">
                 <div class="flex items-center gap-3">
-                    <img src="{{ asset('assets/logos/lambang-banten.png') }}"
-                        alt="Lambang Provinsi Banten"
+                    <img src="{{ asset('assets/logos/logo-digikop-mark-putih.svg') }}"
+                        alt="DIGIKOP KORPRI Banten"
                         loading="lazy"
-                        width="126" height="132"
+                        width="671" height="574"
                         class="h-14 w-auto">
-                    <img src="{{ asset('assets/logos/logo-korpri.png') }}"
-                        alt="Logo KORPRI"
-                        loading="lazy"
-                        width="130" height="132"
-                        class="h-14 w-auto">
-                    <span class="ml-1 text-lg font-bold leading-tight text-white">KPRI KORPRI<br>Banten</span>
+                    <span class="ml-1 text-lg font-bold leading-tight text-white">DIGIKOP<br>KORPRI Banten</span>
                 </div>
                 <p class="max-w-md text-sm leading-6 text-slate-300">
                     Koperasi pegawai di lingkungan Pemerintah Provinsi Banten. Sekretariat: Jl. Raya Petir, Cilaku, Curug, Kota Serang, Banten 42171.
@@ -54,7 +49,6 @@ $watermark = parse_url(asset('assets/logos/logo-korpri.svg'), PHP_URL_PATH);
                     <ul role="list" class="mt-6 space-y-4">
                         <li><a href="#" class="text-sm text-slate-300 hover:text-white">Download Aplikasi</a></li>
                         <li><a href="{{ route('login') }}" class="text-sm text-slate-300 hover:text-white">Masuk</a></li>
-                        <li><a href="{{ route('home') }}#alur" class="text-sm text-slate-300 hover:text-white">Cara Memulai</a></li>
                         <li><a href="{{ route('privacy.policy') }}" class="text-sm text-slate-300 hover:text-white">Privasi</a></li>
                         <li><a href="{{ route('terms.of.service') }}" class="text-sm text-slate-300 hover:text-white">Syarat & Ketentuan</a></li>
                     </ul>

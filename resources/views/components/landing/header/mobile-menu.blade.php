@@ -18,11 +18,9 @@
 
     <div class="flex items-center justify-between">
       <a href="{{ route('home') }}" class="-m-1.5 flex items-center gap-2 p-1.5">
-        <img src="{{ asset('assets/logos/lambang-banten.png') }}" alt="Lambang Provinsi Banten"
-          width="126" height="132" class="h-10 w-auto">
-        <img src="{{ asset('assets/logos/logo-korpri.png') }}" alt="Logo KORPRI"
-          width="130" height="132" class="h-10 w-auto">
-        <span class="ml-1 text-sm font-bold leading-tight text-[#0b3a6e]">KPRI KORPRI Banten</span>
+        <img src="{{ asset('assets/logos/logo-digikop-mark.svg') }}" alt="DIGIKOP KORPRI Banten"
+          width="671" height="574" class="h-10 w-auto">
+        <span class="ml-1 text-sm font-bold leading-tight text-[#0b3a6e]">DIGIKOP KORPRI Banten</span>
       </a>
       <button type="button"
         class="-m-2.5 rounded-md p-2.5 text-slate-700"

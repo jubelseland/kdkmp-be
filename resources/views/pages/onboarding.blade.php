@@ -61,8 +61,8 @@
                         sm:gap-4 lg:gap-5 lg:px-10">
 
                 <div class="maskot-float max-lg:[@media(max-height:740px)]:hidden">
-                    <img src="{{ asset('assets/logos/logo-maskot.webp') }}"
-                         alt="Maskot KDKMP"
+                    <img src="{{ asset('assets/logos/logo-digikop-mark-putih.svg') }}"
+                         alt="DIGIKOP KORPRI Banten"
                          class="h-24 w-auto drop-shadow-2xl sm:h-32 md:h-40 lg:h-48 xl:h-56">
                 </div>
 
@@ -168,8 +168,8 @@
                         sm:gap-4 lg:gap-5 lg:px-10">
 
                 <div class="maskot-float-delay max-lg:[@media(max-height:740px)]:hidden">
-                    <img src="{{ asset('assets/logos/logo-maskot.webp') }}"
-                         alt="Maskot Koperasi Umum"
+                    <img src="{{ asset('assets/logos/logo-digikop-mark-putih.svg') }}"
+                         alt="DIGIKOP KORPRI Banten"
                          class="h-24 w-auto drop-shadow-2xl sm:h-32 md:h-40 lg:h-48 xl:h-56">
                 </div>
 

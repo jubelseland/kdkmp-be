@@ -2,13 +2,16 @@
 
 use App\Enums\CooperativeType;
 use App\Http\Controllers\JournalEntryPdfController;
+use App\Http\Controllers\MarsController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\NewsController;
 use App\Http\Controllers\PosOfflineCatalogController;
 use App\Http\Controllers\PosOfflineTransactionController;
 use App\Http\Controllers\RatMinutesPdfController;
+use App\Http\Controllers\SitemapController;
 use App\Models\Article;
 use App\Models\User;
+use App\Support\LandingStats;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -22,17 +25,16 @@ Route::get('/media/{path}', [MediaController::class, 'show'])
     ->name('media.show');
 
 Route::get('/', function () {
-    // Ambil artikel unggulan terbaru yang sudah dipublikasikan untuk ditampilkan di homepage
     $articles = Article::published()
-        ->featured()
         ->with('author:id,name')
+        ->orderByDesc('is_featured')
         ->latest('published_at')
         ->take(6)
         ->get()
         ->map(function (Article $article) {
             return [
                 'image' => $article->featured_image_url
-                    ?? 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=75',
+                    ?? asset('assets/images/pengukuhan-penyerahan-panji.webp'),
                 'date' => $article->published_at?->format('Y-m-d'),
                 'date_display' => $article->formatted_published_date,
                 'category' => $article->category,
@@ -40,22 +42,30 @@ Route::get('/', function () {
                 'excerpt' => $article->excerpt,
                 'author_name' => $article->author?->name ?? 'Penulis',
                 'author_role' => 'Penulis',
-                'author_image' => 'https://images.unsplash.com/photo-1519244703995-f4e0f30006d5?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
+                'author_image' => asset('assets/logos/logo-koperasi.png'),
                 'views' => $article->views,
                 'link' => route('news.show', $article->slug),
             ];
         })
         ->toArray();
 
-    return view('pages.home', compact('articles'));
+    $stats = LandingStats::forHero();
+
+    return view('pages.home', compact('articles', 'stats'));
 })->name('home');
+
+Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
+Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
+
+Route::view('/layanan', 'pages.layanan')->name('layanan');
+Route::view('/tentang', 'pages.tentang')->name('tentang');
+Route::view('/tentang/struktur-organisasi', 'pages.struktur')->name('tentang.struktur');
+Route::get('/tentang/mars-korpri', [MarsController::class, 'show'])->name('tentang.mars');
+Route::view('/kontak', 'pages.kontak')->name('kontak');
 
 Route::get('/news', [NewsController::class, 'index'])->name('news.index');
 
-// Cooperative portal onboarding (choose KDKMP vs general cooperative)
-Route::get('/onboarding', fn () => view('pages.onboarding'))
-    ->middleware('guest')
-    ->name('onboarding');
+Route::redirect('/onboarding', '/register')->name('onboarding');
 Route::get('/news/{slug}', [NewsController::class, 'show'])->name('news.show');
 
 Route::view('/privacy-policy', 'pages.legal.privacy')->name('privacy.policy');

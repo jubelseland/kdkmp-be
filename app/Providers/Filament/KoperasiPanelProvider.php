@@ -59,11 +59,11 @@ class KoperasiPanelProvider extends PanelProvider
             ])
             ->brandName('Koperasi Eksisting')
             ->homeUrl(fn (): string => Logout::homeUrlWithTrailingSlash())
-            ->brandLogo(asset('assets/logos/logo-dashboard-eksisting.png'))
+            ->brandLogo(asset('assets/logos/logo-digikop-mark-putih.svg'))
             ->brandLogoHeight('3rem')
-            ->favicon(asset('assets/icons/favicon-maskot-32.png'))
+            ->favicon(asset('assets/icons/favicon-digikop-32.png'))
             ->colors([
-                'primary' => Color::Violet,
+                'primary' => Color::hex('#0b3a6e'),
             ])
             ->navigationGroups(CooperativeMenu::groups())
             ->navigationItems([CooperativeOnboarding::progressNavigationItem()])

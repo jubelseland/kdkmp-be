@@ -60,15 +60,16 @@ test('favicons are small raster files', function (string $path, int $maxBytes) {
 })->with([
     ['favicon.ico', 16 * 1024],
     ['apple-touch-icon.png', 64 * 1024],
-    ['assets/icons/favicon-maskot-32.png', 8 * 1024],
-    ['assets/icons/favicon-maskot-192.png', 64 * 1024],
-    ['assets/icons/apple-touch-icon-maskot.png', 64 * 1024],
+    ['assets/icons/favicon-digikop.ico', 16 * 1024],
+    ['assets/icons/favicon-digikop-32.png', 8 * 1024],
+    ['assets/icons/favicon-digikop-192.png', 64 * 1024],
+    ['assets/icons/apple-touch-icon-digikop.png', 64 * 1024],
 ]);
 
 test('login page links the lightweight favicons', function () {
     $this->get(route('login'))
         ->assertSuccessful()
-        ->assertSee('assets/icons/favicon-maskot-32.png', false)
-        ->assertSee('assets/icons/apple-touch-icon-maskot.png', false)
+        ->assertSee('assets/icons/favicon-digikop-32.png', false)
+        ->assertSee('assets/icons/apple-touch-icon-digikop.png', false)
         ->assertDontSee('favicon-maskot.svg', false);
 });

@@ -8,8 +8,8 @@ uses(RefreshDatabase::class);
 test('forgot password uses the general theme without a portal', function (string $url) {
     $this->withoutVite()->get($url)
         ->assertOk()
-        ->assertSee('!bg-[#A72283]', escape: false)
-        ->assertSee('logo-auth-eksisting.webp')
+        ->assertSee('!bg-[#0b3a6e]', escape: false)
+        ->assertSee('logo-digikop-mark.svg')
         ->assertSee('href="'.route('login').'"', escape: false)
         ->assertDontSee('bg-red-600');
 })->with([
@@ -23,9 +23,9 @@ test('forgot password keeps the kdkmp theme and returns to the kdkmp login', fun
         ->assertOk()
         ->assertSee('!bg-red-600', escape: false)
         ->assertSee('from-red-600')
-        ->assertSee('logo-auth-kdkmp.webp')
+        ->assertSee('logo-digikop-mark.svg')
         ->assertSee('href="'.route('portal.kdkmp.login').'"', escape: false)
-        ->assertDontSee('!bg-[#A72283]', escape: false);
+        ->assertDontSee('!bg-[#0b3a6e]', escape: false);
 });
 
 test('forgot password returns to the general portal login', function () {
@@ -41,7 +41,7 @@ test('portal theme survives a livewire update', function () {
         ->call('sendPasswordResetLink')
         ->assertSet('authPortal', 'kdkmp')
         ->assertSeeHtml('!bg-red-600')
-        ->assertSeeHtml('logo-auth-kdkmp.webp');
+        ->assertSeeHtml('logo-digikop-mark.svg');
 });
 
 test('login pages pass their portal to forgot password', function (string $route, array $query) {
@@ -57,6 +57,6 @@ test('login pages pass their portal to forgot password', function (string $route
 test('reset password button uses the default accent', function () {
     $this->withoutVite()->get(route('password.reset', ['token' => 'contoh-token']))
         ->assertOk()
-        ->assertSee('!bg-[#A72283]', escape: false)
+        ->assertSee('!bg-[#0b3a6e]', escape: false)
         ->assertDontSee('bg-red-600');
 });

@@ -38,7 +38,7 @@ class NewsController extends Controller
         // Transform for view compatibility
         $articles->getCollection()->transform(function ($article) {
             return [
-                'image' => $article->featured_image_url ?? 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=75',
+                'image' => $article->featured_image_url ?? asset('assets/images/pengukuhan-penyerahan-panji.webp'),
                 'date' => $article->published_at?->format('Y-m-d'),
                 'date_display' => $article->formatted_published_date,
                 'category' => $article->category,
@@ -46,13 +46,14 @@ class NewsController extends Controller
                 'excerpt' => $article->excerpt,
                 'author_name' => $article->author->name,
                 'author_role' => 'Penulis',
-                'author_image' => 'https://images.unsplash.com/photo-1519244703995-f4e0f30006d5?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
                 'views' => $article->views,
                 'link' => route('news.show', $article->slug),
             ];
         });
 
-        return view('pages.news.index', compact('articles'));
+        $categories = Article::published()->whereNotNull('category')->distinct()->orderBy('category')->pluck('category');
+
+        return view('pages.news.index', compact('articles', 'categories'));
     }
 
     /**
@@ -80,14 +81,29 @@ class NewsController extends Controller
 
         // Get related articles (same category, exclude current)
         $relatedArticles = Article::published()
+            ->with('author:id,name')
             ->where('category', $article->category)
             ->where('id', '!=', $article->id)
             ->latest('published_at')
             ->limit(3)
-            ->get()
-            ->map(function ($related) {
+            ->get();
+
+        // Kategori sepi: lengkapi dengan berita terbaru lain agar blok "berita lainnya" tidak kosong.
+        if ($relatedArticles->count() < 3) {
+            $relatedArticles = $relatedArticles->concat(
+                Article::published()
+                    ->with('author:id,name')
+                    ->where('id', '!=', $article->id)
+                    ->whereNotIn('id', $relatedArticles->pluck('id'))
+                    ->latest('published_at')
+                    ->limit(3 - $relatedArticles->count())
+                    ->get()
+            );
+        }
+
+        $relatedArticles = $relatedArticles->map(function ($related) {
                 return [
-                    'image' => $related->featured_image_url ?? 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=75',
+                    'image' => $related->featured_image_url ?? asset('assets/images/pengukuhan-penyerahan-panji.webp'),
                     'date' => $related->published_at?->format('Y-m-d'),
                     'date_display' => $related->formatted_published_date,
                     'category' => $related->category,

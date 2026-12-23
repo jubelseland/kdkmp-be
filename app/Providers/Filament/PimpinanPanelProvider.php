@@ -51,11 +51,11 @@ class PimpinanPanelProvider extends PanelProvider
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->brandName('Pimpinan')
             ->homeUrl(fn (): string => Logout::homeUrlWithTrailingSlash())
-            ->brandLogo(asset('assets/logos/logo-dashboard-kdkmp.png'))
+            ->brandLogo(asset('assets/logos/logo-digikop-mark-putih.svg'))
             ->brandLogoHeight('3rem')
-            ->favicon(asset('assets/icons/favicon-maskot-32.png'))
+            ->favicon(asset('assets/icons/favicon-digikop-32.png'))
             ->colors([
-                'primary' => Color::Red,
+                'primary' => Color::hex('#0b3a6e'),
             ])
             ->discoverPages(in: app_path('Filament/Pimpinan/Pages'), for: 'App\\Filament\\Pimpinan\\Pages')
             ->pages([

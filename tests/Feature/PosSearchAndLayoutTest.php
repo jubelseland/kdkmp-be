@@ -50,7 +50,7 @@ test('cashier header shows clock, printer status, back button and user menu', fu
         ->toContain('<x-filament-panels::user-menu :position="\Filament\Enums\UserMenuPosition::Topbar" />')
         ->not->toContain('<x-filament-panels::logo />')
         ->not->toContain('app-pos-bar-logo')
-        ->toContain("@include('filament.topbar.simkopdes-integration')")
+        ->not->toContain('simkopdes')
         ->toContain('Kembali');
 });
 

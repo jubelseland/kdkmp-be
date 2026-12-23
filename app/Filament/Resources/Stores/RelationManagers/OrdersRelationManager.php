@@ -178,7 +178,7 @@ class OrdersRelationManager extends RelationManager
                         'pending' => 'warning',
                         'confirmed' => 'info',
                         'processed' => 'primary',
-                        'on_delivery' => 'purple',
+                        'on_delivery' => 'info',
                         'delivered' => 'success',
                         'completed' => 'success',
                         'cancelled' => 'danger',

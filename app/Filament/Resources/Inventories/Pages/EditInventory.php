@@ -3,18 +3,34 @@
 namespace App\Filament\Resources\Inventories\Pages;
 
 use App\Filament\Resources\Inventories\InventoryResource;
+use App\Filament\Resources\Products\Concerns\ReturnsToStockCard;
 use App\Models\Inventory;
 use App\Models\JournalEntry;
+use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 
 class EditInventory extends EditRecord
 {
+    use ReturnsToStockCard;
+
     protected static string $resource = InventoryResource::class;
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('back_to_stock_card')
+                ->label('Kembali')
+                ->icon('heroicon-o-arrow-left')
+                ->color('gray')
+                ->visible(fn (): bool => $this->stockCardUrl() !== null)
+                ->url(fn (): ?string => $this->stockCardUrl()),
+        ];
+    }
 
     protected function getRedirectUrl(): string
     {
-        return $this->getResource()::getUrl('index');
+        return $this->stockCardUrl() ?? $this->getResource()::getUrl('index');
     }
 
     public function mount(int|string $record): void

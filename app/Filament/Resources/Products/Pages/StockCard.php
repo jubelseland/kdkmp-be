@@ -144,10 +144,13 @@ class StockCard extends Page implements HasTable
             return null;
         }
 
+        // Penanda asal, supaya tombol kembali di halaman tujuan menuju kartu stok ini lagi (ReturnsToStockCard).
+        $parameters = ['record' => $movement->reference_id, 'kartu_stok' => $this->record->getKey()];
+
         return match ($movement->reference_type) {
-            (new Inventory)->getMorphClass() => InventoryResource::getUrl('edit', ['record' => $movement->reference_id]),
-            (new PosTransaction)->getMorphClass() => PosTransactionResource::getUrl('view', ['record' => $movement->reference_id]),
-            (new Order)->getMorphClass() => OrderResource::getUrl('view', ['record' => $movement->reference_id]),
+            (new Inventory)->getMorphClass() => InventoryResource::getUrl('view', $parameters),
+            (new PosTransaction)->getMorphClass() => PosTransactionResource::getUrl('view', $parameters),
+            (new Order)->getMorphClass() => OrderResource::getUrl('view', $parameters),
             default => null,
         };
     }

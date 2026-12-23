@@ -2,6 +2,7 @@
 
 use App\Enums\CooperativeType;
 use App\Filament\Resources\Inventories\Pages\CreateInventory;
+use App\Filament\Resources\Inventories\Pages\ViewInventory;
 use App\Filament\Resources\Inventories\Schemas\InventoryForm;
 use App\Models\ChartOfAccount;
 use App\Models\Cooperative;
@@ -15,6 +16,7 @@ use App\Models\StockMovement;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\AutoJournalService;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -281,4 +283,52 @@ it('menyimpan barang masuk satuan beli lewat form', function () {
     expect($this->product->fresh()->stock_quantity)->toBe(120)
         ->and((float) $item->line_total)->toBe(240000.0)
         ->and(JournalEntry::query()->sole()->total_debit)->toBe(240000.0);
+});
+
+it('meminta keterangan untuk sumber Lainnya dan mengisi tanggal hari ini sekali klik', function () {
+    Gate::before(fn () => true);
+    $this->actingAs(User::factory()->ops()->create());
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setTenant($this->cooperative, isQuiet: true);
+
+    $page = Livewire::test(CreateInventory::class)
+        ->fillForm(['store_id' => $this->store->id, 'type' => 'in', 'source' => 'purchase'])
+        ->assertFormFieldHidden('source_note')
+        ->callAction(TestAction::make('purchased_today')->schemaComponent('purchased_at'))
+        ->fillForm([
+            'source' => 'other',
+            'payment_method_type' => 'cash',
+            'inventoryItems' => [
+                ['product_id' => $this->product->id, 'unit_quantity' => 2, 'unit_cost_price' => 1000, 'stock' => 0],
+            ],
+        ])
+        ->assertFormFieldVisible('source_note')
+        ->call('create')
+        ->assertHasFormErrors(['source_note' => 'required']);
+
+    $page->fillForm(['source_note' => 'Hibah dinas'])->call('create')->assertHasNoFormErrors();
+
+    $inventory = Inventory::query()->sole();
+    expect($inventory->source)->toBe('other')
+        ->and($inventory->source_label)->toBe('Lainnya: Hibah dinas')
+        ->and($inventory->purchased_at->toDateString())->toBe(now()->toDateString())
+        ->and(JournalEntry::query()->sole()->description)->toContain('Lainnya: Hibah dinas');
+
+    $inventory->update(['source' => 'purchase']);
+    expect($inventory->fresh()->source_note)->toBeNull();
+});
+
+it('menampilkan dokumen stok dalam mode lihat dengan isi satuan saat dicatat', function () {
+    Gate::before(fn () => true);
+    $this->actingAs(User::factory()->ops()->create());
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setTenant($this->cooperative, isQuiet: true);
+
+    $inventory = Inventory::create(['cooperative_id' => $this->cooperative->id, 'store_id' => $this->store->id, 'type' => 'in', 'source' => 'other', 'source_note' => 'Hibah dinas', 'payment_method_type' => 'cash', 'purchased_at' => now(), 'total' => 240000]);
+    InventoryItem::create(['inventory_id' => $inventory->id, 'product_id' => $this->product->id, 'product_unit_id' => $this->dus->id, 'unit_quantity' => 5, 'unit_cost_price' => 48000, 'stock' => 0]);
+    $this->dus->update(['conversion_factor' => 12]);
+
+    Livewire::test(ViewInventory::class, ['record' => $inventory->id])
+        ->assertOk()
+        ->assertSee(['Lainnya: Hibah dinas', $this->product->name, '× 24 = 120', 'Rp 2.000', 'Rp 240.000']);
 });

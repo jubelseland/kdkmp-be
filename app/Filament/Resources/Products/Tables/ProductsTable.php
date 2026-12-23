@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Products\Tables;
 
 use App\Filament\Resources\Products\ProductResource;
+use App\Filament\Support\RowActions;
 use App\Models\Product;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
@@ -193,16 +194,19 @@ class ProductsTable
 
                 TrashedFilter::make(),
             ])
+            // Titik tiga hanya bila ≥2 aksi tampil di baris; 1 aksi tampil langsung; 0 aksi tanpa tombol (RowActions).
             ->recordActions([
-                ViewAction::make(),
-                EditAction::make(),
-                Action::make('stock_card')
-                    ->label('Kartu Stok')
-                    ->icon('heroicon-o-clipboard-document-list')
-                    ->color('gray')
-                    ->visible(fn (Product $record): bool => (bool) $record->store?->is_official
-                        && (auth()->user()?->can('viewStockCard', $record) ?? false))
-                    ->url(fn (Product $record): string => ProductResource::getUrl('stock-card', ['record' => $record])),
+                ...RowActions::make([
+                    fn (): Action => ViewAction::make(),
+                    fn (): Action => EditAction::make(),
+                    fn (): Action => Action::make('stock_card')
+                        ->label('Kartu Stok')
+                        ->icon('heroicon-o-clipboard-document-list')
+                        ->color('gray')
+                        ->visible(fn (Product $record): bool => (bool) $record->store?->is_official
+                            && (auth()->user()?->can('viewStockCard', $record) ?? false))
+                        ->url(fn (Product $record): string => ProductResource::getUrl('stock-card', ['record' => $record])),
+                ]),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

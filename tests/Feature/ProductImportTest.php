@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\CooperativeType;
+use App\Exports\ProductExport;
 use App\Exports\ProductImportTemplateExport;
 use App\Filament\Resources\Products\Pages\ImportProducts;
 use App\Filament\Resources\Products\Pages\ListProducts;
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
 use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
@@ -208,7 +210,7 @@ describe('halaman impor', function () {
 
         $page = Livewire::test(ImportProducts::class)
             ->assertSet('storeId', $this->store->id)
-            ->set('file', $upload)
+            ->set('file', [$upload])
             ->call('check')
             ->assertSet('summary.new', 3)
             ->assertSet('summary.error', 0);
@@ -225,13 +227,16 @@ describe('halaman impor', function () {
         Livewire::test(ImportProducts::class)
             ->set('storeId', null)
             ->call('check')
-            ->assertHasErrors(['file', 'storeId']);
+            ->assertHasErrors(['file', 'storeId'])
+            ->set('storeId', $this->store->id)
+            ->set('file', [UploadedFile::fake()->createWithContent('produk.xlsx', file_get_contents(importWorkbook(goodRows())))])
+            ->call('check')
+            ->assertHasNoErrors()
+            ->assertSet('summary.new', 3);
     });
 
-    it('menyediakan templat dari halaman produk yang bisa langsung diimpor kembali', function () {
-        Livewire::test(ListProducts::class)
-            ->assertActionVisible('download_import_template')
-            ->assertActionVisible('import_products');
+    it('menyediakan templat di halaman impor yang bisa langsung diimpor kembali', function () {
+        Livewire::test(ImportProducts::class)->assertActionVisible('downloadTemplate');
 
         // Isi templat (dua contoh baris) lolos pemeriksaan impor apa adanya.
         $path = tempnam(sys_get_temp_dir(), 'templat').'.xlsx';
@@ -241,6 +246,43 @@ describe('halaman impor', function () {
 
         expect($analysis['summary'])->toMatchArray(['new' => 2, 'error' => 0, 'skipped' => 0]);
     });
+});
+
+it('mengekspor data produk ke Excel yang dikenali kembali oleh impor', function () {
+    Gate::before(fn () => true);
+    $this->actingAs(User::factory()->ops()->create());
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setTenant($this->cooperative, isQuiet: true);
+
+    foreach ([['=1+1', '0899001', 7], ['Gula', '0899002', 0]] as [$name, $barcode, $stock]) {
+        Product::create([
+            'cooperative_id' => $this->cooperative->id, 'store_id' => $this->store->id, 'name' => $name,
+            'sku' => 'S-'.$barcode, 'barcode' => $barcode, 'unit' => 'pcs', 'purchase_price' => 1000,
+            'selling_price' => 1500, 'stock_quantity' => $stock, 'is_active' => true,
+        ]);
+    }
+
+    $this->travelTo(now()->startOfSecond());
+    Livewire::test(ListProducts::class)
+        ->assertActionVisible('import_products')
+        ->callAction('exportExcel')
+        ->assertFileDownloaded('Data_Produk_'.now()->format('Y-m-d_His').'.xlsx');
+
+    $path = tempnam(sys_get_temp_dir(), 'ekspor').'.xlsx';
+    file_put_contents($path, Excel::raw(
+        new ProductExport(Product::query()->orderBy('id')), Maatwebsite\Excel\Excel::XLSX,
+    ));
+
+    $rows = IOFactory::load($path)->getActiveSheet()->toArray(null, false, false);
+    expect($rows)->toHaveCount(3)
+        ->and($rows[0])->toContain('SKU', 'Barcode', 'Stok', 'Toko')
+        ->and(array_slice($rows[1], 0, 3))->toBe(['S-0899001', '0899001', '=1+1'])
+        ->and((int) $rows[2][8])->toBe(0);
+
+    // Diimpor ke toko yang sama: semuanya dikenali sebagai produk yang sudah ada.
+    $analysis = $this->service->analyze($this->store, $path);
+    expect($analysis['summary'])->toMatchArray(['new' => 0, 'skipped' => 2, 'error' => 0])
+        ->and($analysis['rows'][0]['stock'])->toBe(7);
 });
 
 it('menolak pengguna tanpa izin menambah produk', function () {

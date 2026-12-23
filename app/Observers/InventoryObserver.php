@@ -60,7 +60,7 @@ class InventoryObserver
         }
 
         // Check if fields that affect journal were changed
-        $relevantFields = ['type', 'source', 'total', 'store_id'];
+        $relevantFields = ['type', 'source', 'source_note', 'total', 'store_id'];
         $hasRelevantChanges = false;
 
         foreach ($relevantFields as $field) {

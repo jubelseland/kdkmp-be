@@ -1,7 +1,14 @@
 <?php
 
 use App\Enums\CooperativeType;
+use App\Filament\Resources\Inventories\InventoryResource;
+use App\Filament\Resources\Inventories\Pages\EditInventory;
+use App\Filament\Resources\Inventories\Pages\ViewInventory;
+use App\Filament\Resources\PosTransactions\Pages\ViewPosTransaction;
+use App\Filament\Resources\PosTransactions\PosTransactionResource;
+use App\Filament\Resources\Products\Pages\ListProducts;
 use App\Filament\Resources\Products\Pages\StockCard;
+use App\Filament\Resources\Products\ProductResource;
 use App\Models\Cooperative;
 use App\Models\Inventory;
 use App\Models\InventoryItem;
@@ -19,6 +26,7 @@ use App\Models\User;
 use App\Services\OrderInventoryService;
 use App\Services\ProductFifoStockService;
 use Database\Seeders\StockCardPermissionSeeder;
+use Filament\Actions\ActionGroup;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -331,4 +339,57 @@ it('menolak pengguna tanpa izin kartu stok', function () {
     $user->givePermissionTo('ViewStockCard:Product');
 
     expect($user->fresh()->can('viewStockCard', $this->product))->toBeTrue();
+});
+
+it('mengelompokkan aksi tabel produk ke titik tiga, dan menampilkan langsung bila hanya satu', function (array $abilities, array $expected) {
+    Gate::before(fn ($user, string $ability) => in_array($ability, ['viewAny', ...$abilities], true));
+    $this->actingAs(User::factory()->create(['cooperative_id' => $this->cooperative->id]));
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setTenant($this->cooperative, isQuiet: true);
+
+    $page = Livewire::test(ListProducts::class)->loadTable()->assertCanSeeTableRecords([$this->product]);
+
+    $visible = collect($page->instance()->getTable()->getRecordActions())
+        ->each(fn ($action) => $action->record($this->product))
+        ->reject(fn ($action): bool => $action->isHidden())
+        ->map(fn ($action): string => $action instanceof ActionGroup ? 'group' : $action->getName())
+        ->values()
+        ->all();
+
+    expect($visible)->toBe($expected);
+})->with([
+    'tiga aksi' => [['view', 'update', 'viewStockCard'], ['group']],
+    'dua aksi' => [['view', 'viewStockCard'], ['group']],
+    'hanya lihat' => [['view'], ['viewDirect']],
+]);
+
+it('mengembalikan halaman referensi ke kartu stok asalnya', function () {
+    Gate::before(fn () => true);
+    $this->actingAs(User::factory()->ops()->create());
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setTenant($this->cooperative, isQuiet: true);
+
+    $sale = cardSale($this->product, 1);
+    $in = Inventory::create(['cooperative_id' => $this->cooperative->id, 'store_id' => $this->store->id, 'type' => 'in', 'source' => 'purchase', 'total' => 0]);
+    InventoryItem::create(['inventory_id' => $in->id, 'product_id' => $this->product->id, 'cost_price' => 9000, 'stock' => 9, 'quantity' => 1]);
+    $card = ProductResource::getUrl('stock-card', ['record' => $this->product]);
+    $from = ['kartu_stok' => $this->product->id];
+
+    Livewire::test(StockCard::class, ['record' => $this->product->id])
+        ->assertSeeHtml(InventoryResource::getUrl('view', ['record' => $in->id, ...$from]))
+        ->assertDontSeeHtml(InventoryResource::getUrl('edit', ['record' => $in->id]));
+
+    Livewire::withQueryParams($from)->test(ViewPosTransaction::class, ['record' => $sale->id])->assertActionHasUrl('back', $card);
+    Livewire::withQueryParams($from)->test(ViewInventory::class, ['record' => $in->id])
+        ->assertActionHasUrl('back', $card)
+        ->assertActionHasUrl('edit', InventoryResource::getUrl('edit', ['record' => $in->id, ...$from]));
+    Livewire::withQueryParams([])->test(ViewInventory::class, ['record' => $in->id])
+        ->assertActionHasUrl('back', InventoryResource::getUrl('index'));
+    Livewire::withQueryParams($from)->test(EditInventory::class, ['record' => $in->id])->assertActionHasUrl('back_to_stock_card', $card);
+
+    // Dibuka dari tempat lain, atau penandanya tidak sah: kembali ke daftar seperti biasa.
+    foreach ([[], ['kartu_stok' => 'abc'], ['kartu_stok' => 999999]] as $query) {
+        Livewire::withQueryParams($query)->test(ViewPosTransaction::class, ['record' => $sale->id])
+            ->assertActionHasUrl('back', PosTransactionResource::getUrl('index'));
+    }
 });

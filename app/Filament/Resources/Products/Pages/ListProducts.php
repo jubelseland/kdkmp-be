@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\Products\Pages;
 
-use App\Exports\ProductImportTemplateExport;
+use App\Exports\ProductExport;
 use App\Filament\Resources\Products\ProductResource;
 use App\Models\Product;
 use Filament\Actions\Action;
@@ -19,12 +19,14 @@ class ListProducts extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('download_import_template')
-                ->label('Unduh Templat Impor')
+            Action::make('exportExcel')
+                ->label('Export Excel')
                 ->icon('heroicon-o-arrow-down-tray')
                 ->color('gray')
-                ->visible(fn (): bool => auth()->user()?->can('create', Product::class) ?? false)
-                ->action(fn () => Excel::download(new ProductImportTemplateExport, 'Templat_Impor_Produk.xlsx')),
+                ->action(fn () => Excel::download(
+                    new ProductExport($this->getFilteredSortedTableQuery()),
+                    'Data_Produk_'.now()->format('Y-m-d_His').'.xlsx',
+                )),
             Action::make('import_products')
                 ->label('Impor Excel')
                 ->icon('heroicon-o-document-arrow-up')

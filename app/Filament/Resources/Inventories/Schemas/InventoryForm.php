@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Inventories\Schemas;
 use App\Models\Product;
 use App\Models\ProductUnit;
 use App\Models\Store;
+use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
@@ -96,6 +97,14 @@ class InventoryForm
                             ->live()
                             ->visible(fn (callable $get) => filled($get('type'))),
 
+                        TextInput::make('source_note')
+                            ->label('Keterangan Sumber Lainnya')
+                            ->placeholder('Contoh: hibah dari dinas koperasi')
+                            ->required()
+                            ->maxLength(100)
+                            ->visible(fn (callable $get): bool => filled($get('type')) && $get('source') === 'other')
+                            ->helperText('Tulis sumber yang tidak ada di pilihan. Keterangan ini tampil di daftar stok dan jurnal.'),
+
                         ToggleButtons::make('payment_method_type')
                             ->label('Metode Pembayaran')
                             ->options([
@@ -111,6 +120,12 @@ class InventoryForm
 
                         DatePicker::make('purchased_at')
                             ->label('Tanggal Pembelian')
+                            ->hintAction(
+                                Action::make('purchased_today')
+                                    ->label('Hari ini')
+                                    ->icon('heroicon-m-calendar-days')
+                                    ->action(fn (callable $set) => $set('purchased_at', now()->toDateString()))
+                            )
                             ->required(fn (callable $get): bool => $get('type') === 'in')
                             ->visible(fn (callable $get): bool => $get('type') === 'in')
                             ->helperText('Pilih tanggal saat pembelian dilakukan. Tanggal ini digunakan untuk pencatatan transaksi secara otomatis.'),

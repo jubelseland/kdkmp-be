@@ -1,41 +1,24 @@
 <x-filament-panels::page>
     @php
-        $stores = $this->officialStores();
         $statusLabels = ['new' => 'Baru', 'skipped' => 'Dilewati', 'error' => 'Bermasalah'];
         $statusColors = ['new' => 'success', 'skipped' => 'gray', 'error' => 'danger'];
     @endphp
 
     <x-filament::section heading="1. Pilih toko dan berkas">
-        <div class="grid gap-4 md:grid-cols-2">
-            <div>
-                <label class="fi-fo-field-wrp-label text-sm font-medium" for="storeId">Toko resmi tujuan</label>
-                <x-filament::input.wrapper class="mt-1">
-                    <x-filament::input.select id="storeId" wire:model="storeId">
-                        <option value="">Pilih toko…</option>
-                        @foreach ($stores as $store)
-                            <option value="{{ $store->id }}">{{ $store->name }}</option>
-                        @endforeach
-                    </x-filament::input.select>
-                </x-filament::input.wrapper>
-                @error('storeId') <p class="mt-1 text-sm text-danger-600">{{ $message }}</p> @enderror
+        {{-- Atribut form pada tombol membuatnya terkunci selama berkas masih diunggah. --}}
+        <form id="import-check" wire:submit="check">
+            {{ $this->form }}
+
+            <p class="mt-3 text-sm text-gray-500">
+                Belum punya berkas? Klik <strong>Unduh Templat</strong> di kanan atas. Produk yang barcode atau SKU-nya sudah ada dilewati, tidak ditimpa.
+            </p>
+
+            <div class="mt-4">
+                <x-filament::button type="submit" form="import-check" wire:loading.attr="disabled" wire:target="check,file">
+                    Periksa Berkas
+                </x-filament::button>
             </div>
-
-            <div>
-                <label class="fi-fo-field-wrp-label text-sm font-medium" for="file">Berkas Excel (.xlsx, maks. 5 MB)</label>
-                <input id="file" type="file" wire:model="file" accept=".xlsx,.xls" class="mt-1 block w-full text-sm" />
-                @error('file') <p class="mt-1 text-sm text-danger-600">{{ $message }}</p> @enderror
-            </div>
-        </div>
-
-        <p class="mt-3 text-sm text-gray-500">
-            Belum punya berkas? Klik <strong>Unduh Templat</strong> di kanan atas. Produk yang barcode atau SKU-nya sudah ada dilewati, tidak ditimpa.
-        </p>
-
-        <div class="mt-4">
-            <x-filament::button wire:click="check" wire:loading.attr="disabled" wire:target="check,file">
-                Periksa Berkas
-            </x-filament::button>
-        </div>
+        </form>
     </x-filament::section>
 
     @if ($summary)

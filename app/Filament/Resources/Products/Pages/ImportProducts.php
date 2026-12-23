@@ -9,14 +9,18 @@ use App\Models\Store;
 use App\Services\ProductImportService;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Page;
+use Filament\Schemas\Schema;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
-use Livewire\WithFileUploads;
 use Maatwebsite\Excel\Facades\Excel;
 use Throwable;
 
@@ -25,8 +29,6 @@ use Throwable;
  */
 class ImportProducts extends Page
 {
-    use WithFileUploads;
-
     protected static string $resource = ProductResource::class;
 
     protected string $view = 'filament.resources.products.pages.import-products';
@@ -37,7 +39,8 @@ class ImportProducts extends Page
 
     public ?int $storeId = null;
 
-    public $file = null;
+    /** @var array<string, TemporaryUploadedFile>|null */
+    public ?array $file = [];
 
     public ?string $token = null;
 
@@ -73,6 +76,31 @@ class ImportProducts extends Page
             ->get();
     }
 
+    public function form(Schema $schema): Schema
+    {
+        return $schema
+            ->columns(['default' => 1, 'md' => 2])
+            ->components([
+                Select::make('storeId')
+                    ->label('Toko resmi tujuan')
+                    ->options(fn (): array => $this->officialStores()->pluck('name', 'id')->all())
+                    ->placeholder('Pilih toko…')
+                    ->native(false)
+                    ->markAsRequired(),
+                FileUpload::make('file')
+                    ->label('Berkas Excel')
+                    ->placeholder('Seret berkas ke sini atau <span class="filepond--label-action">pilih berkas</span>')
+                    ->acceptedFileTypes([
+                        'application/vnd.ms-excel',
+                        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    ])
+                    ->maxSize(5120)
+                    ->storeFiles(false)
+                    ->helperText('Format .xlsx atau .xls, maksimal 5 MB.')
+                    ->markAsRequired(),
+            ]);
+    }
+
     protected function getHeaderActions(): array
     {
         return [
@@ -87,13 +115,18 @@ class ImportProducts extends Page
     public function updatedFile(): void
     {
         $this->reset(['token', 'summary', 'previewRows', 'result']);
+        $this->resetValidation();
     }
 
     public function check(): void
     {
         $this->reset(['token', 'summary', 'previewRows', 'result']);
+        $this->resetValidation();
 
-        $this->validate([
+        /** @var TemporaryUploadedFile|null $upload */
+        $upload = Arr::first($this->file ?? []);
+
+        Validator::make(['storeId' => $this->storeId, 'file' => $upload], [
             'storeId' => 'required',
             'file' => 'required|file|mimes:xlsx,xls|max:5120',
         ], [
@@ -101,15 +134,12 @@ class ImportProducts extends Page
             'file.required' => 'Pilih berkas Excel terlebih dahulu.',
             'file.mimes' => 'Berkas harus berformat .xlsx atau .xls.',
             'file.max' => 'Ukuran berkas maksimal 5 MB.',
-        ]);
+        ])->validate();
 
         $store = $this->resolveStore();
         if (! $store) {
             return;
         }
-
-        /** @var TemporaryUploadedFile $upload */
-        $upload = $this->file;
 
         try {
             $analysis = app(ProductImportService::class)->analyze($store, $upload->getRealPath());

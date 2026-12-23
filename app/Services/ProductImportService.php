@@ -87,7 +87,7 @@ class ProductImportService
             $problem && $reasons[] = $problem;
             [$member, $problem] = $this->money($row['harga_anggota'] ?? null, 'Harga anggota', required: false);
             $problem && $reasons[] = $problem;
-            [$stock, $problem] = $this->wholeNumber($row['stok_awal'] ?? null);
+            [$stock, $problem] = $this->wholeNumber($row['stok_awal'] ?? $row['stok'] ?? null);
             $problem && $reasons[] = $problem;
 
             if ($barcode !== '' && isset($seenBarcode[$barcode])) {

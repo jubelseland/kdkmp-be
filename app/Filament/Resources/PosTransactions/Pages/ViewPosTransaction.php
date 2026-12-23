@@ -6,6 +6,7 @@ use App\Filament\Resources\MemberReceivables\MemberReceivableResource;
 use App\Filament\Resources\PosTransactions\Actions\RefundPosTransactionAction;
 use App\Filament\Resources\PosTransactions\PosTransactionResource;
 use App\Filament\Resources\PosTransactions\Schemas\PosTransactionInfolist;
+use App\Filament\Resources\Products\Concerns\ReturnsToStockCard;
 use App\Services\PosReceiptPayloadBuilder;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\ViewRecord;
@@ -16,6 +17,8 @@ use Livewire\Attributes\Url;
 
 class ViewPosTransaction extends ViewRecord
 {
+    use ReturnsToStockCard;
+
     protected static string $resource = PosTransactionResource::class;
 
     /** Asal halaman ini dibuka; hanya 'piutang' yang dikenali, selain itu kembali ke daftar penjualan kasir. */
@@ -29,9 +32,9 @@ class ViewPosTransaction extends ViewRecord
                 ->label('Kembali')
                 ->icon('heroicon-o-arrow-left')
                 ->color('gray')
-                ->url(fn (): string => $this->dari === 'piutang'
+                ->url(fn (): string => $this->stockCardUrl() ?? ($this->dari === 'piutang'
                     ? MemberReceivableResource::getUrl('index')
-                    : PosTransactionResource::getUrl('index')),
+                    : PosTransactionResource::getUrl('index'))),
             Action::make('reprint_bluetooth')
                 ->label('Cetak ulang struk')
                 ->icon('heroicon-o-printer')

@@ -36,6 +36,10 @@ $allocatedPercent = min(100, ($totalAmount / max(1, $totalShu)) * 100);
     </div>
   </x-filament::section>
 
+  @if ($record->distribution_rules)
+    @include('filament.resources.shu-periods.components.distribution-rules', ['rules' => $record->distribution_rules])
+  @endif
+
   <x-filament::section>
     <x-slot name="heading">
       Rincian Alokasi

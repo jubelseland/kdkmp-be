@@ -5,9 +5,9 @@ namespace App\Filament\Resources\SavingAccounts;
 use App\Filament\Resources\SavingAccounts\Pages\CreateSavingAccount;
 use App\Filament\Resources\SavingAccounts\Pages\EditSavingAccount;
 use App\Filament\Resources\SavingAccounts\Pages\ListSavingAccounts;
+use App\Filament\Resources\SavingAccounts\RelationManagers\SavingTransactionsRelationManager;
 use App\Filament\Resources\SavingAccounts\Schemas\SavingAccountForm;
 use App\Filament\Resources\SavingAccounts\Tables\SavingAccountsTable;
-use App\Filament\Resources\SavingAccounts\RelationManagers\SavingTransactionsRelationManager;
 use App\Models\SavingAccount;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -26,11 +26,11 @@ class SavingAccountResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'account_number';
 
-    protected static ?string $pluralModelLabel = 'Data Rekening Simpanan';
+    protected static ?string $pluralModelLabel = 'Rekening Simpanan';
 
-    protected static ?string $navigationLabel = 'Data Rekening Simpanan';
+    protected static ?string $navigationLabel = 'Rekening Simpanan';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Simpanan';
+    protected static string|UnitEnum|null $navigationGroup = 'Simpanan';
 
     protected static ?int $navigationSort = 1;
 

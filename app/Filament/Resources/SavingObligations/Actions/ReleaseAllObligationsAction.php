@@ -15,11 +15,11 @@ class ReleaseAllObligationsAction
     public static function make(): Action
     {
         return Action::make('release_all')
-            ->label('Release Semua Tagihan')
+            ->label('Tampilkan ke Anggota')
             ->icon('heroicon-o-eye')
-            ->color('info')
-            ->modalHeading('Release Semua Tagihan Berdasarkan Periode')
-            ->modalDescription('Release semua tagihan agar tagihan terlihat oleh anggota.')
+            ->color('gray')
+            ->modalHeading('Tampilkan Tagihan per Periode')
+            ->modalDescription('Semua tagihan pada periode ini akan terlihat oleh anggota dan mereka diberi tahu.')
             ->form([
                 Select::make('period_year')
                     ->label('Tahun')
@@ -79,7 +79,7 @@ class ReleaseAllObligationsAction
                     );
 
                     Notification::make()
-                        ->title('Release Berhasil')
+                        ->title('Tagihan Ditampilkan')
                         ->body($result->summaryMessage())
                         ->success()
                         ->send();
@@ -100,12 +100,12 @@ class ReleaseAllObligationsAction
                 } catch (\Throwable $e) {
                     Notification::make()
                         ->title('Error')
-                        ->body('Terjadi error saat release tagihan: '.$e->getMessage())
+                        ->body('Gagal menampilkan tagihan: '.$e->getMessage())
                         ->danger()
                         ->send();
                 }
             })
             ->requiresConfirmation()
-            ->modalSubmitActionLabel('Release');
+            ->modalSubmitActionLabel('Tampilkan');
     }
 }

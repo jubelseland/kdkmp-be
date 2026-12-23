@@ -1,0 +1,29 @@
+info:
+  name: Change PIN
+  type: http
+  seq: 3
+
+http:
+  method: PUT
+  url: "{{base_url}}/member/payment-pin"
+  body:
+    type: json
+    data: |-
+      {
+        "current_pin": "482915",
+        "pin": "735018",
+        "pin_confirmation": "735018"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  Ubah PIN pembayaran. PIN lama yang salah ikut dihitung: 5 kali salah mengunci 30 menit.
+
+  Error: `422 payment_pin.not_set`, `422 payment_pin.invalid` (`errors.remaining_attempts`),
+  `423 payment_pin.locked` (`errors.locked_until`), `422 payment_pin.weak`, `422 payment_pin.same_as_current`.

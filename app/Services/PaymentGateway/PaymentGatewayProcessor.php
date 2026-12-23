@@ -254,10 +254,26 @@ class PaymentGatewayProcessor
         match (true) {
             $payable instanceof SavingTransaction => $this->settleSavingTransaction($payable, $session),
             $payable instanceof LoanPayment => $this->loanSettlement->confirm($payable),
-            $payable instanceof Order => $this->orderSettlement->confirmPayment($payable),
+            $payable instanceof Order => $this->settleOrder($payable, $session),
             $payable instanceof ProgramTransaction => $this->programSettlement->approve($payable),
             default => throw new RuntimeException('Jenis payable tidak didukung untuk settlement gateway.'),
         };
+    }
+
+    /**
+     * Satu VA checkout bisa mencakup beberapa pesanan. Bila salah satunya sudah dibatalkan,
+     * settlement gagal seluruhnya supaya selisih uang tidak hilang diam-diam.
+     */
+    private function settleOrder(Order $order, PaymentGatewaySession $session): void
+    {
+        $this->orderSettlement->confirmPayment($order);
+
+        $siblingIds = (array) data_get($session->request_payload, 'sibling_payable_ids', []);
+
+        Order::query()
+            ->whereKey($siblingIds)
+            ->get()
+            ->each(fn (Order $sibling) => $this->orderSettlement->confirmPayment($sibling));
     }
 
     private function settleSavingTransaction(SavingTransaction $transaction, PaymentGatewaySession $session): void

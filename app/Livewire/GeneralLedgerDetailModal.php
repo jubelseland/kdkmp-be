@@ -6,6 +6,7 @@ use App\Models\ChartOfAccount;
 use App\Services\FinancialReportService;
 use Carbon\Carbon;
 use Filament\Facades\Filament;
+use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 
 class GeneralLedgerDetailModal extends Component
@@ -15,6 +16,9 @@ class GeneralLedgerDetailModal extends Component
     public ?string $startDate = null;
 
     public ?string $endDate = null;
+
+    /** Tanggal mulai asli dari filter halaman, untuk kembali setelah melihat dari awal pembukuan. */
+    public ?string $originalStartDate = null;
 
     protected FinancialReportService $financialReportService;
 
@@ -27,7 +31,36 @@ class GeneralLedgerDetailModal extends Component
     {
         $this->accountCode = $accountCode;
         $this->startDate = $startDate;
+        $this->originalStartDate = $startDate;
         $this->endDate = $endDate;
+    }
+
+    /** Buka riwayat sejak jurnal pertama akun ini, sehingga saldo awal terurai menjadi jurnal-jurnalnya. */
+    public function showFromBeginning(): void
+    {
+        $cooperativeId = Filament::getTenant()?->id;
+        $account = $this->account;
+
+        if (! $cooperativeId || ! $account) {
+            return;
+        }
+
+        $first = DB::table('journal_entry_details as d')
+            ->join('journal_entries as j', 'j.id', '=', 'd.journal_entry_id')
+            ->where('j.cooperative_id', $cooperativeId)
+            ->where('j.status', 'posted')
+            ->whereNull('j.deleted_at')
+            ->where('d.chart_of_account_id', $account->id)
+            ->min('j.journal_date');
+
+        if ($first) {
+            $this->startDate = Carbon::parse($first)->format('Y-m-d');
+        }
+    }
+
+    public function backToSelectedPeriod(): void
+    {
+        $this->startDate = $this->originalStartDate;
     }
 
     public function getLedgerDataProperty()

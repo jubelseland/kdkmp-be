@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Models\User;
+use App\Services\UserStatusService;
 use App\Support\UserDirectory;
 use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Foundation\Auth\User as AuthUser;
@@ -45,6 +46,20 @@ class UserPolicy
         }
 
         return true;
+    }
+
+    /**
+     * Gate::before meloloskan Ops di sini; aturan lengkapnya (termasuk larangan mengubah akun sendiri)
+     * tetap dipaksakan UserStatusService saat aksinya dijalankan.
+     */
+    public function approve(AuthUser $authUser, User $user): bool
+    {
+        return $authUser instanceof User && app(UserStatusService::class)->canApprove($authUser, $user);
+    }
+
+    public function reject(AuthUser $authUser, User $user): bool
+    {
+        return $authUser instanceof User && app(UserStatusService::class)->canReject($authUser, $user);
     }
 
     public function delete(AuthUser $authUser, ?User $user = null): bool

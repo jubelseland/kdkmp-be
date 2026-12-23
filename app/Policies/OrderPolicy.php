@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
-use Illuminate\Foundation\Auth\User as AuthUser;
 use App\Models\Order;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Foundation\Auth\User as AuthUser;
 
 class OrderPolicy
 {
     use HandlesAuthorization;
-    
+
     public function viewAny(AuthUser $authUser): bool
     {
         return $authUser->can('ViewAny:Order');
@@ -34,7 +34,12 @@ class OrderPolicy
 
     public function delete(AuthUser $authUser, Order $order): bool
     {
-        return $authUser->can('Delete:Order');
+        return $authUser->can('Delete:Order') && ! $order->hasLiveVirtualAccount();
+    }
+
+    public function deleteAny(AuthUser $authUser): bool
+    {
+        return $authUser->can('DeleteAny:Order');
     }
 
     public function restore(AuthUser $authUser, Order $order): bool
@@ -44,7 +49,7 @@ class OrderPolicy
 
     public function forceDelete(AuthUser $authUser, Order $order): bool
     {
-        return $authUser->can('ForceDelete:Order');
+        return $authUser->can('ForceDelete:Order') && ! $order->hasLiveVirtualAccount();
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool
@@ -66,5 +71,4 @@ class OrderPolicy
     {
         return $authUser->can('Reorder:Order');
     }
-
 }

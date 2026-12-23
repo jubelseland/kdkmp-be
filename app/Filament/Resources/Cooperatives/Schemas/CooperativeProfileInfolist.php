@@ -11,7 +11,6 @@ use Filament\Actions\Action;
 use Filament\Infolists\Components\ImageEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Component;
-use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\TextSize;
@@ -160,13 +159,9 @@ class CooperativeProfileInfolist
                 TextEntry::make('village.name')
                     ->label('Desa/Kelurahan')
                     ->placeholder('Tidak dipetakan'),
-                Grid::make(3)
-                    ->schema([
-                        TextEntry::make('rt')->label('RT')->placeholder('-'),
-                        TextEntry::make('rw')->label('RW')->placeholder('-'),
-                        TextEntry::make('postal_code')->label('Kode Pos')->placeholder('-'),
-                    ])
-                    ->columnSpanFull(),
+                TextEntry::make('rt')->label('RT')->placeholder('-'),
+                TextEntry::make('rw')->label('RW')->placeholder('-'),
+                TextEntry::make('postal_code')->label('Kode Pos')->placeholder('-'),
                 TextEntry::make('map_link')
                     ->label('Titik Peta')
                     ->state(fn (Cooperative $record): ?string => filled($record->latitude) && filled($record->longitude)
@@ -177,10 +172,9 @@ class CooperativeProfileInfolist
                         : null, shouldOpenInNewTab: true)
                     ->icon(Heroicon::OutlinedMap)
                     ->color('primary')
-                    ->placeholder('Belum ditandai')
-                    ->columnSpanFull(),
+                    ->placeholder('Belum ditandai'),
             ])
-            ->columns(['default' => 1, 'sm' => 2]);
+            ->columns(['default' => 1, 'md' => 3]);
     }
 
     /**

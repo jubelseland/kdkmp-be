@@ -3,8 +3,10 @@
 namespace App\Repositories;
 
 use App\Models\Order;
+use App\Models\User;
 use App\Repositories\Contracts\OrderRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -13,7 +15,7 @@ class OrderRepository implements OrderRepositoryInterface
     /**
      * Get paginated orders for a member
      */
-    public function getPaginatedByMember(int $memberId, array $filters = [], int $perPage = 10): LengthAwarePaginator
+    public function getPaginatedByBuyer(User $buyer, array $filters = [], int $perPage = 10): LengthAwarePaginator
     {
         $query = Order::with([
             'orderDetails.product',
@@ -22,7 +24,7 @@ class OrderRepository implements OrderRepositoryInterface
             'courier',
             'latestDeliveryTracking',
         ])
-            ->where('member_id', $memberId)
+            ->ownedBy($buyer)
             ->visibleToMember($filters['status'] ?? null);
 
         // Apply filters
@@ -49,14 +51,62 @@ class OrderRepository implements OrderRepositoryInterface
             });
         }
 
+        if (! empty($filters['search'])) {
+            $this->applySearch($query, $filters['search']);
+        }
+
         return $query->orderBy('order_date', 'desc')
             ->paginate($perPage);
     }
 
     /**
+     * Cari berdasarkan nomor pesanan, nama produk, nama metode bayar, atau nominal total.
+     *
+     * @param  Builder<Order>  $query
+     */
+    private function applySearch(Builder $query, string $search): void
+    {
+        $nominalDigits = $this->nominalSearchDigits($search);
+
+        $query->where(function (Builder $searchQuery) use ($search, $nominalDigits): void {
+            $searchQuery->where('order_number', 'like', "%{$search}%")
+                ->orWhereHas('orderDetails', function (Builder $detailQuery) use ($search): void {
+                    $detailQuery->where('product_name', 'like', "%{$search}%");
+                })
+                ->orWhereHas('paymentMethod', function (Builder $paymentQuery) use ($search): void {
+                    $paymentQuery->where('name', 'like', "%{$search}%");
+                });
+
+            if ($nominalDigits !== null) {
+                $searchQuery->orWhereRaw(
+                    'CAST(CAST(total_amount AS UNSIGNED) AS CHAR) LIKE ?',
+                    ["%{$nominalDigits}%"],
+                );
+            }
+        });
+    }
+
+    /**
+     * Ubah kata kunci nominal ("130000", "130.000", "Rp 130.000,00") menjadi digit saja.
+     * Mengembalikan null bila kata kunci bukan nominal, mis. "qris" atau "T303".
+     */
+    private function nominalSearchDigits(string $search): ?string
+    {
+        $normalized = preg_replace('/^rp\.?/i', '', trim($search)) ?? '';
+        $normalized = preg_replace('/\s+/', '', $normalized) ?? '';
+        $normalized = preg_replace('/,\d{1,2}$/', '', $normalized) ?? '';
+
+        if (preg_match('/^\d[\d.]*$/', $normalized) !== 1) {
+            return null;
+        }
+
+        return str_replace('.', '', $normalized);
+    }
+
+    /**
      * Get order by ID for a specific member
      */
-    public function findByIdAndMember(int $orderId, int $memberId): ?Order
+    public function findByIdAndBuyer(int $orderId, User $buyer): ?Order
     {
         return Order::with([
             'orderDetails.product',
@@ -69,7 +119,7 @@ class OrderRepository implements OrderRepositoryInterface
             'deliveryTrackings.courier',
         ])
             ->where('id', $orderId)
-            ->where('member_id', $memberId)
+            ->ownedBy($buyer)
             ->first();
     }
 
@@ -77,11 +127,11 @@ class OrderRepository implements OrderRepositoryInterface
      * Get order by ID for a specific member with a pessimistic lock.
      * Must be called inside a database transaction.
      */
-    public function findByIdAndMemberForUpdate(int $orderId, int $memberId): ?Order
+    public function findByIdAndBuyerForUpdate(int $orderId, User $buyer): ?Order
     {
         return Order::query()
             ->where('id', $orderId)
-            ->where('member_id', $memberId)
+            ->ownedBy($buyer)
             ->lockForUpdate()
             ->first();
     }

@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
-use Illuminate\Foundation\Auth\User as AuthUser;
 use App\Models\PosTransaction;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Foundation\Auth\User as AuthUser;
 
 class PosTransactionPolicy
 {
     use HandlesAuthorization;
-    
+
+    public const REFUND_PERMISSION = 'Refund:PosTransaction';
+
     public function viewAny(AuthUser $authUser): bool
     {
         return $authUser->can('ViewAny:PosTransaction');
@@ -35,6 +37,16 @@ class PosTransactionPolicy
     public function delete(AuthUser $authUser, PosTransaction $posTransaction): bool
     {
         return $authUser->can('Delete:PosTransaction');
+    }
+
+    public function deleteAny(AuthUser $authUser): bool
+    {
+        return $authUser->can('DeleteAny:PosTransaction');
+    }
+
+    public function refund(AuthUser $authUser, PosTransaction $posTransaction): bool
+    {
+        return $authUser->can(self::REFUND_PERMISSION);
     }
 
     public function restore(AuthUser $authUser, PosTransaction $posTransaction): bool
@@ -66,5 +78,4 @@ class PosTransactionPolicy
     {
         return $authUser->can('Reorder:PosTransaction');
     }
-
 }

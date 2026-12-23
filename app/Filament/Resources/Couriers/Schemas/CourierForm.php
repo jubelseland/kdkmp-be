@@ -2,12 +2,18 @@
 
 namespace App\Filament\Resources\Couriers\Schemas;
 
+use App\Models\Courier;
+use App\Models\User;
+use App\Services\CourierAdminCreateService;
+use App\Support\PhoneNumber;
 use App\Support\UploadHelper;
+use Closure;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -53,7 +59,35 @@ class CourierForm
                             ->label('Nomor Telepon')
                             ->placeholder('081234567890')
                             ->required()
-                            ->maxLength(20),
+                            ->maxLength(20)
+                            // Kredensial dan kode OTP dikirim ke nomor ini lewat WhatsApp.
+                            ->helperText(fn (?Courier $record): ?string => match (true) {
+                                blank($record?->user?->phone) => null,
+                                $record->user->phone_verified_at !== null => 'Nomor login kurir (sudah diverifikasi). Jika diubah, kurir masuk memakai nomor baru dan harus verifikasi ulang.',
+                                default => 'Nomor login kurir (belum diverifikasi). Jika diubah, kurir masuk memakai nomor baru.',
+                            })
+                            ->rules(fn (?Courier $record, Get $get): array => [
+                                function (string $attribute, mixed $value, Closure $fail) use ($record, $get): void {
+                                    $phone = PhoneNumber::normalize((string) $value);
+
+                                    if (! $phone) {
+                                        $fail('Format nomor HP tidak valid. Contoh: 081234567890.');
+
+                                        return;
+                                    }
+
+                                    $others = User::withTrashed()->where('phone', $phone);
+
+                                    if ($record === null && filled($get('user.email')) && blank($get('user.link_user_id'))) {
+                                        // Akun terhapus beremail sama akan dipulihkan, bukan dibuat baru.
+                                        if ($others->whereNot(fn ($query) => $query->whereNotNull('deleted_at')->where('email', $get('user.email')))->exists()) {
+                                            $fail('Nomor HP sudah dipakai akun lain. Gunakan "Tautkan akun yang sudah ada".');
+                                        }
+                                    } elseif (filled($record?->user?->phone) && $others->whereKeyNot($record->user_id)->exists()) {
+                                        $fail('Nomor HP sudah dipakai akun lain.');
+                                    }
+                                },
+                            ]),
                         Select::make('vehicle_type')
                             ->label('Jenis Kendaraan')
                             ->placeholder('Pilih Jenis Kendaraan')
@@ -88,14 +122,27 @@ class CourierForm
                     ->columns(2)
                     ->icon('heroicon-o-key')
                     ->schema([
+                        Select::make('user.link_user_id')
+                            ->label('Tautkan akun yang sudah ada')
+                            ->options(fn ($get, $record): array => app(CourierAdminCreateService::class)->linkableUserOptions(
+                                (int) ($record?->cooperative_id ?? Filament::getTenant()?->id ?? $get('cooperative_id') ?? Auth::user()?->cooperative_id),
+                            ))
+                            ->searchable()
+                            ->preload()
+                            ->live()
+                            ->visible(fn ($record): bool => blank($record?->user_id))
+                            ->helperText('Untuk anggota atau pengurus yang sudah punya akun. Kosongkan bila ingin membuat akun baru.')
+                            ->columnSpanFull(),
                         TextInput::make('user.name')
                             ->label('Nama Pengguna')
+                            ->visible(fn ($get): bool => blank($get('user.link_user_id')))
                             ->placeholder('Contoh: Budi Santoso')
                             ->maxLength(255)
                             ->required(fn ($get) => ! empty($get('user.email')) || ! empty($get('user.password')))
                             ->readOnly(fn ($context, $record) => $context === 'edit' && $record?->user_id),
                         TextInput::make('user.email')
                             ->label('Email')
+                            ->visible(fn ($get): bool => blank($get('user.link_user_id')))
                             ->placeholder('Contoh: budi.santoso@example.com')
                             ->email()
                             ->maxLength(255)
@@ -111,6 +158,7 @@ class CourierForm
                             ]),
                         TextInput::make('user.password')
                             ->label('Kata Sandi')
+                            ->visible(fn ($get): bool => blank($get('user.link_user_id')))
                             ->password()
                             ->revealable()
                             ->maxLength(255)
@@ -129,6 +177,7 @@ class CourierForm
                         FileUpload::make('photo')
                             ->label('Foto Kurir')
                             ->image()
+                            ->acceptedFileTypes(UploadHelper::IMAGE_TYPES)
                             ->directory('couriers/photos')
                             ->imageEditor()
                             ->disk('s3-proxy')
@@ -141,8 +190,9 @@ class CourierForm
                         FileUpload::make('ktp')
                             ->label('Foto KTP')
                             ->directory('couriers/ktp')
+                            ->acceptedFileTypes(UploadHelper::IMAGE_AND_PDF_TYPES)
                             ->disk('s3-proxy')
-                            ->visibility('public')
+                            ->visibility('private')
                             ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                             ->maxSize(4096)
                             ->required()

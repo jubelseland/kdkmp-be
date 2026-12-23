@@ -54,7 +54,7 @@ class InventoriesTable
                     ->formatStateUsing(function ($record) {
                         return $record->source_label;
                     })
-                    ->searchable()
+                    ->searchable(['source', 'source_note'])
                     ->sortable(),
 
                 TextColumn::make('total')

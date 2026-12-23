@@ -53,12 +53,16 @@ class Cooperative extends Model implements HasAvatar
         'ad_file',
         'art_file',
         'status',
+        'withholds_saving_interest_tax',
         'type',
         'simkopdes_partnership_verified_at',
+        'migration_cutoff_date',
     ];
 
     protected $casts = [
         'established_date' => 'date',
+        'withholds_saving_interest_tax' => 'boolean',
+        'migration_cutoff_date' => 'date',
         'simkopdes_partnership_verified_at' => 'datetime',
         'type' => CooperativeType::class,
         'latitude' => 'decimal:8',
@@ -116,6 +120,11 @@ class Cooperative extends Model implements HasAvatar
     /**
      * Get the members for the cooperative.
      */
+    public function ratMeetings(): HasMany
+    {
+        return $this->hasMany(RatMeeting::class);
+    }
+
     public function members(): HasMany
     {
         return $this->hasMany(Member::class);

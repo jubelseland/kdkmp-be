@@ -40,6 +40,7 @@ class ForceClosePosShiftAction
                 TextInput::make('counted_cash')
                     ->label('Uang tunai di laci (hasil hitung)')
                     ->prefix('Rp')
+                    ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                     ->numeric()
                     ->minValue(0)
                     ->required(),

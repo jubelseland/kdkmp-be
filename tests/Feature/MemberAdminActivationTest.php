@@ -377,3 +377,16 @@ it('membuat kode QR kartu anggota yang berisi nomor anggota', function () {
     expect($svg)->toStartWith('<svg')
         ->and($svg)->not->toContain('<?xml');
 });
+
+it('memilih kode pekerjaan dan pendidikan yang tepat saat data lama tersimpan sebagai label', function () {
+    [$member] = memberForTabs('016');
+    $member->update(['occupation' => 'Karyawan Swasta', 'education' => 'S1']);
+
+    Livewire::test(EditMember::class, ['record' => $member->getKey()])
+        ->assertSchemaStateSet(['occupation' => 'karyawan_swasta', 'education' => 's1'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($member->refresh()->only(['occupation', 'education']))
+        ->toBe(['occupation' => 'karyawan_swasta', 'education' => 's1']);
+});

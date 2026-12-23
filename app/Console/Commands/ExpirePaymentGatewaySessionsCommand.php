@@ -25,7 +25,8 @@ class ExpirePaymentGatewaySessionsCommand extends Command
         PaymentGatewayPayableCanceller $canceller,
     ): int {
         $limit = max(1, (int) $this->option('limit'));
-        $inquiryEnabled = (bool) config('services.btn.inquiry_settlement_enabled', false);
+        $inquiryEnabled = config('services.btn.va_enabled')
+            && config('services.btn.inquiry_settlement_enabled', false);
 
         $released = $this->releaseFailedSessions($canceller, $limit);
 

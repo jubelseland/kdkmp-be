@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Models\Member;
 use App\Models\MemberAddress;
+use App\Models\User;
 use App\Repositories\Contracts\MemberAddressRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
@@ -13,11 +13,11 @@ class MemberAddressRepository implements MemberAddressRepositoryInterface
 {
     private const GEOGRAPHY_RELATION = 'village.district.regency.province';
 
-    public function paginateByMember(int $memberId, array $filters = [], int $perPage = 15): LengthAwarePaginator
+    public function paginateByBuyer(User $buyer, array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
         $query = MemberAddress::query()
             ->with(self::GEOGRAPHY_RELATION)
-            ->where('member_id', $memberId)
+            ->ownedBy($buyer)
             ->orderByDesc('is_primary')
             ->orderByDesc('is_active')
             ->orderByDesc('created_at');
@@ -32,11 +32,11 @@ class MemberAddressRepository implements MemberAddressRepositoryInterface
         return $query->paginate($perPage);
     }
 
-    public function findByMember(int $memberId, int $addressId, bool $lockForUpdate = false): ?MemberAddress
+    public function findByBuyer(User $buyer, int $addressId, bool $lockForUpdate = false): ?MemberAddress
     {
         $query = MemberAddress::query()
             ->with(self::GEOGRAPHY_RELATION)
-            ->where('member_id', $memberId)
+            ->ownedBy($buyer)
             ->whereKey($addressId);
 
         if ($lockForUpdate) {
@@ -46,24 +46,25 @@ class MemberAddressRepository implements MemberAddressRepositoryInterface
         return $query->first();
     }
 
-    public function lockMember(int $memberId): Member
+    public function lockBuyer(User $buyer): User
     {
-        return Member::query()->lockForUpdate()->findOrFail($memberId);
+        return User::query()->lockForUpdate()->findOrFail($buyer->id);
     }
 
-    public function unsetPrimary(int $memberId, ?int $exceptAddressId = null): void
+    public function unsetPrimary(User $buyer, ?int $exceptAddressId = null): void
     {
         MemberAddress::query()
-            ->where('member_id', $memberId)
+            ->ownedBy($buyer)
             ->where('is_primary', true)
             ->when($exceptAddressId !== null, fn ($query) => $query->whereKeyNot($exceptAddressId))
             ->update(['is_primary' => false]);
     }
 
-    public function createForMember(int $memberId, array $data): MemberAddress
+    public function createForBuyer(User $buyer, array $data): MemberAddress
     {
         $address = MemberAddress::query()->create([
-            'member_id' => $memberId,
+            'user_id' => $buyer->id,
+            'member_id' => $buyer->member?->id,
             ...$data,
         ]);
 

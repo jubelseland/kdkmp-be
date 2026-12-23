@@ -35,6 +35,6 @@ readonly class SavingObligationReleaseResult
 
         $monthLabel = $monthNames[$this->periodMonth] ?? (string) $this->periodMonth;
 
-        return "Berhasil release {$this->released} tagihan untuk periode {$monthLabel} {$this->periodYear}";
+        return "Berhasil menampilkan {$this->released} tagihan untuk periode {$monthLabel} {$this->periodYear}";
     }
 }

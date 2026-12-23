@@ -12,7 +12,7 @@ http:
       {
         "program_package_variant_id": 2,
         "tenor_months": 24,
-        "start_date": "2026-07-20"
+        "start_date": "{{start_date}}"
       }
   auth: inherit
 
@@ -20,6 +20,11 @@ runtime:
   variables:
     - name: package_id
       value: "1"
+  scripts:
+    - type: before-request
+      code: |-
+        // Tanggal mulai tidak boleh lampau: pakai besok.
+        bru.setVar("start_date", new Date(Date.now() + 86400000).toISOString().slice(0, 10));
 
 settings:
   encodeUrl: true

@@ -11,10 +11,16 @@ use Illuminate\Support\Facades\Hash;
 
 class AuthAccountService
 {
-    public function updateEmail(?User $user, string $email): User
+    public function __construct(private readonly PhoneVerificationService $phoneVerificationService) {}
+
+    public function updateEmail(?User $user, string $email, string $currentPassword): User
     {
         if (! $user) {
             throw AuthOperationException::unauthenticated();
+        }
+
+        if (! Hash::check($currentPassword, $user->password)) {
+            throw AuthOperationException::currentPasswordInvalid();
         }
 
         if ($user->email === $email) {
@@ -26,6 +32,28 @@ class AuthAccountService
             $user->email_verified_at = null;
             $user->save();
         });
+
+        return $user->load(['cooperative', 'member', 'roles']);
+    }
+
+    /**
+     * Dengan verifikasi aktif, nomor baru hanya dikirimi kode; penyimpanannya di PhoneVerificationService::verify().
+     */
+    public function updatePhone(?User $user, string $phone, string $currentPassword): User
+    {
+        if (! $user) {
+            throw AuthOperationException::unauthenticated();
+        }
+
+        if (! Hash::check($currentPassword, $user->password)) {
+            throw AuthOperationException::currentPasswordInvalid();
+        }
+
+        if (config('auth.phone_verification')) {
+            $this->phoneVerificationService->sendForChange($user, $phone);
+        } else {
+            $user->update(['phone' => $phone]);
+        }
 
         return $user->load(['cooperative', 'member', 'roles']);
     }

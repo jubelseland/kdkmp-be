@@ -3,6 +3,8 @@
 use App\Filament\Ops\Pages\Backups;
 use App\Filament\Resources\CashFlowReports\CashFlowReportResource;
 use App\Filament\Resources\GeneralLedgerReports\GeneralLedgerReportResource;
+use App\Filament\Resources\MemberReceivablePayments\MemberReceivablePaymentResource;
+use App\Filament\Resources\MemberReceivables\MemberReceivableResource;
 use App\Filament\Resources\PosShifts\PosShiftResource;
 use App\Filament\Resources\Roles\RoleResource;
 use App\Filament\Resources\TrialBalanceReports\TrialBalanceReportResource;
@@ -202,6 +204,9 @@ return [
             GeneralLedgerReportResource::class,
             TrialBalanceReportResource::class,
             AdminVerificationResource::class,
+            // Belanja kredit anggota memakai izin khusus *:MemberCredit di bawah.
+            MemberReceivableResource::class,
+            MemberReceivablePaymentResource::class,
         ],
     ],
 
@@ -264,6 +269,18 @@ return [
         'ViewAny:TrialBalanceReport' => 'Lihat Neraca Saldo',
         'ViewSensitiveData:Activity' => 'Lihat data sensitif log aktivitas',
         'ForceClose:PosShift' => 'Tutup paksa shift kasir',
+        'Refund:PosTransaction' => 'Proses return transaksi kasir',
+        'DeleteAny:PosTransaction' => 'Hapus massal transaksi kasir',
+        'DeleteAny:Order' => 'Hapus massal pesanan',
+        'SellOnCredit:MemberCredit' => 'Menjual secara kredit kepada anggota (dalam limit)',
+        'ApproveOverLimit:MemberCredit' => 'Menyetujui belanja kredit melewati limit',
+        'ManageLimit:MemberCredit' => 'Mengatur limit kredit anggota',
+        'ReceivePayment:MemberCredit' => 'Menerima pelunasan kredit anggota',
+        'CancelPayment:MemberCredit' => 'Membatalkan pelunasan kredit anggota',
+        'WriteOff:MemberCredit' => 'Menghapus buku piutang anggota',
+        'ViewReport:MemberCredit' => 'Melihat laporan piutang anggota',
+        'Approve:User' => 'Menyetujui akun pengguna',
+        'Reject:User' => 'Menolak akun pengguna',
         'create-backup' => 'Buat cadangan aplikasi',
         'download-backup' => 'Unduh cadangan aplikasi',
         'delete-backup' => 'Hapus cadangan aplikasi',

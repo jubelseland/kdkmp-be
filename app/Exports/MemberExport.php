@@ -2,6 +2,8 @@
 
 namespace App\Exports;
 
+use App\Enums\Education;
+use App\Enums\Occupation;
 use App\Exports\Concerns\FormatsExcelIdentifier;
 use App\Models\Member;
 use Carbon\Carbon;
@@ -52,7 +54,7 @@ class MemberExport implements FromCollection, WithColumnWidths, WithCustomStartC
         return 'A5'; // Start data from row 5 (after header rows)
     }
 
-    public function collection()
+    public function collection(): Collection
     {
         if ($this->query instanceof Builder) {
             return $this->query->get();
@@ -101,8 +103,8 @@ class MemberExport implements FromCollection, WithColumnWidths, WithCustomStartC
             $member->address ?? '',
             $this->asExcelText($member->phone),
             $member->user?->email ?? '',
-            $member->occupation ?? '',
-            $member->education ?? '',
+            Occupation::labelFor($member->occupation) ?? '',
+            Education::labelFor($member->education) ?? '',
             $member->monthly_income ? number_format($member->monthly_income, 0, ',', '.') : '',
             $member->emergency_contact_name ?? '',
             $this->asExcelText($member->emergency_contact_phone),
@@ -157,7 +159,7 @@ class MemberExport implements FromCollection, WithColumnWidths, WithCustomStartC
         ];
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): ?array
     {
         // Get cooperative name
         $cooperativeName = Filament::getTenant()?->name ?? 'Koperasi';

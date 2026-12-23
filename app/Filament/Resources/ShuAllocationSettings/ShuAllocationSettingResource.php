@@ -6,7 +6,6 @@ use App\Filament\Concerns\InSettingsCluster;
 use App\Filament\Resources\ShuAllocationSettings\Pages\CreateShuAllocationSetting;
 use App\Filament\Resources\ShuAllocationSettings\Pages\EditShuAllocationSetting;
 use App\Filament\Resources\ShuAllocationSettings\Pages\ListShuAllocationSettings;
-use App\Filament\Resources\ShuAllocationSettings\RelationManagers\ItemsRelationManager;
 use App\Filament\Resources\ShuAllocationSettings\Schemas\ShuAllocationSettingForm;
 use App\Filament\Resources\ShuAllocationSettings\Tables\ShuAllocationSettingsTable;
 use App\Models\ShuAllocationSetting;
@@ -27,9 +26,11 @@ class ShuAllocationSettingResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCog6Tooth;
 
-    protected static ?string $navigationLabel = 'Pengaturan Alokasi SHU';
+    protected static ?string $navigationLabel = 'Aturan SHU';
 
-    protected static ?string $pluralModelLabel = 'Pengaturan Alokasi SHU';
+    protected static ?string $pluralModelLabel = 'Aturan SHU';
+
+    protected static ?string $modelLabel = 'Aturan SHU';
 
     protected static string|UnitEnum|null $navigationGroup = 'Master Data';
 
@@ -43,13 +44,6 @@ class ShuAllocationSettingResource extends Resource
     public static function table(Table $table): Table
     {
         return ShuAllocationSettingsTable::configure($table);
-    }
-
-    public static function getRelations(): array
-    {
-        return [
-            ItemsRelationManager::class,
-        ];
     }
 
     public static function getPages(): array

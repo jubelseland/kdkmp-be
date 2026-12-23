@@ -1,7 +1,7 @@
 info:
   name: Register
   type: http
-  seq: 3
+  seq: 1
 
 http:
   method: POST
@@ -10,11 +10,13 @@ http:
     type: json
     data: |-
       {
-        "name": "John Doe",
-        "email": "ade@gmail.com",
+        "name": "Ade Irfan Imanda",
+        "phone": "082119252327",
+        "email": "",
         "password": "password",
         "password_confirmation": "password",
-        "cooperative_id": 1
+        "cooperative_id": 1,
+        "registration_token": "{{registration_token}}"
       }
 
 settings:
@@ -22,3 +24,6 @@ settings:
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: "Daftar langkah 3, setelah **registration/Send Registration OTP** → **Verify Registration OTP** dengan nomor yang sama. `email` opsional. Balasannya sudah berisi `access_token`, jadi aplikasi tidak perlu login lagi (di Bruno token belum tersimpan otomatis, jalankan Login)."

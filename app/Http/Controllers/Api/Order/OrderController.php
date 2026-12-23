@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\Order;
 
 use App\Exceptions\OrderOperationException;
+use App\Exceptions\PaymentPinException;
+use App\Exceptions\SavingOperationException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Order\CalculateShippingRequest;
 use App\Http\Requests\Order\CancelOrderRequest;
@@ -14,6 +16,7 @@ use App\Http\Resources\Order\OrderListResource;
 use App\Http\Resources\Order\OrderMutationResource;
 use App\Http\Resources\Order\OrderShowResource;
 use App\Http\Resources\Order\ShippingQuoteResource;
+use App\Models\Order;
 use App\Repositories\Contracts\OrderRepositoryInterface;
 use App\Services\OrderCheckoutService;
 use App\Services\OrderLifecycleService;
@@ -39,27 +42,43 @@ class OrderController extends Controller
     public function checkout(CheckoutRequest $request): JsonResponse
     {
         try {
-            $member = $request->attributes->get('member');
-            $result = $this->checkoutService->checkout($member, [
+            $buyer = $request->user();
+            $result = $this->checkoutService->checkout($buyer, [
                 ...$request->validated(),
                 'prescription_file' => $request->file('prescription_file'),
                 'transfer_proof' => $request->file('transfer_proof'),
             ]);
 
+            // Field di level atas = pesanan pertama; daftar lengkap ada di `orders`.
             $responseData = (new OrderShowResource($result['order'], detailed: false))->resolve();
+            $responseData['total_payable'] = (float) $result['orders']->sum('total_amount');
+            $responseData['orders'] = $result['orders']
+                ->map(fn (Order $order): array => (new OrderShowResource($order, detailed: false))->resolve())
+                ->all();
 
             $paymentPayload = PaymentGatewayApiHelper::paymentPayload($result['gateway_session']);
             if ($paymentPayload) {
                 $responseData['payment'] = $paymentPayload;
             }
 
-            $message = $result['gateway_session']
-                ? 'Pesanan berhasil dibuat. Silakan transfer ke nomor Virtual Account berikut.'
-                : 'Pesanan berhasil dibuat';
+            $message = match (true) {
+                $result['gateway_session'] !== null => 'Pesanan berhasil dibuat. Silakan transfer ke nomor Virtual Account berikut.',
+                $result['order']->paymentMethod?->isSavingBalance() === true => 'Pesanan berhasil dibayar dengan saldo simpanan',
+                default => 'Pesanan berhasil dibuat',
+            };
 
             return $this->createdResponse($responseData, $message);
         } catch (OrderOperationException $e) {
             return $this->errorResponse($e->getMessage(), $e->statusCode, $e->errors, $e->errorCode);
+        } catch (PaymentPinException $e) {
+            $extra = array_filter([
+                'locked_until' => $e->lockedUntil?->toISOString(),
+                'remaining_attempts' => $e->remainingAttempts,
+            ], fn (mixed $value): bool => $value !== null);
+
+            return $this->errorResponse($e->getMessage(), $e->statusCode, $extra === [] ? null : $extra, $e->errorCode);
+        } catch (SavingOperationException $e) {
+            return $this->errorResponse($e->getMessage(), $e->statusCode, null, $e->errorCode);
         } catch (RuntimeException $e) {
             return $this->errorResponse($e->getMessage(), 422, null, 'order.operation_failed');
         } catch (\Throwable $e) {
@@ -73,11 +92,11 @@ class OrderController extends Controller
     public function index(IndexOrderRequest $request): JsonResponse
     {
         try {
-            $member = $request->attributes->get('member');
+            $buyer = $request->user();
             $filters = $request->filters();
 
-            $orders = $this->orderRepository->getPaginatedByMember(
-                (int) $member->id,
+            $orders = $this->orderRepository->getPaginatedByBuyer(
+                $buyer,
                 $filters,
                 $filters['per_page'],
             );
@@ -100,9 +119,9 @@ class OrderController extends Controller
     public function show(Request $request, string $id): JsonResponse
     {
         try {
-            $member = $request->attributes->get('member');
+            $buyer = $request->user();
 
-            $order = $this->orderRepository->findByIdAndMember((int) $id, (int) $member->id);
+            $order = $this->orderRepository->findByIdAndBuyer((int) $id, $buyer);
 
             if (! $order) {
                 return $this->notFoundResponse('Pesanan tidak ditemukan', 'order.not_found');
@@ -120,10 +139,10 @@ class OrderController extends Controller
     public function cancel(CancelOrderRequest $request, string $id): JsonResponse
     {
         try {
-            $member = $request->attributes->get('member');
+            $buyer = $request->user();
 
             $order = $this->lifecycleService->cancelByMember(
-                $member,
+                $buyer,
                 (int) $id,
                 $request->validated('cancellation_reason'),
             );
@@ -145,9 +164,9 @@ class OrderController extends Controller
     public function confirmDelivery(Request $request, string $id): JsonResponse
     {
         try {
-            $member = $request->attributes->get('member');
+            $buyer = $request->user();
 
-            $order = $this->lifecycleService->confirmDeliveryByMember($member, (int) $id);
+            $order = $this->lifecycleService->confirmDeliveryByMember($buyer, (int) $id);
 
             return $this->resourceResponse(
                 new OrderMutationResource($order),
@@ -166,9 +185,9 @@ class OrderController extends Controller
     public function calculateShipping(CalculateShippingRequest $request): JsonResponse
     {
         try {
-            $member = $request->attributes->get('member');
+            $buyer = $request->user();
 
-            $quote = $this->lifecycleService->quoteShipping($member, $request->validated());
+            $quote = $this->lifecycleService->quoteShipping($buyer, $request->validated());
 
             return $this->resourceResponse(
                 new ShippingQuoteResource($quote),

@@ -51,7 +51,7 @@ class CooperativeExport implements FromCollection, WithColumnWidths, WithCustomS
         return 'A5'; // Start data from row 5 (after header rows)
     }
 
-    public function collection()
+    public function collection(): Collection
     {
         if ($this->query instanceof Builder) {
             return $this->query->get();
@@ -124,7 +124,7 @@ class CooperativeExport implements FromCollection, WithColumnWidths, WithCustomS
         ];
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): ?array
     {
         // Add header rows
         // Row 1: Title "DATA KOPERASI"

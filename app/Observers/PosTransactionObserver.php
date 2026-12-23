@@ -5,8 +5,13 @@ namespace App\Observers;
 use App\Helpers\NumberGenerator;
 use App\Models\PosTransaction;
 use App\Models\Product;
+use App\Models\StockMovement;
+use App\Models\User;
 use App\Services\AutoJournalService;
+use App\Services\MemberCreditService;
 use App\Services\ProductFifoStockService;
+use App\Services\SavingBalancePaymentService;
+use App\Services\StockMovementService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -39,6 +44,31 @@ class PosTransactionObserver
     }
 
     /**
+     * Handle the PosTransaction "updating" event.
+     *
+     * Transaksi yang dibatalkan atau diretur lalu diaktifkan lagi harus bisa dibayar ulang dengan saldo simpanan
+     * anggota; bila tidak cukup, perubahan status ditolak sebelum tersimpan.
+     */
+    public function updating(PosTransaction $transaction): void
+    {
+        if ($transaction->isDirty('status') && $transaction->status === 'completed' && $transaction->getOriginal('status') !== 'completed') {
+            app(SavingBalancePaymentService::class)->assertCanReapply($transaction);
+        }
+    }
+
+    /**
+     * Handle the PosTransaction "restoring" event.
+     *
+     * Saldo anggota diperiksa sebelum pemulihan disimpan, supaya transaksi tidak hidup lagi tanpa pembayaran.
+     */
+    public function restoring(PosTransaction $transaction): void
+    {
+        if ($transaction->status === 'completed') {
+            app(SavingBalancePaymentService::class)->assertCanReapply($transaction);
+        }
+    }
+
+    /**
      * Handle the PosTransaction "created" event.
      */
     public function created(PosTransaction $transaction): void
@@ -62,6 +92,10 @@ class PosTransactionObserver
             $newStatus = $transaction->status;
 
             if ($newStatus === 'completed' && $oldStatus !== 'completed') {
+                // Kembali aktif (mis. dipulihkan): tagihan belanja kredit yang dibatalkan dibuka lagi.
+                app(MemberCreditService::class)->reopenAfterRestore($transaction);
+                app(SavingBalancePaymentService::class)->reapply($transaction, "Pembayaran ulang transaksi POS {$transaction->transaction_number} diaktifkan kembali");
+
                 // Transaction was completed - create journal
                 $journal = AutoJournalService::createFromPosTransaction($transaction);
                 if ($journal) {
@@ -71,7 +105,8 @@ class PosTransactionObserver
                 }
             } elseif (in_array($newStatus, ['cancelled', 'refunded']) && $oldStatus === 'completed') {
                 $fifo = app(ProductFifoStockService::class);
-                DB::transaction(function () use ($transaction, $fifo) {
+                $movementType = $newStatus === 'refunded' ? StockMovement::TYPE_RETURN : StockMovement::TYPE_CANCEL;
+                DB::transaction(function () use ($transaction, $fifo, $movementType) {
                     foreach ($transaction->details as $item) {
                         $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
                         if (! $product) {
@@ -83,6 +118,7 @@ class PosTransactionObserver
                             continue;
                         }
                         $product->increment('stock_quantity', $baseQty);
+                        $this->recordMovement($product, $movementType, $baseQty, $transaction);
                         $fifo->restoreAfterSale(
                             $product,
                             $baseQty,
@@ -98,15 +134,26 @@ class PosTransactionObserver
                 } else {
                     Log::warning("PosTransactionObserver: Failed to create reversal journal for POS transaction #{$transaction->id}");
                 }
+
+                $this->cancelReceivable($transaction);
+                $this->refundSavingBalance($transaction, $newStatus === 'refunded' ? 'diretur' : 'dibatalkan');
             }
         }
     }
 
     /**
-     * Handle the PosTransaction "deleted" event.
+     * Handle the PosTransaction "deleting" event.
+     *
+     * Hanya transaksi selesai yang masih memegang stok: retur dan pembatalan sudah mengembalikannya.
+     * Dijalankan sebelum baris dihapus karena force delete ikut menghapus detail lewat cascade.
      */
-    public function deleted(PosTransaction $transaction): void
+    public function deleting(PosTransaction $transaction): void
     {
+        // Force delete atas data yang sudah di-soft delete: stok sudah dikembalikan saat penghapusan pertama.
+        if ($transaction->status !== 'completed' || $transaction->trashed()) {
+            return;
+        }
+
         $fifo = app(ProductFifoStockService::class);
         DB::transaction(function () use ($transaction, $fifo) {
             foreach ($transaction->details as $item) {
@@ -120,6 +167,7 @@ class PosTransactionObserver
                     continue;
                 }
                 $product->increment('stock_quantity', $baseQty);
+                $this->recordMovement($product, StockMovement::TYPE_DELETE, $baseQty, $transaction);
                 $fifo->restoreAfterSale(
                     $product,
                     $baseQty,
@@ -128,13 +176,13 @@ class PosTransactionObserver
             }
         });
 
-        // Create reversal journal entry if transaction was completed
-        if ($transaction->status === 'completed') {
-            $reversalJournal = AutoJournalService::reverseFromPosTransaction($transaction);
-            if ($reversalJournal) {
-                Log::info("PosTransactionObserver: Reversal journal created for deleted POS transaction #{$transaction->id}: {$reversalJournal->journal_number}");
-            }
+        $reversalJournal = AutoJournalService::reverseFromPosTransaction($transaction);
+        if ($reversalJournal) {
+            Log::info("PosTransactionObserver: Reversal journal created for deleted POS transaction #{$transaction->id}: {$reversalJournal->journal_number}");
         }
+
+        $this->cancelReceivable($transaction);
+        $this->refundSavingBalance($transaction, 'dihapus');
     }
 
     /**
@@ -142,6 +190,10 @@ class PosTransactionObserver
      */
     public function restored(PosTransaction $transaction): void
     {
+        if ($transaction->status !== 'completed') {
+            return;
+        }
+
         $fifo = app(ProductFifoStockService::class);
         DB::transaction(function () use ($transaction, $fifo) {
             foreach ($transaction->details as $item) {
@@ -156,37 +208,44 @@ class PosTransactionObserver
                 }
                 $fifo->consumeFifoLayers($product, $baseQty);
                 $product->decrement('stock_quantity', $baseQty);
+                $this->recordMovement($product, StockMovement::TYPE_RESTORE, -$baseQty, $transaction);
             }
         });
+
+        app(MemberCreditService::class)->reopenAfterRestore($transaction);
+        app(SavingBalancePaymentService::class)->reapply($transaction, "Pembayaran ulang transaksi POS {$transaction->transaction_number} dipulihkan");
     }
 
-    /**
-     * Handle the PosTransaction "force deleted" event.
-     */
-    public function forceDeleted(PosTransaction $transaction): void
+    /** Belanja yang dibayar dengan saldo simpanan: saldo kembali ke rekening asal. Idempotent. */
+    private function refundSavingBalance(PosTransaction $transaction, string $outcome): void
     {
-        if (! $transaction->trashed()) {
-            $fifo = app(ProductFifoStockService::class);
-            DB::transaction(function () use ($transaction, $fifo) {
-                foreach ($transaction->details as $item) {
-                    $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
-                    if (! $product) {
-                        continue;
-                    }
-                    $factor = max(1, (int) ($item->conversion_factor ?? 1));
-                    $baseQty = (int) $item->quantity * $factor;
-                    if ($baseQty <= 0) {
-                        continue;
-                    }
-                    $product->increment('stock_quantity', $baseQty);
-                    $fifo->restoreAfterSale(
-                        $product,
-                        $baseQty,
-                        $this->detailCostToBaseUnit($item, (float) ($item->cost_price ?? $product->purchase_price ?? 0))
-                    );
-                }
-            });
-        }
+        app(SavingBalancePaymentService::class)->refund($transaction, "Pengembalian transaksi POS {$transaction->transaction_number} {$outcome}");
+    }
+
+    private function recordMovement(Product $product, string $type, int $delta, PosTransaction $transaction): void
+    {
+        $actor = Auth::user();
+
+        app(StockMovementService::class)->record(
+            $product,
+            $type,
+            $delta,
+            $transaction,
+            $transaction->transaction_number,
+            $actor instanceof User ? $actor : ($transaction->cashier_id ? (int) $transaction->cashier_id : null),
+        );
+    }
+
+    /** Belanja kredit yang diretur, dibatalkan, atau dihapus: tagihannya ikut dibatalkan dan kelebihan bayar dikembalikan. */
+    private function cancelReceivable(PosTransaction $transaction): void
+    {
+        $actor = Auth::user();
+
+        app(MemberCreditService::class)->handleSaleReversed(
+            $transaction,
+            $actor instanceof User ? $actor : null,
+            $transaction->status === 'refunded' ? 'Belanja kredit diretur' : 'Transaksi kredit dibatalkan atau dihapus',
+        );
     }
 
     private function detailCostToBaseUnit($detail, float $costPerTransactionUnit): float

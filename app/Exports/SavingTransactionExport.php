@@ -53,7 +53,7 @@ class SavingTransactionExport implements FromCollection, WithColumnWidths, WithC
         return 'A5';
     }
 
-    public function collection()
+    public function collection(): Collection
     {
         if ($this->query instanceof Builder) {
             return $this->query->get();
@@ -125,6 +125,7 @@ class SavingTransactionExport implements FromCollection, WithColumnWidths, WithC
             'wajib' => 'Simpanan Wajib',
             'sukarela' => 'Simpanan Sukarela',
             'penarikan' => 'Penarikan',
+            'jasa' => 'Jasa Simpanan',
             default => $type,
         };
     }
@@ -161,7 +162,7 @@ class SavingTransactionExport implements FromCollection, WithColumnWidths, WithC
         ];
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): ?array
     {
         $cooperativeName = Filament::getTenant()?->name ?? 'Koperasi';
         $exportDate = 'Tanggal Export: '.Carbon::now()->format('d F Y H:i:s');

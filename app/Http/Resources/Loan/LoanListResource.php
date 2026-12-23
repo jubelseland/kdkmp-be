@@ -22,6 +22,7 @@ class LoanListResource extends ApiJsonResource
             'id' => $this->id,
             'loan_number' => $this->loan_number,
             'amount' => (float) $this->amount,
+            'requested_amount' => (float) ($this->requested_amount ?? $this->amount),
             'interest_rate' => (float) $this->interest_rate,
             'admin_fee' => (float) $this->admin_fee,
             'provision_fee' => (float) $this->provision_fee,
@@ -34,6 +35,7 @@ class LoanListResource extends ApiJsonResource
             'approval_date' => $this->approval_date?->format('Y-m-d'),
             'disbursement_date' => $this->disbursement_date?->format('Y-m-d'),
             'collateral_description' => $this->collateral_description,
+            /** @var list<string>|null */
             'collateral_file' => $this->collateral_file,
             'purpose' => $this->purpose,
             'notes' => $this->notes,

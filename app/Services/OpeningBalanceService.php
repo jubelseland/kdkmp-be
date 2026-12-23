@@ -87,6 +87,12 @@ class OpeningBalanceService
             throw new RuntimeException('Tambahkan minimal satu akun dengan saldo debit atau kredit.');
         }
 
+        $accountIds = collect($rows)->pluck('account_id')->filter()->map(fn (mixed $id): int => (int) $id);
+
+        if ($accountIds->duplicates()->isNotEmpty()) {
+            throw new RuntimeException('Satu akun hanya boleh diisi satu kali. Gabungkan nilainya dalam satu baris.');
+        }
+
         if (! self::openingBalanceRowsAreBalanced($rows)) {
             [$totalDebit, $totalCredit] = self::sumOpeningBalanceRows($rows);
 

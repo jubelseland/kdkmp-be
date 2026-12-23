@@ -2,19 +2,30 @@
 
 namespace App\Exports;
 
+use App\Models\Cooperative;
+use App\Models\Member;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\WithColumnWidths;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
+use PhpOffice\PhpSpreadsheet\Cell\Cell;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
+use PhpOffice\PhpSpreadsheet\Cell\DefaultValueBinder;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
-use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class MemberTemplateDataSheet implements FromArray, WithColumnWidths, WithHeadings, WithStyles, WithTitle
+/** Lembar isian anggota; sudah terisi anggota yang tercatat agar tinggal dilengkapi. */
+class MemberTemplateDataSheet extends DefaultValueBinder implements FromArray, WithColumnWidths, WithCustomValueBinder, WithHeadings, WithStyles, WithTitle
 {
+    private const LAST_ROW = 5000;
+
+    public function __construct(private readonly ?Cooperative $cooperative = null) {}
+
     public function title(): string
     {
         return 'Data Anggota';
@@ -25,59 +36,23 @@ class MemberTemplateDataSheet implements FromArray, WithColumnWidths, WithHeadin
      */
     public function array(): array
     {
-        return [
-            [
-                'Budi Santoso',
-                'L',
-                "'3201234567890001",
-                "'081234567890",
-                'budi.santoso@example.com',
-                'password123',
-                'Jakarta',
-                '1990-05-15',
-                '2024-01-15',
-                'Jl. Merdeka No. 123, Jakarta Pusat',
-                'Karyawan Swasta',
-                'S1',
-                '5000000',
-                'Ani Santoso',
-                "'081298765432",
-            ],
-            [
-                'Siti Nurhaliza',
-                'P',
-                "'3201234567890002",
-                "'082345678901",
-                '',
-                '',
-                'Bandung',
-                '1992-08-20',
-                '2024-02-10',
-                'Jl. Sudirman No. 456, Bandung',
-                'Wiraswasta',
-                'S1',
-                '7000000',
-                'Ahmad Nurhaliza',
-                "'082387654321",
-            ],
-            [
-                'Ahmad Rizki',
-                'L',
-                "'3201234567890003",
-                "'083456789012",
-                'ahmad.rizki@example.com',
-                'password123',
-                'Surabaya',
-                '1988-12-10',
-                '2024-03-05',
-                'Jl. Pahlawan No. 789, Surabaya',
-                'PNS',
-                'S2',
-                '8000000',
-                'Fatimah Rizki',
-                "'083476543210",
-            ],
-        ];
+        if (! $this->cooperative) {
+            return [];
+        }
+
+        return Member::query()
+            ->where('cooperative_id', $this->cooperative->id)
+            ->orderBy('full_name')
+            ->get()
+            ->map(fn (Member $member): array => [
+                $member->full_name,
+                $member->gender === 'female' ? 'P' : 'L',
+                $member->nik,
+                $member->phone === '-' ? null : $member->phone,
+                $member->address,
+                $member->join_date?->format('Y-m-d'),
+            ])
+            ->all();
     }
 
     /**
@@ -90,18 +65,21 @@ class MemberTemplateDataSheet implements FromArray, WithColumnWidths, WithHeadin
             'Jenis Kelamin *',
             'NIK *',
             'No. Telepon *',
-            'Email',
-            'Password',
-            'Tempat Lahir',
-            'Tanggal Lahir',
-            'Tanggal Bergabung',
             'Alamat',
-            'Pekerjaan',
-            'Pendidikan',
-            'Penghasilan Bulanan',
-            'Nama Kontak Darurat',
-            'No. Telepon Kontak Darurat',
+            'Tanggal Bergabung',
         ];
+    }
+
+    /** NIK dan nomor telepon ditulis sebagai teks; sebagai angka, Excel membulatkan atau membuang nol di depan. */
+    public function bindValue(Cell $cell, mixed $value): bool
+    {
+        if (in_array($cell->getColumn(), ['C', 'D'], true) && $value !== null) {
+            $cell->setValueExplicit((string) $value, DataType::TYPE_STRING);
+
+            return true;
+        }
+
+        return parent::bindValue($cell, $value);
     }
 
     /**
@@ -109,74 +87,51 @@ class MemberTemplateDataSheet implements FromArray, WithColumnWidths, WithHeadin
      */
     public function columnWidths(): array
     {
-        return [
-            'A' => 25,
-            'B' => 18,
-            'C' => 20,
-            'D' => 18,
-            'E' => 30,
-            'F' => 15,
-            'G' => 20,
-            'H' => 18,
-            'I' => 18,
-            'J' => 40,
-            'K' => 20,
-            'L' => 15,
-            'M' => 20,
-            'N' => 25,
-            'O' => 28,
-        ];
+        return ['A' => 28, 'B' => 18, 'C' => 22, 'D' => 20, 'E' => 45, 'F' => 22];
     }
 
     public function styles(Worksheet $sheet): array
     {
-        $sheet->getStyle('A1:O1')->applyFromArray([
-            'font' => [
-                'bold' => true,
-                'size' => 12,
-                'color' => ['rgb' => 'FFFFFF'],
-            ],
-            'fill' => [
-                'fillType' => Fill::FILL_SOLID,
-                'startColor' => ['rgb' => 'DC2626'],
-            ],
-            'alignment' => [
-                'horizontal' => Alignment::HORIZONTAL_CENTER,
-                'vertical' => Alignment::VERTICAL_CENTER,
-            ],
-            'borders' => [
-                'allBorders' => [
-                    'borderStyle' => Border::BORDER_THIN,
-                    'color' => ['rgb' => '000000'],
-                ],
-            ],
+        $sheet->getStyle('A1:F1')->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'DC2626']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
         ]);
 
-        $sheet->getRowDimension(1)->setRowHeight(25);
+        $sheet->getStyle('C:D')->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
 
-        for ($row = 2; $row <= 4; $row++) {
-            $fillColor = $row % 2 === 0 ? 'F9FAFB' : 'FFFFFF';
-            $sheet->getStyle("A{$row}:O{$row}")->applyFromArray([
-                'fill' => [
-                    'fillType' => Fill::FILL_SOLID,
-                    'startColor' => ['rgb' => $fillColor],
-                ],
-                'borders' => [
-                    'allBorders' => [
-                        'borderStyle' => Border::BORDER_THIN,
-                        'color' => ['rgb' => 'E5E7EB'],
-                    ],
-                ],
-                'alignment' => [
-                    'vertical' => Alignment::VERTICAL_CENTER,
-                ],
-            ]);
-        }
-
-        $sheet->getStyle('C:C')->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
-        $sheet->getStyle('D:D')->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
-        $sheet->getStyle('O:O')->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
+        $this->addValidations($sheet);
 
         return [];
+    }
+
+    /** Salah ketik ditolak Excel saat diisi; impor tetap memvalidasi ulang di server. */
+    private function addValidations(Worksheet $sheet): void
+    {
+        $this->validation($sheet, 'B', DataValidation::TYPE_LIST, 'Pilih L (laki-laki) atau P (perempuan).')
+            ->setShowDropDown(true)
+            ->setFormula1('"L,P"');
+
+        $this->validation($sheet, 'C', DataValidation::TYPE_TEXTLENGTH, 'NIK harus 16 digit.')
+            ->setOperator(DataValidation::OPERATOR_EQUAL)
+            ->setFormula1('16');
+
+        $sheet->getStyle('F2:F'.self::LAST_ROW)->getNumberFormat()->setFormatCode('yyyy-mm-dd');
+
+        $this->validation($sheet, 'F', DataValidation::TYPE_DATE, 'Isi tanggal yang sah, tidak di masa depan. Contoh: 2024-01-15.')
+            ->setOperator(DataValidation::OPERATOR_BETWEEN)
+            ->setFormula1('DATE(1900,1,1)')
+            ->setFormula2('TODAY()');
+    }
+
+    private function validation(Worksheet $sheet, string $column, string $type, string $message): DataValidation
+    {
+        return $sheet->getCell("{$column}2")->getDataValidation()
+            ->setType($type)
+            ->setAllowBlank(true)
+            ->setShowErrorMessage(true)
+            ->setErrorTitle('Isian tidak sah')
+            ->setError($message)
+            ->setSqref("{$column}2:{$column}".self::LAST_ROW);
     }
 }

@@ -22,6 +22,7 @@ class Inventory extends Model
         'reference_number',
         'type',
         'source',
+        'source_note',
         'payment_method_type',
         'purchased_at',
         'total',
@@ -38,6 +39,16 @@ class Inventory extends Model
         'total' => 'decimal:2',
         'purchased_at' => 'date',
     ];
+
+    protected static function booted(): void
+    {
+        // Keterangan sumber hanya berlaku untuk "Lainnya"; dibersihkan bila sumbernya diganti.
+        static::saving(function (Inventory $inventory): void {
+            if ($inventory->source !== 'other') {
+                $inventory->source_note = null;
+            }
+        });
+    }
 
     /**
      * Get the cooperative that owns the inventory.
@@ -105,6 +116,10 @@ class Inventory extends Model
      */
     public function getSourceLabelAttribute(): string
     {
+        if ($this->source === 'other' && filled($this->source_note)) {
+            return "Lainnya: {$this->source_note}";
+        }
+
         if ($this->type === 'in') {
             return match ($this->source) {
                 'purchase' => 'Pembelian',

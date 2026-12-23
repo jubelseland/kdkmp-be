@@ -26,11 +26,11 @@ class SavingWithdrawalResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
-    protected static ?string $navigationLabel = 'Pengajuan Penarikan';
+    protected static ?string $navigationLabel = 'Penarikan Simpanan';
 
     protected static ?string $recordTitleAttribute = 'bank_reference_number';
 
-    protected static ?string $pluralModelLabel = 'pengajuan simpanan';
+    protected static ?string $pluralModelLabel = 'Penarikan Simpanan';
 
     protected static string|UnitEnum|null $navigationGroup = 'Simpanan';
 

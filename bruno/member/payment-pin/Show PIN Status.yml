@@ -1,0 +1,31 @@
+info:
+  name: Show PIN Status
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{base_url}}/member/payment-pin"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  Status PIN pembayaran anggota.
+
+  ```json
+  {
+    "data": {
+      "has_pin": true,
+      "is_locked": false,
+      "locked_until": null,
+      "remaining_attempts": 5,
+      "set_at": "2026-12-20T14:00:00.000000Z"
+    }
+  }
+  ```
+  `remaining_attempts` null bila belum punya PIN atau sedang terkunci. Hash PIN tidak pernah dikirim.

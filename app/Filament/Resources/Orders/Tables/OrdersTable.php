@@ -5,29 +5,31 @@ namespace App\Filament\Resources\Orders\Tables;
 use App\Filament\Resources\Orders\Actions\ApproveOrderAction;
 use App\Filament\Resources\Orders\Actions\AssignCourierAction;
 use App\Filament\Resources\Orders\Actions\ReassignCourierAction;
+use App\Filament\Resources\Orders\Actions\RejectOrderAction;
 use App\Filament\Resources\Orders\Actions\UpdateOrderStatusAction;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
-use Filament\Actions\ForceDeleteBulkAction;
-use Filament\Actions\RestoreBulkAction;
+use App\Models\Order;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class OrdersTable
 {
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query) => $query->withCount('checkoutOrders'))
             ->columns([
                 TextColumn::make('order_number')
                     ->label('No. Pesanan')
                     ->searchable()
                     ->sortable()
-                    ->weight('bold'),
+                    ->weight('bold')
+                    ->description(fn (Order $record): ?string => $record->checkout_orders_count > 1
+                        ? 'Satu checkout: '.$record->checkout_orders_count.' pesanan'
+                        : null),
 
                 TextColumn::make('tracking_number')
                     ->label('No. Resi')
@@ -39,10 +41,14 @@ class OrdersTable
                     ->copyMessage('Nomor resi disalin!')
                     ->icon('heroicon-o-truck'),
 
-                TextColumn::make('member.full_name')
-                    ->label('Anggota')
-                    ->searchable()
-                    ->sortable(),
+                TextColumn::make('customer_name')
+                    ->label('Pemesan')
+                    ->description(fn ($record): ?string => $record->member_id ? null : 'Pelanggan umum')
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->where(
+                        fn (Builder $match): Builder => $match
+                            ->whereHas('member', fn (Builder $member) => $member->where('full_name', 'like', "%{$search}%"))
+                            ->orWhereHas('user', fn (Builder $user) => $user->where('name', 'like', "%{$search}%")),
+                    )),
 
                 TextColumn::make('delivery_type')
                     ->label('Pengiriman')
@@ -75,6 +81,7 @@ class OrdersTable
                     ->badge()
                     ->formatStateUsing(fn ($state) => match ($state) {
                         'pending' => 'Pending',
+                        'confirmed' => 'Dikonfirmasi',
                         'processed' => 'Diproses',
                         'on_delivery' => 'Dikirim',
                         'delivered' => 'Terkirim',
@@ -84,6 +91,7 @@ class OrdersTable
                     })
                     ->icon(fn ($state) => match ($state) {
                         'pending' => 'heroicon-o-clock',
+                        'confirmed' => 'heroicon-o-check-badge',
                         'processed' => 'heroicon-o-cog-6-tooth',
                         'on_delivery' => 'heroicon-o-truck',
                         'delivered' => 'heroicon-o-home-modern',
@@ -93,6 +101,7 @@ class OrdersTable
                     })
                     ->color(fn ($state) => match ($state) {
                         'pending' => 'warning',
+                        'confirmed' => 'info',
                         'processed' => 'primary',
                         'on_delivery' => 'info',
                         'delivered' => 'success',
@@ -162,16 +171,10 @@ class OrdersTable
                 ViewAction::make(),
                 UpdateOrderStatusAction::make(),
                 ApproveOrderAction::make(),
+                RejectOrderAction::make(),
                 AssignCourierAction::make(),
                 ReassignCourierAction::make(),
                 // EditAction::make(),
-            ])
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                    ForceDeleteBulkAction::make(),
-                    RestoreBulkAction::make(),
-                ]),
             ])
             ->defaultSort('created_at', 'desc');
     }

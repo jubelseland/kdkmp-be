@@ -8,6 +8,7 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Database\Eloquent\Model;
 
 class EditSavingType extends EditRecord
 {
@@ -22,8 +23,10 @@ class EditSavingType extends EditRecord
     {
         return [
             BackfillSavingAccountsAction::make(),
-            DeleteAction::make(),
-            ForceDeleteAction::make(),
+            DeleteAction::make()
+                ->visible(fn (Model $record): bool => ! $record->isDeletionLocked()),
+            ForceDeleteAction::make()
+                ->visible(fn (Model $record): bool => ! $record->isDeletionLocked(true)),
             RestoreAction::make(),
         ];
     }

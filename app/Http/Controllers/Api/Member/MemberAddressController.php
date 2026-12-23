@@ -28,10 +28,10 @@ class MemberAddressController extends Controller
     public function index(IndexMemberAddressRequest $request): JsonResponse
     {
         try {
-            $member = $request->attributes->get('member');
+            $buyer = $request->user();
             $filters = $request->filters();
-            $addresses = $this->memberAddressRepository->paginateByMember(
-                (int) $member->id,
+            $addresses = $this->memberAddressRepository->paginateByBuyer(
+                $buyer,
                 $filters,
                 $filters['per_page'],
             );
@@ -51,8 +51,8 @@ class MemberAddressController extends Controller
     public function show(Request $request, int $id): JsonResponse
     {
         try {
-            $member = $request->attributes->get('member');
-            $address = $this->memberAddressRepository->findByMember((int) $member->id, $id);
+            $buyer = $request->user();
+            $address = $this->memberAddressRepository->findByBuyer($buyer, $id);
 
             if (! $address) {
                 return $this->notFoundResponse('Alamat tidak ditemukan', 'member_address.not_found');
@@ -70,8 +70,8 @@ class MemberAddressController extends Controller
     public function store(StoreMemberAddressRequest $request): JsonResponse
     {
         try {
-            $member = $request->attributes->get('member');
-            $address = $this->memberAddressService->store($member, $request->validated());
+            $buyer = $request->user();
+            $address = $this->memberAddressService->store($buyer, $request->validated());
 
             return $this->createdResponse(
                 new MemberAddressResource($address),
@@ -87,8 +87,8 @@ class MemberAddressController extends Controller
     public function update(UpdateMemberAddressRequest $request, int $id): JsonResponse
     {
         try {
-            $member = $request->attributes->get('member');
-            $address = $this->memberAddressService->update($member, $id, $request->validated());
+            $buyer = $request->user();
+            $address = $this->memberAddressService->update($buyer, $id, $request->validated());
 
             return $this->resourceResponse(
                 new MemberAddressResource($address),
@@ -104,8 +104,8 @@ class MemberAddressController extends Controller
     public function destroy(Request $request, int $id): JsonResponse
     {
         try {
-            $member = $request->attributes->get('member');
-            $this->memberAddressService->destroy($member, $id);
+            $buyer = $request->user();
+            $this->memberAddressService->destroy($buyer, $id);
 
             return $this->successResponse(null, 'Alamat berhasil dihapus');
         } catch (MemberAddressOperationException $e) {
@@ -118,8 +118,8 @@ class MemberAddressController extends Controller
     public function setPrimary(Request $request, int $id): JsonResponse
     {
         try {
-            $member = $request->attributes->get('member');
-            $address = $this->memberAddressService->setPrimary($member, $id);
+            $buyer = $request->user();
+            $address = $this->memberAddressService->setPrimary($buyer, $id);
 
             return $this->resourceResponse(
                 new MemberAddressResource($address),

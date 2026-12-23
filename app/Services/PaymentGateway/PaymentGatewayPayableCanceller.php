@@ -42,7 +42,7 @@ class PaymentGatewayPayableCanceller
         }
 
         $cancelled = match (true) {
-            $payable instanceof Order => $this->cancelOrder($payable, $reason),
+            $payable instanceof Order => $this->cancelOrders($payable, $session, $reason),
             $payable instanceof SavingTransaction => $this->cancelSavingTransactions($payable, $session, $reason),
             $payable instanceof ProgramTransaction => $this->cancelPending($payable, 'confirmation_status', ['rejection_reason' => $reason]),
             $payable instanceof LoanPayment => $this->cancelPending($payable, 'status', ['notes' => $reason]),
@@ -75,18 +75,25 @@ class PaymentGatewayPayableCanceller
             ->exists();
     }
 
-    private function cancelOrder(Order $order, string $reason): bool
+    /**
+     * Batalkan setiap pesanan yang masih pending dalam satu checkout, apa pun status pesanan pertama.
+     */
+    private function cancelOrders(Order $order, PaymentGatewaySession $session, string $reason): bool
     {
-        if ($order->status !== 'pending') {
-            return false;
-        }
+        $siblingIds = (array) data_get($session->request_payload, 'sibling_payable_ids', []);
+        $cancelledCount = 0;
 
-        $this->orderCheckoutService->compensateFailedCheckout($order, $reason);
+        collect([$order])
+            ->concat($siblingIds === [] ? [] : Order::query()->whereKey($siblingIds)->get())
+            ->where('status', 'pending')
+            ->each(function (Order $pending) use ($reason, &$cancelledCount): void {
+                $this->orderCheckoutService->compensateFailedCheckout($pending, $reason);
 
-        $cancelled = Order::query()->whereKey($order->getKey())->where('status', 'cancelled')
-            ->update(['gateway_cancelled_at' => now()]) > 0;
+                $cancelledCount += Order::query()->whereKey($pending->id)->where('status', 'cancelled')
+                    ->update(['gateway_cancelled_at' => now()]);
+            });
 
-        return $cancelled;
+        return $cancelledCount > 0;
     }
 
     private function cancelSavingTransactions(SavingTransaction $transaction, PaymentGatewaySession $session, string $reason): bool

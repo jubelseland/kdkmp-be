@@ -2,6 +2,7 @@
 
 namespace App\Filament\Navigation;
 
+use App\Filament\Clusters;
 use App\Filament\Pages;
 use App\Filament\Resources;
 use Filament\Facades\Filament;
@@ -67,7 +68,6 @@ final class CooperativeMenu
             Pages\Dashboard::class => ['label' => 'Dashboard', 'sort' => -40],
             Pages\Pos::class => ['label' => 'Kasir', 'sort' => -30],
             Resources\PaymentGatewayCallbackEvents\PaymentGatewayCallbackEventResource::class => ['label' => 'Pembayaran Perlu Ditinjau', 'sort' => -20],
-            Pages\HomePage::class => ['label' => 'Halaman Beranda', 'sort' => -10],
         ];
     }
 
@@ -85,7 +85,7 @@ final class CooperativeMenu
             ],
             'Simpanan' => [
                 Resources\SavingAccounts\SavingAccountResource::class => 'Rekening Simpanan',
-                Resources\SavingObligations\SavingObligationResource::class => 'Simpanan Wajib & Pokok',
+                Resources\SavingObligations\SavingObligationResource::class => 'Tagihan Simpanan',
                 Resources\SavingWithdrawals\SavingWithdrawalResource::class => 'Penarikan Simpanan',
                 Resources\SavingTransactions\SavingTransactionResource::class => 'Transaksi Simpanan',
                 Pages\SavingReport::class => 'Rekap Simpanan',
@@ -98,6 +98,7 @@ final class CooperativeMenu
             'Toko & Penjualan' => [
                 Resources\PosTransactions\PosTransactionResource::class => 'Penjualan Kasir',
                 Resources\PosShifts\PosShiftResource::class => 'Shift Kasir',
+                Clusters\PiutangAnggota\PiutangAnggotaCluster::class => 'Piutang Anggota',
                 Resources\Orders\OrderResource::class => 'Pesanan Online',
                 Resources\Products\ProductResource::class => 'Produk',
                 Resources\ProductCategories\ProductCategoryResource::class => 'Kategori Produk',

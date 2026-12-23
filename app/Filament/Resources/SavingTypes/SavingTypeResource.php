@@ -28,9 +28,9 @@ class SavingTypeResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    protected static ?string $pluralModelLabel = 'Data Jenis Simpanan';
+    protected static ?string $pluralModelLabel = 'Jenis Simpanan';
 
-    protected static ?string $navigationLabel = 'Data Jenis Simpanan';
+    protected static ?string $navigationLabel = 'Jenis Simpanan';
 
     protected static string|UnitEnum|null $navigationGroup = 'Master Data';
 

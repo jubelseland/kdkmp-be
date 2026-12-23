@@ -535,3 +535,24 @@ it('mengembalikan code stabil untuk tagihan yang tidak ditemukan', function () {
         ->assertJsonPath('success', false)
         ->assertJsonPath('code', 'saving.obligation_not_found');
 });
+
+it('menjumlahkan ringkasan tagihan dari semua halaman, bukan hanya halaman yang tampil', function () {
+    SavingObligation::create([
+        'cooperative_id' => $this->cooperative->id,
+        'member_id' => $this->member->id,
+        'saving_type_id' => $this->savingType->id,
+        'period_year' => 2026,
+        'period_month' => 8,
+        'status' => 'pending',
+        'is_release' => true,
+    ]);
+
+    $response = $this->actingAs($this->user)->getJson('/api/savings/obligations?per_page=1');
+
+    $response->assertSuccessful()
+        ->assertJsonCount(1, 'data.obligations')
+        ->assertJsonPath('data.summary.total_obligations', 2);
+
+    expect((float) $response->json('data.summary.total_obligated_amount'))->toBe(40000.0)
+        ->and((float) $response->json('data.summary.total_remaining_amount'))->toBe(40000.0);
+});

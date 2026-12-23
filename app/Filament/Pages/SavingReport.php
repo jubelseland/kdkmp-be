@@ -13,6 +13,7 @@ use Filament\Pages\Page;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
@@ -24,11 +25,19 @@ class SavingReport extends Page implements HasActions, HasTable
 
     protected string $view = 'filament.pages.saving-report';
 
-    protected static ?string $title = 'Laporan Simpanan Anggota';
+    protected static ?string $title = 'Rekap Simpanan';
 
-    protected static ?string $navigationLabel = 'Laporan Simpanan';
+    protected static ?string $navigationLabel = 'Rekap Simpanan';
 
     protected static ?int $navigationSort = 9;
+
+    public const STATUS_LABELS = [
+        'active' => 'Aktif',
+        'pending' => 'Menunggu',
+        'inactive' => 'Tidak Aktif',
+        'suspended' => 'Ditangguhkan',
+        'resigned' => 'Keluar',
+    ];
 
     public static function getNavigationIcon(): ?string
     {
@@ -59,6 +68,17 @@ class SavingReport extends Page implements HasActions, HasTable
                 TextColumn::make('member_number')
                     ->label('No. Anggota')
                     ->searchable()
+                    ->sortable(),
+                TextColumn::make('membership_status')
+                    ->label('Status')
+                    ->badge()
+                    ->formatStateUsing(fn (string $state): string => self::STATUS_LABELS[$state] ?? $state)
+                    ->color(fn (string $state): string => match ($state) {
+                        'active' => 'success',
+                        'pending' => 'warning',
+                        'suspended' => 'danger',
+                        default => 'gray',
+                    })
                     ->sortable(),
                 TextColumn::make('nik')
                     ->label('NIK')
@@ -105,6 +125,21 @@ class SavingReport extends Page implements HasActions, HasTable
                     ->weight('bold')
                     ->color('success'),
             ])
+            ->filters([
+                SelectFilter::make('member_status')
+                    ->label('Status Anggota')
+                    ->placeholder('Semua anggota')
+                    ->options(['relevant' => 'Aktif atau masih bersaldo', ...self::STATUS_LABELS])
+                    ->default('relevant')
+                    ->query(fn (Builder $query, array $data): Builder => match ($data['value'] ?? null) {
+                        null, '' => $query,
+                        // Anggota non-aktif yang masih bersaldo adalah kewajiban koperasi, jadi tetap tampil.
+                        'relevant' => $query->where(fn (Builder $query) => $query
+                            ->where('members.membership_status', 'active')
+                            ->orWhereHas('savingAccounts', fn (Builder $query) => $query->where('balance', '!=', 0))),
+                        default => $query->where('members.membership_status', $data['value']),
+                    }),
+            ])
             ->defaultSort('total_simpanan', 'desc')
             ->paginated([10, 25, 50, 100]);
     }
@@ -120,7 +155,7 @@ class SavingReport extends Page implements HasActions, HasTable
                     $fileName = 'Laporan_Simpanan_Anggota_'.now()->format('Y-m-d_His').'.xlsx';
 
                     return Excel::download(
-                        new SavingReportExport($this->getSavingReportQuery()),
+                        new SavingReportExport($this->getFilteredSortedTableQuery()),
                         $fileName
                     );
                 }),
@@ -136,6 +171,7 @@ class SavingReport extends Page implements HasActions, HasTable
           members.full_name,
           members.member_number,
           members.nik,
+          members.membership_status,
           COALESCE(SUM(CASE WHEN saving_types.name = "Simpanan Pokok" THEN saving_accounts.balance ELSE 0 END), 0) as simpanan_pokok,
           COALESCE(SUM(CASE WHEN saving_types.name = "Simpanan Wajib" THEN saving_accounts.balance ELSE 0 END), 0) as simpanan_wajib,
           COALESCE(SUM(CASE WHEN saving_types.name = "Simpanan Sukarela" THEN saving_accounts.balance ELSE 0 END), 0) as simpanan_sukarela,
@@ -143,7 +179,7 @@ class SavingReport extends Page implements HasActions, HasTable
       ')
             ->leftJoin('saving_accounts', 'members.id', '=', 'saving_accounts.member_id')
             ->leftJoin('saving_types', 'saving_accounts.saving_type_id', '=', 'saving_types.id')
-            ->groupBy('members.id', 'members.full_name', 'members.member_number', 'members.nik')
+            ->groupBy('members.id', 'members.full_name', 'members.member_number', 'members.nik', 'members.membership_status')
             ->when(Auth::check() && Auth::user()->cooperative_id, function (Builder $query) {
                 $query->where('members.cooperative_id', Auth::user()->cooperative_id);
             })

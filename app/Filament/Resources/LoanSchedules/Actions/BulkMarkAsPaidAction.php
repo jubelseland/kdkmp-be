@@ -17,7 +17,7 @@ class BulkMarkAsPaidAction
     public static function make(): BulkAction
     {
         return BulkAction::make('bulk_mark_paid')
-            ->label('Set Lunas')
+            ->label('Tandai Lunas')
             ->icon('heroicon-o-check-badge')
             ->color('success')
             ->form([
@@ -28,7 +28,7 @@ class BulkMarkAsPaidAction
 
                 Select::make('payment_method_id')
                     ->label('Metode Pembayaran')
-                    ->options(fn () => PaymentMethod::query()->orderBy('name')->pluck('name', 'id'))
+                    ->options(fn () => PaymentMethod::query()->exceptInternalMethods()->exceptDisabledGateway()->orderBy('name')->pluck('name', 'id'))
                     ->required()
                     ->searchable()
                     ->preload(),
@@ -53,13 +53,13 @@ class BulkMarkAsPaidAction
 
                 if ($paidCount > 0 && $alreadyPaidCount > 0) {
                     Notification::make()
-                        ->title('Schedule Diperbarui')
+                        ->title('Jadwal Diperbarui')
                         ->body("{$paidCount} jadwal angsuran berhasil dilunasi. {$alreadyPaidCount} jadwal sudah lunas sebelumnya. Total: Rp {$formattedTotal}")
                         ->warning()
                         ->send();
                 } elseif ($paidCount > 0) {
                     Notification::make()
-                        ->title('Schedule Diperbarui')
+                        ->title('Jadwal Diperbarui')
                         ->body("{$paidCount} jadwal angsuran berhasil dilunasi. Total: Rp {$formattedTotal}")
                         ->success()
                         ->send();
@@ -72,8 +72,8 @@ class BulkMarkAsPaidAction
                 }
             })
             ->requiresConfirmation()
-            ->modalHeading('Set Jadwal Angsuran Lunas')
+            ->modalHeading('Tandai Angsuran Lunas')
             ->modalDescription('Apakah Anda yakin ingin menandai jadwal angsuran yang dipilih sebagai lunas?')
-            ->modalSubmitActionLabel('Set Lunas');
+            ->modalSubmitActionLabel('Tandai Lunas');
     }
 }

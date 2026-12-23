@@ -37,20 +37,19 @@ final class SimkopdesMemberInboundService
                 ->where('nik', $nik)
                 ->first();
 
-            $attributes = $this->mapAttributes($cooperative, $payload, $nama);
-
             if ($member) {
                 if ($member->trashed()) {
                     $member->restore();
                 }
 
-                $member->update($attributes);
+                $member->update($this->existingMemberAttributes($payload, $nama));
                 $this->ensureLocalMemberNumber($member, $cooperative);
                 $this->ensureSavingAccounts($member);
 
                 return $member->refresh();
             }
 
+            $attributes = $this->mapAttributes($cooperative, $payload, $nama);
             $attributes['cooperative_id'] = $cooperative->id;
             $attributes['nik'] = $nik;
             $attributes['member_number'] = NumberGenerator::generateMemberNumber(
@@ -64,6 +63,24 @@ final class SimkopdesMemberInboundService
 
             return $member;
         });
+    }
+
+    /**
+     * Anggota yang sudah ada hanya menerima data yang benar-benar dikirim SIMKOPDES. Alamat, tanggal bergabung,
+     * dan status tidak ada di payload, sehingga data koperasi dibiarkan.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, string>
+     */
+    private function existingMemberAttributes(array $payload, string $nama): array
+    {
+        $gender = $this->stringOrNull($payload['jenis_kelamin'] ?? null);
+
+        return array_filter([
+            'full_name' => $nama,
+            'gender' => $gender === null ? null : $this->mapGender($gender),
+            'phone' => $this->stringOrNull($payload['phone'] ?? null),
+        ]);
     }
 
     /**

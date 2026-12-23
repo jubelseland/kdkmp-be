@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Members\Pages;
 
 use App\Filament\Resources\Members\MemberResource;
 use App\Services\MemberUserAccountService;
+use App\Support\PhoneNumber;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ForceDeleteAction;
@@ -56,6 +57,7 @@ class EditMember extends EditRecord
     protected function mutateFormDataBeforeFill(array $data): array
     {
         if ($this->record->user) {
+            $data['phone'] = $this->record->user->phone ?? $data['phone'] ?? null;
             $data['user'] = [
                 'name' => $this->record->user->name,
                 'email' => $this->record->user->email,
@@ -75,6 +77,14 @@ class EditMember extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
+        // Nomor anggota yang punya akun adalah nomor login, jadi akunnya yang diubah.
+        $user = $record->user;
+        $phone = PhoneNumber::normalize($data['phone'] ?? null);
+
+        if ($user?->phone && $phone && $phone !== $user->phone) {
+            $user->update(['phone' => $phone]);
+        }
+
         $member = parent::handleRecordUpdate($record, $data);
 
         app(MemberUserAccountService::class)->sync($member, $this->pendingUserFormData);

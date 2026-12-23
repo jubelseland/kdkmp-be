@@ -12,6 +12,8 @@ use Illuminate\Http\Request;
  */
 class OrderListResource extends ApiJsonResource
 {
+    private const SUMMARY_NAME_LIMIT = 2;
+
     /**
      * @return array<string, mixed>
      */
@@ -26,13 +28,17 @@ class OrderListResource extends ApiJsonResource
                 ->all();
         }, []);
 
+        $itemsSummary = $this->whenLoaded('orderDetails', fn (): ?string => $this->itemsSummary(), null);
+
         return [
             'id' => $this->id,
             'order_number' => $this->order_number,
+            'checkout_group' => $this->checkout_group,
             'status' => $this->status,
             'delivery_type' => $this->delivery_type,
             'total_amount' => (float) $this->total_amount,
             'product_types' => $productTypes,
+            'items_summary' => $itemsSummary,
             'tracking_number' => $this->tracking_number,
             'courier' => $this->whenLoaded('courier', fn () => $this->courier ? [
                 'id' => $this->courier->id,
@@ -64,5 +70,26 @@ class OrderListResource extends ApiJsonResource
             'order_date' => $this->order_date?->format('Y-m-d'),
             'created_at' => $this->created_at?->toISOString(),
         ];
+    }
+
+    /**
+     * Ringkasan nama produk untuk kartu pesanan, mis. "Beras Premium, Minyak Sania +2".
+     */
+    private function itemsSummary(): ?string
+    {
+        $productNames = $this->orderDetails
+            ->map(fn ($detail): ?string => $detail->product_name ?: $detail->product?->name)
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($productNames->isEmpty()) {
+            return null;
+        }
+
+        $summary = $productNames->take(self::SUMMARY_NAME_LIMIT)->implode(', ');
+        $remainingCount = $productNames->count() - self::SUMMARY_NAME_LIMIT;
+
+        return $remainingCount > 0 ? "{$summary} +{$remainingCount}" : $summary;
     }
 }

@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\NotificationService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class MemberVerificationService
 {
@@ -35,7 +36,13 @@ class MemberVerificationService
                 : AuthOperationException::memberAlreadyActive();
         }
 
-        $isReVerification = $existingMember && $existingMember->membership_status === 'inactive';
+        // Data yang sudah dihapus tetap diperiksa agar penangguhan tidak bisa dilewati.
+        if (Member::withTrashed()->where('user_id', $user->id)->where('membership_status', 'suspended')->exists()) {
+            throw AuthOperationException::memberSuspended();
+        }
+
+        // Ditolak atau sudah keluar: ajukan lagi memakai data yang sama.
+        $isReVerification = $existingMember && in_array($existingMember->membership_status, ['inactive', 'resigned'], true);
 
         $memberAttributes = [
             'nik' => $data['nik'],
@@ -52,77 +59,19 @@ class MemberVerificationService
             'emergency_contact_phone' => $data['emergency_contact_phone'] ?? null,
         ];
 
-        // Retry 5x jika terjadi deadlock.
-        $member = DB::transaction(function () use ($user, $existingMember, $isReVerification, $memberAttributes): Member {
-            if ($isReVerification) {
-                $existingMember->update([
-                    ...$memberAttributes,
-                    'membership_status' => 'pending',
-                    'resign_date' => null,
-                    'join_date' => now(),
-                ]);
-
-                return $existingMember;
-            }
-
-            $trashedByNik = Member::onlyTrashed()
-                ->where('cooperative_id', $user->cooperative_id)
-                ->where('nik', $memberAttributes['nik'])
-                ->first();
-
-            if ($trashedByNik) {
-                $trashedByNik->restore();
-                $trashedByNik->update([
-                    ...$memberAttributes,
-                    'user_id' => $user->id,
-                    'membership_status' => 'pending',
-                    'resign_date' => null,
-                    'join_date' => now(),
-                    'member_number' => null,
-                ]);
-
-                return $trashedByNik->refresh();
-            }
-
-            return Member::create([
-                ...$memberAttributes,
-                'cooperative_id' => $user->cooperative_id,
-                'user_id' => $user->id,
-                'member_number' => null, // Di-generate saat admin approve.
-                'membership_status' => 'pending',
-                'join_date' => now(),
-            ]);
-        }, 5);
-
-        if (! $member) {
-            throw new \Exception('Gagal membuat/mengupdate anggota setelah beberapa kali percobaan.');
+        if (filled($data['terms_version'] ?? null)) {
+            $memberAttributes['terms_version'] = $data['terms_version'];
+            $memberAttributes['terms_accepted_at'] = now();
         }
 
-        if ($isReVerification) {
-            MemberDocument::where('member_id', $member->id)
-                ->whereIn('document_type', ['ktp', 'selfie_photo'])
-                ->delete();
-        }
+        $paths = $this->storePhotos($files);
 
-        if (isset($files['profile_photo'])) {
-            $profilePath = $files['profile_photo']->store('members/profile_photos', 's3');
-            $member->update(['profile_photo' => $profilePath]);
-        }
+        try {
+            $member = $this->saveApplication($user, $existingMember, $isReVerification, $memberAttributes, $paths);
+        } catch (\Throwable $e) {
+            $this->deletePhotos($paths);
 
-        if (isset($files['ktp_photo'])) {
-            MemberDocument::create([
-                'member_id' => $member->id,
-                'document_type' => 'ktp',
-                'file_path' => $files['ktp_photo']->store('members/documents', 's3'),
-            ]);
-        }
-
-        if (isset($files['selfie_photo'])) {
-            MemberDocument::create([
-                'member_id' => $member->id,
-                'document_type' => 'selfie_photo',
-                'file_path' => $files['selfie_photo']->store('members/documents', 's3'),
-            ]);
+            throw $e;
         }
 
         $member->load(['cooperative', 'user', 'documents']);
@@ -135,6 +84,142 @@ class MemberVerificationService
             'member' => $member,
             'is_reverification' => (bool) $isReVerification,
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $files
+     * @return array<string, string>
+     */
+    private function storePhotos(array $files): array
+    {
+        $folders = [
+            'profile_photo' => 'members/profile_photos',
+            'ktp_photo' => 'members/documents',
+            'selfie_photo' => 'members/documents',
+        ];
+        $paths = [];
+
+        foreach ($folders as $field => $folder) {
+            if (! isset($files[$field])) {
+                continue;
+            }
+
+            try {
+                $path = $files[$field]->store($folder, 's3');
+            } catch (\Throwable $e) {
+                report($e);
+                $path = false;
+            }
+
+            if (! $path) {
+                $this->deletePhotos($paths);
+
+                throw AuthOperationException::uploadFailed();
+            }
+
+            $paths[$field] = $path;
+        }
+
+        return $paths;
+    }
+
+    /**
+     * @param  array<string, string>  $paths
+     */
+    private function deletePhotos(array $paths): void
+    {
+        if ($paths !== []) {
+            Storage::disk('s3')->delete(array_values($paths));
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $memberAttributes
+     * @param  array<string, string>  $paths
+     */
+    private function saveApplication(User $user, ?Member $existingMember, bool $isReVerification, array $memberAttributes, array $paths): Member
+    {
+        // Retry 5x jika terjadi deadlock.
+        return DB::transaction(function () use ($user, $existingMember, $isReVerification, $memberAttributes, $paths): Member {
+            $member = $this->saveMember($user, $existingMember, $isReVerification, $memberAttributes);
+
+            if ($isReVerification) {
+                MemberDocument::where('member_id', $member->id)
+                    ->whereIn('document_type', ['ktp', 'selfie_photo'])
+                    ->delete();
+            }
+
+            if (isset($paths['profile_photo'])) {
+                $member->update(['profile_photo' => $paths['profile_photo']]);
+            }
+
+            foreach (['ktp_photo' => 'ktp', 'selfie_photo' => 'selfie_photo'] as $field => $type) {
+                if (isset($paths[$field])) {
+                    MemberDocument::create([
+                        'member_id' => $member->id,
+                        'document_type' => $type,
+                        'file_path' => $paths[$field],
+                    ]);
+                }
+            }
+
+            return $member;
+        }, 5);
+    }
+
+    /**
+     * @param  array<string, mixed>  $memberAttributes
+     */
+    private function saveMember(User $user, ?Member $existingMember, bool $isReVerification, array $memberAttributes): Member
+    {
+        if ($isReVerification) {
+            $existingMember->update([
+                ...$memberAttributes,
+                'membership_status' => 'pending',
+                'resign_date' => null,
+                'rejection_reason' => null,
+                'rejected_at' => null,
+                'rejected_by' => null,
+                'join_date' => now(),
+            ]);
+
+            return $existingMember;
+        }
+
+        $trashedByNik = Member::onlyTrashed()
+            ->where('cooperative_id', $user->cooperative_id)
+            ->where('nik', $memberAttributes['nik'])
+            ->first();
+
+        if ($trashedByNik) {
+            if ($trashedByNik->user_id && (int) $trashedByNik->user_id !== (int) $user->id) {
+                throw AuthOperationException::nikUnavailable();
+            }
+
+            $trashedByNik->restore();
+            $trashedByNik->update([
+                ...$memberAttributes,
+                'user_id' => $user->id,
+                'membership_status' => 'pending',
+                'resign_date' => null,
+                'rejection_reason' => null,
+                'rejected_at' => null,
+                'rejected_by' => null,
+                'join_date' => now(),
+                'member_number' => null,
+            ]);
+
+            return $trashedByNik->refresh();
+        }
+
+        return Member::create([
+            ...$memberAttributes,
+            'cooperative_id' => $user->cooperative_id,
+            'user_id' => $user->id,
+            'member_number' => null, // Di-generate saat admin approve.
+            'membership_status' => 'pending',
+            'join_date' => now(),
+        ]);
     }
 
     /**

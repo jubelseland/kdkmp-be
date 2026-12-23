@@ -11,8 +11,10 @@ use Illuminate\Support\Facades\Hash;
 
 class UserRegistrationService
 {
+    public function __construct(private readonly PhoneVerificationService $phoneVerificationService) {}
+
     /**
-     * @param  array{name: string, email: string, password: string, cooperative_id: int|string}  $data
+     * @param  array{name: string, email?: string|null, phone: string, password: string, cooperative_id: int|string, registration_token?: string|null}  $data
      */
     public function register(array $data): User
     {
@@ -22,12 +24,25 @@ class UserRegistrationService
             throw AuthOperationException::cooperativeNotFound();
         }
 
-        $user = User::create([
+        // Token wajib hanya bila verifikasi aktif (RegisterRequest); bila dikirim, selalu diperiksa.
+        $registrationToken = $data['registration_token'] ?? null;
+
+        if ($registrationToken && ! $this->phoneVerificationService->isVerifiedForRegistration($data['phone'], $registrationToken)) {
+            throw AuthOperationException::registrationTokenInvalid();
+        }
+
+        $user = new User([
             'name' => $data['name'],
-            'email' => $data['email'],
+            'email' => $data['email'] ?? null,
+            'phone' => $data['phone'],
             'password' => Hash::make($data['password']),
             'cooperative_id' => $data['cooperative_id'],
         ]);
+        $user->forceFill(['phone_verified_at' => $registrationToken ? now() : null])->save();
+
+        if ($registrationToken) {
+            $this->phoneVerificationService->forgetRegistration($registrationToken);
+        }
 
         return $user->load(['cooperative', 'roles']);
     }

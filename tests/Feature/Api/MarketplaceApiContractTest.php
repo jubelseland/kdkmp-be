@@ -188,13 +188,13 @@ it('mengunci kontrak produk per toko dengan meta.pagination', function () {
         ->assertJsonMissingPath('data.products.0.purchase_price');
 });
 
-it('mengunci kontrak detail produk dengan purchase_price dan ISO timestamp', function () {
+it('mengunci kontrak detail produk tanpa purchase_price dan ISO timestamp', function () {
     $response = $this->actingAs($this->user)
         ->getJson('/api/products/'.$this->product->slug);
 
     $response->assertSuccessful()
         ->assertJsonPath('data.id', $this->product->id)
-        ->assertJsonPath('data.purchase_price', 50000)
+        ->assertJsonMissingPath('data.purchase_price')
         ->assertJsonPath('data.units.0.id', $this->productUnit->id);
 
     expect($response->json('data.created_at'))->toEndWith('Z');

@@ -19,11 +19,14 @@ use App\Filament\Resources\Villages\VillageResource;
 use App\Filament\Superadmin\Resources\AdminVerifications\AdminVerificationResource;
 use App\Filament\SuperadminUmum\Pages\Dashboard;
 use App\Http\Middleware\SetPermissionTeam;
+use App\Livewire\Actions\Logout;
 use App\Livewire\UpdatePassword;
 use App\Support\PanelSpaExceptions;
+use App\Support\UploadHelper;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
 use Filament\Enums\ThemeMode;
+use Filament\Forms\Components\FileUpload;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -60,6 +63,7 @@ class SuperadminUmumPanelProvider extends PanelProvider
             ->defaultThemeMode(ThemeMode::Light)
             ->viteTheme('resources/css/filament/koperasi/theme.css')
             ->brandName('Dinas Koperasi Umum')
+            ->homeUrl(fn (): string => Logout::homeUrlWithTrailingSlash())
             ->brandLogo(asset('assets/logos/logo-digikop-mark-putih.svg'))
             ->brandLogoHeight('3rem')
             ->favicon(asset('assets/icons/favicon-digikop-32.png'))
@@ -119,6 +123,7 @@ class SuperadminUmumPanelProvider extends PanelProvider
                         hasAvatars: true,
                         slug: 'settings'
                     )
+                    ->avatarUploadComponent(fn (FileUpload $fileUpload): FileUpload => $fileUpload->acceptedFileTypes(UploadHelper::IMAGE_TYPES))
                     ->myProfileComponents([
                         'update_password' => UpdatePassword::class,
                     ])

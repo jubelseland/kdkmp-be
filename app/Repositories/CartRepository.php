@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Models\Cart;
+use App\Models\User;
 use App\Repositories\Contracts\CartRepositoryInterface;
 use Illuminate\Support\Collection;
 
 class CartRepository implements CartRepositoryInterface
 {
-    public function getByMember(
-        int $memberId,
+    public function getByBuyer(
+        User $buyer,
         array|string|null $productTypes = null,
         array $with = [
             'product.store',
@@ -20,7 +21,7 @@ class CartRepository implements CartRepositoryInterface
         ],
     ): Collection {
         $query = Cart::query()
-            ->where('member_id', $memberId)
+            ->ownedBy($buyer)
             ->with($with);
 
         if (is_string($productTypes) && $productTypes !== '') {
@@ -32,9 +33,9 @@ class CartRepository implements CartRepositoryInterface
         return $query->get();
     }
 
-    public function findByMember(int $memberId, int $cartId, array $with = []): ?Cart
+    public function findByBuyer(User $buyer, int $cartId, array $with = []): ?Cart
     {
-        $query = Cart::query()->where('member_id', $memberId);
+        $query = Cart::query()->ownedBy($buyer);
 
         if ($with !== []) {
             $query->with($with);
@@ -43,16 +44,32 @@ class CartRepository implements CartRepositoryInterface
         return $query->find($cartId);
     }
 
-    public function findWithTrashedByMemberProductUnit(
-        int $memberId,
+    public function findWithTrashedByBuyerProductUnit(
+        User $buyer,
         int $productId,
         int $productUnitId,
     ): ?Cart {
         return Cart::withTrashed()
-            ->where('member_id', $memberId)
+            ->ownedBy($buyer)
             ->where('product_id', $productId)
             ->where('product_unit_id', $productUnitId)
             ->first();
+    }
+
+    /**
+     * Jumlah (dalam satuan dasar) produk ini di keranjang pembeli pada satuan lain.
+     * Dipakai agar stok dicek dari total semua satuan, mis. 1 pcs + 1 karton.
+     */
+    public function baseQuantityInOtherUnits(User $buyer, int $productId, ?int $exceptCartId = null, ?int $exceptProductUnitId = null): int
+    {
+        return (int) Cart::query()
+            ->ownedBy($buyer)
+            ->where('product_id', $productId)
+            ->when($exceptCartId, fn ($query, $id) => $query->where('id', '!=', $id))
+            ->when($exceptProductUnitId, fn ($query, $id) => $query->where('product_unit_id', '!=', $id))
+            ->with('productUnit')
+            ->get()
+            ->sum(fn (Cart $cart): int => (int) $cart->quantity * max(1, (int) ($cart->productUnit?->conversion_factor ?? 1)));
     }
 
     public function create(array $data): Cart
@@ -67,5 +84,15 @@ class CartRepository implements CartRepositoryInterface
         }
 
         Cart::query()->whereIn('id', $ids)->delete();
+    }
+
+    /** Kembalikan item keranjang yang baru dihapus (mis. checkout dibatalkan karena pembayaran gagal dibuat). */
+    public function restoreByIds(array $ids): void
+    {
+        if ($ids === []) {
+            return;
+        }
+
+        Cart::withTrashed()->whereIn('id', $ids)->restore();
     }
 }

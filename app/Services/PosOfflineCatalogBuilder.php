@@ -57,8 +57,10 @@ class PosOfflineCatalogBuilder
             'payment_methods' => PaymentMethod::query()
                 ->where('cooperative_id', $cooperativeId)
                 ->where('is_active', true)
+                ->forCashier()
                 ->get()
-                ->filter(fn (PaymentMethod $method): bool => $method->isManual())
+                // Belanja kredit butuh cek limit di server saat bayar, jadi tidak tersedia offline.
+                ->filter(fn (PaymentMethod $method): bool => $method->isManual() && ! $method->isMemberCredit())
                 ->sortByDesc(fn (PaymentMethod $method): bool => $this->isCash($method))
                 ->map(fn (PaymentMethod $method): array => [
                     'id' => $method->id,

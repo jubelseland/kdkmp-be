@@ -34,10 +34,10 @@ class CourierOrderResource extends ApiJsonResource
             ),
             'total_amount' => (int) $this->total_amount,
             'order_date' => $this->order_date?->toISOString(),
-            'member' => $this->whenLoaded('member', fn () => $this->member ? [
-                'name' => $this->member->full_name,
-                'phone' => $this->member->phone,
-            ] : null),
+            'member' => $this->whenLoaded('member', fn () => [
+                'name' => $this->customer_name,
+                'phone' => $this->customer_phone,
+            ], null),
             'pickup_address' => $this->whenLoaded('orderDetails', function () {
                 $firstDetail = $this->orderDetails->first();
                 if (! $firstDetail || ! $firstDetail->relationLoaded('store') || ! $firstDetail->store) {

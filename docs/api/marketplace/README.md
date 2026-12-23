@@ -1,6 +1,6 @@
 # Marketplace API
 
-Toko, produk, kategori, keranjang, dan pesanan (checkout, ongkir, batalkan, konfirmasi terima).
+Toko, produk, kategori, produk favorit, keranjang, pesanan (checkout, ongkir, batalkan, konfirmasi terima), dan riwayat belanja kasir toko.
 
 Fondasi: [overview](../_conventions/overview.md) · [error handling](../_conventions/error-handling.md) · [pagination](../_conventions/pagination.md) · [idempotency](../_conventions/idempotency.md)
 
@@ -17,6 +17,7 @@ Semua endpoint di modul ini: Sanctum + `member.exists`.
 | Mutasi | Extra |
 | --- | --- |
 | Cart store/update/destroy | `throttle:transactions` |
+| Favorit store/destroy | `throttle:transactions` |
 | Checkout | `throttle:checkout` + idempotency (`Idempotency-Key` wajib di `/api/v1`) |
 | Cancel / confirm-delivery | `throttle:transactions` |
 
@@ -31,6 +32,9 @@ Semua endpoint di modul ini: Sanctum + `member.exists`.
 | GET | `/products/{id\|slug}` | Detail produk |
 | GET | `/categories` | Kategori (tanpa pagination) |
 | GET | `/categories/{id\|slug}` | Detail kategori |
+| GET | `/favorites` | Daftar produk favorit (paginated) |
+| POST | `/favorites` | Simpan produk ke favorit |
+| DELETE | `/favorites/{productId}` | Hapus produk dari favorit |
 | GET | `/cart` | Keranjang (grup per toko) |
 | POST | `/cart` | Tambah item |
 | PUT/PATCH | `/cart/{cart}` | Ubah qty |
@@ -41,6 +45,8 @@ Semua endpoint di modul ini: Sanctum + `member.exists`.
 | POST | `/orders/checkout` | Checkout dari keranjang |
 | PUT | `/orders/{id}/cancel` | Batalkan |
 | PUT | `/orders/{id}/confirm-delivery` | Konfirmasi diterima |
+| GET | `/pos-purchases` | Riwayat belanja di kasir toko (paginated) |
+| GET | `/pos-purchases/{id}` | Detail belanja kasir beserta item |
 
 Tipe produk/toko umum: `grocery` \| `pharmacy` \| `general`.
 
@@ -102,14 +108,15 @@ Response: `data.store`, `data.products[]` + pagination. List **tanpa** `purchase
 | `page`, `per_page` | max 100 |
 
 **200** — `data.products[]` + pagination.  
-Field list: `id`, `sku`, `name`, `slug`, `selling_price`, `store`, `categories`, `units`, timestamps.  
+Field list: `id`, `sku`, `name`, `slug`, `selling_price`, `is_favorited`, `store`, `categories`, `units`, timestamps.  
+`is_favorited` (boolean): `true` bila produk ada di favorit akun yang login (lihat [Produk favorit](#7-produk-favorit)). Field ini juga ada di detail produk dan `GET /stores/{id}/products`.  
 **Tanpa** `purchase_price` di list.
 
 ### Detail
 
 `GET /api/v1/products/{id|slug}`
 
-Termasuk `purchase_price` dan `units[]`.
+Termasuk `units[]`. Harga beli (`purchase_price`) **tidak** dikirim ke anggota.
 
 | HTTP | `code` |
 | --- | --- |
@@ -219,16 +226,23 @@ Termasuk `purchase_price` dan `units[]`.
 | `delivery_type` | `pickup` \| `delivery` |
 | `type` | `grocery` \| `pharmacy` \| `general` |
 | `start_date`, `end_date` | `Y-m-d` |
+| `search` | Maks. 100 karakter. Dicocokkan ke nomor pesanan, nama produk, nama metode bayar, dan nominal total |
 | `page`, `per_page` | |
 
+`search` berupa nominal (`130000`, `130.000`, `Rp 130.000`, `Rp 130.000,00`) dicocokkan sebagian ke `total_amount`, jadi `130` juga menemukan `21300`. Kata kunci yang mengandung huruf, mis. `qris` atau `T303`, tidak dianggap nominal. Pencarian berjalan di server untuk semua halaman, dan `meta.pagination` mengikuti hasil pencarian.
+
 **200** — `data.orders[]` + pagination.  
-Field: `id`, `order_number`, `status`, `delivery_type`, `total_amount`, `product_types`, `order_date` (`Y-m-d`), `created_at` (`Z`).
+Field: `id`, `order_number`, `checkout_group`, `status`, `delivery_type`, `total_amount`, `product_types`, `items_summary`, `order_date` (`Y-m-d`), `created_at` (`Z`).
+
+`items_summary`: dua nama produk pertama (tanpa duplikat), lalu `+N` untuk sisanya, mis. `"Beras Premium, Minyak Sania +2"`. `null` bila pesanan tanpa item.
 
 ### Detail
 
 `GET /api/v1/orders/{id}`
 
-Termasuk `subtotal`, `stores[]` (grup item per toko), `payment_method`, timestamps.
+Termasuk `checkout_group`, `subtotal`, `stores[]` (grup item per toko), `payment_method`, `cancellation_reason`, timestamps.
+
+Admin dapat menolak pesanan `pending` (mis. bukti transfer tidak valid) atau `confirmed` (pesanan lunas yang dibatalkan, dana dikembalikan manual): status menjadi `cancelled` dan alasannya ada di `cancellation_reason`. Pada pembayaran gabungan non-tunai, seluruh `checkout_group` ikut ditolak. Belum ada notifikasi ke anggota, jadi muat ulang daftar pesanan.
 
 | HTTP | `code` |
 | --- | --- |
@@ -275,6 +289,7 @@ Alternatif koordinat (tanpa alamat): `destination_latitude` + `destination_longi
 | --- | --- |
 | 404 | `order.delivery_address_not_found` |
 | 422 | `order.address_coordinates_missing` |
+| 422 | `order.delivery_unavailable` (toko tanpa koordinat / ongkir belum diatur) |
 | 422 | `validation_failed` |
 
 ### Checkout
@@ -289,10 +304,7 @@ Body JSON atau multipart.
   "delivery_type": "delivery",
   "delivery_address_id": 5,
   "payment_method_id": 2,
-  "order_notes": "Tolong packing rapi",
-  "delivery_fee": 6000,
-  "admin_fee": 0,
-  "discount": 0
+  "order_notes": "Tolong packing rapi"
 }
 ```
 
@@ -300,9 +312,36 @@ Body JSON atau multipart.
 | --- | --- |
 | `type` | Opsional — filter item keranjang yang di-checkout |
 | `delivery_type` | `pickup` \| `delivery` |
-| `delivery_address_id` | Wajib jika `delivery` |
+| `delivery_address_id` | Wajib jika `delivery`; alamat harus punya koordinat |
 | `prescription_file` | Opsional; jpg/png/pdf max 5MB (farmasi) |
 | `transfer_proof` | Opsional; jpg/png/pdf max 5MB |
+| `payment_pin` | PIN pembayaran 6 angka. **Wajib** bila `payment_method_id` adalah metode saldo simpanan |
+| `saving_account_id` | Rekening simpanan yang dipotong. Boleh dikosongkan bila hanya satu rekening yang bisa menutup total |
+
+Satu checkout menghasilkan **satu pesanan per toko** (ongkir, status, dan kurir masing-masing). Semua pesanan itu berbagi `checkout_group`. Response berisi `data.orders[]` dan `data.total_payable` (jumlah yang harus dibayar); field pesanan di level `data` adalah pesanan pertama. Panggil `calculate-shipping` sekali per toko.
+
+Pembayaran otomatis memakai **satu VA** senilai `total_payable`. Lunas mengonfirmasi semua pesanan; VA kedaluwarsa membatalkan semuanya. Untuk pembayaran non-tunai (VA, transfer, QRIS), selama pembayaran gabungan belum diverifikasi (semua pesanan masih `pending`), membatalkan satu pesanan lewat `PUT /orders/{id}/cancel` ikut membatalkan seluruh pesanan dalam `checkout_group` itu, jadi beri peringatan sebelum membatalkan dan muat ulang daftar pesanan sesudahnya. Untuk pembayaran tunai, hanya pesanan yang dipilih yang batal. Setelah lunas (`confirmed`), anggota tidak bisa membatalkan.
+
+#### Bayar dengan saldo simpanan
+
+Metode saldo simpanan tidak muncul di daftar metode pembayaran. Ambil `payment_method.id` dan rekening yang bisa dipakai dari `GET /savings/usable-balance` ([savings](../savings/README.md)); anggota mengatur PIN lewat `/member/payment-pin` ([member](../member/README.md)).
+
+- Hanya untuk **anggota aktif**; pelanggan umum ditolak (`order.saving_balance_member_only`).
+- Seluruh `total_payable` (semua pesanan checkout) dipotong dari **satu rekening**; tidak ada pembayaran terpecah. Bila lebih dari satu rekening bisa menutup total dan `saving_account_id` kosong: `saving_balance.account_required`.
+- PIN diperiksa lebih dulu. Lima kali salah mengunci PIN 30 menit (`423 payment_pin.locked`); hitungan salah tetap tersimpan walau checkout gagal.
+- Pemotongan dan pembuatan pesanan satu kesatuan: stok atau saldo kurang membatalkan keduanya. Pesanan langsung berstatus `confirmed` (sudah lunas), tanpa VA; response `201` dengan pesan "Pesanan berhasil dibayar dengan saldo simpanan".
+- Pesanan batal atau ditolak admin: saldo otomatis kembali ke rekening asal. Anggota tetap tidak bisa membatalkan sendiri pesanan `confirmed`.
+- `payment_pin` tidak ikut dihitung dalam sidik jari `Idempotency-Key`, dan tidak pernah disimpan.
+
+| HTTP | `code` |
+| --- | --- |
+| 422 | `payment_pin.required` / `payment_pin.not_set` / `payment_pin.invalid` (`errors.remaining_attempts`) |
+| 423 | `payment_pin.locked` (`errors.locked_until`) |
+| 422 | `order.saving_balance_member_only` |
+| 422 | `saving_balance.insufficient` / `saving_balance.no_usable_account` |
+| 422 | `saving_balance.account_required` / `saving_balance.account_not_allowed` |
+
+Ongkir, biaya admin, dan diskon **dihitung server**. Nilai `delivery_fee`, `admin_fee`, dan `discount` dari client diabaikan.
 
 **201** — body order (mirip detail) + opsional `payment` untuk VA.  
 Pesan VA: “Pesanan berhasil dibuat. Silakan transfer ke nomor Virtual Account berikut.” — lihat [payment/gateway.md](../payment/gateway.md).
@@ -313,6 +352,8 @@ Pesan VA: “Pesanan berhasil dibuat. Silakan transfer ke nomor Virtual Account 
 | 422 | `order.prescription_required` |
 | 422 | `order.checkout_validation_failed` (+ `errors` detail) |
 | 422 | `order.delivery_address_required` |
+| 422 | `order.address_coordinates_missing` |
+| 422 | `order.delivery_unavailable` |
 | 404 | `order.delivery_address_not_found` |
 | 404 | `order.payment_method_not_found` |
 | 422 | `order.operation_failed` |
@@ -328,7 +369,7 @@ Pesan VA: “Pesanan berhasil dibuat. Silakan transfer ke nomor Virtual Account 
 ```
 
 `cancellation_reason` opsional (default: “Dibatalkan oleh anggota”).  
-Hanya status `pending` atau `confirmed`; stok dikembalikan.
+Hanya status `pending`; stok dikembalikan. Pesanan `confirmed` (sudah lunas) dibalas `422` `order.cannot_cancel`: arahkan anggota menghubungi admin koperasi.
 
 **200** — `data`: `id`, `order_number`, `status: cancelled`, `cancellation_reason` (tanpa `completed_date`).
 
@@ -344,6 +385,8 @@ Hanya status `pending` atau `confirmed`; stok dikembalikan.
 Dari `delivered` → `completed` dengan `completed_date` = `Y-m-d`.  
 Jika sudah `completed`: **200 idempotent** (tanggal tidak diubah ulang).
 
+Bila anggota tidak mengonfirmasi, pesanan `delivered` selesai otomatis setelah 24 jam sejak sampai (diproses tiap pukul 01.00).
+
 | HTTP | `code` |
 | --- | --- |
 | 404 | `order.not_found` |
@@ -351,6 +394,93 @@ Jika sudah `completed`: **200 idempotent** (tanggal tidak diubah ulang).
 
 ---
 
+## 6. Belanja di kasir toko (POS)
+
+Riwayat belanja anggota di kasir toko (offline), pelengkap `/orders` (online). Cocok untuk tab "Offline" di riwayat belanja.
+
+Syarat: `phone.verified` + `member.exists` (termasuk kasir menautkan anggota saat transaksi). Hanya belanja atas nama member yang login; pembeli umum tidak tampil. Transaksi `cancelled` tidak tampil.
+
+### List
+
+`GET /api/v1/pos-purchases`
+
+| Query | Nilai |
+| --- | --- |
+| `status` | `completed` \| `refunded` |
+| `start_date`, `end_date` | `Y-m-d` (`end_date` ≥ `start_date`) |
+| `page`, `per_page` | default 15, max 100 |
+
+**200** — `data.purchases[]` + `meta.pagination` + `links`, urut tanggal terbaru.
+
+| Field | Keterangan |
+| --- | --- |
+| `id`, `transaction_number` | Nomor struk |
+| `status`, `status_label` | `completed`→Selesai, `refunded`→Dikembalikan |
+| `total_amount`, `items_count` | |
+| `store` | `{ id, name }` |
+| `payment_method` | `{ id, name }` |
+| `receivable` | `null` bila bukan kredit; bila kredit: `status` (`open` \| `overdue` \| `paid` \| …), `status_label`, `amount`, `paid_amount`, `outstanding_amount`, `due_date` |
+| `transaction_date` | `Y-m-d` |
+| `created_at` | ISO `Z` |
+
+`overdue` dihitung saat dibaca (tagihan terbuka yang lewat `due_date`), bukan status tersimpan.
+
+### Detail
+
+`GET /api/v1/pos-purchases/{id}`
+
+Field daftar ditambah `subtotal`, `discount_percentage`, `discount_amount`, `tax_amount`, `cash_received`, `change_amount`, dan `items[]`:
+`id`, `product_id`, `product_name`, `sku`, `image` (URL atau `null`), `unit_label`, `quantity`, `unit_price`, `discount_per_item`, `subtotal`.
+
+Nama produk, SKU, dan harga adalah snapshot saat transaksi. HPP, laba, kasir, dan shift tidak ditampilkan.
+
+| HTTP | `code` |
+| --- | --- |
+| 404 | `pos_purchase.not_found` (bukan milik member, atau sudah dibatalkan) |
+| 422 | `validation_failed` (filter daftar tidak valid) |
+
+---
+
+## 7. Produk favorit
+
+Produk yang disimpan akun pembeli untuk dilihat lagi nanti. Terbuka juga bagi pelanggan umum (bukan anggota). Favorit tersimpan per akun dan hanya mencakup produk aktif di koperasi akun tersebut.
+
+### List
+
+`GET /api/v1/favorites`
+
+| Query | Keterangan |
+| --- | --- |
+| `page`, `per_page` | default 15, max 100 |
+
+**200** — `data.products[]` (bentuk sama dengan `GET /products`, `is_favorited` selalu `true`) + `meta.pagination` + `links`, urut terakhir difavoritkan lebih dulu. Produk yang sudah nonaktif tidak ikut tampil; bila diaktifkan lagi, produk muncul kembali.
+
+### Simpan
+
+`POST /api/v1/favorites`
+
+```json
+{ "product_id": 1 }
+```
+
+**201** — produk baru masuk favorit. **200** — sudah ada di favorit (aman dipanggil ulang).
+
+```json
+{ "data": { "product_id": 1, "is_favorited": true } }
+```
+
+| HTTP | `code` |
+| --- | --- |
+| 404 | `product.not_found` (tidak ada, nonaktif, atau milik koperasi lain) |
+| 422 | `validation_failed` |
+
+### Hapus
+
+`DELETE /api/v1/favorites/{productId}`
+
+**200** — `data: { "product_id": 1, "is_favorited": false }`. Aman dipanggil ulang walau produk tidak ada di favorit.
+
+---
 ## Ringkasan `code`
 
 | `code` | HTTP | Kapan |
@@ -359,9 +489,12 @@ Jika sudah `completed`: **200 idempotent** (tanggal tidak diubah ulang).
 | `product.not_found` | 404 | Produk tidak ada |
 | `category.not_found` | 404 | Kategori tidak ada |
 | `order.not_found` | 404 | Pesanan tidak ada / bukan milik member |
+| `pos_purchase.not_found` | 404 | Belanja kasir tidak ada / bukan milik member / dibatalkan |
 | `order.cart_item_not_found` | 404 | Item keranjang tidak ada |
 | `order.product_not_found` | 404 | Produk saat add cart |
 | `order.payment_method_not_found` | 404 | Metode bayar tidak valid |
+| `order.saving_balance_member_only` | 422 | Saldo simpanan hanya untuk anggota aktif |
+| `payment_pin.*` / `saving_balance.*` | 422/423 | PIN dan saldo simpanan (lihat Checkout) |
 | `order.delivery_address_not_found` | 404 | Alamat tidak valid |
 | `order.cart_empty` | 422 | Keranjang kosong / filter kosong |
 | `order.insufficient_stock` | 422 | Stok tidak cukup |
@@ -371,6 +504,7 @@ Jika sudah `completed`: **200 idempotent** (tanggal tidak diubah ulang).
 | `order.checkout_validation_failed` | 422 | Validasi checkout (lihat `errors`) |
 | `order.delivery_address_required` | 422 | Alamat wajib untuk delivery |
 | `order.address_coordinates_missing` | 422 | Alamat tanpa koordinat |
+| `order.delivery_unavailable` | 422 | Ongkir tidak bisa dihitung; tawarkan ambil di toko |
 | `order.cannot_cancel` | 422 | Status tidak bisa dibatalkan |
 | `order.cannot_confirm_delivery` | 422 | Bukan status `delivered` |
 | `order.operation_failed` | 422 | Gagal bisnis / gateway |
@@ -386,7 +520,7 @@ Jika sudah `completed`: **200 idempotent** (tanggal tidak diubah ulang).
 
 1. Browse `stores` / `products` / `categories`.
 2. Isi `cart` (opsional `product_unit_id` untuk multi-unit).
-3. Jika delivery: `calculate-shipping` → pakai `total_fee` sebagai `delivery_fee` di checkout.
+3. Jika delivery: `calculate-shipping` → tampilkan `total_fee` sebagai perkiraan ongkir (checkout menghitung ulang di server).
 4. `POST /orders/checkout` + `Idempotency-Key`; poll VA bila ada `data.payment`.
 5. Pantau `orders`; batalkan jika masih boleh; konfirmasi saat `delivered`.
 

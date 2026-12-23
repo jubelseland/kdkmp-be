@@ -9,23 +9,87 @@ use App\Models\FixedAsset;
 use App\Models\Inventory;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryDetail;
+use App\Models\JournalFailure;
 use App\Models\Loan;
 use App\Models\LoanPayment;
 use App\Models\Order;
+use App\Models\PaymentMethod;
 use App\Models\PosTransaction;
 use App\Models\ProgramTransaction;
+use App\Models\SavingBalancePayment;
 use App\Models\SavingTransaction;
+use App\Support\AccountCodes;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class AutoJournalService
 {
+    /** Alasan kegagalan terakhir, dibaca pembungkus untuk dicatat ke daftar jurnal gagal. */
+    private static ?string $lastError = null;
+
+    /**
+     * Akun bagan akun untuk satu koperasi: akun milik koperasi itu didahulukan, lalu akun bawaan (global).
+     * Akun koperasi lain tidak pernah dipakai, walau kodenya sama.
+     */
+    public static function accountFor(string $code, ?int $cooperativeId): ?ChartOfAccount
+    {
+        return ChartOfAccount::query()
+            ->where('code', $code)
+            ->when(
+                $cooperativeId,
+                fn ($query) => $query->forCooperative((int) $cooperativeId),
+                fn ($query) => $query->whereNull('cooperative_id'),
+            )
+            ->orderByRaw('cooperative_id is null')
+            ->first();
+    }
+
+    /**
+     * Jurnal yang total debit dan kreditnya beda tidak boleh tersimpan. Dilempar di dalam transaksi database,
+     * jadi jurnalnya dibatalkan dan masuk daftar jurnal gagal untuk dicoba ulang.
+     */
+    public static function assertBalanced(JournalEntry $journalEntry): void
+    {
+        $totals = JournalEntryDetail::query()
+            ->where('journal_entry_id', $journalEntry->id)
+            ->selectRaw('COALESCE(SUM(debit_amount), 0) as debit, COALESCE(SUM(credit_amount), 0) as credit')
+            ->first();
+
+        if (abs((float) $totals->debit - (float) $totals->credit) >= 0.01) {
+            throw new \RuntimeException(sprintf(
+                'Jurnal %s tidak seimbang: debit %s, kredit %s.',
+                $journalEntry->description,
+                number_format((float) $totals->debit, 2, ',', '.'),
+                number_format((float) $totals->credit, 2, ',', '.'),
+            ));
+        }
+    }
+
     /**
      * Create journal entry from saving transaction
      */
     public static function createFromSavingTransaction(SavingTransaction $transaction): ?JournalEntry
     {
         try {
+            // Potong simpanan untuk pelunasan kredit anggota dijurnal oleh MemberCreditJournalService
+            // (Debit Simpanan Sukarela, Kredit Piutang), bukan sebagai penarikan tunai/bank.
+            if (str_contains((string) $transaction->description, MemberCreditJournalService::SAVING_OFFSET_MARKER)) {
+                return null;
+            }
+
+            // Pembayaran belanja dengan saldo simpanan (dan pengembaliannya) tidak menggerakkan kas; jurnalnya ikut
+            // jurnal penjualan pesanan atau POS.
+            if (str_contains((string) $transaction->description, SavingBalancePaymentService::PAYMENT_MARKER)) {
+                return null;
+            }
+
+            // Pencairan SHU ke simpanan dijurnal oleh ShuPayoutService (Debit 2114, Kredit 2101), tanpa kas/bank.
+            if (str_contains((string) $transaction->description, ShuPayoutService::PAYOUT_MARKER)) {
+                return null;
+            }
+
             Log::info("AutoJournalService: Starting journal creation for transaction #{$transaction->id}");
 
             // Check if journal already exists for this transaction
@@ -87,8 +151,8 @@ class AutoJournalService
 
             Log::info("AutoJournalService: Account codes - Debit: {$debitAccountCode}, Credit: {$creditAccountCode}");
 
-            $debitAccount = ChartOfAccount::where('code', $debitAccountCode)->first();
-            $creditAccount = ChartOfAccount::where('code', $creditAccountCode)->first();
+            $debitAccount = self::accountFor($debitAccountCode, $transaction->cooperative_id);
+            $creditAccount = self::accountFor($creditAccountCode, $transaction->cooperative_id);
 
             if (! $debitAccount) {
                 Log::error("AutoJournalService: Debit account not found for saving transaction #{$transaction->id}. Account code: {$debitAccountCode}, Transaction type: {$transactionType}, Payment method: {$paymentMethodType}");
@@ -150,6 +214,41 @@ class AutoJournalService
     }
 
     /**
+     * Buat jurnal pembalik (draft) dari jurnal asli: debit dan kredit ditukar, ditautkan lewat reversal_of_id,
+     * dan jurnal asli ditandai sudah dibalik agar tidak bisa dibalik lagi secara manual.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private static function createReversalOf(JournalEntry $original, array $attributes): JournalEntry
+    {
+        $attributes['journal_date'] = app(AccountingPeriodLockService::class)->reversalDate(
+            (int) $original->cooperative_id,
+            $attributes['journal_date'] ?? $original->journal_date,
+            'Pembalikan jurnal'
+        )->toDateString();
+
+        $reversal = JournalEntry::create([
+            ...$attributes,
+            'reversal_of_id' => $original->id,
+        ]);
+
+        foreach ($original->details as $index => $detail) {
+            JournalEntryDetail::create([
+                'journal_entry_id' => $reversal->id,
+                'chart_of_account_id' => $detail->chart_of_account_id,
+                'debit_amount' => $detail->credit_amount,
+                'credit_amount' => $detail->debit_amount,
+                'description' => 'Pembalikan: '.($detail->description ?? ''),
+                'order' => $index,
+            ]);
+        }
+
+        $original->forceFill(['reversed_at' => now(), 'reversed_by' => Auth::id()])->saveQuietly();
+
+        return $reversal;
+    }
+
+    /**
      * Create reversal journal entry for saving transaction
      */
     public static function reverseFromSavingTransaction(SavingTransaction $transaction): ?JournalEntry
@@ -158,6 +257,7 @@ class AutoJournalService
             // Find original journal entry
             $originalJournal = JournalEntry::where('reference_type', SavingTransaction::class)
                 ->where('reference_id', $transaction->id)
+                ->whereNull('reversal_of_id')
                 ->first();
 
             if (! $originalJournal) {
@@ -166,10 +266,8 @@ class AutoJournalService
                 return null;
             }
 
-            // Check if reversal already exists (check by notes containing "Pembalikan")
-            $existingReversal = JournalEntry::where('reference_type', SavingTransaction::class)
-                ->where('reference_id', $transaction->id)
-                ->where('notes', 'LIKE', '%Pembalikan%')
+            // Cek apakah jurnal asli ini sudah pernah dibalik
+            $existingReversal = JournalEntry::where('reversal_of_id', $originalJournal->id)
                 ->first();
 
             if ($existingReversal) {
@@ -178,12 +276,9 @@ class AutoJournalService
                 return $existingReversal;
             }
 
-            // Load original journal details
-            $originalDetails = $originalJournal->details;
-
             // Create reversal journal entry
-            return DB::transaction(function () use ($transaction, $originalJournal, $originalDetails) {
-                $reversalJournal = JournalEntry::create([
+            return DB::transaction(function () use ($transaction, $originalJournal) {
+                $reversalJournal = self::createReversalOf($originalJournal, [
                     'cooperative_id' => $transaction->cooperative_id,
                     'journal_date' => $originalJournal->journal_date,
                     'description' => 'Pembalikan: '.$originalJournal->description,
@@ -193,18 +288,6 @@ class AutoJournalService
                     'status' => 'draft',
                     'notes' => "Pembalikan jurnal otomatis dari transaksi simpanan #{$transaction->reference_number}",
                 ]);
-
-                // Reverse all details (swap debit and credit)
-                foreach ($originalDetails as $index => $detail) {
-                    JournalEntryDetail::create([
-                        'journal_entry_id' => $reversalJournal->id,
-                        'chart_of_account_id' => $detail->chart_of_account_id,
-                        'debit_amount' => $detail->credit_amount, // Swap
-                        'credit_amount' => $detail->debit_amount, // Swap
-                        'description' => 'Pembalikan: '.($detail->description ?? ''),
-                        'order' => $index,
-                    ]);
-                }
 
                 Log::info("Reversal journal created for saving transaction #{$transaction->id}: {$reversalJournal->journal_number}");
 
@@ -232,6 +315,20 @@ class AutoJournalService
     }
 
     /**
+     * Akun simpanan yang didebit saat belanja dibayar dengan saldo simpanan, menurut jenis simpanan rekening yang dipotong.
+     */
+    private static function savingBalanceDebitCode(Model $payable): string
+    {
+        $payment = SavingBalancePayment::query()
+            ->with('savingAccount.savingType')
+            ->where('payable_type', $payable->getMorphClass())
+            ->where('payable_id', $payable->getKey())
+            ->first();
+
+        return self::getAccountCodeForSavingType(mb_strtolower((string) $payment?->savingAccount?->savingType?->name));
+    }
+
+    /**
      * Get credit account code for saving transaction
      */
     private static function getCreditAccountCodeForSaving(string $transactionType): string
@@ -249,7 +346,7 @@ class AutoJournalService
      * Get account code based on saving type name
      * Used for withdrawal transactions to determine correct account
      */
-    private static function getAccountCodeForSavingType(string $savingTypeName): string
+    public static function getAccountCodeForSavingType(string $savingTypeName): string
     {
         // Check if name contains keywords
         if (strpos($savingTypeName, 'pokok') !== false) {
@@ -311,7 +408,7 @@ class AutoJournalService
             // Account codes for loan disbursement
             // Debit: Pinjaman Anggota (1109) - pinjaman yang diberikan kepada anggota (full amount)
             // Credit: Kas/Bank (1101/1102) - uang yang dicairkan (amount - total biaya)
-            // Credit: Pendapatan Lainnya (4205) - total biaya (admin/provisi/lain-lain)
+            // Credit: Pendapatan Provisi dan Administrasi (4113) - total biaya (admin/provisi/lain-lain)
 
             $adminFee = (float) ($loan->admin_fee ?? 0);
             $provisionFee = (float) ($loan->provision_fee ?? 0);
@@ -330,15 +427,16 @@ class AutoJournalService
                 default => '1101', // Default ke Kas
             };
 
-            $debitAccountCode = '1109'; // Pinjaman Anggota (lebih tepat untuk pinjaman kepada anggota)
-            $revenueAccountCode = '4205'; // Pendapatan Lainnya (untuk admin_fee)
+            $debitAccountCode = AccountCodes::PINJAMAN_ANGGOTA; // Pinjaman Anggota (lebih tepat untuk pinjaman kepada anggota)
+            $revenueAccountCode = AccountCodes::PENDAPATAN_PROVISI_PINJAMAN; // Provisi, administrasi, dan biaya pinjaman lain
 
             Log::info("AutoJournalService: Account codes - Debit: {$debitAccountCode}, Credit Cash: {$cashAccountCode}, Credit Revenue: {$revenueAccountCode}");
             Log::info("AutoJournalService: Loan amount: {$loan->amount}, Total fee: {$totalFee}, Disbursed amount: {$disbursedAmount}");
 
-            $debitAccount = ChartOfAccount::where('code', $debitAccountCode)->first();
-            $cashAccount = ChartOfAccount::where('code', $cashAccountCode)->first();
-            $revenueAccount = ChartOfAccount::where('code', $revenueAccountCode)->first();
+            $debitAccount = self::accountFor($debitAccountCode, $loan->cooperative_id);
+            $cashAccount = self::accountFor($cashAccountCode, $loan->cooperative_id);
+            $revenueAccount = self::accountFor($revenueAccountCode, $loan->cooperative_id)
+                ?? self::accountFor(AccountCodes::PENDAPATAN_LAINNYA, $loan->cooperative_id);
 
             if (! $debitAccount) {
                 Log::error("AutoJournalService: Debit account not found for loan #{$loan->id}. Account code: {$debitAccountCode}");
@@ -421,6 +519,93 @@ class AutoJournalService
     }
 
     /**
+     * Jurnal penyesuaian PPAP: menyamakan saldo Penyisihan Pinjaman Tak Tertagih (1110)
+     * dengan penyisihan yang dibutuhkan. Hanya selisihnya yang dijurnal, berstatus draft.
+     * Satu jurnal per koperasi per tanggal; mengembalikan null bila tidak ada selisih atau sudah ada.
+     */
+    public static function createLoanProvisionAdjustment(int $cooperativeId, float $requiredProvision, ?string $journalDate = null): ?JournalEntry
+    {
+        try {
+            $journalDate ??= now()->toDateString();
+
+            $alreadyExists = JournalEntry::query()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('reference_type', 'loan_provision')
+                ->whereOnDate('journal_date', $journalDate)
+                ->exists();
+
+            if ($alreadyExists) {
+                return null;
+            }
+
+            $provisionAccount = ChartOfAccount::where('code', AccountCodes::PENYISIHAN_PINJAMAN)->first();
+            $expenseAccount = ChartOfAccount::where('code', '5214')->first();
+
+            if (! $provisionAccount || ! $expenseAccount) {
+                Log::error("AutoJournalService: Akun PPAP (1110/5214) tidak ditemukan untuk koperasi #{$cooperativeId}");
+
+                return null;
+            }
+
+            $currentBalance = (float) JournalEntryDetail::query()
+                ->where('chart_of_account_id', $provisionAccount->id)
+                ->whereHas('journalEntry', fn ($query) => $query
+                    ->where('cooperative_id', $cooperativeId)
+                    ->where('status', '!=', 'reversed')
+                    ->whereDateUntil('journal_date', $journalDate))
+                ->selectRaw('COALESCE(SUM(credit_amount - debit_amount), 0) as balance')
+                ->value('balance');
+
+            $difference = round($requiredProvision - $currentBalance, 2);
+
+            if (abs($difference) < 1) {
+                return null;
+            }
+
+            $amount = abs($difference);
+            $isIncrease = $difference > 0;
+            $formatted = number_format($amount, 0, ',', '.');
+
+            return DB::transaction(function () use ($cooperativeId, $journalDate, $provisionAccount, $expenseAccount, $amount, $isIncrease, $requiredProvision, $currentBalance, $formatted): JournalEntry {
+                $journalEntry = JournalEntry::create([
+                    'cooperative_id' => $cooperativeId,
+                    'journal_date' => $journalDate,
+                    'description' => ($isIncrease ? 'Penambahan' : 'Pengurangan')." Penyisihan Pinjaman Tak Tertagih (PPAP) - Rp {$formatted}",
+                    'journal_type' => 'adjusting',
+                    'reference_type' => 'loan_provision',
+                    'reference_id' => $cooperativeId,
+                    'status' => 'draft',
+                    'notes' => 'Jurnal otomatis PPAP. Kebutuhan penyisihan Rp '.number_format($requiredProvision, 0, ',', '.').', saldo 1110 sebelumnya Rp '.number_format($currentBalance, 0, ',', '.').'.',
+                ]);
+
+                JournalEntryDetail::create([
+                    'journal_entry_id' => $journalEntry->id,
+                    'chart_of_account_id' => $isIncrease ? $expenseAccount->id : $provisionAccount->id,
+                    'debit_amount' => $amount,
+                    'credit_amount' => 0,
+                    'description' => $isIncrease ? 'Beban Penyisihan Pinjaman Tak Tertagih' : 'Pengurangan Penyisihan Pinjaman Tak Tertagih',
+                    'order' => 0,
+                ]);
+
+                JournalEntryDetail::create([
+                    'journal_entry_id' => $journalEntry->id,
+                    'chart_of_account_id' => $isIncrease ? $provisionAccount->id : $expenseAccount->id,
+                    'debit_amount' => 0,
+                    'credit_amount' => $amount,
+                    'description' => $isIncrease ? 'Penyisihan Pinjaman Tak Tertagih' : 'Pemulihan Beban Penyisihan',
+                    'order' => 1,
+                ]);
+
+                return $journalEntry;
+            });
+        } catch (\Exception $e) {
+            Log::error("Failed to create PPAP adjustment journal for cooperative #{$cooperativeId}: ".$e->getMessage());
+
+            return null;
+        }
+    }
+
+    /**
      * Create reversal journal entry for loan
      */
     public static function reverseFromLoan(Loan $loan): ?JournalEntry
@@ -429,6 +614,7 @@ class AutoJournalService
             // Find original journal entry
             $originalJournal = JournalEntry::where('reference_type', Loan::class)
                 ->where('reference_id', $loan->id)
+                ->whereNull('reversal_of_id')
                 ->first();
 
             if (! $originalJournal) {
@@ -437,10 +623,8 @@ class AutoJournalService
                 return null;
             }
 
-            // Check if reversal already exists (check by notes containing "Pembalikan")
-            $existingReversal = JournalEntry::where('reference_type', Loan::class)
-                ->where('reference_id', $loan->id)
-                ->where('notes', 'LIKE', '%Pembalikan%')
+            // Cek apakah jurnal asli ini sudah pernah dibalik
+            $existingReversal = JournalEntry::where('reversal_of_id', $originalJournal->id)
                 ->first();
 
             if ($existingReversal) {
@@ -449,12 +633,9 @@ class AutoJournalService
                 return $existingReversal;
             }
 
-            // Load original journal details
-            $originalDetails = $originalJournal->details;
-
             // Create reversal journal entry
-            return DB::transaction(function () use ($loan, $originalJournal, $originalDetails) {
-                $reversalJournal = JournalEntry::create([
+            return DB::transaction(function () use ($loan, $originalJournal) {
+                $reversalJournal = self::createReversalOf($originalJournal, [
                     'cooperative_id' => $loan->cooperative_id,
                     'journal_date' => $originalJournal->journal_date,
                     'description' => 'Pembalikan: '.$originalJournal->description,
@@ -464,18 +645,6 @@ class AutoJournalService
                     'status' => 'draft',
                     'notes' => "Pembalikan jurnal otomatis dari pinjaman #{$loan->loan_number}",
                 ]);
-
-                // Reverse all details (swap debit and credit)
-                foreach ($originalDetails as $index => $detail) {
-                    JournalEntryDetail::create([
-                        'journal_entry_id' => $reversalJournal->id,
-                        'chart_of_account_id' => $detail->chart_of_account_id,
-                        'debit_amount' => $detail->credit_amount, // Swap
-                        'credit_amount' => $detail->debit_amount, // Swap
-                        'description' => 'Pembalikan: '.($detail->description ?? ''),
-                        'order' => $index,
-                    ]);
-                }
 
                 Log::info("Reversal journal created for loan #{$loan->id}: {$reversalJournal->journal_number}");
 
@@ -515,21 +684,22 @@ class AutoJournalService
             // Debit: Kas/Bank (1101/1102) - uang yang diterima (berdasarkan payment method)
             // Credit: Pinjaman Anggota (1109) - untuk principal_payment (konsisten dengan jurnal pencairan)
             // Credit: Pendapatan Jasa Pinjaman Anggota (4109) - untuk interest_payment
-            // Credit: Pendapatan Lainnya (4205) - untuk late_fee_payment (jika ada)
+            // Credit: Pendapatan Denda Pinjaman (4112) - untuk late_fee_payment (jika ada)
 
             // Get payment method type to determine debit account
             $paymentMethodType = $loanPayment->paymentMethod?->type ?? 'cash';
             $debitAccountCode = self::getDebitAccountCode($paymentMethodType); // Kas atau Bank
-            $pinjamanAccountCode = '1109'; // Pinjaman Anggota (konsisten dengan jurnal pencairan)
-            $bungaAccountCode = '4109'; // Pendapatan Jasa Pinjaman Anggota
-            $dendaAccountCode = '4205'; // Pendapatan Lainnya
+            $pinjamanAccountCode = AccountCodes::PINJAMAN_ANGGOTA; // Pinjaman Anggota (konsisten dengan jurnal pencairan)
+            $bungaAccountCode = AccountCodes::PENDAPATAN_JASA_PINJAMAN; // Pendapatan Jasa Pinjaman Anggota
+            $dendaAccountCode = AccountCodes::PENDAPATAN_DENDA_PINJAMAN;
 
             Log::info("AutoJournalService: Payment method type: {$paymentMethodType}, Debit account: {$debitAccountCode}");
 
-            $debitAccount = ChartOfAccount::where('code', $debitAccountCode)->first();
-            $pinjamanAccount = ChartOfAccount::where('code', $pinjamanAccountCode)->first();
-            $bungaAccount = ChartOfAccount::where('code', $bungaAccountCode)->first();
-            $dendaAccount = ChartOfAccount::where('code', $dendaAccountCode)->first();
+            $debitAccount = self::accountFor($debitAccountCode, $loanPayment->cooperative_id);
+            $pinjamanAccount = self::accountFor($pinjamanAccountCode, $loanPayment->cooperative_id);
+            $bungaAccount = self::accountFor($bungaAccountCode, $loanPayment->cooperative_id);
+            $dendaAccount = self::accountFor($dendaAccountCode, $loanPayment->cooperative_id)
+                ?? self::accountFor(AccountCodes::PENDAPATAN_LAINNYA, $loanPayment->cooperative_id);
 
             if (! $debitAccount || ! $pinjamanAccount || ! $bungaAccount || ! $dendaAccount) {
                 Log::error("AutoJournalService: One or more accounts not found for loan payment #{$loanPayment->id}");
@@ -623,6 +793,7 @@ class AutoJournalService
             // Find original journal entry
             $originalJournal = JournalEntry::where('reference_type', LoanPayment::class)
                 ->where('reference_id', $loanPayment->id)
+                ->whereNull('reversal_of_id')
                 ->first();
 
             if (! $originalJournal) {
@@ -631,10 +802,8 @@ class AutoJournalService
                 return null;
             }
 
-            // Check if reversal already exists (check by notes containing "Pembalikan")
-            $existingReversal = JournalEntry::where('reference_type', LoanPayment::class)
-                ->where('reference_id', $loanPayment->id)
-                ->where('notes', 'LIKE', '%Pembalikan%')
+            // Cek apakah jurnal asli ini sudah pernah dibalik
+            $existingReversal = JournalEntry::where('reversal_of_id', $originalJournal->id)
                 ->first();
 
             if ($existingReversal) {
@@ -643,12 +812,9 @@ class AutoJournalService
                 return $existingReversal;
             }
 
-            // Load original journal details
-            $originalDetails = $originalJournal->details;
-
             // Create reversal journal entry
-            return DB::transaction(function () use ($loanPayment, $originalJournal, $originalDetails) {
-                $reversalJournal = JournalEntry::create([
+            return DB::transaction(function () use ($loanPayment, $originalJournal) {
+                $reversalJournal = self::createReversalOf($originalJournal, [
                     'cooperative_id' => $loanPayment->cooperative_id,
                     'journal_date' => $originalJournal->journal_date,
                     'description' => 'Pembalikan: '.$originalJournal->description,
@@ -658,18 +824,6 @@ class AutoJournalService
                     'status' => 'draft',
                     'notes' => "Pembalikan jurnal otomatis dari pembayaran angsuran #{$loanPayment->reference_number}",
                 ]);
-
-                // Reverse all details (swap debit and credit)
-                foreach ($originalDetails as $index => $detail) {
-                    JournalEntryDetail::create([
-                        'journal_entry_id' => $reversalJournal->id,
-                        'chart_of_account_id' => $detail->chart_of_account_id,
-                        'debit_amount' => $detail->credit_amount, // Swap
-                        'credit_amount' => $detail->debit_amount, // Swap
-                        'description' => 'Pembalikan: '.($detail->description ?? ''),
-                        'order' => $index,
-                    ]);
-                }
 
                 Log::info("Reversal journal created for loan payment #{$loanPayment->id}: {$reversalJournal->journal_number}");
 
@@ -687,12 +841,25 @@ class AutoJournalService
      */
     public static function createFromPosTransaction(PosTransaction $posTransaction): ?JournalEntry
     {
+        self::$lastError = null;
+
+        $journal = self::buildPosTransactionJournal($posTransaction);
+
+        JournalFailureService::track($posTransaction, JournalFailure::KIND_POS_SALE, $journal, self::$lastError);
+
+        return $journal;
+    }
+
+    private static function buildPosTransactionJournal(PosTransaction $posTransaction): ?JournalEntry
+    {
         try {
             Log::info("AutoJournalService: Starting journal creation for POS transaction #{$posTransaction->id}");
 
-            // Check if journal already exists for this transaction
+            // Check if journal already exists for this transaction (exclude reversal journals)
             $existingJournal = JournalEntry::where('reference_type', PosTransaction::class)
                 ->where('reference_id', $posTransaction->id)
+                ->whereNull('reversal_of_id')
+                ->orderBy('id')
                 ->first();
 
             if ($existingJournal) {
@@ -727,17 +894,24 @@ class AutoJournalService
 
             // Get payment method type to determine debit account
             $paymentMethodType = $posTransaction->paymentMethod?->type ?? 'cash';
-            $debitAccountCode = self::getDebitAccountCode($paymentMethodType); // Kas atau Bank
+            // Belanja kredit anggota tidak menerima uang: penjualan dicatat sebagai piutang usaha.
+            // Dibayar dengan saldo simpanan: yang berkurang simpanan anggota, bukan kas.
+            $debitAccountCode = match ($paymentMethodType) {
+                PaymentMethod::TYPE_MEMBER_CREDIT => MemberCreditJournalService::receivableAccountCode($storeType),
+                PaymentMethod::TYPE_SAVING_BALANCE => self::savingBalanceDebitCode($posTransaction),
+                default => self::getDebitAccountCode($paymentMethodType), // Kas atau Bank
+            };
 
             Log::info("AutoJournalService: Payment method type: {$paymentMethodType}, Debit account: {$debitAccountCode}");
 
-            $debitAccount = ChartOfAccount::where('code', $debitAccountCode)->first();
-            $penjualanAccount = ChartOfAccount::where('code', $penjualanAccountCode)->first();
-            $hppAccount = ChartOfAccount::where('code', $accountCodes['hpp'])->first();
-            $persediaanAccount = ChartOfAccount::where('code', $accountCodes['persediaan'])->first();
+            $debitAccount = self::accountFor($debitAccountCode, $posTransaction->cooperative_id);
+            $penjualanAccount = self::accountFor($penjualanAccountCode, $posTransaction->cooperative_id);
+            $hppAccount = self::accountFor($accountCodes['hpp'], $posTransaction->cooperative_id);
+            $persediaanAccount = self::accountFor($accountCodes['persediaan'], $posTransaction->cooperative_id);
 
             if (! $debitAccount || ! $penjualanAccount || ! $hppAccount || ! $persediaanAccount) {
                 Log::error("AutoJournalService: One or more accounts not found for POS transaction #{$posTransaction->id}. Store type: {$storeType}, Debit account: {$debitAccountCode}");
+                self::$lastError = "Akun bagan akun belum lengkap untuk koperasi ini (kas/bank {$debitAccountCode}, penjualan {$penjualanAccountCode}, HPP {$accountCodes['hpp']}, persediaan {$accountCodes['persediaan']}).";
 
                 return null;
             }
@@ -766,6 +940,25 @@ class AutoJournalService
 
             // Create journal entry
             return DB::transaction(function () use ($posTransaction, $debitAccount, $penjualanAccount, $hppAccount, $persediaanAccount, $totalCost) {
+                // Serialisasi per transaksi POS: permintaan ganda menunggu lalu melihat jurnal yang sudah ada.
+                PosTransaction::withTrashed()
+                    ->whereKey($posTransaction->id)
+                    ->lockForUpdate()
+                    ->first();
+
+                $existingJournal = JournalEntry::where('reference_type', PosTransaction::class)
+                    ->where('reference_id', $posTransaction->id)
+                    ->whereNull('reversal_of_id')
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($existingJournal) {
+                    Log::info("AutoJournalService: Journal entry already exists for POS transaction #{$posTransaction->id}: {$existingJournal->journal_number}");
+
+                    return $existingJournal;
+                }
+
                 $storeName = $posTransaction->store?->name ?? 'Toko';
                 $amount = number_format($posTransaction->total_amount, 0, ',', '.');
 
@@ -788,7 +981,9 @@ class AutoJournalService
                     'chart_of_account_id' => $debitAccount->id,
                     'debit_amount' => $posTransaction->total_amount,
                     'credit_amount' => 0,
-                    'description' => 'Penerimaan Penjualan POS',
+                    'description' => $posTransaction->paymentMethod?->isMemberCredit()
+                        ? 'Piutang belanja kredit anggota'
+                        : 'Penerimaan Penjualan POS',
                     'order' => $order++,
                 ]);
 
@@ -827,54 +1022,69 @@ class AutoJournalService
                     Log::warning("AutoJournalService: totalCost is 0 or less, skipping HPP journal creation for POS transaction #{$posTransaction->id}");
                 }
 
+                self::assertBalanced($journalEntry);
+
                 Log::info("Auto journal created for POS transaction #{$posTransaction->id}: {$journalEntry->journal_number}");
 
                 return $journalEntry;
             });
         } catch (\Exception $e) {
             Log::error("Failed to create auto journal for POS transaction #{$posTransaction->id}: ".$e->getMessage());
+            self::$lastError = $e->getMessage();
 
             return null;
         }
     }
 
     /**
-     * Create reversal journal entry for POS transaction
+     * Create reversal journal entry for POS transaction (idempotent & terkunci).
      */
     public static function reverseFromPosTransaction(PosTransaction $posTransaction): ?JournalEntry
     {
         try {
-            // Find original journal entry
-            $originalJournal = JournalEntry::where('reference_type', PosTransaction::class)
-                ->where('reference_id', $posTransaction->id)
-                ->first();
+            // Kunci baris transaksi POS agar dua permintaan return/hapus bersamaan diproses berurutan,
+            // sehingga hanya satu jurnal pembalik yang dibuat.
+            return DB::transaction(function () use ($posTransaction): ?JournalEntry {
+                PosTransaction::withTrashed()
+                    ->whereKey($posTransaction->id)
+                    ->lockForUpdate()
+                    ->first();
 
-            if (! $originalJournal) {
-                Log::info("No journal entry found to reverse for POS transaction #{$posTransaction->id}");
+                // Find original journal entry (bukan jurnal pembalik)
+                $originalJournal = JournalEntry::where('reference_type', PosTransaction::class)
+                    ->where('reference_id', $posTransaction->id)
+                    ->whereNull('reversal_of_id')
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->first();
 
-                return null;
-            }
+                if (! $originalJournal) {
+                    Log::info("No journal entry found to reverse for POS transaction #{$posTransaction->id}");
 
-            // Check if reversal already exists (check by notes containing "Pembalikan")
-            $existingReversal = JournalEntry::where('reference_type', PosTransaction::class)
-                ->where('reference_id', $posTransaction->id)
-                ->where('notes', 'LIKE', '%Pembalikan%')
-                ->first();
+                    return null;
+                }
 
-            if ($existingReversal) {
-                Log::info("Reversal journal already exists for POS transaction #{$posTransaction->id}");
+                // Cek apakah jurnal asli ini sudah pernah dibalik
+                $existingReversal = JournalEntry::where('reversal_of_id', $originalJournal->id)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->first();
 
-                return $existingReversal;
-            }
+                if ($existingReversal) {
+                    Log::info("Reversal journal already exists for POS transaction #{$posTransaction->id}");
 
-            // Load original journal details
-            $originalDetails = $originalJournal->details;
+                    return $existingReversal;
+                }
+                // Retur belanja kredit dibukukan pada hari retur, karena piutangnya berkurang saat itu.
+                $posTransaction->loadMissing('paymentMethod');
+                $journalDate = $posTransaction->paymentMethod?->isMemberCredit()
+                    ? now()->toDateString()
+                    : $originalJournal->journal_date;
 
-            // Create reversal journal entry
-            return DB::transaction(function () use ($posTransaction, $originalJournal, $originalDetails) {
-                $reversalJournal = JournalEntry::create([
+                // Create reversal journal entry
+                $reversalJournal = self::createReversalOf($originalJournal, [
                     'cooperative_id' => $posTransaction->cooperative_id,
-                    'journal_date' => $originalJournal->journal_date,
+                    'journal_date' => $journalDate,
                     'description' => 'Pembalikan: '.$originalJournal->description,
                     'journal_type' => 'auto', // Enum: 'general', 'auto', 'adjusting', 'closing'
                     'reference_type' => PosTransaction::class,
@@ -882,18 +1092,6 @@ class AutoJournalService
                     'status' => 'draft',
                     'notes' => "Pembalikan jurnal otomatis dari transaksi POS #{$posTransaction->transaction_number}",
                 ]);
-
-                // Reverse all details (swap debit and credit)
-                foreach ($originalDetails as $index => $detail) {
-                    JournalEntryDetail::create([
-                        'journal_entry_id' => $reversalJournal->id,
-                        'chart_of_account_id' => $detail->chart_of_account_id,
-                        'debit_amount' => $detail->credit_amount, // Swap
-                        'credit_amount' => $detail->debit_amount, // Swap
-                        'description' => 'Pembalikan: '.($detail->description ?? ''),
-                        'order' => $index,
-                    ]);
-                }
 
                 Log::info("Reversal journal created for POS transaction #{$posTransaction->id}: {$reversalJournal->journal_number}");
 
@@ -942,16 +1140,16 @@ class AutoJournalService
     /**
      * Create journal entry from inventory transaction
      */
-    public static function createFromInventory(Inventory $inventory, bool $forceCreate = false): ?JournalEntry
+    public static function createFromInventory(Inventory $inventory, bool $forceCreate = false, ?JournalEntry $replace = null): ?JournalEntry
     {
         try {
             Log::info("AutoJournalService: Starting journal creation for inventory #{$inventory->id}");
 
             // Check if journal already exists for this inventory (exclude reversal journals)
-            if (! $forceCreate) {
+            if (! $forceCreate && ! $replace) {
                 $existingJournal = JournalEntry::where('reference_type', Inventory::class)
                     ->where('reference_id', $inventory->id)
-                    ->where('notes', 'NOT LIKE', '%Pembalikan%') // Exclude reversal journals
+                    ->whereNull('reversal_of_id')
                     ->first();
 
                 if ($existingJournal) {
@@ -969,8 +1167,8 @@ class AutoJournalService
             $storeType = strtolower((string) ($inventory->store?->store_type ?? 'gerai_sembako'));
             $accountCodes = self::getAccountCodesForStoreType($storeType);
 
-            $persediaanAccount = ChartOfAccount::where('code', $accountCodes['persediaan'])->first();
-            $hppAccount = ChartOfAccount::where('code', $accountCodes['hpp'])->first();
+            $persediaanAccount = self::accountFor($accountCodes['persediaan'], $inventory->cooperative_id);
+            $hppAccount = self::accountFor($accountCodes['hpp'], $inventory->cooperative_id);
 
             // Determine cash/bank/utang account based on payment method type
             $paymentMethodType = strtolower($inventory->payment_method_type ?? 'cash');
@@ -980,9 +1178,9 @@ class AutoJournalService
                 'cash' => '1101', // Kas
                 default => '1101', // Default ke Kas
             };
-            $paymentAccount = ChartOfAccount::where('code', $paymentAccountCode)->first();
+            $paymentAccount = self::accountFor($paymentAccountCode, $inventory->cooperative_id);
 
-            $bebanAccount = ChartOfAccount::where('code', '5401')->first(); // Beban Lainnya
+            $bebanAccount = self::accountFor('5401', $inventory->cooperative_id); // Beban Lainnya
 
             if (! $persediaanAccount || ! $hppAccount || ! $paymentAccount || ! $bebanAccount) {
                 Log::error("AutoJournalService: One or more accounts not found for inventory #{$inventory->id}");
@@ -1003,13 +1201,13 @@ class AutoJournalService
 
                 Log::info("AutoJournalService: Adjustment totals for inventory #{$inventory->id}. Increase: {$increaseTotal}, Decrease: {$decreaseTotal}, Total: {$total}");
 
-                return DB::transaction(function () use ($inventory, $persediaanAccount, $hppAccount, $increaseTotal, $decreaseTotal, $total) {
+                return DB::transaction(function () use ($inventory, $persediaanAccount, $hppAccount, $increaseTotal, $decreaseTotal, $total, $replace) {
                     $storeName = $inventory->store?->name ?? 'Toko';
                     $typeLabel = $inventory->type_label;
                     $sourceLabel = $inventory->source_label;
                     $amount = number_format($total, 0, ',', '.');
 
-                    $journalEntry = JournalEntry::create([
+                    $journalEntry = self::saveInventoryJournal($replace, [
                         'cooperative_id' => $inventory->cooperative_id,
                         'journal_date' => $inventory->purchased_at?->toDateString()
                             ?? $inventory->created_at?->toDateString()
@@ -1073,11 +1271,14 @@ class AutoJournalService
             }
 
             // Calculate total from items if total is 0
-            $total = $inventory->total;
+            // Barang keluar selalu dihitung dari baris, karena harganya baru diketahui setelah FIFO terpakai.
+            $total = $inventory->type === 'out' ? 0 : $inventory->total;
+            // Barang masuk dalam satuan beli: nilai jurnal = jumlah nilai nota, bukan harga dasar yang dibulatkan.
+            if ($inventory->type === 'in' && $inventory->inventoryItems->contains(fn ($item) => $item->line_total !== null)) {
+                $total = 0;
+            }
             if ($total == 0) {
-                $total = $inventory->inventoryItems->sum(function ($item) {
-                    return ($item->cost_price ?? 0) * ($item->quantity ?? 0);
-                });
+                $total = $inventory->inventoryItems->sum(fn ($item) => $item->lineTotal());
             }
 
             if ($total == 0) {
@@ -1089,13 +1290,13 @@ class AutoJournalService
             Log::info("AutoJournalService: Found accounts for inventory #{$inventory->id}. Type: {$inventory->type}, Total: {$total}, Payment Method Type: {$paymentMethodType}");
 
             // Create journal entry
-            return DB::transaction(function () use ($inventory, $persediaanAccount, $paymentAccount, $bebanAccount, $total, $paymentMethodType) {
+            return DB::transaction(function () use ($inventory, $persediaanAccount, $paymentAccount, $bebanAccount, $total, $paymentMethodType, $replace) {
                 $storeName = $inventory->store?->name ?? 'Toko';
                 $typeLabel = $inventory->type_label;
                 $sourceLabel = $inventory->source_label;
                 $amount = number_format($total, 0, ',', '.');
 
-                $journalEntry = JournalEntry::create([
+                $journalEntry = self::saveInventoryJournal($replace, [
                     'cooperative_id' => $inventory->cooperative_id,
                     'journal_date' => $inventory->purchased_at?->toDateString()
                         ?? $inventory->created_at?->toDateString()
@@ -1167,6 +1368,23 @@ class AutoJournalService
     }
 
     /**
+     * Buat jurnal inventory baru, atau tulis ulang jurnal draft yang sama (nomornya tetap).
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private static function saveInventoryJournal(?JournalEntry $replace, array $attributes): JournalEntry
+    {
+        if (! $replace) {
+            return JournalEntry::create($attributes);
+        }
+
+        $replace->update($attributes);
+        $replace->details()->delete();
+
+        return $replace;
+    }
+
+    /**
      * Hitung nilai adjustment: naik dan turun berdasarkan stock(before) vs quantity(after).
      *
      * @return array{0: float, 1: float} [increaseTotal, decreaseTotal]
@@ -1210,7 +1428,7 @@ class AutoJournalService
             if (! $originalJournal) {
                 $originalJournal = JournalEntry::where('reference_type', Inventory::class)
                     ->where('reference_id', $inventory->id)
-                    ->where('notes', 'NOT LIKE', '%Pembalikan%') // Exclude reversal journals
+                    ->whereNull('reversal_of_id')
                     ->first();
             }
 
@@ -1221,9 +1439,7 @@ class AutoJournalService
             }
 
             // Check if reversal already exists for this specific original journal
-            $existingReversal = JournalEntry::where('reference_type', Inventory::class)
-                ->where('reference_id', $inventory->id)
-                ->where('notes', 'LIKE', "%Reversal dari jurnal #{$originalJournal->journal_number}%")
+            $existingReversal = JournalEntry::where('reversal_of_id', $originalJournal->id)
                 ->first();
 
             if ($existingReversal) {
@@ -1232,12 +1448,9 @@ class AutoJournalService
                 return $existingReversal;
             }
 
-            // Load original journal details
-            $originalDetails = $originalJournal->details;
-
             // Create reversal journal entry
-            return DB::transaction(function () use ($inventory, $originalJournal, $originalDetails) {
-                $reversalJournal = JournalEntry::create([
+            return DB::transaction(function () use ($inventory, $originalJournal) {
+                $reversalJournal = self::createReversalOf($originalJournal, [
                     'cooperative_id' => $inventory->cooperative_id,
                     'journal_date' => $originalJournal->journal_date,
                     'description' => 'Pembalikan: '.$originalJournal->description,
@@ -1247,18 +1460,6 @@ class AutoJournalService
                     'status' => 'draft',
                     'notes' => "Pembalikan jurnal otomatis dari transaksi inventory #{$inventory->reference_number}. Reversal dari jurnal #{$originalJournal->journal_number}",
                 ]);
-
-                // Reverse all details (swap debit and credit)
-                foreach ($originalDetails as $index => $detail) {
-                    JournalEntryDetail::create([
-                        'journal_entry_id' => $reversalJournal->id,
-                        'chart_of_account_id' => $detail->chart_of_account_id,
-                        'debit_amount' => $detail->credit_amount, // Swap
-                        'credit_amount' => $detail->debit_amount, // Swap
-                        'description' => 'Pembalikan: '.($detail->description ?? ''),
-                        'order' => $index,
-                    ]);
-                }
 
                 Log::info("Reversal journal created for inventory #{$inventory->id}: {$reversalJournal->journal_number}");
 
@@ -1275,6 +1476,17 @@ class AutoJournalService
      * Create journal entry from Order (Marketplace)
      */
     public static function createFromOrder(Order $order): ?JournalEntry
+    {
+        self::$lastError = null;
+
+        $journal = self::buildOrderJournal($order);
+
+        JournalFailureService::track($order, JournalFailure::KIND_ORDER_SALE, $journal, self::$lastError);
+
+        return $journal;
+    }
+
+    private static function buildOrderJournal(Order $order): ?JournalEntry
     {
         try {
             Log::info("AutoJournalService: Starting journal creation for order #{$order->id}");
@@ -1297,17 +1509,21 @@ class AutoJournalService
 
             if ($order->orderDetails->count() === 0) {
                 Log::warning("AutoJournalService: No order details found for order #{$order->id}");
+                self::$lastError = 'Pesanan belum punya detail barang.';
 
                 return null;
             }
 
             // Get payment method type to determine debit account
             $paymentMethodType = $order->paymentMethod?->type ?? 'cash';
-            $debitAccountCode = self::getDebitAccountCode($paymentMethodType); // Kas atau Bank
+            // Dibayar dengan saldo simpanan: yang berkurang adalah simpanan anggota (utang koperasi), bukan kas.
+            $debitAccountCode = $paymentMethodType === PaymentMethod::TYPE_SAVING_BALANCE
+                ? self::savingBalanceDebitCode($order)
+                : self::getDebitAccountCode($paymentMethodType); // Kas atau Bank
 
             Log::info("AutoJournalService: Payment method type: {$paymentMethodType}, Debit account: {$debitAccountCode}");
 
-            $kasAccount = ChartOfAccount::where('code', $debitAccountCode)->first();
+            $kasAccount = self::accountFor($debitAccountCode, $order->cooperative_id);
 
             // Get store type from first order detail (assuming all items from same store type)
             // If multiple stores, we'll use the first one's store type
@@ -1323,23 +1539,16 @@ class AutoJournalService
 
             Log::info('AutoJournalService: Customer is '.($isMember ? 'member' : 'non-member').", Penjualan account: {$penjualanAccountCode}");
 
-            $penjualanAccount = ChartOfAccount::where('code', $penjualanAccountCode)->first();
-            $hppAccount = ChartOfAccount::where('code', $accountCodes['hpp'])->first();
-            $persediaanAccount = ChartOfAccount::where('code', $accountCodes['persediaan'])->first();
+            $penjualanAccount = self::accountFor($penjualanAccountCode, $order->cooperative_id);
+            $hppAccount = self::accountFor($accountCodes['hpp'], $order->cooperative_id);
+            $persediaanAccount = self::accountFor($accountCodes['persediaan'], $order->cooperative_id);
 
             // Get Pendapatan Jasa Kurir account (4111) for cooperative share
-            $jasaKurirAccount = ChartOfAccount::where('code', '4111')->first();
+            $jasaKurirAccount = self::accountFor('4111', $order->cooperative_id);
 
             // Get Hutang Kurir account (2116) for courier share liability
             // Note: This account should be created manually if not exists
-            $hutangKurirAccount = ChartOfAccount::where(function ($query) {
-                $query->where('code', '2116')
-                    ->where(function ($q) {
-                        $q->where('name', 'like', '%Kurir%')
-                            ->orWhere('name', 'like', '%kurir%')
-                            ->orWhere('name', 'like', '%Courier%');
-                    });
-            })->orWhere('code', '2116')->first();
+            $hutangKurirAccount = self::accountFor('2116', $order->cooperative_id);
 
             // Calculate subtotal and delivery fee
             $deliveryFee = (float) ($order->delivery_fee ?? 0);
@@ -1357,6 +1566,7 @@ class AutoJournalService
 
             if (! $kasAccount || ! $penjualanAccount || ! $hppAccount || ! $persediaanAccount) {
                 Log::error("AutoJournalService: One or more accounts not found for order #{$order->id}. Store type: {$storeType}, Payment method: {$paymentMethodType}");
+                self::$lastError = "Akun bagan akun belum lengkap untuk koperasi ini (kas/bank {$debitAccountCode}, penjualan {$penjualanAccountCode}, HPP {$accountCodes['hpp']}, persediaan {$accountCodes['persediaan']}).";
 
                 return null;
             }
@@ -1386,7 +1596,7 @@ class AutoJournalService
             Log::info("AutoJournalService: Found accounts for order #{$order->id}. Total amount: {$order->total_amount}, Subtotal: {$subtotal}, Delivery fee: {$deliveryFee}, Courier share: {$courierShare} ({$courierSharePercentage}%), Cooperative share: {$cooperativeShare}, Total cost: {$totalCost}");
 
             // Create journal entry
-            return DB::transaction(function () use ($order, $kasAccount, $penjualanAccount, $hppAccount, $persediaanAccount, $jasaKurirAccount, $hutangKurirAccount, $totalCost, $subtotal, $deliveryFee, $courierShare, $cooperativeShare, $courierSharePercentage) {
+            return DB::transaction(function () use ($order, $kasAccount, $penjualanAccount, $hppAccount, $persediaanAccount, $jasaKurirAccount, $hutangKurirAccount, $totalCost, $deliveryFee, $courierShare, $cooperativeShare, $courierSharePercentage) {
                 $amount = number_format($order->total_amount, 0, ',', '.');
 
                 $journalEntry = JournalEntry::create([
@@ -1413,10 +1623,11 @@ class AutoJournalService
                     'order' => $orderIndex++,
                 ]);
 
-                // Credit: Penjualan
-                // Jika ada delivery_fee dan akun jasa kurir tersedia, gunakan subtotal
-                // Jika tidak, gunakan total_amount (termasuk delivery_fee)
-                $penjualanAmount = ($deliveryFee > 0 && $jasaKurirAccount) ? $subtotal : $order->total_amount;
+                // Ongkir hanya dipisah ke akun jasa kurir / hutang kurir bila akunnya ada. Sisanya selalu masuk
+                // Penjualan, sehingga total kredit sama dengan total_amount (debit) apa pun isi bagan akun.
+                $cooperativeCredit = ($deliveryFee > 0 && $jasaKurirAccount) ? round($cooperativeShare, 2) : 0.0;
+                $courierCredit = ($deliveryFee > 0 && $hutangKurirAccount) ? round($courierShare, 2) : 0.0;
+                $penjualanAmount = round((float) $order->total_amount - $cooperativeCredit - $courierCredit, 2);
 
                 JournalEntryDetail::create([
                     'journal_entry_id' => $journalEntry->id,
@@ -1427,42 +1638,28 @@ class AutoJournalService
                     'order' => $orderIndex++,
                 ]);
 
-                // Credit: Pendapatan Jasa Kurir = cooperative_share (bagian koperasi dari delivery_fee)
-                // Debit: Beban Jasa Kurir = courier_share (bagian kurir yang masuk ke wallet, dianggap sudah keluar)
-                if ($deliveryFee > 0) {
-                    // Bagian koperasi masuk ke Pendapatan Jasa Kurir (4111)
-                    if ($cooperativeShare > 0 && $jasaKurirAccount) {
-                        JournalEntryDetail::create([
-                            'journal_entry_id' => $journalEntry->id,
-                            'chart_of_account_id' => $jasaKurirAccount->id,
-                            'debit_amount' => 0,
-                            'credit_amount' => $cooperativeShare,
-                            'description' => 'Pendapatan Jasa Kurir/Distribusi (Bagian Koperasi)',
-                            'order' => $orderIndex++,
-                        ]);
+                // Bagian koperasi dari ongkir masuk ke Pendapatan Jasa Kurir (4111).
+                if ($cooperativeCredit > 0) {
+                    JournalEntryDetail::create([
+                        'journal_entry_id' => $journalEntry->id,
+                        'chart_of_account_id' => $jasaKurirAccount->id,
+                        'debit_amount' => 0,
+                        'credit_amount' => $cooperativeCredit,
+                        'description' => 'Pendapatan Jasa Kurir/Distribusi (Bagian Koperasi)',
+                        'order' => $orderIndex++,
+                    ]);
+                }
 
-                        Log::info('AutoJournalService: Cooperative share Rp '.number_format($cooperativeShare, 0, ',', '.').' credited to Pendapatan Jasa Kurir (4111)');
-                    } elseif ($cooperativeShare > 0 && ! $jasaKurirAccount) {
-                        Log::warning('AutoJournalService: Pendapatan Jasa Kurir account (4111) not found, cooperative share included in penjualan');
-                    }
-
-                    // Bagian kurir masuk ke Hutang Kurir (2116) - belum dibayar, masih di wallet
-                    // Tidak ada beban di sini, beban baru terjadi saat withdrawal
-                    if ($courierShare > 0 && $hutangKurirAccount) {
-                        // Credit: Hutang Kurir (hutang yang belum dibayar, masih di wallet)
-                        JournalEntryDetail::create([
-                            'journal_entry_id' => $journalEntry->id,
-                            'chart_of_account_id' => $hutangKurirAccount->id,
-                            'debit_amount' => 0,
-                            'credit_amount' => $courierShare,
-                            'description' => "Hutang Kurir - Bagian Kurir ({$courierSharePercentage}%)",
-                            'order' => $orderIndex++,
-                        ]);
-
-                        Log::info('AutoJournalService: Courier share Rp '.number_format($courierShare, 0, ',', '.')." ({$courierSharePercentage}%) - Credit Hutang Kurir (2116)");
-                    } elseif ($courierShare > 0 && ! $hutangKurirAccount && $courierSharePercentage < 100) {
-                        Log::warning('AutoJournalService: Hutang Kurir account (2116) not found, courier share will not be journaled');
-                    }
+                // Bagian kurir masuk ke Hutang Kurir (2116): belum dibayar, masih di wallet kurir.
+                if ($courierCredit > 0) {
+                    JournalEntryDetail::create([
+                        'journal_entry_id' => $journalEntry->id,
+                        'chart_of_account_id' => $hutangKurirAccount->id,
+                        'debit_amount' => 0,
+                        'credit_amount' => $courierCredit,
+                        'description' => "Hutang Kurir - Bagian Kurir ({$courierSharePercentage}%)",
+                        'order' => $orderIndex++,
+                    ]);
                 }
 
                 // Jurnal HPP: Debit HPP, Credit Persediaan (hanya jika ada cost)
@@ -1491,12 +1688,15 @@ class AutoJournalService
                     Log::warning("AutoJournalService: totalCost is 0 or less, skipping HPP journal creation for order #{$order->id}");
                 }
 
+                self::assertBalanced($journalEntry);
+
                 Log::info("Auto journal created for order #{$order->id}: {$journalEntry->journal_number}");
 
                 return $journalEntry;
             });
         } catch (\Exception $e) {
             Log::error("Failed to create auto journal for order #{$order->id}: ".$e->getMessage());
+            self::$lastError = $e->getMessage();
 
             return null;
         }
@@ -1511,7 +1711,7 @@ class AutoJournalService
             // Find original journal entry
             $originalJournal = JournalEntry::where('reference_type', Order::class)
                 ->where('reference_id', $order->id)
-                ->where('notes', 'NOT LIKE', '%Pembalikan%') // Exclude reversal journals
+                ->whereNull('reversal_of_id')
                 ->first();
 
             if (! $originalJournal) {
@@ -1521,9 +1721,7 @@ class AutoJournalService
             }
 
             // Check if reversal already exists
-            $existingReversal = JournalEntry::where('reference_type', Order::class)
-                ->where('reference_id', $order->id)
-                ->where('notes', 'LIKE', '%Pembalikan%')
+            $existingReversal = JournalEntry::where('reversal_of_id', $originalJournal->id)
                 ->first();
 
             if ($existingReversal) {
@@ -1532,12 +1730,9 @@ class AutoJournalService
                 return $existingReversal;
             }
 
-            // Load original journal details
-            $originalDetails = $originalJournal->details;
-
             // Create reversal journal entry
-            return DB::transaction(function () use ($order, $originalJournal, $originalDetails) {
-                $reversalJournal = JournalEntry::create([
+            return DB::transaction(function () use ($order, $originalJournal) {
+                $reversalJournal = self::createReversalOf($originalJournal, [
                     'cooperative_id' => $order->cooperative_id,
                     'journal_date' => $originalJournal->journal_date,
                     'description' => 'Pembalikan: '.$originalJournal->description,
@@ -1547,18 +1742,6 @@ class AutoJournalService
                     'status' => 'draft',
                     'notes' => "Pembalikan jurnal otomatis dari order #{$order->order_number}. Reversal dari jurnal #{$originalJournal->journal_number}",
                 ]);
-
-                // Reverse all details (swap debit and credit)
-                foreach ($originalDetails as $index => $detail) {
-                    JournalEntryDetail::create([
-                        'journal_entry_id' => $reversalJournal->id,
-                        'chart_of_account_id' => $detail->chart_of_account_id,
-                        'debit_amount' => $detail->credit_amount, // Swap
-                        'credit_amount' => $detail->debit_amount, // Swap
-                        'description' => 'Pembalikan: '.($detail->description ?? ''),
-                        'order' => $index,
-                    ]);
-                }
 
                 Log::info("Reversal journal created for order #{$order->id}: {$reversalJournal->journal_number}");
 
@@ -1616,8 +1799,8 @@ class AutoJournalService
 
             Log::info("AutoJournalService: Account codes - Debit: {$debitAccountCode}, Credit: {$creditAccountCode}");
 
-            $debitAccount = ChartOfAccount::where('code', $debitAccountCode)->first();
-            $creditAccount = ChartOfAccount::where('code', $creditAccountCode)->first();
+            $debitAccount = self::accountFor($debitAccountCode, $fixedAsset->cooperative_id);
+            $creditAccount = self::accountFor($creditAccountCode, $fixedAsset->cooperative_id);
 
             if (! $debitAccount) {
                 Log::error("AutoJournalService: Debit account not found for fixed asset #{$fixedAsset->id}. Account code: {$debitAccountCode}");
@@ -1715,8 +1898,8 @@ class AutoJournalService
             $paymentMethod = strtolower($withdrawal->payment_method ?? 'transfer');
             $cashBankAccountCode = $paymentMethod === 'cash' ? '1101' : '1102'; // Kas untuk tunai, Bank untuk transfer
 
-            $hutangKurirAccount = ChartOfAccount::where('code', $hutangKurirAccountCode)->first();
-            $cashBankAccount = ChartOfAccount::where('code', $cashBankAccountCode)->first();
+            $hutangKurirAccount = self::accountFor($hutangKurirAccountCode, $withdrawal->cooperative_id);
+            $cashBankAccount = self::accountFor($cashBankAccountCode, $withdrawal->cooperative_id);
 
             if (! $hutangKurirAccount) {
                 Log::error("AutoJournalService: Hutang Kurir account (2116) not found for withdrawal #{$withdrawal->id}");
@@ -1839,8 +2022,8 @@ class AutoJournalService
             // Akun kewajiban program tabungan: 2201 - Simpanan Berjangka Anggota
             $programLiabilityCode = '2201';
 
-            $cashAccount = ChartOfAccount::where('code', $cashAccountCode)->first();
-            $liabilityAccount = ChartOfAccount::where('code', $programLiabilityCode)->first();
+            $cashAccount = self::accountFor($cashAccountCode, $transaction->cooperative_id);
+            $liabilityAccount = self::accountFor($programLiabilityCode, $transaction->cooperative_id);
 
             if (! $cashAccount || ! $liabilityAccount) {
                 Log::error("AutoJournalService: One or more accounts not found for program transaction #{$transaction->id}. Cash: {$cashAccountCode}, Liability: {$programLiabilityCode}");

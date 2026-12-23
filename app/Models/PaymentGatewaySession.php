@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBuyer;
 use Database\Factories\PaymentGatewaySessionFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -11,6 +12,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class PaymentGatewaySession extends Model
 {
+    use BelongsToBuyer;
+
     /** @use HasFactory<PaymentGatewaySessionFactory> */
     use HasFactory;
 
@@ -32,6 +35,7 @@ class PaymentGatewaySession extends Model
         'cooperative_id',
         'payment_method_id',
         'member_id',
+        'user_id',
         'provider',
         'channel',
         'va_strategy',

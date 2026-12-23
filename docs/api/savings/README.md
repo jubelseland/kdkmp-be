@@ -27,6 +27,7 @@ Fondasi: [overview](../_conventions/overview.md) · [error handling](../_convent
 | GET | `/savings/accounts` | Daftar rekening |
 | GET | `/savings/accounts/{id}` | Detail rekening |
 | GET | `/savings/total-balance` | Ringkasan saldo |
+| GET | `/savings/usable-balance` | Saldo yang boleh dipakai untuk membayar |
 | GET | `/savings/transactions` | Riwayat transaksi (paginated) |
 | GET | `/savings/transactions/{id}` | Detail transaksi |
 | GET | `/savings/obligations` | Tagihan wajib (paginated) |
@@ -76,6 +77,7 @@ Field item: `id`, `name`, `code`, `minimum_amount`, `is_mandatory`, `is_withdraw
         "id": 1,
         "account_number": "TAB-001",
         "balance": 1500000,
+        "available_balance": 1200000,
         "total_deposits": 2000000,
         "total_withdrawals": 500000,
         "saving_type": { "id": 1, "name": "Sukarela", "code": "SUKA", "description": "..." },
@@ -85,10 +87,13 @@ Field item: `id`, `name`, `code`, `minimum_amount`, `is_mandatory`, `is_withdraw
       }
     ],
     "total_accounts": 1,
-    "total_balance": 1500000
+    "total_balance": 1500000,
+    "total_available_balance": 1200000
   }
 }
 ```
+
+`available_balance` = `balance` dikurangi penarikan yang belum dicairkan (`requested` dan `approved`), dan `0` bila jenis simpanan `is_withdrawable = false`. `balance` tidak berubah sampai penarikan dicairkan. Field ini juga ada di detail rekening, `total_available_balance` di `total-balance`, dan `available_balance` di tiap item `balance_by_type`.
 
 List **tidak** menyertakan `member` atau `saving_type.minimum_amount`.
 
@@ -112,6 +117,7 @@ Termasuk `saving_type` lengkap (`minimum_amount`, `is_mandatory`, `is_withdrawab
 {
   "data": {
     "total_balance": 1500000,
+    "total_available_balance": 1200000,
     "total_deposits": 2000000,
     "total_withdrawals": 500000,
     "total_accounts": 2,
@@ -124,6 +130,44 @@ Termasuk `saving_type` lengkap (`minimum_amount`, `is_mandatory`, `is_withdrawab
 
 ---
 
+### Saldo yang bisa dipakai membayar
+
+`GET /api/v1/savings/usable-balance`
+
+Menampilkan rekening yang boleh dipakai membayar menurut metode pembayaran **Saldo simpanan** yang diaktifkan koperasi, beserta saldo yang bisa dipakai. Hanya membaca. Saldonya dipakai di checkout marketplace ([marketplace](../marketplace/README.md#checkout)) dan di kasir POS online, keduanya dengan PIN pembayaran ([member](../member/README.md)).
+
+```json
+{
+  "data": {
+    "enabled": true,
+    "payment_method": { "id": 3, "name": "Saldo Simpanan", "scope": "voluntary", "scope_label": "Hanya Simpanan Sukarela" },
+    "total_usable": 50000,
+    "accounts": [
+      {
+        "id": 10,
+        "account_number": "ACC-001",
+        "saving_type": { "id": 2, "name": "Simpanan Sukarela", "code": "SUKARELA" },
+        "balance": 100000,
+        "reserved_amount": 50000,
+        "usable_amount": 50000
+      }
+    ]
+  }
+}
+```
+
+| Field | Keterangan |
+| --- | --- |
+| `enabled` | `false` bila koperasi belum punya metode Saldo simpanan yang aktif dan punya cakupan; `accounts` kosong, `payment_method` `null` |
+| `payment_method.scope` | `voluntary` (hanya simpanan sukarela) \| `withdrawable` (semua yang boleh ditarik) |
+| `reserved_amount` | Penarikan berstatus `requested`/`approved` yang menahan saldo |
+| `usable_amount` | `balance` − `reserved_amount`, tidak pernah negatif |
+| `total_usable` | Jumlah `usable_amount` semua rekening di daftar |
+
+Rekening yang masuk: bukan simpanan wajib (pokok/wajib), `is_withdrawable`, aktif, dan sesuai cakupan. Sukarela dikenali dari nama jenis simpanan.
+
+---
+
 ## 4. Transaksi
 
 ### List
@@ -133,7 +177,7 @@ Termasuk `saving_type` lengkap (`minimum_amount`, `is_mandatory`, `is_withdrawab
 | Query | Nilai |
 | --- | --- |
 | `saving_account_id` | int |
-| `transaction_type` | string |
+| `transaction_type` | `pokok` \| `wajib` \| `sukarela` \| `penarikan` \| `jasa` |
 | `flow` | `deposit` \| `withdrawal` |
 | `confirmation_status` | `pending` \| `confirmed` \| `rejected` |
 | `date_from`, `date_to` | `Y-m-d` |
@@ -142,6 +186,8 @@ Termasuk `saving_type` lengkap (`minimum_amount`, `is_mandatory`, `is_withdrawab
 
 **200** — `data.transactions[]` + pagination.  
 List **tanpa** `balance_before` / `transfer_proof`. `transaction_date` = `Y-m-d`.
+
+**Jasa simpanan (`jasa`)** — bunga yang ditambahkan pengurus ke saldo, langsung `confirmed`, bertanggal akhir bulan yang dihitung. `amount` sudah bersih setelah pajak. Tampilkan sebagai "Jasa Simpanan" dan sebagai uang masuk (ikut di `flow=deposit`). Jasa yang dibayar tunai tidak muncul sebagai transaksi. Client harus tetap berjalan bila menerima `transaction_type` yang belum dikenal.
 
 ### Detail
 
@@ -168,6 +214,10 @@ List **tanpa** `balance_before` / `transfer_proof`. `transaction_date` = `Y-m-d`
 | `page`, `per_page` | |
 
 **200** — `data.obligations[]` + pagination.
+
+`total_obligated_amount`, `total_paid_amount`, dan `total_remaining_amount` menjumlahkan **semua halaman** sesuai filter; jangan dijumlahkan lagi antar halaman.
+
+Untuk jenis simpanan dengan tagihan otomatis, tagihan bulan berjalan dibuat dan dirilis tiap tanggal 1, disertai notifikasi ke anggota. `monthly_due_date` hanya keterangan dan belum memengaruhi status.
 
 ### Detail
 
@@ -247,6 +297,10 @@ Header: `Idempotency-Key` (wajib di v1)
 
 Opsional: `transfer_proof`.
 
+- Boleh beberapa bulan dan jenis simpanan sekaligus; hasilnya satu transaksi per tagihan.
+- Nominal selalu sisa tagihan penuh (tidak bisa dicicil). Dengan VA, satu pembayaran sebesar totalnya.
+- Semua atau tidak sama sekali: satu ID yang tidak bisa dibayar menolak seluruh permintaan.
+
 | HTTP | `code` |
 | --- | --- |
 | 404 | `saving.obligation_not_found` |
@@ -290,9 +344,12 @@ Header: `Idempotency-Key` (wajib di v1)
   "saving_account_id": 1,
   "amount": 25000,
   "reason": "Keperluan pribadi",
+  "disbursement_method": "transfer",
   "member_bank_account_id": 3
 }
 ```
+
+`disbursement_method` opsional: `cash` atau `transfer`. `member_bank_account_id` wajib **kecuali** `disbursement_method = cash` (bila `cash`, rekening yang ikut dikirim diabaikan). Tanpa `disbursement_method`, rekening tetap wajib dan cara pencairan ditentukan pengurus. Pada daftar dan detail, `member_bank_account` bisa `null`, dan `disbursement_method` bisa sudah terisi sejak `requested`.
 
 **201**
 
@@ -310,12 +367,17 @@ Header: `Idempotency-Key` (wajib di v1)
 
 Saldo rekening **belum** berkurang saat status `requested` (dipotong saat proses admin/disbursement sesuai aturan bisnis server).
 
+- Saldo yang bisa ditarik = `balance` dikurangi penarikan lain yang belum selesai (`requested` dan `approved`), jadi `saving.insufficient_balance` bisa muncul walau `balance` terlihat cukup. Tampilkan `available_balance` sebagai batas jumlah penarikan.
+- Sembunyikan aksi tarik bila jenis simpanan `is_withdrawable = false` (`saving.not_withdrawable`).
+- `approved` belum final: pengurus masih bisa membatalkannya menjadi `rejected` sebelum dicairkan.
+
 | HTTP | `code` |
 | --- | --- |
 | 404 | `saving.account_not_found` |
 | 404 | `saving.bank_account_not_found` |
 | 422 | `saving.insufficient_balance` |
 | 422 | `saving.minimum_withdrawal_not_met` |
+| 422 | `saving.not_withdrawable` |
 | 422 | `validation_failed` |
 
 ### Batalkan
@@ -345,6 +407,7 @@ Hanya jika status masih `requested`.
 | `saving.insufficient_balance` | 422 | Saldo tidak cukup untuk penarikan |
 | `saving.minimum_withdrawal_not_met` | 422 | Di bawah minimum penarikan |
 | `saving.withdrawal_not_cancellable` | 422 | Bukan status `requested` |
+| `saving.not_withdrawable` | 422 | Jenis simpanan tidak boleh ditarik |
 | `saving.obligation_already_paid` | 422 | Tagihan sudah lunas |
 | `saving.obligation_already_covered` | 422 | Sudah tertutup pembayaran lain |
 | `saving.no_payable_transactions` | 422 | Tidak ada transaksi yang bisa dibayar |

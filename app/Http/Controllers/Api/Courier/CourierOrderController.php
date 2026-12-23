@@ -110,7 +110,7 @@ class CourierOrderController extends Controller
     public function assignCourier(int $orderId, int|string $courierUserId): JsonResponse
     {
         try {
-            $this->courierService->notifyCourierNewOrder($orderId, (int) $courierUserId);
+            $this->courierService->notifyCourierNewOrder(request()->user(), $orderId, (int) $courierUserId);
 
             return $this->successResponse(null, 'Courier assigned & notification sent');
         } catch (CourierOperationException $e) {

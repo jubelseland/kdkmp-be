@@ -28,12 +28,13 @@ class CheckoutRequest extends FormRequest
             'delivery_type' => ['required', 'in:pickup,delivery'],
             'delivery_address_id' => ['required_if:delivery_type,delivery', 'nullable', 'exists:member_addresses,id'],
             'payment_method_id' => ['required', 'exists:payment_methods,id'],
+            /** PIN pembayaran 6 angka; wajib bila metode yang dipilih adalah saldo simpanan. */
+            'payment_pin' => ['nullable', 'string', 'digits:6'],
+            /** Rekening simpanan yang dipotong; boleh dikosongkan bila hanya satu rekening yang bisa menutup total. */
+            'saving_account_id' => ['nullable', 'integer'],
             'prescription_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
             'transfer_proof' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
             'order_notes' => ['nullable', 'string', 'max:1000'],
-            'delivery_fee' => ['nullable', 'numeric', 'min:0'],
-            'admin_fee' => ['nullable', 'numeric', 'min:0'],
-            'discount' => ['nullable', 'numeric', 'min:0'],
         ];
     }
 
@@ -51,6 +52,7 @@ class CheckoutRequest extends FormRequest
             'delivery_address_id.exists' => 'Alamat pengiriman tidak ditemukan',
             'payment_method_id.required' => 'Metode pembayaran wajib dipilih',
             'payment_method_id.exists' => 'Metode pembayaran tidak ditemukan',
+            'payment_pin.digits' => 'PIN pembayaran harus terdiri dari 6 angka',
             'prescription_file.file' => 'Resep harus berupa file',
             'prescription_file.mimes' => 'Resep harus berformat jpg, jpeg, png, atau pdf',
             'prescription_file.max' => 'Resep maksimal 5MB',
@@ -58,12 +60,6 @@ class CheckoutRequest extends FormRequest
             'transfer_proof.mimes' => 'Bukti transfer harus berformat jpg, jpeg, png, atau pdf',
             'transfer_proof.max' => 'Bukti transfer maksimal 5MB',
             'order_notes.max' => 'Catatan pesanan maksimal 1000 karakter',
-            'delivery_fee.numeric' => 'Biaya pengiriman harus berupa angka',
-            'delivery_fee.min' => 'Biaya pengiriman tidak boleh negatif',
-            'admin_fee.numeric' => 'Biaya admin harus berupa angka',
-            'admin_fee.min' => 'Biaya admin tidak boleh negatif',
-            'discount.numeric' => 'Diskon harus berupa angka',
-            'discount.min' => 'Diskon tidak boleh negatif',
         ];
     }
 }

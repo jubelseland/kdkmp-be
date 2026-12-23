@@ -1,0 +1,100 @@
+info:
+  name: List Transactions
+  type: http
+  seq: 5
+
+http:
+  method: GET
+  url: "{{base_url}}/reports/transactions"
+  params:
+    - name: type
+      value: ""
+      type: query
+      description: savings | loans | orders | withdrawals | programs | shu
+      disabled: true
+    - name: status
+      value: ""
+      type: query
+      description: Status mentah sumber, max 50
+      disabled: true
+    - name: date_from
+      value: ""
+      type: query
+      description: YYYY-MM-DD
+      disabled: true
+    - name: date_to
+      value: ""
+      type: query
+      description: date_to >= date_from
+      disabled: true
+    - name: page
+      value: "1"
+      type: query
+      description: "Nomor halaman (default: 1)"
+      disabled: true
+    - name: per_page
+      value: "15"
+      type: query
+      description: Jumlah per halaman (max 100)
+      disabled: true
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  Mendapatkan semua transaksi anggota yang terautentikasi.
+
+  **Query Parameters:**
+  - `per_page` (optional): Jumlah item per halaman (default: 15)
+  - `type` (optional): Filter berdasarkan tipe transaksi:
+    - `savings`: Transaksi simpanan
+    - `loans`: Pembayaran pinjaman
+    - `orders`: Pesanan marketplace
+    - `withdrawals`: Penarikan simpanan
+    - `programs`: Transaksi program tabungan (setoran, penarikan, booking, pengembalian)
+    - `shu`: SHU yang sudah dibayarkan
+  - `loans` juga memuat pencairan pinjaman (`loan_disbursement`)
+  - `status` (optional): Filter berdasarkan status transaksi
+  - `date_from` (optional): Filter dari tanggal (YYYY-MM-DD)
+  - `date_to` (optional): Filter sampai tanggal (YYYY-MM-DD)
+  - `page` (optional): Nomor halaman
+
+  **Response:**
+  ```json
+  {
+    "success": true,
+    "message": "Daftar transaksi berhasil diambil",
+    "data": [
+      {
+        "id": 1,
+        "type": "savings",
+        "type_label": "Simpanan",
+        "reference_number": "TRX-20250115-0001",
+        "amount": 100000,
+        "description": "Simpanan Pokok",
+        "status": "confirmed",
+        "status_label": "Dikonfirmasi",
+        "transaction_date": "2025-01-15",
+        "created_at": "2025-01-15T10:00:00.000000Z"
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "current_page": 1,
+        "last_page": 5,
+        "per_page": 15,
+        "total": 75
+      }
+    },
+    "links": {
+      "first": "...",
+      "last": "...",
+      "prev": null,
+      "next": "..."
+    }
+  }
+  ```

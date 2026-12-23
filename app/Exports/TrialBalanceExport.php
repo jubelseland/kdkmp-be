@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use Illuminate\Support\Collection;
 use App\Models\ChartOfAccount;
 use App\Models\Cooperative;
 use App\Models\JournalEntryDetail;
@@ -47,7 +48,7 @@ class TrialBalanceExport implements FromCollection, WithColumnWidths, WithCustom
         return 'A5'; // Start data from row 5 (after header rows)
     }
 
-    public function collection()
+    public function collection(): Collection
     {
         $date = Carbon::parse($this->reportDate);
 
@@ -158,7 +159,7 @@ class TrialBalanceExport implements FromCollection, WithColumnWidths, WithCustom
         ];
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): ?array
     {
         // Get cooperative name
         $cooperativeName = $this->cooperative?->name ?? 'Koperasi';

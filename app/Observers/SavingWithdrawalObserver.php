@@ -38,7 +38,7 @@ class SavingWithdrawalObserver
                     break;
 
                 case 'rejected':
-                    if ($oldStatus === 'requested') {
+                    if (in_array($oldStatus, ['requested', 'approved'], true)) {
                         NotificationService::notifyMemberWithdrawalRejected($withdrawal->member, $withdrawal);
                     }
                     break;

@@ -229,7 +229,7 @@ it('menggabungkan ketentuan jenis simpanan ke satu kolom agar tabel muat', funct
     Livewire::test(ListSavingTypes::class)
         ->assertCanSeeTableRecords([$savingType])
         ->assertTableColumnExists('rules')
-        ->assertTableColumnStateSet('rules', ['Wajib', 'Tidak bisa ditarik', 'Tagihan otomatis tgl 10'], $savingType)
+        ->assertTableColumnStateSet('rules', ['Wajib', 'Tidak bisa ditarik', 'Tagihan otomatis'], $savingType)
         ->assertTableColumnDoesNotExist('is_mandatory')
         ->assertTableColumnDoesNotExist('is_withdrawable')
         ->assertTableColumnDoesNotExist('is_auto_generate_monthly');

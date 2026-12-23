@@ -22,7 +22,7 @@ class IndexReportTransactionRequest extends FormRequest
         return [
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
-            'type' => ['sometimes', 'string', Rule::in(['savings', 'loans', 'orders', 'withdrawals'])],
+            'type' => ['sometimes', 'string', Rule::in(['savings', 'loans', 'orders', 'withdrawals', 'programs', 'shu'])],
             'status' => ['sometimes', 'string', 'max:50'],
             'date_from' => ['sometimes', 'date_format:Y-m-d'],
             'date_to' => ['sometimes', 'date_format:Y-m-d', 'after_or_equal:date_from'],

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\InternalMarkers;
+use App\Traits\GuardsFinancialDeletion;
 use App\Traits\TracksGatewayCancellation;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,7 +11,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SavingTransaction extends Model
 {
-    use SoftDeletes, TracksGatewayCancellation;
+    use GuardsFinancialDeletion, SoftDeletes, TracksGatewayCancellation;
 
     protected $fillable = [
         'cooperative_id',
@@ -95,5 +97,16 @@ class SavingTransaction extends Model
     public function memberBankAccount(): BelongsTo
     {
         return $this->belongsTo(MemberBankAccount::class);
+    }
+
+    public function isDeletionLocked(bool $forceDelete = false): bool
+    {
+        return $this->getOriginal('confirmation_status') === 'confirmed';
+    }
+
+    /** Deskripsi untuk client: tanpa penanda teknis jurnal. */
+    public function publicDescription(): ?string
+    {
+        return InternalMarkers::strip($this->description);
     }
 }

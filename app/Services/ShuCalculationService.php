@@ -57,6 +57,9 @@ class ShuCalculationService
             throw new \Exception("Tanggal periode harus sesuai dengan tahun periode ({$periodYear}).");
         }
 
+        app(JournalEntryService::class)->assertNoDraftJournals($cooperativeId, $startDate, $endDate, 'Hitung SHU');
+        $this->assertNoUndistributedEarlierPeriod($cooperativeId, $periodYear);
+
         // Ambil data income statement dari FinancialReportService
         $incomeStatement = $this->financialReportService->getIncomeStatement(
             $cooperativeId,
@@ -67,14 +70,8 @@ class ShuCalculationService
         $allocationSetting = $this->getActiveAllocationSetting($cooperativeId);
 
         // Hitung SHU dari income statement (PHU): laba sebelum pajak, pajak, laba bersih.
-        // Pajak: dari jurnal Beban Pajak (5210) bila ada; jika belum, estimasi dari config accounting.php.
-        $totalRevenue = $incomeStatement['total_revenue'] ?? 0;
-        $totalCOGS = $incomeStatement['total_cogs'] ?? 0;
-        $totalExpenses = $incomeStatement['total_expenses'] ?? 0;
-        $shuBeforeTax = $incomeStatement['income_before_tax'] ?? ($totalRevenue - $totalCOGS - $totalExpenses);
-        $fallbackTax = $totalRevenue * (float) config('accounting.fallback_tax_rate_on_revenue', 0.005);
-        $taxAmount = $incomeStatement['tax'] ?? $fallbackTax;
-        $shuAmount = $incomeStatement['net_income'] ?? ($shuBeforeTax - $taxAmount);
+        // Pajak wajib sudah dijurnal (5210) bila koperasi untung; lihat resolveFigures().
+        ['totalRevenue' => $totalRevenue, 'totalCOGS' => $totalCOGS, 'totalExpenses' => $totalExpenses, 'shuBeforeTax' => $shuBeforeTax, 'taxAmount' => $taxAmount, 'shuAmount' => $shuAmount, 'priorLossOffset' => $priorLossOffset] = $this->resolveFigures($incomeStatement, $periodYear, $cooperativeId, $startDate);
 
         // Pastikan SHU tidak negatif (jika negatif, berarti rugi)
         if ($shuAmount < 0) {
@@ -93,6 +90,7 @@ class ShuCalculationService
             $shuBeforeTax,
             $taxAmount,
             $shuAmount,
+            $priorLossOffset,
             $allocationSetting,
             $calculatedBy,
             $notes
@@ -108,6 +106,7 @@ class ShuCalculationService
                 'shu_before_tax' => $shuBeforeTax,
                 'tax_amount' => $taxAmount,
                 'shu_amount' => $shuAmount,
+                'prior_loss_offset' => $priorLossOffset,
                 'status' => 'calculated',
                 'calculated_at' => now(),
                 'calculated_by' => $calculatedBy ?? Auth::id(),
@@ -137,6 +136,27 @@ class ShuCalculationService
     }
 
     /**
+     * SHU tahun sebelumnya yang laba dan belum dibagikan harus diselesaikan dulu (dibagikan lewat RAT),
+     * agar tidak ada dua tahun SHU yang menggantung. Periode rugi tidak menghalangi karena memang tak dibagikan.
+     *
+     * @throws \Exception
+     */
+    protected function assertNoUndistributedEarlierPeriod(int $cooperativeId, int $periodYear): void
+    {
+        $pending = ShuPeriod::query()
+            ->where('cooperative_id', $cooperativeId)
+            ->where('period_year', '<', $periodYear)
+            ->whereIn('status', ['draft', 'calculated'])
+            ->where('shu_amount', '>', 0)
+            ->orderBy('period_year')
+            ->first();
+
+        if ($pending) {
+            throw new \Exception("SHU tahun {$pending->period_year} masih berstatus {$pending->status} dan belum dibagikan. Bagikan SHU tahun tersebut terlebih dahulu sebelum menghitung SHU tahun {$periodYear}.");
+        }
+    }
+
+    /**
      * Recalculate SHU untuk periode yang sudah ada
      *
      * @throws \Exception
@@ -147,6 +167,9 @@ class ShuCalculationService
             throw new \Exception("Periode SHU tidak dapat dihitung ulang. Status: {$period->status}");
         }
 
+        app(JournalEntryService::class)->assertNoDraftJournals($period->cooperative_id, $period->period_start_date, $period->period_end_date, 'Hitung SHU');
+        $this->assertNoUndistributedEarlierPeriod($period->cooperative_id, (int) $period->period_year);
+
         // Ambil data income statement
         $incomeStatement = $this->financialReportService->getIncomeStatement(
             $period->cooperative_id,
@@ -154,13 +177,7 @@ class ShuCalculationService
             $period->period_end_date
         );
 
-        $totalRevenue = $incomeStatement['total_revenue'] ?? 0;
-        $totalCOGS = $incomeStatement['total_cogs'] ?? 0;
-        $totalExpenses = $incomeStatement['total_expenses'] ?? 0;
-        $shuBeforeTax = $incomeStatement['income_before_tax'] ?? ($totalRevenue - $totalCOGS - $totalExpenses);
-        $fallbackTax = $totalRevenue * (float) config('accounting.fallback_tax_rate_on_revenue', 0.005);
-        $taxAmount = $incomeStatement['tax'] ?? $fallbackTax;
-        $shuAmount = $incomeStatement['net_income'] ?? ($shuBeforeTax - $taxAmount);
+        ['totalRevenue' => $totalRevenue, 'totalCOGS' => $totalCOGS, 'totalExpenses' => $totalExpenses, 'shuBeforeTax' => $shuBeforeTax, 'taxAmount' => $taxAmount, 'shuAmount' => $shuAmount, 'priorLossOffset' => $priorLossOffset] = $this->resolveFigures($incomeStatement, (int) $period->period_year, $period->cooperative_id, Carbon::parse($period->period_start_date));
 
         $allocationSetting = $this->getActiveAllocationSetting($period->cooperative_id);
 
@@ -172,6 +189,7 @@ class ShuCalculationService
             $shuBeforeTax,
             $taxAmount,
             $shuAmount,
+            $priorLossOffset,
             $allocationSetting,
             $calculatedBy
         ) {
@@ -182,6 +200,7 @@ class ShuCalculationService
                 'shu_before_tax' => $shuBeforeTax,
                 'tax_amount' => $taxAmount,
                 'shu_amount' => $shuAmount,
+                'prior_loss_offset' => $priorLossOffset,
                 'status' => 'calculated',
                 'calculated_at' => now(),
                 'calculated_by' => $calculatedBy ?? Auth::id(),
@@ -193,6 +212,40 @@ class ShuCalculationService
 
             return $period->fresh();
         });
+    }
+
+    /**
+     * Ambil angka PHU dari laporan laba rugi. Bila koperasi untung, pajak harus sudah dijurnal dan
+     * diposting ke Beban Pajak (5210); estimasi dari pendapatan tidak dipakai lagi karena angkanya
+     * bisa berbeda dengan jurnal yang nanti dibuat. Bila rugi, tidak ada pajak.
+     *
+     * @param  array<string, mixed>  $incomeStatement
+     * @return array{totalRevenue: float, totalCOGS: float, totalExpenses: float, shuBeforeTax: float, taxAmount: float, shuAmount: float}
+     *
+     * @throws \Exception
+     */
+    protected function resolveFigures(array $incomeStatement, int $periodYear, int $cooperativeId, Carbon $startDate): array
+    {
+        $totalRevenue = (float) ($incomeStatement['total_revenue'] ?? 0);
+        $totalCOGS = (float) ($incomeStatement['total_cogs'] ?? 0);
+        $totalExpenses = (float) ($incomeStatement['total_expenses'] ?? 0);
+        $shuBeforeTax = (float) ($incomeStatement['income_before_tax'] ?? ($totalRevenue - $totalCOGS - $totalExpenses));
+        $taxIsBooked = ($incomeStatement['tax_source'] ?? null) === 'booked';
+
+        if ($shuBeforeTax > 0 && ! $taxIsBooked) {
+            throw new \Exception("Beban pajak (akun 5210) tahun {$periodYear} belum dijurnal dan diposting. Catat dan posting jurnal pajak (Debit Beban Pajak, Kredit Utang Pajak) terlebih dahulu, lalu hitung SHU.");
+        }
+
+        $taxAmount = $taxIsBooked ? (float) ($incomeStatement['tax'] ?? 0) : 0.0;
+        $netIncome = $shuBeforeTax - $taxAmount;
+
+        // Rugi tahun-tahun sebelumnya yang belum tertutup dikurangkan dari laba tahun ini sebelum dibagikan.
+        $priorLossOffset = $netIncome > 0
+            ? min($netIncome, $this->financialReportService->getAccumulatedLossUntil($cooperativeId, $startDate->copy()->subDay()))
+            : 0.0;
+        $shuAmount = $netIncome - $priorLossOffset;
+
+        return compact('totalRevenue', 'totalCOGS', 'totalExpenses', 'shuBeforeTax', 'taxAmount', 'shuAmount', 'priorLossOffset');
     }
 
     /**

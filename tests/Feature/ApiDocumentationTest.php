@@ -173,8 +173,32 @@ it('mengambil parameter, body, dan kode error dari kode sumber', function () {
         ->toContain('member_not_found', 'saving.account_not_found')
         ->and($operations['POST /auth/login']['responses'][401]['content']['application/json']['schema']['properties']['code']['enum'])
         ->toBe(['auth.invalid_credentials'])
-        ->and(collect($operations['GET /articles']['parameters'])->pluck('name'))->toContain('page', 'per_page', 'search')
-        ->and($operations['GET /reports/download-ad']['responses'][200]['content'])->toHaveKey('application/pdf');
+        ->and(collect($operations['GET /articles']['parameters'])->pluck('name'))->toContain('page', 'per_page', 'search');
+});
+
+it('mendokumentasikan tipe nominal dan isi daftar tanpa skema kosong', function () {
+    $operations = apiSpecificationOperations();
+    $schemas = apiSpecification()['components']['schemas'];
+
+    $totalBalance = $operations['GET /savings/total-balance']['responses'][200]['content']['application/json']['schema']['properties']['data']['properties'];
+    $payment = $operations['POST /savings/deposit']['responses'][201]['content']['application/json']['schema']['properties']['data']['properties']['payment'];
+
+    expect($totalBalance['total_deposits']['type'])->toBe('number')
+        ->and($totalBalance['total_withdrawals']['type'])->toBe('number')
+        ->and($totalBalance['balance_by_type']['items']['properties']['total_balance']['type'])->toBe('number')
+        ->and($payment['properties']['virtual_account_no']['type'])->toBe(['string', 'null'])
+        ->and($payment['properties']['amount']['type'])->toBe('number')
+        ->and($schemas['NotificationResource']['properties']['title']['type'])->toBe('string')
+        ->and($schemas['LoanListResource']['properties']['collateral_file']['items']['type'])->toBe('string')
+        ->and($schemas['OrderMutationResource']['properties']['id']['type'])->toBe('integer')
+        ->and($schemas['ShippingQuoteResource']['properties']['total_fee']['type'])->toBe('number')
+        ->and($schemas['CartStoreGroupResource']['properties']['items']['items']['$ref'])->toEndWith('/CartItemResource');
+
+    foreach ($schemas as $name => $schema) {
+        foreach ($schema['properties'] ?? [] as $property => $definition) {
+            expect($definition)->not->toBe([], "{$name}.{$property} tanpa tipe");
+        }
+    }
 });
 
 it('menelusuri kode error lewat service dan factory exception', function () {

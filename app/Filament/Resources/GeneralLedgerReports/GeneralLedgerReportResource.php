@@ -16,6 +16,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use UnitEnum;
 
@@ -49,96 +50,37 @@ class GeneralLedgerReportResource extends Resource
                     ->searchable()
                     ->sortable()
                     ->wrap(),
-                TextColumn::make('total_debit')
-                    ->label('Total Debit')
-                    ->money('IDR', decimalPlaces: 0)
+                TextColumn::make('opening')
+                    ->label('Saldo Awal')
                     ->alignEnd()
-                    ->placeholder('-')
-                    ->description(function ($record) {
-                        $beginningDebit = $record->beginning_debit ?? 0;
-                        $periodDebit = $record->period_debit ?? 0;
-                        if ($beginningDebit > 0 || $periodDebit > 0) {
-                            return 'Awal: '.number_format($beginningDebit, 0, ',', '.').' | Periode: '.number_format($periodDebit, 0, ',', '.');
-                        }
-
-                        return null;
-                    }),
-                TextColumn::make('total_credit')
-                    ->label('Total Kredit')
-                    ->money('IDR', decimalPlaces: 0)
+                    ->state(fn ($record): string => self::balanceText((float) $record->beginning_debit, (float) $record->beginning_credit)),
+                TextColumn::make('period_debit')
+                    ->label('Debit Periode')
                     ->alignEnd()
-                    ->placeholder('-')
-                    ->description(function ($record) {
-                        $beginningCredit = $record->beginning_credit ?? 0;
-                        $periodCredit = $record->period_credit ?? 0;
-                        if ($beginningCredit > 0 || $periodCredit > 0) {
-                            return 'Awal: '.number_format($beginningCredit, 0, ',', '.').' | Periode: '.number_format($periodCredit, 0, ',', '.');
-                        }
-
-                        return null;
-                    }),
-                TextColumn::make('balance')
-                    ->label('Saldo')
-                    ->money('IDR', decimalPlaces: 0)
+                    ->formatStateUsing(fn ($state): string => self::amountText((float) $state)),
+                TextColumn::make('period_credit')
+                    ->label('Kredit Periode')
                     ->alignEnd()
-                    ->state(function ($record) {
-                        // Total sudah include saldo awal (beginning + period)
-                        $debit = $record->total_debit ?? 0;
-                        $credit = $record->total_credit ?? 0;
-                        $balance = $record->normal_balance === 'debit' ? $debit - $credit : $credit - $debit;
-
-                        return $balance;
-                    })
-                    ->color(fn ($state): string => $state < 0 ? 'danger' : ($state > 0 ? 'success' : 'gray'))
-                    ->description(function ($record) {
-                        $beginningDebit = $record->beginning_debit ?? 0;
-                        $beginningCredit = $record->beginning_credit ?? 0;
-                        $beginningBalance = $record->normal_balance === 'debit'
-                            ? $beginningDebit - $beginningCredit
-                            : $beginningCredit - $beginningDebit;
-
-                        if (abs($beginningBalance) > 0.01) {
-                            $side = $beginningBalance >= 0 ? 'Debit' : 'Kredit';
-
-                            return 'Saldo Awal: '.$side.' '.number_format(abs($beginningBalance), 0, ',', '.');
-                        }
-
-                        return null;
-                    }),
+                    ->formatStateUsing(fn ($state): string => self::amountText((float) $state)),
+                TextColumn::make('closing')
+                    ->label('Saldo Akhir')
+                    ->alignEnd()
+                    ->weight('bold')
+                    ->state(fn ($record): string => self::balanceText((float) $record->total_debit, (float) $record->total_credit)),
             ])
             ->actions([
                 Action::make('view_detail')
                     ->label('Riwayat')
                     ->icon('heroicon-o-eye')
-                    ->color('info')
+                    ->color('gray')
                     ->modalHeading(fn ($record) => "Buku Besar Detail - {$record->code} - {$record->name}")
                     ->modalWidth('6xl')
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Tutup')
                     ->modalContent(function ($record, $livewire) {
-                        // Get date range from parent component's table filters
-                        $startDate = Carbon::now()->startOfMonth()->format('Y-m-d');
-                        $endDate = Carbon::now()->format('Y-m-d');
-
-                        // Access tableFilters from parent component (ListGeneralLedgerReports)
-                        // $livewire should be the page component instance
-                        if ($livewire && property_exists($livewire, 'tableFilters')) {
-                            $filters = $livewire->tableFilters ?? [];
-                            if (isset($filters['date_range']['start_date'])) {
-                                try {
-                                    $startDate = Carbon::parse($filters['date_range']['start_date'])->format('Y-m-d');
-                                } catch (\Exception $e) {
-                                    // Use default
-                                }
-                            }
-                            if (isset($filters['date_range']['end_date'])) {
-                                try {
-                                    $endDate = Carbon::parse($filters['date_range']['end_date'])->format('Y-m-d');
-                                } catch (\Exception $e) {
-                                    // Use default
-                                }
-                            }
-                        }
+                        $period = self::periodFromFilters($livewire->tableFilters ?? []);
+                        $startDate = $period['start'];
+                        $endDate = $period['end'];
 
                         // Use Livewire component
                         return view('filament.resources.general-ledger-reports.components.ledger-detail-modal', [
@@ -149,6 +91,13 @@ class GeneralLedgerReportResource extends Resource
                     }),
             ])
             ->filters([
+                Filter::make('hide_empty')
+                    ->label('Sembunyikan akun tanpa transaksi')
+                    ->toggle()
+                    ->default()
+                    // Filter biasa dibungkus kondisi WHERE, sedangkan akun tanpa transaksi disaring dengan HAVING.
+                    ->baseQuery(fn ($query) => $query->havingRaw('(total_debit + total_credit) > 0')),
+
                 Filter::make('date_range')
                     ->form([
                         DatePicker::make('start_date')
@@ -206,8 +155,63 @@ class GeneralLedgerReportResource extends Resource
                     }),
             ])
             ->filtersFormColumns(2)
+            ->contentFooter(fn ($livewire): View => view('filament.resources.general-ledger-reports.components.ledger-footer', [
+                'totals' => self::totals($livewire->getFilteredTableQuery()->get()),
+            ]))
             ->paginated(false)
             ->defaultSort('code');
+    }
+
+    /**
+     * Rentang tanggal yang dipilih di filter halaman; bawaannya awal bulan sampai hari ini.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array{start: string, end: string}
+     */
+    public static function periodFromFilters(array $filters): array
+    {
+        $parse = function (mixed $value, Carbon $default): string {
+            try {
+                return filled($value) ? Carbon::parse($value)->format('Y-m-d') : $default->format('Y-m-d');
+            } catch (\Exception) {
+                return $default->format('Y-m-d');
+            }
+        };
+
+        return [
+            'start' => $parse($filters['date_range']['start_date'] ?? null, Carbon::now()->startOfMonth()),
+            'end' => $parse($filters['date_range']['end_date'] ?? null, Carbon::now()),
+        ];
+    }
+
+    /** Nilai bersih debit dikurangi kredit, ditulis dengan sisinya (D atau K). */
+    public static function balanceText(float $debit, float $credit): string
+    {
+        $net = round($debit - $credit, 2);
+
+        return abs($net) < 0.01 ? '-' : 'Rp '.number_format(abs($net), 0, ',', '.').' '.($net > 0 ? 'D' : 'K');
+    }
+
+    public static function amountText(float $amount): string
+    {
+        return abs($amount) < 0.01 ? '-' : 'Rp '.number_format($amount, 0, ',', '.');
+    }
+
+    /**
+     * @param  iterable<int, ChartOfAccount>  $records
+     * @return array{period_debit: float, period_credit: float, closing_net: float}
+     */
+    public static function totals(iterable $records): array
+    {
+        $totals = ['period_debit' => 0.0, 'period_credit' => 0.0, 'closing_net' => 0.0];
+
+        foreach ($records as $record) {
+            $totals['period_debit'] += (float) $record->period_debit;
+            $totals['period_credit'] += (float) $record->period_credit;
+            $totals['closing_net'] += (float) $record->total_debit - (float) $record->total_credit;
+        }
+
+        return $totals;
     }
 
     public static function getPages(): array

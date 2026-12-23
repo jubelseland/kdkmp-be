@@ -7,69 +7,27 @@ count($incomeStatement['expenses']) > 0;
 @endphp
 
 @if(!$hasData)
-<div class="flex items-center justify-center min-h-[400px]">
-  <div class="text-center max-w-2xl w-full px-4">
-    <!-- Icon -->
-    <div class="mx-auto flex items-center justify-center h-20 w-20 rounded-full bg-gray-100 dark:bg-gray-800 mb-6">
-      <svg class="h-12 w-12 text-gray-400 dark:text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-      </svg>
-    </div>
-
-    <!-- Heading -->
-    <h3 class="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-      Tidak Ada Data Laporan
-    </h3>
-
-    <!-- Description -->
-    <p class="text-gray-600 dark:text-gray-400 mb-6">
-      Tidak ada data transaksi untuk periode yang dipilih.
+@php $activityYears = $this->getYearsWithActivity(); @endphp
+<x-filament::section>
+  <div style="text-align:center;padding:32px 16px;">
+    <h3 style="font-size:1.125rem;font-weight:600;margin-bottom:6px;">Belum ada transaksi pada periode ini</h3>
+    <p style="opacity:.7;margin-bottom:16px;">
+      Periode {{ \Carbon\Carbon::parse($incomeStatement['period_start'])->format('d/m/Y') }} sampai {{ \Carbon\Carbon::parse($incomeStatement['period_end'])->format('d/m/Y') }}
+      belum memiliki jurnal pendapatan atau beban yang diposting.
     </p>
 
-    <!-- Period Info Card -->
-    <div class="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-lg p-4 mb-6">
-      <div class="flex items-center justify-center gap-2 mb-2">
-        <svg class="h-5 w-5 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-        </svg>
-        <span class="text-sm font-semibold text-primary-700 dark:text-primary-300">Periode Laporan</span>
-      </div>
-      <p class="text-center text-lg font-medium text-primary-900 dark:text-primary-100">
-        {{ \Carbon\Carbon::parse($incomeStatement['period_start'])->format('d/m/Y') }} - {{ \Carbon\Carbon::parse($incomeStatement['period_end'])->format('d/m/Y') }}
-      </p>
+    @if(count($activityYears) > 0)
+    <p style="margin-bottom:10px;">Jurnal pendapatan atau beban yang sudah diposting ada di tahun:</p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;">
+      @foreach($activityYears as $year)
+      <x-filament::button size="sm" wire:click="setYear({{ $year }})">Lihat tahun {{ $year }}</x-filament::button>
+      @endforeach
     </div>
-
-    <!-- Instructions -->
-    <div class="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-6 border border-gray-200 dark:border-gray-700">
-      <h4 class="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-        <svg class="h-5 w-5 text-gray-500 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-        Untuk melihat data laporan PHU, pastikan:
-      </h4>
-      <ul class="space-y-3 text-left">
-        <li class="flex items-start gap-3">
-          <svg class="h-5 w-5 text-success-500 dark:text-success-400 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-          </svg>
-          <span class="text-gray-700 dark:text-gray-300">Sudah ada transaksi jurnal yang di-posting dalam periode tersebut</span>
-        </li>
-        <li class="flex items-start gap-3">
-          <svg class="h-5 w-5 text-success-500 dark:text-success-400 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-          </svg>
-          <span class="text-gray-700 dark:text-gray-300">Transaksi menggunakan akun dengan kategori: Pendapatan, HPP, atau Beban</span>
-        </li>
-        <li class="flex items-start gap-3">
-          <svg class="h-5 w-5 text-success-500 dark:text-success-400 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-          </svg>
-          <span class="text-gray-700 dark:text-gray-300">Periode yang dipilih sudah benar</span>
-        </li>
-      </ul>
-    </div>
+    @else
+    <p style="opacity:.7;">Belum ada jurnal pendapatan atau beban yang diposting. Jurnal berstatus draf tidak ikut dihitung.</p>
+    @endif
   </div>
-</div>
+</x-filament::section>
 @else
 
 <!-- Income Statement View -->
@@ -82,29 +40,7 @@ count($incomeStatement['expenses']) > 0;
   ->sum('amount');
   @endphp
 
-  <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
-    <x-filament::section>
-      <x-slot name="heading">Total Pendapatan</x-slot>
-      <div class="text-2xl font-bold text-info-600">
-        Rp {{ number_format($incomeStatement['total_revenue'], 0, ',', '.') }}
-      </div>
-    </x-filament::section>
-
-    <x-filament::section>
-      <x-slot name="heading">Total HPP</x-slot>
-      <div class="text-2xl font-bold text-danger-600">
-        Rp {{ number_format($incomeStatement['total_cogs'], 0, ',', '.') }}
-      </div>
-    </x-filament::section>
-
-    <x-filament::section>
-      <x-slot name="heading">Total Beban</x-slot>
-      {{-- Widget menampilkan total beban dari service (semua beban termasuk 5401) --}}
-      <div class="text-2xl font-bold text-danger-600">
-        Rp {{ number_format($incomeStatement['total_expenses'], 0, ',', '.') }}
-      </div>
-    </x-filament::section>
-
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
     <x-filament::section>
       <x-slot name="heading">SHU Sebelum Pajak</x-slot>
       <div class="text-2xl font-bold {{ $incomeStatement['income_before_tax'] >= 0 ? 'text-success-600' : 'text-danger-600' }}">
@@ -119,6 +55,31 @@ count($incomeStatement['expenses']) > 0;
       </div>
     </x-filament::section>
   </div>
+
+  @php $memberSummary = $incomeStatement['member_summary'] ?? null; @endphp
+  @if($memberSummary && (($memberSummary['member'] ?? 0) + ($memberSummary['non_member'] ?? 0)) > 0)
+  <x-filament::section>
+    <x-slot name="heading">Pendapatan Usaha: Anggota dan Non Anggota</x-slot>
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div>
+        <div class="text-sm text-gray-500 dark:text-gray-400">Dari anggota</div>
+        <div class="text-xl font-bold text-success-600">Rp {{ number_format($memberSummary['member'], 0, ',', '.') }}</div>
+      </div>
+      <div>
+        <div class="text-sm text-gray-500 dark:text-gray-400">Dari non anggota</div>
+        <div class="text-xl font-bold text-warning-600">Rp {{ number_format($memberSummary['non_member'], 0, ',', '.') }}</div>
+      </div>
+      <div>
+        <div class="text-sm text-gray-500 dark:text-gray-400">Porsi dari anggota</div>
+        <div class="text-xl font-bold">{{ number_format($memberSummary['member_percentage'], 1, ',', '.') }}%</div>
+      </div>
+      <div>
+        <div class="text-sm text-gray-500 dark:text-gray-400">Belum dibedakan</div>
+        <div class="text-xl font-bold">Rp {{ number_format($memberSummary['undifferentiated'], 0, ',', '.') }}</div>
+      </div>
+    </div>
+  </x-filament::section>
+  @endif
 
   <!-- Hierarchical Table -->
   <x-filament::section>
@@ -159,7 +120,7 @@ count($incomeStatement['expenses']) > 0;
 
           @foreach($revenues as $revenue)
           <tr>
-            <td class="px-8 py-2 text-sm text-gray-900 dark:text-gray-100">{{ $revenue['code'] }}</td>
+            <td class="px-8 py-2 text-sm text-gray-900 dark:text-gray-100"><x-filament::link tag="button" type="button" wire:click="mountAction('ledger', { code: '{{ $revenue['code'] }}' })">{{ $revenue['code'] }}</x-filament::link></td>
             <td class="px-4 py-2 text-sm text-gray-700 dark:text-gray-300">{{ $revenue['name'] }}</td>
             <td class="px-4 py-2 text-sm text-right text-success-600 dark:text-success-400 font-medium">
               Rp {{ number_format($revenue['amount'], 0, ',', '.') }}
@@ -176,7 +137,7 @@ count($incomeStatement['expenses']) > 0;
           @if($unitCOGS > 0)
           @foreach($unitCogs as $cogs)
           <tr>
-            <td class="px-8 py-2 text-sm text-gray-900 dark:text-gray-100">{{ $cogs['code'] }}</td>
+            <td class="px-8 py-2 text-sm text-gray-900 dark:text-gray-100"><x-filament::link tag="button" type="button" wire:click="mountAction('ledger', { code: '{{ $cogs['code'] }}' })">{{ $cogs['code'] }}</x-filament::link></td>
             <td class="px-4 py-2 text-sm text-gray-700 dark:text-gray-300">{{ $cogs['name'] }}</td>
             <td class="px-4 py-2 text-sm text-right text-danger-600 dark:text-danger-400 font-medium">
               Rp {{ number_format($cogs['amount'], 0, ',', '.') }}
@@ -221,7 +182,7 @@ count($incomeStatement['expenses']) > 0;
           {{-- Jangan tampilkan 5401 di blok BEBAN, karena sudah ditampilkan di blok Pendapatan/Beban Lain-lain --}}
           @if(($expense['code'] ?? null) !== '5401')
           <tr>
-            <td class="px-6 py-2 text-sm text-gray-900 dark:text-gray-100">{{ $expense['code'] }}</td>
+            <td class="px-6 py-2 text-sm text-gray-900 dark:text-gray-100"><x-filament::link tag="button" type="button" wire:click="mountAction('ledger', { code: '{{ $expense['code'] }}' })">{{ $expense['code'] }}</x-filament::link></td>
             <td class="px-4 py-2 text-sm text-gray-700 dark:text-gray-300">{{ $expense['name'] }}</td>
             <td class="px-4 py-2 text-sm text-right text-danger-600 dark:text-danger-400 font-medium">
               Rp {{ number_format($expense['amount'], 0, ',', '.') }}
@@ -232,7 +193,11 @@ count($incomeStatement['expenses']) > 0;
 
           <!-- Total Beban (exclude 5401) -->
           <tr class="bg-danger-100 dark:bg-danger-900/30">
-            <td colspan="2" class="px-4 py-2 font-bold text-danger-700 dark:text-danger-400">Total Beban</td>
+            <td colspan="2" class="px-4 py-2 font-bold text-danger-700 dark:text-danger-400">Total Beban
+              @if(($bebanLainLain ?? 0) > 0 || collect($incomeStatement['expenses'] ?? [])->contains(fn ($e) => ($e['code'] ?? null) === '5401'))
+              <span class="block text-xs font-normal text-gray-500 dark:text-gray-400">Belum termasuk akun 5401, lihat bagian Pendapatan/Beban Lain-lain di bawah.</span>
+              @endif
+            </td>
             <td class="px-4 py-2 text-right font-bold text-danger-700 dark:text-danger-400">
               Rp {{ number_format($displayTotalExpenses, 0, ',', '.') }}
             </td>
@@ -264,7 +229,7 @@ count($incomeStatement['expenses']) > 0;
           @if($totalOtherIncome > 0)
           @foreach($allOtherIncome as $otherIncome)
           <tr>
-            <td class="px-6 py-2 text-sm text-gray-900 dark:text-gray-100">{{ $otherIncome['code'] }}</td>
+            <td class="px-6 py-2 text-sm text-gray-900 dark:text-gray-100"><x-filament::link tag="button" type="button" wire:click="mountAction('ledger', { code: '{{ $otherIncome['code'] }}' })">{{ $otherIncome['code'] }}</x-filament::link></td>
             <td class="px-4 py-2 text-sm text-gray-700 dark:text-gray-300">{{ $otherIncome['name'] }}</td>
             <td class="px-4 py-2 text-sm text-right text-success-600 dark:text-success-400 font-medium">
               Rp {{ number_format($otherIncome['amount'], 0, ',', '.') }}
@@ -275,7 +240,7 @@ count($incomeStatement['expenses']) > 0;
 
           @if($bebanLainLain > 0)
           <tr>
-            <td class="px-6 py-2 text-sm text-gray-900 dark:text-gray-100">5401</td>
+            <td class="px-6 py-2 text-sm text-gray-900 dark:text-gray-100"><x-filament::link tag="button" type="button" wire:click="mountAction('ledger', { code: '5401' })">5401</x-filament::link></td>
             <td class="px-4 py-2 text-sm text-gray-700 dark:text-gray-300">{{ $bebanLainLainName }}</td>
             <td class="px-4 py-2 text-sm text-right text-danger-600 dark:text-danger-400 font-medium">
               Rp {{ number_format($bebanLainLain, 0, ',', '.') }}

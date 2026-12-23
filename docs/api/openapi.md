@@ -52,7 +52,7 @@ Perubahan berikut ikut otomatis:
 Agar tetap terbaca:
 
 - Beri `@mixin \App\Models\NamaModel` pada resource yang membungkus model.
-- Resource yang membungkus array perlu `/** @var array{...} */` di atas tiap key (contoh: `ReportSummaryResource`).
+- Resource yang membungkus array perlu `/** @var array{...} */` di atas tiap key (contoh: `CooperativeInformationResource`).
 - Balas lewat method trait `ApiResponse`. Method sukses baru harus ditambahkan di `app/Support/ApiDocs/ApiResponseTypeExtension.php`.
 - Tulis status dan `code` error sebagai nilai literal; nilai yang dirakit saat runtime tidak terbaca.
 - Teks pengantar ada di `resources/api-docs/introduction.txt`.

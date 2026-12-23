@@ -4,17 +4,25 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
-use Illuminate\Foundation\Auth\User as AuthUser;
 use App\Models\Product;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Foundation\Auth\User as AuthUser;
 
 class ProductPolicy
 {
     use HandlesAuthorization;
-    
+
+    public const VIEW_STOCK_CARD_PERMISSION = 'ViewStockCard:Product';
+
     public function viewAny(AuthUser $authUser): bool
     {
         return $authUser->can('ViewAny:Product');
+    }
+
+    /** Kartu stok: riwayat perubahan stok produk toko resmi. */
+    public function viewStockCard(AuthUser $authUser, Product $product): bool
+    {
+        return $authUser->can(self::VIEW_STOCK_CARD_PERMISSION);
     }
 
     public function view(AuthUser $authUser, Product $product): bool
@@ -66,5 +74,4 @@ class ProductPolicy
     {
         return $authUser->can('Reorder:Product');
     }
-
 }

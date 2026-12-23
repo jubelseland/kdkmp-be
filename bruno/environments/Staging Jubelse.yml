@@ -1,0 +1,27 @@
+name: Staging Jubelse
+color: "#2F6FB0"
+variables:
+  - name: base_url
+    value: https://dev-kdkmp.jubelse.com/api/v1
+  - name: base_url_inbound
+    value: https://dev-kdkmp.jubelse.com/api
+  - secret: true
+    name: token
+  - name: user_id
+    value:
+      type: number
+      data: "6"
+  - name: user_name
+    value: Burhan
+  - name: user_email
+    value: burhan@gmail.com
+  - name: gateway_session_id
+    value: ""
+  - name: gateway_va_number
+    value: ""
+  - name: gateway_amount
+    value: ""
+  - name: gateway_trx_id
+    value: ""
+  - secret: true
+    name: btn_api_secret

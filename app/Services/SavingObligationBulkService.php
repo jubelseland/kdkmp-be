@@ -27,7 +27,7 @@ class SavingObligationBulkService
 
         if ($savingTypes->isEmpty()) {
             throw SavingOperationException::unprocessable(
-                'Tidak ada jenis simpanan yang diaktifkan untuk auto-generate bulanan. Silakan aktifkan fitur "Auto Generate Bulanan" di pengaturan jenis simpanan.',
+                'Tidak ada jenis simpanan yang memakai tagihan otomatis. Aktifkan "Tagihan Otomatis Bulanan" di pengaturan Jenis Simpanan.',
                 'saving.no_auto_generate_types',
             );
         }
@@ -39,7 +39,7 @@ class SavingObligationBulkService
 
         if ($members->isEmpty()) {
             throw SavingOperationException::unprocessable(
-                'Tidak ada anggota aktif untuk generate tagihan.',
+                'Tidak ada anggota aktif untuk dibuatkan tagihan.',
                 'saving.no_active_members',
             );
         }
@@ -132,15 +132,19 @@ class SavingObligationBulkService
         });
     }
 
-    public function releaseAll(int $cooperativeId, int $periodYear, int $periodMonth): SavingObligationReleaseResult
+    /**
+     * @param  list<int>|null  $savingTypeIds  null berarti semua jenis simpanan
+     */
+    public function releaseAll(int $cooperativeId, int $periodYear, int $periodMonth, ?array $savingTypeIds = null): SavingObligationReleaseResult
     {
-        return DB::transaction(function () use ($cooperativeId, $periodYear, $periodMonth): SavingObligationReleaseResult {
+        return DB::transaction(function () use ($cooperativeId, $periodYear, $periodMonth, $savingTypeIds): SavingObligationReleaseResult {
             $obligations = SavingObligation::query()
                 ->with(['member', 'savingType'])
                 ->where('cooperative_id', $cooperativeId)
                 ->where('period_year', $periodYear)
                 ->where('period_month', $periodMonth)
                 ->where('is_release', false)
+                ->when($savingTypeIds !== null, fn ($query) => $query->whereIn('saving_type_id', $savingTypeIds))
                 ->lockForUpdate()
                 ->get();
 

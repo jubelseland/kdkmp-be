@@ -2,6 +2,7 @@
 
 namespace App\Exports\ProgramTabungan;
 
+use Illuminate\Support\Collection;
 use App\Models\ProgramObligation;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
@@ -30,7 +31,7 @@ class ProgramObligationExport implements FromCollection, WithHeadings, WithMappi
     $this->endDate = $endDate;
   }
 
-  public function collection()
+  public function collection(): Collection
   {
     $query = ProgramObligation::with([
       'programAccount.member',
@@ -131,7 +132,7 @@ class ProgramObligationExport implements FromCollection, WithHeadings, WithMappi
     ];
   }
 
-  public function styles(Worksheet $sheet)
+  public function styles(Worksheet $sheet): ?array
   {
     // Header styling - Background merah dengan teks putih
     $sheet->getStyle('A1:L1')->applyFromArray([

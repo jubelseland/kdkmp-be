@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\ChartOfAccount;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryDetail;
+use App\Support\AccountCodes;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +37,12 @@ class JournalEntryService
             $journalEntry->journal_date,
             'Posting jurnal'
         );
+
+        if ($journalEntry->isGeneratedCarryForward()) {
+            throw new \Exception('Jurnal saldo awal otomatis ini tidak boleh diposting karena saldo tahun lalu akan terhitung dua kali. Hapus jurnalnya.');
+        }
+
+        $this->assertNoOtherPostedOpeningBalance($journalEntry);
 
         // Validate that journal can be posted
         if (! $journalEntry->canBePosted()) {
@@ -81,6 +89,32 @@ class JournalEntryService
     }
 
     /**
+     * Saldo awal kedua pada tanggal yang sama membuat neraca dobel. Jurnal yang sudah dibalik tidak dihitung.
+     *
+     * @throws \Exception
+     */
+    private function assertNoOtherPostedOpeningBalance(JournalEntry $journalEntry): void
+    {
+        if ($journalEntry->journal_type !== 'opening_balance') {
+            return;
+        }
+
+        $existing = JournalEntry::query()
+            ->where('cooperative_id', $journalEntry->cooperative_id)
+            ->where('journal_type', 'opening_balance')
+            ->where('status', 'posted')
+            ->whereDate('journal_date', $journalEntry->journal_date)
+            ->whereNull('reversal_of_id')
+            ->whereNull('reversed_at')
+            ->whereKeyNot($journalEntry->getKey())
+            ->value('journal_number');
+
+        if ($existing) {
+            throw new \Exception("Sudah ada jurnal saldo awal yang diposting pada tanggal ini ({$existing}). Balik (reverse) jurnal itu dulu, atau hapus draf ini.");
+        }
+    }
+
+    /**
      * Post multiple journal entries.
      *
      * @param  Collection  $journalEntries
@@ -118,32 +152,32 @@ class JournalEntryService
     {
         $beforeSnapshot = $this->auditTrailService->snapshot($journalEntry->fresh());
 
-        $this->periodLockService->assertUnlocked(
-            (int) $journalEntry->cooperative_id,
-            $journalEntry->journal_date,
-            'Reverse jurnal'
-        );
+        if ($journalEntry->status === 'draft') {
+            throw new \Exception('Jurnal draft belum masuk laporan sehingga tidak perlu dibalik. Hapus saja jurnal ini.');
+        }
 
         if (! $journalEntry->canBeReversed()) {
             throw new \Exception('Jurnal tidak dapat di-reverse. Pastikan jurnal sudah di-posting dan belum di-reverse sebelumnya.');
         }
 
-        return DB::transaction(function () use ($journalEntry, $reason, $beforeSnapshot) {
+        // Periode jurnal asli yang sudah dikunci tidak boleh disentuh, jadi pembaliknya dibukukan pada hari ini.
+        $reverseDate = $this->periodLockService->reversalDate((int) $journalEntry->cooperative_id, $journalEntry->journal_date, 'Reverse jurnal');
+
+        return DB::transaction(function () use ($journalEntry, $reason, $beforeSnapshot, $reverseDate) {
             // Create reverse journal entry
             $reverseJournal = new JournalEntry;
             $reverseJournal->cooperative_id = $journalEntry->cooperative_id;
             $reverseJournal->journal_number = ''; // Will be auto-generated
-            $reverseJournal->journal_date = $journalEntry->journal_date;
+            $reverseJournal->journal_date = $reverseDate;
             $reverseJournal->description = 'Pembalik: '.$journalEntry->description;
             $reverseJournal->journal_type = $journalEntry->journal_type;
             $reverseJournal->status = 'draft';
-            $reverseJournal->posted_by = null;
-            $reverseJournal->posted_at = null;
             $reverseJournal->reversed_by = null;
             $reverseJournal->reversed_at = null;
             $reverseJournal->notes = $reason ? "Alasan reverse: {$reason}" : "Jurnal pembalik untuk {$journalEntry->journal_number}";
             $reverseJournal->reference_type = 'journal_entry';
             $reverseJournal->reference_id = $journalEntry->id;
+            $reverseJournal->reversal_of_id = $journalEntry->id;
             $reverseJournal->save(); // journal_number will be auto-generated in boot()
 
             // Copy details with reversed debit/credit
@@ -156,12 +190,13 @@ class JournalEntryService
                 $reverseDetail->save();
             }
 
-            // Mark original journal as reversed
-            $journalEntry->update([
-                'status' => 'reversed',
-                'reversed_by' => Auth::id(),
-                'reversed_at' => now(),
-            ]);
+            // Jurnal asli tetap terhitung di laporan, jadi pembaliknya ikut diposting agar netonya nol.
+            // Diposting setelah baris lengkap karena jurnal yang sudah diposting terkunci.
+            $reverseJournal->update(['status' => 'posted', 'posted_by' => Auth::id(), 'posted_at' => now()]);
+
+            // Jurnal asli tetap berstatus posted; penanda dibalik cukup reversed_at/reversed_by.
+            // Tanpa event model: periode jurnal asli boleh sudah dikunci, dan pembalik sudah mencatat perubahannya.
+            $journalEntry->forceFill(['reversed_by' => Auth::id(), 'reversed_at' => now()])->saveQuietly();
 
             $this->auditTrailService->log(
                 event: 'reversed',
@@ -194,6 +229,24 @@ class JournalEntryService
     }
 
     /**
+     * Laporan hanya menghitung jurnal posted, jadi jurnal draft di periode ini membuat SHU salah hitung.
+     *
+     * @throws \Exception bila masih ada jurnal draft
+     */
+    public function assertNoDraftJournals(int $cooperativeId, $startDate, $endDate, string $actionLabel): void
+    {
+        $drafts = JournalEntry::query()
+            ->where('cooperative_id', $cooperativeId)
+            ->where('status', 'draft')
+            ->whereBetween('journal_date', [Carbon::parse($startDate)->toDateString(), Carbon::parse($endDate)->toDateString()])
+            ->count();
+
+        if ($drafts > 0) {
+            throw new \Exception("{$actionLabel} ditunda: masih ada {$drafts} jurnal draft pada periode ini. Posting atau hapus jurnal tersebut terlebih dahulu agar angkanya lengkap.");
+        }
+    }
+
+    /**
      * Generate closing entries for a period.
      * Creates 4 journal entries (sesuai standar akuntansi):
      * 1. Close Revenue accounts to Ikhtisar Hasil Usaha (3108)
@@ -208,28 +261,27 @@ class JournalEntryService
      */
     public function generateClosingEntries(int $cooperativeId, string $startDate, string $endDate): array
     {
+        $this->assertNoDraftJournals($cooperativeId, $startDate, $endDate, 'Penutupan buku');
+
         return DB::transaction(function () use ($cooperativeId, $startDate, $endDate) {
             // Get Ikhtisar Hasil Usaha account (3108) - akun perantara untuk jurnal penutup
-            $ikhtisarAccount = ChartOfAccount::where('code', '3108')
-                ->where('is_active', true)
-                ->first();
+            $ikhtisarAccount = AutoJournalService::accountFor(AccountCodes::IKHTISAR_HASIL_USAHA, $cooperativeId);
 
-            if (! $ikhtisarAccount) {
+            if (! $ikhtisarAccount || ! $ikhtisarAccount->is_active) {
                 throw new \Exception('Akun Ikhtisar Hasil Usaha (3108) tidak ditemukan. Pastikan akun Ikhtisar Hasil Usaha sudah dibuat.');
             }
 
-            // Get SHU account (3106 - Sisa Hasil Usaha) - COA sekarang global, tidak perlu filter cooperative_id
-            $shuAccount = ChartOfAccount::where('code', '3106')
-                ->where('is_active', true)
-                ->first();
+            // Akun SHU (3106): akun milik koperasi didahulukan, lalu akun global.
+            $shuAccount = AutoJournalService::accountFor(AccountCodes::SHU, $cooperativeId);
 
-            if (! $shuAccount) {
+            if (! $shuAccount || ! $shuAccount->is_active) {
                 throw new \Exception('Akun SHU (3106 - Sisa Hasil Usaha) tidak ditemukan. Pastikan akun SHU sudah dibuat.');
             }
 
             // Get all income statement accounts with their balances
             // Filter berdasarkan category atau account_type untuk memastikan semua akun income statement terambil
             $accounts = ChartOfAccount::query()
+                ->forCooperative($cooperativeId)
                 ->select([
                     'chart_of_accounts.id',
                     'chart_of_accounts.code',

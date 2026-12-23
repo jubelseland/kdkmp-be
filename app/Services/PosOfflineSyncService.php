@@ -8,6 +8,7 @@ use App\Models\PaymentMethod;
 use App\Models\PosTransaction;
 use App\Models\PosTransactionDetail;
 use App\Models\Product;
+use App\Models\StockMovement;
 use App\Models\Store;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -67,10 +68,12 @@ class PosOfflineSyncService
         $paymentMethod = PaymentMethod::query()
             ->where('cooperative_id', $cooperativeId)
             ->where('is_active', true)
+            ->forCashier()
             ->find($data['payment_method_id']);
 
         // Metode otomatis (gateway) butuh server saat bayar, jadi hanya tunai dan metode manual yang diterima.
-        if (! $paymentMethod || ! $paymentMethod->isManual()) {
+        // Belanja kredit butuh cek limit anggota saat bayar, jadi ditolak untuk kasir offline.
+        if (! $paymentMethod || ! $paymentMethod->isManual() || $paymentMethod->isMemberCredit()) {
             throw new RuntimeException('Metode pembayaran tidak tersedia untuk kasir offline.');
         }
 
@@ -223,6 +226,15 @@ class PosOfflineSyncService
                 // agar stok tidak minus dan tetap cocok dengan lapisan FIFO (syarat checkout berikutnya).
                 if ($shortfall > 0) {
                     Product::query()->whereKey($product->id)->increment('stock_quantity', $shortfall);
+                    app(StockMovementService::class)->record(
+                        $product,
+                        StockMovement::TYPE_ADJUSTMENT,
+                        $shortfall,
+                        $transaction,
+                        $transaction->transaction_number,
+                        $user,
+                        'Kasir offline: stok kurang saat sinkron, stok dikosongkan',
+                    );
                 }
             }
 

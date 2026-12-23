@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\Article\ArticleController;
 use App\Http\Controllers\Api\Auth\AuthController;
+use App\Http\Controllers\Api\Cooperative\CooperativeInformationController;
 use App\Http\Controllers\Api\Courier\CourierBankAccountController;
 use App\Http\Controllers\Api\Courier\CourierOrderController;
 use App\Http\Controllers\Api\Courier\CourierProfileController;
@@ -13,13 +14,16 @@ use App\Http\Controllers\Api\Loan\LoanScheduleController;
 use App\Http\Controllers\Api\Loan\LoanTypeController;
 use App\Http\Controllers\Api\Member\MemberAddressController;
 use App\Http\Controllers\Api\Member\MemberBankAccountController;
+use App\Http\Controllers\Api\Member\MemberPaymentPinController;
 use App\Http\Controllers\Api\Member\MemberResignationController;
 use App\Http\Controllers\Api\Member\NotificationController;
 use App\Http\Controllers\Api\Member\PaymentMethodController;
+use App\Http\Controllers\Api\Member\RatMeetingController;
 use App\Http\Controllers\Api\Member\ShuController;
 use App\Http\Controllers\Api\Order\CartController;
 use App\Http\Controllers\Api\Order\OrderController;
 use App\Http\Controllers\Api\PaymentGatewaySessionController;
+use App\Http\Controllers\Api\Pos\PosPurchaseController;
 use App\Http\Controllers\Api\ProgramTabungan\ProgramAccountController;
 use App\Http\Controllers\Api\ProgramTabungan\ProgramObligationController;
 use App\Http\Controllers\Api\ProgramTabungan\ProgramPackageController;
@@ -31,6 +35,7 @@ use App\Http\Controllers\Api\Saving\SavingTypeController;
 use App\Http\Controllers\Api\Saving\SavingWithdrawalController;
 use App\Http\Controllers\Api\Store\ProductCategoryController;
 use App\Http\Controllers\Api\Store\ProductController;
+use App\Http\Controllers\Api\Store\ProductFavoriteController;
 use App\Http\Controllers\Api\Store\StoreController;
 use Illuminate\Support\Facades\Route;
 
@@ -56,8 +61,6 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
 {
     ApiRouteRegistrationContext::$idempotencyMode = $idempotencyMode;
 
-    Route::middleware('auth:sanctum')->get('/user', [AuthController::class, 'profile']);
-
     /*
     |--------------------------------------------------------------------------
     | Authentication Routes
@@ -73,6 +76,15 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
             Route::post('/reset-password', 'resetPassword');
         });
 
+        // Verifikasi nomor HP sebelum akun dibuat
+        Route::middleware('throttle:registration-otp')->group(function () {
+            Route::post('/register/send-otp', 'sendRegistrationOtp');
+            Route::post('/register/verify-otp', 'verifyRegistrationOtp');
+        });
+
+        // Pilihan pekerjaan dan pendidikan untuk form anggota
+        Route::get('/member-options', 'getMemberOptions');
+
         // Location data for registration form
         Route::get('/provinces', 'getProvinces');
         Route::get('/regencies', 'getRegencies');
@@ -86,12 +98,16 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
             Route::post('/logout', 'logout');
             Route::get('/profile', 'profile');
             Route::get('/member-verification-status', 'getMemberVerificationStatus');
+            Route::get('/membership-terms', 'getMembershipTerms');
 
             Route::middleware('throttle:transactions')->group(function () {
-                Route::put('/profile', 'updateProfile');
+                Route::put('/profile', 'updateProfile')->middleware('phone.verified');
                 Route::put('/email', 'updateEmail');
+                Route::put('/phone', 'updatePhone');
+                Route::post('/phone/send-otp', 'sendPhoneOtp');
+                Route::post('/phone/verify', 'verifyPhone');
                 Route::put('/password', 'updatePassword');
-                Route::post('/verify-member', 'verifyMember');
+                Route::post('/verify-member', 'verifyMember')->middleware('phone.verified');
             });
         });
     });
@@ -106,7 +122,7 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
         // Routes available to all authenticated users
         Route::apiResource('payment-methods', PaymentMethodController::class)->only(['index', 'show']);
 
-        Route::middleware('member.exists')->group(function () {
+        Route::middleware('shopper')->group(function () {
             Route::get('/payments/gateway/sessions/{session}', [PaymentGatewaySessionController::class, 'show'])
                 ->whereNumber('session');
         });
@@ -133,14 +149,16 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
         Route::apiResource('program-types', ProgramTypeController::class)->only(['index', 'show']);
         Route::get('/savings/types', [SavingTypeController::class, 'index']);
 
-        Route::middleware('member.exists')->group(function () {
+        // Keanggotaan dan keuangan mewajibkan nomor HP terverifikasi.
+        Route::middleware(['phone.verified', 'member.exists'])->group(function () {
 
             // Savings
-            Route::prefix('savings')->group(function () {
+            Route::prefix('savings')->middleware('member.access')->group(function () {
                 Route::controller(SavingController::class)->group(function () {
                     Route::get('/accounts', 'getSavingAccounts');
                     Route::get('/accounts/{account_id}', 'getSavingAccountDetail');
                     Route::get('/total-balance', 'getTotalBalance');
+                    Route::get('/usable-balance', 'getUsableBalance');
                     Route::get('/transactions', 'getTransactions');
                     Route::get('/transactions/{transaction_id}', 'getTransactionDetail');
                     Route::get('/obligations', 'getSavingObligations');
@@ -165,16 +183,19 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
                 });
             });
 
-            // Member Addresses
-            Route::prefix('member-addresses')->group(function () {
-                Route::controller(MemberAddressController::class)->group(function () {
-                    Route::get('/', 'index');
-                    Route::get('/{id}', 'show');
-                    Route::middleware('throttle:transactions')->group(function () {
-                        Route::post('/', 'store');
-                        Route::put('/{id}', 'update');
-                        Route::delete('/{id}', 'destroy');
-                        Route::post('/{id}/set-primary', 'setPrimary');
+            // Belanja: terbuka juga bagi yang belum menjadi anggota.
+            Route::withoutMiddleware(['phone.verified', 'member.exists'])->middleware('shopper')->group(function () {
+                // Member Addresses
+                Route::prefix('member-addresses')->group(function () {
+                    Route::controller(MemberAddressController::class)->group(function () {
+                        Route::get('/', 'index');
+                        Route::get('/{id}', 'show');
+                        Route::middleware('throttle:transactions')->group(function () {
+                            Route::post('/', 'store');
+                            Route::put('/{id}', 'update');
+                            Route::delete('/{id}', 'destroy');
+                            Route::post('/{id}/set-primary', 'setPrimary');
+                        });
                     });
                 });
             });
@@ -192,7 +213,7 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
             });
 
             // Member Resignations
-            Route::prefix('resignations')->controller(MemberResignationController::class)->group(function () {
+            Route::prefix('resignations')->middleware('member.access')->controller(MemberResignationController::class)->group(function () {
                 Route::get('/', 'index');
                 Route::get('/{id}', 'show');
                 Route::middleware('throttle:transactions')->group(function () {
@@ -202,16 +223,41 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
             });
 
             // SHU (Sisa Hasil Usaha)
-            Route::prefix('member/shu')->controller(ShuController::class)->group(function () {
+            // PIN pembayaran (untuk membayar dengan saldo simpanan)
+            Route::prefix('member/payment-pin')->middleware('member.access')->controller(MemberPaymentPinController::class)->group(function () {
+                Route::get('/', 'show');
+                Route::middleware('throttle:transactions')->group(function () {
+                    Route::post('/', 'store');
+                    Route::put('/', 'update');
+                    Route::post('/reset/send-otp', 'sendResetCode');
+                    Route::post('/reset', 'reset');
+                });
+            });
+
+            Route::prefix('member/shu')->middleware('member.access')->controller(ShuController::class)->group(function () {
                 Route::get('/', 'index');
                 Route::get('/summary', 'summary');
                 Route::get('/{id}', 'show');
             });
 
+            // e-RAT: undangan, bahan, konfirmasi hadir, check-in mandiri
+            Route::prefix('member/rat')->middleware('member.access')->controller(RatMeetingController::class)->group(function () {
+                Route::get('/meetings', 'index');
+                Route::get('/meetings/{id}', 'show')->whereNumber('id');
+                Route::get('/meetings/{id}/documents/{type}', 'document')->whereNumber('id')->whereIn('type', ['board_report', 'supervisor_report', 'work_plan']);
+                Route::get('/meetings/{id}/materials/{materialId}', 'material')->whereNumber(['id', 'materialId']);
+
+                Route::middleware('throttle:transactions')->group(function () {
+                    Route::post('/meetings/{id}/rsvp', 'rsvp')->whereNumber('id');
+                    Route::post('/meetings/{id}/check-in', 'checkIn')->whereNumber('id');
+                    Route::post('/meetings/{id}/agenda/{agendaId}/vote', 'vote')->whereNumber(['id', 'agendaId']);
+                });
+            });
+
             // Loans
             Route::apiResource('loan-types', LoanTypeController::class)->only(['index', 'show']);
 
-            Route::prefix('loans')->group(function () {
+            Route::prefix('loans')->middleware('member.access')->group(function () {
                 Route::controller(LoanController::class)->group(function () {
                     Route::get('/', 'index');
                     Route::get('/estimate', 'estimate');
@@ -237,43 +283,60 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
                 });
             });
 
-            // Store, Products, and Categories
-            Route::apiResource('stores', StoreController::class)->only(['index', 'show']);
-            Route::get('stores/{id}/products', [StoreController::class, 'products']);
+            // Belanja: terbuka juga bagi yang belum menjadi anggota.
+            Route::withoutMiddleware(['phone.verified', 'member.exists'])->middleware('shopper')->group(function () {
+                // Store, Products, and Categories
+                Route::apiResource('stores', StoreController::class)->only(['index', 'show']);
+                Route::get('stores/{id}/products', [StoreController::class, 'products']);
 
-            Route::apiResource('products', ProductController::class)->only(['index', 'show']);
-            Route::apiResource('categories', ProductCategoryController::class)->only(['index', 'show']);
+                Route::apiResource('products', ProductController::class)->only(['index', 'show']);
+                Route::apiResource('categories', ProductCategoryController::class)->only(['index', 'show']);
 
-            // Cart & Orders
-            Route::controller(CartController::class)->prefix('cart')->group(function () {
-                Route::get('/', 'index')->name('cart.index');
-                Route::middleware('throttle:transactions')->group(function () {
-                    Route::post('/', 'store')->name('cart.store');
-                    Route::put('/{cart}', 'update')->name('cart.update');
-                    Route::patch('/{cart}', 'update');
-                    Route::delete('/{cart}', 'destroy')->name('cart.destroy');
+                // Produk favorit
+                Route::controller(ProductFavoriteController::class)->prefix('favorites')->group(function () {
+                    Route::get('/', 'index')->name('favorites.index');
+                    Route::middleware('throttle:transactions')->group(function () {
+                        Route::post('/', 'store')->name('favorites.store');
+                        Route::delete('/{productId}', 'destroy')->whereNumber('productId')->name('favorites.destroy');
+                    });
+                });
+
+                // Cart & Orders
+                Route::controller(CartController::class)->prefix('cart')->group(function () {
+                    Route::get('/', 'index')->name('cart.index');
+                    Route::middleware('throttle:transactions')->group(function () {
+                        Route::post('/', 'store')->name('cart.store');
+                        Route::put('/{cart}', 'update')->name('cart.update');
+                        Route::patch('/{cart}', 'update');
+                        Route::delete('/{cart}', 'destroy')->name('cart.destroy');
+                    });
+                });
+
+                Route::controller(OrderController::class)->prefix('orders')->group(function () {
+                    Route::get('/', 'index');
+                    Route::get('/{id}', 'show');
+                    Route::post('/calculate-shipping', 'calculateShipping');
+                    Route::middleware('throttle:checkout')->post('/checkout', 'checkout')
+                        ->middleware(ApiRouteRegistrationContext::idempotency('orders.checkout'));
+                    Route::middleware('throttle:transactions')->group(function () {
+                        Route::put('/{id}/cancel', 'cancel');
+                        Route::put('/{id}/confirm-delivery', 'confirmDelivery');
+                    });
                 });
             });
 
-            Route::controller(OrderController::class)->prefix('orders')->group(function () {
-                Route::get('/', 'index');
-                Route::get('/{id}', 'show');
-                Route::post('/calculate-shipping', 'calculateShipping');
-                Route::middleware('throttle:checkout')->post('/checkout', 'checkout')
-                    ->middleware(ApiRouteRegistrationContext::idempotency('orders.checkout'));
-                Route::middleware('throttle:transactions')->group(function () {
-                    Route::put('/{id}/cancel', 'cancel');
-                    Route::put('/{id}/confirm-delivery', 'confirmDelivery');
-                });
-            });
+            // Informasi koperasi (profil, dokumen, pengurus, simpanan, anggota)
+            Route::get('/cooperative/information', [CooperativeInformationController::class, 'show']);
 
             // Reports
             Route::controller(ReportController::class)->prefix('reports')->group(function () {
-                Route::get('/summary', 'summary');
                 Route::get('/transactions', 'getAllTransactions');
-                Route::get('/download-ad', 'downloadAd');
-                Route::get('/download-art', 'downloadArt');
-                Route::get('/download-ad-art', 'downloadAdArt'); // Deprecated - kept for backward compatibility
+            });
+
+            // Riwayat belanja di kasir toko (POS) milik anggota
+            Route::controller(PosPurchaseController::class)->prefix('pos-purchases')->group(function () {
+                Route::get('/', 'index');
+                Route::get('/{id}', 'show');
             });
 
             // Program Tabungan - Packages Management (requires member)
@@ -284,7 +347,7 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
             });
 
             // Program Tabungan - Account Management (requires member)
-            Route::controller(ProgramAccountController::class)->prefix('program-accounts')->group(function () {
+            Route::controller(ProgramAccountController::class)->prefix('program-accounts')->middleware('member.access')->group(function () {
                 Route::get('/', 'index');
                 Route::middleware('throttle:transactions')->post('/', 'store');
                 Route::get('/{id}', 'show');
@@ -293,14 +356,14 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
             });
 
             // Program Tabungan - Obligations (requires member)
-            Route::controller(ProgramObligationController::class)->prefix('program-accounts/{account_id}/obligations')->group(function () {
+            Route::controller(ProgramObligationController::class)->prefix('program-accounts/{account_id}/obligations')->middleware('member.access')->group(function () {
                 Route::get('/', 'index'); // List dengan filter (status, period_year, period_month)
                 Route::get('/current', 'current'); // Tagihan bulan ini
                 Route::get('/{id}', 'show'); // Detail tagihan
             });
 
             // Program Tabungan - Transactions (requires member)
-            Route::controller(ProgramTransactionController::class)->prefix('program-accounts/{account_id}/transactions')->group(function () {
+            Route::controller(ProgramTransactionController::class)->prefix('program-accounts/{account_id}/transactions')->middleware('member.access')->group(function () {
                 Route::get('/', 'index'); // List dengan filter (transaction_type, confirmation_status, start_date, end_date)
                 Route::middleware('throttle:transactions')->post('/deposit', 'deposit')
                     ->middleware(ApiRouteRegistrationContext::idempotency('program.transactions.deposit')); // Bayar tagihan
@@ -313,7 +376,7 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
         | Courier Routes
         |--------------------------------------------------------------------------
         */
-        Route::prefix('courier')->group(function () {
+        Route::prefix('courier')->middleware('phone.verified')->group(function () {
             Route::controller(CourierProfileController::class)->group(function () {
                 Route::get('/profile', 'profile');
                 Route::get('/statistics', 'getStatistics');

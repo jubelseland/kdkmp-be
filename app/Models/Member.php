@@ -9,7 +9,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 
 class Member extends Model
 {
@@ -34,14 +36,31 @@ class Member extends Model
         'membership_status',
         'join_date',
         'resign_date',
+        'rejection_reason',
+        'rejected_at',
+        'rejected_by',
         'profile_photo',
+        'terms_version',
+        'terms_accepted_at',
+    ];
+
+    /** Hash PIN tidak boleh ikut serialisasi model. */
+    protected $hidden = [
+        'payment_pin',
     ];
 
     protected $casts = [
+        'payment_pin_set_at' => 'datetime',
+        'payment_pin_failed_attempts' => 'integer',
+        'payment_pin_locked_until' => 'datetime',
         'birth_date' => 'date',
         'join_date' => 'date',
         'resign_date' => 'date',
+        'rejected_at' => 'datetime',
+        'terms_accepted_at' => 'datetime',
         'monthly_income' => 'decimal:2',
+        'credit_limit' => 'decimal:2',
+        'credit_limit_updated_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',
@@ -61,6 +80,20 @@ class Member extends Model
             }
         });
 
+        // Anggota yang punya akun memakai satu nomor: nomor login.
+        static::saving(function (Member $member): void {
+            if ($member->user_id && (! $member->exists || $member->isDirty(['phone', 'user_id']))) {
+                $member->phone = $member->user()->value('phone') ?? $member->phone;
+            }
+        });
+
+        // Akun yang belum punya nomor HP memakai nomor dari data anggota, agar bisa dipakai login.
+        static::saved(function (Member $member): void {
+            if ($member->wasRecentlyCreated || $member->wasChanged(['user_id', 'phone'])) {
+                $member->user()->first()?->fillPhoneIfEmpty($member->phone);
+            }
+        });
+
         static::created(function ($member) {
             // Send notification to admin saat ada member baru
             NotificationService::notifyAdminsNewMember($member);
@@ -71,6 +104,32 @@ class Member extends Model
      * Approve member and create saving accounts
      */
     public function approve($approvedBy = null)
+    {
+        // Nomor anggota, rekening, dan tagihan harus jadi semua atau tidak sama sekali.
+        DB::transaction(function (): void {
+            $this->lockPendingApplication();
+            $this->activateMembership();
+        });
+
+        // Notify member about approval
+        NotificationService::notifyMemberApproved($this);
+
+        return $this;
+    }
+
+    /**
+     * Kunci data anggota dan pastikan pengajuannya belum diproses orang lain.
+     */
+    private function lockPendingApplication(): void
+    {
+        $status = static::query()->whereKey($this->getKey())->lockForUpdate()->value('membership_status');
+
+        if ($status !== 'pending') {
+            throw new RuntimeException('Pengajuan ini sudah diproses. Muat ulang halaman untuk melihat status terbaru.');
+        }
+    }
+
+    private function activateMembership(): void
     {
         $effectiveJoinDate = $this->join_date ?? now();
 
@@ -92,11 +151,6 @@ class Member extends Model
 
         // Create Simpanan Pokok obligation (invoice)
         $this->createSimpananPokokObligation();
-
-        // Notify member about approval
-        NotificationService::notifyMemberApproved($this);
-
-        return $this;
     }
 
     /**
@@ -104,15 +158,63 @@ class Member extends Model
      */
     public function reject($reason = null, $rejectedBy = null)
     {
-        $this->update([
-            'membership_status' => 'inactive',
-            'resign_date' => now(),
-        ]);
+        DB::transaction(function () use ($reason, $rejectedBy): void {
+            $this->lockPendingApplication();
+
+            $this->update([
+                'membership_status' => 'inactive',
+                'resign_date' => now(),
+                'rejection_reason' => $reason,
+                'rejected_at' => now(),
+                'rejected_by' => $rejectedBy,
+            ]);
+        });
 
         // Notify member about rejection
         NotificationService::notifyMemberRejected($this, $reason);
 
         return $this;
+    }
+
+    /**
+     * Nonaktifkan anggota aktif. Data, simpanan, dan riwayat tetap utuh.
+     */
+    public function deactivate(): static
+    {
+        DB::transaction(function (): void {
+            $status = static::query()->whereKey($this->getKey())->lockForUpdate()->value('membership_status');
+
+            if ($status !== 'active') {
+                throw new RuntimeException('Hanya anggota aktif yang dapat dinonaktifkan. Muat ulang halaman untuk melihat status terbaru.');
+            }
+
+            $this->update(['membership_status' => 'inactive']);
+        });
+
+        return $this;
+    }
+
+    /**
+     * Aktifkan kembali anggota nonaktif. Pendaftaran yang ditolak tidak termasuk.
+     */
+    public function reactivate(): static
+    {
+        DB::transaction(function (): void {
+            $row = static::query()->whereKey($this->getKey())->lockForUpdate()->first(['membership_status', 'rejected_at']);
+
+            if ($row?->membership_status !== 'inactive' || $row->rejected_at !== null) {
+                throw new RuntimeException('Hanya anggota nonaktif yang dapat diaktifkan kembali. Pendaftaran yang ditolak harus diajukan ulang.');
+            }
+
+            $this->update(['membership_status' => 'active']);
+        });
+
+        return $this;
+    }
+
+    public function canBeReactivated(): bool
+    {
+        return $this->membership_status === 'inactive' && $this->rejected_at === null;
     }
 
     /**
@@ -167,15 +269,25 @@ class Member extends Model
             return;
         }
 
-        $existingObligation = SavingObligation::query()
+        $obligations = SavingObligation::query()
             ->where('member_id', $this->id)
-            ->where('saving_type_id', $pokokSavingType->id)
-            ->first();
+            ->where('saving_type_id', $pokokSavingType->id);
 
-        if ($existingObligation) {
+        // Tagihan yang belum lunas masih berlaku. Yang sudah lunas dianggap cukup selama pokoknya
+        // masih tersimpan; kalau sudah dikembalikan (anggota pernah keluar), anggota ditagih lagi.
+        if ((clone $obligations)->where('status', '!=', 'paid')->exists()) {
             return;
         }
 
+        $pokokStillHeld = SavingAccount::query()
+            ->where('member_id', $this->id)
+            ->where('saving_type_id', $pokokSavingType->id)
+            ->where('balance', '>', 0)
+            ->exists();
+
+        if ($obligations->exists() && $pokokStillHeld) {
+            return;
+        }
         $period = $this->obligationPeriodFromJoinDate();
 
         SavingObligation::create([
@@ -357,6 +469,20 @@ class Member extends Model
     /**
      * Get the loans for the member.
      */
+    /**
+     * Tagihan belanja kredit anggota. Limit sengaja tidak masuk $fillable: diubah lewat MemberCreditService
+     * agar setiap perubahan tercatat.
+     */
+    public function receivables(): HasMany
+    {
+        return $this->hasMany(MemberReceivable::class);
+    }
+
+    public function creditLimitUpdater(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'credit_limit_updated_by');
+    }
+
     public function loans(): HasMany
     {
         return $this->hasMany(Loan::class);

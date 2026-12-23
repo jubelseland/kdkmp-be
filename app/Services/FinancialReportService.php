@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\ChartOfAccount;
 use App\Models\FixedAsset;
 use App\Models\JournalEntryDetail;
+use App\Support\AccountCodes;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -17,6 +18,11 @@ use Illuminate\Support\Facades\Log;
  */
 class FinancialReportService
 {
+    /**
+     * Nama baris ekuitas untuk laba/rugi yang belum ditutup ke akun SHU (3106).
+     */
+    public const CURRENT_YEAR_SHU_LABEL = 'SHU Tahun Berjalan';
+
     /**
      * COA yang dipakai untuk laporan suatu koperasi: global + milik koperasi tersebut.
      */
@@ -39,12 +45,14 @@ class FinancialReportService
             ->orderBy('code')
             ->get();
 
+        $balances = $this->getAccountBalancesUntil($cooperativeId, $date);
+
         $trialBalance = [];
         $totalDebit = 0;
         $totalCredit = 0;
 
         foreach ($accounts as $account) {
-            $balance = $this->getAccountBalance($cooperativeId, $account->id, $date);
+            $balance = $balances[$account->id] ?? ['debit' => 0.0, 'credit' => 0.0];
 
             // Calculate balance based on normal balance
             $debitAmount = 0;
@@ -169,8 +177,8 @@ class FinancialReportService
                 } elseif (str_starts_with($account->code, '4107') || str_starts_with($account->code, '4108')) {
                     // Perkebunan: 4107, 4108
                     $revenuesByUnit['Hasil Pertanian'][] = $accountData; // Digabung dengan Pertanian
-                } elseif (str_starts_with($account->code, '4109')) {
-                    // Jasa Pinjaman: 4109
+                } elseif (str_starts_with($account->code, '4109') || str_starts_with($account->code, '4112') || str_starts_with($account->code, '4113')) {
+                    // Jasa, denda, dan provisi pinjaman: 4109, 4112, 4113
                     $revenuesByUnit['Unit Simpan Pinjam'][] = $accountData;
                 } elseif (str_starts_with($account->code, '4110') || str_starts_with($account->code, '4111')) {
                     // Konsinyasi, Jasa Kurir: 4110, 4111
@@ -231,6 +239,8 @@ class FinancialReportService
         // Total pendapatan = pendapatan usaha + pendapatan lain-lain (42xx)
         $totalRevenue = $totalOperatingRevenue + $totalOtherIncome;
 
+        $memberSummary = $this->summarizeMemberRevenue($revenuesByUnit);
+
         $taxExpenseCodes = config('accounting.tax_expense_account_codes', ['5210']);
         $taxExpenseBooked = collect($expensesData)
             ->filter(fn (array $row): bool => in_array((string) ($row['code'] ?? ''), $taxExpenseCodes, true))
@@ -270,6 +280,7 @@ class FinancialReportService
             'period_end' => $endDate->format('Y-m-d'),
             'revenues' => $revenuesByUnit,
             'total_revenue' => $totalRevenue,
+            'member_summary' => $memberSummary,
             'cogs' => $cogsByUnit, // HPP dikelompokkan per unit
             'total_cogs' => $totalCOGS,
             'gross_profit' => $grossProfit,
@@ -306,7 +317,10 @@ class FinancialReportService
 
         // Get assets - IMPORTANT: Tampilkan SEMUA akun walaupun saldonya 0
         // untuk memastikan struktur laporan lengkap dan seimbang
-        $currentAssets = $this->getAccountsByCategory($cooperativeId, 'Aset Lancar', null, $date, true);
+        // Akun penyisihan (saldo normal kredit, mis. 1110, 1117) adalah pengurang aset lancar.
+        $currentAssets = $this->presentContraAssetsAsDeduction(
+            $this->getAccountsByCategory($cooperativeId, 'Aset Lancar', null, $date, true)
+        );
         $fixedAssets = $this->getAccountsByCategory($cooperativeId, 'Aset Tetap', null, $date, true);
         // Contra-asset (akumulasi penyusutan) ditampilkan sebagai pengurang,
         // jadi tidak ditampilkan sebagai baris aset tetap utama.
@@ -458,6 +472,7 @@ class FinancialReportService
             }
 
             $ledgerEntries[] = [
+                'journal_entry_id' => $detail->journal_entry_id,
                 'date' => $detail->journalEntry->journal_date->format('Y-m-d'),
                 'journal_number' => $detail->journalEntry->journal_number,
                 'description' => $detail->description ?? $detail->journalEntry->description,
@@ -510,7 +525,8 @@ class FinancialReportService
         $totalFinancing = array_sum(array_column($financingCashFlow, 'net_amount'));
 
         $netCashFlow = $totalOperating + $totalInvesting + $totalFinancing;
-        $endingCashBalance = $beginningCashBalance + $netCashFlow;
+        $openingBalanceCash = $this->getOpeningBalanceCash($cooperativeId, $startDate, $endDate);
+        $endingCashBalance = $beginningCashBalance + $openingBalanceCash + $netCashFlow;
 
         $endingCashFromBS = $this->getTotalCashEquivalentBalance($cooperativeId, $endDate);
 
@@ -534,6 +550,7 @@ class FinancialReportService
                 'total' => $totalFinancing,
             ],
             'net_cash_flow' => $netCashFlow,
+            'opening_balance_cash' => $openingBalanceCash,
             'ending_cash_balance' => $endingCashBalance,
             'ending_cash_from_balance_sheet' => $endingCashFromBS, // Untuk validasi
             'is_balanced' => $isBalanced, // Validasi saldo akhir = Kas + Bank di Balance Sheet
@@ -560,13 +577,14 @@ class FinancialReportService
         $beginningCashBalance = $this->getTotalCashEquivalentBalance($cooperativeId, $startDate->copy()->subDay());
 
         $totals = $this->queryCashFlowJournalDetailLines($cooperativeId, $startDate, $endDate)
+            ->where('journal_entries.journal_type', '!=', 'opening_balance')
             ->whereIn('other_detail_coa.cash_flow_category', ['operating', 'investing', 'financing'])
             ->selectRaw('other_detail_coa.cash_flow_category as category, SUM(jed.debit_amount - jed.credit_amount) as total')
             ->groupBy('other_detail_coa.cash_flow_category')
             ->pluck('total', 'category');
 
         $netCashFlow = (float) $totals->sum();
-        $endingCashBalance = $beginningCashBalance + $netCashFlow;
+        $endingCashBalance = $beginningCashBalance + $this->getOpeningBalanceCash($cooperativeId, $startDate, $endDate) + $netCashFlow;
         $endingCashFromBalanceSheet = $this->getTotalCashEquivalentBalance($cooperativeId, $endDate);
 
         return [
@@ -632,19 +650,6 @@ class FinancialReportService
               ? $periodBalance['debit']
               : 0;
 
-            // Untuk akun SHU, jika belum ada jurnal penutup,
-            // carry-forward otomatis dari akumulasi laba/rugi historis agar LPK lintas tahun tetap seimbang.
-            if ($account->code === '3106' && abs($ending) < 0.01) {
-                $shuBeforeStart = $this->getUnclosedNetIncomeUntil($cooperativeId, $startDate->copy()->subDay());
-                $shuUntilEnd = $this->getUnclosedNetIncomeUntil($cooperativeId, $endDate);
-                $shuChange = $shuUntilEnd - $shuBeforeStart;
-
-                $beginning = $shuBeforeStart;
-                $ending = $shuUntilEnd;
-                $additions = $shuChange > 0 ? $shuChange : 0;
-                $reductions = $shuChange < 0 ? abs($shuChange) : 0;
-            }
-
             $equityChanges[] = [
                 'account_id' => $account->id,
                 'account_code' => $account->code,
@@ -662,6 +667,29 @@ class FinancialReportService
             $totalEnding += $ending;
         }
 
+        // Laba/rugi yang belum dipindahkan ke 3106 lewat jurnal penutup (tahun berjalan, atau tahun lalu yang
+        // belum ditutup) selalu disajikan sebagai baris tersendiri, terpisah dari saldo 3106 yang belum dibagi.
+        $currentYearShuBeginning = $this->getUnclosedNetIncomeUntil($cooperativeId, $startDate->copy()->subDay());
+        $currentYearShuEnding = $this->getUnclosedNetIncomeUntil($cooperativeId, $endDate);
+        $currentYearShuChange = $currentYearShuEnding - $currentYearShuBeginning;
+
+        $equityChanges[] = [
+            'account_id' => null,
+            'account_code' => null,
+            'account_name' => self::CURRENT_YEAR_SHU_LABEL,
+            'normal_balance' => 'credit',
+            'is_current_year_shu' => true,
+            'beginning_balance' => $currentYearShuBeginning,
+            'additions' => max($currentYearShuChange, 0),
+            'reductions' => max(-$currentYearShuChange, 0),
+            'ending_balance' => $currentYearShuEnding,
+        ];
+
+        $totalBeginning += $currentYearShuBeginning;
+        $totalAdditions += max($currentYearShuChange, 0);
+        $totalReductions += max(-$currentYearShuChange, 0);
+        $totalEnding += $currentYearShuEnding;
+
         return [
             'period_start' => $startDate->format('Y-m-d'),
             'period_end' => $endDate->format('Y-m-d'),
@@ -672,6 +700,19 @@ class FinancialReportService
             'total_ending_equity' => $totalEnding,
             'total_changes' => $totalEnding - $totalBeginning,
         ];
+    }
+
+    /**
+     * Rugi akumulasi yang belum tertutup sampai tanggal tertentu: saldo SHU (3106) ditambah laba/rugi yang belum
+     * ditutup. Nol bila posisinya laba (SHU tahun lalu yang laba dibagikan lewat RAT, bukan dikurangkan).
+     */
+    public function getAccumulatedLossUntil(int $cooperativeId, Carbon $date): float
+    {
+        $shuAccount = AutoJournalService::accountFor(AccountCodes::SHU, $cooperativeId);
+        $movement = $shuAccount ? ($this->getAccountBalancesUntil($cooperativeId, $date)[$shuAccount->id] ?? null) : null;
+        $shuBalance = $movement ? (float) $movement['credit'] - (float) $movement['debit'] : 0.0;
+
+        return round(max(0.0, -($shuBalance + $this->getUnclosedNetIncomeUntil($cooperativeId, $date))), 2);
     }
 
     /**
@@ -718,6 +759,106 @@ class FinancialReportService
     /**
      * HELPER METHODS
      */
+
+    /**
+     * Pendapatan usaha dari anggota vs bukan anggota, dari pasangan akun COA (kode ganjil 4101-4107 = anggota,
+     * genap 4102-4108 = non anggota; jasa, denda, dan provisi pinjaman selalu dari anggota).
+     * Dasar menilai porsi SHU yang berasal dari transaksi dengan anggota.
+     *
+     * @param  array<string, array<int, array{code: string, amount: float}>>  $revenuesByUnit
+     * @return array{member: float, non_member: float, undifferentiated: float, member_percentage: float}
+     */
+    protected function summarizeMemberRevenue(array $revenuesByUnit): array
+    {
+        $memberCodes = ['4101', '4103', '4105', '4107', '4109', '4112', '4113'];
+        $nonMemberCodes = ['4102', '4104', '4106', '4108'];
+
+        $member = $nonMember = $undifferentiated = 0.0;
+
+        foreach ($revenuesByUnit as $revenues) {
+            foreach ($revenues as $revenue) {
+                $amount = (float) $revenue['amount'];
+
+                if (in_array($revenue['code'], $memberCodes, true)) {
+                    $member += $amount;
+                } elseif (in_array($revenue['code'], $nonMemberCodes, true)) {
+                    $nonMember += $amount;
+                } else {
+                    $undifferentiated += $amount;
+                }
+            }
+        }
+
+        $differentiated = $member + $nonMember;
+
+        return [
+            'member' => $member,
+            'non_member' => $nonMember,
+            'undifferentiated' => $undifferentiated,
+            'member_percentage' => $differentiated > 0 ? round($member / $differentiated * 100, 2) : 0.0,
+        ];
+    }
+
+    /**
+     * Total debit dan kredit seluruh akun sampai tanggal tertentu dalam satu query (hanya jurnal posted).
+     *
+     * @return array<int, array{debit: float, credit: float}> dikunci dengan id akun
+     */
+    public function getAccountBalancesUntil(int $cooperativeId, Carbon $date): array
+    {
+        return $this->aggregateAccountTotals($cooperativeId, fn ($query) => $query->where('j.journal_date', '<=', $date->toDateString()));
+    }
+
+    /**
+     * Total debit dan kredit seluruh akun dalam rentang tanggal, dalam satu query (hanya jurnal posted).
+     *
+     * @return array<int, array{debit: float, credit: float}> dikunci dengan id akun
+     */
+    public function getAccountMovementsBetween(int $cooperativeId, Carbon $startDate, Carbon $endDate): array
+    {
+        return $this->aggregateAccountTotals(
+            $cooperativeId,
+            fn ($query) => $query->whereBetween('j.journal_date', [$startDate->toDateString(), $endDate->toDateString()])
+        );
+    }
+
+    /**
+     * Mutasi satu akun (menurut kode, akun koperasi didahulukan) dalam rentang tanggal.
+     *
+     * @return array{debit: float, credit: float}
+     */
+    public function getAccountMovementByCode(int $cooperativeId, string $accountCode, Carbon $startDate, Carbon $endDate): array
+    {
+        $account = AutoJournalService::accountFor($accountCode, $cooperativeId);
+
+        if (! $account) {
+            return ['debit' => 0.0, 'credit' => 0.0];
+        }
+
+        return $this->getAccountMovementsBetween($cooperativeId, $startDate, $endDate)[$account->id] ?? ['debit' => 0.0, 'credit' => 0.0];
+    }
+
+    /**
+     * @param  \Closure(QueryBuilder): mixed  $constrainDate
+     * @return array<int, array{debit: float, credit: float}>
+     */
+    protected function aggregateAccountTotals(int $cooperativeId, \Closure $constrainDate): array
+    {
+        $query = DB::table('journal_entry_details as d')
+            ->join('journal_entries as j', 'j.id', '=', 'd.journal_entry_id')
+            ->where('j.cooperative_id', $cooperativeId)
+            ->where('j.status', 'posted')
+            ->whereNull('j.deleted_at');
+
+        $constrainDate($query);
+
+        return $query
+            ->groupBy('d.chart_of_account_id')
+            ->selectRaw('d.chart_of_account_id as account_id, SUM(d.debit_amount) as total_debit, SUM(d.credit_amount) as total_credit')
+            ->get()
+            ->mapWithKeys(fn ($row): array => [(int) $row->account_id => ['debit' => (float) $row->total_debit, 'credit' => (float) $row->total_credit]])
+            ->all();
+    }
 
     /**
      * Get account balance up to a specific date
@@ -774,12 +915,16 @@ class FinancialReportService
             ->orderBy('code')
             ->get();
 
+        $zero = ['debit' => 0.0, 'credit' => 0.0];
+        $beginningBalances = $startDate ? $this->getAccountBalancesUntil($cooperativeId, $startDate->copy()->subDay()) : [];
+        $endingBalances = $this->getAccountBalancesUntil($cooperativeId, $endDate);
+
         $result = [];
         foreach ($accounts as $account) {
             if ($startDate) {
                 // For income statement (period-based)
-                $beginningBalance = $this->getAccountBalance($cooperativeId, $account->id, $startDate->copy()->subDay());
-                $endingBalance = $this->getAccountBalance($cooperativeId, $account->id, $endDate);
+                $beginningBalance = $beginningBalances[$account->id] ?? $zero;
+                $endingBalance = $endingBalances[$account->id] ?? $zero;
 
                 $beginning = $account->normal_balance === 'debit'
                   ? $beginningBalance['debit'] - $beginningBalance['credit']
@@ -792,7 +937,7 @@ class FinancialReportService
                 $amount = $ending - $beginning;
             } else {
                 // For balance sheet (point in time)
-                $balance = $this->getAccountBalance($cooperativeId, $account->id, $endDate);
+                $balance = $endingBalances[$account->id] ?? $zero;
                 $amount = $account->normal_balance === 'debit'
                   ? $balance['debit'] - $balance['credit']
                   : $balance['credit'] - $balance['debit'];
@@ -806,12 +951,32 @@ class FinancialReportService
             $result[] = [
                 'account_code' => $account->code,
                 'account_name' => $account->name,
+                'normal_balance' => $account->normal_balance,
                 // Keep signed amount so totals (LPK) remain mathematically correct.
                 'amount' => $amount,
             ];
         }
 
         return $result;
+    }
+
+    /**
+     * Akun aset bersaldo normal kredit (penyisihan) disajikan bernilai negatif agar mengurangi total aset.
+     *
+     * @param  array<int, array{account_code: string, account_name: string, normal_balance: string, amount: float}>  $assets
+     * @return array<int, array{account_code: string, account_name: string, normal_balance: string, amount: float, is_contra: bool}>
+     */
+    protected function presentContraAssetsAsDeduction(array $assets): array
+    {
+        return array_map(function (array $asset): array {
+            $isContra = $asset['normal_balance'] === 'credit';
+
+            return [
+                ...$asset,
+                'amount' => $isContra ? -$asset['amount'] : $asset['amount'],
+                'is_contra' => $isContra,
+            ];
+        }, $assets);
     }
 
     /**
@@ -947,6 +1112,31 @@ class FinancialReportService
     /**
      * Get cash flow by category (Direct Method - based on Kas transactions)
      */
+    /**
+     * Kas dan bank yang berasal dari jurnal saldo awal migrasi pada periode ini. Ini saldo bawaan
+     * dari pembukuan lama, bukan arus kas kegiatan, sehingga dilaporkan terpisah.
+     */
+    public function getOpeningBalanceCash(int $cooperativeId, $startDate, $endDate): float
+    {
+        $accountIds = $this->resolveCashEquivalentAccountIds($cooperativeId);
+
+        if ($accountIds === []) {
+            return 0.0;
+        }
+
+        $row = DB::table('journal_entry_details as jed')
+            ->join('journal_entries', 'jed.journal_entry_id', '=', 'journal_entries.id')
+            ->whereIn('jed.chart_of_account_id', $accountIds)
+            ->where('journal_entries.cooperative_id', $cooperativeId)
+            ->where('journal_entries.status', 'posted')
+            ->where('journal_entries.journal_type', 'opening_balance')
+            ->whereBetween('journal_entries.journal_date', [Carbon::parse($startDate)->format('Y-m-d'), Carbon::parse($endDate)->format('Y-m-d')])
+            ->selectRaw('COALESCE(SUM(jed.debit_amount - jed.credit_amount), 0) as total')
+            ->first();
+
+        return (float) ($row->total ?? 0);
+    }
+
     protected function getCashFlowByCategory(int $cooperativeId, string $cashFlowCategory, Carbon $startDate, Carbon $endDate): array
     {
         $cashFlowCategory = match (strtolower($cashFlowCategory)) {
@@ -961,20 +1151,24 @@ class FinancialReportService
         }
 
         $cashFlowItems = $this->queryCashFlowJournalDetailLines($cooperativeId, $startDate, $endDate)
+            ->where('journal_entries.journal_type', '!=', 'opening_balance')
             ->where('other_detail_coa.cash_flow_category', $cashFlowCategory)
             ->select([
-                'journal_entries.description as account_name',
+                'other_detail_coa.code as account_code',
+                'other_detail_coa.name as account_name',
                 DB::raw('(jed.debit_amount - jed.credit_amount) as net_amount'),
             ])
             ->get()
-            ->groupBy('account_name')
+            ->groupBy('account_code')
             ->map(function ($group) {
                 return [
+                    'account_code' => $group->first()->account_code,
                     'account_name' => $group->first()->account_name,
                     'description' => $group->first()->account_name,
                     'net_amount' => (float) $group->sum('net_amount'),
                 ];
             })
+            ->sortBy('account_code')
             ->values()
             ->toArray();
 

@@ -14,9 +14,11 @@ Fondasi: [overview](../_conventions/overview.md) · [error handling](../_convent
 
 | Area | Middleware |
 | --- | --- |
-| Alamat, bank, resign, SHU | Sanctum + `member.exists` |
+| Alamat | Sanctum + `shopper` (tanpa keanggotaan dan tanpa verifikasi HP) |
+| Bank | Sanctum + `phone.verified` + `member.exists` |
+| Resign, SHU, PIN pembayaran | Sanctum + `phone.verified` + `member.exists` + `member.access` |
 | Notifikasi | Sanctum saja (**tanpa** `member.exists`) |
-| Mutasi alamat/bank/resign + mark-read notifikasi | + `throttle:transactions` |
+| Mutasi alamat/bank/resign/PIN + mark-read notifikasi | + `throttle:transactions` |
 | Idempotency | Tidak dipakai di modul ini |
 
 ## Daftar endpoint
@@ -41,6 +43,18 @@ Fondasi: [overview](../_conventions/overview.md) · [error handling](../_convent
 | GET | `/member/shu` | Distribusi SHU (paginated) |
 | GET | `/member/shu/summary` | Ringkasan |
 | GET | `/member/shu/{id}` | Detail distribusi |
+| GET | `/member/rat/meetings` | Rapat anggota yang mengundang saya (paginated) |
+| GET | `/member/rat/meetings/{id}` | Detail rapat: agenda, bahan, status kehadiran saya |
+| GET | `/member/rat/meetings/{id}/materials/{materialId}` | Isi bahan rapat yang dibekukan |
+| GET | `/member/rat/meetings/{id}/documents/{type}` | Unduh PDF laporan (`board_report`, `supervisor_report`, `work_plan`) |
+| POST | `/member/rat/meetings/{id}/rsvp` | Konfirmasi rencana hadir |
+| POST | `/member/rat/meetings/{id}/check-in` | Check-in mandiri (rapat daring/hibrida) |
+| POST | `/member/rat/meetings/{id}/agenda/{agendaId}/vote` | Beri suara rahasia pada mata acara yang voting-nya dibuka |
+| GET | `/member/payment-pin` | Status PIN pembayaran |
+| POST | `/member/payment-pin` | Atur PIN pertama kali |
+| PUT | `/member/payment-pin` | Ubah PIN |
+| POST | `/member/payment-pin/reset/send-otp` | Kirim kode reset PIN ke WhatsApp |
+| POST | `/member/payment-pin/reset` | Reset PIN dengan kode WhatsApp |
 | GET | `/notifications` | Notifikasi (paginated) |
 | GET | `/notifications/unread-count` | Jumlah belum dibaca |
 | PUT | `/notifications/{id}/read` | Tandai dibaca |
@@ -219,7 +233,76 @@ List **tanpa** `shu_period.notes` (ada di detail).
 
 ---
 
-## 5. Notifikasi (`/notifications`)
+## 5. PIN pembayaran (`/member/payment-pin`)
+
+PIN 6 angka untuk membayar dengan saldo simpanan. Pembayarannya belum tersedia; endpoint ini baru menyiapkan PIN. Hash PIN tersimpan di server dan tidak pernah dikirim ke client.
+
+### Status
+
+`GET /api/v1/member/payment-pin`
+
+```json
+{
+  "data": {
+    "has_pin": true,
+    "is_locked": false,
+    "locked_until": null,
+    "remaining_attempts": 5,
+    "set_at": "2026-12-20T14:00:00.000000Z"
+  }
+}
+```
+
+`remaining_attempts` bernilai `null` bila belum punya PIN atau sedang terkunci.
+
+### Atur PIN
+
+`POST /api/v1/member/payment-pin` — **201**
+
+| Body | Keterangan |
+| --- | --- |
+| `pin` | 6 angka |
+| `pin_confirmation` | harus sama dengan `pin` |
+| `password` | password akun (konfirmasi identitas) |
+
+PIN ditolak bila angka berulang (`111111`), berurutan (`123456`, `654321`), atau umum (`121212`).
+
+### Ubah PIN
+
+`PUT /api/v1/member/payment-pin`
+
+| Body | Keterangan |
+| --- | --- |
+| `current_pin` | PIN saat ini |
+| `pin`, `pin_confirmation` | PIN baru, 6 angka, harus berbeda dari yang lama |
+
+### Penguncian
+
+5 kali salah memasukkan PIN (termasuk PIN lama saat ubah PIN) mengunci PIN 30 menit. Selama terkunci, PIN yang benar pun ditolak. Percobaan benar mereset hitungan. Lupa PIN: reset lewat kode WhatsApp (di bawah) atau minta admin koperasi.
+
+### Lupa PIN (reset lewat WhatsApp)
+
+1. `POST /api/v1/member/payment-pin/reset/send-otp` (tanpa body) mengirim kode 6 angka ke nomor akun yang sudah terverifikasi. Jeda 60 detik antar kiriman, maksimal 5 kali per jam (`429 too_many_requests`). Nomor belum terverifikasi: `422 auth.phone_missing`.
+2. `POST /api/v1/member/payment-pin/reset` dengan `code`, `pin`, `pin_confirmation`. Kode berlaku 10 menit, sekali pakai, 5 kali salah membatalkannya (`422 auth.otp_invalid`, `422 auth.reset_token_expired`).
+
+Reset tetap bisa dilakukan saat PIN terkunci dan langsung membuka kuncinya. PIN lemah ditolak (`payment_pin.weak`) tanpa menghabiskan kode.
+
+Admin koperasi punya aksi **Buka Kunci PIN** (PIN tetap) dan **Reset PIN Pembayaran** (PIN dihapus; anggota mengatur ulang dengan password akunnya) di halaman anggota.
+
+| HTTP | `code` | Keterangan |
+| --- | --- | --- |
+| 422 | `payment_pin.invalid_password` | Password akun salah (atur PIN) |
+| 422 | `payment_pin.weak` | PIN terlalu mudah |
+| 422 | `payment_pin.already_set` | Sudah punya PIN; gunakan ubah |
+| 422 | `payment_pin.not_set` | Belum punya PIN |
+| 422 | `payment_pin.invalid` | PIN salah; `errors.remaining_attempts` |
+| 422 | `payment_pin.same_as_current` | PIN baru sama dengan lama |
+| 423 | `payment_pin.locked` | Terkunci; `errors.locked_until` (ISO `Z`) |
+| 422 | `validation_failed` | Format atau konfirmasi tidak valid |
+
+---
+
+## 6. Notifikasi (`/notifications`)
 
 Berbasis **user** (boleh tanpa data member).
 
@@ -263,7 +346,7 @@ Sukses tanpa `data`.
 | `member_bank_account.duplicate` | 422 | Bank |
 | `member_bank_account.primary_must_be_active` | 422 | Bank |
 | `member_bank_account.last_active` | 422 | Hapus bank |
-| `member_bank_account.in_use` | 422 | Hapus bank |
+| `member_bank_account.in_use` | 422 | Ubah data transfer atau hapus bank saat penarikan/pencairan masih ditunggu |
 | `resignation.not_found` | 404 | Resign |
 | `resignation.already_resigned` | 400 | Resign |
 | `resignation.pending_exists` | 400 | Resign |
@@ -271,6 +354,7 @@ Sukses tanpa `data`.
 | `resignation.create_failed` | 422 | Resign |
 | `shu.not_found` | 404 | SHU |
 | `notification.not_found` | 404 | Notifikasi |
+| `payment_pin.*` | 422/423 | PIN pembayaran (lihat bagian PIN pembayaran) |
 | `member_not_found` | 404 | Middleware `member.exists` |
 | `validation_failed` | 422 | Form Request |
 | `too_many_requests` | 429 | Throttle |
@@ -283,3 +367,41 @@ Sukses tanpa `data`.
 2. Tanggal bisnis resign/SHU periode = `Y-m-d`; timestamp & `approved_at`/`paid_at`/`read_at` = ISO `Z`.
 3. Profil anggota (update nama/foto/dll.) ada di [Auth](../auth/README.md), bukan di sini.
 4. Branch error lewat `code`, bukan teks `message`.
+
+---
+
+## e-RAT (`/member/rat`)
+
+Middleware: Sanctum + `phone.verified` + `member.exists` + `member.access`; mutasi + `throttle:transactions`. Hanya rapat yang sudah diumumkan dan mengundang anggota tersebut yang terlihat; selain itu **404** (`rat.not_found`).
+
+### List / detail
+
+`GET /member/rat/meetings` → `data.meetings[]` (paginated, `per_page` max 100): `id`, `title`, `meeting_type(_label)`, `fiscal_year`, `mode(_label)`, `scheduled_at`, `location`, `status(_label)`, `my_attendance`.
+
+`GET /member/rat/meetings/{id}` menambah `online_url`, `quorum_percentage`, `documents` (flag tersedia), `materials[]` (tanpa isi), dan `agenda[]`. Hasil keputusan (`result`, `votes_*`) baru terisi setelah rapat berstatus `ratified`.
+
+`my_attendance`: `rsvp` (`attending` \| `not_attending` \| `null`), `rsvp_at`, `status` (`invited` \| `present`), `attendance_mode`, `checked_in_at`.
+
+### Bahan rapat
+
+`GET /member/rat/meetings/{id}/materials/{materialId}` → `id`, `material_type`, `title`, `captured_at`, `payload` (laporan keuangan atau perhitungan SHU yang dibekukan saat rapat diumumkan).
+
+### Dokumen laporan
+
+`GET /member/rat/meetings/{id}/documents/{type}` dengan `type` = `board_report` (laporan pertanggungjawaban pengurus), `supervisor_report` (laporan pengawas), atau `work_plan` (rencana kerja dan RAPB). **200** mengembalikan berkas `application/pdf` (bukan JSON). Flag tersedia ada di `data.documents` pada detail rapat; bila berkas belum diunggah atau hilang **404** (`rat.document_not_found`).
+
+### Konfirmasi hadir
+
+`POST /member/rat/meetings/{id}/rsvp` body `{"attending": true}`. Hanya saat status `announced`.
+
+### Check-in mandiri
+
+`POST /member/rat/meetings/{id}/check-in` tanpa body. Hanya saat status `in_progress` dan mode `daring` atau `hibrida`; dicatat sebagai kehadiran daring. Rapat tatap muka dicek-in pengurus. Memanggil ulang tidak berefek.
+
+### Voting
+
+`POST /member/rat/meetings/{id}/agenda/{agendaId}/vote` body `{"choice": "for"}` (`for` \| `against` \| `abstain`). Syarat: rapat `in_progress`, saya sudah hadir (check-in), dan pengurus sudah membuka voting mata acara itu. Satu suara per mata acara; suara bersifat rahasia (server hanya mencatat bahwa saya sudah memilih, bukan pilihan saya) dan tidak dapat diubah. **200** → `data.has_voted: true`.
+
+Status voting ada di `data.agenda[]` pada detail rapat: `voting_open` dan `has_voted` (milik saya sendiri). Hasil keputusan setelah rapat disahkan ada di `result`, `result_label`, `votes_for`, `votes_against`, `votes_abstain`.
+
+Penolakan aturan → **422** dengan `code: rat.not_allowed`.

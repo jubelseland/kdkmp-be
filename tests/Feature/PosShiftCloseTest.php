@@ -13,6 +13,7 @@ use App\Models\Store;
 use App\Models\User;
 use App\Services\PosShiftService;
 use App\Support\PermissionTeam;
+use Filament\Forms\Components\TextInput;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
@@ -163,8 +164,18 @@ it('tidak menutup ulang shift yang sudah ditutup dari tab lain', function () {
 it('mengirim rekap ke printer Bluetooth setelah tutup kasir', function () {
     sellOneCash()
         ->callAction('closeShift', ['counted_cash' => 137500])
-        ->set('print_via_bluetooth', true)
         ->call('printShiftReport')
         ->assertDispatched('doPrintReport', fn (string $event, array $params): bool => $params['report']['title'] === 'REKAP TUTUP KASIR'
             && in_array('Selisih                        0', $params['report']['lines'], true));
+});
+
+it('menampilkan uang tunai di laci dengan pemisah ribuan titik', function () {
+    sellOneCash()
+        ->mountAction('closeShift')
+        ->assertFormFieldExists('counted_cash', 'mountedActionSchema0', fn (TextInput $field): bool => $field->getView() === 'filament-currency::currency-mask')
+        ->setActionData(['counted_cash' => 137500])
+        ->callMountedAction()
+        ->assertNotified('Shift ditutup');
+
+    expect((float) $this->shift->fresh()->counted_cash)->toBe(137500.0);
 });

@@ -10,6 +10,13 @@ use League\Flysystem\UnableToCheckFileExistence;
 class UploadHelper
 {
     /**
+     * Gambar raster saja. SVG sengaja tidak diterima karena dapat memuat skrip.
+     */
+    public const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+
+    public const IMAGE_AND_PDF_TYPES = [...self::IMAGE_TYPES, 'application/pdf'];
+
+    /**
      * Filament FileUpload callback: preview URL via media.show (same-origin /media proxy).
      *
      * @return Closure(BaseFileUpload, string, string|array|null): ?array<string, mixed>

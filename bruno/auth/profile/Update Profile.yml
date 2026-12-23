@@ -34,16 +34,16 @@ http:
       - name: phone
         type: text
         value: "082244448888"
-        description: string | Nomor telepon
+        description: string | Nomor telepon, harus sama dengan nomor akun (ganti lewat Update Phone)
         disabled: true
       - name: occupation
         type: text
-        value: POLISI
+        value: polri
         description: string | Pekerjaan
         disabled: true
       - name: education
         type: text
-        value: SMA/MA/SMK/Sederajat
+        value: sma
         description: string | Pendidikan terakhir
         disabled: true
       - name: monthly_income

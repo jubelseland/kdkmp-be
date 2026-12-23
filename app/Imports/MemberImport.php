@@ -2,13 +2,19 @@
 
 namespace App\Imports;
 
+use App\Enums\Education;
+use App\Enums\Occupation;
 use App\Models\Member;
 use App\Models\User;
+use App\Services\MemberActivationService;
+use App\Support\PhoneNumber;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Concerns\SkipsOnError;
 use Maatwebsite\Excel\Concerns\SkipsOnFailure;
@@ -18,25 +24,55 @@ use Maatwebsite\Excel\Concerns\WithChunkReading;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Maatwebsite\Excel\Validators\Failure;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
+use RuntimeException;
 use Throwable;
 
 class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBatchInserts, WithChunkReading, WithHeadingRow
 {
+    /** Label kolom pada keterangan pratinjau. */
+    private const FIELD_LABELS = [
+        'full_name' => 'nama', 'gender' => 'jenis kelamin', 'phone' => 'telepon', 'address' => 'alamat',
+        'birth_place' => 'tempat lahir', 'birth_date' => 'tanggal lahir', 'join_date' => 'tanggal bergabung',
+        'occupation' => 'pekerjaan', 'education' => 'pendidikan', 'monthly_income' => 'penghasilan',
+        'emergency_contact_name' => 'kontak darurat', 'emergency_contact_phone' => 'telepon darurat',
+    ];
+
     protected $errors = [];
 
     protected $successCount = 0;
 
     protected $failureCount = 0;
 
+    protected $activatedCount = 0;
+
+    /** @var list<array{row: int, nik: string, name: string, status: string, note: string, warning: ?string}> */
+    protected array $previewRows = [];
+
+    /** @var array<string, int> NIK yang sudah dipakai baris sebelumnya => nomor barisnya */
+    protected array $seenNiks = [];
+
+    /** @var array<string, true> nomor HP yang sudah diambil akun baru pada baris sebelumnya */
+    protected array $claimedPhones = [];
+
+    /**
+     * @param  bool  $activate  anggota lama hasil migrasi: baris yang masih pending langsung diaktifkan
+     * @param  bool  $dryRun  hanya memeriksa dan menggolongkan baris untuk pratinjau, tanpa menyimpan apa pun
+     */
+    public function __construct(private readonly bool $activate = false, private readonly bool $dryRun = false) {}
+
     /**
      * Process each row from Excel
      */
-    public function collection(Collection $rows)
+    public function collection(Collection $rows): void
     {
         $cooperativeId = Auth::user()?->cooperative_id;
 
         if (! $cooperativeId) {
             throw new \Exception('Cooperative ID tidak ditemukan. Pastikan Anda sudah login.');
+        }
+
+        if ($this->activate && ($reason = app(MemberActivationService::class)->blockingReason((int) $cooperativeId)) !== null) {
+            throw new \Exception($reason);
         }
 
         foreach ($rows as $index => $row) {
@@ -55,6 +91,24 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
                 $rawJoinDate = $cleanedRow['tanggal_bergabung'] ?? null;
                 $cleanedRow['tanggal_lahir'] = $this->parseImportedDateCell($rawBirthDate);
                 $cleanedRow['tanggal_bergabung'] = $this->parseImportedDateCell($rawJoinDate);
+
+                $unknownOptions = [];
+
+                foreach (['pekerjaan' => Occupation::class, 'pendidikan' => Education::class] as $column => $options) {
+                    $value = trim((string) ($cleanedRow[$column] ?? ''));
+
+                    if ($value === '') {
+                        continue;
+                    }
+
+                    $option = $options::fromInput($value);
+
+                    if ($option) {
+                        $cleanedRow[$column] = $option->value;
+                    } else {
+                        $unknownOptions[$column] = $value;
+                    }
+                }
 
                 $existingMemberId = Member::withTrashed()
                     ->where('cooperative_id', $cooperativeId)
@@ -88,7 +142,20 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
                     'no_telepon_kontak_darurat' => 'nullable|string|max:20',
                 ]);
 
-                $validator->after(function ($validator) use ($rawBirthDate, $rawJoinDate, $cleanedRow): void {
+                $validator->after(function ($validator) use ($rawBirthDate, $rawJoinDate, $cleanedRow, $unknownOptions): void {
+                    $earlierRow = $this->seenNiks[$cleanedRow['nik'] ?? ''] ?? null;
+
+                    if ($earlierRow !== null) {
+                        $validator->errors()->add('nik', "NIK sama dengan baris {$earlierRow}.");
+                    }
+
+                    foreach ($unknownOptions as $column => $value) {
+                        $validator->errors()->add(
+                            $column,
+                            ucfirst($column)." \"{$value}\" tidak dikenal. Kosongkan kolom ini, lalu isi lewat menu Data Anggota.",
+                        );
+                    }
+
                     if ($this->importDateCellWasProvided($rawBirthDate) && ($cleanedRow['tanggal_lahir'] ?? null) === null) {
                         $validator->errors()->add(
                             'tanggal_lahir',
@@ -121,39 +188,6 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
                 // Normalize gender
                 $gender = $this->normalizeGender($row['jenis_kelamin']);
 
-                // Handle user/email
-                $userId = null;
-
-                // Generate email from name if not provided
-                if (empty($row['email'])) {
-                    $email = $this->generateEmailFromName($row['nama_lengkap']);
-                } else {
-                    $email = strtolower(trim($row['email']));
-                }
-
-                // Get password from Excel or use default
-                $password = ! empty($row['password']) ? $row['password'] : 'kdkmp123';
-
-                $user = User::where('email', $email)->first();
-
-                if (! $user) {
-                    // Create new user with password from Excel
-                    $user = User::create([
-                        'name' => $row['nama_lengkap'],
-                        'email' => $email,
-                        'password' => Hash::make($password),
-                        'cooperative_id' => $cooperativeId,
-                    ]);
-                } else {
-                    // Update cooperative_id if empty
-                    if (empty($user->cooperative_id)) {
-                        $user->cooperative_id = $cooperativeId;
-                        $user->save();
-                    }
-                }
-
-                $userId = $user->id;
-
                 // Clean phone numbers (remove non-digits)
                 $phone = preg_replace('/\D+/', '', $row['no_telepon']);
                 // Add leading 0 if starts with 8
@@ -166,36 +200,22 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
                     $emergencyPhone = preg_replace('/\D+/', '', $row['no_telepon_kontak_darurat']);
                 }
 
-                $birthDate = $row['tanggal_lahir'] ?? null;
-                $joinDate = $row['tanggal_bergabung'] ?? null;
+                $this->seenNiks[$row['nik']] = $index + 2;
 
-                // Create or update member (termasuk yang pernah di-soft-delete)
-                $member = Member::withTrashed()->updateOrCreate(
-                    [
-                        'nik' => $row['nik'],
-                        'cooperative_id' => $cooperativeId,
-                    ],
-                    [
-                        'user_id' => $userId,
-                        'full_name' => $row['nama_lengkap'],
-                        'gender' => $gender,
-                        'phone' => $phone,
-                        'address' => $row['alamat'] ?? null,
-                        'birth_place' => $row['tempat_lahir'] ?? null,
-                        'birth_date' => $birthDate,
-                        'join_date' => $joinDate,
-                        'occupation' => $row['pekerjaan'] ?? null,
-                        'education' => $row['pendidikan'] ?? null,
-                        'monthly_income' => $row['penghasilan_bulanan'] ?? null,
-                        'emergency_contact_name' => $row['nama_kontak_darurat'] ?? null,
-                        'emergency_contact_phone' => $emergencyPhone,
-                        'membership_status' => 'pending', // Default status
-                    ]
-                );
+                if ($this->dryRun) {
+                    $this->previewRows[] = $this->previewRow($index + 2, $row, $this->attributesFrom($row, $gender, $phone, $emergencyPhone), (int) $cooperativeId, $existingMemberId);
+                    $this->successCount++;
 
-                if ($member->trashed()) {
-                    $member->restore();
+                    continue;
                 }
+
+                DB::transaction(function () use ($row, $gender, $phone, $emergencyPhone, $cooperativeId, $existingMemberId): void {
+                    $member = $this->saveRow($row, $gender, $phone, $emergencyPhone, (int) $cooperativeId, $existingMemberId);
+
+                    if ($this->activate && $member->membership_status === 'pending') {
+                        $this->activateRow($member);
+                    }
+                });
 
                 $this->successCount++;
             } catch (\Exception $e) {
@@ -207,6 +227,198 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
                 $this->failureCount++;
             }
         }
+    }
+
+    /**
+     * Anggota yang sudah ada hanya diperbarui datanya: status dan akunnya tidak berubah,
+     * dan kolom yang kosong di Excel tidak menghapus data lama.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    protected function saveRow(array $row, string $gender, string $phone, ?string $emergencyPhone, int $cooperativeId, ?int $existingMemberId): Member
+    {
+        $member = $existingMemberId ? Member::withTrashed()->findOrFail($existingMemberId) : null;
+
+        $attributes = $this->attributesFrom($row, $gender, $phone, $emergencyPhone);
+
+        // Tanpa email asli dan nomor HP yang bisa dipakai, akunnya tidak akan pernah bisa dimasuki.
+        if (! $member?->user_id && (! empty($row['email']) || $this->phoneProblem($phone) === null)) {
+            $attributes['user_id'] = $this->resolveAccount($row, $cooperativeId, $existingMemberId)->id;
+        }
+
+        if (! $member) {
+            return Member::create([
+                ...$attributes,
+                'nik' => $row['nik'],
+                'cooperative_id' => $cooperativeId,
+                'membership_status' => 'pending',
+            ]);
+        }
+
+        if ($member->trashed()) {
+            $member->restore();
+        }
+
+        $member->update($attributes);
+
+        return $member;
+    }
+
+    /**
+     * Kolom yang akan ditulis; yang kosong di Excel tidak disertakan.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private function attributesFrom(array $row, string $gender, string $phone, ?string $emergencyPhone): array
+    {
+        return array_filter([
+            'full_name' => $row['nama_lengkap'],
+            'gender' => $gender,
+            'phone' => $phone,
+            'address' => $row['alamat'] ?? null,
+            'birth_place' => $row['tempat_lahir'] ?? null,
+            'birth_date' => $row['tanggal_lahir'] ?? null,
+            'join_date' => $row['tanggal_bergabung'] ?? null,
+            'occupation' => $row['pekerjaan'] ?? null,
+            'education' => $row['pendidikan'] ?? null,
+            'monthly_income' => $row['penghasilan_bulanan'] ?? null,
+            'emergency_contact_name' => $row['nama_kontak_darurat'] ?? null,
+            'emergency_contact_phone' => $emergencyPhone,
+        ], fn (mixed $value): bool => $value !== null && $value !== '');
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  array<string, mixed>  $attributes
+     * @return array{row: int, nik: string, name: string, status: string, note: string, warning: ?string}
+     */
+    private function previewRow(int $number, array $row, array $attributes, int $cooperativeId, ?int $existingMemberId): array
+    {
+        $member = $existingMemberId ? Member::withTrashed()->findOrFail($existingMemberId) : null;
+        $notes = [];
+        $warning = null;
+
+        if (! $member?->user_id && ! empty($row['email'])) {
+            $this->findAccount(strtolower(trim($row['email'])), $cooperativeId, $existingMemberId);
+        }
+
+        if (! $member) {
+            $status = 'new';
+        } else {
+            // Anggota berakun memakai nomor akun loginnya, jadi nomor di Excel tidak akan mengubahnya.
+            if ($member->user_id) {
+                unset($attributes['phone']);
+            }
+
+            $changed = array_keys((clone $member)->fill($attributes)->getDirty());
+            $labels = array_values(array_intersect_key(self::FIELD_LABELS, array_flip($changed)));
+            $status = $labels === [] && ! $member->trashed() ? 'same' : 'update';
+
+            if ($labels !== []) {
+                $notes[] = 'Berubah: '.implode(', ', $labels);
+            }
+
+            if ($member->trashed()) {
+                $notes[] = 'Data yang pernah dihapus akan dipulihkan';
+            }
+        }
+
+        if (! $member?->user_id) {
+            $phone = $attributes['phone'] ?? $member?->phone;
+            $problem = $this->phoneProblem($phone);
+
+            if ($problem === null) {
+                $this->claimedPhones[PhoneNumber::normalize($phone)] = true;
+                $notes[] = 'Akun login dibuatkan';
+            } elseif (! empty($row['email'])) {
+                $notes[] = 'Akun login dibuatkan';
+                $warning = $problem.', login hanya lewat email';
+            } else {
+                $warning = $problem.', akun login tidak dibuat';
+            }
+        }
+
+        if ($this->activate && (! $member || $member->membership_status === 'pending')) {
+            $notes[] = 'Langsung diaktifkan';
+        }
+
+        return ['row' => $number, 'nik' => $row['nik'], 'name' => $row['nama_lengkap'], 'status' => $status, 'note' => implode('. ', $notes), 'warning' => $warning];
+    }
+
+    /** Satu nomor HP hanya untuk satu akun di seluruh sistem. Null bila nomor ini masih bisa dipakai. */
+    private function phoneProblem(?string $phone): ?string
+    {
+        $normalized = PhoneNumber::normalize($phone);
+
+        if ($normalized === null) {
+            return 'Nomor HP tidak sah';
+        }
+
+        if (isset($this->claimedPhones[$normalized]) || User::withTrashed()->where('phone', $normalized)->exists()) {
+            return 'Nomor HP sudah dipakai';
+        }
+
+        return null;
+    }
+
+    /**
+     * @return list<array{row: int, nik: string, name: string, status: string, note: string, warning: ?string}>
+     */
+    public function getPreviewRows(): array
+    {
+        return $this->previewRows;
+    }
+
+    private function activateRow(Member $member): void
+    {
+        $reason = app(MemberActivationService::class)->activate($member->refresh(), Auth::id());
+
+        if ($reason !== null) {
+            throw new RuntimeException($reason);
+        }
+
+        $this->activatedCount++;
+    }
+
+    /**
+     * Tautkan akun hanya bila milik koperasi ini dan belum dipakai anggota lain.
+     * Akun baru tanpa sandi dari Excel diberi sandi acak; pemiliknya membuat sandi lewat "lupa kata sandi".
+     *
+     * @param  array<string, mixed>  $row
+     */
+    protected function resolveAccount(array $row, int $cooperativeId, ?int $existingMemberId): User
+    {
+        $email = empty($row['email'])
+            ? $this->generateEmailFromName($row['nama_lengkap'])
+            : strtolower(trim($row['email']));
+
+        return $this->findAccount($email, $cooperativeId, $existingMemberId) ?? User::create([
+            'name' => $row['nama_lengkap'],
+            'email' => $email,
+            'password' => Hash::make($row['password'] ?? null ?: config('auth.member_import_default_password') ?: Str::password(32)),
+            'cooperative_id' => $cooperativeId,
+        ]);
+    }
+
+    private function findAccount(string $email, int $cooperativeId, ?int $existingMemberId): ?User
+    {
+        $user = User::where('email', $email)->first();
+
+        if (! $user) {
+            return null;
+        }
+
+        $linkedElsewhere = Member::withTrashed()
+            ->where('user_id', $user->id)
+            ->when($existingMemberId, fn ($query) => $query->whereKeyNot($existingMemberId))
+            ->exists();
+
+        if ((int) $user->cooperative_id !== $cooperativeId || ! $user->isCooperativeUser() || $linkedElsewhere) {
+            throw new RuntimeException("Email {$email} sudah dipakai akun lain.");
+        }
+
+        return $user;
     }
 
     /**
@@ -428,7 +640,7 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
     /**
      * Handle errors
      */
-    public function onError(Throwable $e)
+    public function onError(Throwable $e): void
     {
         $this->errors[] = [
             'row' => 'Unknown',
@@ -440,7 +652,7 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
     /**
      * Handle validation failures
      */
-    public function onFailure(Failure ...$failures)
+    public function onFailure(Failure ...$failures): void
     {
         foreach ($failures as $failure) {
             $this->errors[] = [
@@ -471,6 +683,11 @@ class MemberImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBa
     /**
      * Get failure count
      */
+    public function getActivatedCount(): int
+    {
+        return $this->activatedCount;
+    }
+
     public function getFailureCount(): int
     {
         return $this->failureCount;

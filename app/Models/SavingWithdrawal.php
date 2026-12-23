@@ -3,13 +3,18 @@
 namespace App\Models;
 
 use App\Helpers\NumberGenerator;
+use App\Traits\GuardsFinancialDeletion;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SavingWithdrawal extends Model
 {
-    use SoftDeletes;
+    use GuardsFinancialDeletion, SoftDeletes;
+
+    public const RESIGNATION_REASON = 'Pengunduran diri anggota';
+
+    public const RESIGNATION_SHU_REASON = 'Pembayaran SHU anggota keluar';
 
     protected $fillable = [
         'cooperative_id',
@@ -38,6 +43,14 @@ class SavingWithdrawal extends Model
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',
     ];
+
+    /**
+     * Penarikan yang dibuat otomatis untuk anggota yang sudah keluar (saldo simpanan atau SHU); hanya boleh dicairkan.
+     */
+    public function isFromResignation(): bool
+    {
+        return in_array($this->reason, [self::RESIGNATION_REASON, self::RESIGNATION_SHU_REASON], true);
+    }
 
     /**
      * Get the cooperative that owns the saving withdrawal.
@@ -101,5 +114,10 @@ class SavingWithdrawal extends Model
                 );
             }
         });
+    }
+
+    public function isDeletionLocked(bool $forceDelete = false): bool
+    {
+        return $this->getOriginal('status') === 'disbursed' || $this->isFromResignation();
     }
 }

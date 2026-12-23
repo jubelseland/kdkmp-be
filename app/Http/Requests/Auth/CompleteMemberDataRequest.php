@@ -2,19 +2,36 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Enums\Education;
+use App\Enums\Occupation;
 use App\Models\Member;
+use App\Support\PhoneNumber;
+use App\Traits\NormalizesMemberOptions;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class CompleteMemberDataRequest extends FormRequest
 {
+    use NormalizesMemberOptions;
+
     /**
      * Determine if the user is authorized to make this request.
      */
     public function authorize(): bool
     {
         return true;
+    }
+
+    /**
+     * Nomor kosong diisi dari akun; yang diisi dirapikan ke bentuk 62… seperti nomor akun.
+     */
+    protected function prepareForValidation(): void
+    {
+        $phone = $this->string('phone')->trim()->value() ?: (string) $this->user()?->phone;
+
+        $this->merge(['phone' => PhoneNumber::normalize($phone) ?? $phone]);
+        $this->normalizeMemberOptions();
     }
 
     /**
@@ -32,22 +49,31 @@ class CompleteMemberDataRequest extends FormRequest
             'nik' => [
                 'required',
                 'string',
+                'digits:16',
                 Rule::unique('members', 'nik')
                     ->where('cooperative_id', $cooperativeId)
                     ->whereNull('deleted_at')
                     ->ignore($existingMember?->id), // Abaikan NIK dari member yang sama saat verifikasi ulang
             ],
             'full_name' => ['required', 'string', 'max:255'],
-            'birth_place' => ['nullable', 'string', 'max:255'],
-            'birth_date' => ['nullable', 'date'],
+            'birth_place' => ['required', 'string', 'max:255'],
+            'birth_date' => ['required', 'date', 'before:today'],
             'gender' => ['required', 'in:male,female'],
             'address' => ['required', 'string'],
-            'phone' => ['required', 'string'],
-            'occupation' => ['nullable', 'string', 'max:255'],
-            'education' => ['nullable', 'string', 'max:255'],
+            'phone' => [
+                'required',
+                'string',
+                'regex:/^628\d{7,12}$/',
+                // Akun yang sudah punya nomor: nomor anggota harus sama.
+                ...($user?->phone ? [Rule::in([$user->phone])] : []),
+            ],
+            'occupation' => ['nullable', Rule::enum(Occupation::class)],
+            'education' => ['nullable', Rule::enum(Education::class)],
             'monthly_income' => ['nullable', 'numeric', 'min:0'],
             'emergency_contact_name' => ['nullable', 'string', 'max:255'],
             'emergency_contact_phone' => ['nullable', 'string', 'max:255'],
+            // Opsional sampai aplikasi mobile versi baru dirilis.
+            'terms_version' => ['nullable', Rule::in([config('membership_terms.version')])],
             'profile_photo' => ['nullable', 'image', 'mimes:jpeg,png,jpg', 'max:5120'],
             'ktp_photo' => ['required', 'image', 'mimes:jpeg,png,jpg', 'max:5120'],
             'selfie_photo' => ['required', 'image', 'mimes:jpeg,png,jpg', 'max:5120'],
@@ -70,11 +96,20 @@ class CompleteMemberDataRequest extends FormRequest
             'gender.in' => 'Jenis kelamin tidak valid',
             'address.required' => 'Alamat wajib diisi',
             'phone.required' => 'Nomor telepon wajib diisi',
+            'phone.regex' => 'Format nomor HP tidak valid',
+            'phone.in' => 'Nomor HP mengikuti akun. Ganti lewat menu ganti nomor HP.',
+            'birth_place.required' => 'Tempat lahir wajib diisi',
+            'birth_date.required' => 'Tanggal lahir wajib diisi',
+            'occupation.enum' => 'Pekerjaan tidak ada dalam daftar pilihan',
+            'education.enum' => 'Pendidikan tidak ada dalam daftar pilihan',
+            'terms_version.in' => 'Syarat dan ketentuan sudah diperbarui. Muat ulang dan setujui kembali.',
             'monthly_income.numeric' => 'Pendapatan bulanan harus berupa angka',
             'monthly_income.min' => 'Pendapatan bulanan tidak boleh negatif',
             'profile_photo.image' => 'Foto profil harus berupa gambar',
             'profile_photo.mimes' => 'Foto profil harus berformat jpeg, png, atau jpg',
             'profile_photo.max' => 'Foto profil maksimal 5MB',
+            'nik.digits' => 'NIK harus 16 digit angka',
+            'birth_date.before' => 'Tanggal lahir harus sebelum hari ini',
             'ktp_photo.required' => 'Foto KTP wajib diunggah',
             'ktp_photo.image' => 'Foto KTP harus berupa gambar',
             'ktp_photo.mimes' => 'Foto KTP harus berformat jpeg, png, atau jpg',

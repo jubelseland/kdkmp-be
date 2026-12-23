@@ -5,6 +5,7 @@ use App\Filament\Navigation\CooperativeHubs;
 use App\Filament\Navigation\CooperativeMenu;
 use App\Filament\Navigation\CooperativeSettings;
 use App\Filament\Pages\Dashboard;
+use App\Livewire\Actions\Logout;
 use App\Models\Cooperative;
 use App\Models\User;
 use Filament\Facades\Filament;
@@ -108,7 +109,7 @@ test('dinas panel orders its menu by daily work', function () {
 
     expect($menu->keys()->all())->toBe(['', 'Manajemen Koperasi', 'Manajemen Pengguna', 'Konten & Edukasi', 'Master Data', 'Data Wilayah', 'Log & Aktivitas'])
         ->and($menu[''])->toBe(['Dashboard', 'Koperasi Teraktif', 'Peta Lokasi'])
-        ->and($menu['Manajemen Koperasi'])->toBe(['Data Koperasi', 'Verifikasi Tindak Lanjut'])
+        ->and($menu['Manajemen Koperasi'])->toBe(['Data Koperasi', 'Verifikasi Tindak Lanjut', 'Rapat Anggota (RAT)'])
         ->and($menu['Manajemen Pengguna'])->toBe(['Data Pengguna', 'Verifikasi Admin Koperasi'])
         ->and($menu['Konten & Edukasi'])->toBe(['Artikel & Berita', 'Pusat Edukasi Kurir'])
         ->and($menu['Master Data'])->toBe(['Periode Pelaporan', 'Jenis Dokumen KDKMP', 'Jenis Tabungan', 'Pengaturan']);
@@ -132,4 +133,23 @@ it('menamai grup pengelolaan data koperasi Administrasi, bukan Koperasi', functi
 })->with([
     'admin KDKMP' => ['admin', CooperativeType::KDKMP],
     'koperasi umum' => ['koperasi', CooperativeType::Umum],
+]);
+
+test('every panel logo leads to the public home page, without a sidebar entry', function (string $panelId, ?CooperativeType $type) {
+    $names = collect(menuFor($panelId, $type))
+        ->flatMap(fn (NavigationGroup $group) => $group->getItems())
+        ->map(fn ($item): string => $item->getLabel());
+
+    $homeUrl = Logout::homeUrlWithTrailingSlash();
+
+    expect($names)->not->toContain('Halaman Beranda')
+        ->and(Filament::getHomeUrl())->toBe($homeUrl)
+        ->and(Filament::getCurrentPanel()->getSpaUrlExceptions())->toContain($homeUrl);
+})->with([
+    'admin' => ['admin', CooperativeType::KDKMP],
+    'koperasi' => ['koperasi', CooperativeType::Umum],
+    'ops' => ['ops', null],
+    'pimpinan' => ['pimpinan', null],
+    'superadmin' => ['superadmin', null],
+    'superadmin-umum' => ['superadmin-umum', null],
 ]);

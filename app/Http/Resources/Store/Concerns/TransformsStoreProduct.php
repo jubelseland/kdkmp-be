@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Resources\Store\Concerns;
 
 use App\Models\Member;
+use App\Models\ProductFavorite;
 use App\Support\MediaUrl;
 use Illuminate\Http\Request;
 
@@ -13,7 +14,7 @@ trait TransformsStoreProduct
     /**
      * @return array<string, mixed>
      */
-    protected function transformStoreProduct(Request $request, bool $includePurchasePrice): array
+    protected function transformStoreProduct(Request $request): array
     {
         /** @var Member|null $member */
         $member = $request->attributes->get('member');
@@ -27,10 +28,6 @@ trait TransformsStoreProduct
             'name' => $this->name,
             'slug' => $this->slug,
             'description' => $this->description,
-            'purchase_price' => $this->when(
-                $includePurchasePrice && $this->purchase_price !== null,
-                (float) $this->purchase_price
-            ),
             'selling_price' => (float) $effectiveSellingPrice,
             'member_selling_price' => $this->when(
                 $this->member_selling_price !== null,
@@ -45,6 +42,7 @@ trait TransformsStoreProduct
             'type' => $this->type,
             'is_featured' => $this->is_featured,
             'is_active' => $this->is_active,
+            'is_favorited' => $this->isFavoritedBy($request),
             'store' => $this->whenLoaded('store', fn () => [
                 'id' => $this->store->id,
                 'name' => $this->store->name,
@@ -92,5 +90,31 @@ trait TransformsStoreProduct
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),
         ];
+    }
+
+    /**
+     * Apakah produk ini favorit akun yang sedang login (satu query per request, bukan per produk).
+     */
+    protected function isFavoritedBy(Request $request): bool
+    {
+        $user = $request->user();
+
+        if (! $user) {
+            return false;
+        }
+
+        $favoriteIds = $request->attributes->get('favorite_product_ids');
+
+        if ($favoriteIds === null) {
+            $favoriteIds = ProductFavorite::query()
+                ->where('user_id', $user->id)
+                ->pluck('product_id')
+                ->flip()
+                ->all();
+
+            $request->attributes->set('favorite_product_ids', $favoriteIds);
+        }
+
+        return isset($favoriteIds[$this->id]);
     }
 }

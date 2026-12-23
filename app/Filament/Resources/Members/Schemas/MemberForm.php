@@ -2,9 +2,13 @@
 
 namespace App\Filament\Resources\Members\Schemas;
 
+use App\Enums\Education;
+use App\Enums\Occupation;
+use App\Models\Member;
 use App\Models\User;
 use App\Rules\SecureImageUpload;
 use App\Services\MemberUserAccountService;
+use App\Support\PhoneNumber;
 use App\Support\UploadHelper;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
@@ -35,109 +39,6 @@ class MemberForm
         'salary_slip' => 'Slip Gaji',
         'selfie_photo' => 'Foto Selfie',
         'other' => 'Lainnya',
-    ];
-
-    /**
-     * Pekerjaan anggota: kode di database => label.
-     *
-     * @var array<string, string>
-     */
-    public const OCCUPATIONS = [
-        'tidak_bekerja' => 'Tidak Bekerja',
-        'pelajar' => 'Pelajar/Mahasiswa',
-        'pns' => 'Pegawai Negeri Sipil (PNS)',
-        'tni' => 'TNI',
-        'polri' => 'Polri',
-        'karyawan_swasta' => 'Karyawan Swasta',
-        'karyawan_bumn' => 'Karyawan BUMN',
-        'karyawan_bumd' => 'Karyawan BUMD',
-        'buruh' => 'Buruh',
-        'petani' => 'Petani',
-        'peternak' => 'Peternak',
-        'nelayan' => 'Nelayan',
-        'wiraswasta' => 'Wiraswasta',
-        'pedagang' => 'Pedagang',
-        'guru' => 'Guru',
-        'dosen' => 'Dosen',
-        'dokter' => 'Dokter',
-        'bidan' => 'Bidan',
-        'perawat' => 'Perawat',
-        'apoteker' => 'Apoteker',
-        'tenaga_kesehatan_lain' => 'Tenaga Kesehatan Lain',
-        'sopir' => 'Sopir',
-        'tukang_bangunan' => 'Tukang Bangunan',
-        'tukang_ojek' => 'Tukang Ojek',
-        'tukang_listrik' => 'Tukang Listrik',
-        'tukang_kayu' => 'Tukang Kayu',
-        'tukang_jahit' => 'Tukang Jahit',
-        'tukang_cukur' => 'Tukang Cukur',
-        'tukang_kebun' => 'Tukang Kebun',
-        'tukang_parkir' => 'Tukang Parkir',
-        'tukang_sapu' => 'Tukang Sapu',
-        'pensiunan' => 'Pensiunan',
-        'seniman' => 'Seniman',
-        'artis' => 'Artis',
-        'atlet' => 'Atlet',
-        'pengacara' => 'Pengacara',
-        'notaris' => 'Notaris',
-        'akuntan' => 'Akuntan',
-        'arsitek' => 'Arsitek',
-        'konsultan' => 'Konsultan',
-        'ustadz' => 'Ustadz/Ustadzah',
-        'pendeta' => 'Pendeta',
-        'pastor' => 'Pastor',
-        'biksu' => 'Biksu',
-        'biarawati' => 'Biarawati',
-        'politis' => 'Politisi',
-        'pejabat_pemerintah' => 'Pejabat Pemerintah',
-        'pengusaha' => 'Pengusaha',
-        'manajer' => 'Manajer',
-        'direktur' => 'Direktur',
-        'staf_administrasi' => 'Staf Administrasi',
-        'pramugari' => 'Pramugari',
-        'pramugara' => 'Pramugara',
-        'pramusaji' => 'Pramusaji',
-        'pramuniaga' => 'Pramuniaga',
-        'satpam' => 'Satpam',
-        'security' => 'Security',
-        'pemulung' => 'Pemulung',
-        'asisten_rumah_tangga' => 'Asisten Rumah Tangga',
-        'pembantu' => 'Pembantu',
-        'baby_sitter' => 'Baby Sitter',
-        'suster' => 'Suster',
-        'montir' => 'Montir',
-        'mekanik' => 'Mekanik',
-        'driver_online' => 'Driver Online',
-        'desainer' => 'Desainer',
-        'programmer' => 'Programmer',
-        'teknisi' => 'Teknisi',
-        'peneliti' => 'Peneliti',
-        'penulis' => 'Penulis',
-        'editor' => 'Editor',
-        'fotografer' => 'Fotografer',
-        'videografer' => 'Videografer',
-        'lainnya' => 'Lainnya',
-    ];
-
-    /**
-     * Pendidikan terakhir anggota: kode di database => label.
-     *
-     * @var array<string, string>
-     */
-    public const EDUCATIONS = [
-        'tidak_sekolah' => 'Tidak Sekolah',
-        'paud' => 'PAUD',
-        'tk' => 'TK/RA',
-        'sd' => 'SD/MI/Sederajat',
-        'smp' => 'SMP/MTs/Sederajat',
-        'sma' => 'SMA/MA/SMK/Sederajat',
-        'd1' => 'Diploma 1 (D1)',
-        'd2' => 'Diploma 2 (D2)',
-        'd3' => 'Diploma 3 (D3)',
-        's1' => 'Sarjana (S1/D4)',
-        's2' => 'Magister (S2)',
-        's3' => 'Doktor (S3)',
-        'lainnya' => 'Lainnya',
     ];
 
     public static function configure(Schema $schema): Schema
@@ -197,7 +98,23 @@ class MemberForm
                     ->placeholder('Contoh: 081234567890')
                     ->tel()
                     ->maxLength(20)
-                    ->required(),
+                    ->required()
+                    ->helperText(fn (?Member $record): ?string => match (true) {
+                        blank($record?->user?->phone) => null,
+                        $record->user->phone_verified_at !== null => 'Nomor login anggota (sudah diverifikasi). Jika diubah, anggota masuk memakai nomor baru dan harus verifikasi ulang.',
+                        default => 'Nomor login anggota (belum diverifikasi). Jika diubah, anggota masuk memakai nomor baru.',
+                    })
+                    ->rules(fn (?Member $record): array => blank($record?->user?->phone) ? [] : [
+                        function (string $attribute, mixed $value, \Closure $fail) use ($record): void {
+                            $phone = PhoneNumber::normalize((string) $value);
+
+                            if (! $phone) {
+                                $fail('Format nomor HP tidak valid.');
+                            } elseif (User::withTrashed()->where('phone', $phone)->whereKeyNot($record->user_id)->exists()) {
+                                $fail('Nomor HP sudah dipakai akun lain.');
+                            }
+                        },
+                    ]),
                 TextInput::make('birth_place')
                     ->label('Tempat Lahir')
                     ->placeholder('Contoh: Bandung')
@@ -234,11 +151,13 @@ class MemberForm
             ->schema([
                 Select::make('occupation')
                     ->label('Pekerjaan')
-                    ->options(self::OCCUPATIONS)
+                    ->options(Occupation::options())
+                    ->formatStateUsing(fn (?string $state): ?string => Occupation::fromInput($state)?->value ?? $state)
                     ->searchable(),
                 Select::make('education')
                     ->label('Pendidikan')
-                    ->options(self::EDUCATIONS)
+                    ->options(Education::options())
+                    ->formatStateUsing(fn (?string $state): ?string => Education::fromInput($state)?->value ?? $state)
                     ->searchable(),
                 TextInput::make('monthly_income')
                     ->label('Penghasilan Bulanan')
@@ -344,7 +263,7 @@ class MemberForm
                     ->maxLength(255)
                     ->visible(fn (Get $get, $record): bool => filled($record?->user_id) || $get('user.account_mode') === 'create')
                     ->dehydrated(fn (Get $get, $record): bool => filled($record?->user_id) || $get('user.account_mode') === 'create')
-                    ->required(fn (Get $get, $record): bool => filled($record?->user_id) || $get('user.account_mode') === 'create')
+                    ->required(fn (Get $get): bool => $get('user.account_mode') === 'create')
                     ->rules(fn (Get $get, $record) => [
                         'nullable',
                         'email',

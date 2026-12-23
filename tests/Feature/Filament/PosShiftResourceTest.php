@@ -14,6 +14,7 @@ use App\Models\User;
 use Database\Seeders\PosShiftPermissionSeeder;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\TextInput;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
@@ -155,12 +156,18 @@ it('mewajibkan alasan saat tutup paksa', function () {
     expect($this->openShift->fresh()->isOpen())->toBeTrue();
 });
 
+it('menampilkan uang tunai tutup paksa dengan pemisah ribuan titik', function () {
+    Livewire::test(ListPosShifts::class)
+        ->mountAction(TestAction::make('force_close_shift')->table($this->openShift))
+        ->assertFormFieldExists('counted_cash', 'mountedActionSchema0', fn (TextInput $field): bool => $field->getView() === 'filament-currency::currency-mask');
+});
+
 it('hanya menawarkan tutup paksa untuk shift terbuka dan cetak ulang untuk shift tertutup', function () {
     Livewire::test(ListPosShifts::class)
         ->assertActionVisible(TestAction::make('force_close_shift')->table($this->openShift))
         ->assertActionHidden(TestAction::make('force_close_shift')->table($this->closedShift))
-        ->assertActionVisible(TestAction::make('reprint_shift_cable')->table($this->closedShift))
-        ->assertActionHidden(TestAction::make('reprint_shift_cable')->table($this->openShift));
+        ->assertActionVisible(TestAction::make('reprint_shift_bluetooth')->table($this->closedShift))
+        ->assertActionHidden(TestAction::make('reprint_shift_bluetooth')->table($this->openShift));
 });
 
 it('membuat izin riwayat dan tutup paksa shift lewat seeder', function () {

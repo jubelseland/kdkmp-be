@@ -186,7 +186,7 @@ it('menolak filter pesanan tidak valid dan mengunci detail', function () {
         ->getJson('/api/courier/orders/'.$this->order->id)
         ->assertSuccessful()
         ->assertJsonPath('data.order_number', 'ORD-CR-001')
-        ->assertJsonPath('data.member.phone', '081298765432');
+        ->assertJsonPath('data.member.phone', '6281298765432');
 
     $this->actingAs($this->user)
         ->getJson('/api/courier/orders/999999')

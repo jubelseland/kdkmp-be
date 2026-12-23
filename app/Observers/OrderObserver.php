@@ -2,13 +2,17 @@
 
 namespace App\Observers;
 
+use App\Exceptions\OrderOperationException;
 use App\Models\Courier;
 use App\Models\DeliverySetting;
 use App\Models\Order;
+use App\Models\StockMovement;
 use App\Services\AutoJournalService;
 use App\Services\CourierAutoAssignService;
 use App\Services\NotificationService;
 use App\Services\OrderInventoryService;
+use App\Services\SavingBalancePaymentService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class OrderObserver
@@ -127,6 +131,12 @@ class OrderObserver
                 }
             }
 
+            // Pesanan yang dibayar dengan saldo simpanan: saldo kembali ke rekening asal, dari status mana pun
+            // (dibayar langsung di checkout, jadi bisa batal sejak status confirmed). Idempotent.
+            if ($newStatus === 'cancelled' && $oldStatus !== 'cancelled') {
+                app(SavingBalancePaymentService::class)->refund($order, "Pengembalian pesanan {$order->order_number} dibatalkan");
+            }
+
             if ($newStatus === 'cancelled' && in_array($oldStatus, ['processed', 'on_delivery', 'delivered', 'completed'], true)) {
                 // Idempotent: no-op jika stok order sudah dikembalikan (mis. oleh API cancel).
                 app(OrderInventoryService::class)->restoreForOrder($order);
@@ -143,18 +153,52 @@ class OrderObserver
     }
 
     /**
-     * Handle the Order "deleted" event.
+     * Handle the Order "deleting" event.
+     *
+     * Stok dipotong sejak checkout, jadi dikembalikan untuk status apa pun selain dibatalkan (sudah
+     * dikembalikan saat pembatalan). Dijalankan sebelum baris dihapus karena force delete menghapus detail.
      */
-    public function deleted(Order $order): void
+    public function deleting(Order $order): void
     {
-        if ($order->status === 'completed') {
-            app(OrderInventoryService::class)->restoreForOrder($order);
+        // VA yang masih aktif tetap bisa dibayar anggota; menghapus pesanannya membuat uang masuk tanpa pesanan.
+        if ($order->hasLiveVirtualAccount()) {
+            throw OrderOperationException::unprocessable(
+                'Pesanan tidak bisa dihapus karena Virtual Account-nya masih aktif.',
+                'order.cannot_delete',
+            );
+        }
 
-            // Create reversal journal entry
+        // Force delete atas pesanan yang sudah di-soft delete: sudah diproses pada penghapusan pertama.
+        if ($order->trashed() || $order->status === 'cancelled') {
+            return;
+        }
+
+        app(OrderInventoryService::class)->restoreForOrder($order, StockMovement::TYPE_DELETE);
+
+        app(SavingBalancePaymentService::class)->refund($order, "Pengembalian pesanan {$order->order_number} dihapus");
+
+        // Hanya pesanan selesai yang punya jurnal penjualan.
+        if ($order->status === 'completed') {
             $reversalJournal = AutoJournalService::reverseFromOrder($order);
             if ($reversalJournal) {
                 Log::info("OrderObserver: Reversal journal created for deleted order #{$order->id}: {$reversalJournal->journal_number}");
             }
+        }
+    }
+
+    /**
+     * Handle the Order "restoring" event.
+     *
+     * Memotong lagi stok dan saldo simpanan yang dikembalikan saat penghapusan; gagal (stok habis atau saldo anggota
+     * tidak cukup) membatalkan seluruh pemulihan.
+     */
+    public function restoring(Order $order): void
+    {
+        if ($order->status !== 'cancelled') {
+            DB::transaction(function () use ($order): void {
+                app(OrderInventoryService::class)->deductForRestoredOrder($order);
+                app(SavingBalancePaymentService::class)->reapply($order, "Pembayaran ulang pesanan {$order->order_number} dipulihkan");
+            });
         }
     }
 }

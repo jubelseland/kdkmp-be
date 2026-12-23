@@ -162,7 +162,10 @@ class ProductsRelationManager extends RelationManager
                                                     ->numeric()
                                                     ->required()
                                                     ->default(0)
-                                                    ->helperText('Jumlah stok awal produk'),
+                                                    ->disabled(fn (RelationManager $livewire): bool => (bool) $livewire->getOwnerRecord()->is_official)
+                                                    ->helperText(fn (RelationManager $livewire): string => $livewire->getOwnerRecord()->is_official
+                                                        ? 'Stok toko official dikelola via menu Inventory'
+                                                        : 'Jumlah stok awal produk'),
                                             ]),
                                     ]),
                             ]),
@@ -193,6 +196,7 @@ class ProductsRelationManager extends RelationManager
                                         FileUpload::make('images')
                                             ->hiddenLabel()
                                             ->image()
+                                            ->acceptedFileTypes(UploadHelper::IMAGE_TYPES)
                                             ->imageEditor()
                                             ->imageEditorAspectRatios([
                                                 '16:9',

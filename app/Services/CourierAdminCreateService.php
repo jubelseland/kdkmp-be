@@ -61,10 +61,51 @@ class CourierAdminCreateService
     }
 
     /**
+     * Menautkan akun yang sudah ada, agar satu orang cukup punya satu login.
+     */
+    public function linkExistingUser(Courier $courier, int $userId): void
+    {
+        $user = User::query()->find($userId);
+
+        $error = match (true) {
+            ! $user || (int) $user->cooperative_id !== (int) $courier->cooperative_id => 'Akun tidak ditemukan di koperasi ini.',
+            Courier::withTrashed()->where('user_id', $userId)->whereKeyNot($courier->getKey())->exists() => 'Akun ini sudah tertaut ke kurir lain.',
+            default => null,
+        };
+
+        if ($error) {
+            throw ValidationException::withMessages(['user.link_user_id' => $error]);
+        }
+
+        $courier->update(['user_id' => $user->id]);
+        $user->fillPhoneIfEmpty($courier->phone);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function linkableUserOptions(int $cooperativeId): array
+    {
+        return User::query()
+            ->where('cooperative_id', $cooperativeId)
+            ->whereNotIn('id', Courier::withTrashed()->whereNotNull('user_id')->select('user_id'))
+            ->orderBy('name')
+            ->get(['id', 'name', 'email', 'phone'])
+            ->mapWithKeys(fn (User $user): array => [$user->id => "{$user->name} (".($user->email ?: $user->phone).')'])
+            ->all();
+    }
+
+    /**
      * @param  array<string, mixed>  $userData
      */
     private function attachUserAccount(Courier $courier, array $userData, int $cooperativeId): ?string
     {
+        if (! empty($userData['link_user_id'])) {
+            $this->linkExistingUser($courier, (int) $userData['link_user_id']);
+
+            return null;
+        }
+
         if (empty($userData['email']) || empty($userData['name']) || empty($userData['password'])) {
             return null;
         }
@@ -98,6 +139,7 @@ class CourierAdminCreateService
         }
 
         $courier->update(['user_id' => $user->id]);
+        $user->fillPhoneIfEmpty($courier->phone);
 
         return $plainPassword;
     }

@@ -5,7 +5,10 @@ namespace App\Observers;
 use App\Models\SavingObligation;
 use App\Models\SavingTransaction;
 use App\Services\AutoJournalService;
+use App\Services\MemberCreditJournalService;
 use App\Services\NotificationService;
+use App\Services\SavingBalancePaymentService;
+use App\Services\ShuPayoutService;
 use App\Services\Simkopdes\SimkopdesOutboxService;
 use Illuminate\Support\Facades\Log;
 
@@ -16,6 +19,11 @@ class SavingTransactionObserver
      */
     public function created(SavingTransaction $savingTransaction): void
     {
+        // Jasa simpanan dijurnal sekaligus per proses bulanan (SavingInterestService), bukan sebagai setoran.
+        if ($savingTransaction->transaction_type === 'jasa') {
+            return;
+        }
+
         // Send notification to admin about new transaction
         NotificationService::notifyNewTransaction($savingTransaction);
 
@@ -44,9 +52,7 @@ class SavingTransactionObserver
                 NotificationService::notifyMemberPaymentSuccess($member, $savingTransaction, $obligation);
             }
 
-            // Create auto journal entry (draft status)
-            // AutoJournalService will check for existing journal to avoid duplicates
-            AutoJournalService::createFromSavingTransaction($savingTransaction);
+            $this->postJournal($savingTransaction);
 
             $this->enqueueSimkopdesReportIfConfigured($savingTransaction);
         }
@@ -78,13 +84,7 @@ class SavingTransactionObserver
                     NotificationService::notifyMemberPaymentSuccess($member, $savingTransaction, $obligation);
                 }
 
-                // Create auto journal entry (draft status) - always create regardless of member
-                $journal = AutoJournalService::createFromSavingTransaction($savingTransaction);
-                if ($journal) {
-                    Log::info("SavingTransactionObserver: Auto journal created successfully for transaction #{$savingTransaction->id}: {$journal->journal_number}");
-                } else {
-                    Log::error("SavingTransactionObserver: Failed to create auto journal for transaction #{$savingTransaction->id}");
-                }
+                $this->postJournal($savingTransaction);
 
                 $this->enqueueSimkopdesReportIfConfigured($savingTransaction);
             } elseif ($savingTransaction->confirmation_status === 'rejected') {
@@ -108,6 +108,27 @@ class SavingTransactionObserver
                     Log::info("SavingTransactionObserver: Reversal journal created for non-confirmed state for transaction #{$savingTransaction->id}: {$reversalJournal->journal_number}");
                 }
             }
+        }
+    }
+
+    /**
+     * Kegagalan jurnal tidak membatalkan transaksi (uang sudah diterima), tetapi pengurus harus tahu.
+     */
+    private function postJournal(SavingTransaction $transaction): void
+    {
+        // Pencairan SHU dijurnal sendiri oleh ShuPayoutService, jadi bukan kegagalan jurnal.
+        if (str_contains((string) $transaction->description, ShuPayoutService::PAYOUT_MARKER)) {
+            return;
+        }
+
+        // Sengaja tanpa jurnal kas: jurnalnya ikut potong simpanan kredit anggota atau jurnal penjualan.
+        if (str_contains((string) $transaction->description, MemberCreditJournalService::SAVING_OFFSET_MARKER)
+            || str_contains((string) $transaction->description, SavingBalancePaymentService::PAYMENT_MARKER)) {
+            return;
+        }
+
+        if (AutoJournalService::createFromSavingTransaction($transaction) === null) {
+            NotificationService::notifyJournalFailed($transaction);
         }
     }
 

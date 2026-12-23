@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\User;
+
 return [
 
     /*
@@ -62,7 +64,7 @@ return [
     'providers' => [
         'users' => [
             'driver' => 'eloquent',
-            'model' => env('AUTH_MODEL', App\Models\User::class),
+            'model' => env('AUTH_MODEL', User::class),
         ],
 
         // 'users' => [
@@ -111,5 +113,25 @@ return [
     */
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
+
+    /*
+    | Wajib verifikasi nomor HP lewat WhatsApp sebelum memakai API aplikasi.
+    | Matikan sementara hanya bila layanan WhatsApp sedang bermasalah.
+    */
+
+    'phone_verification' => env('AUTH_PHONE_VERIFICATION', true),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Kata sandi bawaan akun hasil impor anggota
+    |--------------------------------------------------------------------------
+    |
+    | Hanya untuk lingkungan uji coba. Siapa pun yang tahu nomor HP anggota bisa
+    | masuk memakai kata sandi ini, jadi biarkan kosong di produksi: akun
+    | diberi kata sandi acak.
+    |
+    */
+
+    'member_import_default_password' => env('MEMBER_IMPORT_DEFAULT_PASSWORD'),
 
 ];

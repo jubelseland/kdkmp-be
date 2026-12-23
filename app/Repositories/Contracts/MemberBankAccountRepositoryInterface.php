@@ -25,7 +25,7 @@ interface MemberBankAccountRepositoryInterface
 
     public function countActive(int $memberId): int;
 
-    public function hasActiveWithdrawals(int $bankAccountId): bool;
+    public function isAwaitingTransfer(int $bankAccountId): bool;
 
     /**
      * @param  array<string, mixed>  $data

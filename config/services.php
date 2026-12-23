@@ -38,9 +38,13 @@ return [
     'fonnte' => [
         'base_url' => env('FONTTE_BASE_URL', 'https://api.fonnte.com'),
         'api_token' => env('FONTTE_API_TOKEN'),
+        // Kirim pengingat angsuran pinjaman lewat WhatsApp (berbayar per pesan); default hanya notifikasi aplikasi.
+        'loan_reminders' => (bool) env('FONTTE_LOAN_REMINDERS', false),
     ],
 
     'btn' => [
+        // Saklar integrasi VA BTN; false = VA baru, callback, dan inquiry ke BTN dimatikan.
+        'va_enabled' => (bool) env('BTN_VA_ENABLED', true),
         'institution_code' => env('BTN_INSTITUTION_CODE', '6663'),
         'api_key' => env('BTN_API_KEY'),
         'api_secret' => env('BTN_API_SECRET'),

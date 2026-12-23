@@ -7,6 +7,7 @@ use App\Models\ChartOfAccount;
 use App\Models\Cooperative;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryDetail;
+use App\Services\JournalEntryService;
 use App\Services\OpeningBalanceService;
 use Illuminate\Support\Facades\DB;
 
@@ -121,3 +122,42 @@ it('menolak jika sudah ada jurnal saldo awal posted pada tanggal yang sama', fun
         ],
     );
 })->throws(RuntimeException::class, 'Sudah ada jurnal saldo awal');
+
+it('menolak akun yang diisi lebih dari satu kali', function (): void {
+    expect(fn () => app(OpeningBalanceService::class)->createManual(
+        (int) $this->cooperative->id,
+        '2026-01-01',
+        'Saldo awal ganda',
+        [
+            ['account_id' => $this->cash->id, 'debit_amount' => 1_000_000, 'credit_amount' => 0],
+            ['account_id' => $this->equity->id, 'debit_amount' => 0, 'credit_amount' => 600_000],
+            ['account_id' => (string) $this->equity->id, 'debit_amount' => 0, 'credit_amount' => 400_000],
+        ],
+    ))->toThrow(RuntimeException::class, 'Satu akun hanya boleh diisi satu kali');
+
+    expect(JournalEntry::query()->count())->toBe(0);
+});
+
+it('menolak posting saldo awal kedua pada tanggal yang sama, kecuali yang pertama sudah dibalik', function (): void {
+    $create = fn (): JournalEntry => app(OpeningBalanceService::class)->createManual(
+        (int) $this->cooperative->id,
+        '2026-01-01',
+        'Saldo awal',
+        [
+            ['account_id' => $this->cash->id, 'debit_amount' => 1_000_000, 'credit_amount' => 0],
+            ['account_id' => $this->equity->id, 'debit_amount' => 0, 'credit_amount' => 1_000_000],
+        ],
+    );
+    $first = $create();
+    $second = $create();
+    $service = app(JournalEntryService::class);
+
+    $first = $service->post($first);
+
+    expect(fn () => $service->post($second))->toThrow(Exception::class, 'Sudah ada jurnal saldo awal yang diposting')
+        ->and($second->fresh()->status)->toBe('draft');
+
+    $service->reverse($first);
+
+    expect($service->post($second->fresh())->status)->toBe('posted');
+});

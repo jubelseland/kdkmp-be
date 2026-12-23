@@ -35,10 +35,10 @@ http:
         value: "08123456789"
       - name: occupation
         type: text
-        value: TNI
+        value: tni
       - name: education
         type: text
-        value: SMA/MA/SMK/Sederajat
+        value: sma
       - name: monthly_income
         type: text
         value: "5000000"
@@ -48,6 +48,9 @@ http:
       - name: emergency_contact_phone
         type: text
         value: "08123456788"
+      - name: terms_version
+        type: text
+        value: 0.1-draft
       - name: profile_photo
         type: file
         value:
@@ -79,16 +82,16 @@ docs: |-
   nik (teks, unik per koperasi; verifikasi ulang untuk anggota inactive mengabaikan NIK record sendiri pada aturan unik)
   full_name (teks, maksimal 255 karakter)
   gender (teks, hanya male atau female)
+  birth_place (teks, maksimal 255 karakter)
+  birth_date (tanggal sebelum hari ini, contoh 1990-01-01)
   address (teks)
-  phone (teks)
   ktp_photo (file gambar jpeg/png/jpg, maksimal 5 MB)
   selfie_photo (file gambar jpeg/png/jpg, maksimal 5 MB)
 
   Field opsional (boleh tidak dikirim)
-  birth_place (teks, maksimal 255 karakter)
-  birth_date (tanggal valid, contoh 1990-01-01)
-  occupation (teks, maksimal 255 karakter)
-  education (teks, maksimal 255 karakter)
+  phone (nomor HP; kosong = nomor akun)
+  occupation (pilihan dari GET /auth/member-options)
+  education (pilihan dari GET /auth/member-options)
   monthly_income (angka, jika diisi harus lebih besar atau sama dengan 0)
   emergency_contact_name (teks, maksimal 255 karakter)
   emergency_contact_phone (teks, maksimal 255 karakter)

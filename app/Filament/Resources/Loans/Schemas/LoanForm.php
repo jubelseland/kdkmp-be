@@ -41,19 +41,23 @@ class LoanForm
                         ->schema([
                             Select::make('member_id')
                                 ->label('Anggota')
-                                ->options(
-                                    Member::query()
-                                        ->where('membership_status', 'active')
-                                        ->orderBy('full_name')
-                                        ->get()
-                                        ->mapWithKeys(function ($member) {
-                                            return [
-                                                $member->id => "{$member->full_name} - {$member->member_number}",
-                                            ];
-                                        })
-                                )
                                 ->searchable()
-                                ->preload()
+                                ->getSearchResultsUsing(fn (string $search): array => Member::query()
+                                    ->where('membership_status', 'active')
+                                    ->where(fn ($query) => $query
+                                        ->where('full_name', 'like', "%{$search}%")
+                                        ->orWhere('member_number', 'like', "%{$search}%"))
+                                    ->orderBy('full_name')
+                                    ->limit(50)
+                                    ->get()
+                                    ->mapWithKeys(fn (Member $member): array => [$member->id => "{$member->full_name} - {$member->member_number}"])
+                                    ->all())
+                                ->getOptionLabelUsing(function ($value): ?string {
+                                    $member = Member::find($value);
+
+                                    return $member ? "{$member->full_name} - {$member->member_number}" : null;
+                                })
+                                ->helperText('Ketik nama atau nomor anggota untuk mencari.')
                                 ->required()
                                 ->live()
                                 ->afterStateUpdated(function (callable $set) {
@@ -72,7 +76,7 @@ class LoanForm
                                         $loanType = LoanType::find($state);
                                         if ($loanType) {
                                             $set('interest_rate', $loanType->interest_rate);
-                                            $set('admin_fee', $loanType->admin_fee);
+                                            $set('admin_fee', $loanType->admin_fee_type === 'percentage' ? 0 : $loanType->admin_fee);
                                         }
                                     }
                                     self::calculateLoanAmounts($set, $get);
@@ -132,18 +136,11 @@ class LoanForm
 
                             ToggleButtons::make('term_months')
                                 ->label('Tenor')
-                                ->options([
-                                    '3' => '3 Bulan',
-                                    '6' => '6 Bulan',
-                                    '9' => '9 Bulan',
-                                    '12' => '12 Bulan',
-                                ])
-                                ->icons([
-                                    '3' => 'heroicon-o-clock',
-                                    '6' => 'heroicon-o-clock',
-                                    '9' => 'heroicon-o-clock',
-                                    '12' => 'heroicon-o-clock',
-                                ])
+                                ->options(fn ($get): array => self::termOptions($get('loan_type_id')))
+                                ->icons(fn ($get): array => array_map(
+                                    fn (string $label): string => 'heroicon-o-clock',
+                                    self::termOptions($get('loan_type_id')),
+                                ))
                                 ->inline()
                                 ->required()
                                 ->live()
@@ -163,7 +160,7 @@ class LoanForm
                                 ->minFiles(1)
                                 ->maxFiles(5)
                                 ->maxSize(5120) // 5MB
-                                ->acceptedFileTypes(['application/pdf', 'image/*'])
+                                ->acceptedFileTypes(UploadHelper::IMAGE_AND_PDF_TYPES)
                                 ->directory('collateral-files')
                                 ->disk('s3-proxy')
                                 ->visibility('public')
@@ -339,10 +336,10 @@ class LoanForm
 
         $principal = CurrencyInputHelper::parseRupiah($amount);
         $rate = (float) $interestRate;
-        $adminFee = (float) ($get('admin_fee') ?? 0);
         $months = (int) $termMonths;
         $loanTypeId = $get('loan_type_id');
         $loanType = $loanTypeId ? LoanType::find($loanTypeId) : null;
+        $adminFee = $loanType ? $loanType->adminFeeFor($principal) : (float) ($get('admin_fee') ?? 0);
         $provisionFee = 0.0;
         $otherFee = 0.0;
 
@@ -430,5 +427,29 @@ class LoanForm
         }
 
         return CurrencyInputHelper::formatPercent($figures[$figureKey]).'%';
+    }
+
+    /**
+     * Pilihan tenor; tanpa batas khusus pada jenis pinjaman tetap 3/6/9/12 bulan.
+     *
+     * @return array<string, string>
+     */
+    private static function termOptions(mixed $loanTypeId): array
+    {
+        $loanType = $loanTypeId ? LoanType::find($loanTypeId) : null;
+
+        if ($loanType === null || ($loanType->min_term_months === null && $loanType->max_term_months === null)) {
+            $candidates = [3, 6, 9, 12];
+        } else {
+            $candidates = array_values(array_filter(
+                [3, 6, 9, 12, 18, 24, 36, 48, 60],
+                fn (int $months): bool => $months >= (int) ($loanType->min_term_months ?? 1)
+                    && $months <= (int) ($loanType->max_term_months ?? 60),
+            ));
+        }
+
+        return collect($candidates)
+            ->mapWithKeys(fn (int $months): array => [(string) $months => $months.' Bulan'])
+            ->all();
     }
 }

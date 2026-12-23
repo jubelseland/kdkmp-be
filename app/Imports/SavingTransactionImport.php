@@ -10,6 +10,7 @@ use App\Services\SavingTransactionSettlementService;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Maatwebsite\Excel\Concerns\SkipsOnError;
 use Maatwebsite\Excel\Concerns\SkipsOnFailure;
@@ -17,18 +18,32 @@ use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithBatchInserts;
 use Maatwebsite\Excel\Concerns\WithChunkReading;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
+use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 use Maatwebsite\Excel\Validators\Failure;
 use Throwable;
 
-class SavingTransactionImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBatchInserts, WithChunkReading, WithHeadingRow
+class SavingTransactionImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBatchInserts, WithChunkReading, WithHeadingRow, WithMultipleSheets
 {
+    /**
+     * Hanya lembar isian; lembar Petunjuk tidak dibaca.
+     *
+     * @return array<int, self>
+     */
+    public function sheets(): array
+    {
+        return [0 => $this];
+    }
+
     protected array $errors = [];
+
+    /** @var list<int> */
+    private array $importedIds = [];
 
     protected int $successCount = 0;
 
     protected int $failureCount = 0;
 
-    public function collection(Collection $rows)
+    public function collection(Collection $rows): void
     {
         $cooperativeId = Auth::user()?->cooperative_id;
 
@@ -90,7 +105,10 @@ class SavingTransactionImport implements SkipsOnError, SkipsOnFailure, ToCollect
                 }
 
                 $paymentMethod = PaymentMethod::query()
+                    ->exceptInternalMethods()
+                    ->where('cooperative_id', $cooperativeId)
                     ->where('type', $data['metode_pembayaran'])
+                    ->where('is_active', true)
                     ->first();
 
                 if (! $paymentMethod) {
@@ -111,22 +129,29 @@ class SavingTransactionImport implements SkipsOnError, SkipsOnFailure, ToCollect
 
                 $balanceBefore = (float) ($savingAccount->balance ?? 0);
 
-                $transaction = SavingTransaction::create([
-                    'cooperative_id' => $cooperativeId,
-                    'saving_account_id' => $savingAccount->id,
-                    'payment_method_id' => $paymentMethod->id,
-                    'reference_number' => $referenceNumber,
-                    'transaction_type' => $data['jenis_transaksi'],
-                    'amount' => $amount,
-                    'balance_before' => $balanceBefore,
-                    'balance_after' => $balanceBefore, // pending: belum mengubah saldo
-                    'confirmation_status' => 'pending',
-                    'processed_by' => null,
-                    'transaction_date' => $transactionDate,
-                    'description' => $data['deskripsi'] ?? null,
-                ]);
+                // Satu baris satu transaksi database: baris yang ditolak tidak meninggalkan transaksi pending.
+                DB::transaction(function () use ($cooperativeId, $savingAccount, $paymentMethod, $referenceNumber, $data, $amount, $balanceBefore, $transactionDate): void {
+                    $this->assertNotImportedBefore($savingAccount, $data, $amount, $transactionDate);
 
-                app(SavingTransactionSettlementService::class)->settle($transaction, Auth::id());
+                    $transaction = SavingTransaction::create([
+                        'cooperative_id' => $cooperativeId,
+                        'saving_account_id' => $savingAccount->id,
+                        'payment_method_id' => $paymentMethod->id,
+                        'reference_number' => $referenceNumber,
+                        'transaction_type' => $data['jenis_transaksi'],
+                        'amount' => $amount,
+                        'balance_before' => $balanceBefore,
+                        'balance_after' => $balanceBefore, // pending: belum mengubah saldo
+                        'confirmation_status' => 'pending',
+                        'processed_by' => null,
+                        'transaction_date' => $transactionDate,
+                        'description' => $data['deskripsi'] ?? null,
+                    ]);
+
+                    app(SavingTransactionSettlementService::class)->settle($transaction, Auth::id());
+
+                    $this->importedIds[] = $transaction->id;
+                });
 
                 $this->successCount++;
             } catch (\Exception $e) {
@@ -137,6 +162,39 @@ class SavingTransactionImport implements SkipsOnError, SkipsOnFailure, ToCollect
                 ];
                 $this->failureCount++;
             }
+        }
+    }
+
+    /**
+     * Cegah setoran ganda saat berkas yang sama diunggah ulang. Baris kembar dalam satu
+     * berkas tetap diterima karena transaksi dari proses ini dikecualikan.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function assertNotImportedBefore(SavingAccount $savingAccount, array $data, float $amount, string $transactionDate): void
+    {
+        // Kunci rekening agar dua impor bersamaan tidak sama-sama lolos.
+        SavingAccount::query()->lockForUpdate()->find($savingAccount->id);
+
+        $description = $data['deskripsi'] ?? null;
+
+        $exists = SavingTransaction::query()
+            ->where('saving_account_id', $savingAccount->id)
+            ->where('transaction_type', $data['jenis_transaksi'])
+            ->where('amount', $amount)
+            ->where('transaction_date', $transactionDate)
+            ->whereIn('confirmation_status', ['pending', 'confirmed'])
+            ->when(
+                filled($description),
+                fn ($query) => $query->where('description', $description),
+                fn ($query) => $query->whereNull('description'),
+            )
+            ->whereKeyNot($this->importedIds)
+            ->lockForUpdate()
+            ->exists();
+
+        if ($exists) {
+            throw new \Exception('Transaksi yang sama sudah ada (rekening, jenis, jumlah, tanggal, dan keterangan). Bila memang setoran terpisah, ubah keterangannya.');
         }
     }
 
@@ -205,7 +263,7 @@ class SavingTransactionImport implements SkipsOnError, SkipsOnFailure, ToCollect
         return $value;
     }
 
-    public function onError(Throwable $e)
+    public function onError(Throwable $e): void
     {
         $this->errors[] = [
             'row' => 'Unknown',
@@ -214,7 +272,7 @@ class SavingTransactionImport implements SkipsOnError, SkipsOnFailure, ToCollect
         ];
     }
 
-    public function onFailure(Failure ...$failures)
+    public function onFailure(Failure ...$failures): void
     {
         foreach ($failures as $failure) {
             $this->errors[] = [

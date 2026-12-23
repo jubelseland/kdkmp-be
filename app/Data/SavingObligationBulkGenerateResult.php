@@ -18,7 +18,7 @@ readonly class SavingObligationBulkGenerateResult
 
     public function summaryMessage(): string
     {
-        $message = "Berhasil generate {$this->created} tagihan";
+        $message = "Berhasil membuat {$this->created} tagihan";
 
         if ($this->skipped > 0) {
             $message .= ", {$this->skipped} tagihan dilewati (sudah ada)";

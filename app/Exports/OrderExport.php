@@ -36,7 +36,7 @@ class OrderExport implements FromCollection, WithColumnWidths, WithCustomStartCe
             $this->query = $query;
         } else {
             $this->query = Order::query()
-                ->with(['cooperative', 'member', 'courier', 'paymentMethod'])
+                ->with(['cooperative', 'member', 'user', 'courier', 'paymentMethod'])
                 ->orderByDesc('created_at');
         }
     }
@@ -46,7 +46,7 @@ class OrderExport implements FromCollection, WithColumnWidths, WithCustomStartCe
         return 'A5';
     }
 
-    public function collection()
+    public function collection(): Collection
     {
         if ($this->query instanceof Builder) {
             return $this->query->get();
@@ -86,7 +86,7 @@ class OrderExport implements FromCollection, WithColumnWidths, WithCustomStartCe
             $order->cooperative?->name ?? '',
             $order->order_number ?? '',
             $order->tracking_number ?? '',
-            $order->member?->full_name ?? '',
+            $order->customer_name ?? '',
             $this->deliveryTypeLabel((string) ($order->delivery_type ?? '')),
             (float) ($order->subtotal ?? 0),
             (float) ($order->discount ?? 0),
@@ -104,6 +104,7 @@ class OrderExport implements FromCollection, WithColumnWidths, WithCustomStartCe
     {
         return match ($status) {
             'pending' => 'Pending',
+            'confirmed' => 'Dikonfirmasi',
             'processed' => 'Diproses',
             'on_delivery' => 'Dikirim',
             'delivered' => 'Terkirim',
@@ -143,7 +144,7 @@ class OrderExport implements FromCollection, WithColumnWidths, WithCustomStartCe
         ];
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): ?array
     {
         $cooperativeName = Filament::getTenant()?->name ?? 'Koperasi';
         $exportDate = 'Tanggal Export: '.Carbon::now()->format('d F Y H:i:s');

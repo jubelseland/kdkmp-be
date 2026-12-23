@@ -33,6 +33,10 @@ class JournalEntryDetail extends Model
         parent::boot();
 
         static::saving(function ($detail) {
+            if ($detail->exists) {
+                $detail->assertJournalNotFinalized();
+            }
+
             // Validasi: salah satu debit atau credit harus > 0, tidak boleh keduanya > 0
             $hasDebit = $detail->debit_amount > 0;
             $hasCredit = $detail->credit_amount > 0;
@@ -41,10 +45,31 @@ class JournalEntryDetail extends Model
                 throw new \InvalidArgumentException('Detail jurnal tidak boleh memiliki debit dan kredit sekaligus.');
             }
 
-            if (!$hasDebit && !$hasCredit) {
+            if (! $hasDebit && ! $hasCredit) {
                 throw new \InvalidArgumentException('Detail jurnal harus memiliki debit atau kredit.');
             }
         });
+
+        static::deleting(function ($detail) {
+            $detail->assertJournalNotFinalized();
+        });
+    }
+
+    /**
+     * Baris jurnal yang sudah diposting tidak boleh diubah atau dihapus (penambahan baris dilakukan sebelum posting).
+     *
+     * @throws \RuntimeException
+     */
+    public function assertJournalNotFinalized(): void
+    {
+        $isFinalized = JournalEntry::query()
+            ->whereKey($this->getOriginal('journal_entry_id') ?? $this->journal_entry_id)
+            ->whereIn('status', ['posted', 'reversed'])
+            ->exists();
+
+        if ($isFinalized) {
+            throw new \RuntimeException('Baris jurnal yang sudah diposting tidak dapat diubah. Gunakan jurnal pembalik.');
+        }
     }
 
     /**

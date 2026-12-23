@@ -64,9 +64,19 @@ migrate-dev:
   resource_group: development
   script:
     - echo "$DOCKER_REGISTRY_PASSWORD" | docker login "$DOCKER_REGISTRY_ADDR" --username "$DOCKER_REGISTRY_USERNAME" --password-stdin
-    - DOCKER_HOST="ssh://$INSTANCE_DEV_USER@$INSTANCE_DEV_IP" docker run --rm --workdir /var/www/html "$CACHE_IMAGE:dev-${CI_COMMIT_SHORT_SHA}" php artisan migrate --force --isolated
+    - DOCKER_HOST="ssh://$INSTANCE_DEV_USER@$INSTANCE_DEV_IP" docker run --rm --pull always --workdir /var/www/html "$CACHE_IMAGE:dev-${CI_COMMIT_SHORT_SHA}" php artisan migrate --force --isolated
   only:
     - dev
+
+migrate-prod:
+  stage: migrate
+  environment: production
+  resource_group: production
+  script:
+    - echo "$DOCKER_REGISTRY_PASSWORD" | docker login "$DOCKER_REGISTRY_ADDR" --username "$DOCKER_REGISTRY_USERNAME" --password-stdin
+    - DOCKER_HOST="ssh://$INSTANCE_PRODUCTION_USER@$INSTANCE_PRODUCTION_IP" docker run --rm --pull always --workdir /var/www/html "$CACHE_IMAGE:prod-${CI_COMMIT_SHORT_SHA}" php artisan migrate --force --isolated
+  only:
+    - main
 
 ### MIGRATE STAGE ENDS HERE ###
 

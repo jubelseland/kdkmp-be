@@ -29,6 +29,7 @@ class LoanDetailResource extends ApiJsonResource
                 'description' => $this->loanType->description,
             ]),
             'amount' => (float) $this->amount,
+            'requested_amount' => (float) ($this->requested_amount ?? $this->amount),
             'term_months' => $this->term_months,
             'interest_rate' => round((float) $this->interest_rate / 100, 4),
             'admin_fee' => (float) $this->admin_fee,

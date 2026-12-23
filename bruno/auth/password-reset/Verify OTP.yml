@@ -11,16 +11,16 @@ http:
       value: application/json
   body:
     type: json
-    data: "{\r
-
-      \  \"email\": \"adeheaven09@gmail.com\",\r
-
-      \  \"token\": \"123456\"\r
-
-      }"
-
+    data: |-
+      {
+        "login": "081234567890",
+        "token": "123456"
+      }
 settings:
   encodeUrl: true
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+
+docs: |-
+  Isi `login` sama dengan saat meminta kode. Hangus setelah 5 kali salah.

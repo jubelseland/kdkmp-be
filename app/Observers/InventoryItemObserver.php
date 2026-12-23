@@ -5,8 +5,10 @@ namespace App\Observers;
 use App\Models\Inventory;
 use App\Models\InventoryItem;
 use App\Models\JournalEntry;
+use App\Models\StockMovement;
 use App\Services\AutoJournalService;
 use App\Services\ProductFifoStockService;
+use App\Services\StockMovementService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -17,7 +19,7 @@ class InventoryItemObserver
      */
     public function created(InventoryItem $inventoryItem): void
     {
-        $this->applyStockChange($inventoryItem, $this->resolveDeltaForType($inventoryItem), false);
+        $this->applyStockChange($inventoryItem, $this->resolveDeltaForType($inventoryItem), false, 'created');
 
         // Trigger journal creation after item is created
         $this->triggerJournalCreation($inventoryItem);
@@ -31,7 +33,7 @@ class InventoryItemObserver
         $delta = $this->resolveDeltaForUpdate($inventoryItem);
 
         if ($delta !== 0) {
-            $this->applyStockChange($inventoryItem, $delta, false);
+            $this->applyStockChange($inventoryItem, $delta, false, 'updated');
         }
     }
 
@@ -55,7 +57,7 @@ class InventoryItemObserver
             $skipInboundShrinkFifo = true;
         }
 
-        $this->applyStockChange($inventoryItem, $delta, $skipInboundShrinkFifo);
+        $this->applyStockChange($inventoryItem, $delta, $skipInboundShrinkFifo, 'deleted');
     }
 
     /**
@@ -128,7 +130,7 @@ class InventoryItemObserver
     /**
      * Apply stock delta to related product safely.
      */
-    protected function applyStockChange(InventoryItem $inventoryItem, int $delta, bool $skipInboundShrinkFifo = false): void
+    protected function applyStockChange(InventoryItem $inventoryItem, int $delta, bool $skipInboundShrinkFifo = false, string $context = 'created'): void
     {
         if ($delta === 0 || ! $inventoryItem->product) {
             return;
@@ -137,7 +139,7 @@ class InventoryItemObserver
         $product = $inventoryItem->product;
         $inventory = $inventoryItem->inventory;
 
-        DB::transaction(function () use ($product, $delta, $inventory, $inventoryItem, $skipInboundShrinkFifo) {
+        DB::transaction(function () use ($product, $delta, $inventory, $inventoryItem, $skipInboundShrinkFifo, $context) {
             $product->refresh();
             $currentStock = (int) ($product->stock_quantity ?? 0);
             $newStock = max(0, $currentStock + $delta);
@@ -166,7 +168,8 @@ class InventoryItemObserver
             }
 
             if ($inventory && $inventory->type === 'out' && $delta < 0) {
-                $fifo->consumeFifoLayers($product, abs($delta));
+                $alloc = $fifo->consumeFifoLayers($product, abs($delta));
+                $this->applyFifoCostToOutboundItem($inventoryItem, abs($delta), (float) $alloc['total_cost']);
             }
 
             if ($inventory && $inventory->type === 'out' && $delta > 0) {
@@ -187,7 +190,41 @@ class InventoryItemObserver
             if ($inventory && $inventory->type === 'in' && $delta > 0) {
                 $fifo->addInboundFromInventoryItem($inventoryItem, $delta);
             }
+
+            // Selisih nyata (stok tidak pernah di bawah 0), bukan delta yang diminta.
+            app(StockMovementService::class)->record(
+                $product,
+                $context === 'deleted' ? StockMovement::TYPE_DELETE : (string) ($inventory?->type ?? StockMovement::TYPE_ADJUSTMENT),
+                $newStock - $currentStock,
+                $inventory,
+                $inventory?->reference_number,
+                null,
+                match ($context) {
+                    'updated' => 'Koreksi jumlah pada dokumen',
+                    'deleted' => 'Baris dokumen dihapus',
+                    default => null,
+                },
+            );
         });
+    }
+
+    /**
+     * Harga barang keluar mengikuti lapisan FIFO yang benar-benar terpakai, bukan harga di form,
+     * agar nilai jurnal sama dengan penurunan persediaan.
+     */
+    protected function applyFifoCostToOutboundItem(InventoryItem $inventoryItem, int $consumed, float $consumedCost): void
+    {
+        $quantity = (int) $inventoryItem->quantity;
+        $previousCost = max(0, $quantity - $consumed) * (float) $inventoryItem->cost_price;
+
+        $inventoryItem->forceFill([
+            'cost_price' => round(($previousCost + $consumedCost) / max(1, $quantity), 2),
+        ])->saveQuietly();
+
+        $inventory = $inventoryItem->inventory;
+        $inventory->forceFill([
+            'total' => $inventory->inventoryItems()->get()->sum(fn (InventoryItem $item): float => (float) $item->cost_price * (int) $item->quantity),
+        ])->saveQuietly();
     }
 
     /**
@@ -201,12 +238,16 @@ class InventoryItemObserver
             return;
         }
 
-        // Check if journal already exists
+        // Baris disimpan satu per satu, jadi jurnal draft yang sudah ada ditulis ulang agar mencakup semua baris.
         $existingJournal = JournalEntry::where('reference_type', Inventory::class)
             ->where('reference_id', $inventory->id)
+            ->whereNull('reversal_of_id')
+            ->latest('id')
             ->first();
 
-        if ($existingJournal) {
+        if ($existingJournal && $existingJournal->status !== 'draft') {
+            Log::warning("InventoryItemObserver: Journal {$existingJournal->journal_number} already posted, inventory #{$inventory->id} item not journaled.");
+
             return;
         }
 
@@ -226,12 +267,18 @@ class InventoryItemObserver
                 return $cost * $deltaQty;
             }
 
-            return $cost * (int) ($item->quantity ?? 0);
+            return $item->lineTotal();
         });
+
+        // Total dokumen barang masuk mengikuti nota (jumlah nilai baris), apa pun isian formnya.
+        if ($inventory->type === 'in' && $inventory->inventoryItems->contains(fn ($item) => $item->line_total !== null)
+            && round((float) $inventory->total, 2) !== round((float) $total, 2)) {
+            $inventory->forceFill(['total' => $total])->saveQuietly();
+        }
 
         // Only create journal if total > 0
         if ($total > 0) {
-            $journal = AutoJournalService::createFromInventory($inventory);
+            $journal = AutoJournalService::createFromInventory($inventory, replace: $existingJournal);
             if ($journal) {
                 Log::info("InventoryItemObserver: Auto journal created successfully for inventory #{$inventory->id}: {$journal->journal_number}");
             } else {

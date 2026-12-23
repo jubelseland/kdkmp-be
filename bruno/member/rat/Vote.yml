@@ -1,0 +1,31 @@
+info:
+  name: Vote
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{base_url}}/member/rat/meetings/{{rat_meeting_id}}/agenda/{{rat_agenda_id}}/vote"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "choice": "for"
+      }
+  auth: inherit
+
+runtime:
+  variables:
+    - name: rat_meeting_id
+      value: "1"
+    - name: rat_agenda_id
+      value: "1"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -11,7 +11,8 @@ RUN ln -sf /dev/stdout /var/log/nginx/access.log && \
     ln -sf /dev/stderr /var/log/nginx/error.log
 
 # php84-opcache: cache bytecode PHP (no-op bila sudah terpasang di image dasar).
-RUN apk add --no-cache php84-intl php84-pdo_mysql php84-opcache git nodejs npm mariadb-client mariadb-connector-c
+# php84-gd dan php84-exif: kompresi foto upload (App\Services\ImageCompressor).
+RUN apk add --no-cache php84-intl php84-pdo_mysql php84-opcache php84-gd php84-exif git nodejs npm mariadb-client mariadb-connector-c
 COPY docker/nginx.conf /etc/nginx/nginx.conf
 COPY docker/fpm-pool.conf /etc/php84/php-fpm.d/www.conf
 COPY docker/php.ini /etc/php84/conf.d/zz-app.ini

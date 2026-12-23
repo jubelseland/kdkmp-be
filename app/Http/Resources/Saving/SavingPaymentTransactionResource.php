@@ -21,7 +21,7 @@ class SavingPaymentTransactionResource extends ApiJsonResource
             'reference_number' => $this->reference_number,
             'amount' => (float) $this->amount,
             'confirmation_status' => $this->confirmation_status,
-            'description' => $this->description,
+            'description' => $this->publicDescription(),
             'transaction_date' => $this->transaction_date?->format('Y-m-d'),
             'created_at' => $this->created_at?->toISOString(),
         ];

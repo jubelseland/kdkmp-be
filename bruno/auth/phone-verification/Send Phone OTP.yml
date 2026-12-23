@@ -1,0 +1,18 @@
+info:
+  name: Send Phone OTP
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{base_url}}/auth/phone/send-otp"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  Kirim kode 6 angka ke WhatsApp nomor akun. Jeda 60 detik, paling banyak 5 kali per jam (`429`). `422 auth.phone_missing` bila akun belum punya nomor, `422 auth.phone_already_verified` bila sudah.

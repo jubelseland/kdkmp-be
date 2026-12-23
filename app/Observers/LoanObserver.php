@@ -45,6 +45,7 @@ class LoanObserver
                         Log::info("LoanObserver: Auto journal created successfully for loan #{$loan->id}: {$journal->journal_number}");
                     } else {
                         Log::error("LoanObserver: Failed to create auto journal for loan #{$loan->id}");
+                        NotificationService::notifyAdminsLoanJournalFailed((int) $loan->cooperative_id, 'pencairan pinjaman', (string) $loan->loan_number);
                     }
                     break;
                 case 'cancelled':

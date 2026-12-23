@@ -14,12 +14,23 @@ use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithBatchInserts;
 use Maatwebsite\Excel\Concerns\WithChunkReading;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
+use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 use Maatwebsite\Excel\Validators\Failure;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use Throwable;
 
-class CooperativeImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBatchInserts, WithChunkReading, WithHeadingRow
+class CooperativeImport implements SkipsOnError, SkipsOnFailure, ToCollection, WithBatchInserts, WithChunkReading, WithHeadingRow, WithMultipleSheets
 {
+    /**
+     * Hanya lembar isian; lembar Petunjuk tidak dibaca.
+     *
+     * @return array<int, self>
+     */
+    public function sheets(): array
+    {
+        return [0 => $this];
+    }
+
     public function __construct(
         /** Jenis koperasi agar rekaman muncul di daftar panel (mirror CreateCooperative). */
         protected string $cooperativeTypeValue = CooperativeType::KDKMP->value,
@@ -31,7 +42,7 @@ class CooperativeImport implements SkipsOnError, SkipsOnFailure, ToCollection, W
 
     protected int $failureCount = 0;
 
-    public function collection(Collection $rows)
+    public function collection(Collection $rows): void
     {
         foreach ($rows as $index => $row) {
             try {
@@ -346,7 +357,7 @@ class CooperativeImport implements SkipsOnError, SkipsOnFailure, ToCollection, W
         return [];
     }
 
-    public function onError(Throwable $e)
+    public function onError(Throwable $e): void
     {
         $this->errors[] = [
             'row' => 'Unknown',
@@ -355,7 +366,7 @@ class CooperativeImport implements SkipsOnError, SkipsOnFailure, ToCollection, W
         ];
     }
 
-    public function onFailure(Failure ...$failures)
+    public function onFailure(Failure ...$failures): void
     {
         foreach ($failures as $failure) {
             $this->errors[] = [

@@ -1,6 +1,6 @@
 # Payment API
 
-Metode pembayaran koperasi dan sesi gateway (VA BTN). Detail integrasi VA untuk FE: [gateway.md](./gateway.md).
+Metode pembayaran koperasi dan sesi gateway (VA BTN). Detail integrasi VA untuk FE: [gateway.md](./gateway.md). Bayar dengan saldo simpanan + PIN: [saving-balance.md](./saving-balance.md).
 
 Fondasi: [overview](../_conventions/overview.md) · [error handling](../_conventions/error-handling.md) · [idempotency](../_conventions/idempotency.md)
 
@@ -70,6 +70,8 @@ Callback bank (bukan FE): `POST /api/snap/v1/transfer-va/payment` — hanya di p
 | `allowed_transaction_types` | Filter di client sesuai konteks transaksi |
 
 Hanya metode `is_active = true` yang muncul.
+
+Metode internal **tidak** muncul di daftar ini: *Kredit anggota* (hanya kasir) dan *Saldo simpanan*. Untuk membayar dengan saldo simpanan, ambil `payment_method.id` dari [`GET /savings/usable-balance`](../savings/README.md#saldo-yang-bisa-dipakai-membayar) lalu kirim di checkout bersama `payment_pin` ([marketplace](../marketplace/README.md#bayar-dengan-saldo-simpanan)).
 
 ### Detail
 

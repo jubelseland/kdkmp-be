@@ -39,6 +39,52 @@ class ProductFifoStockService
     }
 
     /**
+     * Samakan lapisan FIFO dengan stok produk (stok dianggap benar). Kekurangan lapisan ditambah dengan
+     * harga beli produk; kelebihan dikurangi dari lapisan tertua.
+     *
+     * @return int Selisih yang disesuaikan (positif = lapisan ditambah).
+     */
+    public function reconcileLayersWithStock(Product $product): int
+    {
+        $difference = (int) $product->stock_quantity - $this->remainingQuantityForProduct((int) $product->id);
+
+        if ($difference > 0) {
+            ProductStockLayer::query()->create([
+                'product_id' => $product->id,
+                'cooperative_id' => $product->cooperative_id,
+                'quantity_remaining' => $difference,
+                'unit_cost' => round(max(0.0, (float) $product->purchase_price), 2),
+                'inventory_item_id' => null,
+                'opened_at' => now(),
+            ]);
+        }
+
+        if ($difference < 0) {
+            $excess = -$difference;
+            $layers = ProductStockLayer::query()
+                ->where('product_id', $product->id)
+                ->where('quantity_remaining', '>', 0)
+                ->orderBy('opened_at')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($layers as $layer) {
+                $take = min($excess, (int) $layer->quantity_remaining);
+                $layer->quantity_remaining -= $take;
+                $layer->save();
+                $excess -= $take;
+
+                if ($excess === 0) {
+                    break;
+                }
+            }
+        }
+
+        return $difference;
+    }
+
+    /**
      * Tambah lapisan dari barang masuk inventory (satu baris inventory item).
      *
      * @param  int|null  $quantityForLayer  Jumlah unit untuk lapisan (mis. delta saat item di-update); default = quantity baris.
@@ -60,19 +106,63 @@ class ProductFifoStockService
             return;
         }
 
-        $unitCost = max(0.0, (float) ($inventoryItem->cost_price ?? 0));
         $openedAt = $inventoryItem->created_at ?? now();
 
-        ProductStockLayer::query()->create([
-            'product_id' => $product->id,
-            'cooperative_id' => $product->cooperative_id,
-            'quantity_remaining' => $qty,
-            'unit_cost' => round($unitCost, 2),
-            'inventory_item_id' => $inventoryItem->id,
-            'opened_at' => $openedAt,
-        ]);
+        // Nilai lapisan mengikuti nota (bukan harga dasar yang sudah dibulatkan) supaya sama dengan jurnal.
+        $total = $this->inboundValue($inventoryItem, $qty);
 
+        $this->createInboundLayers($product, $qty, $total, $inventoryItem->id, $openedAt);
         $this->refreshProductPurchasePriceFromLayers($product);
+    }
+
+    /**
+     * Nilai barang masuk untuk $qty unit dasar dari satu baris inventory.
+     */
+    private function inboundValue(InventoryItem $inventoryItem, int $qty): float
+    {
+        if ($inventoryItem->line_total === null) {
+            return round(max(0.0, (float) ($inventoryItem->cost_price ?? 0)) * $qty, 2);
+        }
+
+        // Koreksi jumlah: hanya selisih nilai yang menjadi lapisan baru.
+        if ($qty !== (int) $inventoryItem->quantity && $inventoryItem->wasChanged('line_total')) {
+            $previous = (float) ($inventoryItem->getOriginal('line_total') ?? 0);
+
+            return round(max(0.0, (float) $inventoryItem->line_total - $previous), 2);
+        }
+
+        return round(max(0.0, (float) $inventoryItem->line_total), 2);
+    }
+
+    /**
+     * Buat lapisan FIFO bernilai tepat $total. Harga per unit dibulatkan ke sen; sisa pembulatan
+     * dibagikan ke beberapa unit (1 sen per unit) sehingga jumlah nilai lapisan = nilai nota.
+     */
+    private function createInboundLayers(Product $product, int $qty, float $total, int $inventoryItemId, mixed $openedAt): void
+    {
+        $cents = (int) round($total * 100);
+        $perUnit = intdiv($cents, $qty);
+        $remainder = $cents - $perUnit * $qty;
+
+        $parts = [[$qty - $remainder, $perUnit]];
+        if ($remainder > 0) {
+            $parts[] = [$remainder, $perUnit + 1];
+        }
+
+        foreach ($parts as [$partQty, $partCents]) {
+            if ($partQty <= 0) {
+                continue;
+            }
+
+            ProductStockLayer::query()->create([
+                'product_id' => $product->id,
+                'cooperative_id' => $product->cooperative_id,
+                'quantity_remaining' => $partQty,
+                'unit_cost' => $partCents / 100,
+                'inventory_item_id' => $inventoryItemId,
+                'opened_at' => $openedAt,
+            ]);
+        }
     }
 
     /**
@@ -87,6 +177,12 @@ class ProductFifoStockService
         }
 
         $product = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
+
+        // Stok toko non-resmi diketik langsung di form produk, jadi lapisan disusulkan sebelum dijual.
+        if ($product->store && ! $product->store->is_official) {
+            $this->reconcileLayersWithStock($product);
+        }
+
         $this->assertLayersMatchProductStock($product);
 
         $layers = ProductStockLayer::query()

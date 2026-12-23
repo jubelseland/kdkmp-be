@@ -20,16 +20,6 @@ class PrinterSettingFactory extends Factory
     {
         return [
             'cooperative_id' => Cooperative::query()->value('id') ?? 1,
-            'default_method' => PrinterSetting::METHOD_BLUETOOTH,
-            'cable_printer_name' => null,
         ];
-    }
-
-    public function cable(string $printerName = 'POS-PRINTER'): static
-    {
-        return $this->state(fn (): array => [
-            'default_method' => PrinterSetting::METHOD_CABLE,
-            'cable_printer_name' => $printerName,
-        ]);
     }
 }

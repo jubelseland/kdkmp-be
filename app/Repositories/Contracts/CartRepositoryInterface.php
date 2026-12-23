@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repositories\Contracts;
 
 use App\Models\Cart;
+use App\Models\User;
 use Illuminate\Support\Collection;
 
 interface CartRepositoryInterface
@@ -14,8 +15,8 @@ interface CartRepositoryInterface
      * @param  list<string>  $with
      * @return Collection<int, Cart>
      */
-    public function getByMember(
-        int $memberId,
+    public function getByBuyer(
+        User $buyer,
         array|string|null $productTypes = null,
         array $with = [
             'product.store',
@@ -27,10 +28,10 @@ interface CartRepositoryInterface
     /**
      * @param  list<string>  $with
      */
-    public function findByMember(int $memberId, int $cartId, array $with = []): ?Cart;
+    public function findByBuyer(User $buyer, int $cartId, array $with = []): ?Cart;
 
-    public function findWithTrashedByMemberProductUnit(
-        int $memberId,
+    public function findWithTrashedByBuyerProductUnit(
+        User $buyer,
         int $productId,
         int $productUnitId,
     ): ?Cart;
@@ -44,4 +45,11 @@ interface CartRepositoryInterface
      * @param  list<int>  $ids
      */
     public function softDeleteByIds(array $ids): void;
+
+    /**
+     * @param  array<int, int>  $ids
+     */
+    public function restoreByIds(array $ids): void;
+
+    public function baseQuantityInOtherUnits(User $buyer, int $productId, ?int $exceptCartId = null, ?int $exceptProductUnitId = null): int;
 }

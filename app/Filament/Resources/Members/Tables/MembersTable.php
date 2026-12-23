@@ -5,8 +5,12 @@ namespace App\Filament\Resources\Members\Tables;
 use App\Filament\Resources\Members\Actions\ApproveMemberAction;
 use App\Filament\Resources\Members\Actions\BulkApproveMemberAction;
 use App\Filament\Resources\Members\Actions\BulkRejectMemberAction;
+use App\Filament\Resources\Members\Actions\DeactivateMemberAction;
 use App\Filament\Resources\Members\Actions\GrantManagerAccessAction;
+use App\Filament\Resources\Members\Actions\ReactivateMemberAction;
 use App\Filament\Resources\Members\Actions\RejectMemberAction;
+use App\Filament\Resources\Members\Actions\ResetMemberPaymentPinAction;
+use App\Filament\Resources\Members\Actions\UnlockMemberPaymentPinAction;
 use App\Support\MediaUrl;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
@@ -135,6 +139,10 @@ class MembersTable
                     GrantManagerAccessAction::make(),
                     ApproveMemberAction::make(),
                     RejectMemberAction::make(),
+                    DeactivateMemberAction::make(),
+                    ReactivateMemberAction::make(),
+                    UnlockMemberPaymentPinAction::make(),
+                    ResetMemberPaymentPinAction::make(),
                 ]),
             ])
             ->toolbarActions([

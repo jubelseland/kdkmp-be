@@ -1,0 +1,28 @@
+info:
+  name: Reset PIN
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{base_url}}/member/payment-pin/reset"
+  body:
+    type: json
+    data: |-
+      {
+        "code": "123456",
+        "pin": "735018",
+        "pin_confirmation": "735018"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  Atur PIN baru dengan kode WhatsApp. Berlaku juga saat PIN terkunci dan langsung membuka kunci.
+
+  Error: `422 auth.otp_invalid`, `422 auth.reset_token_expired`, `422 payment_pin.weak`, `422 validation_failed`.

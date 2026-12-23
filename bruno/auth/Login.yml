@@ -1,7 +1,7 @@
 info:
   name: Login
   type: http
-  seq: 4
+  seq: 2
 
 http:
   method: POST
@@ -10,7 +10,7 @@ http:
     type: json
     data: |-
       {
-        "email": "johndoe@kdkmp.co.id",
+        "login": "102004260001",
         "password": "password"
       }
 
@@ -63,6 +63,12 @@ runtime:
 
         \        console.log(\"User data saved:\", user.name);\r
 
+        \    if (user.phone_verified === false) {\r
+
+        \        console.log(\"Nomor HP belum terverifikasi: jalankan phone-verification/Send Phone OTP\");\r
+
+        \    }\r
+
         \    }\r
 
         }"
@@ -73,3 +79,10 @@ settings:
   followRedirects: true
   maxRedirects: 5
   forwardAuthorizationHeader: true
+
+docs: |-
+  `login` berisi email, nomor HP (`08…`, `62…`, `+62…`), atau nomor anggota (hanya anggota yang sudah disetujui). Kolom `email` lama masih diterima.
+
+  Token tersimpan otomatis dan berlaku 30 hari. Bila `data.user.phone_verified` = `false`, lanjutkan ke **phone-verification/Send Phone OTP**.
+
+  Batas: 5 percobaan per menit, per IP dan per identitas.

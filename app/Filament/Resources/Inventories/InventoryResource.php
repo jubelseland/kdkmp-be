@@ -6,7 +6,9 @@ use App\Filament\Resources\Inventories\Pages;
 use App\Filament\Resources\Inventories\Pages\CreateInventory;
 use App\Filament\Resources\Inventories\Pages\EditInventory;
 use App\Filament\Resources\Inventories\Pages\ListInventories;
+use App\Filament\Resources\Inventories\Pages\ViewInventory;
 use App\Filament\Resources\Inventories\Schemas\InventoryForm;
+use App\Filament\Resources\Inventories\Schemas\InventoryInfolist;
 use App\Filament\Resources\Inventories\Tables\InventoriesTable;
 use App\Models\Inventory;
 use BackedEnum;
@@ -35,6 +37,11 @@ class InventoryResource extends Resource
         return InventoryForm::configure($schema);
     }
 
+    public static function infolist(Schema $schema): Schema
+    {
+        return InventoryInfolist::configure($schema);
+    }
+
     public static function table(Table $table): Table
     {
         return InventoriesTable::configure($table);
@@ -52,6 +59,7 @@ class InventoryResource extends Resource
         return [
             'index' => ListInventories::route('/'),
             'create' => CreateInventory::route('/create'),
+            'view' => ViewInventory::route('/{record}'),
             'edit' => EditInventory::route('/{record}/edit'),
         ];
     }

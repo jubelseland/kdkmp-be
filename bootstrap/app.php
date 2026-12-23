@@ -1,7 +1,11 @@
 <?php
 
 use App\Http\Middleware\AuthenticateSimkopdesInbound;
+use App\Http\Middleware\CompressUploadedImages;
 use App\Http\Middleware\EnsureMemberExists;
+use App\Http\Middleware\EnsureMembershipAccess;
+use App\Http\Middleware\EnsurePhoneIsVerified;
+use App\Http\Middleware\EnsureShopper;
 use App\Http\Middleware\LegacyApiDeprecationHeaders;
 use App\Http\Middleware\ProcessIdempotencyKey;
 use App\Http\Middleware\SecurityHeaders;
@@ -39,8 +43,14 @@ return Application::configure(basePath: dirname(__DIR__))
         // Add security headers to all responses
         $middleware->append(SecurityHeaders::class);
 
+        // Perkecil foto JPEG yang diunggah (API maupun Livewire/Filament) sebelum disimpan.
+        $middleware->append(CompressUploadedImages::class);
+
         $middleware->alias([
             'member.exists' => EnsureMemberExists::class,
+            'shopper' => EnsureShopper::class,
+            'phone.verified' => EnsurePhoneIsVerified::class,
+            'member.access' => EnsureMembershipAccess::class,
             'simkopdes.inbound' => AuthenticateSimkopdesInbound::class,
             'idempotency' => ProcessIdempotencyKey::class,
             'legacy.api' => LegacyApiDeprecationHeaders::class,

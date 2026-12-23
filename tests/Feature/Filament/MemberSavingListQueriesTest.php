@@ -157,7 +157,7 @@ it('menghitung badge tab dan statistik Transaksi Simpanan dengan satu query masi
     $tabs = null;
     expect(queriesOn('saving_transactions', function () use ($page, &$tabs): void {
         $tabs = $page->getTabs();
-    }))->toBe(1);
+    }))->toBeLessThanOrEqual(1); // hitungan dipakai bersama dengan penentuan tab awal
 
     expect($tabs['all']->getBadge())->toBe('5')
         ->and($tabs['confirmed']->getBadge())->toBe('3')
@@ -168,10 +168,10 @@ it('menghitung badge tab dan statistik Transaksi Simpanan dengan satu query masi
     $widget = null;
     expect(queriesOn('saving_transactions', function () use (&$widget): void {
         $widget = Livewire::test(SavingTransactionWidget::class);
-    }))->toBe(1);
+    }))->toBe(2); // agregat kartu, ditambah hitungan badge tab saat halaman tabel dibentuk
 
     // Hanya yang terkonfirmasi: 3 transaksi, setoran 50.000, penarikan 5.000; pending 1.
-    $widget->assertSeeInOrder(['Total Transaksi', '3', 'Total Setoran', 'Rp 50.000', 'Total Penarikan', 'Rp 5.000', 'Transaksi Pending', '1']);
+    $widget->assertSeeInOrder(['Total Transaksi', '3', 'Total Setoran', 'Rp 50.000', 'Total Penarikan', 'Rp 5.000', 'Menunggu Persetujuan', '1']);
 });
 
 it('tidak menyediakan aksi hapus massal pada tabel anggota, rekening, dan transaksi simpanan', function () {
@@ -225,8 +225,8 @@ it('menampilkan daftar transaksi simpanan tanpa query tambahan per baris', funct
         $component = Livewire::test(ListSavingTransactions::class);
     });
 
-    // Jenis simpanan dimuat sekali untuk semua baris, bukan satu per baris.
-    expect($savingTypeQueries)->toBeLessThanOrEqual(1);
+    // Jenis simpanan tidak dimuat per baris: satu untuk tabel, satu untuk menentukan tombol jasa tampil.
+    expect($savingTypeQueries)->toBeLessThanOrEqual(2);
 
     $component->assertSee(['Anggota 000001', 'Simpanan Pokok', 'Bukti transfer tidak jelas']);
 });

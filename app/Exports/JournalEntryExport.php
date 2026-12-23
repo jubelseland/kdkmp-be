@@ -5,6 +5,7 @@ namespace App\Exports;
 use App\Models\Cooperative;
 use App\Models\JournalEntryDetail;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithColumnWidths;
 use Maatwebsite\Excel\Concerns\WithCustomStartCell;
@@ -52,7 +53,7 @@ class JournalEntryExport implements FromCollection, WithColumnWidths, WithCustom
         return 'A5';
     }
 
-    public function collection()
+    public function collection(): Collection
     {
         $details = JournalEntryDetail::query()
             ->with(['journalEntry', 'chartOfAccount'])
@@ -64,8 +65,10 @@ class JournalEntryExport implements FromCollection, WithColumnWidths, WithCustom
                     $q->where('journal_type', $this->journalType);
                 }
 
-                if ($this->status) {
-                    $q->where('status', $this->status);
+                if ($this->status === 'reversed') {
+                    $q->reversed();
+                } elseif ($this->status) {
+                    $q->where('status', $this->status)->whereNull('reversed_at');
                 }
             })
             ->join('journal_entries', 'journal_entry_details.journal_entry_id', '=', 'journal_entries.id')
@@ -96,11 +99,11 @@ class JournalEntryExport implements FromCollection, WithColumnWidths, WithCustom
                     'opening_balance' => 'Saldo Awal',
                     default => $je->journal_type ?? '',
                 },
-                match ($je->status ?? '') {
+                match ($je?->display_status ?? '') {
                     'draft' => 'Draft',
                     'posted' => 'Posted',
                     'reversed' => 'Reversed',
-                    default => $je->status ?? '',
+                    default => $je?->display_status ?? '',
                 },
                 $je->description ?? '',
                 $coa->code ?? '',
@@ -146,7 +149,7 @@ class JournalEntryExport implements FromCollection, WithColumnWidths, WithCustom
         ];
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): ?array
     {
         $cooperativeName = $this->cooperative?->name ?? 'Koperasi';
         $periodText = 'Periode: '.Carbon::parse($this->startDate)->format('d/m/Y').' - '.Carbon::parse($this->endDate)->format('d/m/Y');

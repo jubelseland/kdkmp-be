@@ -159,7 +159,8 @@
                 <div class="app-pos-shift-info">
                     <x-filament::icon icon="heroicon-m-clock" class="h-4 w-4" />
                     <span>Shift sejak {{ $activeShift['opened_at'] }} · Modal Rp {{ $this->formatNumber($activeShift['opening_cash']) }}</span>
-                    <span class="ml-auto" wire:key="pos-close-shift">{{ $this->closeShiftAction }}</span>
+                    <span class="ml-auto" wire:key="pos-credit-payment">{{ $this->receiveCreditPaymentAction }}</span>
+                    <span wire:key="pos-close-shift">{{ $this->closeShiftAction }}</span>
                 </div>
 
                 <div class="app-pos-buyer"
@@ -515,7 +516,7 @@
         <div
             class="app-pos-dialog max-w-2xl">
             <div class="app-pos-dialog-inner">
-                <form wire:key="pos-payment-{{ $is_cash ? 'cash' : 'non-cash' }}" class="app-pos-dialog-form"
+                <form wire:key="pos-payment-{{ $is_cash ? 'cash' : ($is_credit ? 'credit' : ($is_saving_balance ? 'saving' : 'non-cash')) }}" class="app-pos-dialog-form"
                     @if ($is_cash)
                     x-data="{
                         grandTotal: {{ (float) $grand_total }},
@@ -575,6 +576,10 @@
                         },
                     }"
                     x-on:submit.prevent="handleSubmit()"
+                    @elseif ($is_saving_balance)
+                    {{-- PIN hanya hidup di Alpine dan dikirim sekali lewat checkout(); tidak pernah menjadi properti Livewire. --}}
+                    x-data="{ pin: '' }"
+                    x-on:submit.prevent="(async () => { try { await posGuardPayment(() => $wire.checkout(null, pin)); } finally { pin = ''; } })()"
                     @else
                     x-on:submit.prevent="posGuardPayment(() => $wire.checkout())"
                     @endif
@@ -631,15 +636,16 @@
                             <!-- Metode pembayaran: pilihan sedikit tampil sebagai tombol, banyak sebagai daftar -->
                             <div>
                                 <label class="app-pos-label">Metode Pembayaran</label>
-                                @if (count($payment_methods) <= 4)
+                                @php $visibleMethods = $this->visiblePaymentMethods(); @endphp
+                                @if (count($visibleMethods) <= 4)
                                     <div class="app-pos-methods" role="radiogroup" aria-label="Metode pembayaran">
-                                        @foreach ($payment_methods as $method)
+                                        @foreach ($visibleMethods as $method)
                                             <button type="button" role="radio" wire:key="pos-method-{{ $method['id'] }}"
                                                 aria-checked="{{ (int) $payment_method_id === (int) $method['id'] ? 'true' : 'false' }}"
                                                 wire:click="$set('payment_method_id', {{ $method['id'] }})"
                                                 class="app-pos-method">
                                                 <x-filament::icon
-                                                    :icon="$method['is_cash'] ? 'heroicon-o-banknotes' : 'heroicon-o-credit-card'"
+                                                    :icon="$method['is_cash'] ? 'heroicon-o-banknotes' : ($method['is_credit'] ? 'heroicon-o-clock' : (($method['is_saving_balance'] ?? false) ? 'heroicon-o-wallet' : 'heroicon-o-credit-card'))"
                                                     class="h-5 w-5" />
                                                 <span>{{ $method['name'] }}</span>
                                             </button>
@@ -648,7 +654,7 @@
                                 @else
                                     <select wire:model.live="payment_method_id" class="app-pos-input" required>
                                         <option value="">Pilih metode pembayaran</option>
-                                        @foreach ($payment_methods as $method)
+                                        @foreach ($visibleMethods as $method)
                                             <option value="{{ $method['id'] }}">{{ $method['name'] }}</option>
                                         @endforeach
                                     </select>
@@ -719,6 +725,79 @@
                                         Rp 0
                                     </div>
                                 </div>
+                            @elseif ($is_credit && $memberCredit)
+                                {{-- Belanja kredit: tampilkan limit agar kasir dan anggota tahu sisa limit sebelum konfirmasi. --}}
+                                @php $exceedsLimit = $grand_total > $memberCredit['available']; @endphp
+                                <dl class="app-pos-box app-pos-credit-summary text-sm">
+                                    <div class="flex justify-between"><dt>Limit</dt><dd>Rp {{ number_format($memberCredit['limit'], 0, ',', '.') }}</dd></div>
+                                    <div class="flex justify-between"><dt>Terpakai</dt><dd>Rp {{ number_format($memberCredit['used'], 0, ',', '.') }}</dd></div>
+                                    <div class="flex justify-between font-semibold"><dt>Sisa limit</dt><dd>Rp {{ number_format($memberCredit['available'], 0, ',', '.') }}</dd></div>
+                                    <div class="flex justify-between"><dt>Jatuh tempo</dt><dd>{{ \Illuminate\Support\Carbon::parse($memberCredit['next_due_date'])->translatedFormat('d M Y') }}</dd></div>
+                                </dl>
+                                @if ($exceedsLimit)
+                                    <div class="app-pos-box text-sm text-warning-700 dark:text-warning-400" role="alert">
+                                        Belanja melewati sisa limit Rp {{ number_format($grand_total - $memberCredit['available'], 0, ',', '.') }}.
+                                        @if ($canApproveOverLimit)
+                                            Isi alasan bila Anda menyetujui penjualan ini.
+                                        @else
+                                            Minta pengurus toko menyetujui penjualan ini, atau kurangi belanja.
+                                        @endif
+                                    </div>
+                                    @if ($canApproveOverLimit)
+                                        <div>
+                                            <label class="app-pos-label" for="pos-credit-override">Alasan persetujuan lewat limit</label>
+                                            <textarea id="pos-credit-override" wire:model="credit_override_reason" rows="2" maxlength="500"
+                                                class="app-pos-input" placeholder="Contoh: kebutuhan hajatan, disetujui Ketua"></textarea>
+                                        </div>
+                                    @endif
+                                @else
+                                    <p class="text-xs text-gray-500 dark:text-gray-400">
+                                        Sisa limit setelah belanja: Rp {{ number_format($memberCredit['available'] - $grand_total, 0, ',', '.') }}. Tidak ada uang yang diterima.
+                                    </p>
+                                @endif
+                            @elseif ($is_saving_balance && $savingBalance)
+                                {{-- Saldo simpanan: anggota memasukkan PIN sendiri; kasir tidak melihat atau mengetiknya. --}}
+                                @php $savingAccounts = $savingBalance['accounts']; @endphp
+                                <div class="app-pos-box space-y-3 text-sm">
+                                    <p>Saldo simpanan <strong>{{ $selectedMember['name'] ?? 'Anggota' }}</strong> dipotong Rp {{ number_format($grand_total, 0, ',', '.') }}. Tidak ada uang yang diterima.</p>
+
+                                    @if (! $savingBalance['has_pin'])
+                                        <p class="text-warning-700 dark:text-warning-400" role="alert">Anggota belum mengatur PIN pembayaran. Minta anggota mengaturnya di aplikasi, atau pilih metode lain.</p>
+                                    @elseif ($savingBalance['is_locked'])
+                                        <p class="text-warning-700 dark:text-warning-400" role="alert">PIN anggota sedang terkunci karena terlalu banyak percobaan salah. Pilih metode lain atau minta admin membuka kuncinya.</p>
+                                    @else
+                                        @if (count($savingAccounts) > 1)
+                                            <div>
+                                                <label class="app-pos-label" for="pos-saving-account">Rekening simpanan</label>
+                                                <select id="pos-saving-account" wire:model.live="saving_account_id" class="app-pos-input">
+                                                    <option value="">Pilih rekening</option>
+                                                    @foreach ($savingAccounts as $savingAccount)
+                                                        <option value="{{ $savingAccount['id'] }}" @disabled($savingAccount['usable'] < $grand_total)>
+                                                            {{ $savingAccount['name'] }} — bisa dipakai Rp {{ number_format($savingAccount['usable'], 0, ',', '.') }}
+                                                        </option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                        @else
+                                            <p>{{ $savingAccounts[0]['name'] }} — bisa dipakai Rp {{ number_format($savingAccounts[0]['usable'], 0, ',', '.') }}</p>
+                                        @endif
+                                        @error('saving_account_id')
+                                            <span class="app-pos-error">{{ $message }}</span>
+                                        @enderror
+
+                                        <div>
+                                            <label class="app-pos-label" for="pos-payment-pin">PIN pembayaran anggota</label>
+                                            <input id="pos-payment-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6"
+                                                autocomplete="off" x-model="pin" x-init="$nextTick(() => $el.focus())"
+                                                x-on:input="pin = pin.replace(/\D/g, '').slice(0, 6)"
+                                                class="app-pos-input tracking-widest" placeholder="••••••">
+                                            @error('payment_pin')
+                                                <span class="app-pos-error">{{ $message }}</span>
+                                            @enderror
+                                            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Serahkan perangkat kepada anggota untuk mengetik PIN-nya sendiri.</p>
+                                        </div>
+                                    @endif
+                                </div>
                             @else
                                 <div class="app-pos-box flex items-center gap-3">
                                     <x-filament::icon icon="heroicon-o-information-circle" class="h-6 w-6 shrink-0" />
@@ -774,14 +853,18 @@
                             @else
                             wire:loading.attr="disabled"
                             wire:target="checkout"
+                            @if ($is_saving_balance)
+                            x-bind:disabled="pin.length !== 6 || ! @js((bool) ($savingBalance['has_pin'] ?? false) && ! ($savingBalance['is_locked'] ?? false))"
+                            @else
                             x-init="$nextTick(() => $el.focus())"
+                            @endif
                             @endif
                             class="app-pos-btn app-pos-btn-primary app-pos-btn-pay flex-[2]">
                             @if ($is_cash)
                                 <span x-show="!payLoading">Bayar Rp {{ number_format($grand_total, 0, ',', '.') }}</span>
                                 <span x-show="payLoading" x-cloak>Memproses...</span>
                             @else
-                                <span wire:loading.remove wire:target="checkout">Bayar Rp {{ number_format($grand_total, 0, ',', '.') }}</span>
+                                <span wire:loading.remove wire:target="checkout">{{ $is_credit ? 'Konfirmasi kredit' : 'Bayar' }} Rp {{ number_format($grand_total, 0, ',', '.') }}</span>
                                 <span wire:loading wire:target="checkout">Memproses...</span>
                             @endif
                         </button>
@@ -830,10 +913,15 @@
                 </p>
 
                 @php
-                $order = $orderToPrint ? \App\Models\PosTransaction::find($orderToPrint) : null;
+                $order = $orderToPrint ? \App\Models\PosTransaction::with('receivable')->find($orderToPrint) : null;
                 @endphp
 
-                @if ($order)
+                @if ($order?->receivable)
+                <div class="app-pos-stat mb-4">
+                    <div class="app-pos-stat-label">KREDIT · jatuh tempo {{ $order->receivable->due_date->translatedFormat('d M Y') }}</div>
+                    <div class="app-pos-stat-value">Rp {{ number_format($order->receivable->amount, 0, ',', '.') }}</div>
+                </div>
+                @elseif ($order)
                 <div class="app-pos-stat mb-4">
                     <div class="app-pos-stat-label">Kembalian</div>
                     <div class="app-pos-stat-value">Rp {{ number_format($order->change_amount, 0, ',', '.') }}</div>
@@ -877,10 +965,10 @@
                 </div>
 
                 <div class="grid grid-cols-2 gap-3">
-                    <button type="button" wire:click="{{ $print_via_bluetooth ? 'printBluetooth' : 'printLocalKabel' }}"
+                    <button type="button" wire:click="printBluetooth"
                         x-on:click="$refs.newTransaction.focus()"
                         x-on:keydown.window.f9.prevent="$el.click()"
-                        wire:loading.attr="disabled" wire:target="printBluetooth, printLocalKabel"
+                        wire:loading.attr="disabled" wire:target="printBluetooth"
                         class="app-pos-btn app-pos-btn-gray">
                         <x-filament::icon icon="heroicon-m-printer" class="h-5 w-5" />
                         <span>Cetak struk (F9)</span>

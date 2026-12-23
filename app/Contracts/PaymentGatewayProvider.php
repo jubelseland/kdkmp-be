@@ -5,6 +5,7 @@ namespace App\Contracts;
 use App\Models\Member;
 use App\Models\PaymentGatewaySession;
 use App\Models\PaymentMethod;
+use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 
@@ -29,7 +30,7 @@ interface PaymentGatewayProvider
      */
     public function initiate(
         PaymentMethod $paymentMethod,
-        Member $member,
+        Member|User $member,
         Model $payable,
         string $amount,
         string $description,

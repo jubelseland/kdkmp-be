@@ -5,27 +5,34 @@ namespace App\Exports;
 use App\Models\Cooperative;
 use App\Services\FinancialReportService;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\WithColumnWidths;
+use Maatwebsite\Excel\Concerns\WithCustomStartCell;
+use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
-use Maatwebsite\Excel\Concerns\WithColumnWidths;
-use Maatwebsite\Excel\Concerns\WithCustomStartCell;
-use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Events\AfterSheet;
-use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
-use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class CashFlowExport implements FromCollection, WithHeadings, WithMapping, WithStyles, WithTitle, WithColumnWidths, WithCustomStartCell, WithEvents
+class CashFlowExport implements FromCollection, WithColumnWidths, WithCustomStartCell, WithEvents, WithHeadings, WithMapping, WithStyles, WithTitle
 {
     protected int $cooperativeId;
+
     protected string $startDate;
+
     protected string $endDate;
+
     protected array $cashFlowData;
+
     protected ?Cooperative $cooperative = null;
+
     protected $collectionData = null;
 
     public function __construct(int $cooperativeId, string $startDate, string $endDate)
@@ -36,11 +43,11 @@ class CashFlowExport implements FromCollection, WithHeadings, WithMapping, WithS
         $this->cooperative = Cooperative::find($cooperativeId);
 
         try {
-            $service = new FinancialReportService();
+            $service = new FinancialReportService;
             $this->cashFlowData = $service->getCashFlowStatement($cooperativeId, $startDate, $endDate);
         } catch (\Exception $e) {
             // Jika error, set data kosong
-            \Illuminate\Support\Facades\Log::error('Error getting cash flow statement: ' . $e->getMessage());
+            Log::error('Error getting cash flow statement: '.$e->getMessage());
             $this->cashFlowData = [
                 'operating_activities' => ['items' => [], 'total' => 0],
                 'investing_activities' => ['items' => [], 'total' => 0],
@@ -57,7 +64,7 @@ class CashFlowExport implements FromCollection, WithHeadings, WithMapping, WithS
         return 'A5'; // Start data from row 5 (after header rows)
     }
 
-    public function collection()
+    public function collection(): Collection
     {
         $rows = [];
 
@@ -159,6 +166,13 @@ class CashFlowExport implements FromCollection, WithHeadings, WithMapping, WithS
             'description' => 'SALDO KAS DAN SETARA KAS AWAL PERIODE',
             'amount' => (float) ($this->cashFlowData['beginning_cash_balance'] ?? 0),
         ];
+        if (abs((float) ($this->cashFlowData['opening_balance_cash'] ?? 0)) >= 0.005) {
+            $rows[] = [
+                'type' => 'summary',
+                'description' => 'SALDO KAS DARI SALDO AWAL MIGRASI',
+                'amount' => (float) $this->cashFlowData['opening_balance_cash'],
+            ];
+        }
         $rows[] = [
             'type' => 'total',
             'description' => 'SALDO KAS DAN SETARA KAS AKHIR PERIODE',
@@ -166,6 +180,7 @@ class CashFlowExport implements FromCollection, WithHeadings, WithMapping, WithS
         ];
 
         $this->collectionData = collect($rows);
+
         return $this->collectionData;
     }
 
@@ -182,6 +197,7 @@ class CashFlowExport implements FromCollection, WithHeadings, WithMapping, WithS
         // Hanya return description dan amount, tanpa type
         // Pastikan amount ditulis sebagai number, termasuk 0
         $amount = $row['amount'] !== null ? (float) $row['amount'] : 0;
+
         return [
             $row['description'],
             $amount, // Selalu return number, termasuk 0
@@ -196,7 +212,7 @@ class CashFlowExport implements FromCollection, WithHeadings, WithMapping, WithS
         ];
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): ?array
     {
         // Get cooperative name
         $cooperativeName = $this->cooperative?->name ?? 'Koperasi';
@@ -204,7 +220,7 @@ class CashFlowExport implements FromCollection, WithHeadings, WithMapping, WithS
         // Format date
         $startDateFormatted = Carbon::parse($this->startDate)->format('d/m/Y');
         $endDateFormatted = Carbon::parse($this->endDate)->format('d/m/Y');
-        $dateText = 'Periode: ' . $startDateFormatted . ' s/d ' . $endDateFormatted;
+        $dateText = 'Periode: '.$startDateFormatted.' s/d '.$endDateFormatted;
 
         // Add header rows
         // Row 1: Title "LAPORAN ARUS KAS"

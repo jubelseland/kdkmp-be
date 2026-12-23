@@ -80,6 +80,7 @@ class ProgramTypeResource extends Resource
                             ->label('Icon')
                             ->disk('s3-proxy')
                             ->directory('program-types/icons')
+                            ->acceptedFileTypes(UploadHelper::IMAGE_TYPES)
                             ->visibility('public')
                             ->getUploadedFileUsing(UploadHelper::getUploadedFileUsingMediaRoute())
                             ->image()

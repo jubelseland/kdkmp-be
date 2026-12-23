@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Loans\RelationManagers;
 
 use App\Filament\Resources\LoanSchedules\Actions\BulkMarkAsPaidAction;
+use App\Models\LoanSchedule;
 use Filament\Actions\AssociateAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
@@ -69,17 +70,6 @@ class LoanSchedulesRelationManager extends RelationManager
         return $table
             ->recordTitleAttribute('installment_number')
             ->columns([
-                TextColumn::make('loan.loan_number')
-                    ->label('ID Pinjaman')
-                    ->sortable()
-                    ->searchable()
-                    ->copyable(),
-
-                TextColumn::make('loan.member.full_name')
-                    ->label('Anggota')
-                    ->sortable()
-                    ->searchable(),
-
                 TextColumn::make('installment_number')
                     ->label('Angsuran Ke')
                     ->sortable()
@@ -92,18 +82,21 @@ class LoanSchedulesRelationManager extends RelationManager
                     ->color(fn ($record) => $record->isOverdue() ? 'danger' : null),
 
                 TextColumn::make('principal_amount')
+                    ->alignEnd()
                     ->label('Pokok')
                     ->prefix('Rp ')
                     ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->sortable(),
 
                 TextColumn::make('interest_amount')
+                    ->alignEnd()
                     ->label('Bunga')
                     ->prefix('Rp ')
                     ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->sortable(),
 
                 TextColumn::make('total_amount')
+                    ->alignEnd()
                     ->label('Total Angsuran')
                     ->prefix('Rp ')
                     ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
@@ -111,17 +104,31 @@ class LoanSchedulesRelationManager extends RelationManager
                     ->weight('bold'),
 
                 TextColumn::make('paid_amount')
+                    ->alignEnd()
                     ->label('Sudah Dibayar')
                     ->prefix('Rp ')
                     ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->sortable(),
 
                 TextColumn::make('remaining_amount')
+                    ->alignEnd()
                     ->label('Sisa')
                     ->prefix('Rp ')
                     ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->sortable()
                     ->color(fn ($state) => $state > 0 ? 'warning' : 'success'),
+
+                TextColumn::make('amount_due')
+                    ->label('Tagihan Saat Ini')
+                    ->state(fn (LoanSchedule $record): ?float => $record->status === 'paid' ? null : $record->amount_due)
+                    ->placeholder('Lunas')
+                    ->prefix('Rp ')
+                    ->formatStateUsing(fn ($state) => number_format((float) $state, 0, ',', '.'))
+                    ->alignEnd()
+                    ->weight('bold')
+                    ->tooltip(fn (LoanSchedule $record): ?string => (float) $record->penalty_remaining > 0
+                        ? 'Termasuk sisa denda Rp '.number_format((float) $record->penalty_remaining, 0, ',', '.')
+                        : null),
 
                 TextColumn::make('status')
                     ->label('Status')
@@ -156,6 +163,7 @@ class LoanSchedulesRelationManager extends RelationManager
                     ->sortable(),
 
                 TextColumn::make('penalty_fee')
+                    ->alignEnd()
                     ->label('Denda')
                     ->prefix('Rp ')
                     ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
@@ -188,7 +196,7 @@ class LoanSchedulesRelationManager extends RelationManager
                     ]),
 
                 Filter::make('overdue')
-                    ->label('Terlambat')
+                    ->label('Lewat jatuh tempo (belum lunas)')
                     ->query(fn (Builder $query): Builder => $query->whereDateBefore('due_date', now()->toDateString())
                         ->where('status', '!=', 'paid')),
 

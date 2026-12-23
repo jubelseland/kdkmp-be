@@ -5,13 +5,16 @@ namespace App\Providers\Filament;
 use App\Filament\AvatarProviders\InitialsAvatarProvider;
 use App\Filament\Navigation\CooperativeMenu;
 use App\Http\Middleware\SetPermissionTeam;
+use App\Livewire\Actions\Logout;
 use App\Livewire\UpdatePassword;
 use App\Models\Cooperative;
 use App\Onboarding\CooperativeOnboarding;
 use App\Support\PanelSpaExceptions;
+use App\Support\UploadHelper;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Filament\Actions\Action;
 use Filament\Enums\ThemeMode;
+use Filament\Forms\Components\FileUpload;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -55,6 +58,7 @@ class KoperasiPanelProvider extends PanelProvider
                 ...PanelSpaExceptions::for('koperasi'),
             ])
             ->brandName('Koperasi Eksisting')
+            ->homeUrl(fn (): string => Logout::homeUrlWithTrailingSlash())
             ->brandLogo(asset('assets/logos/logo-digikop-mark-putih.svg'))
             ->brandLogoHeight('3rem')
             ->favicon(asset('assets/icons/favicon-digikop-32.png'))
@@ -108,6 +112,7 @@ class KoperasiPanelProvider extends PanelProvider
                         hasAvatars: true,
                         slug: 'settings'
                     )
+                    ->avatarUploadComponent(fn (FileUpload $fileUpload): FileUpload => $fileUpload->acceptedFileTypes(UploadHelper::IMAGE_TYPES))
                     ->myProfileComponents([
                         'update_password' => UpdatePassword::class,
                     ])

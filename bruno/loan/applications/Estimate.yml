@@ -14,11 +14,11 @@ http:
     - name: amount
       value: "5000000"
       type: query
-      description: Wajib
+      description: Wajib | Di antara jumlah minimum dan maksimum jenis pinjaman
     - name: term_months
       value: "12"
       type: query
-      description: Wajib
+      description: Wajib | Di antara min_term_months dan max_term_months jenis pinjaman
   auth: inherit
 
 settings:
@@ -26,3 +26,10 @@ settings:
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+
+docs: |-
+  GET /api/v1/loans/estimate
+
+  `loan_details.admin_fee`, `provision_fee`, `other_fee` sudah dalam Rupiah (biaya persen dihitung dari `amount`). `amount_received` = amount - total_fee. `loan_type.admin_fee_type` = `nominal` | `percentage`.
+
+  Error: `loan.type_not_found` (404), `loan.amount_out_of_range`, `loan.term_out_of_range`, `loan.exceeds_savings_limit` (400), `validation_failed` (422). Lihat docs/api/loan/README.md

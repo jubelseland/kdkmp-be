@@ -26,11 +26,11 @@ class SavingObligationResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
-    protected static ?string $navigationLabel = 'Simpanan Wajib & Pokok';
+    protected static ?string $navigationLabel = 'Tagihan Simpanan';
 
-    protected static ?string $modelLabel = 'Simpanan Wajib & Pokok';
+    protected static ?string $modelLabel = 'Tagihan Simpanan';
 
-    protected static ?string $pluralModelLabel = 'Simpanan Wajib & Pokok';
+    protected static ?string $pluralModelLabel = 'Tagihan Simpanan';
 
     protected static string|UnitEnum|null $navigationGroup = 'Simpanan';
 

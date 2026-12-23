@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\MemberReceivablePayment;
+use App\Models\PaymentMethod;
 use App\Models\PosShift;
 use App\Models\PosTransaction;
 use App\Models\Store;
@@ -14,7 +16,9 @@ use RuntimeException;
 
 /**
  * Buka dan tutup shift kasir. Uang seharusnya di laci = modal awal + penjualan tunai berstatus selesai
- * selama shift; transaksi yang diretur di shift yang sama tidak dihitung karena uangnya sudah dikembalikan.
+ * selama shift + pelunasan piutang anggota secara tunai - uang retur transaksi shift lain yang dikeluarkan dari
+ * laci ini - kelebihan bayar piutang yang dikembalikan tunai. Transaksi yang diretur di shift asalnya cukup tidak
+ * dihitung karena uangnya sudah dikembalikan. Belanja kredit anggota tidak menambah uang di laci.
  */
 class PosShiftService
 {
@@ -106,6 +110,10 @@ class PosShiftService
      *     discount_total: float,
      *     cash_sales: float,
      *     non_cash_sales: float,
+     *     cash_refunds: float,
+     *     credit_sales: float,
+     *     receivable_cash_payments: float,
+     *     receivable_cash_refunds: float,
      *     opening_cash: float,
      *     expected_cash: float,
      *     payment_methods: list<array{payment_method_id: int|null, name: string, is_cash: bool, count: int, total: float}>
@@ -137,9 +145,31 @@ class PosShiftService
             ->values()
             ->all();
 
-        $cashSales = round((float) collect($paymentMethods)->where('is_cash', true)->sum('total'), 2);
         $grossSales = round((float) $completed->sum('total_amount'), 2);
+        $completedCashSales = round((float) collect($paymentMethods)->where('is_cash', true)->sum('total'), 2);
+        $completedCreditSales = round((float) $completed
+            ->filter(fn (PosTransaction $transaction): bool => (bool) $transaction->paymentMethod?->isMemberCredit())
+            ->sum('total_amount'), 2);
+
+        // Belanja kredit tidak menambah uang di laci; pelunasan tunai menambah, pengembalian kelebihan bayar mengurangi.
+        $receivableCash = MemberReceivablePayment::query()
+            ->where('pos_shift_id', $shift->id)
+            ->where('method', MemberReceivablePayment::METHOD_CASH)
+            ->confirmed()
+            ->get(['direction', 'amount']);
+        $receivableCashPayments = round((float) $receivableCash->where('direction', MemberReceivablePayment::DIRECTION_PAYMENT)->sum('amount'), 2);
+        $receivableCashRefunds = round((float) $receivableCash->where('direction', MemberReceivablePayment::DIRECTION_REFUND)->sum('amount'), 2);
+
+        $cashSales = $completedCashSales;
+        $creditSales = $completedCreditSales;
         $openingCash = round((float) $shift->opening_cash, 2);
+        // Retur belanja kredit tidak mengeluarkan total transaksi dari laci; yang keluar hanya kelebihan bayar
+        // tunai, dan itu dihitung di receivable_cash_refunds.
+        $cashRefunds = round((float) PosTransaction::query()
+            ->where('refund_shift_id', $shift->id)
+            ->where('status', 'refunded')
+            ->whereHas('paymentMethod', fn ($query) => $query->whereNotIn('type', PaymentMethod::TYPES_WITHOUT_CASH_MOVEMENT))
+            ->sum('total_amount'), 2);
 
         return [
             'transaction_count' => $completed->count(),
@@ -148,9 +178,13 @@ class PosShiftService
             'gross_sales' => $grossSales,
             'discount_total' => round((float) $completed->sum('discount_amount'), 2),
             'cash_sales' => $cashSales,
-            'non_cash_sales' => round($grossSales - $cashSales, 2),
+            'non_cash_sales' => round($grossSales - $cashSales - $creditSales, 2),
+            'credit_sales' => $creditSales,
+            'cash_refunds' => $cashRefunds,
+            'receivable_cash_payments' => $receivableCashPayments,
+            'receivable_cash_refunds' => $receivableCashRefunds,
             'opening_cash' => $openingCash,
-            'expected_cash' => round($openingCash + $cashSales, 2),
+            'expected_cash' => round($openingCash + $cashSales + $receivableCashPayments - $cashRefunds - $receivableCashRefunds, 2),
             'payment_methods' => $paymentMethods,
         ];
     }

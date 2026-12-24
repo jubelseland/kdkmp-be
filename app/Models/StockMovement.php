@@ -97,6 +97,14 @@ class StockMovement extends Model
         return self::TYPE_LABELS[$this->type] ?? $this->type;
     }
 
+    /** Tanggal pembelian di dokumen barang masuk; `occurred_at` adalah waktu stoknya dicatat. */
+    public function purchaseDate(): ?string
+    {
+        return $this->type === self::TYPE_IN && $this->reference instanceof Inventory
+            ? $this->reference->purchased_at?->format('d/m/Y')
+            : null;
+    }
+
     public function quantityIn(): int
     {
         return max(0, (int) $this->quantity_change);

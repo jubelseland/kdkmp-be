@@ -116,6 +116,22 @@ class ProductFifoStockService
     }
 
     /**
+     * Buat ulang lapisan satu baris barang masuk sesuai jumlah dan nilai nota terbaru.
+     * Hanya untuk baris yang barangnya belum ada yang keluar.
+     */
+    public function replaceInboundLayers(InventoryItem $inventoryItem): void
+    {
+        $product = $inventoryItem->product;
+        if (! $product) {
+            return;
+        }
+
+        ProductStockLayer::query()->where('inventory_item_id', $inventoryItem->id)->where('product_id', $product->id)->delete();
+        $this->createInboundLayers($product, (int) $inventoryItem->quantity, $inventoryItem->lineTotal(), $inventoryItem->id, $inventoryItem->created_at ?? now());
+        $this->refreshProductPurchasePriceFromLayers($product);
+    }
+
+    /**
      * Nilai barang masuk untuk $qty unit dasar dari satu baris inventory.
      */
     private function inboundValue(InventoryItem $inventoryItem, int $qty): float

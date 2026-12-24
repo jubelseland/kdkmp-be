@@ -217,7 +217,7 @@ describe('halaman impor', function () {
 
         expect(Product::count())->toBe(0);
 
-        $page->call('import')->assertSet('result.created', 3);
+        $page->call('import')->assertSet('result.created', 3)->assertSee(['Belum masuk pembukuan', 'Input Saldo Awal']);
         $page->call('import');
 
         expect(Product::count())->toBe(3)->and((int) ProductStockLayer::sum('quantity_remaining'))->toBe(140);

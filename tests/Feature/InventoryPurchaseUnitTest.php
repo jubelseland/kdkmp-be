@@ -306,13 +306,13 @@ it('meminta keterangan untuk sumber Lainnya dan mengisi tanggal hari ini sekali 
         ->call('create')
         ->assertHasFormErrors(['source_note' => 'required']);
 
-    $page->fillForm(['source_note' => 'Hibah dinas'])->call('create')->assertHasNoFormErrors();
+    $page->fillForm(['source_note' => 'Pasar induk'])->call('create')->assertHasNoFormErrors();
 
     $inventory = Inventory::query()->sole();
     expect($inventory->source)->toBe('other')
-        ->and($inventory->source_label)->toBe('Lainnya: Hibah dinas')
+        ->and($inventory->source_label)->toBe('Lainnya: Pasar induk')
         ->and($inventory->purchased_at->toDateString())->toBe(now()->toDateString())
-        ->and(JournalEntry::query()->sole()->description)->toContain('Lainnya: Hibah dinas');
+        ->and(JournalEntry::query()->sole()->description)->toContain('Lainnya: Pasar induk');
 
     $inventory->update(['source' => 'purchase']);
     expect($inventory->fresh()->source_note)->toBeNull();
@@ -324,11 +324,33 @@ it('menampilkan dokumen stok dalam mode lihat dengan isi satuan saat dicatat', f
     Filament::setCurrentPanel(Filament::getPanel('admin'));
     Filament::setTenant($this->cooperative, isQuiet: true);
 
-    $inventory = Inventory::create(['cooperative_id' => $this->cooperative->id, 'store_id' => $this->store->id, 'type' => 'in', 'source' => 'other', 'source_note' => 'Hibah dinas', 'payment_method_type' => 'cash', 'purchased_at' => now(), 'total' => 240000]);
+    $inventory = Inventory::create(['cooperative_id' => $this->cooperative->id, 'store_id' => $this->store->id, 'type' => 'in', 'source' => 'other', 'source_note' => 'Pasar induk', 'payment_method_type' => 'cash', 'purchased_at' => now(), 'total' => 240000]);
     InventoryItem::create(['inventory_id' => $inventory->id, 'product_id' => $this->product->id, 'product_unit_id' => $this->dus->id, 'unit_quantity' => 5, 'unit_cost_price' => 48000, 'stock' => 0]);
     $this->dus->update(['conversion_factor' => 12]);
 
     Livewire::test(ViewInventory::class, ['record' => $inventory->id])
         ->assertOk()
-        ->assertSee(['Lainnya: Hibah dinas', $this->product->name, '× 24 = 120', 'Rp 2.000', 'Rp 240.000']);
+        ->assertSee(['Lainnya: Pasar induk', $this->product->name, '× 24 = 120', 'Rp 2.000', 'Rp 240.000']);
+});
+
+it('langsung memakai toko bila hanya satu, dan meminta memilih bila ada dua', function () {
+    Gate::before(fn () => true);
+    $this->actingAs(User::factory()->ops()->create());
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setTenant($this->cooperative, isQuiet: true);
+
+    $store = fn (int $cooperativeId, string $slug, bool $active) => Store::create([
+        'cooperative_id' => $cooperativeId, 'name' => $slug, 'slug' => $slug, 'store_type' => 'grocery', 'is_official' => true, 'is_active' => $active,
+    ]);
+
+    // Toko nonaktif dan toko koperasi lain tidak dihitung.
+    $store($this->cooperative->id, 'toko-nonaktif', false);
+    $store($this->cooperative->id + 1000, 'toko-koperasi-lain', true);
+    Livewire::test(CreateInventory::class)->assertFormSet(['store_id' => $this->store->id]);
+
+    $store($this->cooperative->id, 'toko-kedua', true);
+    Livewire::test(CreateInventory::class)
+        ->assertFormSet(['store_id' => null])
+        ->call('create')
+        ->assertHasFormErrors(['store_id' => 'required']);
 });

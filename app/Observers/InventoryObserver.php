@@ -60,7 +60,7 @@ class InventoryObserver
         }
 
         // Check if fields that affect journal were changed
-        $relevantFields = ['type', 'source', 'source_note', 'total', 'store_id'];
+        $relevantFields = ['type', 'source', 'source_note', 'total', 'store_id', 'payment_method_type', 'purchased_at'];
         $hasRelevantChanges = false;
 
         foreach ($relevantFields as $field) {
@@ -74,10 +74,11 @@ class InventoryObserver
             return;
         }
 
-        // Find existing journal
+        // Jurnal yang sedang berlaku adalah yang terbaru; yang lebih lama sudah dibalik pada koreksi sebelumnya.
         $existingJournal = JournalEntry::where('reference_type', Inventory::class)
             ->where('reference_id', $inventory->id)
             ->whereNull('reversal_of_id')
+            ->latest('id')
             ->first();
 
         // If journal exists and inventory was edited, create reversal + new journal

@@ -83,6 +83,12 @@
                 {{ $result['created'] }} produk ditambahkan, {{ $result['skipped'] }} dilewati.
                 Nilai stok awal Rp{{ number_format($result['stock_value'], 0, ',', '.') }}.
             </p>
+            @if ($result['stock_value'] > 0)
+                <p class="mt-3 text-sm text-warning-600">
+                    <strong>Belum masuk pembukuan:</strong> stok awal senilai Rp{{ number_format($result['stock_value'], 0, ',', '.') }} tidak dijurnal otomatis.
+                    Minta bendahara mencatatnya ke akun Persediaan lewat <strong>Input Saldo Awal</strong> di halaman Jurnal.
+                </p>
+            @endif
         </x-filament::section>
     @endif
 </x-filament-panels::page>

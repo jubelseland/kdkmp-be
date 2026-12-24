@@ -81,13 +81,15 @@ class StockCard extends Page implements HasTable
     {
         return $table
             ->query(fn (): Builder => StockMovement::query()
+                ->with('reference')
                 ->where('product_id', $this->record->id)
                 ->where('cooperative_id', $this->record->cooperative_id))
             ->defaultSort(fn (Builder $query): Builder => $query->orderByDesc('occurred_at')->orderByDesc('id'))
             ->columns([
                 TextColumn::make('occurred_at')
                     ->label('Waktu')
-                    ->dateTime('d/m/Y H:i'),
+                    ->dateTime('d/m/Y H:i')
+                    ->description(fn (StockMovement $record): ?string => $record->purchaseDate() ? 'Tgl beli '.$record->purchaseDate() : null),
                 TextColumn::make('type')
                     ->label('Jenis')
                     ->badge()

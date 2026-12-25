@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Helpers\NumberGenerator;
+use App\Services\MemberCreditService;
 use App\Services\NotificationService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
@@ -92,6 +93,11 @@ class Member extends Model
             if ($member->wasRecentlyCreated || $member->wasChanged(['user_id', 'phone'])) {
                 $member->user()->first()?->fillPhoneIfEmpty($member->phone);
             }
+        });
+
+        // Anggota yang dihapus tidak bisa lagi membayar atau meretur, jadi tagihannya harus selesai dulu.
+        static::deleting(function (Member $member): void {
+            app(MemberCreditService::class)->assertMemberCanBeDeleted($member);
         });
 
         static::created(function ($member) {

@@ -32,7 +32,7 @@ class RefundPosTransactionAction
                     ->label('Uang dikembalikan dari')
                     ->options(fn (PosTransaction $record): array => self::sourceOptions($record))
                     ->helperText(fn (PosTransaction $record): string => $record->paymentMethod?->isMemberCredit()
-                        ? 'Belanja kredit ini sudah dilunasi tunai. Laci yang dipilih akan berkurang sebesar uang yang sudah dibayar.'
+                        ? 'Belanja kredit ini sudah dibayar. Kelebihan bayarnya dikembalikan tunai dan mengurangi laci yang dipilih.'
                         : 'Shift asal sudah ditutup. Laci yang dipilih akan berkurang sebesar total transaksi.')
                     ->visible(fn (PosTransaction $record): bool => app(PosRefundService::class)->needsRefundSource($record))
                     ->required(),

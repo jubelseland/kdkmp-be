@@ -57,12 +57,12 @@ Terima pelunasan, metode "Potong simpanan sukarela"
                   │ ya
    jumlah valid (> 0) dan ≤ sisa piutang? ──tidak──► ditolak
                   │ ya
-   jumlah ≤ saldo simpanan? ──tidak──► ditolak (pesan menyebut saldo)
+   jumlah ≤ saldo yang tidak ditahan penarikan? ──tidak──► ditolak (pesan menyebut saldo)
                   │ ya
    rekening dikunci, saldo berkurang, tagihan tertua berkurang, jurnal D 2101 / K 1103
 ```
 
-- **Tanpa persetujuan tertulis dan tanpa saldo minimal.** Seluruh saldo Simpanan Sukarela boleh dipakai sampai habis; satu-satunya batas adalah saldo itu sendiri dan sisa piutang.
+- **Tanpa persetujuan tertulis dan tanpa saldo minimal.** Seluruh saldo Simpanan Sukarela boleh dipakai sampai habis; batasnya saldo itu sendiri (dikurangi penarikan yang belum dicairkan) dan sisa piutang.
 - Form **Terima pelunasan** menampilkan nama anggota, total sisa piutang, saldo Simpanan Sukarela, jumlah maksimum yang bisa dibayar, urutan tagihan yang akan dilunasi (tertua dulu), dan ringkasan hasil akhir sebelum disimpan.
 - Jurnal bawaan transaksi simpanan (Debit Simpanan, Kredit **Kas**) sengaja dilewati untuk potongan ini, karena tidak ada uang keluar. Jurnalnya dibuat oleh `MemberCreditJournalService`.
 
@@ -135,7 +135,7 @@ Semua pengguna kasir bisa melihat sisa limit saat menjual. Tagihan dan pembayara
 |---|---|
 | [`app/Livewire/Pos.php`](../../app/Livewire/Pos.php), [`resources/views/livewire/pos.blade.php`](../../resources/views/livewire/pos.blade.php) | Metode kredit hanya untuk anggota yang memenuhi syarat; panel limit; persetujuan lewat limit; kredit tidak dianggap uang masuk; tombol Pelunasan kredit |
 | [`app/Services/AutoJournalService.php`](../../app/Services/AutoJournalService.php) | Penjualan kredit didebit ke piutang (1103/1104), tidak ke Kas; pembalikan jurnal kredit bertanggal hari retur |
-| [`app/Observers/PosTransactionObserver.php`](../../app/Observers/PosTransactionObserver.php), [`app/Services/PosRefundService.php`](../../app/Services/PosRefundService.php), [`RefundPosTransactionAction.php`](../../app/Filament/Resources/PosTransactions/Actions/RefundPosTransactionAction.php) | Retur, batal, atau hapus membatalkan tagihan; transaksi yang dipulihkan membuka tagihannya lagi; retur tagihan yang sudah dihapus buku ditolak; retur belanja kredit yang sudah dilunasi tunai meminta laci sumber uang |
+| [`app/Observers/PosTransactionObserver.php`](../../app/Observers/PosTransactionObserver.php), [`app/Services/PosRefundService.php`](../../app/Services/PosRefundService.php), [`RefundPosTransactionAction.php`](../../app/Filament/Resources/PosTransactions/Actions/RefundPosTransactionAction.php) | Retur, batal, atau hapus membatalkan tagihan; transaksi yang dipulihkan membuka tagihannya lagi; retur tagihan yang sudah dihapus buku ditolak; retur belanja kredit yang sudah dilunasi tunai atau transfer meminta laci sumber uang |
 | [`app/Services/PosShiftService.php`](../../app/Services/PosShiftService.php), [`PosShiftReportBuilder.php`](../../app/Services/PosShiftReportBuilder.php), [`close-shift-summary.blade.php`](../../resources/views/filament/pos/close-shift-summary.blade.php), [`PosShiftInfolist.php`](../../app/Filament/Resources/PosShifts/Schemas/PosShiftInfolist.php) | Rekap tutup kasir memisahkan penjualan kredit dan pelunasan tunai; uang laci menghitung pelunasan tunai dikurangi pengembalian |
 | [`app/Services/PosOfflineCatalogBuilder.php`](../../app/Services/PosOfflineCatalogBuilder.php), [`PosOfflineSyncService.php`](../../app/Services/PosOfflineSyncService.php) | Kredit dikecualikan dari katalog offline dan ditolak server |
 | [`app/Services/MemberResignationService.php`](../../app/Services/MemberResignationService.php) | Pengunduran diri ditahan selama masih ada tagihan |
@@ -143,7 +143,7 @@ Semua pengguna kasir bisa melihat sisa limit saat menjual. Tagihan dan pembayara
 | [`app/Models/PaymentMethod.php`](../../app/Models/PaymentMethod.php), [`Member.php`](../../app/Models/Member.php), [`PosTransaction.php`](../../app/Models/PosTransaction.php) | `TYPE_MEMBER_CREDIT`, scope `exceptMemberCredit`, relasi tagihan |
 | [`PaymentMethodRepository`](../../app/Repositories/PaymentMethodRepository.php), [`CacheService`](../../app/Services/CacheService.php), pilihan metode di pinjaman dan simpanan | Kredit anggota disembunyikan dari aplikasi anggota, pesanan online, simpanan, dan pinjaman |
 | [`PaymentMethodForm`](../../app/Filament/Resources/PaymentMethods/Schemas/PaymentMethodForm.php), [`PaymentMethodsTable`](../../app/Filament/Resources/PaymentMethods/Tables/PaymentMethodsTable.php) | Pilihan jenis **Kredit anggota** |
-| [`config/pos.php`](../../config/pos.php) | `member_credit.due_day` (env `POS_MEMBER_CREDIT_DUE_DAY`, bawaan 25) |
+| [`config/pos.php`](../../config/pos.php) | `member_credit.due_day` (env `POS_MEMBER_CREDIT_DUE_DAY`, bawaan 20) |
 | [`config/filament-shield.php`](../../config/filament-shield.php), [`CooperativeMenu.php`](../../app/Filament/Navigation/CooperativeMenu.php), [`DatabaseSeeder.php`](../../database/seeders/DatabaseSeeder.php) | Izin, menu, dan seeder |
 
 ---
@@ -154,13 +154,13 @@ Semua pengguna kasir bisa melihat sisa limit saat menjual. Tagihan dan pembayara
 |---|---|---|
 | A1 Siapa yang berhak | Anggota aktif, limit > 0, tanpa tunggakan | `MemberCreditService::summary()` |
 | A2 Limit | Per anggota, awal Rp0 | Halaman Limit anggota |
-| A3 Jatuh tempo | Tanggal tetap di bulan berikutnya (bawaan tanggal 25) | `config/pos.php` → `member_credit.due_day` |
+| A3 Jatuh tempo | Tanggal tetap di bulan berikutnya (bawaan tanggal 20). Tagihan terbuka yang lama dimajukan dari tanggal 25 lewat migrasi `2026_12_25_090000`, kecuali yang tanggal 20-nya sudah lewat | `config/pos.php` → `member_credit.due_day` |
 | A4 Denda/jasa | Tidak ada | — |
 | A5 Bayar sebagian | Boleh, tagihan tertua dulu | `MemberCreditService::allocate()` |
 | A6 Lewat limit | Hanya dengan persetujuan pengurus toko dan alasan | Izin `ApproveOverLimit:MemberCredit` |
 | A7 Campur tunai + kredit | Tidak | — |
 | A8 Potong simpanan | Langsung dari saldo Simpanan Sukarela, tanpa persetujuan tertulis | `MemberCreditService::deductVoluntarySavings()` |
-| A9 Saldo minimal | Tidak ada; saldo boleh dipakai sampai habis | — |
+| A9 Saldo minimal | Tidak ada; saldo boleh dipakai sampai habis, kecuali yang ditahan untuk penarikan | — |
 | A10 Potong gaji | Dihapus | — |
 | A11 Anggota keluar | Ditahan sampai lunas | `assertNoOutstandingReceivable()` |
 | A12 SHU | Dihitung saat belanja (tidak ada perubahan; penjualan POS selesai sudah dihitung) | `ShuDistributionService` |
@@ -172,6 +172,11 @@ Semua pengguna kasir bisa melihat sisa limit saat menjual. Tagihan dan pembayara
 - **Idempoten:** form pelunasan membawa kunci unik (`idempotency_key`, unik per koperasi). Kiriman ganda mengembalikan pembayaran yang sudah ada.
 - **Jurnal** dibuat berstatus *draft*, sama seperti jurnal otomatis lain. Kegagalan jurnal dicatat ke log dan tidak membatalkan transaksinya.
 - **Potong simpanan memakai transaksi simpanan yang sudah ada** (`SavingTransaction` jenis `penarikan`, dengan `lockForUpdate()` pada rekening, seperti pencairan penarikan). Metode bayar transaksi simpanan memakai metode kredit anggota koperasi, atau metode aktif pertama.
+- **Setelah hapus buku:** transaksi kasirnya tidak bisa diretur, dibatalkan, atau dihapus, dan pelunasan yang dipakai untuk tagihan itu tidak bisa dibatalkan. Koreksi lewat jurnal manual bendahara.
+- **Transaksi dihapus lalu dipulihkan:** tagihan terbuka lagi dan jurnal penjualannya dibuat ulang. Berlaku untuk semua metode bayar kasir; belanja kredit dibukukan pada hari pemulihan. Ditolak bila anggotanya sudah dihapus.
+- **Hapus buku** ditahan selama ada transfer menunggu konfirmasi yang tidak tertampung tagihan lain.
+- **Potongan simpanan** untuk pelunasan atau belanja tidak bisa dibatalkan dari menu Transaksi Simpanan; batalkan pelunasannya atau retur belanjanya.
+- **Hapus anggota** ditahan selama masih ada tagihan terbuka.
 - **Shift yang sudah ditutup:** rekapnya tersimpan apa adanya. Pembatalan pelunasan sesudah shift ditutup tidak mengubah rekap itu.
 - **Dependensi:** perbaikan retur dan hapus transaksi POS yang sudah ada di staging (`PosRefundService`, migrasi `2026_12_17_160021_add_refund_columns_to_pos_transactions_table`). Fitur ini memasang kaitan kredit ke sana, tidak membuat retur sendiri.
 

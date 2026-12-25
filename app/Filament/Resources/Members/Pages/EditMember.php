@@ -2,12 +2,11 @@
 
 namespace App\Filament\Resources\Members\Pages;
 
+use App\Filament\Resources\Members\Actions\DeleteMemberAction;
 use App\Filament\Resources\Members\MemberResource;
 use App\Services\MemberUserAccountService;
 use App\Support\PhoneNumber;
 use BackedEnum;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\ViewAction;
 use Filament\Resources\Pages\EditRecord;
@@ -48,8 +47,8 @@ class EditMember extends EditRecord
     {
         return [
             ViewAction::make(),
-            DeleteAction::make(),
-            ForceDeleteAction::make(),
+            DeleteMemberAction::make(),
+            DeleteMemberAction::force(),
             RestoreAction::make(),
         ];
     }

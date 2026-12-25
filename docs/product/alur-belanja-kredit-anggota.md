@@ -16,13 +16,13 @@ Atur limit ──► Belanja kredit di kasir ──► Tagihan (piutang) ──�
 ```
 
 1. **Atur limit** anggota (alasan wajib). Anggota nonaktif atau pembeli umum tidak bisa kredit.
-2. **Belanja di kasir**: pilih anggota, metode **Kredit anggota**. Limit dicek di server; lewat limit butuh persetujuan pengurus toko. Tidak ada uang masuk laci. Struk mencetak KREDIT dan jatuh tempo (tanggal 25 bulan berikutnya).
+2. **Belanja di kasir**: pilih anggota, metode **Kredit anggota**. Limit dicek di server; lewat limit butuh persetujuan pengurus toko. Tidak ada uang masuk laci. Struk mencetak KREDIT dan jatuh tempo (tanggal 20 bulan berikutnya).
 3. **Pelunasan**, tagihan tertua dilunasi dulu:
    - **Tunai**: masuk laci shift kasir.
    - **Transfer**: menunggu konfirmasi bendahara.
-   - **Potong simpanan sukarela**: langsung dari saldo Simpanan Sukarela anggota. Tanpa persetujuan tertulis dan tanpa saldo minimal; saldo boleh dipakai sampai habis. Ditolak hanya bila anggota tidak punya rekening Simpanan Sukarela, saldo tidak cukup, jumlah tidak valid, atau melebihi sisa piutang.
+   - **Potong simpanan sukarela**: langsung dari saldo Simpanan Sukarela anggota. Tanpa persetujuan tertulis dan tanpa saldo minimal; saldo boleh dipakai sampai habis, kecuali yang ditahan untuk penarikan yang belum dicairkan. Ditolak hanya bila anggota tidak punya rekening Simpanan Sukarela, saldo tidak cukup, jumlah tidak valid, atau melebihi sisa piutang.
 4. **Retur** belanja kredit membatalkan tagihan dan mengembalikan stok dan limit. Kelebihan bayar kembali ke asalnya (tunai atau Simpanan Sukarela).
-5. **Anggota yang masih berutang tidak bisa mengundurkan diri**; piutang macet hanya bisa dihapus buku oleh bendahara dengan keputusan pengurus.
+5. **Anggota yang masih berutang tidak bisa mengundurkan diri atau dihapus**; piutang macet hanya bisa dihapus buku oleh bendahara dengan keputusan pengurus. Setelah dihapus buku, belanjanya tidak bisa diretur atau dihapus dan pelunasannya tidak bisa dibatalkan.
 
 Semua perubahan tagihan tercatat siapa, kapan, dan alasannya. Tagihan dan pelunasan tidak dihapus, hanya dibatalkan.
 

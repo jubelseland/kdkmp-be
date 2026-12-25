@@ -17,6 +17,6 @@ return [
          * Tanggal jatuh tempo tagihan belanja kredit (keputusan A3): satu tagihan bulanan dengan tanggal tetap.
          * Belanja bulan ini jatuh tempo pada tanggal ini di bulan berikutnya.
          */
-        'due_day' => (int) env('POS_MEMBER_CREDIT_DUE_DAY', 25),
+        'due_day' => (int) env('POS_MEMBER_CREDIT_DUE_DAY', 20),
     ],
 ];

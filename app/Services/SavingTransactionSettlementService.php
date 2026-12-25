@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\SavingAccount;
 use App\Models\SavingObligation;
 use App\Models\SavingTransaction;
+use App\Support\InternalMarkers;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -134,6 +135,10 @@ class SavingTransactionSettlementService
 
             if ($transaction->transaction_type === 'jasa') {
                 throw new \RuntimeException('Jasa simpanan tidak bisa dibatalkan per transaksi.');
+            }
+
+            if (InternalMarkers::isPaymentCounterpart($transaction->description)) {
+                throw new \RuntimeException('Transaksi ini bagian dari pelunasan kredit atau belanja dengan saldo simpanan. Batalkan pelunasannya di Piutang Anggota, atau retur belanjanya.');
             }
 
             $savingAccount = SavingAccount::lockForUpdate()->find($transaction->saving_account_id);

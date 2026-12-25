@@ -53,6 +53,12 @@ class PosTransactionObserver
     {
         if ($transaction->isDirty('status') && $transaction->status === 'completed' && $transaction->getOriginal('status') !== 'completed') {
             app(SavingBalancePaymentService::class)->assertCanReapply($transaction);
+            app(MemberCreditService::class)->assertCanReopen($transaction);
+        }
+
+        // Diperiksa sebelum tersimpan, supaya stok dan jurnal tidak terlanjur dibalik.
+        if ($transaction->isDirty('status') && in_array($transaction->status, ['cancelled', 'refunded'], true) && $transaction->getOriginal('status') === 'completed') {
+            app(MemberCreditService::class)->assertSaleNotWrittenOff($transaction);
         }
     }
 
@@ -65,6 +71,7 @@ class PosTransactionObserver
     {
         if ($transaction->status === 'completed') {
             app(SavingBalancePaymentService::class)->assertCanReapply($transaction);
+            app(MemberCreditService::class)->assertCanReopen($transaction);
         }
     }
 
@@ -154,6 +161,8 @@ class PosTransactionObserver
             return;
         }
 
+        app(MemberCreditService::class)->assertSaleNotWrittenOff($transaction);
+
         $fifo = app(ProductFifoStockService::class);
         DB::transaction(function () use ($transaction, $fifo) {
             foreach ($transaction->details as $item) {
@@ -214,6 +223,9 @@ class PosTransactionObserver
 
         app(MemberCreditService::class)->reopenAfterRestore($transaction);
         app(SavingBalancePaymentService::class)->reapply($transaction, "Pembayaran ulang transaksi POS {$transaction->transaction_number} dipulihkan");
+
+        // Jurnal penjualannya sudah dibalik saat dihapus, jadi dibukukan lagi. Kegagalan masuk daftar jurnal gagal.
+        AutoJournalService::createFromPosTransaction($transaction);
     }
 
     /** Belanja yang dibayar dengan saldo simpanan: saldo kembali ke rekening asal. Idempotent. */

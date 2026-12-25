@@ -14,6 +14,9 @@
         <p class="text-gray-700 dark:text-gray-200" style="font-size:.9375rem" data-summary="savings-balance">
             Saldo Simpanan Sukarela: {{ $preview['has_savings_account'] ? $rupiah($preview['savings_balance']) : 'belum punya rekening' }}
         </p>
+        @if ($preview['savings_held'] > 0)
+            <p class="text-warning-600 dark:text-warning-400" style="font-size:.8125rem" data-summary="savings-held">{{ $rupiah($preview['savings_held']) }} ditahan untuk penarikan yang belum dicairkan.</p>
+        @endif
     @endif
     @if ($showMax)
         <p class="text-gray-700 dark:text-gray-200" style="font-size:.9375rem" data-summary="max-amount">Paling banyak bisa dibayar: {{ $rupiah($preview['max_amount']) }}</p>

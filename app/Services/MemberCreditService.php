@@ -54,6 +54,7 @@ class MemberCreditService
 
     public function __construct(
         private readonly MemberCreditJournalService $journals,
+        private readonly SavingBalanceUsageService $savingUsage,
     ) {}
 
     /**
@@ -94,13 +95,23 @@ class MemberCreditService
             ->sum('outstanding_amount'), 2);
     }
 
+    /** Total transfer pelunasan yang belum dikonfirmasi. */
+    private function pendingTransferTotal(int $memberId): float
+    {
+        return round((float) MemberReceivablePayment::query()
+            ->where('member_id', $memberId)
+            ->where('direction', MemberReceivablePayment::DIRECTION_PAYMENT)
+            ->where('status', MemberReceivablePayment::STATUS_PENDING)
+            ->sum('amount'), 2);
+    }
+
     /**
      * Jatuh tempo tagihan bulanan (keputusan A3): tanggal tetap di bulan berikutnya.
      * Tanggal di atas jumlah hari bulan itu jatuh di hari terakhir bulan.
      */
     public function dueDateFor(CarbonInterface $transactionDate): CarbonImmutable
     {
-        $day = max(1, min(31, (int) config('pos.member_credit.due_day', 25)));
+        $day = max(1, min(31, (int) config('pos.member_credit.due_day', 20)));
         $nextMonth = CarbonImmutable::instance($transactionDate)->startOfMonth()->addMonthNoOverflow();
 
         return $nextMonth->setDay(min($day, $nextMonth->daysInMonth));
@@ -225,11 +236,7 @@ class MemberCreditService
                 }
             }
 
-            $pendingTransfers = (float) MemberReceivablePayment::query()
-                ->where('member_id', $member->id)
-                ->where('direction', MemberReceivablePayment::DIRECTION_PAYMENT)
-                ->where('status', MemberReceivablePayment::STATUS_PENDING)
-                ->sum('amount');
+            $pendingTransfers = $this->pendingTransferTotal((int) $member->id);
             $payable = round($this->outstandingTotal((int) $member->id) - $pendingTransfers, 2);
 
             if ($payable <= 0) {
@@ -353,6 +360,14 @@ class MemberCreditService
                     throw new RuntimeException('Sebagian pembayaran ini sudah dikembalikan karena retur. Koreksi lewat jurnal manual bendahara.');
                 }
 
+                // Sisa tagihannya sudah dibukukan sebagai kerugian; membatalkan pembayaran membuat uangnya tidak tertagih.
+                if (MemberReceivable::query()
+                    ->whereKey($allocations->pluck('member_receivable_id'))
+                    ->where('status', MemberReceivable::STATUS_WRITTEN_OFF)
+                    ->exists()) {
+                    throw new RuntimeException('Pembayaran ini dipakai untuk tagihan yang sudah dihapus buku, jadi tidak bisa dibatalkan. Koreksi lewat jurnal manual bendahara.');
+                }
+
                 foreach ($allocations as $allocation) {
                     $this->releaseAllocation($allocation);
                 }
@@ -470,6 +485,22 @@ class MemberCreditService
     }
 
     /**
+     * Dipanggil sebelum transaksi kredit diaktifkan kembali: tanpa anggotanya, tagihan tidak bisa dibuka lagi dan
+     * transaksinya akan hidup tanpa piutang.
+     */
+    public function assertCanReopen(PosTransaction $transaction): void
+    {
+        $receivable = MemberReceivable::query()
+            ->where('pos_transaction_id', $transaction->id)
+            ->where('status', MemberReceivable::STATUS_CANCELLED)
+            ->first();
+
+        if ($receivable && ! Member::query()->whereKey($receivable->member_id)->exists()) {
+            throw new RuntimeException("Transaksi kredit {$transaction->transaction_number} tidak bisa diaktifkan kembali karena anggotanya sudah dihapus. Pulihkan anggotanya terlebih dahulu.");
+        }
+    }
+
+    /**
      * Transaksi kredit yang dihapus lalu dipulihkan: tagihannya aktif kembali sebesar total belanja.
      * Pembayaran lamanya sudah dipakai ulang atau dikembalikan saat tagihan dibatalkan.
      */
@@ -523,6 +554,14 @@ class MemberCreditService
 
             if (! $locked->isOpen() || (float) $locked->outstanding_amount <= 0) {
                 throw new RuntimeException('Hanya tagihan terbuka yang masih bersisa yang bisa dihapus buku.');
+            }
+
+            // Uang transfernya mungkin sudah masuk; setelah hapus buku transfer itu tidak bisa dikonfirmasi lagi.
+            $pendingTransfers = $this->pendingTransferTotal((int) $locked->member_id);
+            $otherOutstanding = $this->outstandingTotal((int) $locked->member_id) - (float) $locked->outstanding_amount;
+
+            if ($pendingTransfers > round($otherOutstanding, 2)) {
+                throw new RuntimeException('Masih ada transfer Rp '.$this->rupiah($pendingTransfers).' dari anggota ini yang menunggu konfirmasi. Konfirmasi atau batalkan dulu sebelum hapus buku.');
             }
 
             $locked->forceFill([
@@ -579,10 +618,10 @@ class MemberCreditService
     }
 
     /**
-     * Gambaran pelunasan lewat Simpanan Sukarela: ada tidaknya rekening dan saldonya. Seluruh saldo boleh
-     * dipakai; batasnya hanya saldo itu sendiri dan sisa piutang.
+     * Gambaran pelunasan lewat Simpanan Sukarela: ada tidaknya rekening, saldonya, dan bagian yang bisa
+     * dipakai. Saldo boleh dipakai sampai habis, kecuali yang ditahan untuk penarikan yang belum dicairkan.
      *
-     * @return array{has_account: bool, balance: float}
+     * @return array{has_account: bool, balance: float, usable: float}
      */
     public function savingsDeductionInfo(Member $member): array
     {
@@ -591,6 +630,7 @@ class MemberCreditService
         return [
             'has_account' => $account !== null,
             'balance' => round((float) ($account?->balance ?? 0), 2),
+            'usable' => $account ? $this->savingUsage->usableAmountFor($account) : 0.0,
         ];
     }
 
@@ -600,7 +640,7 @@ class MemberCreditService
      *
      * @return array{
      *     outstanding: float, pending_transfers: float, payable: float,
-     *     has_savings_account: bool, savings_balance: float, max_amount: float,
+     *     has_savings_account: bool, savings_balance: float, savings_held: float, max_amount: float,
      *     lines: list<array{receivable_id: int, transaction_number: string|null, transaction_date: string, due_date: string, overdue: bool, outstanding: float, applied: float, remaining: float}>,
      *     amount: float, applied_total: float, remaining_debt: float, savings_after: float|null, error: string|null
      * }
@@ -618,22 +658,19 @@ class MemberCreditService
             ->get();
 
         $outstanding = round((float) $receivables->sum('outstanding_amount'), 2);
-        $pendingTransfers = round((float) MemberReceivablePayment::query()
-            ->where('member_id', $member->id)
-            ->where('direction', MemberReceivablePayment::DIRECTION_PAYMENT)
-            ->where('status', MemberReceivablePayment::STATUS_PENDING)
-            ->sum('amount'), 2);
+        $pendingTransfers = $this->pendingTransferTotal((int) $member->id);
         $payable = round(max(0, $outstanding - $pendingTransfers), 2);
 
         $savings = $this->savingsDeductionInfo($member);
         $isSaving = $method === MemberReceivablePayment::METHOD_SAVING_DEDUCTION;
-        $max = $isSaving ? min($payable, $savings['balance']) : $payable;
+        $max = $isSaving ? min($payable, $savings['usable']) : $payable;
 
         $error = match (true) {
             $amount <= 0 => null,
             $payable <= 0 => 'Anggota ini tidak punya tagihan yang perlu dibayar.',
             $isSaving && ! $savings['has_account'] => 'Anggota belum punya rekening Simpanan Sukarela. Pilih Tunai atau Transfer.',
             $amount > $payable => 'Jumlah melebihi sisa piutang (Rp '.$this->rupiah($payable).'). Kurangi jumlah bayar atau tekan Bayar semua.',
+            $isSaving && $amount > $savings['usable'] && $savings['usable'] < $savings['balance'] => 'Saldo simpanan yang bisa dipakai hanya Rp '.$this->rupiah($savings['usable']).' karena sebagian ditahan untuk penarikan. Kurangi jumlah bayar atau pilih Tunai.',
             $isSaving && $amount > $savings['balance'] => 'Saldo simpanan hanya Rp '.$this->rupiah($savings['balance']).'. Kurangi jumlah bayar atau pilih Tunai.',
             default => null,
         };
@@ -668,6 +705,7 @@ class MemberCreditService
             'payable' => $payable,
             'has_savings_account' => $savings['has_account'],
             'savings_balance' => $savings['balance'],
+            'savings_held' => round($savings['balance'] - $savings['usable'], 2),
             'max_amount' => round(max(0, $max), 2),
             'lines' => $lines,
             'amount' => $amount,
@@ -679,16 +717,17 @@ class MemberCreditService
     }
 
     /**
-     * Apakah belanja kredit ini sudah dibayar dengan uang tunai? Bila diretur, kelebihan bayarnya
-     * dikembalikan tunai, jadi petugas harus menentukan laci mana yang mengeluarkan uangnya.
+     * Apakah belanja kredit ini sudah dibayar selain dengan potong simpanan? Bila diretur, kelebihan bayarnya
+     * dikembalikan tunai (termasuk yang dibayar transfer), jadi petugas harus menentukan laci mana yang
+     * mengeluarkan uangnya.
      */
-    public function hasCashPaidAllocations(PosTransaction $transaction): bool
+    public function mayNeedCashRefund(PosTransaction $transaction): bool
     {
         return MemberReceivableAllocation::query()
             ->active()
             ->whereHas('receivable', fn ($query) => $query->where('pos_transaction_id', $transaction->id))
             ->whereHas('payment', fn ($query) => $query
-                ->where('method', MemberReceivablePayment::METHOD_CASH)
+                ->where('method', '!=', MemberReceivablePayment::METHOD_SAVING_DEDUCTION)
                 ->where('direction', MemberReceivablePayment::DIRECTION_PAYMENT)
                 ->where('status', MemberReceivablePayment::STATUS_CONFIRMED))
             ->exists();
@@ -704,6 +743,31 @@ class MemberCreditService
                 'Pengunduran diri ditahan karena anggota masih punya tagihan belanja kredit Rp '.$this->rupiah($outstanding).'. Lunasi tagihan terlebih dahulu.',
                 'resignation.has_receivable',
             );
+        }
+    }
+
+    /**
+     * Anggota yang masih berutang tidak boleh dihapus: sesudahnya tagihannya tidak bisa dibayar atau diretur.
+     * Baris anggota dikunci agar tidak ada belanja kredit baru yang masuk bersamaan.
+     */
+    public function assertMemberCanBeDeleted(Member $member): void
+    {
+        Member::withTrashed()->whereKey($member->id)->lockForUpdate()->first();
+        $outstanding = $this->outstandingTotal((int) $member->id);
+
+        if ($outstanding > 0) {
+            throw new RuntimeException('Anggota masih punya tagihan belanja kredit Rp '.$this->rupiah($outstanding).'. Lunasi atau hapus buku tagihannya terlebih dahulu.');
+        }
+    }
+
+    /** Tagihan yang dihapus buku sudah dibukukan sebagai kerugian, jadi belanjanya tidak boleh diretur, dibatalkan, atau dihapus. */
+    public function assertSaleNotWrittenOff(PosTransaction $transaction): void
+    {
+        if (MemberReceivable::query()
+            ->where('pos_transaction_id', $transaction->id)
+            ->where('status', MemberReceivable::STATUS_WRITTEN_OFF)
+            ->exists()) {
+            throw new RuntimeException("Tagihan belanja kredit {$transaction->transaction_number} sudah dihapus buku, jadi transaksinya tidak dapat diretur, dibatalkan, atau dihapus.");
         }
     }
 
@@ -825,6 +889,7 @@ class MemberCreditService
 
     /**
      * Potong Simpanan Sukarela untuk pelunasan, tanpa persetujuan tertulis dan tanpa saldo minimal.
+     * Saldo yang ditahan untuk penarikan yang belum dicairkan tidak ikut dipakai.
      * Memakai transaksi penarikan dengan penguncian rekening seperti pencairan penarikan; jurnalnya dibuat MemberCreditJournalService (Debit 2101, Kredit piutang), bukan
      * jurnal penarikan biasa yang mengkredit Kas.
      */
@@ -839,11 +904,15 @@ class MemberCreditService
         $account = SavingAccount::query()->whereKey($account->id)->lockForUpdate()->firstOrFail();
         $balanceBefore = round((float) $account->balance, 2);
 
-        // Seluruh saldo boleh dipakai; satu-satunya batas adalah saldo itu sendiri.
-        if ($amount > $balanceBefore) {
+        $usable = $this->savingUsage->usableAmountFor($account);
+
+        // Saldo boleh dipakai sampai habis, kecuali yang ditahan untuk penarikan yang belum dicairkan.
+        if ($amount > $usable) {
             throw new RuntimeException(sprintf(
-                'Saldo Simpanan Sukarela Rp %s tidak cukup untuk membayar Rp %s.',
-                $this->rupiah($balanceBefore),
+                $usable < $balanceBefore
+                    ? 'Saldo Simpanan Sukarela yang bisa dipakai Rp %s (sebagian ditahan untuk penarikan) tidak cukup untuk membayar Rp %s.'
+                    : 'Saldo Simpanan Sukarela Rp %s tidak cukup untuk membayar Rp %s.',
+                $this->rupiah($usable),
                 $this->rupiah($amount),
             ));
         }

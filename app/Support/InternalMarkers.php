@@ -24,6 +24,16 @@ final class InternalMarkers
         ];
     }
 
+    /**
+     * Potongan atau pengembalian simpanan yang menjadi pasangan pelunasan kredit anggota atau pembayaran belanja.
+     * Hanya boleh dibalik dari pelunasan atau belanjanya, agar saldo dan tagihannya berubah bersama.
+     */
+    public static function isPaymentCounterpart(?string $description): bool
+    {
+        return str_contains((string) $description, MemberCreditJournalService::SAVING_OFFSET_MARKER)
+            || str_contains((string) $description, SavingBalancePaymentService::PAYMENT_MARKER);
+    }
+
     public static function strip(?string $text): ?string
     {
         if ($text === null) {

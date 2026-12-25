@@ -19,6 +19,8 @@ use App\Models\ProgramTransaction;
 use App\Models\SavingBalancePayment;
 use App\Models\SavingTransaction;
 use App\Support\AccountCodes;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -856,11 +858,7 @@ class AutoJournalService
             Log::info("AutoJournalService: Starting journal creation for POS transaction #{$posTransaction->id}");
 
             // Check if journal already exists for this transaction (exclude reversal journals)
-            $existingJournal = JournalEntry::where('reference_type', PosTransaction::class)
-                ->where('reference_id', $posTransaction->id)
-                ->whereNull('reversal_of_id')
-                ->orderBy('id')
-                ->first();
+            $existingJournal = self::activePosJournals($posTransaction)->first();
 
             if ($existingJournal) {
                 Log::info("AutoJournalService: Journal entry already exists for POS transaction #{$posTransaction->id}: {$existingJournal->journal_number}");
@@ -946,12 +944,7 @@ class AutoJournalService
                     ->lockForUpdate()
                     ->first();
 
-                $existingJournal = JournalEntry::where('reference_type', PosTransaction::class)
-                    ->where('reference_id', $posTransaction->id)
-                    ->whereNull('reversal_of_id')
-                    ->orderBy('id')
-                    ->lockForUpdate()
-                    ->first();
+                $existingJournal = self::activePosJournals($posTransaction)->lockForUpdate()->first();
 
                 if ($existingJournal) {
                     Log::info("AutoJournalService: Journal entry already exists for POS transaction #{$posTransaction->id}: {$existingJournal->journal_number}");
@@ -964,7 +957,7 @@ class AutoJournalService
 
                 $journalEntry = JournalEntry::create([
                     'cooperative_id' => $posTransaction->cooperative_id,
-                    'journal_date' => $posTransaction->transaction_date ?? now()->toDateString(),
+                    'journal_date' => self::posSaleJournalDate($posTransaction),
                     'description' => "Penjualan POS - {$storeName} - Rp {$amount}",
                     'journal_type' => 'auto',
                     'reference_type' => PosTransaction::class,
@@ -1036,6 +1029,45 @@ class AutoJournalService
         }
     }
 
+    /** Jurnal penjualan transaksi POS, tanpa jurnal pembalik. Transaksi yang pernah dipulihkan punya lebih dari satu. */
+    private static function originalPosJournals(PosTransaction $posTransaction): Builder
+    {
+        return JournalEntry::query()
+            ->where('reference_type', PosTransaction::class)
+            ->where('reference_id', $posTransaction->id)
+            ->whereNull('reversal_of_id')
+            ->orderBy('id');
+    }
+
+    /**
+     * Jurnal penjualan yang masih berlaku: belum dibalik otomatis oleh retur, pembatalan, atau penghapusan.
+     * Jurnal yang dibalik manual oleh pembukuan tetap dianggap ada, agar tidak dibuat ulang tanpa diminta.
+     */
+    private static function activePosJournals(PosTransaction $posTransaction): Builder
+    {
+        return self::originalPosJournals($posTransaction)
+            ->whereDoesntHave('reversal', fn (Builder $query) => $query->where('reference_type', PosTransaction::class));
+    }
+
+    /**
+     * Tanggal jurnal penjualan. Transaksi yang aktif kembali mengikuti aturan jurnal pembaliknya: belanja kredit
+     * dibukukan hari ini, lainnya pada tanggal transaksi atau hari ini bila periodenya sudah dikunci.
+     */
+    private static function posSaleJournalDate(PosTransaction $posTransaction): CarbonInterface|string
+    {
+        $saleDate = $posTransaction->transaction_date ?? now()->toDateString();
+
+        if (! self::originalPosJournals($posTransaction)->exists()) {
+            return $saleDate;
+        }
+
+        return app(AccountingPeriodLockService::class)->reversalDate(
+            (int) $posTransaction->cooperative_id,
+            $posTransaction->paymentMethod?->isMemberCredit() ? now() : $saleDate,
+            'Pembukuan ulang penjualan',
+        )->toDateString();
+    }
+
     /**
      * Create reversal journal entry for POS transaction (idempotent & terkunci).
      */
@@ -1050,13 +1082,9 @@ class AutoJournalService
                     ->lockForUpdate()
                     ->first();
 
-                // Find original journal entry (bukan jurnal pembalik)
-                $originalJournal = JournalEntry::where('reference_type', PosTransaction::class)
-                    ->where('reference_id', $posTransaction->id)
-                    ->whereNull('reversal_of_id')
-                    ->orderBy('id')
-                    ->lockForUpdate()
-                    ->first();
+                // Jurnal yang masih berlaku; bila semuanya sudah dibalik, yang terakhir (pembaliknya dikembalikan di bawah).
+                $originalJournal = self::activePosJournals($posTransaction)->lockForUpdate()->first()
+                    ?? self::originalPosJournals($posTransaction)->reorder('id', 'desc')->lockForUpdate()->first();
 
                 if (! $originalJournal) {
                     Log::info("No journal entry found to reverse for POS transaction #{$posTransaction->id}");

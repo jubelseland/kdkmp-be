@@ -219,7 +219,7 @@
 }
 
 .app-pos-card-row {
-    @apply mt-auto flex items-center justify-between gap-2;
+    @apply mt-auto flex flex-wrap items-center justify-between gap-x-2;
 }
 
 .app-pos-card-price {
@@ -692,6 +692,11 @@
     @apply mb-3 flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100;
 }
 
+/* Peringatan titipan yang mendekati kedaluwarsa. */
+.app-pos-consignment-notice {
+    @apply mx-3 mt-2 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100;
+}
+
 /* Banner di kasir offline: keranjang online yang belum dibayar bisa dipindah ke sini. */
 .app-pos-takeover {
     @apply mx-3 mt-2 flex flex-col gap-2 rounded-xl border border-primary-200 bg-primary-50 p-3 text-sm text-primary-900 dark:border-primary-500/40 dark:bg-primary-500/10 dark:text-primary-100;
@@ -723,7 +728,7 @@
 }
 
 .app-pos-shift-info {
-    @apply mt-1 flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400;
+    @apply mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500 dark:text-gray-400;
 }
 
 /* Rekap shift: label kiri, nominal kanan. */

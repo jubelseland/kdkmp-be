@@ -4,6 +4,7 @@ namespace App\Filament\Resources\PosTransactions\Tables;
 
 use App\Filament\Resources\PosTransactions\Actions\RefundPosTransactionAction;
 use App\Models\PosTransaction;
+use App\Services\Consignment\ConsignmentSaleService;
 use App\Services\MemberCreditService;
 use App\Services\PosReceiptPayloadBuilder;
 use Filament\Actions\Action;
@@ -186,8 +187,21 @@ class PosTransactionsTable
                                 $action->halt();
                             }
                         }),
-                    ForceDeleteBulkAction::make(),
-                    RestoreBulkAction::make(),
+                    ForceDeleteBulkAction::make()
+                        ->before(function (ForceDeleteBulkAction $action, Collection $records): void {
+                            $blocked = $records->filter(fn (PosTransaction $record): bool => app(ConsignmentSaleService::class)->hasConsignedGoods($record));
+
+                            if ($blocked->isNotEmpty()) {
+                                Notification::make()
+                                    ->title('Transaksi tidak dihapus permanen')
+                                    ->body($blocked->pluck('transaction_number')->implode(', ').' memuat barang titipan anggota, jadi catatannya harus tetap ada.')
+                                    ->danger()
+                                    ->send();
+                                $action->halt();
+                            }
+                        }),
+                    RestoreBulkAction::make()
+                        ->missingBulkProcessingFailureNotificationMessage(fn (int $failureCount): string => "{$failureCount} transaksi tidak dipulihkan. Biasanya karena stok barangnya atau saldo simpanannya sudah tidak cukup."),
                 ]),
             ])
             ->defaultSort('created_at', 'desc');

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Services\Consignment\ConsignmentJournalService;
 use App\Services\MemberCreditJournalService;
 use App\Services\SavingBalancePaymentService;
 use App\Services\ShuPayoutService;
@@ -21,17 +22,19 @@ final class InternalMarkers
             MemberCreditJournalService::SAVING_OFFSET_MARKER,
             ShuPayoutService::PAYOUT_MARKER,
             SavingBalancePaymentService::PAYMENT_MARKER,
+            ConsignmentJournalService::PAYOUT_MARKER,
         ];
     }
 
     /**
-     * Potongan atau pengembalian simpanan yang menjadi pasangan pelunasan kredit anggota atau pembayaran belanja.
-     * Hanya boleh dibalik dari pelunasan atau belanjanya, agar saldo dan tagihannya berubah bersama.
+     * Potongan atau setoran simpanan yang menjadi pasangan pelunasan kredit anggota, pembayaran belanja, atau
+     * pembayaran penitip. Hanya boleh dibalik dari pasangannya, agar saldo dan tagihannya berubah bersama.
      */
     public static function isPaymentCounterpart(?string $description): bool
     {
         return str_contains((string) $description, MemberCreditJournalService::SAVING_OFFSET_MARKER)
-            || str_contains((string) $description, SavingBalancePaymentService::PAYMENT_MARKER);
+            || str_contains((string) $description, SavingBalancePaymentService::PAYMENT_MARKER)
+            || str_contains((string) $description, ConsignmentJournalService::PAYOUT_MARKER);
     }
 
     public static function strip(?string $text): ?string

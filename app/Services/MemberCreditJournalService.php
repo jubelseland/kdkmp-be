@@ -11,6 +11,7 @@ use App\Models\JournalFailure;
 use App\Models\MemberReceivable;
 use App\Models\MemberReceivableAllocation;
 use App\Models\MemberReceivablePayment;
+use App\Support\ConcurrentUpdate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -112,6 +113,7 @@ class MemberCreditJournalService
                 return $journal;
             });
         } catch (\Throwable $e) {
+            ConcurrentUpdate::rethrowInsideTransaction($e);
             report($e);
             JournalFailureService::track($payment, JournalFailure::KIND_CREDIT_PAYMENT_REVERSAL, null, $e->getMessage());
 
@@ -274,6 +276,7 @@ class MemberCreditJournalService
                 return $journal;
             });
         } catch (\Throwable $e) {
+            ConcurrentUpdate::rethrowInsideTransaction($e);
             report($e);
             $this->lastError = $e->getMessage();
 

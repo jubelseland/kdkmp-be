@@ -11,6 +11,10 @@ use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\Store;
 use App\Models\User;
+use App\Services\Consignment\ConsignmentSaleService;
+use App\Support\ConcurrentUpdate;
+use App\Support\ConsignmentPricing;
+use App\Support\ConsignmentQuantity;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -119,6 +123,13 @@ class PosOfflineSyncService
             $quantity = (int) $item['quantity'];
             $chargedPrice = round((float) $item['unit_price'], 2);
             $masterPrice = $unit ? $unit->effectivePrice($quantity, $memberId) : $product->effectiveSellingPriceForMember($memberId);
+            // Barang timbangan: satu baris satu penimbangan, harganya sudah dikali berat.
+            $grams = $product->is_weighed ? (int) ($item['weight_grams'] ?? 0) : 0;
+
+            if ($grams > 0) {
+                $quantity = 1;
+                $masterPrice = ConsignmentPricing::weighedPrice($masterPrice, $grams);
+            }
 
             if (abs($chargedPrice - $masterPrice) > 0.01) {
                 $notes[] = "Harga «{$product->name}» saat dijual Rp".number_format($chargedPrice, 0, ',', '.').', harga master Rp'.number_format($masterPrice, 0, ',', '.').'.';
@@ -129,7 +140,8 @@ class PosOfflineSyncService
                 'unit' => $unit,
                 'quantity' => $quantity,
                 'price' => $chargedPrice,
-                'factor' => max(1, (int) ($unit?->conversion_factor ?? 1)),
+                'factor' => $grams > 0 ? $grams : max(1, (int) ($unit?->conversion_factor ?? 1)),
+                'label' => $grams > 0 ? ConsignmentQuantity::format($product, $grams) : ($unit?->label ?? $product->unit),
             ];
         }
 
@@ -166,7 +178,7 @@ class PosOfflineSyncService
             $notes[] = 'Transaksi offline ini terkirim setelah shift ditutup; uangnya tidak ikut dalam hitungan tutup kasir shift tersebut.';
         }
 
-        return DB::transaction(function () use ($user, $data, $cooperativeId, $store, $member, $paymentMethod, $lines, $subtotal, $discountAmount, $discountPercentage, $total, $cashReceived, $change, $soldAt, $shift, &$notes): PosTransaction {
+        return DB::transaction(function () use ($user, $data, $cooperativeId, $store, $member, $paymentMethod, $lines, $subtotal, $discountAmount, $discountPercentage, $total, $cashReceived, $change, $soldAt, $shift, $notes): PosTransaction {
             $transaction = PosTransaction::create([
                 'payment_method_id' => $paymentMethod->id,
                 'transaction_number' => PosTransaction::generateTransactionNumber($cooperativeId),
@@ -188,8 +200,23 @@ class PosOfflineSyncService
             ]);
 
             $fifo = app(ProductFifoStockService::class);
+            $consignment = app(ConsignmentSaleService::class);
+            $consignment->lockProducts(array_map(fn (array $line): int => (int) $line['product']->id, $lines));
+            // Hak penitip mengikuti kesepakatan saat barang dijual. Barangnya sudah dibawa pembeli, jadi diskon yang
+            // melewati hak penitip tidak ditolak: selisihnya ditanggung koperasi dan ditandai untuk diperiksa.
+            $consignmentPlan = $consignment->plan(array_map(fn (array $line): array => [
+                'product' => $line['product'],
+                'product_unit_id' => $line['unit']?->id,
+                'factor' => $line['factor'],
+                'quantity' => $line['quantity'],
+                'subtotal' => round($line['quantity'] * $line['price'], 2),
+            ], $lines), round($discountAmount, 2), $soldAt);
 
-            foreach ($lines as $line) {
+            if ($consignmentPlan->rejection !== null) {
+                $notes[] = $consignmentPlan->rejection.' Selisihnya ditanggung koperasi.';
+            }
+
+            foreach ($lines as $lineNumber => $line) {
                 /** @var Product $product */
                 $product = Product::query()->whereKey($line['product']->id)->lockForUpdate()->firstOrFail();
                 $baseQty = $line['quantity'] * $line['factor'];
@@ -198,29 +225,37 @@ class PosOfflineSyncService
                 $shortfall = $baseQty - $fromStock;
                 $purchasePrice = (float) ($product->purchase_price ?? 0);
 
-                $stockCost = $fromStock > 0 ? (float) $fifo->consumeFifoLayers($product, $fromStock)['weighted_unit_cost'] : 0.0;
-                $baseUnitCost = ($stockCost * $fromStock + $purchasePrice * $shortfall) / $baseQty;
-                $unitCost = $baseUnitCost * $line['factor'];
+                $consignedLine = $consignmentPlan->lines[$lineNumber] ?? null;
+                $taken = $fifo->consumeFifoLayers($product, $fromStock);
+                $baseUnitCost = ((float) $taken['weighted_unit_cost'] * $fromStock + $purchasePrice * $shortfall) / $baseQty;
+                $lineCost = $consignedLine['payable'] ?? $baseUnitCost * $baseQty;
+                $unitCost = $lineCost / $line['quantity'];
 
                 if ($shortfall > 0) {
-                    $notes[] = "Stok «{$product->name}» kurang {$shortfall} unit saat transaksi dikirim; stok dikosongkan dan perlu disesuaikan.";
+                    $notes[] = $consignedLine !== null
+                        ? "Stok titipan «{$product->name}» kurang ".ConsignmentQuantity::format($product, $shortfall).' saat transaksi dikirim; stok dikosongkan. Hitung sisanya di Titipan Anggota.'
+                        : "Stok «{$product->name}» kurang {$shortfall} unit saat transaksi dikirim; stok dikosongkan dan perlu disesuaikan.";
                 }
 
-                PosTransactionDetail::create([
+                $detail = PosTransactionDetail::create([
                     'pos_transaction_id' => $transaction->id,
                     'product_id' => $product->id,
                     'product_name' => $product->name,
                     'sku' => $product->sku,
                     'product_unit_id' => $line['unit']?->id,
-                    'unit_label' => $line['unit']?->label ?? $product->unit,
+                    'unit_label' => $line['label'],
                     'conversion_factor' => $line['factor'],
                     'quantity' => $line['quantity'],
                     'unit_price' => $line['price'],
                     'cost_price' => $unitCost,
                     'discount_per_item' => 0,
                     'subtotal' => round($line['quantity'] * $line['price'], 2),
-                    'profit' => round(($line['price'] - $unitCost) * $line['quantity'], 2),
+                    'profit' => round($line['price'] * $line['quantity'] - $lineCost, 2),
                 ]);
+
+                if ($consignedLine !== null) {
+                    $consignment->record($detail, $product, $consignedLine, $taken['batches'], $soldAt, $shortfall);
+                }
 
                 // Observer detail mengurangi stok sebanyak yang terjual. Selisih di atas stok dikembalikan
                 // agar stok tidak minus dan tetap cocok dengan lapisan FIFO (syarat checkout berikutnya).
@@ -247,7 +282,7 @@ class PosOfflineSyncService
             ])->save();
 
             return $transaction;
-        });
+        }, ConcurrentUpdate::ATTEMPTS);
     }
 
     /**

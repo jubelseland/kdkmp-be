@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Enums\ConsignmentCategory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Storage;
 
@@ -35,6 +38,13 @@ class Product extends Model
         'expiry_date',
         'images',
         'type',
+        'is_consignment',
+        'consignor_member_id',
+        'consignment_category',
+        'expiry_alert_days',
+        'is_weighed',
+        'food_permit_number',
+        'halal_number',
         'is_featured',
         'is_active',
     ];
@@ -48,6 +58,10 @@ class Product extends Model
         'requires_prescription' => 'boolean',
         'expiry_date' => 'date',
         'images' => 'array',
+        'is_consignment' => 'boolean',
+        'consignment_category' => ConsignmentCategory::class,
+        'expiry_alert_days' => 'integer',
+        'is_weighed' => 'boolean',
         'is_featured' => 'boolean',
         'is_active' => 'boolean',
         'created_at' => 'datetime',
@@ -153,6 +167,56 @@ class Product extends Model
     public function stockLayers(): HasMany
     {
         return $this->hasMany(ProductStockLayer::class);
+    }
+
+    /** Anggota pemilik barang titipan; null untuk barang milik koperasi. */
+    public function consignor(): BelongsTo
+    {
+        return $this->belongsTo(Member::class, 'consignor_member_id')->withTrashed();
+    }
+
+    /** Riwayat skema bagi hasil dan harga barang titipan, terbaru lebih dulu. */
+    public function consignmentTerms(): HasMany
+    {
+        return $this->hasMany(ConsignmentTerm::class)->orderByDesc('id');
+    }
+
+    /** Kesepakatan bagi hasil yang berlaku sekarang. */
+    public function consignmentTerm(): HasOne
+    {
+        return $this->hasOne(ConsignmentTerm::class)->latestOfMany();
+    }
+
+    public function consignmentReceiptItems(): HasMany
+    {
+        return $this->hasMany(ConsignmentReceiptItem::class);
+    }
+
+    public function consignmentEntries(): HasMany
+    {
+        return $this->hasMany(ConsignmentEntry::class);
+    }
+
+    public function consignmentCountItems(): HasMany
+    {
+        return $this->hasMany(ConsignmentCountItem::class);
+    }
+
+    public function consignmentReturns(): HasMany
+    {
+        return $this->hasMany(ConsignmentReturn::class);
+    }
+
+    /** Hanya barang milik koperasi sendiri, tanpa barang titipan anggota. */
+    public function scopeOwnGoods(Builder $query): Builder
+    {
+        return $query->where($query->qualifyColumn('is_consignment'), false);
+    }
+
+    /** Hanya barang titipan anggota. */
+    public function scopeConsigned(Builder $query): Builder
+    {
+        return $query->where($query->qualifyColumn('is_consignment'), true);
     }
 
     /**

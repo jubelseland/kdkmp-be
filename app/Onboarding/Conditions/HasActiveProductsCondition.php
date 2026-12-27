@@ -15,6 +15,7 @@ class HasActiveProductsCondition extends CooperativeCondition
     protected function isMetBy(Cooperative $cooperative): bool
     {
         return Product::query()
+            ->ownGoods()
             ->where('cooperative_id', $cooperative->getKey())
             ->where('is_active', true)
             ->exists();

@@ -12,6 +12,7 @@ use App\Models\Order;
 use App\Models\PosTransaction;
 use App\Models\Product;
 use App\Models\StockMovement;
+use App\Support\ConsignmentQuantity;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
@@ -95,9 +96,9 @@ class StockCard extends Page implements HasTable
                     ->badge()
                     ->formatStateUsing(fn (string $state): string => StockMovement::TYPE_LABELS[$state] ?? $state)
                     ->color(fn (string $state): string => match ($state) {
-                        StockMovement::TYPE_IN, StockMovement::TYPE_RETURN, StockMovement::TYPE_CANCEL, StockMovement::TYPE_DELETE => 'success',
+                        StockMovement::TYPE_IN, StockMovement::TYPE_RETURN, StockMovement::TYPE_CANCEL, StockMovement::TYPE_DELETE, StockMovement::TYPE_CONSIGN_IN => 'success',
                         StockMovement::TYPE_OUT, StockMovement::TYPE_POS_SALE, StockMovement::TYPE_ORDER, StockMovement::TYPE_RESTORE => 'danger',
-                        StockMovement::TYPE_ADJUSTMENT => 'warning',
+                        StockMovement::TYPE_ADJUSTMENT, StockMovement::TYPE_CONSIGN_RETURN, StockMovement::TYPE_CONSIGN_LOSS => 'warning',
                         default => 'gray',
                     }),
                 TextColumn::make('reference_number')
@@ -107,14 +108,15 @@ class StockCard extends Page implements HasTable
                     ->color('primary'),
                 TextColumn::make('quantity_in')
                     ->label('Masuk')
-                    ->state(fn (StockMovement $record): ?int => $record->quantityIn() ?: null)
+                    ->state(fn (StockMovement $record): ?string => $this->quantity($record->quantityIn()))
                     ->alignEnd(),
                 TextColumn::make('quantity_out')
                     ->label('Keluar')
-                    ->state(fn (StockMovement $record): ?int => $record->quantityOut() ?: null)
+                    ->state(fn (StockMovement $record): ?string => $this->quantity($record->quantityOut()))
                     ->alignEnd(),
                 TextColumn::make('balance_after')
                     ->label('Sisa')
+                    ->formatStateUsing(fn (int $state): string => $this->record->is_weighed ? ConsignmentQuantity::format($this->record, $state) : (string) $state)
                     ->alignEnd(),
                 TextColumn::make('actor_name')
                     ->label('Pelaku')
@@ -138,6 +140,16 @@ class StockCard extends Page implements HasTable
                     ->multiple(),
             ])
             ->paginated([25, 50, 100]);
+    }
+
+    /** Barang timbangan disimpan dalam gram, tetapi dibaca orang dalam kilogram. */
+    private function quantity(int $quantity): ?string
+    {
+        if ($quantity === 0) {
+            return null;
+        }
+
+        return $this->record->is_weighed ? ConsignmentQuantity::format($this->record, $quantity) : (string) $quantity;
     }
 
     private function referenceUrl(StockMovement $movement): ?string

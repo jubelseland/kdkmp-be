@@ -445,6 +445,7 @@
                 product_unit_id: item.product_unit_id,
                 quantity: item.quantity,
                 unit_price: item.unit_price,
+                weight_grams: item.weight_grams ?? null,
             })),
         };
     }

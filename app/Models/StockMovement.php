@@ -34,6 +34,15 @@ class StockMovement extends Model
 
     public const TYPE_RESTORE = 'restore';
 
+    /** Setoran barang titipan anggota. */
+    public const TYPE_CONSIGN_IN = 'consign_in';
+
+    /** Barang titipan kembali ke penitip. */
+    public const TYPE_CONSIGN_RETURN = 'consign_return';
+
+    /** Barang titipan kedaluwarsa, rusak, atau hilang menurut hitungan sisa. */
+    public const TYPE_CONSIGN_LOSS = 'consign_loss';
+
     /** @var array<string, string> */
     public const TYPE_LABELS = [
         self::TYPE_OPENING => 'Saldo awal',
@@ -46,6 +55,9 @@ class StockMovement extends Model
         self::TYPE_CANCEL => 'Batal',
         self::TYPE_DELETE => 'Hapus',
         self::TYPE_RESTORE => 'Pulihkan',
+        self::TYPE_CONSIGN_IN => 'Titip masuk',
+        self::TYPE_CONSIGN_RETURN => 'Retur konsinyasi',
+        self::TYPE_CONSIGN_LOSS => 'Titipan rusak/hilang',
     ];
 
     protected $fillable = [

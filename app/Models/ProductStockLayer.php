@@ -13,6 +13,7 @@ class ProductStockLayer extends Model
         'quantity_remaining',
         'unit_cost',
         'inventory_item_id',
+        'consignment_receipt_item_id',
         'opened_at',
     ];
 
@@ -37,5 +38,11 @@ class ProductStockLayer extends Model
     public function inventoryItem(): BelongsTo
     {
         return $this->belongsTo(InventoryItem::class);
+    }
+
+    /** Setoran asal, khusus lapisan stok barang titipan. */
+    public function consignmentReceiptItem(): BelongsTo
+    {
+        return $this->belongsTo(ConsignmentReceiptItem::class);
     }
 }

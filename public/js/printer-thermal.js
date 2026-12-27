@@ -275,18 +275,19 @@ async function printThermalReport(data) {
         });
         text += "\n\n\n";
         text += "\x1D\x56\x00"; // Potong kertas
+        text = text.repeat(Math.max(1, data.copies || 1)); // Nota titip dicetak dua lembar
 
         await sendChunks(characteristic, new TextEncoder().encode(text));
 
         announcePrinter(true);
-        notifyPrinter("success", "Rekap dikirim ke printer");
+        notifyPrinter("success", "Dikirim ke printer", data.title || "");
         return true;
     } catch (e) {
         console.error("Failed to print report", e);
         announcePrinter(false);
         notifyPrinter(
             "danger",
-            "Rekap gagal dicetak",
+            "Gagal dicetak",
             "Pastikan printer menyala dan dekat, lalu cetak ulang.",
         );
         return false;
@@ -294,6 +295,69 @@ async function printThermalReport(data) {
 }
 
 window.printPosThermalReport = printThermalReport;
+
+// Label barang titipan: nama, harga, dan barcode CODE128 yang bisa dipindai kasir.
+// Tiap label { name, price, code, copies }.
+async function printThermalLabels(labels) {
+    const items = (labels || []).filter((label) => label.code && label.copies > 0);
+
+    if (items.length === 0) {
+        notifyPrinter("warning", "Tidak ada label yang dicetak", "Isi jumlah lembarnya dulu.");
+        return false;
+    }
+
+    try {
+        window.connectedPrinter ??= await getPrinter();
+
+        if (!window.connectedPrinter) {
+            return false;
+        }
+
+        const server = await window.connectedPrinter.gatt.connect();
+        const characteristic = await getPrinterCharacteristic(server);
+
+        for (const label of items) {
+            const one = new TextEncoder().encode(labelText(label));
+
+            for (let copy = 0; copy < Math.min(200, label.copies); copy++) {
+                await sendChunks(characteristic, one);
+            }
+        }
+
+        announcePrinter(true);
+        notifyPrinter("success", "Label dikirim ke printer");
+        return true;
+    } catch (e) {
+        console.error("Failed to print labels", e);
+        announcePrinter(false);
+        notifyPrinter(
+            "danger",
+            "Label gagal dicetak",
+            "Pastikan printer menyala dan dekat, lalu cetak ulang.",
+        );
+        return false;
+    }
+}
+
+function labelText(label) {
+    // Kertas 58 mm muat 384 titik; kode yang panjang memakai garis lebih tipis.
+    const width = (label.code.length + 3) * 11 * 2 + 4 <= 384 ? 2 : 1;
+    const data = "{B" + label.code.replaceAll("{", "{{");
+
+    return (
+        "\x1B\x40" + // Reset printer
+        "\x1B\x61\x01" + // Rata tengah
+        label.name + "\n" +
+        "\x1B\x21\x08" + label.price + "\n" + "\x1B\x21\x00" +
+        "\x1D\x68\x50" + // Tinggi barcode 80 titik
+        "\x1D\x77" + String.fromCharCode(width) +
+        "\x1D\x48\x02" + // Angka di bawah barcode
+        "\x1D\x6B\x49" + String.fromCharCode(data.length) + data +
+        "\n\n\n"
+    );
+}
+
+window.printPosThermalLabels = printThermalLabels;
 
 document.addEventListener("livewire:init", () => {
     Livewire.on("doPrintReport", async (...payload) => {

@@ -51,6 +51,7 @@ function posReadOnlineSale() {
             unitId: toId(item.product_unit_id),
             name: item.name ?? "",
             quantity: Number(item.quantity) || 0,
+            grams: item.is_weighed ? Number(item.conversion_factor) || 0 : null,
             discountPerItem: Number(item.discount_per_item) || 0,
         })),
         memberId: toId(wire.member_id),
@@ -90,6 +91,10 @@ function posOfflineScreen(options = {}) {
         onlineSale: null,
         fromOnline: false,
         reserved: {},
+        weighing: null,
+        weight: "",
+        weightError: null,
+        lineNumber: 0,
 
         init() {
             window.addEventListener("pos-offline", (event) => {
@@ -181,7 +186,7 @@ function posOfflineScreen(options = {}) {
                     continue;
                 }
 
-                this.cart.push({ product, unit, quantity: item.quantity });
+                this.pushLine(product, unit, item.quantity, item.grams);
                 itemDiscount += item.discountPerItem * item.quantity;
             }
 
@@ -277,15 +282,33 @@ function posOfflineScreen(options = {}) {
         stockLeft(product) {
             const inCart = this.cart
                 .filter((line) => line.product.id === product.id)
-                .reduce((sum, line) => sum + line.quantity * line.unit.conversion_factor, 0);
+                .reduce((sum, line) => sum + line.quantity * this.lineFactor(line), 0);
 
-            return product.stock_quantity - (this.reserved[product.id] || 0) - inCart;
+            return product.stock_quantity - this.expiredQuantity(product) - (this.reserved[product.id] || 0) - inCart;
+        },
+
+        // Titipan yang lewat tanggal menurut jam perangkat ini, termasuk yang lewat setelah koneksi putus.
+        expiredQuantity(product) {
+            const now = new Date();
+            const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
+
+            return (product.expiries ?? [])
+                .filter((item) => item.expires_on < today)
+                .reduce((sum, item) => sum + item.quantity, 0);
+        },
+
+        stockLabel(product) {
+            const left = this.stockLeft(product);
+
+            return product.is_weighed
+                ? "stok " + (left / 1000).toLocaleString("id-ID", { maximumFractionDigits: 3 }) + " kg"
+                : "stok " + left;
         },
 
         isLowStock(product) {
             const left = this.stockLeft(product);
 
-            return left > 0 && left <= this.lowStockThreshold;
+            return !product.is_weighed && left > 0 && left <= this.lowStockThreshold;
         },
 
         // Pita "Harga Anggota": anggota dipilih dan satuan bawaan punya harga anggota.
@@ -301,6 +324,24 @@ function posOfflineScreen(options = {}) {
 
         add(product, unit = null) {
             unit = unit ?? this.defaultUnit(product);
+            this.error = null;
+
+            if (this.expiredQuantity(product) > 0 && this.stockLeft(product) <= 0) {
+                this.error = product.name + " tidak bisa dijual karena sisanya sudah lewat tanggal kedaluwarsa.";
+
+                return;
+            }
+
+            if (product.is_weighed) {
+                this.weighing = { product, unit };
+                this.weight = "";
+                this.weightError = null;
+                // x-show menampilkan jendelanya lewat setTimeout; sebelum itu kolomnya belum bisa difokus.
+                setTimeout(() => this.$refs.weightInput?.focus(), 50);
+
+                return;
+            }
+
             const existing = this.cart.find(
                 (line) => line.product.id === product.id && line.unit.id === unit.id && line.unit.label === unit.label,
             );
@@ -308,10 +349,38 @@ function posOfflineScreen(options = {}) {
             if (existing) {
                 existing.quantity += 1;
             } else {
-                this.cart.push({ product, unit, quantity: 1 });
+                this.pushLine(product, unit, 1);
+            }
+        },
+
+        // Satu penimbangan satu baris, seperti di kasir online.
+        pushLine(product, unit, quantity, grams = null) {
+            this.cart.push({ key: ++this.lineNumber, product, unit, quantity, grams: product.is_weighed ? grams : null });
+        },
+
+        addWeighed() {
+            const grams = math.parseGrams(this.weight);
+
+            if (grams === null) {
+                this.weightError = "Tulis beratnya dengan angka, misalnya 1,25. Paling teliti 1 gram.";
+
+                return;
             }
 
-            this.error = null;
+            this.pushLine(this.weighing.product, this.weighing.unit, 1, grams);
+            this.weighing = null;
+            this.$nextTick(() => this.$refs.search?.focus());
+        },
+
+        // Isi satu satuan dalam satuan dasar: gram untuk timbangan.
+        lineFactor(line) {
+            return line.grams ?? line.unit.conversion_factor;
+        },
+
+        unitLabel(line) {
+            return line.grams === null
+                ? line.unit.label
+                : (line.grams / 1000).toLocaleString("id-ID", { maximumFractionDigits: 3 }) + " kg";
         },
 
         // Enter di kolom cari: barcode atau SKU yang persis sama langsung masuk keranjang (pemindai barcode).
@@ -379,7 +448,9 @@ function posOfflineScreen(options = {}) {
         },
 
         price(line) {
-            return math.effectivePrice(line.unit, line.quantity, this.member !== null);
+            const price = math.effectivePrice(line.unit, line.quantity, this.member !== null);
+
+            return line.grams === null ? price : math.weighedPrice(price, line.grams);
         },
 
         // Harga satuan bawaan di kartu produk; memakai harga anggota bila anggota dipilih.
@@ -433,6 +504,37 @@ function posOfflineScreen(options = {}) {
                 this.percent,
                 this.amount,
             );
+        },
+
+        // Pesan bila diskonnya memakan hak penitip; aturannya sama dengan kasir online.
+        get discountProblem() {
+            const discount = this.totals.discountAmount;
+
+            if (discount <= 0) {
+                return null;
+            }
+
+            const limit = Math.floor(math.maxDiscount(this.cart.map((line) => ({
+                subtotal: this.lineTotal(line),
+                payable: this.linePayable(line),
+            }))));
+
+            return discount > limit
+                ? "Diskon terlalu besar. Paling banyak " + this.money(limit) + " untuk belanja ini, supaya hak penitip tidak berkurang."
+                : null;
+        },
+
+        linePayable(line) {
+            if (!line.product.consignment) {
+                return null;
+            }
+
+            const units = line.grams === null
+                ? line.quantity * line.unit.conversion_factor
+                : (line.quantity * line.grams) / 1000;
+            const normal = Number(line.unit.selling_price) * (line.grams === null ? line.quantity : units);
+
+            return math.consignorPayable(line.product.consignment, normal, units);
         },
 
         get cashNumeric() {
@@ -492,7 +594,12 @@ function posOfflineScreen(options = {}) {
                 return;
             }
 
-            this.error = null;
+            this.error = this.discountProblem;
+
+            if (this.error) {
+                return;
+            }
+
             this.cash = "";
             this.methodId = this.methods[0]?.id ?? null;
             this.checkoutOpen = true;
@@ -523,6 +630,8 @@ function posOfflineScreen(options = {}) {
 
             if (this.cart.length === 0) {
                 this.error = "Keranjang kosong";
+            } else if (this.discountProblem) {
+                this.error = this.discountProblem;
             } else if (!method) {
                 this.error = "Metode pembayaran belum diatur";
             } else if (isCash && totals.grandTotal > 0 && this.cash === "") {
@@ -557,8 +666,9 @@ function posOfflineScreen(options = {}) {
                     product_unit_id: line.unit.id,
                     name: line.product.name,
                     sku: line.product.sku,
-                    unit_label: line.unit.label,
-                    conversion_factor: line.unit.conversion_factor,
+                    unit_label: this.unitLabel(line),
+                    conversion_factor: this.lineFactor(line),
+                    weight_grams: line.grams,
                     quantity: line.quantity,
                     unit_price: this.price(line),
                 })),
@@ -600,7 +710,7 @@ function posOfflineScreen(options = {}) {
                     payment_method: { name: record.payment_method_name },
                 },
                 items: record.items.map((item) => ({
-                    product_name: item.name,
+                    product_name: item.weight_grams ? item.name + " " + item.unit_label : item.name,
                     quantity: item.quantity,
                     unit_price: item.unit_price,
                     discount_per_item: 0,

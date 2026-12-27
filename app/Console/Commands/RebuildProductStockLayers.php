@@ -31,7 +31,8 @@ class RebuildProductStockLayers extends Command
         $apply = (bool) $this->option('apply');
         $rows = [];
 
-        Product::query()->with('store')->chunkById(200, function ($products) use ($fifo, $apply, &$rows): void {
+        // Lapisan titipan memuat setoran asalnya, jadi tidak bisa dibangun ulang dari jumlah stok.
+        Product::query()->ownGoods()->with('store')->chunkById(200, function ($products) use ($fifo, $apply, &$rows): void {
             foreach ($products as $product) {
                 $layers = $fifo->remainingQuantityForProduct((int) $product->id);
 

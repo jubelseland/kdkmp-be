@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\PosOfflineSyncService;
 use App\Support\PermissionTeam;
 use Illuminate\Http\JsonResponse;
+use PDOException;
 use RuntimeException;
 
 /**
@@ -29,6 +30,9 @@ class PosOfflineTransactionController extends Controller
 
         try {
             $result = $service->store($user, $request->validated());
+        } catch (PDOException $e) {
+            // Turunan RuntimeException, tetapi bukan penolakan: perangkat harus mengirimnya lagi.
+            throw $e;
         } catch (RuntimeException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }

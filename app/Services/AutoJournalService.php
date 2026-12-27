@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ChartOfAccount;
+use App\Models\ConsignmentEntry;
 use App\Models\CourierWithdrawal;
 use App\Models\DeliverySetting;
 use App\Models\FixedAsset;
@@ -18,7 +19,9 @@ use App\Models\PosTransaction;
 use App\Models\ProgramTransaction;
 use App\Models\SavingBalancePayment;
 use App\Models\SavingTransaction;
+use App\Services\Consignment\ConsignmentJournalService;
 use App\Support\AccountCodes;
+use App\Support\ConcurrentUpdate;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -89,6 +92,11 @@ class AutoJournalService
 
             // Pencairan SHU ke simpanan dijurnal oleh ShuPayoutService (Debit 2114, Kredit 2101), tanpa kas/bank.
             if (str_contains((string) $transaction->description, ShuPayoutService::PAYOUT_MARKER)) {
+                return null;
+            }
+
+            // Pembayaran penitip ke simpanan dijurnal oleh ConsignmentJournalService (Debit 2107, Kredit 2101).
+            if (str_contains((string) $transaction->description, ConsignmentJournalService::PAYOUT_MARKER)) {
                 return null;
             }
 
@@ -209,6 +217,7 @@ class AutoJournalService
                 return $journalEntry;
             });
         } catch (\Exception $e) {
+            ConcurrentUpdate::rethrowInsideTransaction($e);
             Log::error("Failed to create auto journal for saving transaction #{$transaction->id}: ".$e->getMessage());
 
             return null;
@@ -296,6 +305,7 @@ class AutoJournalService
                 return $reversalJournal;
             });
         } catch (\Exception $e) {
+            ConcurrentUpdate::rethrowInsideTransaction($e);
             Log::error("Failed to create reversal journal for saving transaction #{$transaction->id}: ".$e->getMessage());
 
             return null;
@@ -514,6 +524,7 @@ class AutoJournalService
                 return $journalEntry;
             });
         } catch (\Exception $e) {
+            ConcurrentUpdate::rethrowInsideTransaction($e);
             Log::error("Failed to create auto journal for loan #{$loan->id}: ".$e->getMessage());
 
             return null;
@@ -601,6 +612,7 @@ class AutoJournalService
                 return $journalEntry;
             });
         } catch (\Exception $e) {
+            ConcurrentUpdate::rethrowInsideTransaction($e);
             Log::error("Failed to create PPAP adjustment journal for cooperative #{$cooperativeId}: ".$e->getMessage());
 
             return null;
@@ -653,6 +665,7 @@ class AutoJournalService
                 return $reversalJournal;
             });
         } catch (\Exception $e) {
+            ConcurrentUpdate::rethrowInsideTransaction($e);
             Log::error("Failed to create reversal journal for loan #{$loan->id}: ".$e->getMessage());
 
             return null;
@@ -780,6 +793,7 @@ class AutoJournalService
                 return $journalEntry;
             });
         } catch (\Exception $e) {
+            ConcurrentUpdate::rethrowInsideTransaction($e);
             Log::error("Failed to create auto journal for loan payment #{$loanPayment->id}: ".$e->getMessage());
 
             return null;
@@ -832,6 +846,7 @@ class AutoJournalService
                 return $reversalJournal;
             });
         } catch (\Exception $e) {
+            ConcurrentUpdate::rethrowInsideTransaction($e);
             Log::error("Failed to create reversal journal for loan payment #{$loanPayment->id}: ".$e->getMessage());
 
             return null;
@@ -914,9 +929,20 @@ class AutoJournalService
                 return null;
             }
 
+            // Barang titipan anggota bukan penjualan koperasi: bagian koperasi ke 4110, hak penitip ke 2107, tanpa HPP.
+            $consignment = self::consignmentTotals($posTransaction);
+            $consignmentIncomeAccount = $consignment === null ? null : self::accountFor(AccountCodes::PENDAPATAN_KONSINYASI, $posTransaction->cooperative_id);
+            $consignmentPayableAccount = $consignment === null ? null : self::accountFor(AccountCodes::UTANG_KONSINYASI, $posTransaction->cooperative_id);
+
+            if ($consignment !== null && (! $consignmentIncomeAccount || ! $consignmentPayableAccount)) {
+                self::$lastError = 'Akun konsinyasi belum lengkap untuk koperasi ini (pendapatan '.AccountCodes::PENDAPATAN_KONSINYASI.', utang '.AccountCodes::UTANG_KONSINYASI.').';
+
+                return null;
+            }
+
             // Calculate total cost (HPP) from details
             // If cost_price is null or 0, try to get from product's purchase_price
-            $totalCost = $posTransaction->details->sum(function ($detail) {
+            $totalCost = $posTransaction->details->whereNotIn('id', $consignment['detail_ids'] ?? [])->sum(function ($detail) {
                 $costPrice = $detail->cost_price ?? 0;
 
                 // If cost_price is 0 or null, try to get from product
@@ -937,7 +963,7 @@ class AutoJournalService
             Log::info("AutoJournalService: Found accounts for POS transaction #{$posTransaction->id}. Debit: {$debitAccount->code} ({$debitAccount->name}), Penjualan: {$penjualanAccount->code} ({$penjualanAccount->name})");
 
             // Create journal entry
-            return DB::transaction(function () use ($posTransaction, $debitAccount, $penjualanAccount, $hppAccount, $persediaanAccount, $totalCost) {
+            return DB::transaction(function () use ($posTransaction, $debitAccount, $penjualanAccount, $hppAccount, $persediaanAccount, $totalCost, $consignment, $consignmentIncomeAccount, $consignmentPayableAccount) {
                 // Serialisasi per transaksi POS: permintaan ganda menunggu lalu melihat jurnal yang sudah ada.
                 PosTransaction::withTrashed()
                     ->whereKey($posTransaction->id)
@@ -968,26 +994,60 @@ class AutoJournalService
 
                 $order = 0;
 
-                // Jurnal Penjualan: Debit Kas/Bank, Credit Penjualan
-                JournalEntryDetail::create([
-                    'journal_entry_id' => $journalEntry->id,
-                    'chart_of_account_id' => $debitAccount->id,
-                    'debit_amount' => $posTransaction->total_amount,
-                    'credit_amount' => 0,
-                    'description' => $posTransaction->paymentMethod?->isMemberCredit()
-                        ? 'Piutang belanja kredit anggota'
-                        : 'Penerimaan Penjualan POS',
-                    'order' => $order++,
-                ]);
+                // Jurnal Penjualan: Debit Kas/Bank, Credit Penjualan.
+                // Baris bernilai nol ditolak, padahal penjualan berdiskon penuh tetap punya HPP atau hak penitip.
+                $isFree = (float) $posTransaction->total_amount < 0.01 && ($totalCost > 0 || ($consignment['payable'] ?? 0) > 0);
 
-                JournalEntryDetail::create([
-                    'journal_entry_id' => $journalEntry->id,
-                    'chart_of_account_id' => $penjualanAccount->id,
-                    'debit_amount' => 0,
-                    'credit_amount' => $posTransaction->total_amount,
-                    'description' => 'Penjualan POS',
-                    'order' => $order++,
-                ]);
+                if (! $isFree) {
+                    JournalEntryDetail::create([
+                        'journal_entry_id' => $journalEntry->id,
+                        'chart_of_account_id' => $debitAccount->id,
+                        'debit_amount' => $posTransaction->total_amount,
+                        'credit_amount' => 0,
+                        'description' => $posTransaction->paymentMethod?->isMemberCredit()
+                            ? 'Piutang belanja kredit anggota'
+                            : 'Penerimaan Penjualan POS',
+                        'order' => $order++,
+                    ]);
+                }
+
+                $ownSales = round((float) $posTransaction->total_amount - ($consignment['gross'] ?? 0.0), 2);
+
+                if (abs($ownSales) >= 0.01 || ($consignment === null && ! $isFree)) {
+                    JournalEntryDetail::create([
+                        'journal_entry_id' => $journalEntry->id,
+                        'chart_of_account_id' => $penjualanAccount->id,
+                        'debit_amount' => 0,
+                        'credit_amount' => $ownSales,
+                        'description' => 'Penjualan POS',
+                        'order' => $order++,
+                    ]);
+                }
+
+                if ($consignment !== null) {
+                    // Bagian koperasi bisa minus bila penjualan offline memberi diskon melewati hak penitip.
+                    if (abs($consignment['share']) >= 0.01) {
+                        JournalEntryDetail::create([
+                            'journal_entry_id' => $journalEntry->id,
+                            'chart_of_account_id' => $consignmentIncomeAccount->id,
+                            'debit_amount' => max(0.0, -$consignment['share']),
+                            'credit_amount' => max(0.0, $consignment['share']),
+                            'description' => 'Bagian koperasi dari barang titipan',
+                            'order' => $order++,
+                        ]);
+                    }
+
+                    if ($consignment['payable'] >= 0.01) {
+                        JournalEntryDetail::create([
+                            'journal_entry_id' => $journalEntry->id,
+                            'chart_of_account_id' => $consignmentPayableAccount->id,
+                            'debit_amount' => 0,
+                            'credit_amount' => $consignment['payable'],
+                            'description' => 'Hak penitip barang titipan',
+                            'order' => $order++,
+                        ]);
+                    }
+                }
 
                 // Jurnal HPP: Debit HPP, Credit Persediaan (hanya jika ada cost)
                 Log::info("AutoJournalService: Checking if totalCost > 0. totalCost = {$totalCost}");
@@ -1022,11 +1082,31 @@ class AutoJournalService
                 return $journalEntry;
             });
         } catch (\Exception $e) {
+            ConcurrentUpdate::rethrowInsideTransaction($e);
             Log::error("Failed to create auto journal for POS transaction #{$posTransaction->id}: ".$e->getMessage());
             self::$lastError = $e->getMessage();
 
             return null;
         }
+    }
+
+    /**
+     * Nilai barang titipan di satu transaksi POS, dari catatan hak penitip yang masih berlaku.
+     *
+     * @return array{gross: float, payable: float, share: float, detail_ids: list<int>}|null Null bila tidak ada barang titipan.
+     */
+    private static function consignmentTotals(PosTransaction $posTransaction): ?array
+    {
+        $entries = ConsignmentEntry::query()
+            ->where('pos_transaction_id', $posTransaction->id)
+            ->get(['pos_transaction_detail_id', 'gross_amount', 'amount', 'cooperative_share']);
+
+        return $entries->isEmpty() ? null : [
+            'gross' => round((float) $entries->sum('gross_amount'), 2),
+            'payable' => round((float) $entries->sum('amount'), 2),
+            'share' => round((float) $entries->sum('cooperative_share'), 2),
+            'detail_ids' => $entries->pluck('pos_transaction_detail_id')->unique()->values()->all(),
+        ];
     }
 
     /** Jurnal penjualan transaksi POS, tanpa jurnal pembalik. Transaksi yang pernah dipulihkan punya lebih dari satu. */
@@ -1057,7 +1137,8 @@ class AutoJournalService
     {
         $saleDate = $posTransaction->transaction_date ?? now()->toDateString();
 
-        if (! self::originalPosJournals($posTransaction)->exists()) {
+        // Struk pengganti retur sebagian memakai tanggal struk asal, yang periodenya bisa sudah dikunci.
+        if ($posTransaction->replaces_transaction_id === null && ! self::originalPosJournals($posTransaction)->exists()) {
             return $saleDate;
         }
 
@@ -1126,6 +1207,7 @@ class AutoJournalService
                 return $reversalJournal;
             });
         } catch (\Exception $e) {
+            ConcurrentUpdate::rethrowInsideTransaction($e);
             Log::error("Failed to create reversal journal for POS transaction #{$posTransaction->id}: ".$e->getMessage());
 
             return null;
@@ -1389,6 +1471,7 @@ class AutoJournalService
                 return $journalEntry;
             });
         } catch (\Exception $e) {
+            ConcurrentUpdate::rethrowInsideTransaction($e);
             Log::error("Failed to create auto journal for inventory #{$inventory->id}: ".$e->getMessage());
 
             return null;
@@ -1494,6 +1577,7 @@ class AutoJournalService
                 return $reversalJournal;
             });
         } catch (\Exception $e) {
+            ConcurrentUpdate::rethrowInsideTransaction($e);
             Log::error("Failed to create reversal journal for inventory #{$inventory->id}: ".$e->getMessage());
 
             return null;
@@ -1723,6 +1807,7 @@ class AutoJournalService
                 return $journalEntry;
             });
         } catch (\Exception $e) {
+            ConcurrentUpdate::rethrowInsideTransaction($e);
             Log::error("Failed to create auto journal for order #{$order->id}: ".$e->getMessage());
             self::$lastError = $e->getMessage();
 
@@ -1776,6 +1861,7 @@ class AutoJournalService
                 return $reversalJournal;
             });
         } catch (\Exception $e) {
+            ConcurrentUpdate::rethrowInsideTransaction($e);
             Log::error("Failed to create reversal journal for order #{$order->id}: ".$e->getMessage());
 
             return null;
@@ -1885,6 +1971,7 @@ class AutoJournalService
                 return $journalEntry;
             });
         } catch (\Exception $e) {
+            ConcurrentUpdate::rethrowInsideTransaction($e);
             Log::error("AutoJournalService: Error creating journal entry for fixed asset #{$fixedAsset->id}: ".$e->getMessage());
 
             return null;
@@ -1993,6 +2080,7 @@ class AutoJournalService
                 return $journalEntry;
             });
         } catch (\Exception $e) {
+            ConcurrentUpdate::rethrowInsideTransaction($e);
             Log::error("AutoJournalService: Error creating journal entry for courier withdrawal #{$withdrawal->id}: ".$e->getMessage());
 
             return null;
@@ -2133,6 +2221,7 @@ class AutoJournalService
                 return $journalEntry;
             });
         } catch (\Exception $e) {
+            ConcurrentUpdate::rethrowInsideTransaction($e);
             Log::error("Failed to create auto journal for program transaction #{$transaction->id}: ".$e->getMessage());
 
             return null;

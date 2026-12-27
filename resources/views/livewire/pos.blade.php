@@ -60,13 +60,21 @@
                 @endforeach
             </x-filament::tabs>
 
+            @if ($consignmentNotice)
+            <p class="app-pos-consignment-notice" role="status">
+                <x-filament::icon icon="heroicon-m-exclamation-triangle" class="h-5 w-5 shrink-0" />
+                <span>{{ $consignmentNotice }}</span>
+            </p>
+            @endif
+
             <div class="app-pos-scroll">
                 @php $lowStockThreshold = \App\Models\Product::lowStockThreshold(); @endphp
                 @if ($products->isNotEmpty())
                 <div class="app-pos-cards">
                     @foreach ($products as $item)
                     @php
-                        $isLowStock = $item->stock_quantity > 0 && $item->stock_quantity <= $lowStockThreshold;
+                        $stock = $sellable[$item->id];
+                        $isLowStock = ! $item->is_weighed && $stock > 0 && $stock <= $lowStockThreshold;
                         $img = is_array($item->images) ? ($item->images[0] ?? null) : null;
                     @endphp
                     <div wire:key="pos-product-{{ $item->id }}" wire:click="addToOrder({{ $item->id }})"
@@ -82,9 +90,9 @@
                         <h3 class="app-pos-card-name">{{ $item->name }}</h3>
                         <div class="app-pos-card-row">
                             <p class="app-pos-card-price">
-                                Rp {{ number_format($this->posDisplayUnitPrice($item), 0, ',', '.') }}
+                                Rp {{ number_format($this->posDisplayUnitPrice($item), 0, ',', '.') }}{{ $item->is_weighed ? '/kg' : '' }}
                             </p>
-                            <span class="app-pos-card-stock" title="Stok">stok {{ $item->stock_quantity }}</span>
+                            <span class="app-pos-card-stock" title="Stok">{{ $item->is_consignment && $stock <= 0 && $item->stock_quantity > 0 ? 'kedaluwarsa' : 'stok '.\App\Support\ConsignmentQuantity::number($item, $stock).($item->is_weighed ? ' kg' : '') }}</span>
                         </div>
                         @if ($isLowStock)
                         <span class="app-pos-ribbon" aria-label="Stok menipis"><span>Stok Menipis</span></span>
@@ -160,6 +168,7 @@
                     <x-filament::icon icon="heroicon-m-clock" class="h-4 w-4" />
                     <span>Shift sejak {{ $activeShift['opened_at'] }} · Modal Rp {{ $this->formatNumber($activeShift['opening_cash']) }}</span>
                     <span class="ml-auto" wire:key="pos-credit-payment">{{ $this->receiveCreditPaymentAction }}</span>
+                    <span wire:key="pos-return-consignment">{{ $this->returnConsignmentAction }}</span>
                     <span wire:key="pos-close-shift">{{ $this->closeShiftAction }}</span>
                 </div>
 
@@ -312,7 +321,8 @@
                             $unitId = (int) ($item['product_unit_id'] ?? 0);
 
                             return [
-                                'lineKey' => $item['product_id'].'-'.$unitId,
+                                'lineKey' => $item['line_key'] ?? $item['product_id'].'-'.$unitId,
+                                'isWeighed' => (bool) ($item['is_weighed'] ?? false),
                                 'index' => $index,
                                 'name' => $item['name'] ?? '',
                                 'imageUrl' => $item['image_display_url']
@@ -359,7 +369,10 @@
                                 Rp <span x-text="formatDisplay(lineSubtotal(line))"></span>
                             </div>
                             <div class="app-pos-line-controls">
-                                <div class="app-pos-qty">
+                                {{-- Satu penimbangan satu baris: beratnya tidak diubah, hanya bisa dihapus lalu ditimbang ulang. --}}
+                                <button type="button" class="app-pos-link" x-show="line.isWeighed" x-cloak
+                                    x-on:click="$wire.syncLineQuantity(index, 0)">Hapus</button>
+                                <div class="app-pos-qty" x-show="! line.isWeighed">
                                     <button type="button" aria-label="Kurangi jumlah"
                                         x-on:click="adjustLineQty($wire, index, -1)">−</button>
                                     <input type="number" min="1" inputmode="numeric" aria-label="Jumlah"

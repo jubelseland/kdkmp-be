@@ -2,10 +2,11 @@
 
 namespace App\Filament\Resources\PosTransactions\RelationManagers;
 
+use App\Models\PosTransactionDetail;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\Summarizers\Count;
-use Filament\Tables\Columns\Summarizers\Summarizer;
 use Filament\Tables\Columns\Summarizers\Sum;
+use Filament\Tables\Columns\Summarizers\Summarizer;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
@@ -43,6 +44,8 @@ class TransactionDetailsRelationManager extends RelationManager
                     ->money('IDR', decimalPlaces: 0),
                 TextColumn::make('quantity')
                     ->label('Qty')
+                    // Barang timbangan: jumlahnya satu penimbangan, beratnya ada di satuannya.
+                    ->description(fn (PosTransactionDetail $record): ?string => $record->product?->is_weighed ? $record->unit_label : null)
                     ->summarize(Sum::make()->label('Total Qty')),
                 TextColumn::make('discount_per_item')
                     ->label('Diskon/Item')
@@ -70,7 +73,7 @@ class TransactionDetailsRelationManager extends RelationManager
                                     return '−  Rp 0';
                                 }
 
-                                return '− ' . Number::currency($discountAmount, 'IDR', 'id', 0);
+                                return '− '.Number::currency($discountAmount, 'IDR', 'id', 0);
                             }),
                         Summarizer::make()
                             ->label('Profit Bersih')

@@ -2,6 +2,7 @@
 
 namespace App\Observers;
 
+use App\Models\ConsignmentEntry;
 use App\Models\PosTransaction;
 use App\Models\PosTransactionDetail;
 use App\Models\Product;
@@ -9,6 +10,7 @@ use App\Models\StockMovement;
 use App\Services\ProductFifoStockService;
 use App\Services\StockMovementService;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 class PosTransactionDetailObserver
 {
@@ -41,6 +43,21 @@ class PosTransactionDetailObserver
             $product->decrement('stock_quantity', $baseQty);
             $this->recordMovement($product, StockMovement::TYPE_POS_SALE, -$baseQty, $transaction);
         });
+    }
+
+    /**
+     * Baris barang titipan punya catatan hak penitip, jadi jumlah dan harganya tidak boleh diubah.
+     */
+    public function updating(PosTransactionDetail $detail): void
+    {
+        if ($detail->isDirty(['product_id', 'quantity', 'conversion_factor', 'unit_price', 'discount_per_item', 'subtotal'])) {
+            $this->assertNotConsigned($detail);
+        }
+    }
+
+    public function deleting(PosTransactionDetail $detail): void
+    {
+        $this->assertNotConsigned($detail);
     }
 
     /**
@@ -135,6 +152,13 @@ class PosTransactionDetailObserver
             $unitCostPerTransaction = (float) ($detail->cost_price ?? $product->purchase_price ?? 0);
             $fifo->restoreAfterSale($product, $baseQty, $this->transactionToBaseUnitCost($detail, $unitCostPerTransaction));
         });
+    }
+
+    private function assertNotConsigned(PosTransactionDetail $detail): void
+    {
+        if (ConsignmentEntry::query()->where('pos_transaction_detail_id', $detail->id)->exists()) {
+            throw new RuntimeException("{$detail->product_name} adalah barang titipan anggota, jadi barisnya tidak bisa diubah. Lakukan return transaksinya.");
+        }
     }
 
     /**

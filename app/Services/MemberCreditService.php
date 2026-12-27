@@ -182,6 +182,33 @@ class MemberCreditService
     }
 
     /**
+     * Tagihan untuk struk pengganti retur sebagian. Limit tidak diperiksa lagi karena anggota tidak berbelanja baru;
+     * jatuh tempo dan persetujuan melewati limit mengikuti tagihan struk asalnya. Panggil sebelum struk asal diretur,
+     * supaya pembayaran yang sudah masuk pindah ke tagihan ini.
+     */
+    public function recordReplacementSale(PosTransaction $replacement, PosTransaction $original): ?MemberReceivable
+    {
+        $this->lockMember((int) $original->member_id, (int) $original->cooperative_id);
+        $previous = MemberReceivable::query()->where('pos_transaction_id', $original->id)->lockForUpdate()->first();
+        $amount = round((float) $replacement->total_amount, 2);
+
+        if (! $previous || $amount <= 0) {
+            return null;
+        }
+
+        return MemberReceivable::create([
+            ...$previous->only(['cooperative_id', 'store_id', 'member_id', 'over_limit_approved_by', 'over_limit_reason']),
+            'pos_transaction_id' => $replacement->id,
+            'transaction_date' => $previous->transaction_date->toDateString(),
+            'due_date' => $previous->due_date->toDateString(),
+            'amount' => $amount,
+            'paid_amount' => 0,
+            'outstanding_amount' => $amount,
+            'status' => MemberReceivable::STATUS_OPEN,
+        ]);
+    }
+
+    /**
      * Terima pelunasan. Tunai langsung mengurangi tagihan (tertua dulu); transfer menunggu konfirmasi.
      * Kunci idempoten membuat kiriman ganda (klik dua kali, jaringan ulang) hanya tercatat sekali.
      */

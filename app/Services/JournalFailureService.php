@@ -2,12 +2,16 @@
 
 namespace App\Services;
 
+use App\Models\ConsignmentCount;
+use App\Models\ConsignmentSettlement;
 use App\Models\JournalEntry;
 use App\Models\JournalFailure;
 use App\Models\MemberReceivable;
 use App\Models\MemberReceivablePayment;
 use App\Models\Order;
 use App\Models\PosTransaction;
+use App\Services\Consignment\ConsignmentJournalService;
+use App\Support\ConcurrentUpdate;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Throwable;
@@ -62,6 +66,7 @@ class JournalFailureService
                 'resolution_note' => null,
             ])->save();
         } catch (Throwable $e) {
+            ConcurrentUpdate::rethrowInsideTransaction($e);
             report($e);
         }
     }
@@ -97,6 +102,9 @@ class JournalFailureService
                     : app(MemberCreditJournalService::class)->recordPayment($source),
                 JournalFailure::KIND_CREDIT_PAYMENT_REVERSAL => app(MemberCreditJournalService::class)->reversePayment($source),
                 JournalFailure::KIND_CREDIT_WRITE_OFF => app(MemberCreditJournalService::class)->recordWriteOff($source),
+                JournalFailure::KIND_CONSIGNMENT_COUNT => app(ConsignmentJournalService::class)->recordCount($source),
+                JournalFailure::KIND_CONSIGNMENT_SETTLEMENT => app(ConsignmentJournalService::class)->recordSettlement($source),
+                JournalFailure::KIND_CONSIGNMENT_SETTLEMENT_REVERSAL => app(ConsignmentJournalService::class)->reverseSettlement($source),
             };
         } catch (Throwable $e) {
             report($e);
@@ -187,6 +195,8 @@ class JournalFailureService
             JournalFailure::KIND_ORDER_SALE => Order::class,
             JournalFailure::KIND_CREDIT_PAYMENT, JournalFailure::KIND_CREDIT_PAYMENT_REVERSAL => MemberReceivablePayment::class,
             JournalFailure::KIND_CREDIT_WRITE_OFF => MemberReceivable::class,
+            JournalFailure::KIND_CONSIGNMENT_COUNT => ConsignmentCount::class,
+            JournalFailure::KIND_CONSIGNMENT_SETTLEMENT, JournalFailure::KIND_CONSIGNMENT_SETTLEMENT_REVERSAL => ConsignmentSettlement::class,
             default => null,
         };
 
@@ -209,6 +219,9 @@ class JournalFailureService
             JournalFailure::KIND_CREDIT_PAYMENT => $source->status === MemberReceivablePayment::STATUS_CONFIRMED,
             JournalFailure::KIND_CREDIT_PAYMENT_REVERSAL => $source->status === MemberReceivablePayment::STATUS_CANCELLED,
             JournalFailure::KIND_CREDIT_WRITE_OFF => $source->status === MemberReceivable::STATUS_WRITTEN_OFF,
+            JournalFailure::KIND_CONSIGNMENT_COUNT => true,
+            JournalFailure::KIND_CONSIGNMENT_SETTLEMENT => ! $source->isCancelled(),
+            JournalFailure::KIND_CONSIGNMENT_SETTLEMENT_REVERSAL => $source->isCancelled(),
             default => false,
         };
     }
@@ -220,6 +233,8 @@ class JournalFailureService
             $source instanceof Order => 'Pesanan '.$source->order_number,
             $source instanceof MemberReceivablePayment => 'Pelunasan '.$source->payment_number,
             $source instanceof MemberReceivable => 'Piutang '.($source->receivable_number ?? '#'.$source->getKey()),
+            $source instanceof ConsignmentCount => 'Hitung sisa '.$source->count_number,
+            $source instanceof ConsignmentSettlement => 'Bayar penitip '.$source->settlement_number,
             default => class_basename($source).' #'.$source->getKey(),
         }, 0, 120);
     }

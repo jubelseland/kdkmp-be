@@ -165,6 +165,7 @@ class InventoryForm
 
                                         // Get products from selected store only
                                         return Product::query()
+                                            ->ownGoods()
                                             ->where('store_id', $storeId)
                                             ->where('is_active', true)
                                             ->get()

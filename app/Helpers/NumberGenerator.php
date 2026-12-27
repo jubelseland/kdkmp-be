@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Helpers;
 
+use App\Models\ConsignmentCount;
+use App\Models\ConsignmentReceipt;
+use App\Models\ConsignmentReturn;
+use App\Models\ConsignmentSettlement;
 use App\Models\CourierWithdrawal;
 use App\Models\Inventory;
 use App\Models\JournalEntry;
@@ -67,6 +71,7 @@ class NumberGenerator
 
             $last = PosTransaction::withTrashed()
                 ->where('cooperative_id', $cooperativeId)
+                ->whereNull('replaces_transaction_id')
                 ->whereOnDate('transaction_date', $today)
                 ->orderByDesc('id')
                 ->value('transaction_number');
@@ -79,6 +84,22 @@ class NumberGenerator
 
             return 'TRX'.now()->format('Ymd').str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT);
         });
+    }
+
+    /**
+     * Nomor struk pengganti setelah retur sebagian: nomor struk asal ditambah "-R1", "-R2", dan seterusnya.
+     * Tidak memakai urutan harian, karena tanggalnya mengikuti struk asal.
+     */
+    public static function generatePosReplacementNumber(PosTransaction $original): string
+    {
+        $base = preg_replace('/-R\d+$/', '', (string) $original->transaction_number);
+        $used = PosTransaction::withTrashed()
+            ->where('cooperative_id', $original->cooperative_id)
+            ->whereNotNull('replaces_transaction_id')
+            ->where('transaction_number', 'LIKE', $base.'-R%')
+            ->count();
+
+        return $base.'-R'.($used + 1);
     }
 
     /**
@@ -279,6 +300,58 @@ class NumberGenerator
                 ->where('payment_number', $number)
                 ->exists(),
             'Gagal membuat nomor pelunasan piutang.',
+        );
+    }
+
+    /** Nomor titip masuk. Format: TTP{Ymd}{acak}. */
+    public static function generateConsignmentReceiptNumber(int $cooperativeId): string
+    {
+        return self::uniqueWithRandomPrefix(
+            'TTP'.date('Ymd'),
+            fn (string $number): bool => ConsignmentReceipt::query()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('receipt_number', $number)
+                ->exists(),
+            'Gagal membuat nomor titip masuk.',
+        );
+    }
+
+    /** Nomor hitung sisa barang titipan. Format: HST{Ymd}{acak}. */
+    public static function generateConsignmentCountNumber(int $cooperativeId): string
+    {
+        return self::uniqueWithRandomPrefix(
+            'HST'.date('Ymd'),
+            fn (string $number): bool => ConsignmentCount::query()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('count_number', $number)
+                ->exists(),
+            'Gagal membuat nomor hitung sisa.',
+        );
+    }
+
+    /** Nomor Retur Konsinyasi. Format: RTK{Ymd}{acak}. */
+    public static function generateConsignmentReturnNumber(int $cooperativeId): string
+    {
+        return self::uniqueWithRandomPrefix(
+            'RTK'.date('Ymd'),
+            fn (string $number): bool => ConsignmentReturn::query()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('return_number', $number)
+                ->exists(),
+            'Gagal membuat nomor retur konsinyasi.',
+        );
+    }
+
+    /** Nomor pembayaran penitip. Format: BPT{Ymd}{acak}. */
+    public static function generateConsignmentSettlementNumber(int $cooperativeId): string
+    {
+        return self::uniqueWithRandomPrefix(
+            'BPT'.date('Ymd'),
+            fn (string $number): bool => ConsignmentSettlement::query()
+                ->where('cooperative_id', $cooperativeId)
+                ->where('settlement_number', $number)
+                ->exists(),
+            'Gagal membuat nomor pembayaran penitip.',
         );
     }
 

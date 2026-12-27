@@ -4,6 +4,7 @@ namespace App\Services\Simkopdes;
 
 use App\Models\Cooperative;
 use App\Models\Product;
+use App\Support\ConsignmentQuantity;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -85,7 +86,10 @@ final class SimkopdesProductTransactionPayloadMapper
             $rows[] = [
                 'kode_produk_terstandarisasi' => $standardCode !== '' ? $standardCode : $fallbackCode,
                 'nilai_transaksi_produk' => (int) round((float) $aggregate->nilai),
-                'volume_transaksi_produk' => (int) $aggregate->volume,
+                // Barang timbangan disimpan dalam gram, dilaporkan dalam kg (bilangan bulat, paling sedikit 1).
+                'volume_transaksi_produk' => $product?->is_weighed
+                    ? max(1, (int) round(ConsignmentQuantity::toPriceUnits($product, (int) $aggregate->volume)))
+                    : (int) $aggregate->volume,
                 'internal_tp_kode_produk' => $internalCode,
                 'internal_tp_nama_produk' => $internalName,
                 'tanggal_transaksi' => Carbon::parse((string) $aggregate->last_at)->format('Y-m-d H:i:s'),

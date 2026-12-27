@@ -35,6 +35,8 @@ class StorePosOfflineTransactionRequest extends FormRequest
             'items.*.product_unit_id' => ['nullable', 'integer'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:100000'],
             'items.*.unit_price' => ['required', 'numeric', 'min:0', 'max:999999999999'],
+            // Khusus barang timbangan: berat satu penimbangan dalam gram.
+            'items.*.weight_grams' => ['nullable', 'integer', 'min:1', 'max:10000000'],
         ];
     }
 }

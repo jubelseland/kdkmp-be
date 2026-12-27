@@ -62,6 +62,7 @@ class Cooperative extends Model implements HasAvatar
     protected $casts = [
         'established_date' => 'date',
         'withholds_saving_interest_tax' => 'boolean',
+        'consignment_enabled' => 'boolean',
         'migration_cutoff_date' => 'date',
         'simkopdes_partnership_verified_at' => 'datetime',
         'type' => CooperativeType::class,

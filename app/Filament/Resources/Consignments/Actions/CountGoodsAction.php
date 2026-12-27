@@ -78,9 +78,13 @@ final class CountGoodsAction
                             ConsignmentCountService::CAUSES,
                         ),
                         self::quantity('returned', 'Diminta kembali')
+                            ->live(onBlur: true)
                             ->visible(fn (Get $get): bool => $get('../../reason') === ConsignmentCount::REASON_PAYOUT),
                     ]),
-                Toggle::make('returns_picked_up')->label('Penitip langsung membawa pulang barang yang dikembalikan'),
+                Toggle::make('returns_picked_up')
+                    ->label('Penitip langsung membawa pulang barang yang dikembalikan')
+                    ->helperText('Matikan bila barangnya masih disimpan di toko; returnya tercatat Menunggu diambil.')
+                    ->visible(fn (Get $get): bool => self::hasReturns($get)),
                 Textarea::make('notes')->label('Catatan')->rows(2)->maxLength(500),
             ])
             ->action(function (array $data): void {
@@ -136,6 +140,16 @@ final class CountGoodsAction
             ->label($label)
             ->suffix(fn (Get $get): ?string => $get('unit'))
             ->extraInputAttributes(['inputmode' => 'decimal']);
+    }
+
+    /** Ada barang yang kembali ke penitip: semua sisa di rak pada akhir periode, atau yang diminta saat ambil uang. */
+    private static function hasReturns(Get $get): bool
+    {
+        $key = $get('reason') === ConsignmentCount::REASON_PERIOD_END ? 'shelf' : 'returned';
+
+        return collect($get('items'))->contains(
+            fn (array $item): bool => ConsignmentQuantity::parse((int) ($item['scale'] ?? 1) > 1, (string) ($item[$key] ?? '')) > 0,
+        );
     }
 
     /** Kekurangan dibanding catatan, untuk menampilkan isian sebab. Angka pastinya diperiksa lagi saat disimpan. */

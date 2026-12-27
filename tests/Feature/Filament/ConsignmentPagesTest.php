@@ -392,6 +392,32 @@ it('menampilkan isian sebab dengan benar saat jumlah di rak diketik dengan titik
         ->set($shelf, '1.400')->assertMountedActionModalSee('Rusak wajar');
 });
 
+it('menampilkan pilihan bawa pulang hanya bila ada barang yang dikembalikan', function () {
+    $product = $this->world->product();
+    $this->world->receive($product, 10);
+    ($this->open)($this->world->manager);
+    $toggle = 'Penitip langsung membawa pulang';
+
+    $page = Livewire::test(ListConsignmentCounts::class)
+        ->mountAction('countGoods')
+        ->fillForm(['member_id' => $this->world->siti->id, 'reason' => ConsignmentCount::REASON_PAYOUT]);
+    $row = 'mountedActions.0.data.items.'.array_key_first($page->get('mountedActions.0.data.items'));
+
+    $page->set("{$row}.shelf", '10')->assertMountedActionModalDontSee($toggle)
+        ->set("{$row}.returned", '0')->assertMountedActionModalDontSee($toggle)
+        ->set("{$row}.returned", '3')->assertMountedActionModalSee($toggle)
+        ->set('mountedActions.0.data.reason', ConsignmentCount::REASON_PERIOD_END)->assertMountedActionModalSee($toggle)
+        ->set("{$row}.shelf", '0')->assertMountedActionModalDontSee($toggle)
+        ->set("{$row}.shelf", '10')
+        ->set('mountedActions.0.data.returns_picked_up', true)
+        ->callMountedAction()
+        ->assertHasNoFormErrors()
+        ->assertNotified('Hitungan disimpan');
+
+    $return = ConsignmentReturn::query()->sole();
+    expect([$return->quantity, $return->status])->toBe([10, ConsignmentReturn::STATUS_PICKED_UP]);
+});
+
 it('tidak menampilkan kesalahan database mentah ke pengguna', function () {
     expect(fn () => ConsignmentScreen::attempt('Titipan belum disimpan', fn () => DB::select('select * from tabel_rahasia')))->toThrow(Halt::class);
 

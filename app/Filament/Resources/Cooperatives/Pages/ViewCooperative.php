@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Cooperatives\Pages;
 
 use App\Filament\Navigation\CooperativeMenu;
+use App\Filament\Resources\Cooperatives\Actions\ResetCooperativeDataAction;
 use App\Filament\Resources\Cooperatives\CooperativeResource;
 use App\Models\User;
 use App\Services\Consignment\ConsignmentAccess;
@@ -14,6 +15,8 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Arr;
@@ -41,6 +44,24 @@ class ViewCooperative extends ViewRecord
     public function getContentTabIcon(): string|\BackedEnum|Htmlable|null
     {
         return Heroicon::OutlinedBuildingOffice2;
+    }
+
+    /**
+     * Tindakan yang tidak bisa dibatalkan diletakkan paling bawah, bukan di header.
+     */
+    public function getContentTabComponent(): Tab
+    {
+        $tab = parent::getContentTabComponent();
+
+        return $tab->schema([
+            ...$tab->getDefaultChildComponents(),
+            // Satu baris seperti "Danger Zone" GitHub: keterangan di kiri, tombol di kanan.
+            Section::make('Reset data koperasi')
+                ->key('dangerZone')
+                ->description('Menghapus permanen seluruh data operasional koperasi ini.')
+                ->visible(fn (): bool => ResetCooperativeDataAction::isAvailable())
+                ->headerActions([ResetCooperativeDataAction::make()]),
+        ]);
     }
 
     protected function getHeaderActions(): array

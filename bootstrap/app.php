@@ -8,6 +8,7 @@ use App\Http\Middleware\EnsurePhoneIsVerified;
 use App\Http\Middleware\EnsureShopper;
 use App\Http\Middleware\LegacyApiDeprecationHeaders;
 use App\Http\Middleware\ProcessIdempotencyKey;
+use App\Http\Middleware\RejectClosedCooperative;
 use App\Http\Middleware\SecurityHeaders;
 use App\Support\ApiResponder;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -45,6 +46,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Perkecil foto JPEG yang diunggah (API maupun Livewire/Filament) sebelum disimpan.
         $middleware->append(CompressUploadedImages::class);
+
+        // Koperasi yang sedang direset tidak menerima permintaan.
+        $middleware->appendToGroup('web', RejectClosedCooperative::class);
+        $middleware->appendToGroup('api', RejectClosedCooperative::class);
 
         $middleware->alias([
             'member.exists' => EnsureMemberExists::class,

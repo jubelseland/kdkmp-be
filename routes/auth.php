@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Auth\VerifyEmailController;
+use App\Livewire\Actions\Logout;
+use App\Support\Brand;
 use Illuminate\Support\Facades\Route;
 use Livewire\Volt\Volt;
 
@@ -9,7 +11,7 @@ Route::middleware('guest')->group(function () {
     Volt::route('login', 'auth.login')
         ->name('login');
 
-    Volt::route('register', 'auth.member-register')
+    Volt::route('register', Brand::isDigikop() ? 'auth.member-register' : 'auth.register')
         ->name('register');
 
     // Branded auth — KDKMP (red theme)
@@ -43,5 +45,5 @@ Route::middleware('auth')->group(function () {
         ->name('verification.verify');
 });
 
-Route::post('logout', App\Livewire\Actions\Logout::class)
+Route::post('logout', Logout::class)
     ->name('logout');

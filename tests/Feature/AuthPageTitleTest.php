@@ -16,11 +16,8 @@ test('each guest auth page has its own tab title', function (string $url, string
     'daftar' => ['/portal-umum/register', 'Daftar'],
     'lupa kata sandi' => ['/forgot-password', 'Lupa Kata Sandi'],
     'atur ulang' => ['/reset-password/contoh-token', 'Atur Ulang Kata Sandi'],
+    'onboarding' => ['/onboarding', 'Pilih Portal'],
 ]);
-
-test('onboarding no longer shows a portal chooser and sends guests to registration', function () {
-    $this->get('/onboarding')->assertRedirect('/register');
-});
 
 test('confirm password page has its own tab title', function () {
     $this->withoutVite()->actingAs(User::factory()->create())

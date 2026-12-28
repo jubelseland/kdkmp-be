@@ -10,7 +10,6 @@
 
     $heightClass = match ($size) {
         'sm' => 'h-9',
-        'md' => 'h-12',
         'lg' => 'h-14 sm:h-16',
         default => 'h-11 sm:h-12',
     };

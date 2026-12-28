@@ -1,13 +1,4 @@
-/* Landing Page — KPRI KORPRI Banten */
-:root {
-    --korpri-navy: #0b3a6e;
-    --korpri-blue: #1a5fad;
-    --korpri-navy-deep: #072845;
-    --korpri-gold: #c9a227;
-    --korpri-gold-soft: #e8d48b;
-    --korpri-ink: #0f172a;
-    --korpri-muted: #475569;
-}
+/* Landing Page Custom Styles */
 
 /* Marquee Animation */
 @keyframes marquee {
@@ -19,16 +10,18 @@
     }
 }
 
+/* Smooth Scroll + scrollbar selaras brand landing (#A72283, lihat komponen hero/navbar) */
 html {
     scroll-behavior: smooth;
     scrollbar-width: thin;
-    scrollbar-color: var(--korpri-navy) #f1f1f1;
+    scrollbar-color: #a72283 #f1f1f1;
 }
 
 html.dark {
-    scrollbar-color: var(--korpri-blue) #1f2937;
+    scrollbar-color: #a72283 #1f2937;
 }
 
+/* Custom Scrollbar (Chromium / Safari) */
 ::-webkit-scrollbar {
     width: 10px;
 }
@@ -42,32 +35,36 @@ html.dark {
 }
 
 ::-webkit-scrollbar-thumb {
-    background: var(--korpri-navy);
+    background: #a72283;
     border-radius: 5px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: var(--korpri-blue);
+    background: #8e1d6f;
 }
 
+/* Custom Focus Visible Styles */
 *:focus-visible {
-    outline: 2px solid var(--korpri-gold);
+    outline: 2px solid #a72283;
     outline-offset: 2px;
 }
 
+/* Alpine Cloak */
 [x-cloak] {
     display: none !important;
 }
 
+/* Hide scrollbar for horizontal scroll (category pills) */
 .scrollbar-hide {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
+    -ms-overflow-style: none; /* IE and Edge */
+    scrollbar-width: none; /* Firefox */
 }
 
 .scrollbar-hide::-webkit-scrollbar {
-    display: none;
+    display: none; /* Chrome, Safari and Opera */
 }
 
+/* Animasi muncul saat di-scroll (atribut data-aos), digerakkan resources/js/landing.js */
 [data-aos].reveal {
     transition:
         opacity 0.8s ease-in-out,
@@ -96,424 +93,4 @@ html.dark {
 
 [data-aos-delay="500"].reveal {
     transition-delay: 0.5s;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .korpri-hero-wash,
-    [data-aos].reveal {
-        transition: none !important;
-    }
-}
-
-/* Soft navy wash behind hero media (atmosphere, not flat fill) */
-.korpri-hero-wash {
-    background:
-        linear-gradient(180deg, rgba(7, 40, 69, 0.78) 0%, rgba(11, 58, 110, 0.72) 45%, rgba(7, 40, 69, 0.88) 100%),
-        radial-gradient(ellipse 80% 50% at 20% 20%, rgba(201, 162, 39, 0.18), transparent 55%);
-}
-
-/* Animasi masuk dan keluar saat gulir. Keadaan tersembunyi hanya berlaku setelah
-   JavaScript menandai <html class="js-reveal">, jadi tanpa JS semua konten tetap tampil. */
-[data-reveal] {
-    transition:
-        opacity 0.7s cubic-bezier(0.22, 0.7, 0.2, 1),
-        transform 0.7s cubic-bezier(0.22, 0.7, 0.2, 1);
-}
-
-.js-reveal [data-reveal] {
-    transition-delay: 0ms;
-}
-
-.js-reveal [data-reveal]:not(.is-in) {
-    opacity: 0;
-    transform: translate3d(0, 28px, 0);
-}
-
-/* Keluar lewat atas: naik sedikit sambil memudar, tanpa jeda. */
-.js-reveal [data-reveal].is-out:not(.is-in) {
-    transform: translate3d(0, -18px, 0);
-    transition-duration: 0.35s;
-}
-
-.js-reveal [data-reveal].is-in {
-    transition-delay: var(--reveal-delay, 0ms);
-}
-
-/*
- * CTA unduh: tiga HP berdiri di tepi bawah kartu, yang memotongnya. --fan (-1 kiri, 0 tengah, 1 kanan)
- * menggeser dan memiringkan tiap HP dari titik bawah-tengahnya.
- */
-.kpri-fan {
-    --phone-w: 9.5rem;
-    transform-origin: 50% 100%;
-}
-
-.kpri-phone {
-    position: absolute;
-    left: 50%;
-    bottom: calc(var(--phone-w) * -0.45);
-    z-index: 1;
-    width: var(--phone-w);
-    transform: translateX(calc(-50% + var(--fan) * 60%)) rotate(calc(var(--fan) * 9deg));
-    transform-origin: 50% 100%;
-}
-
-.kpri-phone[data-fan="0"] {
-    bottom: calc(var(--phone-w) * -0.3);
-    z-index: 2;
-}
-
-@media (min-width: 40rem) {
-    .kpri-fan { --phone-w: 11.5rem; }
-}
-
-@media (min-width: 64rem) {
-    .kpri-fan { --phone-w: 11.5rem; }
-    .kpri-phone { left: calc(50% + 1rem); }
-}
-
-@media (min-width: 80rem) {
-    .kpri-fan { --phone-w: 14rem; }
-    .kpri-phone { left: 50%; }
-}
-
-/* Kartu di-hover atau fokus: kipas naik sedikit dan terbuka lebih lebar. */
-@media (prefers-reduced-motion: no-preference) {
-    .kpri-fan,
-    .kpri-phone {
-        transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .kpri-cta:focus-within .kpri-fan {
-        transform: scale(1.08);
-    }
-
-    .kpri-cta:focus-within .kpri-phone {
-        transform: translateX(calc(-50% + var(--fan) * 68%)) rotate(calc(var(--fan) * 12deg));
-    }
-}
-
-@media (prefers-reduced-motion: no-preference) and (hover: hover) {
-    .kpri-cta:hover .kpri-fan {
-        transform: scale(1.08);
-    }
-
-    .kpri-cta:hover .kpri-phone {
-        transform: translateX(calc(-50% + var(--fan) * 68%)) rotate(calc(var(--fan) * 12deg));
-    }
-}
-
-/*
- * Tombol musik: kaca mengilap ala Apple. Gradasi biru dengan pantulan di atas dan rim terang,
- * jadi tetap terbaca di latar putih maupun navy. Mati = abu-abu baja, bukan hanya beda ikon.
- */
-.bgm-button {
-    background:
-        radial-gradient(140% 100% at 30% 0%, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 55%),
-        linear-gradient(180deg, #2a72c4 0%, #0b3a6e 100%);
-    box-shadow:
-        inset 0 0 0 1px rgba(255, 255, 255, 0.42),
-        inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
-        inset 0 -10px 16px -8px rgba(2, 16, 34, 0.55),
-        0 12px 24px -8px rgba(7, 40, 69, 0.6),
-        0 2px 6px rgba(7, 40, 69, 0.35);
-    transition:
-        transform 120ms ease-out,
-        filter 200ms ease-out;
-}
-
-.bgm-button[data-on="false"] {
-    background:
-        radial-gradient(140% 100% at 30% 0%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 55%),
-        linear-gradient(180deg, #7b8aa0 0%, #475569 100%);
-}
-
-.bgm-button:hover {
-    filter: brightness(1.1);
-}
-
-.bgm-button:active {
-    transform: scale(0.94);
-}
-
-/*
- * Tooltip tombol musik. Muncul dengan pegas (kekakuan 260, redaman 10) dari kiri, lalu
- * --tip-x / --tip-r diisi springTip di landing.js agar mengikuti kursor.
- */
-.bgm-tip {
-    --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-    opacity: 0;
-    transform: translateX(-1.25rem) scale(0.6);
-    transform-origin: left center;
-    transition:
-        opacity 120ms ease-in,
-        transform 160ms ease-in;
-}
-
-@supports (transition-timing-function: linear(0, 1)) {
-    .bgm-tip {
-        --spring: linear(0, 0.104, 0.359, 0.675, 0.973, 1.2, 1.328, 1.358, 1.309, 1.212, 1.098, 0.994, 0.918, 0.878, 0.873, 0.894, 0.931, 0.972, 1.008, 1.033, 1.045, 1.045, 1.036, 1.022, 1.008, 0.995, 0.987, 0.984, 0.984, 0.988, 1);
-    }
-}
-
-.bgm-tip[data-open="true"] {
-    opacity: 1;
-    transform: none;
-    transition:
-        opacity 200ms ease-out,
-        transform 900ms var(--spring);
-}
-
-.bgm-tip-tilt {
-    translate: var(--tip-x, 0) 0;
-    rotate: var(--tip-r, 0deg);
-}
-
-@media (hover: none) {
-    .bgm-tip {
-        display: none;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .bgm-tip,
-    .bgm-tip[data-open="true"] {
-        transform: none;
-        transition: opacity 150ms ease-out;
-    }
-
-    .bgm-button,
-    .bgm-button:active {
-        transition: none;
-        transform: none;
-    }
-}
-
-/*
- * Bagan organisasi. Di bawah lg berupa pohon vertikal (garis di kiri, foto di samping teks).
- * Di lg ke atas menjadi bagan bercabang dengan garis penghubung dari ::before / ::after.
- */
-.org {
-    --org-line: #64748b;
-}
-
-.org ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.org li {
-    position: relative;
-}
-
-.org-card {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-}
-
-.org-avatar {
-    display: block;
-    flex-shrink: 0;
-    width: 4rem;
-    height: 4rem;
-    overflow: hidden;
-    border-radius: 9999px;
-}
-
-.org-text {
-    min-width: 0;
-}
-
-.org li > ul {
-    margin-left: 2rem;
-    padding-left: 1rem;
-}
-
-.org li > ul > li {
-    padding-top: 0.75rem;
-}
-
-.org li > ul > li::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: -1rem;
-    border-left: 2px solid var(--org-line);
-}
-
-.org li > ul > li:last-child::before {
-    bottom: auto;
-    height: 2.75rem;
-}
-
-.org li > ul > li::after {
-    content: "";
-    position: absolute;
-    top: 2.75rem;
-    left: -1rem;
-    width: 1rem;
-    border-top: 2px solid var(--org-line);
-}
-
-@media (min-width: 64rem) {
-    .org-card {
-        flex-direction: column;
-        gap: 0.75rem;
-        max-width: 9rem;
-        text-align: center;
-    }
-
-    .org-avatar {
-        width: var(--avatar);
-        height: var(--avatar);
-    }
-
-    .org ul {
-        display: flex;
-        justify-content: center;
-    }
-
-    .org li {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        padding: 0 0.5rem;
-    }
-
-    .org li > ul {
-        position: relative;
-        margin: 0;
-        padding: 2rem 0 0;
-    }
-
-    .org li > ul::before {
-        content: "";
-        position: absolute;
-        top: 0;
-        left: 50%;
-        height: 2rem;
-        border-left: 2px solid var(--org-line);
-    }
-
-    .org li > ul > li {
-        padding: 2rem 0.5rem 0;
-    }
-
-    .org li > ul > li::before,
-    .org li > ul > li:last-child::before,
-    .org li > ul > li::after {
-        top: 0;
-        bottom: auto;
-        width: 50%;
-        height: 2rem;
-        border: 0;
-        border-top: 2px solid var(--org-line);
-    }
-
-    .org li > ul > li::before,
-    .org li > ul > li:last-child::before {
-        left: auto;
-        right: 50%;
-    }
-
-    .org li > ul > li::after {
-        left: 50%;
-        border-left: 2px solid var(--org-line);
-    }
-
-    .org li > ul > li:first-child::before,
-    .org li > ul > li:last-child::after {
-        border: 0;
-    }
-
-    .org li > ul > li:last-child::before {
-        border-right: 2px solid var(--org-line);
-        border-top: 2px solid var(--org-line);
-    }
-
-    .org li > ul > li:only-child::before,
-    .org li > ul > li:only-child::after {
-        display: none;
-    }
-}
-
-/*
- * Coretan kuas emas di bawah teks. Gambar SVG diregangkan selebar teks dan diulang
- * per baris (box-decoration-break: clone) bila kalimat turun ke baris berikutnya.
- */
-.scribble {
-    padding-bottom: 0.2em;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 24' preserveAspectRatio='none'%3E%3Cpath fill='%23c9a227' d='M2 13c22-7 52 2 94-3 40-5 70 2 101-3 2 3 1 6-2 7-34 5-62-1-98 3-34 4-64 0-92 2-3-2-4-5-3-6Z'/%3E%3Cpath fill='%23c9a227' d='M16 21c44-3 92 1 150-4l1 3c-52 6-102 2-150 4Z'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: 0 100%;
-    background-size: 100% 0.5em;
-    -webkit-box-decoration-break: clone;
-    box-decoration-break: clone;
-}
-
-/* Halaman Mars KORPRI: kotak lirik ala pemutar musik */
-.mars-lyrics {
-    scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 20%, #000 80%, transparent);
-    mask-image: linear-gradient(to bottom, transparent, #000 20%, #000 80%, transparent);
-}
-.mars-lyrics::-webkit-scrollbar {
-    display: none;
-}
-
-.mars-eq {
-    display: flex;
-    height: 1.75rem;
-    align-items: center;
-    gap: 3px;
-}
-.mars-eq span {
-    display: block;
-    height: 100%;
-    width: 3px;
-    border-radius: 2px;
-    background: #fff;
-    transform: scaleY(0.3);
-}
-.mars-eq[data-playing="true"] span {
-    animation: mars-eq 900ms ease-in-out infinite alternate;
-}
-.mars-eq span:nth-child(2) { animation-delay: -0.2s; }
-.mars-eq span:nth-child(3) { animation-delay: -0.55s; }
-.mars-eq span:nth-child(4) { animation-delay: -0.35s; }
-.mars-eq span:nth-child(5) { animation-delay: -0.7s; }
-.mars-eq span:nth-child(6) { animation-delay: -0.1s; }
-.mars-eq span:nth-child(7) { animation-delay: -0.45s; }
-@keyframes mars-eq {
-    from { transform: scaleY(0.25); }
-    to { transform: scaleY(1); }
-}
-@media (prefers-reduced-motion: reduce) {
-    .mars-eq[data-playing="true"] span {
-        animation: none;
-        transform: scaleY(0.7);
-    }
-}
-
-.mars-range::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    height: 1.25rem;
-    width: 1.25rem;
-    border-radius: 9999px;
-    background: #fff;
-    box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
-}
-.mars-range::-moz-range-thumb {
-    height: 1.25rem;
-    width: 1.25rem;
-    border: 0;
-    border-radius: 9999px;
-    background: #fff;
-}
-.mars-range:focus-visible {
-    outline: 2px solid #c9a227;
-    outline-offset: 4px;
 }

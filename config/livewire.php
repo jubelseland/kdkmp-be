@@ -199,7 +199,7 @@ return [
 
     'navigate' => [
         'show_progress_bar' => true,
-        'progress_bar_color' => '#0b3a6e',
+        'progress_bar_color' => env('APP_BRAND') === 'digikop' ? '#0b3a6e' : '#dc2626',
     ],
 
     /*

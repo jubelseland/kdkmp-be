@@ -61,8 +61,8 @@
                         sm:gap-4 lg:gap-5 lg:px-10">
 
                 <div class="maskot-float max-lg:[@media(max-height:740px)]:hidden">
-                    <img src="{{ asset('assets/logos/logo-digikop-mark-putih.svg') }}"
-                         alt="DIGIKOP KORPRI Banten"
+                    <img src="{{ asset('assets/logos/logo-maskot.webp') }}"
+                         alt="Maskot KDKMP"
                          class="h-24 w-auto drop-shadow-2xl sm:h-32 md:h-40 lg:h-48 xl:h-56">
                 </div>
 
@@ -135,7 +135,7 @@
         </div>
 
         <div class="panel-expand relative flex flex-auto flex-col items-center justify-center overflow-hidden pt-14 pb-6 lg:flex-1 lg:pt-0 lg:pb-0
-                    bg-gradient-to-br from-blue-600 via-blue-700 to-blue-900
+                    bg-gradient-to-br from-violet-600 via-violet-700 to-purple-900
                     cursor-pointer"
              onclick="window.location='{{ route('portal.general.login') }}'">
 
@@ -168,26 +168,26 @@
                         sm:gap-4 lg:gap-5 lg:px-10">
 
                 <div class="maskot-float-delay max-lg:[@media(max-height:740px)]:hidden">
-                    <img src="{{ asset('assets/logos/logo-digikop-mark-putih.svg') }}"
-                         alt="DIGIKOP KORPRI Banten"
+                    <img src="{{ asset('assets/logos/logo-maskot.webp') }}"
+                         alt="Maskot Koperasi Umum"
                          class="h-24 w-auto drop-shadow-2xl sm:h-32 md:h-40 lg:h-48 xl:h-56">
                 </div>
 
                 <div class="space-y-0.5">
-                    <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-200 sm:text-xs">Portal</p>
+                    <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-violet-200 sm:text-xs">Portal</p>
                     <h2 class="text-xl font-extrabold leading-tight text-white drop-shadow
                                sm:text-2xl lg:text-3xl xl:text-4xl">
                         Koperasi Eksisting
                     </h2>
-                    <p class="text-xs text-blue-100/80 sm:text-sm">Koperasi Eksisting Kabupaten Tangerang</p>
+                    <p class="text-xs text-violet-100/80 sm:text-sm">Koperasi Eksisting Kabupaten Tangerang</p>
                 </div>
 
                 <div class="flex flex-row gap-2 sm:gap-3">
                     <a href="{{ route('portal.general.login') }}" onclick="event.stopPropagation()"
                        class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white
-                              px-5 py-2.5 text-sm font-bold text-blue-700 shadow-lg transition
-                              hover:bg-blue-50 hover:shadow-blue-200/50
-                              focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-blue-700
+                              px-5 py-2.5 text-sm font-bold text-violet-700 shadow-lg transition
+                              hover:bg-violet-50 hover:shadow-violet-200/50
+                              focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-violet-700
                               sm:px-7 sm:py-3">
                         <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round"
@@ -201,7 +201,7 @@
                        class="inline-flex items-center justify-center gap-1.5 rounded-xl
                               border-2 border-white/60 bg-white/10 px-5 py-2.5 text-sm font-bold text-white
                               backdrop-blur-sm transition hover:bg-white/20
-                              focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-blue-700
+                              focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-violet-700
                               sm:px-7 sm:py-3">
                         <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round"

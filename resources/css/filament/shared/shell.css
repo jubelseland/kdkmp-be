@@ -5,7 +5,7 @@
  * tidak terkena karena semua aturan dibatasi ke .fi-body-has-topbar.
  */
 .fi-body {
-    --app-shell-color: #072845;
+    --app-shell-color: #450a0a;
     --topbar-height: 4rem;
     --app-shell-gap: 0.625rem;
     --app-shell-radius: 1.5rem;
@@ -15,6 +15,14 @@
     --app-card-radius: 1.25rem;
     --app-scrollbar-thumb: color-mix(in oklab, var(--gray-500) 45%, transparent);
     --app-scrollbar-thumb-hover: color-mix(in oklab, var(--gray-500) 70%, transparent);
+}
+
+/* Warna bingkai ditentukan panel yang sedang dibuka (kelas di body), bukan oleh tema:
+ * saat pindah panel tanpa muat ulang, kedua file tema tetap termuat, sehingga nilai
+ * global akan menang mengikuti file yang terakhir dimuat. Bawaan merah tua (KDKMP). */
+.fi-body.fi-panel-koperasi,
+.fi-body.fi-panel-superadmin-umum {
+    --app-shell-color: #2e1065;
 }
 
 .fi-body.fi-body-has-topbar {

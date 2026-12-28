@@ -56,6 +56,7 @@ use App\Observers\SavingTransactionObserver;
 use App\Observers\SavingWithdrawalObserver;
 use App\Onboarding\CooperativeOnboarding;
 use App\Policies\ActivityPolicy;
+use App\Support\Brand;
 use App\Support\DateRangeQueryMacros;
 use App\Support\Health\ActivityLogGrowthCheck;
 use App\Support\Health\SimkopdesOutboxFailedCheck;
@@ -80,6 +81,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
 use MrAdder\FilamentLogger\Support\ActivityDisplay;
@@ -116,6 +118,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        $this->registerBrandViews();
+
         Model::preventLazyLoading(! $this->app->isProduction());
 
         // Saat keluar, hapus salinan halaman kasir dan katalog offline dari perangkat (lihat pos-offline-logout.js).
@@ -195,6 +199,8 @@ class AppServiceProvider extends ServiceProvider
                 ->icons(PanelSwitchMenu::icons());
         });
 
+        $this->registerSimkopdesFilamentTopbarBadge();
+        $this->registerBrandShellColor();
         $this->registerCollapsedSidebarGroups();
         $this->registerSidebarFooter();
         $this->registerScrollbarAutohide();
@@ -479,6 +485,52 @@ class AppServiceProvider extends ServiceProvider
         FilamentView::registerRenderHook(
             PanelsRenderHook::BODY_END,
             fn (): string => view('filament.hooks.scrollbar-autohide')->render(),
+        );
+    }
+
+    /**
+     * View milik brand aktif didahulukan; yang tidak disediakan brand jatuh ke resources/views.
+     */
+    protected function registerBrandViews(): void
+    {
+        if (($path = Brand::viewPath()) === null) {
+            return;
+        }
+
+        config(['view.paths' => [$path, ...config('view.paths')]]);
+        View::getFinder()->prependLocation($path);
+    }
+
+    /**
+     * Warna bingkai panel milik brand aktif; tema bawaan dipakai bila brand tidak menentukannya.
+     */
+    protected function registerBrandShellColor(): void
+    {
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::HEAD_END,
+            fn (): string => ($color = Brand::shellColor()) === null
+                ? ''
+                : '<style>html .fi-body.fi-body{--app-shell-color:'.e($color).'}</style>',
+        );
+    }
+
+    protected function registerSimkopdesFilamentTopbarBadge(): void
+    {
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+            function (): string {
+                $panel = Filament::getCurrentPanel();
+
+                if (! Brand::showsSimkopdesBadge() || ! $panel || ! in_array($panel->getId(), ['admin', 'superadmin'], true)) {
+                    return '';
+                }
+
+                if (! $panel->hasTopbar()) {
+                    return '';
+                }
+
+                return view('filament.topbar.simkopdes-integration')->render();
+            },
         );
     }
 }

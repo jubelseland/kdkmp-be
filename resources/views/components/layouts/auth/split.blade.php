@@ -12,8 +12,8 @@
             $isKdkmp = \App\Support\AuthPortal::fromRequest() === \App\Support\AuthPortal::KDKMP;
             $gradientClass = $isKdkmp
                 ? 'bg-gradient-to-br from-red-600 via-red-700 to-rose-900'
-                : 'bg-gradient-to-br from-[#0b3a6e] to-blue-800';
-            $accentColor = $isKdkmp ? '#e20e1a' : '#0b3a6e';
+                : 'bg-gradient-to-br from-[#A72283] to-purple-800';
+            $accentColor = $isKdkmp ? '#e20e1a' : '#A72283';
         @endphp
         <div class="bg-muted relative hidden w-1/2 h-full flex-col p-10 text-white lg:flex overflow-hidden shrink-0">
             <!-- Dynamic Gradient Background -->
@@ -51,8 +51,8 @@
 
             <!-- Maskot Center -->
             <div class="absolute inset-0 flex items-center justify-center z-10">
-                <img src="{{ asset('assets/logos/logo-digikop-mark-putih.svg') }}"
-                    alt="DIGIKOP KORPRI Banten"
+                <img src="{{ asset('assets/logos/logo-maskot.webp') }}"
+                    alt="Maskot Koperasi"
                     class="w-68 h-auto drop-shadow-2xl animate-bounce-slow">
             </div>
         </div>

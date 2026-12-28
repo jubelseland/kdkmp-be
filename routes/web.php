@@ -11,6 +11,7 @@ use App\Http\Controllers\RatMinutesPdfController;
 use App\Http\Controllers\SitemapController;
 use App\Models\Article;
 use App\Models\User;
+use App\Support\Brand;
 use App\Support\LandingStats;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Auth;
@@ -25,16 +26,18 @@ Route::get('/media/{path}', [MediaController::class, 'show'])
     ->name('media.show');
 
 Route::get('/', function () {
+    $isDigikop = Brand::isDigikop();
+
     $articles = Article::published()
         ->with('author:id,name')
-        ->orderByDesc('is_featured')
+        // DIGIKOP menampilkan berita terbaru bila belum ada yang diunggulkan.
+        ->when($isDigikop, fn ($query) => $query->orderByDesc('is_featured'), fn ($query) => $query->featured())
         ->latest('published_at')
         ->take(6)
         ->get()
         ->map(function (Article $article) {
             return [
-                'image' => $article->featured_image_url
-                    ?? asset('assets/images/pengukuhan-penyerahan-panji.webp'),
+                'image' => $article->featured_image_url ?? Brand::newsImage(),
                 'date' => $article->published_at?->format('Y-m-d'),
                 'date_display' => $article->formatted_published_date,
                 'category' => $article->category,
@@ -42,30 +45,39 @@ Route::get('/', function () {
                 'excerpt' => $article->excerpt,
                 'author_name' => $article->author?->name ?? 'Penulis',
                 'author_role' => 'Penulis',
-                'author_image' => asset('assets/logos/logo-koperasi.png'),
+                'author_image' => Brand::authorImage(),
                 'views' => $article->views,
                 'link' => route('news.show', $article->slug),
             ];
         })
         ->toArray();
 
-    $stats = LandingStats::forHero();
+    $stats = $isDigikop ? LandingStats::forHero() : [];
 
     return view('pages.home', compact('articles', 'stats'));
 })->name('home');
 
-Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
-Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
+if (Brand::isDigikop()) {
+    Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
+    Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
 
-Route::view('/layanan', 'pages.layanan')->name('layanan');
-Route::view('/tentang', 'pages.tentang')->name('tentang');
-Route::view('/tentang/struktur-organisasi', 'pages.struktur')->name('tentang.struktur');
-Route::get('/tentang/mars-korpri', [MarsController::class, 'show'])->name('tentang.mars');
-Route::view('/kontak', 'pages.kontak')->name('kontak');
+    Route::view('/layanan', 'pages.layanan')->name('layanan');
+    Route::view('/tentang', 'pages.tentang')->name('tentang');
+    Route::view('/tentang/struktur-organisasi', 'pages.struktur')->name('tentang.struktur');
+    Route::get('/tentang/mars-korpri', [MarsController::class, 'show'])->name('tentang.mars');
+    Route::view('/kontak', 'pages.kontak')->name('kontak');
+}
 
 Route::get('/news', [NewsController::class, 'index'])->name('news.index');
 
-Route::redirect('/onboarding', '/register')->name('onboarding');
+// DIGIKOP hanya punya satu jalur daftar; bawaan memilih portal KDKMP atau koperasi umum.
+if (Brand::isDigikop()) {
+    Route::redirect('/onboarding', '/register')->name('onboarding');
+} else {
+    Route::get('/onboarding', fn () => view('pages.onboarding'))
+        ->middleware('guest')
+        ->name('onboarding');
+}
 Route::get('/news/{slug}', [NewsController::class, 'show'])->name('news.show');
 
 Route::view('/privacy-policy', 'pages.legal.privacy')->name('privacy.policy');

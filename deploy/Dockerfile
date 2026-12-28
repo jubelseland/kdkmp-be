@@ -43,9 +43,12 @@ COPY . .
 COPY --from=vendor /app/vendor ./vendor
 COPY --from=frontend /app/public/build ./public/build
 
+# DIGIKOP melayani robots.txt lewat aplikasi; berkas statis bawaan akan menutupi route itu.
+RUN rm -f public/robots.txt
+
 RUN php artisan package:discover --ansi
 
-COPY docker/nginx.conf /etc/nginx/nginx.conf
+COPY deploy/nginx.conf /etc/nginx/nginx.conf
 COPY docker/fpm-pool.conf /usr/local/etc/php-fpm.d/zz-kdkmp.conf
 COPY docker/php.ini /usr/local/etc/php/conf.d/zz-app.ini
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh

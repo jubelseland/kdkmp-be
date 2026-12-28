@@ -5,13 +5,13 @@
     <title>{{ filled($title ?? null) ? $title.' – '.config('app.name') : config('app.name') }}</title>
 @endunless
 
-<link rel="icon" href="{{ asset('assets/icons/favicon-digikop.ico') }}" sizes="48x48">
-<link rel="icon" href="{{ asset('assets/icons/favicon-digikop-32.png') }}" type="image/png" sizes="32x32">
-<link rel="icon" href="{{ asset('assets/icons/favicon-digikop-192.png') }}" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="{{ asset('assets/icons/apple-touch-icon-digikop.png') }}">
+<link rel="icon" href="{{ asset('favicon.ico') }}" sizes="48x48">
+<link rel="icon" href="{{ asset('assets/icons/favicon-maskot-32.png') }}" type="image/png" sizes="32x32">
+<link rel="icon" href="{{ asset('assets/icons/favicon-maskot-192.png') }}" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="{{ asset('assets/icons/apple-touch-icon-maskot.png') }}">
 
-<link rel="preload" href="{{ asset('fonts/instrument-sans/instrument-sans-latin-400.woff2') }}" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="{{ asset('fonts/instrument-sans/instrument-sans-latin-600.woff2') }}" as="font" type="font/woff2" crossorigin>
+<link rel="preconnect" href="https://fonts.bunny.net">
+<link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600" rel="stylesheet" />
 
 @vite(['resources/css/app.css', 'resources/js/app.js'])
 @if ($forceLightMode ?? false)

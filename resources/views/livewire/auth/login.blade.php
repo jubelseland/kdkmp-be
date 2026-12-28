@@ -141,21 +141,19 @@ new #[Layout('components.layouts.auth')] #[Title('Masuk')] class extends Compone
 
 @php
     $kdkmpAuth = $authPortal === 'kdkmp';
-    $asnAuth = $authPortal === '';
     $accentLink = $kdkmpAuth
         ? '!text-red-600 hover:!text-red-700'
-        : ($asnAuth ? '!text-[#0b3a6e] hover:!text-[#1a5fad]' : '!text-[#0b3a6e] hover:!text-[#072845]');
-    $submitBtn = $kdkmpAuth
-        ? 'bg-red-600 hover:bg-red-700 focus-visible:outline-red-600'
-        : ($asnAuth ? 'bg-[#0b3a6e] hover:bg-[#072845] focus-visible:outline-[#c9a227]' : 'bg-[#0b3a6e] hover:bg-[#072845] focus-visible:outline-[#0b3a6e]');
+        : '!text-[#A72283] hover:!text-[#400D31]';
+    $secondaryLink = $kdkmpAuth
+        ? 'text-red-600 hover:text-red-700 font-semibold'
+        : 'text-[#A72283] hover:text-[#400D31] font-semibold';
 @endphp
 
 <div class="flex flex-col gap-6 text-zinc-900">
     <x-auth-header
         title="Masuk ke akun Anda"
-        description="Masukkan email dan kata sandi untuk melanjutkan."
-        :kdkmp="$kdkmpAuth"
-        :asn="$asnAuth" />
+        description="Masukkan email dan kata sandi untuk melanjutkan ke dashboard."
+        :kdkmp="$kdkmpAuth" />
 
     <!-- Session Status -->
     <x-auth-session-status
@@ -197,7 +195,8 @@ new #[Layout('components.layouts.auth')] #[Title('Masuk')] class extends Compone
         <div class="flex items-center justify-end">
             <button
                 type="submit"
-                class="inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-80 {{ $submitBtn }}"
+                class="inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-80
+                    {{ $kdkmpAuth ? 'bg-red-600 hover:bg-red-700 focus-visible:outline-red-600' : 'bg-[#A72283] hover:bg-[#400D31] focus-visible:outline-[#A72283]' }}"
                 data-test="login-button"
                 @disabled($processing)
                 wire:loading.attr="disabled"
@@ -218,4 +217,14 @@ new #[Layout('components.layouts.auth')] #[Title('Masuk')] class extends Compone
         </div>
     </form>
 
+    <div class="space-x-1 text-sm text-center rtl:space-x-reverse text-zinc-600">
+        <span class="text-zinc-700">Belum punya akun?</span>
+        @if ($authPortal === 'kdkmp')
+            <a href="{{ route('portal.kdkmp.register') }}" class="{{ $secondaryLink }}" wire:navigate>Daftar sekarang</a>
+        @elseif ($authPortal === 'general')
+            <a href="{{ route('portal.general.register') }}" class="{{ $secondaryLink }}" wire:navigate>Daftar sekarang</a>
+        @else
+            <a href="{{ route('onboarding') }}" class="{{ $secondaryLink }}" wire:navigate>Daftar sekarang</a>
+        @endif
+    </div>
 </div>

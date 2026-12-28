@@ -13,6 +13,7 @@ use App\Livewire\Actions\Logout;
 use App\Livewire\UpdatePassword;
 use App\Models\User;
 use App\Onboarding\CooperativeOnboarding;
+use App\Support\Brand;
 use App\Support\PanelSpaExceptions;
 use App\Support\UploadHelper;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
@@ -61,11 +62,11 @@ class OpsPanelProvider extends PanelProvider
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->brandName('Ops')
             ->homeUrl(fn (): string => Logout::homeUrlWithTrailingSlash())
-            ->brandLogo(asset('assets/logos/logo-digikop-mark-putih.svg'))
+            ->brandLogo(Brand::panelLogo('assets/logos/logo-dashboard-kdkmp.png'))
             ->brandLogoHeight('3rem')
-            ->favicon(asset('assets/icons/favicon-digikop-32.png'))
+            ->favicon(Brand::favicon())
             ->colors([
-                'primary' => Color::hex('#0b3a6e'),
+                'primary' => Brand::primaryColor(Color::Red),
             ])
             ->navigationGroups([
                 NavigationGroup::make()->label('Manajemen Pengguna'),

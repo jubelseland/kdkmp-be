@@ -23,6 +23,7 @@ use App\Filament\Superadmin\Pages\Dashboard;
 use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\Actions\Logout;
 use App\Livewire\UpdatePassword;
+use App\Support\Brand;
 use App\Support\PanelSpaExceptions;
 use App\Support\UploadHelper;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
@@ -66,11 +67,11 @@ class SuperadminPanelProvider extends PanelProvider
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->brandName('Dinas')
             ->homeUrl(fn (): string => Logout::homeUrlWithTrailingSlash())
-            ->brandLogo(asset('assets/logos/logo-digikop-mark-putih.svg'))
+            ->brandLogo(Brand::panelLogo('assets/logos/logo-dashboard-kdkmp.png'))
             ->brandLogoHeight('3rem')
-            ->favicon(asset('assets/icons/favicon-digikop-32.png'))
+            ->favicon(Brand::favicon())
             ->colors([
-                'primary' => Color::hex('#0b3a6e'),
+                'primary' => Brand::primaryColor(Color::Red),
             ])
             ->navigationGroups(DinasMenu::groups())
             ->resources([

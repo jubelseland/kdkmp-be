@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Article;
+use App\Support\Brand;
 use Illuminate\Http\Request;
 
 class NewsController extends Controller
@@ -38,7 +39,7 @@ class NewsController extends Controller
         // Transform for view compatibility
         $articles->getCollection()->transform(function ($article) {
             return [
-                'image' => $article->featured_image_url ?? asset('assets/images/pengukuhan-penyerahan-panji.webp'),
+                'image' => $article->featured_image_url ?? Brand::newsImage(),
                 'date' => $article->published_at?->format('Y-m-d'),
                 'date_display' => $article->formatted_published_date,
                 'category' => $article->category,
@@ -46,6 +47,7 @@ class NewsController extends Controller
                 'excerpt' => $article->excerpt,
                 'author_name' => $article->author->name,
                 'author_role' => 'Penulis',
+                'author_image' => Brand::authorImage(),
                 'views' => $article->views,
                 'link' => route('news.show', $article->slug),
             ];
@@ -102,18 +104,18 @@ class NewsController extends Controller
         }
 
         $relatedArticles = $relatedArticles->map(function ($related) {
-                return [
-                    'image' => $related->featured_image_url ?? asset('assets/images/pengukuhan-penyerahan-panji.webp'),
-                    'date' => $related->published_at?->format('Y-m-d'),
-                    'date_display' => $related->formatted_published_date,
-                    'category' => $related->category,
-                    'title' => $related->title,
-                    'excerpt' => $related->excerpt,
-                    'author_name' => $related->author->name,
-                    'views' => $related->views,
-                    'link' => route('news.show', $related->slug),
-                ];
-            });
+            return [
+                'image' => $related->featured_image_url ?? Brand::newsImage(),
+                'date' => $related->published_at?->format('Y-m-d'),
+                'date_display' => $related->formatted_published_date,
+                'category' => $related->category,
+                'title' => $related->title,
+                'excerpt' => $related->excerpt,
+                'author_name' => $related->author->name,
+                'views' => $related->views,
+                'link' => route('news.show', $related->slug),
+            ];
+        });
 
         return view('pages.news.show', compact('article', 'relatedArticles'));
     }

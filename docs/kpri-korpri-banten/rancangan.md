@@ -1,0 +1,105 @@
+# Rancangan pembangunan DIGIKOP KORPRI BANTEN
+
+**Nama aplikasi (brand):** DIGIKOP KORPRI BANTEN. **Koperasi pemilik:** KPRI KORPRI Banten.
+
+**Status:** draf, 23 Desember 2026. Belum disetujui. Kebutuhan dan pertanyaan terbuka ada di [kebutuhan.md](./kebutuhan.md).
+
+## 1. Keputusan dasar
+
+| Hal | Keputusan |
+| --- | --- |
+| Kode | Satu repo, satu `main`. Tidak ada branch panjang berisi kode khusus DIGIKOP |
+| Server | DIGIKOP di server terpisah, database dan rahasia sendiri |
+| CI/CD | GitLab khusus SIMERAHPUTIH, GitHub khusus DIGIKOP (lihat bagian 2a) |
+| Database | MySQL, sama dengan SIMERAHPUTIH; database DIGIKOP terpisah |
+| Koperasi | Satu koperasi tipe `umum`, panel `/koperasi` |
+| Anggota | ASN, PPPK, non-ASN; sekitar 1.000 orang, sekitar 44 OPD |
+
+Pisahkan repo bila: source code harus milik KPRI, atau sebagian besar aturan inti (simpanan, pinjaman, akuntansi) harus berbeda.
+
+## 2. Dua jenis pembeda
+
+| Pembeda | Disimpan di | Mengatur |
+| --- | --- | --- |
+| **Brand** | `.env` (`APP_BRAND=digikop`) | Landing, login, daftar, logo, nama, warna, halaman khusus. Berlaku sebelum pengguna memilih koperasi |
+| **Fitur** | Pengaturan koperasi (`employee_features_enabled`, default mati; hanya tim ops) | Data kepegawaian, OPD, plafon per status, potong tunkin |
+
+Aturan:
+
+- Tidak ada `if` berdasarkan nama atau ID koperasi.
+- Fitur yang mati berarti menu, URL, API, jadwal, dan izinnya ikut mati.
+- Migrasi hanya menambah tabel atau kolom nullable.
+
+## 2a. Branch dan deploy
+
+| Server | Cara deploy |
+| --- | --- |
+| SIMERAHPUTIH dev | push `dev` ke GitLab |
+| SIMERAHPUTIH prod | push `main` ke GitLab |
+| DIGIKOP dev | push `dev` ke GitHub (otomatis) |
+| DIGIKOP prod | **Ditunda** selama masih tahap pengembangan |
+
+- Tidak ada branch `release` khusus. `dev` di GitHub hanya tempat uji; dorong dengan `git push origin <branch>:dev` agar tidak tertukar dengan `dev` GitLab. `staging` tidak dipakai lagi; yang masuk `main` adalah branch fitur yang sudah lolos.
+- Staging SIMERAHPUTIH di GitHub sudah tidak dipakai.
+- Fitur DIGIKOP harus mati secara bawaan, karena `main` yang sama juga naik ke SIMERAHPUTIH.
+
+## 3. Rancangan data
+
+| Tabel atau kolom | Isi |
+| --- | --- |
+| `cooperatives.employee_features_enabled` | Saklar fitur |
+| `agencies` | OPD: koperasi, nama, kode, nama dan kontak bendahara, aktif |
+| `member_employments` | Anggota, status (`asn`, `pppk`, `non_asn`), NIP (opsional untuk non-ASN), OPD, golongan (opsional) |
+| `loan_type_limits` | Jenis pinjaman, status pegawai, plafon. Kosong berarti memakai `loan_types.max_amount` |
+| `payroll_deduction_batches` | Koperasi, OPD, periode, status (`draft`, `sent`, `processed`, `cancelled`); unik per OPD per periode |
+| `payroll_deduction_items` | Batch, anggota, sumber tagihan, jumlah ditagih, jumlah diterima, status |
+
+## 4. Alur potong tunkin
+
+1. Petugas memilih periode. Sistem menyusun satu batch per OPD dari simpanan wajib, angsuran jatuh tempo, tunggakan, dan belanja kredit.
+2. Daftar diekspor dengan format yang dipakai sekarang (kop, No. Anggota, Nama, Wajib, Sukarela, USP, Multiguna, Jumlah, angsuran ke-/tenor, tanda tangan).
+3. Bendahara OPD memotong dan menyetor.
+4. Petugas mengisi atau mengimpor jumlah yang diterima, melihat ringkasan, lalu memproses.
+5. Sistem melunasi tagihan menurut urutan prioritas, membuat jurnal **draft**, dan menyisakan kekurangan sebagai tunggakan.
+
+Ketentuan:
+
+- Urutan bawaan (dapat diubah): wajib, USP, multiguna, belanja kredit, sukarela.
+- Satu tagihan tidak boleh masuk dua batch yang masih terbuka, dan tidak bisa diproses dua kali.
+- Pembayaran sebagian perlu dibuat: `markSchedulesPaid` saat ini hanya melunasi penuh.
+- Pembatalan batch yang sudah diproses memakai pembalikan jurnal, bukan hapus data.
+- Kelebihan setoran tidak diproses otomatis; dicatat untuk diputuskan petugas.
+
+## 5. Tahapan
+
+Tiap tahap satu branch fitur, diuji, lalu berhenti untuk ditinjau.
+
+| Tahap | Isi | Selesai bila | Branch |
+| --- | --- | --- | --- |
+| 0. Persiapan | Selesaikan perubahan belum di-commit di `dev-farhan`, tarik `dev-ade` ke dalamnya | Test lulus, tidak ada konflik tersisa | `dev-farhan` |
+| 1. Brand | Konfigurasi brand; landing, auth, panel, PDF, email; halaman lama kembali jadi bawaan | Tanpa `APP_BRAND` tampilan sama seperti `main` | `feat/digikop-brand` |
+| 2. Server DIGIKOP | Ganti `deploy-staging.yml` menjadi workflow dev DIGIKOP (pemicu branch `dev`), workflow prod ditunda, hapus `ci-docker.yml` lama, server, backup; matikan portal KDKMP dan Simkopdes | Halaman DIGIKOP tayang di server uji | `ci/digikop-deploy` |
+| 3. Kepegawaian | Saklar fitur, OPD, data kepegawaian, form pendaftaran dan anggota | Anggota KPRI terdaftar lengkap; koperasi lain tidak berubah | `feat/digikop-data-pegawai` |
+| 4. Aturan pinjaman | Plafon per status (form admin, API, persetujuan); hitungan angsuran tidak diubah | Pengajuan melebihi plafon statusnya ditolak; jadwal angsuran sama seperti sekarang | `feat/digikop-aturan-pinjaman` |
+| 5. Migrasi data | Impor OPD, anggota (nomor anggota lama dipertahankan), saldo simpanan, pinjaman berjalan | Total saldo dan sisa pinjaman cocok dengan catatan KPRI | `feat/digikop-impor-pinjaman` |
+| 6. Susun potongan | Batch per OPD dan ekspor | Hasil ekspor cocok dengan daftar manual satu bulan | `feat/digikop-potong-susun` |
+| 7. Proses potongan | Input hasil, alokasi sebagian, pelunasan, jurnal, pembatalan | Kasus penuh, sebagian, gagal, dan batal lulus test | `feat/digikop-potong-proses` |
+| 8. Uji jalan | Satu periode berjalan berdampingan dengan cara manual | Selisih nol, disetujui pengurus | - |
+
+Setiap tahap yang menyentuh kode bersama diuji dua kondisi: fitur mati dan menyala.
+
+## 6. Yang harus dipastikan sebelum tahap terkait
+
+| Pertanyaan | Asumsi sementara | Menghambat tahap |
+| --- | --- | --- |
+| Persentase bunga dan tenor | Flat 0,9% / 1% per bulan | 4 |
+| Plafon non-ASN | Memakai plafon jenis pinjaman | 4 |
+| Data lama berupa apa dan mulai periode mana | Excel | 5 |
+| Siapa yang memotong dan menyetor | Bendahara OPD | 6 |
+| Urutan prioritas bila kurang | Lihat bagian 4 | 7 |
+| Alur persetujuan pinjaman | Seperti yang ada sekarang | Di luar tahap; tambah tahap bila berbeda |
+| Top-up, jaminan, pensiun, mutasi, meninggal | Belum dirancang | Di luar tahap |
+
+## 7. Di luar lingkup
+
+Sistem penggajian penuh, syariah, Simkopdes, portal pimpinan, aplikasi mobile (sampai diminta), dan tata letak panel yang berbeda total.

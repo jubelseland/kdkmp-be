@@ -1,0 +1,109 @@
+# Server dev DIGIKOP. Salin ke /srv/platform/apps/digikop-cms-dev/compose.yml.
+# Variabel ${...} dibaca dari .env di folder yang sama (contoh: compose.env.example).
+name: digikop-dev
+
+x-app: &app
+  image: ghcr.io/jubelseland/digikop-cms:${IMAGE_TAG:?IMAGE_TAG belum diisi}
+  restart: unless-stopped
+  env_file: app.env
+  volumes:
+    - app_storage:/var/www/html/storage/app
+    - ./keys:/var/www/html/storage/keys:ro
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    minio:
+      condition: service_started
+
+services:
+  app:
+    <<: *app
+    ports:
+      # Hanya lokal; akses publik lewat reverse proxy HTTPS.
+      - "127.0.0.1:${APP_PORT:-8120}:8080"
+    networks:
+      default:
+      proxy:
+        aliases:
+          - digikop-dev-app
+
+  queue:
+    <<: *app
+    command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=5", "--max-time=3600"]
+    stop_grace_period: 90s
+    healthcheck:
+      disable: true
+
+  scheduler:
+    <<: *app
+    command: ["php", "artisan", "schedule:work"]
+    healthcheck:
+      disable: true
+
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: digikop
+      MYSQL_USER: digikop
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD belum diisi}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD belum diisi}
+      TZ: Asia/Jakarta
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: ${MINIO_USER:?MINIO_USER belum diisi}
+      MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD:?MINIO_PASSWORD belum diisi}
+    volumes:
+      - minio_data:/data
+
+  # Sekali jalan, dipanggil skrip deploy untuk membuat bucket.
+  minio-init:
+    image: minio/mc:latest
+    profiles: ["init"]
+    depends_on:
+      - minio
+    environment:
+      MINIO_USER: ${MINIO_USER}
+      MINIO_PASSWORD: ${MINIO_PASSWORD}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        until mc alias set local http://minio:9000 "$$MINIO_USER" "$$MINIO_PASSWORD"; do sleep 2; done;
+        mc mb --ignore-existing local/digikop
+
+networks:
+  proxy:
+    name: ${PROXY_NETWORK:?PROXY_NETWORK belum diisi}
+    external: true
+
+volumes:
+  app_storage:
+  db_data:
+  redis_data:
+  minio_data:

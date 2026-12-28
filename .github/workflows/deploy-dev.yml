@@ -1,27 +1,29 @@
-name: Deploy Staging
+name: Deploy DIGIKOP Dev
 
-# Staging VPS (pribadi). Server dev & production berjalan lewat GitLab (.gitlab-ci.yml), bukan workflow ini.
+# Server dev DIGIKOP KORPRI Banten. SIMERAHPUTIH tidak lewat sini, melainkan GitLab (.gitlab-ci.yml).
+# Perlu GitHub Environment "digikop-dev": secrets VPS_HOST, VPS_PORT, VPS_USER, VPS_SSH_PRIVATE_KEY,
+# VPS_SSH_KNOWN_HOSTS, dan variable DEPLOY_SCRIPT (path skrip deploy di server).
 on:
   push:
     branches:
-      - staging
+      - dev
   workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  group: deploy-kdkmp-cms-staging
+  group: deploy-digikop-dev
   cancel-in-progress: false
 
 env:
-  IMAGE_NAME: ghcr.io/jubelseland/kdkmp-cms
+  IMAGE_NAME: ghcr.io/jubelseland/digikop-cms
 
 jobs:
   build:
     name: Build & push image
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: staging
+    environment: digikop-dev
     permissions:
       contents: read
       packages: write
@@ -63,7 +65,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: staging
+    environment: digikop-dev
     permissions: {}
     steps:
       - name: Prepare SSH
@@ -83,7 +85,12 @@ jobs:
           VPS_PORT: ${{ secrets.VPS_PORT }}
           VPS_USER: ${{ secrets.VPS_USER }}
           DEPLOY_SHA: ${{ github.sha }}
+          DEPLOY_SCRIPT: ${{ vars.DEPLOY_SCRIPT }}
         run: |
+          if [ -z "$DEPLOY_SCRIPT" ]; then
+            echo "::error::Variable DEPLOY_SCRIPT belum diisi di environment digikop-dev."
+            exit 1
+          fi
           ssh \
             -i ~/.ssh/deploy_key \
             -p "${VPS_PORT:-22}" \
@@ -92,7 +99,7 @@ jobs:
             -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile=~/.ssh/known_hosts \
             "${VPS_USER}@${VPS_HOST}" \
-            "/srv/platform/scripts/deploy/kdkmp-cms-staging.sh ${DEPLOY_SHA}"
+            "${DEPLOY_SCRIPT} ${DEPLOY_SHA}"
 
       - name: Clean up SSH key
         if: always()

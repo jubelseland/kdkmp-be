@@ -99,7 +99,7 @@ class OrderForm
                                             ->schema([
                                                 Select::make('product_id')
                                                     ->label('Produk')
-                                                    ->relationship('product', 'name')
+                                                    ->relationship('product', 'name', modifyQueryUsing: fn ($query) => $query->ownGoods())
                                                     ->searchable()
                                                     ->preload()
                                                     ->required()

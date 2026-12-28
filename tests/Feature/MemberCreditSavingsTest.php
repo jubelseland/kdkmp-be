@@ -13,11 +13,13 @@ use App\Models\PosTransaction;
 use App\Models\SavingAccount;
 use App\Models\SavingTransaction;
 use App\Models\SavingType;
+use App\Models\SavingWithdrawal;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\AutoJournalService;
 use App\Services\MemberCreditService;
 use App\Services\PosRefundService;
+use App\Services\SavingTransactionSettlementService;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -104,7 +106,7 @@ it('memotong simpanan sukarela: tagihan berkurang, saldo berkurang, kas shift ti
 it('memakai saldo simpanan sampai habis, tanpa saldo minimal', function () {
     $this->savings->forceFill(['balance' => 200000])->save();
 
-    expect($this->service->savingsDeductionInfo($this->member))->toBe(['has_account' => true, 'balance' => 200000.0]);
+    expect($this->service->savingsDeductionInfo($this->member))->toBe(['has_account' => true, 'balance' => 200000.0, 'usable' => 200000.0]);
 
     $payment = deductSavings(200000);
 
@@ -120,6 +122,23 @@ it('menolak potong simpanan yang melebihi saldo', function () {
         ->and((float) $this->savings->refresh()->balance)->toBe(100000.0)
         ->and(MemberReceivablePayment::count())->toBe(0);
 });
+
+it('tidak memotong saldo yang ditahan untuk penarikan yang belum dicairkan', function (string $status) {
+    SavingWithdrawal::withoutEvents(fn () => SavingWithdrawal::forceCreate([
+        'cooperative_id' => $this->cooperative->id, 'member_id' => $this->member->id, 'saving_account_id' => $this->savings->id,
+        'bank_reference_number' => 'WD-1', 'member_bank_account_id' => 1, 'amount' => 250000, 'status' => $status, 'request_date' => today(),
+    ]));
+
+    $preview = $this->service->previewPayment($this->member, 100000, MemberReceivablePayment::METHOD_SAVING_DEDUCTION);
+    expect($preview['max_amount'])->toBe(50000.0)
+        ->and($preview['savings_held'])->toBe(250000.0)
+        ->and($preview['error'])->toContain('ditahan untuk penarikan')
+        ->and(fn () => deductSavings(100000))->toThrow(RuntimeException::class, 'ditahan untuk penarikan')
+        ->and((float) $this->savings->refresh()->balance)->toBe(300000.0);
+
+    deductSavings(50000);
+    expect((float) $this->savings->refresh()->balance)->toBe(250000.0);
+})->with(['requested', 'approved']);
 
 it('menolak potong simpanan yang melebihi sisa piutang, walau saldo cukup', function () {
     expect(fn () => deductSavings(250000))->toThrow(RuntimeException::class, 'melebihi sisa tagihan')
@@ -249,4 +268,20 @@ it('tidak memotong simpanan anggota koperasi lain', function () {
         ->toThrow(RuntimeException::class, 'bukan anggota koperasi Anda');
 
     expect((float) $this->savings->refresh()->balance)->toBe(300000.0);
+});
+
+it('menolak membatalkan potongan atau pengembalian simpanan dari menu transaksi simpanan', function () {
+    $payment = deductSavings(200000);
+    $cancel = fn () => app(SavingTransactionSettlementService::class)->cancelLastConfirmed(SavingTransaction::latest('id')->first(), 'Salah input');
+
+    expect($cancel)->toThrow(RuntimeException::class, 'bagian dari pelunasan kredit')
+        ->and((float) $this->savings->refresh()->balance)->toBe(100000.0)
+        ->and($this->service->outstandingTotal($this->member->id))->toBe(0.0);
+
+    $this->service->cancelPayment($payment, $this->user, 'Salah input');
+
+    // Pengembaliannya pun terkunci; saldo dan utang kembali persis seperti semula.
+    expect($cancel)->toThrow(RuntimeException::class, 'bagian dari pelunasan kredit')
+        ->and((float) $this->savings->refresh()->balance)->toBe(300000.0)
+        ->and($this->service->outstandingTotal($this->member->id))->toBe(200000.0);
 });

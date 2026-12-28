@@ -43,12 +43,13 @@
                 mapLines(items) {
                     return (items || []).map((item, index) => {
                         const unitId = parseInt(item.product_unit_id ?? 0, 10) || 0;
-                        const lineKey = `${item.product_id}-${unitId}`;
+                        const lineKey = item.line_key ?? `${item.product_id}-${unitId}`;
                         const existing = (this.lines || []).find((line) => line.lineKey === lineKey);
                         const disc = parseFloat(item.discount_per_item ?? 0) || 0;
 
                         return {
                             lineKey,
+                            isWeighed: Boolean(item.is_weighed),
                             index,
                             name: item.name ?? existing?.name ?? '',
                             imageUrl: item.image_display_url ?? existing?.imageUrl ?? this.defaultImageUrl,

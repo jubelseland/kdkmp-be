@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Members\Pages;
 
 use App\Filament\Resources\Members\Actions\ApproveMemberAction;
 use App\Filament\Resources\Members\Actions\DeactivateMemberAction;
+use App\Filament\Resources\Members\Actions\DeleteMemberAction;
 use App\Filament\Resources\Members\Actions\GrantManagerAccessAction;
 use App\Filament\Resources\Members\Actions\ReactivateMemberAction;
 use App\Filament\Resources\Members\Actions\RejectMemberAction;
@@ -12,7 +13,6 @@ use App\Filament\Resources\Members\Actions\UnlockMemberPaymentPinAction;
 use App\Filament\Resources\Members\MemberResource;
 use BackedEnum;
 use Filament\Actions\ActionGroup;
-use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Icons\Heroicon;
@@ -54,7 +54,7 @@ class ViewMember extends ViewRecord
                 GrantManagerAccessAction::make(),
                 UnlockMemberPaymentPinAction::make(),
                 ResetMemberPaymentPinAction::make(),
-                DeleteAction::make(),
+                DeleteMemberAction::make(),
             ])
                 ->label('Lainnya')
                 ->icon(Heroicon::EllipsisVertical)

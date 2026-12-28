@@ -187,6 +187,19 @@ it('belanja Rp200.000 secara kredit: piutang Rp200.000, sisa limit Rp300.000, ka
         ->and($summary['non_cash_sales'])->toBe(0.0);
 });
 
+it('menetapkan jatuh tempo tagihan tanggal 20 bulan berikutnya', function (string $saleDate, string $dueDate) {
+    $this->travelTo($saleDate.' 10:00:00');
+    creditCheckout(1);
+
+    expect(MemberReceivable::sole()->due_date->toDateString())->toBe($dueDate)
+        ->and($this->service->summary($this->member->refresh())['next_due_date'])->toBe($dueDate);
+})->with([
+    'awal bulan' => ['2026-11-01', '2026-12-20'],
+    'tepat tanggal 20' => ['2026-11-20', '2026-12-20'],
+    'akhir tahun' => ['2026-12-31', '2027-01-20'],
+    'akhir Januari' => ['2027-01-31', '2027-02-20'],
+]);
+
 it('menolak belanja Rp350.000 berikutnya karena melewati sisa limit', function () {
     creditCheckout(4);
     creditCheckout(7)->assertSet('showConfirmationModal', false);
@@ -490,4 +503,156 @@ it('#5c jurnal pelunasan kredit yang gagal tercatat, lalu dibuat setelah akun di
 
     expect($failure->fresh()->isResolved())->toBeTrue()
         ->and(JournalEntry::where('reference_type', MemberReceivablePayment::class)->where('reference_id', $payment->id)->exists())->toBeTrue();
+});
+
+/** Saldo akun menurut semua jurnal otomatis (debit - kredit). */
+function ledgerBalance(string $code): float
+{
+    $details = JournalEntryDetail::where('chart_of_account_id', ChartOfAccount::where('code', $code)->value('id'));
+
+    return (float) (clone $details)->sum('debit_amount') - (float) $details->sum('credit_amount');
+}
+
+function writeOffSole(): void
+{
+    test()->service->writeOff(MemberReceivable::sole(), test()->user, 'Macet', 'SK-1', (int) ChartOfAccount::where('code', '5299')->value('id'));
+}
+
+it('menahan penghapusan anggota yang masih berutang, dan mengizinkannya setelah lunas', function () {
+    creditCheckout(4);
+
+    expect(fn () => $this->member->delete())->toThrow(RuntimeException::class, 'masih punya tagihan belanja kredit Rp 200.000')
+        ->and($this->member->fresh()->trashed())->toBeFalse();
+
+    $this->service->receivePayment($this->member, 200000, MemberReceivablePayment::METHOD_CASH, $this->user, shift: $this->shift);
+    $this->member->delete();
+
+    expect(Member::find($this->member->id))->toBeNull();
+});
+
+it('menolak membatalkan pelunasan yang tagihannya sudah dihapus buku', function () {
+    creditCheckout(4);
+    $payment = $this->service->receivePayment($this->member, 50000, MemberReceivablePayment::METHOD_CASH, $this->user, shift: $this->shift);
+    writeOffSole();
+
+    expect(fn () => $this->service->cancelPayment($payment, $this->user, 'Salah input'))->toThrow(RuntimeException::class, 'sudah dihapus buku')
+        ->and($payment->refresh()->status)->toBe(MemberReceivablePayment::STATUS_CONFIRMED)
+        ->and($this->service->ledger($this->member)->last()['balance'])->toBe(0.0)
+        ->and(ledgerBalance('1103'))->toBe(0.0);
+});
+
+it('menolak menghapus atau membatalkan transaksi yang tagihannya sudah dihapus buku', function (Closure $change) {
+    creditCheckout(4);
+    writeOffSole();
+
+    expect(fn () => $change(PosTransaction::sole()))->toThrow(RuntimeException::class, 'sudah dihapus buku')
+        ->and(PosTransaction::sole()->status)->toBe('completed')
+        ->and($this->product->refresh()->stock_quantity)->toBe(46)
+        ->and(ledgerBalance('1103'))->toBe(0.0);
+})->with([
+    'hapus' => [fn (PosTransaction $transaction) => $transaction->delete()],
+    'hapus permanen' => [fn (PosTransaction $transaction) => $transaction->forceDelete()],
+    'batal' => [fn (PosTransaction $transaction) => $transaction->update(['status' => 'cancelled'])],
+    'retur' => [fn (PosTransaction $transaction) => app(PosRefundService::class)->refund($transaction, test()->user, 'Rusak')],
+]);
+
+it('membukukan lagi piutang saat transaksi kredit dipulihkan, berapa kali pun', function (Closure $off, Closure $on) {
+    creditCheckout(4);
+
+    foreach ([1, 2] as $round) {
+        $off(PosTransaction::sole());
+        expect(ledgerBalance('1103'))->toBe(0.0)->and($this->service->outstandingTotal($this->member->id))->toBe(0.0);
+
+        $on(PosTransaction::withTrashed()->sole());
+        expect(ledgerBalance('1103'))->toBe(200000.0)
+            ->and(ledgerBalance('4101'))->toBe(-200000.0)
+            ->and(ledgerBalance('1111'))->toBe(-160000.0)
+            ->and($this->service->outstandingTotal($this->member->id))->toBe(200000.0);
+    }
+})->with([
+    'hapus lalu pulihkan' => [fn (PosTransaction $t) => $t->delete(), fn (PosTransaction $t) => $t->restore()],
+    'batal lalu aktif lagi' => [fn (PosTransaction $t) => $t->update(['status' => 'cancelled']), fn (PosTransaction $t) => $t->update(['status' => 'completed'])],
+]);
+
+it('memajukan tagihan lama yang masih terbuka ke tanggal 20 tanpa membuat anggota mendadak menunggak', function (string $status, string $before, string $after) {
+    $this->travelTo('2026-12-25 10:00:00');
+    creditCheckout(1);
+    MemberReceivable::sole()->forceFill(['due_date' => $before, 'status' => $status])->save();
+
+    (require database_path('migrations/2026_12_25_090000_move_open_member_receivable_due_dates_to_20.php'))->up();
+
+    expect(MemberReceivable::sole()->due_date->toDateString())->toBe($after);
+})->with([
+    'terbuka, belum lewat' => ['open', '2027-01-25', '2027-01-20'],
+    'terbuka, tanggal 20 sudah lewat' => ['open', '2026-12-25', '2026-12-25'],
+    'sudah lunas' => ['paid', '2027-01-25', '2027-01-25'],
+]);
+
+it('retur belanja yang dilunasi transfer meminta laci, dan laci itu berkurang', function () {
+    creditCheckout(4);
+    $payment = $this->service->receivePayment($this->member, 200000, MemberReceivablePayment::METHOD_BANK_TRANSFER, $this->user, reference: 'TF-1');
+    $this->service->confirmPayment($payment, $this->user);
+    $before = expectedCash();
+
+    expect(app(PosRefundService::class)->needsRefundSource(PosTransaction::sole()))->toBeTrue();
+    app(PosRefundService::class)->refund(PosTransaction::sole(), $this->user, 'Rusak', $this->shift->id);
+
+    $refund = MemberReceivablePayment::where('direction', MemberReceivablePayment::DIRECTION_REFUND)->sole();
+    expect($refund->pos_shift_id)->toBe($this->shift->id)
+        ->and(expectedCash())->toBe($before - 200000.0)
+        ->and(ledgerBalance('1101'))->toBe(-200000.0)
+        ->and(ledgerBalance('1103'))->toBe(0.0);
+});
+
+it('menahan hapus buku selama transfer pelunasannya menunggu konfirmasi', function () {
+    creditCheckout(4);
+    $payment = $this->service->receivePayment($this->member, 50000, MemberReceivablePayment::METHOD_BANK_TRANSFER, $this->user, reference: 'TF-1');
+
+    expect(fn () => writeOffSole())->toThrow(RuntimeException::class, 'menunggu konfirmasi')
+        ->and(MemberReceivable::sole()->status)->toBe(MemberReceivable::STATUS_OPEN);
+
+    $this->service->confirmPayment($payment, $this->user);
+    writeOffSole();
+
+    expect(MemberReceivable::sole()->status)->toBe(MemberReceivable::STATUS_WRITTEN_OFF)
+        ->and(ledgerBalance('5299'))->toBe(150000.0);
+});
+
+it('menolak mengaktifkan lagi transaksi kredit milik anggota yang sudah dihapus', function (Closure $off, Closure $on) {
+    creditCheckout(4);
+    $off(PosTransaction::sole());
+    $this->member->delete();
+    $before = PosTransaction::withTrashed()->sole();
+
+    expect(fn () => $on(PosTransaction::withTrashed()->sole()))->toThrow(RuntimeException::class, 'anggotanya sudah dihapus');
+
+    $after = PosTransaction::withTrashed()->sole();
+    expect($after->status)->toBe($before->status)
+        ->and($after->trashed())->toBe($before->trashed())
+        ->and($this->product->refresh()->stock_quantity)->toBe(50);
+
+    $this->member->restore();
+    $on(PosTransaction::withTrashed()->sole());
+    expect($this->service->outstandingTotal($this->member->id))->toBe(200000.0);
+})->with([
+    'hapus lalu pulihkan' => [fn (PosTransaction $t) => $t->delete(), fn (PosTransaction $t) => $t->restore()],
+    'batal lalu aktif lagi' => [fn (PosTransaction $t) => $t->update(['status' => 'cancelled']), fn (PosTransaction $t) => $t->update(['status' => 'completed'])],
+]);
+
+it('membuat ulang jurnal pelunasan yang gagal walau pembayarannya sudah dialihkan ke tagihan lain', function () {
+    creditCheckout(4);
+    creditCheckout(2);
+    $first = PosTransaction::orderBy('id')->first();
+    $cash = ChartOfAccount::where('code', '1101')->sole();
+    $cash->update(['code' => '1101-X']);
+
+    $payment = $this->service->receivePayment($this->member, 50000, MemberReceivablePayment::METHOD_CASH, $this->user, shift: $this->shift);
+    app(PosRefundService::class)->refund($first, $this->user, 'Rusak');
+    $cash->update(['code' => '1101']);
+
+    $failure = JournalFailure::query()->unresolved()->where('kind', JournalFailure::KIND_CREDIT_PAYMENT)->sole();
+    expect($payment->allocations()->count())->toBe(2)
+        ->and(app(JournalFailureService::class)->retry($failure))->toBeTrue()
+        ->and(ledgerBalance('1101'))->toBe(50000.0)
+        ->and(ledgerBalance('1103'))->toBe($this->service->outstandingTotal($this->member->id));
 });

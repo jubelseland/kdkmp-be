@@ -91,8 +91,8 @@
                             </div>
                             <h3 class="app-pos-card-name" x-text="product.name"></h3>
                             <div class="app-pos-card-row">
-                                <p class="app-pos-card-price" x-text="money(unitPrice(product))"></p>
-                                <span class="app-pos-card-stock" x-text="'stok ' + stockLeft(product)"
+                                <p class="app-pos-card-price" x-text="money(unitPrice(product)) + (product.is_weighed ? '/kg' : '')"></p>
+                                <span class="app-pos-card-stock" x-text="stockLabel(product)"
                                     x-bind:class="stockLeft(product) <= 0 ? 'text-danger-600' : ''"></span>
                             </div>
                             <span x-show="isLowStock(product)" x-cloak class="app-pos-ribbon" aria-label="Stok menipis">
@@ -105,6 +105,7 @@
                         </div>
                     </template>
                 </div>
+                <p class="px-3 py-2 text-sm text-danger-600" x-show="error && cart.length === 0" x-cloak x-text="error"></p>
                 <p x-show="products.length === 0" class="py-10 text-center text-sm text-gray-500">
                     Produk tidak ditemukan.
                 </p>
@@ -177,7 +178,7 @@
 
             <div class="app-pos-cart-body" x-show="cart.length > 0" x-cloak>
                 <div class="app-pos-lines">
-                    <template x-for="line in cart" :key="line.product.id + '-' + (line.unit.id ?? 'x') + '-' + line.unit.label">
+                    <template x-for="line in cart" :key="line.key">
                         <div class="app-pos-line">
                             <div class="app-pos-line-image">
                                 <img x-show="line.product.image" x-bind:src="line.product.image" alt="">
@@ -186,7 +187,7 @@
                             <div class="min-w-0">
                                 <h4 class="app-pos-line-name" x-text="line.product.name"></h4>
                                 <p class="app-pos-line-meta">
-                                    <span x-text="money(price(line)) + ' / ' + line.unit.label"></span>
+                                    <span x-text="money(price(line)) + ' / ' + unitLabel(line)"></span>
                                 </p>
                                 <p class="text-xs text-warning-600" x-show="stockLeft(line.product) < 0">
                                     Stok tercatat kurang, tetap bisa dijual
@@ -194,7 +195,7 @@
                             </div>
                             <div class="app-pos-line-total" x-text="money(lineTotal(line))"></div>
                             <div class="app-pos-line-controls">
-                                <div class="app-pos-qty">
+                                <div class="app-pos-qty" x-show="line.grams === null">
                                     <button type="button" aria-label="Kurangi jumlah" x-on:click="adjustQuantity(line, -1)">−</button>
                                     <input type="number" min="1" inputmode="numeric" aria-label="Jumlah"
                                         x-bind:value="line.quantity"
@@ -271,6 +272,25 @@
                     </x-filament::button>
                 </div>
             </div>
+        </div>
+    </div>
+
+    {{-- Timbang: berat diketik kasir, satu penimbangan menjadi satu baris. --}}
+    <div x-show="weighing" x-cloak class="app-pos-overlay" x-on:keydown.escape.window="weighing = null">
+        <div class="app-pos-dialog max-w-sm">
+            <form class="space-y-4 p-6" x-on:submit.prevent="addWeighed()">
+                <h2 class="app-pos-dialog-title" x-text="'Timbang ' + (weighing?.product.name ?? '')"></h2>
+                <label class="block">
+                    <span class="app-pos-label" x-text="'Berat (kg), ' + (weighing ? money(unitPrice(weighing.product)) : '') + ' per kg'"></span>
+                    <input type="text" inputmode="decimal" autocomplete="off" x-ref="weightInput" x-model="weight"
+                        placeholder="Contoh: 1,25" class="app-pos-input">
+                </label>
+                <p class="text-sm text-danger-600" x-show="weightError" x-text="weightError"></p>
+                <div class="flex gap-3">
+                    <button type="button" class="app-pos-btn app-pos-btn-gray flex-1" x-on:click="weighing = null">Batal</button>
+                    <button type="submit" class="app-pos-btn app-pos-btn-primary flex-1">Masukkan</button>
+                </div>
+            </form>
         </div>
     </div>
 

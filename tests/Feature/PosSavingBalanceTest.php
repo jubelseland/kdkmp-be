@@ -18,11 +18,13 @@ use App\Models\ProductStockLayer;
 use App\Models\Role;
 use App\Models\SavingAccount;
 use App\Models\SavingBalancePayment;
+use App\Models\SavingTransaction;
 use App\Models\SavingType;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\PosRefundService;
 use App\Services\PosShiftService;
+use App\Services\SavingTransactionSettlementService;
 use App\Support\PermissionTeam;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -364,4 +366,17 @@ it('memotong ulang saldo saat transaksi POS yang dihapus dipulihkan, dan menolak
 
     expect((float) $this->account->fresh()->balance)->toBe(85000.0)
         ->and(SavingBalancePayment::sole()->isRefunded())->toBeFalse();
+});
+
+it('menolak membatalkan potongan belanja dari menu transaksi simpanan; saldo hanya kembali lewat retur', function () {
+    posSavingCart()->call('checkout', null, '482915');
+    $transaction = PosTransaction::sole();
+    $deduction = SavingTransaction::latest('id')->firstOrFail();
+
+    expect(fn () => app(SavingTransactionSettlementService::class)->cancelLastConfirmed($deduction, 'Salah input'))
+        ->toThrow(RuntimeException::class, 'retur belanjanya')
+        ->and((float) $this->account->fresh()->balance)->toBe(85000.0);
+
+    app(PosRefundService::class)->refund($transaction, $this->user, 'Rusak');
+    expect((float) $this->account->fresh()->balance)->toBe(100000.0);
 });

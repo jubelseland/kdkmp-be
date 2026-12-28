@@ -5,6 +5,7 @@ namespace App\Observers;
 use App\Models\Product;
 use App\Models\Store;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 class ProductObserver
 {
@@ -204,6 +205,16 @@ class ProductObserver
     public function updated(Product $product): void
     {
         //
+    }
+
+    /**
+     * Barang titipan yang pernah diterima punya nota, hitungan, dan hak penitip, jadi hanya boleh dinonaktifkan.
+     */
+    public function deleting(Product $product): void
+    {
+        if ($product->is_consignment && $product->consignmentReceiptItems()->exists()) {
+            throw new RuntimeException("{$product->name} adalah barang titipan anggota, jadi tidak bisa dihapus. Nonaktifkan di Titipan Anggota.");
+        }
     }
 
     /**

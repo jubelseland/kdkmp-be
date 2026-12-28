@@ -32,6 +32,7 @@ class ProductFavoriteController extends Controller
             $user = $request->user();
 
             $products = Product::query()
+                ->ownGoods()
                 ->where('cooperative_id', (int) $user->shoppingCooperativeId())
                 ->where('is_active', true)
                 ->whereHas('favorites', fn ($favorites) => $favorites->where('user_id', $user->id))

@@ -8,7 +8,11 @@ use App\Filament\Resources\MemberReceivablePayments\MemberReceivablePaymentResou
 use App\Filament\Resources\MemberReceivablePayments\Pages\ListMemberReceivablePayments;
 use App\Filament\Resources\MemberReceivables\MemberReceivableResource;
 use App\Filament\Resources\MemberReceivables\Pages\ListMemberReceivables;
+use App\Filament\Resources\Members\Pages\EditMember;
+use App\Filament\Resources\Members\Pages\ViewMember;
+use App\Filament\Resources\PosTransactions\Pages\ListPosTransactions;
 use App\Filament\Resources\PosTransactions\PosTransactionResource;
+use App\Filament\Resources\SavingTransactions\Pages\ListSavingTransactions;
 use App\Filament\Support\RowActions;
 use App\Models\Cooperative;
 use App\Models\Member;
@@ -18,6 +22,7 @@ use App\Models\MemberReceivablePayment;
 use App\Models\PaymentMethod;
 use App\Models\PosTransaction;
 use App\Models\SavingAccount;
+use App\Models\SavingTransaction;
 use App\Models\SavingType;
 use App\Models\Store;
 use App\Models\User;
@@ -504,4 +509,48 @@ describe('nomor transaksi di tabel tagihan', function () {
 
         expect($column->getUrl())->toBeNull();
     });
+});
+
+it('menahan tombol hapus anggota yang masih berutang dengan pesan jelas', function (string $page) {
+    Livewire::test($page, ['record' => $this->member->getKey()])
+        ->callAction('delete')
+        ->assertNotified('Anggota tidak dihapus');
+
+    expect($this->member->fresh()->trashed())->toBeFalse();
+})->with([
+    'halaman detail' => [ViewMember::class],
+    'halaman ubah' => [EditMember::class],
+]);
+
+it('menahan hapus massal transaksi kasir yang tagihannya sudah dihapus buku', function () {
+    $this->receivable->forceFill(['status' => MemberReceivable::STATUS_WRITTEN_OFF])->save();
+    $transaction = $this->receivable->posTransaction;
+
+    Livewire::test(ListPosTransactions::class)
+        ->loadTable()
+        ->selectTableRecords([$transaction->id])
+        ->callAction(TestAction::make('delete')->table()->bulk())
+        ->assertNotified('Transaksi tidak dihapus');
+
+    expect($transaction->fresh()->trashed())->toBeFalse();
+});
+
+it('menampilkan saldo simpanan yang ditahan penarikan di ringkasan pelunasan', function () {
+    $html = view('filament.member-credit.payment-summary', [
+        'member' => $this->member,
+        'method' => MemberReceivablePayment::METHOD_SAVING_DEDUCTION,
+        'preview' => ['savings_held' => 250000.0, 'savings_balance' => 300000.0, 'has_savings_account' => true, 'max_amount' => 50000.0, 'outstanding' => 200000.0, 'pending_transfers' => 0.0],
+    ])->render();
+
+    expect($html)->toContain('Rp250.000 ditahan untuk penarikan')->toContain('Paling banyak bisa dibayar: Rp50.000');
+});
+
+it('menyembunyikan tombol Batalkan untuk potongan simpanan yang melunasi kredit', function () {
+    $type = SavingType::create(['cooperative_id' => $this->cooperative->id, 'name' => 'Simpanan Sukarela', 'code' => 'simpanan-sukarela', 'minimum_amount' => 0, 'is_mandatory' => false, 'is_withdrawable' => true, 'is_active' => true]);
+    SavingAccount::create(['cooperative_id' => $this->cooperative->id, 'member_id' => $this->member->id, 'saving_type_id' => $type->id, 'account_number' => 'SK-9', 'balance' => 300000, 'total_deposits' => 300000, 'total_withdrawals' => 0]);
+    app(MemberCreditService::class)->receivePayment($this->member, 200000, MemberReceivablePayment::METHOD_SAVING_DEDUCTION, $this->manager);
+
+    Livewire::test(ListSavingTransactions::class)
+        ->loadTable()
+        ->assertActionHidden(TestAction::make('cancel')->table(SavingTransaction::sole()));
 });

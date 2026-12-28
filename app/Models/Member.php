@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Helpers\NumberGenerator;
+use App\Services\Consignment\ConsignmentAccess;
+use App\Services\MemberCreditService;
 use App\Services\NotificationService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
@@ -94,6 +96,12 @@ class Member extends Model
             }
         });
 
+        // Anggota yang dihapus tidak bisa lagi membayar atau meretur, jadi tagihannya harus selesai dulu.
+        static::deleting(function (Member $member): void {
+            app(MemberCreditService::class)->assertMemberCanBeDeleted($member);
+            app(ConsignmentAccess::class)->assertMemberCanBeDeleted($member);
+        });
+
         static::created(function ($member) {
             // Send notification to admin saat ada member baru
             NotificationService::notifyAdminsNewMember($member);
@@ -151,6 +159,12 @@ class Member extends Model
 
         // Create Simpanan Pokok obligation (invoice)
         $this->createSimpananPokokObligation();
+    }
+
+    /** Barang titipan milik anggota ini di toko koperasi. */
+    public function consignedProducts(): HasMany
+    {
+        return $this->hasMany(Product::class, 'consignor_member_id')->consigned();
     }
 
     /**

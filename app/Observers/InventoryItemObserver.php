@@ -2,9 +2,12 @@
 
 namespace App\Observers;
 
+use App\Exceptions\StockDocumentException;
 use App\Models\Inventory;
 use App\Models\InventoryItem;
 use App\Models\JournalEntry;
+use App\Models\Product;
+use App\Models\ProductStockLayer;
 use App\Models\StockMovement;
 use App\Services\AutoJournalService;
 use App\Services\ProductFifoStockService;
@@ -14,12 +17,29 @@ use Illuminate\Support\Facades\Log;
 
 class InventoryItemObserver
 {
+    /** Stok titipan anggota hanya bergerak lewat Titipan Anggota, karena barangnya bukan milik koperasi. */
+    public function creating(InventoryItem $inventoryItem): void
+    {
+        $product = Product::withTrashed()->find($inventoryItem->product_id);
+
+        if ($product?->is_consignment) {
+            throw new StockDocumentException("{$product->name} adalah titipan anggota. Catat lewat menu Titipan Anggota.");
+        }
+    }
+
     /**
      * Handle the InventoryItem "created" event.
      */
     public function created(InventoryItem $inventoryItem): void
     {
-        $this->applyStockChange($inventoryItem, $this->resolveDeltaForType($inventoryItem), false, 'created');
+        DB::transaction(function () use ($inventoryItem): void {
+            if ($product = $this->lockProduct($inventoryItem)) {
+                // Stok di form bisa sudah usang saat disimpan; jurnal penyesuaian memakai stok sebenarnya.
+                $inventoryItem->forceFill(['stock' => (int) $product->stock_quantity])->saveQuietly();
+            }
+
+            $this->applyStockChange($inventoryItem, $this->resolveDeltaForType($inventoryItem), false, 'created');
+        });
 
         // Trigger journal creation after item is created
         $this->triggerJournalCreation($inventoryItem);
@@ -30,7 +50,21 @@ class InventoryItemObserver
      */
     public function updated(InventoryItem $inventoryItem): void
     {
+        if ($inventoryItem->isDirty('product_id')) {
+            throw new StockDocumentException('Produk pada baris yang sudah disimpan tidak bisa diganti. Hapus barisnya, lalu tambahkan produk yang benar.');
+        }
+
         $delta = $this->resolveDeltaForUpdate($inventoryItem);
+
+        if ($delta !== 0 && $inventoryItem->inventory?->type === 'adjustment') {
+            throw new StockDocumentException('Jumlah penyesuaian yang sudah disimpan tidak bisa diubah. Buat dokumen penyesuaian baru.');
+        }
+
+        if ($inventoryItem->inventory?->type === 'in' && ($delta !== 0 || $inventoryItem->isDirty('cost_price'))) {
+            $this->updateInbound($inventoryItem, $delta);
+
+            return;
+        }
 
         if ($delta !== 0) {
             $this->applyStockChange($inventoryItem, $delta, false, 'updated');
@@ -38,26 +72,85 @@ class InventoryItemObserver
     }
 
     /**
+     * Koreksi barang masuk. Selama barangnya belum ada yang keluar, lapisan FIFO dibuat ulang sesuai nota terbaru
+     * sehingga nilainya sama dengan jurnal. Bila sudah ada yang keluar, harga modalnya sudah terpakai di penjualan.
+     */
+    protected function updateInbound(InventoryItem $inventoryItem, int $delta): void
+    {
+        DB::transaction(function () use ($inventoryItem, $delta): void {
+            $product = $this->lockProduct($inventoryItem);
+
+            if ($this->inboundIsIntact($inventoryItem, (int) $inventoryItem->getOriginal('quantity'))) {
+                $this->applyStockChange($inventoryItem, $delta, true, 'updated', skipInboundLayers: true);
+                app(ProductFifoStockService::class)->replaceInboundLayers($inventoryItem);
+
+                return;
+            }
+
+            if ($inventoryItem->isDirty('cost_price')) {
+                throw new StockDocumentException("Harga beli «{$product?->name}» tidak bisa diubah karena sebagian barangnya sudah keluar.");
+            }
+
+            // Mengurangi jumlah akan memotong lapisan pembelian lain yang harganya bisa berbeda dari nota ini.
+            if ($delta < 0) {
+                throw new StockDocumentException("Jumlah «{$product?->name}» tidak bisa dikurangi karena sebagian barangnya sudah keluar. Gunakan dokumen Keluar atau Penyesuaian.");
+            }
+
+            $this->applyStockChange($inventoryItem, $delta, false, 'updated');
+        });
+    }
+
+    /**
      * Handle the InventoryItem "deleted" event.
      */
     public function deleted(InventoryItem $inventoryItem): void
     {
+        // Menghapus baris penyesuaian tidak mengembalikan stok maupun jurnalnya, jadi tidak diizinkan.
+        if ($inventoryItem->inventory?->type === 'adjustment') {
+            throw new StockDocumentException('Baris penyesuaian yang sudah disimpan tidak bisa dihapus. Buat dokumen penyesuaian baru.');
+        }
+
         $delta = $this->resolveDeltaForDeletion($inventoryItem);
 
         if ($delta === 0) {
             return;
         }
 
-        $skipInboundShrinkFifo = false;
-        if ($inventoryItem->inventory?->type === 'in') {
-            app(ProductFifoStockService::class)->deleteLayersForInventoryItem(
-                (int) $inventoryItem->id,
-                $inventoryItem->product_id ? (int) $inventoryItem->product_id : null
-            );
-            $skipInboundShrinkFifo = true;
-        }
+        DB::transaction(function () use ($inventoryItem, $delta): void {
+            $product = $this->lockProduct($inventoryItem);
+            $isInbound = $inventoryItem->inventory?->type === 'in';
 
-        $this->applyStockChange($inventoryItem, $delta, $skipInboundShrinkFifo, 'deleted');
+            if ($isInbound && $product) {
+                if (! $this->inboundIsIntact($inventoryItem, (int) $inventoryItem->quantity)) {
+                    throw new StockDocumentException("Baris «{$product->name}» tidak bisa dihapus karena sebagian barangnya sudah keluar. Gunakan dokumen Keluar atau Penyesuaian.");
+                }
+
+                app(ProductFifoStockService::class)->deleteLayersForInventoryItem((int) $inventoryItem->id, (int) $product->id);
+            }
+
+            $this->applyStockChange($inventoryItem, $delta, $isInbound, 'deleted');
+        });
+    }
+
+    /** Seluruh barang dari baris ini masih ada di lapisan FIFO-nya. */
+    protected function inboundIsIntact(InventoryItem $inventoryItem, int $quantity): bool
+    {
+        return (int) ProductStockLayer::query()
+            ->where('inventory_item_id', $inventoryItem->id)
+            ->where('product_id', $inventoryItem->product_id)
+            ->sum('quantity_remaining') === $quantity;
+    }
+
+    /** Kunci baris produk supaya penjualan yang terjadi bersamaan menunggu, lalu pakai stok terbarunya. */
+    protected function lockProduct(InventoryItem $inventoryItem): ?Product
+    {
+        $product = $inventoryItem->product_id
+            ? Product::query()->whereKey($inventoryItem->product_id)->lockForUpdate()->first()
+            : null;
+
+        $inventoryItem->setRelation('product', $product);
+
+        return $product;
     }
 
     /**
@@ -130,19 +223,27 @@ class InventoryItemObserver
     /**
      * Apply stock delta to related product safely.
      */
-    protected function applyStockChange(InventoryItem $inventoryItem, int $delta, bool $skipInboundShrinkFifo = false, string $context = 'created'): void
+    protected function applyStockChange(InventoryItem $inventoryItem, int $delta, bool $skipInboundShrinkFifo = false, string $context = 'created', bool $skipInboundLayers = false): void
     {
         if ($delta === 0 || ! $inventoryItem->product) {
             return;
         }
 
-        $product = $inventoryItem->product;
         $inventory = $inventoryItem->inventory;
 
-        DB::transaction(function () use ($product, $delta, $inventory, $inventoryItem, $skipInboundShrinkFifo, $context) {
-            $product->refresh();
+        DB::transaction(function () use ($delta, $inventory, $inventoryItem, $skipInboundShrinkFifo, $context, $skipInboundLayers) {
+            $product = $this->lockProduct($inventoryItem);
+            if (! $product) {
+                return;
+            }
+
             $currentStock = (int) ($product->stock_quantity ?? 0);
-            $newStock = max(0, $currentStock + $delta);
+
+            if ($currentStock + $delta < 0) {
+                throw new StockDocumentException("Stok «{$product->name}» hanya {$currentStock} {$product->unit}, tidak bisa dikurangi ".abs($delta).'.');
+            }
+
+            $newStock = $currentStock + $delta;
 
             $fifo = app(ProductFifoStockService::class);
 
@@ -187,11 +288,10 @@ class InventoryItemObserver
 
             $product->forceFill($updateData)->save();
 
-            if ($inventory && $inventory->type === 'in' && $delta > 0) {
+            if ($inventory && $inventory->type === 'in' && $delta > 0 && ! $skipInboundLayers) {
                 $fifo->addInboundFromInventoryItem($inventoryItem, $delta);
             }
 
-            // Selisih nyata (stok tidak pernah di bawah 0), bukan delta yang diminta.
             app(StockMovementService::class)->record(
                 $product,
                 $context === 'deleted' ? StockMovement::TYPE_DELETE : (string) ($inventory?->type ?? StockMovement::TYPE_ADJUSTMENT),

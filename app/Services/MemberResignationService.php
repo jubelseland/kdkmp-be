@@ -14,6 +14,7 @@ use App\Models\SavingObligation;
 use App\Models\SavingTransaction;
 use App\Models\SavingWithdrawal;
 use App\Repositories\Contracts\MemberResignationRepositoryInterface;
+use App\Services\Consignment\ConsignmentAccess;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -88,6 +89,20 @@ class MemberResignationService
 
         $this->assertNoOutstandingLoan((int) $member->id);
         app(MemberCreditService::class)->assertNoOutstandingReceivable((int) $member->id);
+        $this->assertNoConsignment((int) $member->id);
+    }
+
+    /** Penitip yang barangnya masih di toko atau haknya belum dibayar tidak bisa keluar. */
+    private function assertNoConsignment(int $memberId): void
+    {
+        $obstacle = app(ConsignmentAccess::class)->memberObligation($memberId);
+
+        if ($obstacle !== null) {
+            throw MemberResignationOperationException::unprocessable(
+                "Pengunduran diri ditahan karena {$obstacle}. Selesaikan titipannya terlebih dahulu.",
+                'resignation.has_consignment',
+            );
+        }
     }
 
     public function cancel(Member $member, int $resignationId): void
@@ -158,6 +173,7 @@ class MemberResignationService
 
             $this->assertNoOutstandingLoan((int) $resignation->member_id);
             app(MemberCreditService::class)->assertNoOutstandingReceivable((int) $resignation->member_id);
+            $this->assertNoConsignment((int) $resignation->member_id);
             $this->assertNoUnsettledSavings((int) $resignation->member_id);
 
             $resignation->update([

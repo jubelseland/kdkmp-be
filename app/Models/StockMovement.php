@@ -34,6 +34,15 @@ class StockMovement extends Model
 
     public const TYPE_RESTORE = 'restore';
 
+    /** Setoran barang titipan anggota. */
+    public const TYPE_CONSIGN_IN = 'consign_in';
+
+    /** Barang titipan kembali ke penitip. */
+    public const TYPE_CONSIGN_RETURN = 'consign_return';
+
+    /** Barang titipan kedaluwarsa, rusak, atau hilang menurut hitungan sisa. */
+    public const TYPE_CONSIGN_LOSS = 'consign_loss';
+
     /** @var array<string, string> */
     public const TYPE_LABELS = [
         self::TYPE_OPENING => 'Saldo awal',
@@ -46,6 +55,9 @@ class StockMovement extends Model
         self::TYPE_CANCEL => 'Batal',
         self::TYPE_DELETE => 'Hapus',
         self::TYPE_RESTORE => 'Pulihkan',
+        self::TYPE_CONSIGN_IN => 'Titip masuk',
+        self::TYPE_CONSIGN_RETURN => 'Retur konsinyasi',
+        self::TYPE_CONSIGN_LOSS => 'Titipan rusak/hilang',
     ];
 
     protected $fillable = [
@@ -95,6 +107,14 @@ class StockMovement extends Model
     public function typeLabel(): string
     {
         return self::TYPE_LABELS[$this->type] ?? $this->type;
+    }
+
+    /** Tanggal pembelian di dokumen barang masuk; `occurred_at` adalah waktu stoknya dicatat. */
+    public function purchaseDate(): ?string
+    {
+        return $this->type === self::TYPE_IN && $this->reference instanceof Inventory
+            ? $this->reference->purchased_at?->format('d/m/Y')
+            : null;
     }
 
     public function quantityIn(): int

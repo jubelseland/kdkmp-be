@@ -1,6 +1,6 @@
 /*
  * Hitungan harga kasir offline. Aturannya sama dengan ProductUnit::effectivePrice() dan
- * Pos::resolveDiscountFromInputs() di server; tests/Feature/PosOfflineMathTest.php menjaga keduanya tetap sama.
+ * Pos::resolveDiscountFromInputs(), dan App\Support\ConsignmentPricing di server; tests/Feature/PosOfflineMathTest.php menjaga keduanya tetap sama.
  * Hanya fungsi murni tanpa akses DOM, jadi bisa dijalankan di browser maupun Node.
  */
 (function (root) {
@@ -56,7 +56,45 @@
         };
     }
 
-    const api = { effectivePrice, parseRupiah, cartTotals };
+    // Harga satu penimbangan: harga per kg dikali berat, dibulatkan ke rupiah.
+    function weighedPrice(pricePerKg, grams) {
+        return roundTo((Number(pricePerKg) * grams) / 1000, 0);
+    }
+
+    // Berat dari isian kasir dalam gram ("1,25" = 1250), atau null bila tidak masuk akal.
+    function parseGrams(value) {
+        const text = String(value ?? "").trim().replace(",", ".");
+
+        if (!/^\d+(\.\d{1,3})?$/.test(text)) {
+            return null;
+        }
+
+        const grams = Math.round(Number(text) * 1000);
+
+        return grams > 0 && grams <= 10000000 ? grams : null;
+    }
+
+    // Hak penitip untuk satu baris. normalAmount = harga jual normal tanpa diskon, priceUnits = buah atau kg.
+    function consignorPayable(consignment, normalAmount, priceUnits) {
+        const value = Number(consignment.value);
+        const exact = {
+            margin: value * priceUnits,
+            percent: (normalAmount * (100 - value)) / 100,
+            nominal: normalAmount - value * priceUnits,
+        }[consignment.scheme];
+
+        return Math.max(0, roundTo(exact ?? 0, 0));
+    }
+
+    // Diskon transaksi terbesar yang tidak mengurangi hak penitip. payable null = barang milik koperasi.
+    function maxDiscount(lines) {
+        return lines.reduce(
+            (sum, line) => sum + (line.payable === null ? line.subtotal : Math.max(0, line.subtotal - line.payable)),
+            0,
+        );
+    }
+
+    const api = { effectivePrice, parseRupiah, cartTotals, weighedPrice, parseGrams, consignorPayable, maxDiscount };
 
     if (typeof module !== "undefined" && module.exports) {
         module.exports = api;

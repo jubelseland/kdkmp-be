@@ -32,7 +32,10 @@ class PosReceiptPayloadBuilder
             ],
             'items' => $order->details->map(function ($d) {
                 return [
-                    'product_name' => $d->product_name,
+                    // Barang timbangan: satuannya berat satu penimbangan, mis. "1,25 kg".
+                    'product_name' => $d->relationLoaded('product') && $d->product?->is_weighed
+                        ? trim("{$d->product_name} {$d->unit_label}")
+                        : $d->product_name,
                     'quantity' => $d->quantity,
                     'unit_price' => (float) $d->unit_price,
                     'discount_per_item' => (float) ($d->discount_per_item ?? 0),

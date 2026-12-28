@@ -3,6 +3,7 @@
 namespace App\Support\Shield;
 
 use App\Enums\RoleAudience;
+use App\Services\Consignment\ConsignmentAccess;
 use App\Services\MemberCreditService;
 use BezhanSalleh\FilamentShield\Facades\FilamentShield;
 use Filament\Resources\Resource;
@@ -408,7 +409,7 @@ final class ShieldPermissionUi
     {
         return array_filter([
             self::DOMAIN_SAVINGS => self::savingsReportPermissionOptions(),
-            self::DOMAIN_STORE => self::memberCreditPermissionOptions(),
+            self::DOMAIN_STORE => [...self::memberCreditPermissionOptions(), ...self::consignmentPermissionOptions()],
             self::DOMAIN_FINANCE => self::financeModulePermissionOptions(),
             self::DOMAIN_COOPERATIVE => self::dinasInputPermissionOptions(),
         ]);
@@ -509,6 +510,23 @@ final class ShieldPermissionUi
     }
 
     /**
+     * Titipan anggota (menu Titipan Anggota). Resource-nya juga dikecualikan dari Shield.
+     *
+     * @return array<string, string>
+     */
+    public static function consignmentPermissionOptions(): array
+    {
+        return self::pickCustomPermissions([
+            ConsignmentAccess::PERMISSION_RECEIVE,
+            ConsignmentAccess::PERMISSION_MANAGE_TERMS,
+            ConsignmentAccess::PERMISSION_RETURN,
+            ConsignmentAccess::PERMISSION_SETTLE,
+            ConsignmentAccess::PERMISSION_CANCEL_SETTLEMENT,
+            ConsignmentAccess::PERMISSION_VIEW_REPORT,
+        ]);
+    }
+
+    /**
      * Permission sensitif activity log (cakupan per koperasi).
      *
      * @return array<string, string>
@@ -531,6 +549,7 @@ final class ShieldPermissionUi
             ...array_keys(self::financeReportPermissionOptions()),
             ...array_keys(self::activitySensitivePermissionOptions()),
             ...array_keys(self::memberCreditPermissionOptions()),
+            ...array_keys(self::consignmentPermissionOptions()),
         ];
 
         return collect(self::customPermissionOptions())

@@ -6,6 +6,7 @@ use App\Models\Member;
 use App\Models\SavingAccount;
 use App\Models\SavingTransaction;
 use App\Services\SavingTransactionSettlementService;
+use App\Support\InternalMarkers;
 use App\Support\MediaUrl;
 use Carbon\Carbon;
 use Filament\Actions\Action;
@@ -36,7 +37,7 @@ class SavingTransactionsTable
      */
     private static function canBeCancelled(SavingTransaction $record): bool
     {
-        if ($record->confirmation_status !== 'confirmed' || $record->transaction_type === 'jasa') {
+        if ($record->confirmation_status !== 'confirmed' || $record->transaction_type === 'jasa' || InternalMarkers::isPaymentCounterpart($record->description)) {
             return false;
         }
 

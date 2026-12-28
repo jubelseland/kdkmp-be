@@ -1,7 +1,9 @@
 <?php
 
+use App\Enums\ConsignmentScheme;
 use App\Models\ProductUnit;
 use App\Models\ProductUnitTier;
+use App\Support\ConsignmentPricing;
 
 /**
  * Hitungan kasir offline (JS) harus sama dengan server (PHP), karena transaksi offline dikirim
@@ -69,4 +71,33 @@ it('memakai harga anggota sama dengan ProductUnit::effectivePrice', function (in
     'tier anggota' => [6, true],
     'tier umum' => [6, false],
     'tier tanpa harga anggota' => [12, true],
+]);
+
+it('menghitung hak penitip sama dengan ConsignmentPricing', function (string $scheme, float $value, float $normal, float $units) {
+    $js = offlineMath("m.consignorPayable({scheme: '{$scheme}', value: {$value}}, {$normal}, {$units})");
+
+    expect((float) $js)->toBe(ConsignmentPricing::payable(ConsignmentScheme::from($scheme), $value, $normal, $units));
+})->with([
+    'harga dasar' => ['margin', 10000, 36000, 3],
+    'komisi persen' => ['percent', 12.5, 33333, 3],
+    'komisi rupiah' => ['nominal', 1500, 36000, 3],
+    'timbangan' => ['margin', 8750, 12500, 1.255],
+    'timbangan komisi persen' => ['percent', 10, 15687.5, 1.255],
+]);
+
+it('membatasi diskon di titik yang sama dengan server', function (float $discount) {
+    $lines = [['subtotal' => 50000.0, 'payable' => null], ['subtotal' => 24000.0, 'payable' => 20000.0], ['subtotal' => 9000.0, 'payable' => 8500.0]];
+    $max = (float) offlineMath('m.maxDiscount('.json_encode($lines).')');
+
+    expect($discount > $max)->toBe(ConsignmentPricing::allocateDiscount($lines, $discount)['excess'] > 0);
+})->with([0.0, 50000.0, 54500.0, 54501.0, 83000.0]);
+
+it('membaca berat dan harga timbangan sama dengan server', function (string $input, ?int $grams) {
+    expect(offlineMath('m.parseGrams('.json_encode($input).')'))->toBe($grams);
+
+    if ($grams !== null) {
+        expect((float) offlineMath("m.weighedPrice(12750, {$grams})"))->toBe(ConsignmentPricing::weighedPrice(12750, $grams));
+    }
+})->with([
+    ['1,25', 1250], ['0.5', 500], ['2', 2000], ['0,001', 1], ['1,2345', null], ['0', null], ['', null], ['satu', null], ['-1', null],
 ]);

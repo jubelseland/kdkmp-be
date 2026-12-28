@@ -8,10 +8,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 
 class PosTransaction extends Model
 {
-    use SoftDeletes;
+    use SoftDeletes {
+        restore as private restoreRow;
+    }
 
     protected $fillable = [
         'transaction_number',
@@ -102,6 +105,39 @@ class PosTransaction extends Model
     public function receivable(): HasOne
     {
         return $this->hasOne(MemberReceivable::class);
+    }
+
+    /**
+     * Stok, hak penitip, dan simpanan diurus observer. Bila salah satunya gagal, transaksinya batal dipulihkan;
+     * tanpa ini pemulihan massal menyisakan transaksi aktif yang stoknya tidak pernah berkurang.
+     */
+    public function restore(): bool
+    {
+        return DB::transaction(fn (): bool => (bool) $this->restoreRow());
+    }
+
+    /** Sama seperti `restore()`: pembalikan stok dan penghapusannya berhasil atau batal bersama. */
+    public function delete(): ?bool
+    {
+        return DB::transaction(fn (): ?bool => parent::delete());
+    }
+
+    /** Struk lama yang digantikan transaksi ini, setelah sebagian barangnya dikembalikan pembeli. */
+    public function replacedTransaction(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'replaces_transaction_id')->withTrashed();
+    }
+
+    /** Struk pengganti berisi barang yang tidak dikembalikan. */
+    public function replacement(): HasOne
+    {
+        return $this->hasOne(self::class, 'replaces_transaction_id');
+    }
+
+    /** Catatan hak penitip dari barang titipan di transaksi ini. */
+    public function consignmentEntries(): HasMany
+    {
+        return $this->hasMany(ConsignmentEntry::class);
     }
 
     /**

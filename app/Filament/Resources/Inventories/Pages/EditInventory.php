@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Inventories\Pages;
 
+use App\Exceptions\StockDocumentException;
 use App\Filament\Resources\Inventories\InventoryResource;
 use App\Filament\Resources\Products\Concerns\ReturnsToStockCard;
 use App\Models\Inventory;
@@ -41,9 +42,23 @@ class EditInventory extends EditRecord
         $this->checkPostedJournal();
     }
 
-    protected function mutateFormDataBeforeSave(array $data): array
+    public function save(bool $shouldRedirect = true, bool $shouldSendSavedNotification = true): void
     {
-        // Check again before saving
+        try {
+            parent::save($shouldRedirect, $shouldSendSavedNotification);
+        } catch (StockDocumentException $exception) {
+            Notification::make()
+                ->title('Dokumen stok belum disimpan')
+                ->body($exception->getMessage())
+                ->danger()
+                ->persistent()
+                ->send();
+        }
+    }
+
+    /** Dijalankan sebelum baris produk disimpan, jadi dokumen berjurnal posting tidak mengubah stok sama sekali. */
+    protected function beforeSave(): void
+    {
         $postedJournal = $this->getPostedJournal();
 
         if ($postedJournal) {
@@ -56,8 +71,6 @@ class EditInventory extends EditRecord
 
             $this->halt();
         }
-
-        return $data;
     }
 
     protected function getPostedJournal(): ?JournalEntry

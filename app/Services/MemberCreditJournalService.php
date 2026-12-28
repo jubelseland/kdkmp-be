@@ -9,7 +9,9 @@ use App\Models\JournalEntry;
 use App\Models\JournalEntryDetail;
 use App\Models\JournalFailure;
 use App\Models\MemberReceivable;
+use App\Models\MemberReceivableAllocation;
 use App\Models\MemberReceivablePayment;
+use App\Support\ConcurrentUpdate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -111,6 +113,7 @@ class MemberCreditJournalService
                 return $journal;
             });
         } catch (\Throwable $e) {
+            ConcurrentUpdate::rethrowInsideTransaction($e);
             report($e);
             JournalFailureService::track($payment, JournalFailure::KIND_CREDIT_PAYMENT_REVERSAL, null, $e->getMessage());
 
@@ -160,7 +163,8 @@ class MemberCreditJournalService
     }
 
     /**
-     * Baris piutang dikelompokkan per akun piutang tagihan yang dilunasi.
+     * Baris piutang dikelompokkan per akun piutang tagihan yang dilunasi. Hanya alokasi awal (senilai pembayarannya)
+     * yang dipakai: jurnal yang dibuat ulang belakangan bisa menemukan alokasi tambahan dari pengalihan karena retur.
      *
      * @return list<array{0: string, 1: float, 2: float, 3: string}>
      */
@@ -168,7 +172,16 @@ class MemberCreditJournalService
     {
         $payment->loadMissing(['allocations.receivable.store']);
 
+        $left = round((float) $payment->amount, 2);
+
         return $payment->allocations
+            ->sortBy('id')
+            ->takeWhile(function (MemberReceivableAllocation $allocation) use (&$left): bool {
+                $isInitial = $left > 0;
+                $left = round($left - (float) $allocation->amount, 2);
+
+                return $isInitial;
+            })
             ->groupBy(fn ($allocation): string => self::receivableAccountCode($allocation->receivable?->store?->store_type))
             ->map(fn ($group, string $code): array => [
                 $code,
@@ -263,6 +276,7 @@ class MemberCreditJournalService
                 return $journal;
             });
         } catch (\Throwable $e) {
+            ConcurrentUpdate::rethrowInsideTransaction($e);
             report($e);
             $this->lastError = $e->getMessage();
 

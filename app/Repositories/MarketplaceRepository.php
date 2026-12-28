@@ -39,6 +39,7 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
     public function paginateStoreProducts(int $storeId, array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
         $query = Product::query()
+            ->ownGoods()
             ->where('store_id', $storeId)
             ->where('is_active', true)
             ->with(['categories', 'units.tiers']);
@@ -59,6 +60,7 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
     public function paginateProducts(int $cooperativeId, array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
         $query = Product::query()
+            ->ownGoods()
             ->where('cooperative_id', $cooperativeId)
             ->where('is_active', true)
             ->with(['store', 'categories', 'units.tiers']);
@@ -114,6 +116,7 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
     public function findActiveProduct(int $cooperativeId, string $identifier): ?Product
     {
         return Product::query()
+            ->ownGoods()
             ->where('cooperative_id', $cooperativeId)
             ->where('is_active', true)
             ->where(function ($query) use ($identifier) {

@@ -248,14 +248,14 @@ class RoleResource extends ShieldRoleResource
                 $resourceSections->push(
                     Section::make(match ($domain) {
                         ShieldPermissionUi::DOMAIN_SAVINGS => 'Laporan simpanan',
-                        ShieldPermissionUi::DOMAIN_STORE => 'Piutang anggota (belanja kredit)',
+                        ShieldPermissionUi::DOMAIN_STORE => 'Piutang anggota dan titipan anggota',
                         ShieldPermissionUi::DOMAIN_FINANCE => 'Laporan keuangan',
                         ShieldPermissionUi::DOMAIN_COOPERATIVE => 'Input dinas (tab profil KDKMP)',
                         default => 'Permission tambahan',
                     })
                         ->description(match ($domain) {
                             ShieldPermissionUi::DOMAIN_SAVINGS => 'Halaman laporan simpanan anggota.',
-                            ShieldPermissionUi::DOMAIN_STORE => 'Menu Piutang Anggota: tagihan, pelunasan, limit, umur piutang, serta jual kredit di kasir.',
+                            ShieldPermissionUi::DOMAIN_STORE => 'Menu Piutang Anggota: tagihan, pelunasan, limit, umur piutang, serta jual kredit di kasir. Menu Titipan Anggota: terima dan hitung barang, harga, retur, bayar penitip, dan laporan.',
                             ShieldPermissionUi::DOMAIN_FINANCE => 'Posisi keuangan, ekuitas, perhitungan hasil usaha, arus kas, buku besar, dan neraca saldo.',
                             ShieldPermissionUi::DOMAIN_COOPERATIVE => 'Dokumen, monitoring/monev, skor kinerja, dan unggah bukti tindak lanjut oleh koperasi. Bukan bagian dari izin Data Koperasi.',
                             default => null,

@@ -18,6 +18,9 @@ final class AccountCodes
 
     public const SIMPANAN_SUKARELA = '2101';
 
+    /** Hak penitip barang konsinyasi yang belum dibayar. */
+    public const UTANG_KONSINYASI = '2107';
+
     public const UTANG_PAJAK = '2110';
 
     /** Akun lama penampung SHU anggota; jurnal baru memakai UTANG_SHU_ANGGOTA. */
@@ -31,6 +34,9 @@ final class AccountCodes
 
     public const PENDAPATAN_JASA_PINJAMAN = '4109';
 
+    /** Bagian koperasi dari penjualan barang titipan. */
+    public const PENDAPATAN_KONSINYASI = '4110';
+
     public const PENDAPATAN_DENDA_PINJAMAN = '4112';
 
     public const PENDAPATAN_PROVISI_PINJAMAN = '4113';
@@ -40,4 +46,6 @@ final class AccountCodes
     public const PENDAPATAN_LAINNYA = '4205';
 
     public const BEBAN_PAJAK = '5210';
+
+    public const BEBAN_LAINNYA = '5401';
 }

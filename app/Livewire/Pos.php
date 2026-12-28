@@ -9,6 +9,7 @@ use App\Filament\Pages\Pos as PosPage;
 use App\Filament\Resources\MemberReceivables\Actions\ReceivePaymentAction;
 use App\Filament\Resources\Products\ProductResource;
 use App\Helpers\NumberGenerator;
+use App\Livewire\Concerns\SellsConsignedGoods;
 use App\Models\Member;
 use App\Models\PaymentMethod;
 use App\Models\PosShift;
@@ -21,6 +22,8 @@ use App\Models\SavingAccount;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\AutoJournalService;
+use App\Services\Consignment\ConsignmentAccess;
+use App\Services\Consignment\ConsignmentSaleService;
 use App\Services\MemberCreditService;
 use App\Services\MemberPaymentPinService;
 use App\Services\PosReceiptPayloadBuilder;
@@ -29,6 +32,7 @@ use App\Services\PosShiftService;
 use App\Services\ProductFifoStockService;
 use App\Services\SavingBalancePaymentService;
 use App\Services\SavingBalanceUsageService;
+use App\Support\ConcurrentUpdate;
 use App\Support\MediaUrl;
 use App\Support\SafePermission;
 use Filament\Actions\Action;
@@ -55,6 +59,7 @@ class Pos extends Component implements HasActions, HasSchemas
 {
     use InteractsWithActions;
     use InteractsWithSchemas;
+    use SellsConsignedGoods;
     use WithPagination;
 
     /** Jumlah anggota yang ditampilkan per pencarian di pemilih pembeli. */
@@ -186,6 +191,7 @@ class Pos extends Component implements HasActions, HasSchemas
         $this->assertCanOperatePos($user);
 
         $this->refreshActiveShift();
+        $this->consignmentEnabled = app(ConsignmentAccess::class)->enabledFor((int) $user->cooperative_id);
 
         $this->productsUrl = $this->resolveProductsUrl();
 
@@ -622,6 +628,8 @@ class Pos extends Component implements HasActions, HasSchemas
 
         return view('livewire.pos', [
             'products' => $products,
+            'sellable' => app(ConsignmentSaleService::class)->sellableQuantities($products->getCollection()),
+            'consignmentNotice' => $this->consignmentNotice(),
             'closedShift' => $this->closedShiftId ? $this->findOwnShift($this->closedShiftId) : null,
         ]);
     }
@@ -668,6 +676,10 @@ class Pos extends Component implements HasActions, HasSchemas
         $this->discount_percent_input = $discountPercentInput;
         $this->discount_amount_input = $discountAmountInput;
         $this->recalculateCartTotals();
+
+        if ($this->rejectsUnfairDiscount()) {
+            return;
+        }
 
         $this->showCheckoutModal = true;
         $this->syncPaymentMethodState();
@@ -807,9 +819,7 @@ class Pos extends Component implements HasActions, HasSchemas
                 $productUnit = null;
             }
 
-            $effective = $productUnit
-                ? $productUnit->effectivePrice((int) ($item['quantity'] ?? 1), $memberId)
-                : $product->effectiveSellingPriceForMember($memberId);
+            $effective = $this->linePrice($product, $productUnit, $item, (int) ($item['quantity'] ?? 1), $memberId);
             $cost = (float) ($product->purchase_price ?? 0);
 
             $this->order_items[$i]['price'] = $effective;
@@ -950,8 +960,15 @@ class Pos extends Component implements HasActions, HasSchemas
             return;
         }
 
+        // Satu penimbangan selalu satu baris; menambah berarti menimbang lagi.
+        if ($product->is_weighed) {
+            $this->order_items[$index]['quantity'] = 1;
+
+            return;
+        }
+
         $conversionFactor = max(1, (int) ($this->order_items[$index]['conversion_factor'] ?? 1));
-        $maxQtyByUnit = (int) floor($product->stock_quantity / $conversionFactor);
+        $maxQtyByUnit = (int) floor($this->sellableStock($product) / $conversionFactor);
 
         if ($quantity > $maxQtyByUnit) {
             $quantity = max(1, $maxQtyByUnit);
@@ -1239,16 +1256,20 @@ class Pos extends Component implements HasActions, HasSchemas
                 }
             }
 
-            $conversionFactor = max(1, (int) ($productUnit?->conversion_factor ?? 1));
+            $conversionFactor = max(1, (int) ($product->is_weighed ? $item['conversion_factor'] ?? 1 : $productUnit?->conversion_factor ?? 1));
             $requestedBaseQty[$product->id] = ($requestedBaseQty[$product->id] ?? 0) + ($quantity * $conversionFactor);
 
-            if ($requestedBaseQty[$product->id] > $product->stock_quantity) {
+            if ($product->is_consignment) {
+                try {
+                    app(ConsignmentSaleService::class)->assertSellable($product, $requestedBaseQty[$product->id]);
+                } catch (\RuntimeException $e) {
+                    return $e->getMessage();
+                }
+            } elseif ($requestedBaseQty[$product->id] > $product->stock_quantity) {
                 return "Stok «{$product->name}» tidak mencukupi. Tersisa {$product->stock_quantity}.";
             }
 
-            $price = $productUnit
-                ? $productUnit->effectivePrice($quantity, $memberId)
-                : $product->effectiveSellingPriceForMember($memberId);
+            $price = $this->linePrice($product, $productUnit, $item, $quantity, $memberId);
 
             if (abs((float) ($item['price'] ?? 0) - $price) >= 0.01) {
                 $repricedNames[] = $product->name;
@@ -1257,7 +1278,7 @@ class Pos extends Component implements HasActions, HasSchemas
             $this->order_items[$index] = array_merge($item, [
                 'name' => $product->name,
                 'sku' => $product->sku,
-                'unit_label' => $productUnit?->label ?? $product->unit,
+                'unit_label' => $product->is_weighed ? $item['unit_label'] : ($productUnit?->label ?? $product->unit),
                 'conversion_factor' => $conversionFactor,
                 'quantity' => $quantity,
                 'price' => $price,
@@ -1265,7 +1286,7 @@ class Pos extends Component implements HasActions, HasSchemas
         }
 
         if ($repricedNames === []) {
-            return null;
+            return $this->consignmentPlan()->rejection;
         }
 
         $this->recalculateCartTotals();
@@ -1314,7 +1335,18 @@ class Pos extends Component implements HasActions, HasSchemas
             ->with(['units' => fn ($query) => $query->where('is_active', true)->orderBy('sort_order')->with('tiers')])
             ->find($productId);
 
+        if ($product?->is_weighed) {
+            $this->mountAction('weighProduct', ['product' => $product->id]);
+
+            return;
+        }
+
+        if ($product?->is_consignment && $this->rejectsUnsellable($product, $productUnitId)) {
+            return;
+        }
+
         if ($product) {
+            $stock = $this->sellableStock($product);
             $memberId = $this->member_id ? (int) $this->member_id : null;
             $productUnit = $this->resolveProductUnit($product, $productUnitId);
             if (! $productUnit) {
@@ -1340,7 +1372,7 @@ class Pos extends Component implements HasActions, HasSchemas
             if ($existingItemKey !== false) {
                 $nextQuantity = (int) $this->order_items[$existingItemKey]['quantity'] + 1;
                 $requestedBaseQty = $nextQuantity * $conversionFactor;
-                if ($requestedBaseQty > $product->stock_quantity) {
+                if ($requestedBaseQty > $stock) {
                     Notification::make()
                         ->title('Stok barang tidak mencukupi')
                         ->danger()
@@ -1400,7 +1432,7 @@ class Pos extends Component implements HasActions, HasSchemas
             $baseQtyInCart = (int) collect($this->order_items)
                 ->where('product_id', $product->id)
                 ->sum(fn ($item) => ((int) ($item['quantity'] ?? 0)) * max(1, (int) ($item['conversion_factor'] ?? 1)));
-            $remainingStock = $product->stock_quantity - $baseQtyInCart;
+            $remainingStock = $stock - $baseQtyInCart;
             $threshold = Product::lowStockThreshold();
 
             // Cukup sekali: saat produk pertama masuk keranjang atau saat sisanya baru menyentuh batas.
@@ -1447,7 +1479,7 @@ class Pos extends Component implements HasActions, HasSchemas
                 $nextQuantity = (int) $item['quantity'] + 1;
                 $requestedBaseQty = $nextQuantity * $conversionFactor;
                 // Jika quantity item ditambah 1 masih kurang dari atau sama dengan stok produk maka tambah 1 quantity
-                if ($product->stock_quantity >= $requestedBaseQty) {
+                if (! $product->is_weighed && $this->sellableStock($product) >= $requestedBaseQty) {
                     $this->order_items[$key]['quantity'] = $nextQuantity;
 
                     if (! empty($item['product_unit_id'])) {
@@ -1851,8 +1883,15 @@ class Pos extends Component implements HasActions, HasSchemas
                 ]);
 
                 $fifo = app(ProductFifoStockService::class);
+                $consignment = app(ConsignmentSaleService::class);
+                $consignment->lockProducts(array_column($this->order_items, 'product_id'));
+                $consignmentPlan = $this->consignmentPlan();
 
-                foreach ($this->order_items as $item) {
+                if ($consignmentPlan->rejection !== null) {
+                    throw new \RuntimeException($consignmentPlan->rejection);
+                }
+
+                foreach (array_values($this->order_items) as $lineNumber => $item) {
                     $item = $this->normalizeSingleOrderItem($item);
                     $qty = (int) $item['quantity'];
                     $conversionFactor = max(1, (int) ($item['conversion_factor'] ?? 1));
@@ -1862,11 +1901,19 @@ class Pos extends Component implements HasActions, HasSchemas
                     $netUnit = max(0.0, $unit - $discPerItem);
 
                     $product = Product::query()->whereKey($item['product_id'])->lockForUpdate()->firstOrFail();
+                    $consignedLine = $consignmentPlan->lines[$lineNumber] ?? null;
+
+                    if ($consignedLine !== null) {
+                        $consignment->assertSellable($product, $baseQty);
+                    }
+
                     $fifoAlloc = $fifo->consumeFifoLayers($product, $baseQty);
                     $baseUnitCost = (float) $fifoAlloc['weighted_unit_cost'];
-                    $transactionUnitCost = $baseUnitCost * $conversionFactor;
+                    // Modal barang titipan adalah hak penitipnya, jadi untungnya bagian koperasi.
+                    $lineCost = $consignedLine['payable'] ?? $baseUnitCost * $conversionFactor * $qty;
+                    $transactionUnitCost = $lineCost / $qty;
 
-                    PosTransactionDetail::create([
+                    $detail = PosTransactionDetail::create([
                         'pos_transaction_id' => $txn->id,
                         'product_id' => $item['product_id'],
                         'product_name' => $item['name'] ?? null,
@@ -1879,8 +1926,12 @@ class Pos extends Component implements HasActions, HasSchemas
                         'cost_price' => $transactionUnitCost,
                         'discount_per_item' => round($discPerItem, 2),
                         'subtotal' => round($qty * $netUnit, 2),
-                        'profit' => round(($netUnit - $transactionUnitCost) * $qty, 2),
+                        'profit' => round($netUnit * $qty - $lineCost, 2),
                     ]);
+
+                    if ($consignedLine !== null) {
+                        $consignment->record($detail, $product, $consignedLine, $fifoAlloc['batches'], now());
+                    }
                 }
 
                 // Limit dicek di server dengan mengunci baris anggota; bila ditolak, seluruh penjualan dibatalkan.
@@ -1901,7 +1952,7 @@ class Pos extends Component implements HasActions, HasSchemas
                 }
 
                 return $txn;
-            }));
+            }, ConcurrentUpdate::ATTEMPTS));
 
             // Jurnal dibuat di luar DB transaction agar tidak memperpanjang lock
             $order->refresh();

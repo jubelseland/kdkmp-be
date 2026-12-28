@@ -4,6 +4,8 @@ namespace App\Filament\Resources\PosTransactions\Tables;
 
 use App\Filament\Resources\PosTransactions\Actions\RefundPosTransactionAction;
 use App\Models\PosTransaction;
+use App\Services\Consignment\ConsignmentSaleService;
+use App\Services\MemberCreditService;
 use App\Services\PosReceiptPayloadBuilder;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -12,6 +14,7 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
+use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
@@ -19,6 +22,7 @@ use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 
 class PosTransactionsTable
@@ -174,9 +178,30 @@ class PosTransactionsTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                    ForceDeleteBulkAction::make(),
-                    RestoreBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->before(function (DeleteBulkAction $action, Collection $records): void {
+                            try {
+                                $records->each(fn (PosTransaction $record) => app(MemberCreditService::class)->assertSaleNotWrittenOff($record));
+                            } catch (\RuntimeException $e) {
+                                Notification::make()->title('Transaksi tidak dihapus')->body($e->getMessage())->danger()->send();
+                                $action->halt();
+                            }
+                        }),
+                    ForceDeleteBulkAction::make()
+                        ->before(function (ForceDeleteBulkAction $action, Collection $records): void {
+                            $blocked = $records->filter(fn (PosTransaction $record): bool => app(ConsignmentSaleService::class)->hasConsignedGoods($record));
+
+                            if ($blocked->isNotEmpty()) {
+                                Notification::make()
+                                    ->title('Transaksi tidak dihapus permanen')
+                                    ->body($blocked->pluck('transaction_number')->implode(', ').' memuat barang titipan anggota, jadi catatannya harus tetap ada.')
+                                    ->danger()
+                                    ->send();
+                                $action->halt();
+                            }
+                        }),
+                    RestoreBulkAction::make()
+                        ->missingBulkProcessingFailureNotificationMessage(fn (int $failureCount): string => "{$failureCount} transaksi tidak dipulihkan. Biasanya karena stok barangnya atau saldo simpanannya sudah tidak cukup."),
                 ]),
             ])
             ->defaultSort('created_at', 'desc');

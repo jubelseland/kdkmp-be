@@ -5,11 +5,10 @@ namespace App\Observers;
 use App\Models\SavingObligation;
 use App\Models\SavingTransaction;
 use App\Services\AutoJournalService;
-use App\Services\MemberCreditJournalService;
 use App\Services\NotificationService;
-use App\Services\SavingBalancePaymentService;
 use App\Services\ShuPayoutService;
 use App\Services\Simkopdes\SimkopdesOutboxService;
+use App\Support\InternalMarkers;
 use Illuminate\Support\Facades\Log;
 
 class SavingTransactionObserver
@@ -121,9 +120,8 @@ class SavingTransactionObserver
             return;
         }
 
-        // Sengaja tanpa jurnal kas: jurnalnya ikut potong simpanan kredit anggota atau jurnal penjualan.
-        if (str_contains((string) $transaction->description, MemberCreditJournalService::SAVING_OFFSET_MARKER)
-            || str_contains((string) $transaction->description, SavingBalancePaymentService::PAYMENT_MARKER)) {
+        // Sengaja tanpa jurnal kas: jurnalnya ikut potong simpanan kredit anggota, jurnal penjualan, atau pembayaran penitip.
+        if (InternalMarkers::isPaymentCounterpart($transaction->description)) {
             return;
         }
 

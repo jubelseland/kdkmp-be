@@ -4,6 +4,7 @@ namespace App\Exports;
 
 use App\Models\Product;
 use App\Models\StockMovement;
+use App\Support\ConsignmentQuantity;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
@@ -21,12 +22,12 @@ class StockCardExport implements FromCollection, WithHeadings, WithMapping, With
 
     public function collection(): Collection
     {
-        return $this->query->reorder()->orderBy('occurred_at')->orderBy('id')->get();
+        return $this->query->with('reference')->reorder()->orderBy('occurred_at')->orderBy('id')->get();
     }
 
     public function headings(): array
     {
-        return ['Waktu', 'Jenis', 'Referensi', 'Masuk', 'Keluar', 'Sisa', 'Pelaku', 'Catatan'];
+        return ['Waktu', 'Jenis', 'Referensi', 'Masuk', 'Keluar', 'Sisa', 'Pelaku', 'Catatan', 'Tanggal Beli'];
     }
 
     /** @param  StockMovement  $row */
@@ -36,12 +37,19 @@ class StockCardExport implements FromCollection, WithHeadings, WithMapping, With
             $row->occurred_at?->format('d/m/Y H:i:s'),
             $row->typeLabel(),
             $row->reference_number,
-            $row->quantityIn() ?: null,
-            $row->quantityOut() ?: null,
-            $row->balance_after,
+            $this->quantity($row->quantityIn()) ?: null,
+            $this->quantity($row->quantityOut()) ?: null,
+            $this->quantity((int) $row->balance_after),
             $row->actor_name,
             $row->note,
+            $row->purchaseDate(),
         ];
+    }
+
+    /** Barang timbangan ditulis dalam kg, sama dengan yang tampil di layar. */
+    private function quantity(int $quantity): int|float
+    {
+        return $this->product->is_weighed ? ConsignmentQuantity::toPriceUnits($this->product, $quantity) : $quantity;
     }
 
     public function title(): string

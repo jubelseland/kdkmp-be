@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\ConsignmentReceiptItem;
 use App\Models\InventoryItem;
 use App\Models\Product;
 use App\Models\ProductStockLayer;
@@ -46,6 +47,11 @@ class ProductFifoStockService
      */
     public function reconcileLayersWithStock(Product $product): int
     {
+        // Lapisan titipan terikat ke setoran dan tanggal kedaluwarsanya, jadi tidak ditambal otomatis.
+        if ($product->is_consignment) {
+            return 0;
+        }
+
         $difference = (int) $product->stock_quantity - $this->remainingQuantityForProduct((int) $product->id);
 
         if ($difference > 0) {
@@ -116,6 +122,22 @@ class ProductFifoStockService
     }
 
     /**
+     * Buat ulang lapisan satu baris barang masuk sesuai jumlah dan nilai nota terbaru.
+     * Hanya untuk baris yang barangnya belum ada yang keluar.
+     */
+    public function replaceInboundLayers(InventoryItem $inventoryItem): void
+    {
+        $product = $inventoryItem->product;
+        if (! $product) {
+            return;
+        }
+
+        ProductStockLayer::query()->where('inventory_item_id', $inventoryItem->id)->where('product_id', $product->id)->delete();
+        $this->createInboundLayers($product, (int) $inventoryItem->quantity, $inventoryItem->lineTotal(), $inventoryItem->id, $inventoryItem->created_at ?? now());
+        $this->refreshProductPurchasePriceFromLayers($product);
+    }
+
+    /**
      * Nilai barang masuk untuk $qty unit dasar dari satu baris inventory.
      */
     private function inboundValue(InventoryItem $inventoryItem, int $qty): float
@@ -167,16 +189,21 @@ class ProductFifoStockService
 
     /**
      * Kurangi stok menurut FIFO (penjualan POS resmi, penjualan marketplace, atau barang keluar inventory).
+     * Barang titipan diambil dari setoran yang paling dekat kedaluwarsanya; `batches` memuat setoran yang terpakai.
      *
-     * @return array{total_cost: float, weighted_unit_cost: float}
+     * @return array{total_cost: float, weighted_unit_cost: float, batches: list<array{receipt_item_id: int|null, quantity: int}>}
      */
     public function consumeFifoLayers(Product $product, int $quantity): array
     {
         if ($quantity <= 0) {
-            return ['total_cost' => 0.0, 'weighted_unit_cost' => 0.0];
+            return ['total_cost' => 0.0, 'weighted_unit_cost' => 0.0, 'batches' => []];
         }
 
         $product = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
+
+        if ($product->is_consignment) {
+            return $this->consumeConsignmentLayers($product, $quantity);
+        }
 
         // Stok toko non-resmi diketik langsung di form produk, jadi lapisan disusulkan sebelum dijual.
         if ($product->store && ! $product->store->is_official) {
@@ -200,12 +227,12 @@ class ProductFifoStockService
     /**
      * Kurangi lapisan dari batch paling baru (untuk membalikkan barang masuk / koreksi qty masuk).
      *
-     * @return array{total_cost: float, weighted_unit_cost: float}
+     * @return array{total_cost: float, weighted_unit_cost: float, batches: list<array{receipt_item_id: int|null, quantity: int}>}
      */
     public function consumeLifoLayers(Product $product, int $quantity): array
     {
         if ($quantity <= 0) {
-            return ['total_cost' => 0.0, 'weighted_unit_cost' => 0.0];
+            return ['total_cost' => 0.0, 'weighted_unit_cost' => 0.0, 'batches' => []];
         }
 
         $product = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
@@ -224,8 +251,103 @@ class ProductFifoStockService
     }
 
     /**
+     * Lapisan stok satu setoran barang titipan. Nilainya nol karena bukan persediaan koperasi.
+     */
+    public function addConsignmentLayer(Product $product, ConsignmentReceiptItem $item): void
+    {
+        ProductStockLayer::query()->create([
+            'product_id' => $product->id,
+            'cooperative_id' => $product->cooperative_id,
+            'quantity_remaining' => $item->quantity,
+            'unit_cost' => 0,
+            'consignment_receipt_item_id' => $item->id,
+            'opened_at' => now(),
+        ]);
+    }
+
+    /**
+     * Ambil barang titipan dari lapisan setorannya. Untuk penjualan, setoran yang belum lewat tanggal didahulukan;
+     * untuk barang yang ditarik dari rak, yang sudah lewat tanggal didahulukan.
+     *
+     * @return array{total_cost: float, weighted_unit_cost: float, batches: list<array{receipt_item_id: int|null, quantity: int}>}
+     */
+    public function consumeConsignmentLayers(Product $product, int $quantity, bool $expiredFirst = false): array
+    {
+        $this->assertLayersMatchProductStock($product);
+
+        $layers = ProductStockLayer::query()
+            ->where('product_id', $product->id)
+            ->where('quantity_remaining', '>', 0)
+            ->with('consignmentReceiptItem')
+            ->lockForUpdate()
+            ->get()
+            ->sortBy(fn (ProductStockLayer $layer): array => [
+                ! $expiredFirst && $layer->consignmentReceiptItem?->isExpired() ? 1 : 0,
+                $layer->consignmentReceiptItem?->expires_on?->toDateString() ?? '9999-12-31',
+                $layer->id,
+            ])
+            ->values();
+
+        return $this->applyLayerConsumption($product, $layers, $quantity, 'titipan');
+    }
+
+    /**
+     * Ambil dari satu setoran tertentu, kebalikan dari `returnToConsignmentLayer()`.
+     */
+    public function takeFromConsignmentLayer(Product $product, ?int $receiptItemId, int $quantity): void
+    {
+        $layer = ProductStockLayer::query()
+            ->where('product_id', $product->id)
+            ->when($receiptItemId, fn ($query) => $query->where('consignment_receipt_item_id', $receiptItemId))
+            ->where('quantity_remaining', '>=', $quantity)
+            ->orderByDesc('id')
+            ->lockForUpdate()
+            ->first() ?? throw new RuntimeException("Stok titipan {$product->name} tidak cukup.");
+
+        $layer->update(['quantity_remaining' => $layer->quantity_remaining - $quantity]);
+    }
+
+    /**
+     * Kembalikan barang titipan ke lapisan setoran asalnya. Tanpa setoran asal, masuk ke setoran terbaru produk itu.
+     */
+    public function returnToConsignmentLayer(Product $product, ?int $receiptItemId, int $quantity): void
+    {
+        if ($quantity <= 0) {
+            return;
+        }
+
+        $layer = ProductStockLayer::query()
+            ->where('product_id', $product->id)
+            ->when(
+                $receiptItemId,
+                fn ($query) => $query->where('consignment_receipt_item_id', $receiptItemId),
+                // Setoran yang dibatalkan tidak pernah ada barangnya, dan tanggal kedaluwarsanya bisa salah.
+                fn ($query) => $query->whereDoesntHave('consignmentReceiptItem.receipt', fn ($receipt) => $receipt->whereNotNull('cancelled_at')),
+            )
+            ->orderByDesc('id')
+            ->lockForUpdate()
+            ->first();
+
+        if ($layer) {
+            $layer->quantity_remaining += $quantity;
+            $layer->save();
+
+            return;
+        }
+
+        ProductStockLayer::query()->create([
+            'product_id' => $product->id,
+            'cooperative_id' => $product->cooperative_id,
+            'quantity_remaining' => $quantity,
+            'unit_cost' => 0,
+            'consignment_receipt_item_id' => $receiptItemId,
+            'opened_at' => now(),
+        ]);
+    }
+
+    /**
      * @param  Collection<int, ProductStockLayer>  $layers
-     * @return array{total_cost: float, weighted_unit_cost: float}
+     * @return array{total_cost: float, weighted_unit_cost: float, batches: list<array{receipt_item_id: int|null, quantity: int}>}
      */
     private function applyLayerConsumption(Product $product, $layers, int $quantity, string $method): array
     {
@@ -242,10 +364,16 @@ class ProductFifoStockService
             );
         }
 
+        $batches = [];
+
         foreach ($result['consumptions'] as $consumption) {
             $layer = $layers[$consumption['index']];
             $layer->quantity_remaining = $consumption['quantity_remaining'];
             $layer->save();
+            $batches[] = [
+                'receipt_item_id' => $layer->consignment_receipt_item_id,
+                'quantity' => $consumption['take'],
+            ];
         }
 
         $this->refreshProductPurchasePriceFromLayers($product);
@@ -253,6 +381,7 @@ class ProductFifoStockService
         return [
             'total_cost' => $result['total_cost'],
             'weighted_unit_cost' => $result['weighted_unit_cost'],
+            'batches' => $batches,
         ];
     }
 
@@ -311,6 +440,11 @@ class ProductFifoStockService
      */
     public function refreshProductPurchasePriceFromLayers(Product $product): void
     {
+        // Barang titipan tidak punya harga beli.
+        if ($product->is_consignment) {
+            return;
+        }
+
         $layers = ProductStockLayer::query()
             ->where('product_id', $product->id)
             ->where('quantity_remaining', '>', 0)

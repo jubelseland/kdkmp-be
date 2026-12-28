@@ -19,6 +19,12 @@ class JournalFailure extends Model
 
     public const KIND_CREDIT_WRITE_OFF = 'credit_write_off';
 
+    public const KIND_CONSIGNMENT_COUNT = 'consignment_count';
+
+    public const KIND_CONSIGNMENT_SETTLEMENT = 'consignment_settlement';
+
+    public const KIND_CONSIGNMENT_SETTLEMENT_REVERSAL = 'consignment_settlement_reversal';
+
     protected $fillable = [
         'cooperative_id',
         'kind',
@@ -49,6 +55,9 @@ class JournalFailure extends Model
             self::KIND_CREDIT_PAYMENT => 'Pelunasan kredit anggota',
             self::KIND_CREDIT_PAYMENT_REVERSAL => 'Pembatalan pelunasan kredit',
             self::KIND_CREDIT_WRITE_OFF => 'Hapus buku piutang',
+            self::KIND_CONSIGNMENT_COUNT => 'Hitung sisa titipan',
+            self::KIND_CONSIGNMENT_SETTLEMENT => 'Pembayaran penitip',
+            self::KIND_CONSIGNMENT_SETTLEMENT_REVERSAL => 'Pembatalan pembayaran penitip',
         ];
     }
 

@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\AutoJournalService;
+use App\Services\Consignment\ConsignmentSaleService;
 use App\Services\MemberCreditService;
 use App\Services\ProductFifoStockService;
 use App\Services\SavingBalancePaymentService;
@@ -15,6 +16,7 @@ use App\Services\StockMovementService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 
 class PosTransactionObserver
 {
@@ -53,6 +55,12 @@ class PosTransactionObserver
     {
         if ($transaction->isDirty('status') && $transaction->status === 'completed' && $transaction->getOriginal('status') !== 'completed') {
             app(SavingBalancePaymentService::class)->assertCanReapply($transaction);
+            app(MemberCreditService::class)->assertCanReopen($transaction);
+        }
+
+        // Diperiksa sebelum tersimpan, supaya stok dan jurnal tidak terlanjur dibalik.
+        if ($transaction->isDirty('status') && in_array($transaction->status, ['cancelled', 'refunded'], true) && $transaction->getOriginal('status') === 'completed') {
+            app(MemberCreditService::class)->assertSaleNotWrittenOff($transaction);
         }
     }
 
@@ -65,6 +73,7 @@ class PosTransactionObserver
     {
         if ($transaction->status === 'completed') {
             app(SavingBalancePaymentService::class)->assertCanReapply($transaction);
+            app(MemberCreditService::class)->assertCanReopen($transaction);
         }
     }
 
@@ -95,6 +104,7 @@ class PosTransactionObserver
                 // Kembali aktif (mis. dipulihkan): tagihan belanja kredit yang dibatalkan dibuka lagi.
                 app(MemberCreditService::class)->reopenAfterRestore($transaction);
                 app(SavingBalancePaymentService::class)->reapply($transaction, "Pembayaran ulang transaksi POS {$transaction->transaction_number} diaktifkan kembali");
+                DB::transaction(fn () => app(ConsignmentSaleService::class)->reapply($transaction));
 
                 // Transaction was completed - create journal
                 $journal = AutoJournalService::createFromPosTransaction($transaction);
@@ -107,7 +117,9 @@ class PosTransactionObserver
                 $fifo = app(ProductFifoStockService::class);
                 $movementType = $newStatus === 'refunded' ? StockMovement::TYPE_RETURN : StockMovement::TYPE_CANCEL;
                 DB::transaction(function () use ($transaction, $fifo, $movementType) {
-                    foreach ($transaction->details as $item) {
+                    $consignedIds = app(ConsignmentSaleService::class)->reverse($transaction, $movementType);
+
+                    foreach ($transaction->details->whereNotIn('product_id', $consignedIds) as $item) {
                         $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
                         if (! $product) {
                             continue;
@@ -149,14 +161,22 @@ class PosTransactionObserver
      */
     public function deleting(PosTransaction $transaction): void
     {
+        if ($transaction->isForceDeleting() && app(ConsignmentSaleService::class)->hasConsignedGoods($transaction)) {
+            throw new RuntimeException("Transaksi {$transaction->transaction_number} memuat barang titipan anggota, jadi tidak bisa dihapus permanen.");
+        }
+
         // Force delete atas data yang sudah di-soft delete: stok sudah dikembalikan saat penghapusan pertama.
         if ($transaction->status !== 'completed' || $transaction->trashed()) {
             return;
         }
 
+        app(MemberCreditService::class)->assertSaleNotWrittenOff($transaction);
+
         $fifo = app(ProductFifoStockService::class);
         DB::transaction(function () use ($transaction, $fifo) {
-            foreach ($transaction->details as $item) {
+            $consignedIds = app(ConsignmentSaleService::class)->reverse($transaction, StockMovement::TYPE_DELETE);
+
+            foreach ($transaction->details->whereNotIn('product_id', $consignedIds) as $item) {
                 $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
                 if (! $product) {
                     continue;
@@ -196,7 +216,9 @@ class PosTransactionObserver
 
         $fifo = app(ProductFifoStockService::class);
         DB::transaction(function () use ($transaction, $fifo) {
-            foreach ($transaction->details as $item) {
+            $consignedIds = app(ConsignmentSaleService::class)->reapply($transaction);
+
+            foreach ($transaction->details->whereNotIn('product_id', $consignedIds) as $item) {
                 $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
                 if (! $product) {
                     continue;
@@ -214,6 +236,9 @@ class PosTransactionObserver
 
         app(MemberCreditService::class)->reopenAfterRestore($transaction);
         app(SavingBalancePaymentService::class)->reapply($transaction, "Pembayaran ulang transaksi POS {$transaction->transaction_number} dipulihkan");
+
+        // Jurnal penjualannya sudah dibalik saat dihapus, jadi dibukukan lagi. Kegagalan masuk daftar jurnal gagal.
+        AutoJournalService::createFromPosTransaction($transaction);
     }
 
     /** Belanja yang dibayar dengan saldo simpanan: saldo kembali ke rekening asal. Idempotent. */

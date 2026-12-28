@@ -19,12 +19,15 @@ use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class ProductsTable
 {
     public static function configure(Table $table): Table
     {
         return $table
+            // Titipan anggota punya halamannya sendiri: harga dan stoknya diatur lewat dokumen titipan.
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->ownGoods())
             ->columns([
                 ImageColumn::make('image_urls')
                     ->label('Gambar')

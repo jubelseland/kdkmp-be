@@ -2,10 +2,13 @@
 
 namespace App\Filament\Resources\Inventories\Schemas;
 
+use App\Models\InventoryItem;
 use App\Models\Product;
+use App\Models\ProductStockLayer;
 use App\Models\ProductUnit;
 use App\Models\Store;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
@@ -15,6 +18,8 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
 class InventoryForm
@@ -28,12 +33,10 @@ class InventoryForm
                     ->schema([
                         Select::make('store_id')
                             ->label('Toko')
-                            ->options(function () {
-                                return Store::query()
-                                    ->where('is_official', true)
-                                    ->where('is_active', true)
-                                    ->pluck('name', 'id');
-                            })
+                            ->options(fn (): Collection => self::storeOptions())
+                            // Hanya satu toko: langsung terpakai. Dua toko atau lebih: pengguna memilih sendiri.
+                            ->default(fn (): ?int => self::storeOptions()->count() === 1 ? self::storeOptions()->keys()->first() : null)
+                            ->selectablePlaceholder(fn (): bool => self::storeOptions()->count() !== 1)
                             ->required()
                             ->searchable()
                             ->preload()
@@ -58,6 +61,7 @@ class InventoryForm
                                 'adjustment' => 'heroicon-o-adjustments-horizontal',
                             ])
                             ->required()
+                            ->disabledOn('edit')
                             ->live()
                             ->afterStateUpdated(fn ($state, callable $set) => $set('source', null))
                             ->inline(),
@@ -99,7 +103,11 @@ class InventoryForm
 
                         TextInput::make('source_note')
                             ->label('Keterangan Sumber Lainnya')
-                            ->placeholder('Contoh: hibah dari dinas koperasi')
+                            ->placeholder(fn (callable $get): string => match ($get('type')) {
+                                'out' => 'Contoh: dipakai untuk kegiatan koperasi',
+                                'adjustment' => 'Contoh: salah hitung saat serah terima',
+                                default => 'Contoh: pembelian mendadak di pasar',
+                            })
                             ->required()
                             ->maxLength(100)
                             ->visible(fn (callable $get): bool => filled($get('type')) && $get('source') === 'other')
@@ -157,6 +165,7 @@ class InventoryForm
 
                                         // Get products from selected store only
                                         return Product::query()
+                                            ->ownGoods()
                                             ->where('store_id', $storeId)
                                             ->where('is_active', true)
                                             ->get()
@@ -184,7 +193,11 @@ class InventoryForm
                                         self::recalculateTotals($get, $set);
                                     })
                                     ->disableOptionsWhenSelectedInSiblingRepeaterItems()
-                                    ->helperText('Pilih produk dari toko yang dipilih')
+                                    ->disabled(fn (?Model $record): bool => $record instanceof InventoryItem)
+                                    ->dehydrated()
+                                    ->helperText(fn (?Model $record): string => $record instanceof InventoryItem
+                                        ? 'Produk pada baris yang sudah disimpan tidak bisa diganti.'
+                                        : 'Pilih produk dari toko yang dipilih')
                                     ->columnSpan(2),
 
                                 TextInput::make('cost_price')
@@ -215,7 +228,7 @@ class InventoryForm
                                     ->columnSpan(1),
 
                                 TextInput::make('stock')
-                                    ->label('Stock Saat Ini')
+                                    ->label(fn (?Model $record): string => $record instanceof InventoryItem ? 'Stok Sebelum Dokumen Ini' : 'Stok Saat Ini')
                                     ->numeric()
                                     ->disabled()
                                     ->dehydrated()
@@ -237,6 +250,8 @@ class InventoryForm
                                     ->live()
                                     ->afterStateUpdated(fn (callable $get, callable $set) => self::recalculateTotals($get, $set))
                                     ->visible(fn (callable $get) => $get('../../type') === 'in')
+                                    ->disabled(fn (?Model $record): bool => self::isPartlyUsed($record))
+                                    ->dehydrated()
                                     ->helperText('Kosongkan untuk satuan dasar.')
                                     ->columnSpan(1),
 
@@ -255,6 +270,9 @@ class InventoryForm
                                     })
                                     ->live()
                                     ->afterStateUpdated(fn (callable $get, callable $set) => self::recalculateTotals($get, $set))
+                                    ->helperText(fn (?Model $record): ?string => self::isPartlyUsed($record)
+                                        ? 'Hanya bisa ditambah karena sebagian barangnya sudah keluar.'
+                                        : null)
                                     ->columnSpan(1),
 
                                 TextInput::make('unit_cost_price')
@@ -272,7 +290,11 @@ class InventoryForm
                                     ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
                                     ->live(onBlur: true)
                                     ->afterStateUpdated(fn (callable $get, callable $set) => self::recalculateTotals($get, $set))
-                                    ->helperText('Sesuai harga di nota pembelian.')
+                                    ->disabled(fn (?Model $record): bool => self::isPartlyUsed($record))
+                                    ->dehydrated()
+                                    ->helperText(fn (?Model $record): string => self::isPartlyUsed($record)
+                                        ? 'Terkunci karena sebagian barangnya sudah keluar.'
+                                        : 'Sesuai harga di nota pembelian.')
                                     ->columnSpan(1),
 
                                 Placeholder::make('conversion_preview')
@@ -304,6 +326,11 @@ class InventoryForm
                             ->columns(6)
                             ->defaultItems(1)
                             ->addActionLabel('Tambah Produk')
+                            ->deleteAction(fn (Action $action): Action => $action->hidden(
+                                fn (array $arguments, Repeater $component): bool => self::cannotDelete(
+                                    $component->getCachedExistingRecords()->get($arguments['item'] ?? '')
+                                )
+                            ))
                             ->itemLabel(
                                 fn (array $state): ?string => $state['product_id']
                                     ? Product::find($state['product_id'])?->name
@@ -322,6 +349,36 @@ class InventoryForm
                             ->columnSpanFull(),
                     ]),
             ])->columns(1);
+    }
+
+    /**
+     * Baris barang masuk yang sebagian barangnya sudah keluar: harga, satuan, dan barisnya dikunci.
+     * Hanya untuk tampilan; penolakan sebenarnya ada di InventoryItemObserver.
+     */
+    private static function isPartlyUsed(?Model $record): bool
+    {
+        return $record instanceof InventoryItem
+            && $record->inventory()->value('type') === 'in'
+            && (int) ProductStockLayer::query()
+                ->where('inventory_item_id', $record->getKey())
+                ->where('product_id', $record->product_id)
+                ->sum('quantity_remaining') !== (int) $record->quantity;
+    }
+
+    private static function cannotDelete(?Model $record): bool
+    {
+        return self::isPartlyUsed($record)
+            || ($record instanceof InventoryItem && $record->inventory()->value('type') === 'adjustment');
+    }
+
+    /** Toko resmi yang aktif di koperasi yang sedang dibuka. */
+    private static function storeOptions(): Collection
+    {
+        return Store::query()
+            ->when(Filament::getTenant(), fn (Builder $query, Model $tenant) => $query->where('cooperative_id', $tenant->getKey()))
+            ->where('is_official', true)
+            ->where('is_active', true)
+            ->pluck('name', 'id');
     }
 
     protected static function recalculateTotals(callable $get, callable $set): void

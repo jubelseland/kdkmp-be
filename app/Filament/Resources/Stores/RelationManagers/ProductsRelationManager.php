@@ -49,9 +49,9 @@ class ProductsRelationManager extends RelationManager
 
     public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
     {
-        $totalProducts = $ownerRecord->products()->count();
-        $activeProducts = $ownerRecord->products()->where('is_active', true)->count();
-        $featuredProducts = $ownerRecord->products()->where('is_featured', true)->count();
+        $totalProducts = $ownerRecord->products()->ownGoods()->count();
+        $activeProducts = $ownerRecord->products()->ownGoods()->where('is_active', true)->count();
+        $featuredProducts = $ownerRecord->products()->ownGoods()->where('is_featured', true)->count();
 
         return Tab::make('Produk Toko')
             ->icon('heroicon-m-cube')

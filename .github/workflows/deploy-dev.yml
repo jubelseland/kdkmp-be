@@ -1,8 +1,8 @@
 name: Deploy DIGIKOP Dev
 
 # Server dev DIGIKOP KORPRI Banten. SIMERAHPUTIH tidak lewat sini, melainkan GitLab (.gitlab-ci.yml).
-# Perlu GitHub Environment "digikop-dev": secrets VPS_HOST, VPS_PORT, VPS_USER, VPS_SSH_PRIVATE_KEY,
-# VPS_SSH_KNOWN_HOSTS, dan variable DEPLOY_SCRIPT (path skrip deploy di server).
+# Memakai secrets di GitHub Environment "staging" (VPS_HOST, VPS_PORT, VPS_USER, VPS_SSH_PRIVATE_KEY,
+# VPS_SSH_KNOWN_HOSTS). Skrip server: deploy/server/digikop-cms-staging.sh.
 on:
   push:
     branches:
@@ -23,7 +23,7 @@ jobs:
     name: Build & push image
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: digikop-dev
+    environment: staging
     permissions:
       contents: read
       packages: write
@@ -65,7 +65,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: digikop-dev
+    environment: staging
     permissions: {}
     steps:
       - name: Prepare SSH
@@ -85,12 +85,7 @@ jobs:
           VPS_PORT: ${{ secrets.VPS_PORT }}
           VPS_USER: ${{ secrets.VPS_USER }}
           DEPLOY_SHA: ${{ github.sha }}
-          DEPLOY_SCRIPT: ${{ vars.DEPLOY_SCRIPT }}
         run: |
-          if [ -z "$DEPLOY_SCRIPT" ]; then
-            echo "::error::Variable DEPLOY_SCRIPT belum diisi di environment digikop-dev."
-            exit 1
-          fi
           ssh \
             -i ~/.ssh/deploy_key \
             -p "${VPS_PORT:-22}" \
@@ -99,7 +94,7 @@ jobs:
             -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile=~/.ssh/known_hosts \
             "${VPS_USER}@${VPS_HOST}" \
-            "${DEPLOY_SCRIPT} ${DEPLOY_SHA}"
+            "/srv/platform/scripts/deploy/digikop-cms-staging.sh ${DEPLOY_SHA}"
 
       - name: Clean up SSH key
         if: always()

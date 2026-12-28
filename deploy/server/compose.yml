@@ -1,109 +1,82 @@
-# Server dev DIGIKOP. Salin ke /srv/platform/apps/digikop-cms-dev/compose.yml.
-# Variabel ${...} dibaca dari .env di folder yang sama (contoh: compose.env.example).
-name: digikop-dev
+# Server staging DIGIKOP: /srv/platform/applications/staging/digikop-cms/compose.yml
+# Memakai database, Redis, Garage (S3), dan proxy bersama milik platform.
+name: digikop-cms-staging
 
-x-app: &app
-  image: ghcr.io/jubelseland/digikop-cms:${IMAGE_TAG:?IMAGE_TAG belum diisi}
+x-runtime: &runtime
+  image: ${APP_IMAGE}
   restart: unless-stopped
-  env_file: app.env
+
+  env_file:
+    - /srv/platform/config/staging/applications/digikop-cms.env
+
   volumes:
-    - app_storage:/var/www/html/storage/app
-    - ./keys:/var/www/html/storage/keys:ro
-  depends_on:
-    db:
-      condition: service_healthy
-    redis:
-      condition: service_healthy
-    minio:
-      condition: service_started
+    - digikop-cms-staging-storage:/var/www/html/storage/app
+    - digikop-cms-staging-logs:/var/www/html/storage/logs
+    - /srv/platform/config/staging/applications/digikop-cms.keys:/var/www/html/storage/keys:ro
+
+  networks:
+    - platform-staging-db
+
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
 
 services:
   app:
-    <<: *app
-    ports:
-      # Hanya lokal; akses publik lewat reverse proxy HTTPS.
-      - "127.0.0.1:${APP_PORT:-8120}:8080"
+    <<: *runtime
+    container_name: digikop-cms-staging
+
     networks:
-      default:
-      proxy:
-        aliases:
-          - digikop-dev-app
+      - platform-staging-app
+      - platform-staging-db
+
+    expose:
+      - "8080"
 
   queue:
-    <<: *app
-    command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=5", "--max-time=3600"]
-    stop_grace_period: 90s
+    <<: *runtime
+    container_name: digikop-cms-queue-staging
+
+    command:
+      - php
+      - artisan
+      - queue:work
+      - --sleep=3
+      - --tries=5
+      - --max-time=3600
+      - --no-interaction
+
     healthcheck:
       disable: true
+
+    stop_grace_period: 60s
 
   scheduler:
-    <<: *app
-    command: ["php", "artisan", "schedule:work"]
+    <<: *runtime
+    container_name: digikop-cms-scheduler-staging
+
+    command:
+      - php
+      - artisan
+      - schedule:work
+      - --no-interaction
+
     healthcheck:
       disable: true
 
-  db:
-    image: mysql:8.4
-    restart: unless-stopped
-    environment:
-      MYSQL_DATABASE: digikop
-      MYSQL_USER: digikop
-      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD belum diisi}
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD belum diisi}
-      TZ: Asia/Jakarta
-    volumes:
-      - db_data:/var/lib/mysql
-    healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
-      interval: 10s
-      timeout: 5s
-      retries: 20
-      start_period: 40s
-
-  redis:
-    image: redis:7-alpine
-    restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-
-  minio:
-    image: minio/minio:latest
-    restart: unless-stopped
-    command: server /data
-    environment:
-      MINIO_ROOT_USER: ${MINIO_USER:?MINIO_USER belum diisi}
-      MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD:?MINIO_PASSWORD belum diisi}
-    volumes:
-      - minio_data:/data
-
-  # Sekali jalan, dipanggil skrip deploy untuk membuat bucket.
-  minio-init:
-    image: minio/mc:latest
-    profiles: ["init"]
-    depends_on:
-      - minio
-    environment:
-      MINIO_USER: ${MINIO_USER}
-      MINIO_PASSWORD: ${MINIO_PASSWORD}
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - >
-        until mc alias set local http://minio:9000 "$$MINIO_USER" "$$MINIO_PASSWORD"; do sleep 2; done;
-        mc mb --ignore-existing local/digikop
+volumes:
+  digikop-cms-staging-storage:
+    name: digikop-cms-staging-storage
+  digikop-cms-staging-logs:
+    name: digikop-cms-staging-logs
 
 networks:
-  proxy:
-    name: ${PROXY_NETWORK:?PROXY_NETWORK belum diisi}
+  platform-staging-app:
     external: true
+    name: platform-staging-app
 
-volumes:
-  app_storage:
-  db_data:
-  redis_data:
-  minio_data:
+  platform-staging-db:
+    external: true
+    name: platform-staging-db

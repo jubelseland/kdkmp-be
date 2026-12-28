@@ -99,6 +99,20 @@ it('tidak menghapus apa pun jika ekspor gagal', function (): void {
         ->and(resetTableCounts())->toBe($before);
 });
 
+it('menghapus transaksi kasir dan hak penitip yang merujuk tabelnya sendiri', function (): void {
+    $target = ($this->cooperative)();
+    (new CooperativeDataSeeder($target))->seed();
+
+    foreach (['consignment_entries' => 'reversal_of_id', 'pos_transactions' => 'replaces_transaction_id'] as $table => $column) {
+        DB::table($table)->where('cooperative_id', $target->id)->update([$column => DB::raw('id')]);
+    }
+
+    app(CooperativeResetService::class)->reset($target, $this->actor);
+
+    expect(DB::table('consignment_entries')->where('cooperative_id', $target->id)->count())->toBe(0)
+        ->and(DB::table('pos_transactions')->where('cooperative_id', $target->id)->count())->toBe(0);
+});
+
 it('membatalkan seluruh reset jika ada data yang tidak ikut terekspor', function (): void {
     $target = ($this->cooperative)();
     (new CooperativeDataSeeder($target))->seed();

@@ -72,6 +72,7 @@ class CooperativeResetService
         $files = $this->fileService->preserve($plan, $export->disk, Str::beforeLast($export->path, '.zip').'-files');
 
         $this->detachKeptAddresses($cooperative, $plan);
+        $this->detachSelfReferences($cooperative);
 
         foreach ($plan->steps() as $table => $step) {
             $deleted = $step['query']()->delete();
@@ -88,6 +89,19 @@ class CooperativeResetService
             ->log('Reset data koperasi');
 
         return $export;
+    }
+
+    /**
+     * Baris yang merujuk tabelnya sendiri dengan RESTRICT membuat DELETE sekaligus ditolak database.
+     */
+    private function detachSelfReferences(Cooperative $cooperative): void
+    {
+        foreach (['consignment_entries' => 'reversal_of_id', 'pos_transactions' => 'replaces_transaction_id'] as $table => $column) {
+            DB::table($table)
+                ->where('cooperative_id', $cooperative->id)
+                ->whereNotNull($column)
+                ->update([$column => null]);
+        }
     }
 
     /**

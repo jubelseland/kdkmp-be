@@ -58,6 +58,11 @@ class CooperativeResetPlan
         'member_receivables' => ['over_limit_approved_by', 'cancelled_by', 'written_off_by'],
         'journal_entries' => ['posted_by', 'reversed_by'],
         'couriers' => ['user_id'],
+        'consignment_terms' => ['changed_by'],
+        'consignment_receipts' => ['received_by', 'cancelled_by'],
+        'consignment_counts' => ['counted_by'],
+        'consignment_settlements' => ['paid_by', 'cancelled_by'],
+        'consignment_returns' => ['recorded_by', 'notified_by', 'resolved_by'],
         'users' => ['approved_by'],
         // Tabel berikut ikut terhapus oleh database jika akunnya dihapus.
         'articles' => ['author_id'],
@@ -179,6 +184,14 @@ class CooperativeResetPlan
                 'member_credit_limit_changes' => $own('member_credit_limit_changes'),
                 'member_credit_consents' => $own('member_credit_consents'),
             ],
+            // Harus sebelum penjualan dan produk karena buku hak penitip merujuk keduanya.
+            'Titipan anggota' => [
+                'consignment_entries' => $own('consignment_entries'),
+                'consignment_returns' => $own('consignment_returns'),
+                'consignment_count_items' => $childOf('consignment_count_items', 'consignment_count_id', 'consignment_counts'),
+                'consignment_counts' => $own('consignment_counts'),
+                'consignment_settlements' => $own('consignment_settlements'),
+            ],
             'Penjualan' => [
                 'pos_transaction_details' => $childOf('pos_transaction_details', 'pos_transaction_id', 'pos_transactions'),
                 'pos_transactions' => $own('pos_transactions'),
@@ -194,6 +207,10 @@ class CooperativeResetPlan
                     ->whereIn('product_id', DB::table('products')->where('cooperative_id', $id)->select('id'))
                     ->orWhereIntegerInRaw('user_id', $this->memberOnlyUserIds())),
                 'product_stock_layers' => $own('product_stock_layers'),
+                'consignment_receipt_items' => $childOf('consignment_receipt_items', 'consignment_receipt_id', 'consignment_receipts'),
+                'consignment_receipts' => $own('consignment_receipts'),
+                'consignment_terms' => $own('consignment_terms'),
+                'stock_movements' => $own('stock_movements'),
                 'inventory_items' => $childOf('inventory_items', 'inventory_id', 'inventories'),
                 'inventories' => $own('inventories'),
                 'product_unit_tiers' => $childOf('product_unit_tiers', 'product_unit_id', 'product_units'),

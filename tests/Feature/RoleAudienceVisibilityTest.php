@@ -5,6 +5,7 @@ use App\Enums\CooperativeType;
 use App\Enums\RoleAudience;
 use App\Filament\Resources\Roles\Pages\EditRole;
 use App\Models\Cooperative;
+use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\MemberCreditService;
@@ -195,4 +196,32 @@ it('menampilkan kotak pencarian modul pada form edit role ops', function () {
     Livewire::test(EditRole::class, [
         'record' => $role->getKey(),
     ])->assertSee('Cari modul atau izin');
+});
+
+it('mempertahankan dan bisa mencabut izin kerja toko lewat form edit role ops', function () {
+    $role = Role::findOrCreate('kasir-izin-toko', 'web', RoleAudience::Cooperative);
+
+    foreach (['ViewStockCard:Product', 'Refund:PosTransaction'] as $name) {
+        $role->givePermissionTo(Permission::firstOrCreate(['name' => $name, 'guard_name' => 'web']));
+    }
+
+    $ops = User::factory()->ops()->approved()->create();
+    $this->actingAs($ops);
+    Filament::setCurrentPanel(Filament::getPanel('ops'));
+
+    Livewire::test(EditRole::class, ['record' => $role->getKey()])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($role->fresh()->permissions->pluck('name')->all())
+        ->toContain('ViewStockCard:Product', 'Refund:PosTransaction');
+
+    Livewire::test(EditRole::class, ['record' => $role->getKey()])
+        ->fillForm(['resource_extra_'.ShieldPermissionUi::DOMAIN_STORE => ['Refund:PosTransaction']])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($role->fresh()->permissions->pluck('name')->all())
+        ->toContain('Refund:PosTransaction')
+        ->not->toContain('ViewStockCard:Product');
 });

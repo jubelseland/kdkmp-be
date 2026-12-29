@@ -3,6 +3,9 @@
 namespace App\Support\Shield;
 
 use App\Enums\RoleAudience;
+use App\Policies\PosShiftPolicy;
+use App\Policies\PosTransactionPolicy;
+use App\Policies\ProductPolicy;
 use App\Services\Consignment\ConsignmentAccess;
 use App\Services\MemberCreditService;
 use BezhanSalleh\FilamentShield\Facades\FilamentShield;
@@ -409,7 +412,7 @@ final class ShieldPermissionUi
     {
         return array_filter([
             self::DOMAIN_SAVINGS => self::savingsReportPermissionOptions(),
-            self::DOMAIN_STORE => [...self::memberCreditPermissionOptions(), ...self::consignmentPermissionOptions()],
+            self::DOMAIN_STORE => [...self::storeOperationPermissionOptions(), ...self::memberCreditPermissionOptions(), ...self::consignmentPermissionOptions()],
             self::DOMAIN_FINANCE => self::financeModulePermissionOptions(),
             self::DOMAIN_COOPERATIVE => self::dinasInputPermissionOptions(),
         ]);
@@ -491,6 +494,22 @@ final class ShieldPermissionUi
     }
 
     /**
+     * Izin kerja toko di luar CRUD resource. Harus di Toko & POS agar peran koperasi bisa mengaturnya.
+     *
+     * @return array<string, string>
+     */
+    public static function storeOperationPermissionOptions(): array
+    {
+        return self::pickCustomPermissions([
+            ProductPolicy::VIEW_STOCK_CARD_PERMISSION,
+            PosTransactionPolicy::REFUND_PERMISSION,
+            PosShiftPolicy::FORCE_CLOSE_PERMISSION,
+            'DeleteAny:PosTransaction',
+            'DeleteAny:Order',
+        ]);
+    }
+
+    /**
      * Belanja kredit anggota (menu Piutang Anggota) — digabung di Sumber Daya / Toko & POS.
      * Resource piutang dikecualikan dari Shield, jadi tanpa section ini peran koperasi tidak bisa diberi aksesnya.
      *
@@ -550,6 +569,7 @@ final class ShieldPermissionUi
             ...array_keys(self::activitySensitivePermissionOptions()),
             ...array_keys(self::memberCreditPermissionOptions()),
             ...array_keys(self::consignmentPermissionOptions()),
+            ...array_keys(self::storeOperationPermissionOptions()),
         ];
 
         return collect(self::customPermissionOptions())

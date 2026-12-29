@@ -195,3 +195,26 @@ it('permission piutang anggota tampil di toko untuk role koperasi bukan tab sist
             ->and($hiddenForPlatform)->toContain($permission);
     }
 });
+
+it('izin kerja toko tampil di toko untuk role koperasi bukan tab sistem ops', function () {
+    $storeExtras = ShieldPermissionUi::resourceExtraPermissionOptions()[ShieldPermissionUi::DOMAIN_STORE] ?? [];
+    $ops = ShieldPermissionUi::opsCustomPermissionOptions();
+    $hiddenForCooperative = ShieldPermissionUi::hiddenPermissionKeysForAudience(RoleAudience::Cooperative);
+    $hiddenForPlatform = ShieldPermissionUi::hiddenPermissionKeysForAudience(RoleAudience::Platform);
+
+    $storePermissions = [
+        'ViewStockCard:Product',
+        'Refund:PosTransaction',
+        'DeleteAny:PosTransaction',
+        'DeleteAny:Order',
+        'ForceClose:PosShift',
+    ];
+
+    expect($storeExtras)->toHaveKeys($storePermissions);
+
+    foreach ($storePermissions as $permission) {
+        expect($ops)->not->toHaveKey($permission)
+            ->and($hiddenForCooperative)->not->toContain($permission)
+            ->and($hiddenForPlatform)->toContain($permission);
+    }
+});

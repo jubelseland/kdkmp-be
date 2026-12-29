@@ -283,6 +283,7 @@ return [
         'ViewAny:TrialBalanceReport' => 'Lihat Neraca Saldo',
         'ViewSensitiveData:Activity' => 'Lihat data sensitif log aktivitas',
         'ForceClose:PosShift' => 'Tutup paksa shift kasir',
+        'ViewStockCard:Product' => 'Lihat kartu stok produk',
         'Refund:PosTransaction' => 'Proses return transaksi kasir',
         'DeleteAny:PosTransaction' => 'Hapus massal transaksi kasir',
         'DeleteAny:Order' => 'Hapus massal pesanan',

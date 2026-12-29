@@ -161,12 +161,6 @@ class Member extends Model
         $this->createSimpananPokokObligation();
     }
 
-    /** Barang titipan milik anggota ini di toko koperasi. */
-    public function consignedProducts(): HasMany
-    {
-        return $this->hasMany(Product::class, 'consignor_member_id')->consigned();
-    }
-
     /**
      * Reject member
      */

@@ -1,18 +1,22 @@
-# Titipan Anggota (konsinyasi)
+# Konsinyasi (barang titipan)
 
-Anggota menitipkan barang untuk dijual di toko koperasi. Barangnya tetap milik penitip, dan penitip hanya dibayar untuk yang terjual setelah sisanya dihitung.
+Supplier, baik anggota maupun bukan, menitipkan barang untuk dijual di toko koperasi. Barangnya tetap milik penitip, dan penitip hanya dibayar untuk yang terjual setelah sisanya dihitung.
 
-Sumber: PRD *Konsinyasi* (rev 167) dan arahan PM. **Status:** tahap 1 (kasir toko) selesai dibuat. Belum termasuk: aplikasi anggota, notifikasi WhatsApp, penjualan titipan di toko daring.
+Sumber: PRD *Konsinyasi* (rev 167) dan arahan PM, termasuk revisi 2026-12-29 (supplier, bagi hasil, barang titipan di menu Produk). **Status:** tahap 1 (kasir toko) selesai dibuat. Belum termasuk: aplikasi anggota, notifikasi WhatsApp, penjualan titipan di toko daring.
 
 > ⚠️ Baris jurnal bertanda **Usulan** di bawah menunggu persetujuan bendahara.
 
 ## Menyalakan
 
-1. `php artisan migrate`
-2. `php artisan db:seed --class=ConsignmentPermissionSeeder`
-3. Super admin (atau dinas yang boleh mengubah data koperasi) membuka **Data Koperasi → Nyalakan Titipan Anggota**, satu per satu koperasi.
+1. `php artisan migrate`. Izin untuk peran bawaan ikut dipasang; penitip lama dipindahkan menjadi supplier yang tertaut ke anggotanya.
+2. Super admin (atau dinas yang boleh mengubah data koperasi) membuka **Data Koperasi → Nyalakan Konsinyasi**, satu per satu koperasi.
 
 Koperasi harus punya toko resmi dan akun 1101, 1102, 2101, 2107, 4110, dan 5401. Fitur tidak bisa dimatikan selama masih ada barang titipan, retur yang belum diambil, atau hak yang belum dibayar.
+
+## Menu
+
+- **Produk → Barang Titipan**: mendaftarkan barang, harga, dan bagian penitip. Formulirnya sama dengan barang toko; yang membedakan pilihan *Barang toko (jual putus)* atau *Barang titipan (konsinyasi)*. Jenis dan penitipnya tidak bisa diganti setelah disimpan.
+- **Konsinyasi**: titip masuk, hitung sisa, retur, bayar penitip, laporan, dan daftar supplier.
 
 ## Alur
 
@@ -33,7 +37,9 @@ Daftarkan barang ─► Titip masuk ─► Terjual di kasir ─► Hitung sisa �
 
 ## Aturan utama
 
-- **Penitip harus anggota aktif.** UMKM mitra didaftarkan sebagai anggota dulu.
+- **Penitip adalah supplier**, perorangan (No. KTP 16 angka) atau badan usaha (NIB 13 angka dan email PIC). Satu barang satu supplier.
+- **Tanda Anggota atau Bukan anggota** mengikuti data anggota yang tertaut; hanya perorangan yang bisa anggota: centang *Supplier ini anggota koperasi*, lalu pilih anggotanya. Perorangan yang No. KTP-nya sama dengan anggota aktif ditautkan otomatis. Hanya anggota aktif yang bisa dibayar ke Simpanan Sukarela.
+- **Bagi hasil:** isian *Harga jual*, *Bagian penitip*, dan *Bagian koperasi* saling melengkapi; cukup isi dua, yang satu lagi terhitung. Bila harga jual sudah terisi, mengubah salah satu bagian menyesuaikan bagian yang lain. Yang disimpan tetap harga jual dan bagian penitip. Kesepakatan komisi lama tetap berlaku sampai harganya diubah, dan ditampilkan sebagai bagian penitip yang senilai.
 - **Hak penitip dikunci saat terjual** dan tidak pernah berkurang karena diskon, harga anggota, atau harga bertingkat. Diskon yang memakan hak itu ditolak, juga di kasir offline.
 - **Kedaluwarsa dicatat per titipan.** Yang terdekat dijual dulu; yang lewat tanggal tidak bisa dijual.
 - **Hitung sisa sebelum bayar.** Makanan basah tiap hari, makanan kemasan dan hasil tani tiap minggu, kerajinan tiap bulan. Pada akhir periode semua sisa menjadi Retur Konsinyasi. Bila penitip mengambil uang lebih awal, sisanya tetap dijual.
@@ -51,11 +57,11 @@ Daftarkan barang ─► Titip masuk ─► Terjual di kasir ─► Hitung sisa �
 | `Settle:Consignment`, `CancelSettlement:Consignment` | Bendahara |
 | `ViewReport:Consignment` | Ketua, Wakil Ketua Bidang Usaha, Bendahara, Ketua Pengawas, Anggota Pengawas |
 
-Bisa disesuaikan di menu Peran, bagian *Piutang anggota dan titipan anggota*.
+Bisa disesuaikan di menu Peran, bagian *Piutang anggota dan barang titipan*.
 
 ## Letak kode
 
 - Aturan bisnis: `app/Services/Consignment/`, hitungan harga di `app/Support/ConsignmentPricing.php`
-- Layar: `app/Filament/Clusters/TitipanAnggota/`, `app/Filament/Resources/Consignments/`, `app/Filament/Pages/Consignment/`
+- Layar: `app/Filament/Clusters/Konsinyasi/`, `app/Filament/Resources/Consignments/`, `app/Filament/Pages/Consignment/`; barangnya di `app/Filament/Resources/Products/` (`ConsignedProductsTable`, `ConsignedProductForm`)
 - Kasir: `app/Livewire/Concerns/SellsConsignedGoods.php`; offline: `public/js/pos-offline-math.js` (harus sama dengan server, dijaga `PosOfflineMathTest`)
 - Barang timbangan disimpan dalam **gram**; tampilkan selalu lewat `App\Support\ConsignmentQuantity`

@@ -206,7 +206,7 @@ it('memasukkan hak ke Simpanan Sukarela tanpa kas dan menariknya lagi saat dibat
     countGoods($chips, ['shelf' => 3]);
 
     $settlement = payConsignor(20000, ConsignmentSettlement::METHOD_SAVING_DEPOSIT);
-    $account = SavingAccount::where('member_id', $this->world->siti->id)->sole();
+    $account = SavingAccount::where('member_id', $this->world->sitiMember->id)->sole();
     expect((float) $account->balance)->toBe(20000.0)
         ->and($this->world->journal($settlement))->toEqual(['2101' => -20000.0, '2107' => 20000.0])
         ->and($this->world->journal($settlement->savingTransaction))->toBe([]);
@@ -276,7 +276,7 @@ it('menahan penitip keluar dan fitur dimatikan sampai titipannya selesai', funct
     $access = app(ConsignmentAccess::class);
     $chips = $this->world->product();
     $this->world->receive($chips, 2);
-    $siti = $this->world->siti;
+    $siti = $this->world->sitiMember;
 
     expect($access->memberObligation($siti->id))->toContain('barang titipannya')
         ->and(fn () => $siti->delete())->toThrow(RuntimeException::class, 'belum bisa dihapus')

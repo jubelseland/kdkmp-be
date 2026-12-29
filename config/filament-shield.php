@@ -1,13 +1,13 @@
 <?php
 
 use App\Filament\Ops\Pages\Backups;
-use App\Filament\Pages\Consignment\ConsignedProducts;
 use App\Filament\Pages\Consignment\ConsignmentReport;
 use App\Filament\Resources\CashFlowReports\CashFlowReportResource;
 use App\Filament\Resources\Consignments\Counts\ConsignmentCountResource;
 use App\Filament\Resources\Consignments\Receipts\ConsignmentReceiptResource;
 use App\Filament\Resources\Consignments\Returns\ConsignmentReturnResource;
 use App\Filament\Resources\Consignments\Settlements\ConsignmentSettlementResource;
+use App\Filament\Resources\Consignments\Suppliers\SupplierResource;
 use App\Filament\Resources\GeneralLedgerReports\GeneralLedgerReportResource;
 use App\Filament\Resources\MemberReceivablePayments\MemberReceivablePaymentResource;
 use App\Filament\Resources\MemberReceivables\MemberReceivableResource;
@@ -213,11 +213,12 @@ return [
             // Belanja kredit anggota memakai izin khusus *:MemberCredit di bawah.
             MemberReceivableResource::class,
             MemberReceivablePaymentResource::class,
-            // Titipan anggota memakai izin khusus *:Consignment di bawah.
+            // Barang titipan memakai izin khusus *:Consignment di bawah.
             ConsignmentCountResource::class,
             ConsignmentReceiptResource::class,
             ConsignmentReturnResource::class,
             ConsignmentSettlementResource::class,
+            SupplierResource::class,
         ],
     ],
 
@@ -240,8 +241,7 @@ return [
             // Hanya terdaftar di panel superadmin; hindari Shield memanggil plugin di panel lain.
             HealthCheckResults::class,
             Backups::class,
-            // Titipan anggota memakai izin khusus *:Consignment.
-            ConsignedProducts::class,
+            // Barang titipan memakai izin khusus *:Consignment.
             ConsignmentReport::class,
         ],
     ],
@@ -293,12 +293,12 @@ return [
         'CancelPayment:MemberCredit' => 'Membatalkan pelunasan kredit anggota',
         'WriteOff:MemberCredit' => 'Menghapus buku piutang anggota',
         'ViewReport:MemberCredit' => 'Melihat laporan piutang anggota',
-        'Receive:Consignment' => 'Menerima dan menghitung barang titipan anggota',
+        'Receive:Consignment' => 'Menerima dan menghitung barang titipan',
         'ManageTerms:Consignment' => 'Mendaftarkan barang titipan serta mengatur harga dan komisinya',
         'Return:Consignment' => 'Mencatat Retur Konsinyasi',
         'Settle:Consignment' => 'Membayar penitip',
         'CancelSettlement:Consignment' => 'Membatalkan pembayaran penitip',
-        'ViewReport:Consignment' => 'Melihat laporan titipan anggota',
+        'ViewReport:Consignment' => 'Melihat laporan barang titipan',
         'Approve:User' => 'Menyetujui akun pengguna',
         'Reject:User' => 'Menolak akun pengguna',
         'create-backup' => 'Buat cadangan aplikasi',

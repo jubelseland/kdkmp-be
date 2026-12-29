@@ -43,8 +43,8 @@ it('menjual satu bungkus tunai: kas Rp12.000, pendapatan Rp2.000, hak penitip Rp
         ->and($this->world->layerTotal($chips))->toBe(29)
         ->and((float) $detail->cost_price)->toBe(10000.0)
         ->and((float) $detail->profit)->toBe(2000.0)
-        ->and($entry->only(['kind', 'quantity', 'member_id', 'count_id', 'settlement_id']))->toBe([
-            'kind' => 'sale', 'quantity' => 1, 'member_id' => $this->world->siti->id, 'count_id' => null, 'settlement_id' => null,
+        ->and($entry->only(['kind', 'quantity', 'supplier_id', 'count_id', 'settlement_id']))->toBe([
+            'kind' => 'sale', 'quantity' => 1, 'supplier_id' => $this->world->siti->id, 'count_id' => null, 'settlement_id' => null,
         ])
         ->and((float) $entry->amount)->toBe(10000.0)
         ->and((float) $entry->cooperative_share)->toBe(2000.0);

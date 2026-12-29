@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use App\Enums\CooperativeType;
+use App\Enums\SupplierType;
 use App\Livewire\Pos;
 use App\Models\ChartOfAccount;
 use App\Models\ConsignmentReceipt;
@@ -20,6 +21,7 @@ use App\Models\Product;
 use App\Models\ProductStockLayer;
 use App\Models\Role;
 use App\Models\Store;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Services\Consignment\ConsignmentProductService;
 use App\Services\Consignment\ConsignmentReceivingService;
@@ -34,8 +36,8 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 /**
- * Koperasi contoh untuk tes titipan anggota: toko resmi, bagan akun, pengurus dengan peran aslinya, dan Bu Siti
- * sebagai penitip. Harga contoh sama dengan PRD: harga dasar Rp10.000, harga jual Rp12.000.
+ * Koperasi contoh untuk tes barang titipan: toko resmi, bagan akun, pengurus dengan peran aslinya, dan Bu Siti
+ * sebagai penitip. Harga contoh sama dengan PRD: bagian penitip Rp10.000, harga jual Rp12.000.
  */
 final class ConsignmentWorld
 {
@@ -65,7 +67,10 @@ final class ConsignmentWorld
 
     public User $treasurer;
 
-    public Member $siti;
+    /** Penitip yang juga anggota; data anggotanya di $sitiMember. */
+    public Supplier $siti;
+
+    public Member $sitiMember;
 
     public PaymentMethod $cash;
 
@@ -106,7 +111,8 @@ final class ConsignmentWorld
         $world->manager = $world->user('Wakil Ketua Bidang Usaha');
         $world->clerk = $world->user('Sekretaris');
         $world->treasurer = $world->user('Bendahara');
-        $world->siti = $world->member('Siti Aminah');
+        $world->sitiMember = $world->member('Siti Aminah');
+        $world->siti = $world->supplier('Siti Aminah', $world->sitiMember);
         $world->cash = $world->paymentMethod('Tunai', 'cash');
         $world->shift = PosShift::factory()->create([
             'cooperative_id' => $world->cooperative->id,
@@ -155,6 +161,19 @@ final class ConsignmentWorld
         ]);
     }
 
+    public function supplier(string $name, ?Member $member = null): Supplier
+    {
+        return Supplier::create([
+            'cooperative_id' => $this->cooperative->id,
+            'type' => SupplierType::Individual,
+            'identity_number' => fake()->unique()->numerify('36030###########1'),
+            'name' => $name,
+            'phone' => fake()->unique()->numerify('08##########'),
+            'member_id' => $member?->id,
+            'is_active' => true,
+        ]);
+    }
+
     public function paymentMethod(string $name, string $type): PaymentMethod
     {
         return PaymentMethod::create([
@@ -169,12 +188,12 @@ final class ConsignmentWorld
      * @param  array<string, mixed>  $data
      * @param  array<string, mixed>  $prices
      */
-    public function product(string $name = 'Keripik Singkong', array $data = [], array $prices = [], ?Member $consignor = null): Product
+    public function product(string $name = 'Keripik Singkong', array $data = [], array $prices = [], ?Supplier $supplier = null): Product
     {
         return app(ConsignmentProductService::class)->register(
-            $consignor ?? $this->siti,
+            $supplier ?? $this->siti,
             ['name' => $name, 'category' => 'packaged_food', 'unit' => 'bungkus', 'food_permit_number' => 'P-IRT 1234', ...$data],
-            ['scheme' => 'margin', 'value' => 10000, 'selling_price' => 12000, ...$prices],
+            ['value' => 10000, 'selling_price' => 12000, ...$prices],
             $this->manager,
         );
     }
@@ -182,7 +201,7 @@ final class ConsignmentWorld
     public function receive(Product $product, mixed $quantity, ?string $expiresOn = '+30 days'): ConsignmentReceipt
     {
         return app(ConsignmentReceivingService::class)->receive(
-            $product->consignor,
+            $product->supplier,
             [['product_id' => $product->id, 'quantity' => $quantity, 'expires_on' => $expiresOn === null ? null : now()->modify($expiresOn)->toDateString()]],
             $this->manager,
         );

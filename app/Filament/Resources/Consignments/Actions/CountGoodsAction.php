@@ -42,9 +42,9 @@ final class CountGoodsAction
             ->fillForm(fn (): array => ['idempotency_key' => (string) Str::uuid(), 'reason' => ConsignmentCount::REASON_PERIOD_END])
             ->schema([
                 Hidden::make('idempotency_key'),
-                ConsignmentForms::consignorSelect(fn ($query) => $query->withTrashed()->where(fn ($members) => $members
-                    ->whereIn('id', Product::query()->consigned()->where('stock_quantity', '>', 0)->select('consignor_member_id'))
-                    ->orWhereIn('id', ConsignmentEntry::query()->uncounted()->select('member_id'))))
+                ConsignmentForms::supplierSelect(fn ($query) => $query->where(fn ($suppliers) => $suppliers
+                    ->whereIn('id', Product::query()->consigned()->where('stock_quantity', '>', 0)->select('supplier_id'))
+                    ->orWhereIn('id', ConsignmentEntry::query()->uncounted()->select('supplier_id'))))
                     ->afterStateUpdated(fn (Set $set, $state) => $set('items', self::rows($state))),
                 ToggleButtons::make('reason')
                     ->label('Alasan menghitung')
@@ -57,7 +57,7 @@ final class CountGoodsAction
                         : 'Semua yang tidak laku dicatat sebagai Retur Konsinyasi.'),
                 Repeater::make('items')
                     ->label('Barang')
-                    ->visible(fn (Get $get): bool => filled($get('member_id')))
+                    ->visible(fn (Get $get): bool => filled($get('supplier_id')))
                     ->addable(false)
                     ->reorderable(false)
                     ->minItems(1)
@@ -88,9 +88,9 @@ final class CountGoodsAction
                 Textarea::make('notes')->label('Catatan')->rows(2)->maxLength(500),
             ])
             ->action(function (array $data): void {
-                $member = ConsignmentScreen::member($data['member_id']);
+                $supplier = ConsignmentScreen::supplier($data['supplier_id']);
                 $count = ConsignmentScreen::attempt('Hitungan belum disimpan', fn () => app(ConsignmentCountService::class)->record(
-                    $member,
+                    $supplier,
                     (string) $data['reason'],
                     array_values($data['items'] ?? []),
                     ConsignmentScreen::user(),
@@ -98,7 +98,7 @@ final class CountGoodsAction
                     (bool) ($data['returns_picked_up'] ?? false),
                     $data['idempotency_key'] ?? null,
                 ));
-                $due = app(ConsignmentSettlementService::class)->preview($member)['amount'];
+                $due = app(ConsignmentSettlementService::class)->preview($supplier)['amount'];
 
                 ConsignmentScreen::success(
                     'Hitungan disimpan',
@@ -108,14 +108,14 @@ final class CountGoodsAction
     }
 
     /** @return array<string, array<string, mixed>> */
-    private static function rows(mixed $memberId): array
+    private static function rows(mixed $supplierId): array
     {
-        if (blank($memberId)) {
+        if (blank($supplierId)) {
             return [];
         }
 
         $service = app(ConsignmentCountService::class);
-        $products = $service->countableProducts((int) $memberId)->where('cooperative_id', ConsignmentScreen::cooperativeId());
+        $products = $service->countableProducts((int) $supplierId)->where('cooperative_id', ConsignmentScreen::cooperativeId());
         $dueDates = app(ConsignmentReportService::class)->countDueDates($products);
 
         return $products->mapWithKeys(function (Product $product) use ($service, $dueDates): array {

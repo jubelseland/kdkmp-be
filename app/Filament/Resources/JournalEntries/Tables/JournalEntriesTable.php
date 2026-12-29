@@ -5,7 +5,9 @@ namespace App\Filament\Resources\JournalEntries\Tables;
 use App\Filament\Resources\JournalEntries\Actions\BulkPostJournalEntryAction;
 use App\Filament\Resources\JournalEntries\Actions\PostJournalEntryAction;
 use App\Filament\Resources\JournalEntries\Actions\ReverseJournalEntryAction;
+use App\Filament\Support\JournalSource;
 use App\Models\JournalEntry;
+use App\Models\JournalEntryDetail;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
@@ -16,6 +18,7 @@ use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
@@ -47,6 +50,15 @@ class JournalEntriesTable
                     ->label('Keterangan')
                     ->searchable()
                     ->limit(50),
+
+                TextColumn::make('source')
+                    ->label('Asal')
+                    ->state(fn (JournalEntry $record, HasTable $livewire): ?string => JournalSource::number($record, $livewire->getTableRecords()))
+                    ->description(fn (JournalEntry $record): ?string => JournalSource::label($record))
+                    ->url(fn (JournalEntry $record, HasTable $livewire): ?string => JournalSource::url($record, $livewire->getTableRecords()))
+                    ->openUrlInNewTab()
+                    ->color(fn (JournalEntry $record): ?string => JournalSource::url($record) ? 'primary' : null)
+                    ->placeholder('Dibuat manual'),
 
                 TextColumn::make('journal_type')
                     ->label('Tipe')
@@ -89,14 +101,14 @@ class JournalEntriesTable
 
                 TextColumn::make('total_debit')
                     ->label('Total Debit')
-                    ->sortable()
+                    ->sortable(query: fn (Builder $query, string $direction): Builder => self::sortByTotal($query, 'debit_amount', $direction))
                     ->prefix('Rp ')
                     ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->alignEnd(),
 
                 TextColumn::make('total_credit')
                     ->label('Total Kredit')
-                    ->sortable()
+                    ->sortable(query: fn (Builder $query, string $direction): Builder => self::sortByTotal($query, 'credit_amount', $direction))
                     ->prefix('Rp ')
                     ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
                     ->alignEnd(),
@@ -222,5 +234,16 @@ class JournalEntriesTable
                     RestoreBulkAction::make(),
                 ]),
             ]);
+    }
+
+    /** Totalnya dihitung dari baris jurnal, bukan kolom di tabel jurnal, jadi urutannya memakai jumlah barisnya. */
+    private static function sortByTotal(Builder $query, string $column, string $direction): Builder
+    {
+        return $query->orderBy(
+            JournalEntryDetail::query()
+                ->selectRaw("COALESCE(SUM({$column}), 0)")
+                ->whereColumn('journal_entry_details.journal_entry_id', 'journal_entries.id'),
+            $direction,
+        );
     }
 }

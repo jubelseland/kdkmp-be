@@ -9,9 +9,9 @@ use App\Models\ConsignmentCount;
 use App\Models\ConsignmentEntry;
 use App\Models\ConsignmentReceiptItem;
 use App\Models\ConsignmentReturn;
-use App\Models\Member;
 use App\Models\Product;
 use App\Models\StockMovement;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Services\ProductFifoStockService;
 use App\Services\StockMovementService;
@@ -51,14 +51,14 @@ class ConsignmentCountService
      *
      * @return Collection<int, Product>
      */
-    public function countableProducts(int $memberId): Collection
+    public function countableProducts(int $supplierId): Collection
     {
         return Product::query()
             ->consigned()
-            ->where('consignor_member_id', $memberId)
+            ->where('supplier_id', $supplierId)
             ->where(fn ($query) => $query
                 ->where('stock_quantity', '>', 0)
-                ->orWhereIn('id', ConsignmentEntry::query()->uncounted()->where('member_id', $memberId)->select('product_id')))
+                ->orWhereIn('id', ConsignmentEntry::query()->uncounted()->where('supplier_id', $supplierId)->select('product_id')))
             ->orderBy('name')
             ->get();
     }
@@ -78,9 +78,9 @@ class ConsignmentCountService
      *
      * @throws RuntimeException
      */
-    public function record(Member $consignor, string $reason, array $items, User $actor, ?string $notes = null, bool $returnsPickedUp = false, ?string $idempotencyKey = null): ConsignmentCount
+    public function record(Supplier $supplier, string $reason, array $items, User $actor, ?string $notes = null, bool $returnsPickedUp = false, ?string $idempotencyKey = null): ConsignmentCount
     {
-        $cooperativeId = (int) $consignor->cooperative_id;
+        $cooperativeId = (int) $supplier->cooperative_id;
         $this->access->authorize($actor, ConsignmentAccess::PERMISSION_RECEIVE);
         $this->access->assertEnabled($cooperativeId);
 
@@ -94,10 +94,10 @@ class ConsignmentCountService
             throw new RuntimeException('Pilih barang yang dihitung, masing-masing satu kali.');
         }
 
-        $count = DB::transaction(function () use ($consignor, $cooperativeId, $reason, $items, $productIds, $actor, $notes, $returnsPickedUp, $idempotencyKey): ConsignmentCount {
+        $count = DB::transaction(function () use ($supplier, $cooperativeId, $reason, $items, $productIds, $actor, $notes, $returnsPickedUp, $idempotencyKey): ConsignmentCount {
             // Urutan kunci sama dengan kasir: barang dulu, baru penitip.
             $products = Product::query()->consigned()->whereKey($productIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-            $consignor = Member::withTrashed()->whereKey($consignor->id)->lockForUpdate()->firstOrFail();
+            $supplier = Supplier::query()->whereKey($supplier->id)->lockForUpdate()->firstOrFail();
 
             if ($idempotencyKey !== null) {
                 $existing = ConsignmentCount::query()
@@ -113,7 +113,7 @@ class ConsignmentCountService
             $count = ConsignmentCount::create([
                 'cooperative_id' => $cooperativeId,
                 'store_id' => $this->access->officialStore($cooperativeId)->id,
-                'member_id' => $consignor->id,
+                'supplier_id' => $supplier->id,
                 'count_number' => NumberGenerator::generateConsignmentCountNumber($cooperativeId),
                 'reason' => $reason,
                 'counted_at' => now(),
@@ -125,7 +125,7 @@ class ConsignmentCountService
             foreach ($items as $item) {
                 $product = $products->get((int) $item['product_id']);
 
-                if (! $product || (int) $product->consignor_member_id !== (int) $consignor->id) {
+                if (! $product || (int) $product->supplier_id !== (int) $supplier->id) {
                     throw new RuntimeException('Ada barang yang bukan milik penitip ini. Pilih ulang barangnya.');
                 }
 
@@ -257,7 +257,7 @@ class ConsignmentCountService
 
         ConsignmentEntry::create([
             'cooperative_id' => $count->cooperative_id,
-            'member_id' => $count->member_id,
+            'supplier_id' => $count->supplier_id,
             'product_id' => $product->id,
             'kind' => $kind,
             'quantity' => $quantity,

@@ -233,7 +233,7 @@ class PosOfflineSyncService
 
                 if ($shortfall > 0) {
                     $notes[] = $consignedLine !== null
-                        ? "Stok titipan «{$product->name}» kurang ".ConsignmentQuantity::format($product, $shortfall).' saat transaksi dikirim; stok dikosongkan. Hitung sisanya di Titipan Anggota.'
+                        ? "Stok titipan «{$product->name}» kurang ".ConsignmentQuantity::format($product, $shortfall).' saat transaksi dikirim; stok dikosongkan. Hitung sisanya di Konsinyasi.'
                         : "Stok «{$product->name}» kurang {$shortfall} unit saat transaksi dikirim; stok dikosongkan dan perlu disesuaikan.";
                 }
 

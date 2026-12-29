@@ -183,7 +183,7 @@ class ConsignmentSaleService
         foreach ($batches as $position => $batch) {
             ConsignmentEntry::create([
                 'cooperative_id' => $product->cooperative_id,
-                'member_id' => $product->consignor_member_id,
+                'supplier_id' => $product->supplier_id,
                 'product_id' => $product->id,
                 'kind' => ConsignmentEntry::KIND_SALE,
                 'quantity' => $batch['quantity'],
@@ -216,7 +216,7 @@ class ConsignmentSaleService
 
             ConsignmentEntry::create([
                 ...$entry->only([
-                    'cooperative_id', 'member_id', 'product_id', 'consignment_receipt_item_id',
+                    'cooperative_id', 'supplier_id', 'product_id', 'consignment_receipt_item_id',
                     'pos_transaction_id', 'pos_transaction_detail_id', 'count_id',
                 ]),
                 'kind' => ConsignmentEntry::KIND_REVERSAL,

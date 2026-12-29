@@ -157,7 +157,7 @@ class PosTransactionDetailObserver
     private function assertNotConsigned(PosTransactionDetail $detail): void
     {
         if (ConsignmentEntry::query()->where('pos_transaction_detail_id', $detail->id)->exists()) {
-            throw new RuntimeException("{$detail->product_name} adalah barang titipan anggota, jadi barisnya tidak bisa diubah. Lakukan return transaksinya.");
+            throw new RuntimeException("{$detail->product_name} adalah barang titipan, jadi barisnya tidak bisa diubah. Lakukan return transaksinya.");
         }
     }
 

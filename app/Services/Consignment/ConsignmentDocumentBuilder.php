@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Consignment;
 
 use App\Enums\ConsignmentCategory;
+use App\Enums\ConsignmentScheme;
 use App\Models\ConsignmentReceipt;
 use App\Models\ConsignmentSettlement;
 use App\Models\Product;
@@ -21,12 +22,12 @@ class ConsignmentDocumentBuilder extends PosShiftReportBuilder
      */
     public function receipt(ConsignmentReceipt $receipt): array
     {
-        $receipt->loadMissing(['store', 'member', 'receiver', 'items.product']);
+        $receipt->loadMissing(['store', 'supplier.member', 'receiver', 'items.product']);
         $lines = [
             $this->row('No.', $receipt->receipt_number),
             $this->row('Tanggal', $receipt->received_at->format('d/m/Y H:i')),
-            $this->row('Penitip', (string) $receipt->member?->full_name),
-            $this->row('No. anggota', (string) ($receipt->member?->member_number ?? '-')),
+            $this->row('Penitip', (string) $receipt->supplier?->name),
+            $this->row('No. anggota', $receipt->supplier?->isMember() ? (string) $receipt->supplier->member->member_number : 'Bukan anggota'),
             $this->separator(),
         ];
 
@@ -37,8 +38,8 @@ class ConsignmentDocumentBuilder extends PosShiftReportBuilder
                 ...[
                     $this->row('  Jumlah', ConsignmentQuantity::format($item->product, $item->quantity)),
                     $this->row('  Harga jual', $this->money($item->selling_price)),
-                    $this->row('  '.$item->scheme->label(), str_replace(['Harga dasar ', 'Komisi '], '', $item->scheme->describe((float) $item->scheme_value))),
-                    $this->row('  Hak penitip', $this->money($item->payable_per_unit).'/'.ConsignmentQuantity::unitLabel($item->product)),
+                    ...($item->scheme === ConsignmentScheme::Margin ? [] : [$this->row('  '.$item->scheme->label(), str_replace('Komisi ', '', $item->scheme->describe((float) $item->scheme_value)))]),
+                    $this->row('  Bagian penitip', $this->money($item->payable_per_unit).'/'.ConsignmentQuantity::unitLabel($item->product)),
                     $this->row('  Kedaluwarsa', $item->expires_on?->format('d/m/Y') ?? '-'),
                 ],
             );
@@ -71,11 +72,11 @@ class ConsignmentDocumentBuilder extends PosShiftReportBuilder
     /** @return array{title: string, store: string, lines: list<string>, copies: int} */
     public function settlement(ConsignmentSettlement $settlement): array
     {
-        $settlement->loadMissing(['cooperative', 'member', 'payer']);
+        $settlement->loadMissing(['cooperative', 'supplier', 'payer']);
         $lines = [
             $this->row('No.', $settlement->settlement_number),
             $this->row('Tanggal', $settlement->paid_at->format('d/m/Y H:i')),
-            $this->row('Penitip', (string) $settlement->member?->full_name),
+            $this->row('Penitip', (string) $settlement->supplier?->name),
         ];
 
         if (filled($settlement->representative_name)) {

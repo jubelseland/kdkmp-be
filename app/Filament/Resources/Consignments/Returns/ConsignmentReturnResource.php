@@ -45,7 +45,7 @@ class ConsignmentReturnResource extends ConsignmentResource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['member', 'product', 'recorder']))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['supplier', 'product', 'recorder']))
             ->defaultSort('returned_at', 'desc')
             ->columns([
                 TextColumn::make('return_number')
@@ -56,10 +56,10 @@ class ConsignmentReturnResource extends ConsignmentResource
                     ->label('Barang')
                     ->description(fn (ConsignmentReturn $record): string => ConsignmentQuantity::format($record->product, $record->quantity))
                     ->searchable(),
-                TextColumn::make('member.full_name')
+                TextColumn::make('supplier.name')
                     ->label('Penitip')
-                    ->description(fn (ConsignmentReturn $record): ?string => $record->member?->phone)
-                    ->searchable(['full_name', 'member_number']),
+                    ->description(fn (ConsignmentReturn $record): ?string => $record->supplier?->phone)
+                    ->searchable(),
                 TextColumn::make('reason')->label('Alasan')->formatStateUsing(fn (string $state): string => ConsignmentReturn::reasonLabels()[$state] ?? $state),
                 TextColumn::make('status')
                     ->label('Status')

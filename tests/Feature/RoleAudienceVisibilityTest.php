@@ -7,11 +7,13 @@ use App\Filament\Resources\Roles\Pages\EditRole;
 use App\Models\Cooperative;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Consignment\ConsignmentAccess;
 use App\Services\MemberCreditService;
 use App\Support\Shield\ShieldPermissionUi;
 use App\Support\UserDirectory;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 
 function roleAudienceCooperative(string $name): Cooperative
 {
@@ -183,6 +185,26 @@ it('memberi izin piutang anggota ke role koperasi dari form edit role ops', func
     expect($permissionNames)->toContain(MemberCreditService::PERMISSION_VIEW_REPORT)
         ->and($permissionNames)->toContain(MemberCreditService::PERMISSION_RECEIVE_PAYMENT)
         ->and($permissionNames)->not->toContain(MemberCreditService::PERMISSION_WRITE_OFF);
+});
+
+it('menyimpan izin konsinyasi dari kotaknya sendiri tanpa menghapus izin piutang', function () {
+    $role = Role::findOrCreate('bendahara-konsinyasi', 'web', RoleAudience::Cooperative);
+    $role->givePermissionTo(Permission::findOrCreate(MemberCreditService::PERMISSION_VIEW_REPORT, 'web'));
+    $role->givePermissionTo(Permission::findOrCreate(ConsignmentAccess::PERMISSION_VIEW_REPORT, 'web'));
+
+    $this->actingAs(User::factory()->ops()->approved()->create());
+    Filament::setCurrentPanel(Filament::getPanel('ops'));
+
+    Livewire::test(EditRole::class, ['record' => $role->getKey()])
+        ->assertFormSet(['resource_extra_consignment' => [ConsignmentAccess::PERMISSION_VIEW_REPORT]])
+        ->fillForm(['resource_extra_consignment' => [ConsignmentAccess::PERMISSION_SETTLE]])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($role->fresh()->permissions->pluck('name')->sort()->values()->all())->toBe([
+        ConsignmentAccess::PERMISSION_SETTLE,
+        MemberCreditService::PERMISSION_VIEW_REPORT,
+    ]);
 });
 
 it('menampilkan kotak pencarian modul pada form edit role ops', function () {

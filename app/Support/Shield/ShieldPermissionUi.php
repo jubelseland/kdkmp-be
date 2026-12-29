@@ -498,14 +498,14 @@ final class ShieldPermissionUi
      */
     public static function memberCreditPermissionOptions(): array
     {
-        return self::pickCustomPermissions([
-            MemberCreditService::PERMISSION_VIEW_REPORT,
-            MemberCreditService::PERMISSION_SELL,
-            MemberCreditService::PERMISSION_APPROVE_OVER_LIMIT,
-            MemberCreditService::PERMISSION_MANAGE_LIMIT,
-            MemberCreditService::PERMISSION_RECEIVE_PAYMENT,
-            MemberCreditService::PERMISSION_CANCEL_PAYMENT,
-            MemberCreditService::PERMISSION_WRITE_OFF,
+        return self::relabelCustomPermissions([
+            MemberCreditService::PERMISSION_VIEW_REPORT => 'Lihat laporan',
+            MemberCreditService::PERMISSION_SELL => 'Jual kredit',
+            MemberCreditService::PERMISSION_APPROVE_OVER_LIMIT => 'Setujui lewat limit',
+            MemberCreditService::PERMISSION_MANAGE_LIMIT => 'Atur limit',
+            MemberCreditService::PERMISSION_RECEIVE_PAYMENT => 'Terima pelunasan',
+            MemberCreditService::PERMISSION_CANCEL_PAYMENT => 'Batalkan pelunasan',
+            MemberCreditService::PERMISSION_WRITE_OFF => 'Hapus buku piutang',
         ]);
     }
 
@@ -516,13 +516,13 @@ final class ShieldPermissionUi
      */
     public static function consignmentPermissionOptions(): array
     {
-        return self::pickCustomPermissions([
-            ConsignmentAccess::PERMISSION_RECEIVE,
-            ConsignmentAccess::PERMISSION_MANAGE_TERMS,
-            ConsignmentAccess::PERMISSION_RETURN,
-            ConsignmentAccess::PERMISSION_SETTLE,
-            ConsignmentAccess::PERMISSION_CANCEL_SETTLEMENT,
-            ConsignmentAccess::PERMISSION_VIEW_REPORT,
+        return self::relabelCustomPermissions([
+            ConsignmentAccess::PERMISSION_VIEW_REPORT => 'Lihat laporan',
+            ConsignmentAccess::PERMISSION_RECEIVE => 'Terima & hitung barang',
+            ConsignmentAccess::PERMISSION_MANAGE_TERMS => 'Atur supplier, barang & harga',
+            ConsignmentAccess::PERMISSION_RETURN => 'Catat retur',
+            ConsignmentAccess::PERMISSION_SETTLE => 'Bayar penitip',
+            ConsignmentAccess::PERMISSION_CANCEL_SETTLEMENT => 'Batalkan pembayaran',
         ]);
     }
 
@@ -642,6 +642,17 @@ final class ShieldPermissionUi
         }
 
         return $picked;
+    }
+
+    /**
+     * Label pendek untuk kotak yang judulnya sudah menyebut nama menu.
+     *
+     * @param  array<string, string>  $labels  [permission => label]
+     * @return array<string, string>
+     */
+    private static function relabelCustomPermissions(array $labels): array
+    {
+        return array_intersect_key($labels, self::customPermissionOptions());
     }
 
     /**

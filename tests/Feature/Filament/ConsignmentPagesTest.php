@@ -506,7 +506,8 @@ it('menyalakan dan mematikan fitur dari halaman koperasi hanya oleh superadmin',
 it('menampilkan izin titipan di pengaturan peran', function () {
     expect(array_keys(ShieldPermissionUi::resourceExtraPermissionOptions()[ShieldPermissionUi::DOMAIN_STORE]))
         ->toContain('Receive:Consignment', 'Settle:Consignment', 'ViewReport:Consignment')
-        ->and(ShieldPermissionUi::opsCustomPermissionOptions())->not->toHaveKey('Receive:Consignment');
+        ->and(ShieldPermissionUi::opsCustomPermissionOptions())->not->toHaveKey('Receive:Consignment')
+        ->and(ShieldPermissionUi::consignmentPermissionOptions())->toHaveCount(6)->toHaveKey('Settle:Consignment', 'Bayar penitip');
 });
 
 it('membolehkan bendahara membayar jumlah terbaru setelah haknya berubah saat formulir terbuka', function () {

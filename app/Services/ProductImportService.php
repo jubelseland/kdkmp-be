@@ -35,6 +35,13 @@ class ProductImportService
     /** Batas kolom angka di basis data. */
     private const MAX_NUMBER = 4_294_967_295;
 
+    private const MAX_STOCK = 2_147_483_647;
+
+    /** Tanpa sen, karena PHP membulatkan 9.999.999.999.999,99 ke atas saat menyimpan. */
+    private const MAX_MONEY = 9_999_999_999_999;
+
+    private const MAX_WEIGHT = 99_999_999.99;
+
     public const STATUS_NEW = 'new';
 
     public const STATUS_SKIPPED = 'skipped';
@@ -98,8 +105,9 @@ class ProductImportService
             $problem = $this->memberPriceProblem($selling, $member);
             $problem && $reasons[] = $problem;
             [$stock, $problem] = $this->wholeNumber($row['stok_awal'] ?? $row['stok'] ?? null, 'Stok awal');
+            $problem ??= $stock > self::MAX_STOCK ? 'Stok awal terlalu besar' : null;
             $problem && $reasons[] = $problem;
-            [$weight, $problem] = $this->money($row['berat_kg'] ?? null, 'Berat', required: false);
+            [$weight, $problem] = $this->money($row['berat_kg'] ?? null, 'Berat', required: false, max: self::MAX_WEIGHT);
             $problem && $reasons[] = $problem;
             [$expiry, $problem] = $this->date($row['tanggal_kedaluwarsa'] ?? null);
             $problem && $reasons[] = $problem;
@@ -628,7 +636,7 @@ class ProductImportService
     }
 
     /** @return array{0: float|null, 1: string|null} */
-    private function money(mixed $value, string $label, bool $required): array
+    private function money(mixed $value, string $label, bool $required, float $max = self::MAX_MONEY): array
     {
         $number = $this->number($value);
 
@@ -642,6 +650,10 @@ class ProductImportService
 
         if ($number < 0) {
             return [null, "{$label} negatif"];
+        }
+
+        if ($number > $max) {
+            return [null, "{$label} terlalu besar"];
         }
 
         return [round($number, 2), null];
@@ -683,7 +695,8 @@ class ProductImportService
             return null;
         }
 
-        if (preg_match('/^-?\d{1,3}(\.\d{3})+(,\d+)?$/', $text)) {
+        // Titik dibaca pemisah ribuan, kecuali angkanya diawali nol: "0.250" adalah seperempat.
+        if (preg_match('/^-?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/', $text)) {
             $text = str_replace(['.', ','], ['', '.'], $text);
         } else {
             $text = str_replace(',', '.', $text);

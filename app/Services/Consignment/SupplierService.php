@@ -42,9 +42,7 @@ class SupplierService
         $email = $type === SupplierType::Business ? $this->email($data['email'] ?? null) : null;
 
         return DB::transaction(function () use ($cooperativeId, $data, $supplier, $type, $identity, $name, $phone, $email): Supplier {
-            $member = $type === SupplierType::Individual
-                ? $this->member($cooperativeId, $data['member_id'] ?? null, $supplier) ?? $this->memberByIdentity($cooperativeId, $identity)
-                : null;
+            $member = $type === SupplierType::Individual ? $this->linkedMember($cooperativeId, $data['member_id'] ?? null, $identity, $supplier) : null;
             $owner = Supplier::query()
                 ->where('cooperative_id', $cooperativeId)
                 ->where('identity_number', $identity)
@@ -76,6 +74,33 @@ class SupplierService
         $supplier->update(['is_active' => $active]);
 
         return $supplier;
+    }
+
+    /** Anggota yang dipilih, atau yang No. KTP-nya sama bila tidak ada yang dipilih. */
+    private function linkedMember(int $cooperativeId, mixed $memberId, string $identity, ?Supplier $supplier): ?Member
+    {
+        $chosen = $this->member($cooperativeId, $memberId, $supplier);
+        $identityOwner = $this->memberByIdentity($cooperativeId, $identity);
+
+        // Tautan yang salah orang membuat uangnya masuk ke Simpanan Sukarela anggota lain.
+        if ($chosen && $identityOwner && ! $chosen->is($identityOwner)) {
+            throw new RuntimeException("No. KTP {$identity} milik anggota {$identityOwner->full_name}, bukan {$chosen->full_name}. Perbaiki No. KTP atau pilihan anggotanya.");
+        }
+
+        $member = $chosen ?? $identityOwner;
+
+        if ($member && (int) $supplier?->member_id !== (int) $member->id) {
+            $duplicate = Supplier::query()
+                ->where('member_id', $member->id)
+                ->when($supplier, fn ($query) => $query->whereKeyNot($supplier->id))
+                ->first();
+
+            if ($duplicate) {
+                throw new RuntimeException("Anggota {$member->full_name} sudah terdaftar sebagai supplier {$duplicate->name}. Pakai atau ubah supplier itu.");
+            }
+        }
+
+        return $member;
     }
 
     private function member(int $cooperativeId, mixed $memberId, ?Supplier $supplier): ?Member

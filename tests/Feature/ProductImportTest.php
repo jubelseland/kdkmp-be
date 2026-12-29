@@ -17,10 +17,12 @@ use App\Models\User;
 use App\Services\ProductFifoStockService;
 use App\Services\ProductImportService;
 use Filament\Facades\Filament;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Maatwebsite\Excel\Facades\Excel;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -273,12 +275,45 @@ it('membaca kolom tambahan dan menolak isian yang tidak sah', function () {
     expect(Product::where('barcode', '1')->sole()->description)->toBe('<p>&lt;b&gt;Manis&lt;/b&gt;</p>');
 });
 
+it('menolak angka yang melebihi batas dan membaca berat berawalan nol sebagai desimal', function () {
+    $rows = $this->service->analyze($this->store, importWorkbook([
+        ['', 'A1', 'Harga', '', 'pcs', 1000, 99999999999999999, '', 0],
+        ['', 'A2', 'Stok', '', 'pcs', 1000, 1500, '', 99999999999],
+        ['', 'A3', 'Berat', '', 'pcs', 1000, 1500, '', 0, 999999999],
+        ['', 'A4', 'Ringan', '', 'pcs', 1000, 1500, '', 0, '0.250 '],
+        ['', 'A5', 'Ribuan', '', 'pcs', '1.000 ', '1.250.000 ', '', 0],
+        ['', 'A6', 'Tepat di batas', '', 'pcs', 1000, 9999999999999, '', 2147483647, 99999999.99],
+    ]))['rows'];
+
+    expect(array_column($rows, 'reasons'))->toBe([['Harga jual terlalu besar'], ['Stok awal terlalu besar'], ['Berat terlalu besar'], [], [], []])
+        ->and($rows[3]['weight'])->toBe(0.25)
+        ->and($rows[4])->toMatchArray(['purchase_price' => 1000.0, 'selling_price' => 1250000.0])
+        // Yang lolos pratinjau harus benar-benar bisa disimpan.
+        ->and($this->service->commit($this->store, $rows)['created'])->toBe(3);
+});
+
 describe('halaman impor', function () {
     beforeEach(function () {
         Gate::before(fn () => true);
         $this->actingAs(User::factory()->ops()->create());
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         Filament::setTenant($this->cooperative, isQuiet: true);
+    });
+
+    it('membaca berkas walau unggahan sementara disimpan di S3, bukan di folder lokal', function () {
+        $disk = Storage::fake('tmp-for-tests');
+        Storage::set('tmp-for-tests', new class($disk->getDriver(), $disk->getAdapter(), $disk->getConfig()) extends FilesystemAdapter
+        {
+            public function path($path): string
+            {
+                return $path;
+            }
+        });
+
+        Livewire::test(ImportProducts::class)
+            ->set('file', [UploadedFile::fake()->createWithContent('produk.xlsx', file_get_contents(importWorkbook(goodRows())))])
+            ->call('check')
+            ->assertSet('summary.new', 3);
     });
 
     it('memeriksa berkas lalu menyimpan sekali saja walau tombol ditekan dua kali', function () {

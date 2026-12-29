@@ -929,7 +929,7 @@ class AutoJournalService
                 return null;
             }
 
-            // Barang titipan anggota bukan penjualan koperasi: bagian koperasi ke 4110, hak penitip ke 2107, tanpa HPP.
+            // Barang barang titipan bukan penjualan koperasi: bagian koperasi ke 4110, hak penitip ke 2107, tanpa HPP.
             $consignment = self::consignmentTotals($posTransaction);
             $consignmentIncomeAccount = $consignment === null ? null : self::accountFor(AccountCodes::PENDAPATAN_KONSINYASI, $posTransaction->cooperative_id);
             $consignmentPayableAccount = $consignment === null ? null : self::accountFor(AccountCodes::UTANG_KONSINYASI, $posTransaction->cooperative_id);

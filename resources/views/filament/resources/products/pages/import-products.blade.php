@@ -10,7 +10,7 @@
             {{ $this->form }}
 
             <p class="mt-3 text-sm text-gray-500">
-                Belum punya berkas? Klik <strong>Unduh Templat</strong> di kanan atas. Produk yang barcode atau SKU-nya sudah ada dilewati, tidak ditimpa.
+                Belum punya berkas? Klik <strong>Unduh Templat</strong> di kanan atas; di dalamnya ada contoh lengkap termasuk satuan lain (pack, dus) dan harga grosir. Produk yang barcode atau SKU-nya sudah ada dilewati, tidak ditimpa.
             </p>
 
             <div class="mt-4">
@@ -30,6 +30,9 @@
                 <div><div class="text-sm text-gray-500">Nilai stok awal</div><div class="text-2xl font-semibold">Rp{{ number_format($summary['stock_value'], 0, ',', '.') }}</div></div>
             </div>
 
+            @if ($summary['units'] || $summary['tiers'])
+                <p class="mt-3 text-sm text-gray-500">Ikut disimpan: {{ $summary['units'] }} satuan lain dan {{ $summary['tiers'] }} harga grosir.</p>
+            @endif
             @if ($summary['new_categories'])
                 <p class="mt-3 text-sm text-gray-500">Kategori baru yang akan dibuat: {{ implode(', ', $summary['new_categories']) }}.</p>
             @endif
@@ -42,19 +45,20 @@
                     <thead>
                         <tr class="border-b">
                             <th class="py-2 pr-3">Baris</th><th class="pr-3">Status</th><th class="pr-3">Barcode</th><th class="pr-3">Nama</th>
-                            <th class="pr-3 text-right">Harga beli</th><th class="pr-3 text-right">Harga jual</th><th class="pr-3 text-right">Stok</th><th>Keterangan</th>
+                            <th class="pr-3 text-right">Harga beli</th><th class="pr-3 text-right">Harga jual</th><th class="pr-3 text-right">Stok</th><th class="pr-3">Satuan lain</th><th>Keterangan</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach ($previewRows as $row)
-                            <tr class="border-b" wire:key="row-{{ $row['line'] }}">
-                                <td class="py-2 pr-3">{{ $row['line'] }}</td>
+                            <tr class="border-b" wire:key="row-{{ $row['sheet'] }}-{{ $row['line'] }}">
+                                <td class="py-2 pr-3">{{ $row['sheet'] === 'Produk' ? $row['line'] : $row['sheet'].' '.$row['line'] }}</td>
                                 <td class="pr-3"><x-filament::badge :color="$statusColors[$row['status']]">{{ $statusLabels[$row['status']] }}</x-filament::badge></td>
                                 <td class="pr-3">{{ $row['barcode'] }}</td>
                                 <td class="pr-3">{{ $row['name'] }}</td>
                                 <td class="pr-3 text-right">{{ $row['purchase_price'] !== null ? number_format($row['purchase_price'], 0, ',', '.') : '-' }}</td>
                                 <td class="pr-3 text-right">{{ $row['selling_price'] !== null ? number_format($row['selling_price'], 0, ',', '.') : '-' }}</td>
                                 <td class="pr-3 text-right">{{ $row['stock'] }}</td>
+                                <td class="pr-3">{{ implode(', ', array_column($row['units'], 'label')) ?: '-' }}</td>
                                 <td>{{ implode('; ', $row['reasons']) }}</td>
                             </tr>
                         @endforeach

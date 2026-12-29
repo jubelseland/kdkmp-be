@@ -47,15 +47,15 @@ class ConsignmentReceiptResource extends ConsignmentResource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['member', 'items.product', 'receiver']))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['supplier.member', 'items.product', 'receiver']))
             ->defaultSort('received_at', 'desc')
             ->columns([
                 TextColumn::make('receipt_number')->label('No.')->searchable(),
                 TextColumn::make('received_at')->label('Tanggal')->dateTime('d M Y H:i')->sortable(),
-                TextColumn::make('member.full_name')
+                TextColumn::make('supplier.name')
                     ->label('Penitip')
-                    ->description(fn (ConsignmentReceipt $record): ?string => $record->member?->member_number)
-                    ->searchable(['full_name', 'member_number']),
+                    ->description(fn (ConsignmentReceipt $record): ?string => $record->supplier?->membershipLabel())
+                    ->searchable(),
                 TextColumn::make('goods')
                     ->label('Barang')
                     ->state(fn (ConsignmentReceipt $record): array => $record->items->map(fn (ConsignmentReceiptItem $item): string => $item->product->name

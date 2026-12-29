@@ -22,7 +22,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Icons\Heroicon;
 use RuntimeException;
 
-/** Retur Konsinyasi tanpa menunggu akhir periode. Dipakai di Titipan Anggota dan di layar kasir. */
+/** Retur Konsinyasi tanpa menunggu akhir periode. Dipakai di menu Konsinyasi dan di layar kasir. */
 final class ReturnGoodsAction
 {
     /** @param  Closure(): bool|null  $enabled  Diisi kasir, yang tidak selalu dibuka di dalam panel koperasi. */
@@ -45,12 +45,12 @@ final class ReturnGoodsAction
                     ->live()
                     ->searchable()
                     ->options(fn (): array => self::products()
-                        ->with('consignor:id,full_name')
+                        ->with('supplier:id,name')
                         ->where('stock_quantity', '>', 0)
                         ->orderBy('name')
                         ->get()
                         ->mapWithKeys(fn (Product $product): array => [
-                            $product->id => "{$product->name} · {$product->consignor?->full_name} · ".ConsignmentQuantity::format($product, $product->stock_quantity),
+                            $product->id => "{$product->name} · {$product->supplier?->name} · ".ConsignmentQuantity::format($product, $product->stock_quantity),
                         ])
                         ->all()),
                 ToggleButtons::make('reason')

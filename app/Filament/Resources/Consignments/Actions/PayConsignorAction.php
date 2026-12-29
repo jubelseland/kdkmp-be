@@ -38,14 +38,20 @@ final class PayConsignorAction
             ->schema([
                 Hidden::make('idempotency_key'),
                 Hidden::make('expected_amount'),
-                ConsignmentForms::consignorSelect(fn ($query) => $query->withTrashed()->whereIn('id', ConsignmentEntry::query()->unpaid()->select('member_id')))
-                    ->afterStateUpdated(fn (Set $set, $state) => $set('expected_amount', filled($state) ? self::preview($state)['amount'] : null)),
+                ConsignmentForms::supplierSelect(fn ($query) => $query->whereIn('id', ConsignmentEntry::query()->unpaid()->select('supplier_id')))
+                    ->afterStateUpdated(function (Get $get, Set $set, $state): void {
+                        $set('expected_amount', filled($state) ? self::preview($state)['amount'] : null);
+
+                        if (! array_key_exists((string) $get('method'), self::methods($state))) {
+                            $set('method', ConsignmentSettlement::METHOD_CASH);
+                        }
+                    }),
                 ViewComponent::make('filament.consignment.settlement-summary')
-                    ->viewData(fn (Get $get): array => ['due' => self::preview($get('member_id'))])
-                    ->visible(fn (Get $get): bool => filled($get('member_id'))),
+                    ->viewData(fn (Get $get): array => ['due' => self::preview($get('supplier_id'))])
+                    ->visible(fn (Get $get): bool => filled($get('supplier_id'))),
                 ToggleButtons::make('method')
                     ->label('Cara bayar')
-                    ->options(ConsignmentSettlement::methodLabels())
+                    ->options(fn (Get $get): array => self::methods($get('supplier_id')))
                     ->inline()
                     ->required()
                     ->live()
@@ -61,7 +67,7 @@ final class PayConsignorAction
             ->action(function (array $data, $livewire): void {
                 try {
                     $settlement = ConsignmentScreen::attempt('Pembayaran belum dicatat', fn () => app(ConsignmentSettlementService::class)->pay(
-                        ConsignmentScreen::member($data['member_id']),
+                        ConsignmentScreen::supplier($data['supplier_id']),
                         (string) $data['method'],
                         (float) $data['expected_amount'],
                         ConsignmentScreen::user(),
@@ -70,7 +76,7 @@ final class PayConsignorAction
                     ));
                 } catch (Halt $halt) {
                     // Rincian di layar ikut diperbarui, jadi bendahara bisa memeriksa jumlah barunya lalu menekan Bayar lagi.
-                    $livewire->mountedActions[array_key_last($livewire->mountedActions)]['data']['expected_amount'] = self::preview($data['member_id'])['amount'];
+                    $livewire->mountedActions[array_key_last($livewire->mountedActions)]['data']['expected_amount'] = self::preview($data['supplier_id'])['amount'];
 
                     throw $halt;
                 }
@@ -81,9 +87,23 @@ final class PayConsignorAction
             });
     }
 
-    /** @return array<string, mixed> */
-    private static function preview(mixed $memberId): array
+    /**
+     * Simpanan Sukarela hanya untuk supplier yang juga anggota.
+     *
+     * @return array<string, string>
+     */
+    private static function methods(mixed $supplierId): array
     {
-        return app(ConsignmentSettlementService::class)->preview(ConsignmentScreen::member($memberId));
+        $isMember = blank($supplierId) || ConsignmentScreen::supplier($supplierId)->isMember();
+
+        return $isMember
+            ? ConsignmentSettlement::methodLabels()
+            : array_diff_key(ConsignmentSettlement::methodLabels(), [ConsignmentSettlement::METHOD_SAVING_DEPOSIT => true]);
+    }
+
+    /** @return array<string, mixed> */
+    private static function preview(mixed $supplierId): array
+    {
+        return app(ConsignmentSettlementService::class)->preview(ConsignmentScreen::supplier($supplierId));
     }
 }

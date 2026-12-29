@@ -41,12 +41,11 @@ final class ReceiveGoodsAction
             ->fillForm(fn (): array => ['idempotency_key' => (string) Str::uuid(), 'items' => [self::EMPTY_LINE]])
             ->schema([
                 Hidden::make('idempotency_key'),
-                ConsignmentForms::consignorSelect(fn ($query) => $query->where('membership_status', 'active'))
-                    ->helperText('Hanya anggota aktif. UMKM mitra didaftarkan sebagai anggota dulu.')
+                ConsignmentForms::activeSupplierSelect()
                     ->afterStateUpdated(fn (Set $set) => $set('items', [(string) Str::uuid() => self::EMPTY_LINE])),
                 Repeater::make('items')
                     ->label('Barang yang dititipkan')
-                    ->visible(fn (Get $get): bool => filled($get('member_id')))
+                    ->visible(fn (Get $get): bool => filled($get('supplier_id')))
                     ->addActionLabel('Tambah barang')
                     ->minItems(1)
                     ->reorderable(false)
@@ -69,7 +68,7 @@ final class ReceiveGoodsAction
             ])
             ->action(function (array $data, $livewire): void {
                 $receipt = ConsignmentScreen::attempt('Titipan belum disimpan', fn () => app(ConsignmentReceivingService::class)->receive(
-                    ConsignmentScreen::member($data['member_id']),
+                    ConsignmentScreen::supplier($data['supplier_id']),
                     array_values($data['items']),
                     ConsignmentScreen::user(),
                     $data['notes'] ?? null,
@@ -93,7 +92,7 @@ final class ReceiveGoodsAction
             ->options(fn (Get $get): array => Product::query()
                 ->consigned()
                 ->where('cooperative_id', ConsignmentScreen::cooperativeId())
-                ->where('consignor_member_id', $get('../../member_id'))
+                ->where('supplier_id', $get('../../supplier_id'))
                 ->where('is_active', true)
                 ->orderBy('name')
                 ->pluck('name', 'id')
@@ -116,7 +115,7 @@ final class ReceiveGoodsAction
             ->createOptionUsing(fn (array $data, Get $get): int => ConsignmentScreen::attempt(
                 'Barang belum disimpan',
                 fn (): int => app(ConsignmentProductService::class)->register(
-                    ConsignmentScreen::member($get('../../member_id')),
+                    ConsignmentScreen::supplier($get('../../supplier_id')),
                     $data,
                     $data,
                     ConsignmentScreen::user(),

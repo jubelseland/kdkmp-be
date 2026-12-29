@@ -162,7 +162,7 @@ class PosTransactionObserver
     public function deleting(PosTransaction $transaction): void
     {
         if ($transaction->isForceDeleting() && app(ConsignmentSaleService::class)->hasConsignedGoods($transaction)) {
-            throw new RuntimeException("Transaksi {$transaction->transaction_number} memuat barang titipan anggota, jadi tidak bisa dihapus permanen.");
+            throw new RuntimeException("Transaksi {$transaction->transaction_number} memuat barang titipan, jadi tidak bisa dihapus permanen.");
         }
 
         // Force delete atas data yang sudah di-soft delete: stok sudah dikembalikan saat penghapusan pertama.

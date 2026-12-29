@@ -18,7 +18,7 @@ class ConsignmentCount extends Model
     protected $fillable = [
         'cooperative_id',
         'store_id',
-        'member_id',
+        'supplier_id',
         'count_number',
         'reason',
         'counted_at',
@@ -56,9 +56,9 @@ class ConsignmentCount extends Model
         return $this->belongsTo(Store::class);
     }
 
-    public function member(): BelongsTo
+    public function supplier(): BelongsTo
     {
-        return $this->belongsTo(Member::class)->withTrashed();
+        return $this->belongsTo(Supplier::class);
     }
 
     public function items(): HasMany

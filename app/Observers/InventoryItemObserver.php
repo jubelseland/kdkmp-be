@@ -17,13 +17,13 @@ use Illuminate\Support\Facades\Log;
 
 class InventoryItemObserver
 {
-    /** Stok titipan anggota hanya bergerak lewat Titipan Anggota, karena barangnya bukan milik koperasi. */
+    /** Stok barang titipan hanya bergerak lewat Konsinyasi, karena barangnya bukan milik koperasi. */
     public function creating(InventoryItem $inventoryItem): void
     {
         $product = Product::withTrashed()->find($inventoryItem->product_id);
 
         if ($product?->is_consignment) {
-            throw new StockDocumentException("{$product->name} adalah titipan anggota. Catat lewat menu Titipan Anggota.");
+            throw new StockDocumentException("{$product->name} adalah barang titipan. Catat lewat menu Konsinyasi.");
         }
     }
 

@@ -99,7 +99,7 @@ final class CooperativeMenu
                 Resources\PosTransactions\PosTransactionResource::class => 'Penjualan Kasir',
                 Resources\PosShifts\PosShiftResource::class => 'Shift Kasir',
                 Clusters\PiutangAnggota\PiutangAnggotaCluster::class => 'Piutang Anggota',
-                Clusters\TitipanAnggota\TitipanAnggotaCluster::class => 'Titipan Anggota',
+                Clusters\Konsinyasi\KonsinyasiCluster::class => 'Konsinyasi',
                 Resources\Orders\OrderResource::class => 'Pesanan Online',
                 Resources\Products\ProductResource::class => 'Produk',
                 Resources\ProductCategories\ProductCategoryResource::class => 'Kategori Produk',

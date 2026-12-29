@@ -7,9 +7,9 @@ namespace App\Services\Consignment;
 use App\Enums\ConsignmentCategory;
 use App\Enums\ConsignmentScheme;
 use App\Models\ConsignmentTerm;
-use App\Models\Member;
 use App\Models\Product;
 use App\Models\ProductUnit;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Support\ConsignmentPricing;
 use App\Support\ConsignmentQuantity;
@@ -23,7 +23,7 @@ use RuntimeException;
  * yang belum terjual. Harga berapa pun (anggota, bertingkat, satuan lain) tidak boleh di bawah hak penitip.
  *
  * Bentuk `$prices`:
- * scheme, value, selling_price, member_selling_price?, tiers? (min_quantity, price, member_price?),
+ * value (bagian penitip), selling_price, scheme? (bawaan: margin), member_selling_price?, tiers? (min_quantity, price, member_price?),
  * extra_units? (id?, label, unit, conversion_factor, selling_price, member_selling_price?, tiers?).
  */
 class ConsignmentProductService
@@ -40,12 +40,12 @@ class ConsignmentProductService
      *
      * @throws RuntimeException
      */
-    public function register(Member $consignor, array $data, array $prices, User $actor): Product
+    public function register(Supplier $supplier, array $data, array $prices, User $actor): Product
     {
-        $cooperativeId = (int) $consignor->cooperative_id;
+        $cooperativeId = (int) $supplier->cooperative_id;
         $this->access->authorize($actor, ConsignmentAccess::PERMISSION_MANAGE_TERMS);
         $this->access->assertEnabled($cooperativeId);
-        $this->access->assertCanConsign($consignor, $cooperativeId);
+        $this->access->assertCanConsign($supplier, $cooperativeId);
 
         $category = $this->category($data);
         $isWeighed = (bool) ($data['is_weighed'] ?? false);
@@ -58,7 +58,7 @@ class ConsignmentProductService
 
         $prices = $this->validPrices($prices, $isWeighed);
 
-        return DB::transaction(function () use ($consignor, $cooperativeId, $data, $category, $isWeighed, $unit, $barcode, $prices, $actor): Product {
+        return DB::transaction(function () use ($supplier, $cooperativeId, $data, $category, $isWeighed, $unit, $barcode, $prices, $actor): Product {
             $this->assertBarcodeIsFree($cooperativeId, $barcode);
 
             $product = Product::create([
@@ -74,7 +74,7 @@ class ConsignmentProductService
                 'member_selling_price' => $prices['member_selling_price'],
                 'stock_quantity' => 0,
                 'is_consignment' => true,
-                'consignor_member_id' => $consignor->id,
+                'supplier_id' => $supplier->id,
                 'consignment_category' => $category,
                 'expiry_alert_days' => $this->alertDays($data, $category),
                 'is_weighed' => $isWeighed,
@@ -121,7 +121,7 @@ class ConsignmentProductService
     }
 
     /**
-     * Ubah harga dasar, komisi, atau harga jual. Berlaku untuk semua barang yang belum terjual.
+     * Ubah bagian penitip atau harga jual. Berlaku untuk semua barang yang belum terjual.
      *
      * @param  array<string, mixed>  $prices
      *
@@ -174,8 +174,10 @@ class ConsignmentProductService
         ])->values()->all();
 
         return [
-            'scheme' => $product->consignmentTerm?->scheme->value,
-            'value' => $product->consignmentTerm ? (float) $product->consignmentTerm->value : null,
+            // Kesepakatan komisi yang lama ditampilkan sebagai bagian penitip yang nilainya sama.
+            'value' => ($term = $product->consignmentTerm)
+                ? ConsignmentPricing::payable($term->scheme, (float) $term->value, (float) $product->selling_price, 1)
+                : null,
             'selling_price' => (float) $product->selling_price,
             'member_selling_price' => $product->member_selling_price === null ? null : (float) $product->member_selling_price,
             'tiers' => $tiers($main),
@@ -208,11 +210,7 @@ class ConsignmentProductService
     {
         $scheme = ($prices['scheme'] ?? null) instanceof ConsignmentScheme
             ? $prices['scheme']
-            : ConsignmentScheme::tryFrom((string) ($prices['scheme'] ?? ''));
-
-        if (! $scheme) {
-            throw new RuntimeException('Pilih cara bagi hasil dulu: selisih harga atau komisi.');
-        }
+            : ConsignmentScheme::tryFrom((string) ($prices['scheme'] ?? '')) ?? ConsignmentScheme::Margin;
 
         $value = $prices['value'] ?? null;
 
@@ -276,7 +274,7 @@ class ConsignmentProductService
 
         if ($payable < 1) {
             throw new RuntimeException(match ($scheme) {
-                ConsignmentScheme::Margin => 'Harga dasar penitip belum diisi.',
+                ConsignmentScheme::Margin => 'Bagian penitip belum diisi.',
                 ConsignmentScheme::Percent => 'Komisi terlalu besar, penitip tidak mendapat apa-apa.',
                 ConsignmentScheme::Nominal => "Komisi lebih besar atau sama dengan {$this->lower($label)}, penitip tidak mendapat apa-apa.",
             });
@@ -328,7 +326,7 @@ class ConsignmentProductService
     {
         if ($price + 0.001 < $payable) {
             throw new RuntimeException(sprintf(
-                '%s Rp%s lebih rendah dari hak penitip Rp%s. Naikkan harganya, atau ubah bagi hasilnya dengan persetujuan penitip.',
+                '%s Rp%s lebih rendah dari bagian penitip Rp%s. Naikkan harganya, atau ubah bagiannya dengan persetujuan penitip.',
                 $label,
                 number_format($price, 0, ',', '.'),
                 number_format(ceil($payable), 0, ',', '.'),

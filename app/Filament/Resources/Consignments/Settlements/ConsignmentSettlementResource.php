@@ -49,15 +49,15 @@ class ConsignmentSettlementResource extends ConsignmentResource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['member', 'payer', 'canceller']))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['supplier.member', 'payer', 'canceller']))
             ->defaultSort('paid_at', 'desc')
             ->columns([
                 TextColumn::make('settlement_number')->label('No.')->searchable(),
                 TextColumn::make('paid_at')->label('Tanggal')->dateTime('d M Y H:i')->sortable(),
-                TextColumn::make('member.full_name')
+                TextColumn::make('supplier.name')
                     ->label('Penitip')
-                    ->description(fn (ConsignmentSettlement $record): ?string => filled($record->representative_name) ? "Diwakili {$record->representative_name}" : $record->member?->member_number)
-                    ->searchable(['full_name', 'member_number']),
+                    ->description(fn (ConsignmentSettlement $record): ?string => filled($record->representative_name) ? "Diwakili {$record->representative_name}" : $record->supplier?->membershipLabel())
+                    ->searchable(),
                 TextColumn::make('method')
                     ->label('Cara bayar')
                     ->formatStateUsing(fn (ConsignmentSettlement $record): string => $record->methodLabel())

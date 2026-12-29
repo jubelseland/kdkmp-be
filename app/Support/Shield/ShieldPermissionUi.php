@@ -510,7 +510,7 @@ final class ShieldPermissionUi
     }
 
     /**
-     * Titipan anggota (menu Titipan Anggota). Resource-nya juga dikecualikan dari Shield.
+     * Barang titipan (menu Konsinyasi). Resource-nya juga dikecualikan dari Shield.
      *
      * @return array<string, string>
      */

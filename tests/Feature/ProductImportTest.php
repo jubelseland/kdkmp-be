@@ -43,6 +43,28 @@ function importWorkbook(array $rows): string
     return $path;
 }
 
+/** Berkas berisi lembar Produk, Satuan Lain, dan Harga Grosir. */
+function importWorkbookWithUnits(array $products, array $units, array $tiers = []): string
+{
+    $spreadsheet = new Spreadsheet;
+    $spreadsheet->removeSheetByIndex(0);
+
+    // Urutan lembar sengaja dibalik: lembar dicari menurut namanya.
+    foreach ([
+        ['Harga Grosir', ProductImportTemplateExport::TIER_HEADINGS, $tiers],
+        ['satuan lain', ProductImportTemplateExport::UNIT_HEADINGS, $units],
+        ['Produk', ProductImportTemplateExport::HEADINGS, $products],
+    ] as [$title, $headings, $rows]) {
+        $sheet = $spreadsheet->createSheet()->setTitle($title);
+        $sheet->fromArray([$headings, ...$rows]);
+    }
+
+    $path = tempnam(sys_get_temp_dir(), 'impor').'.xlsx';
+    (new Xlsx($spreadsheet))->save($path);
+
+    return $path;
+}
+
 function goodRows(): array
 {
     return [
@@ -197,6 +219,60 @@ it('membaca angka berformat Indonesia dan barcode numerik dari Excel', function 
         ->and($row['stock'])->toBe(10);
 });
 
+it('menahan produk yang satuan atau harga grosirnya salah dan menunjuk barisnya', function (array $units, array $tiers, string $reason) {
+    $product = ['', '8990001', 'Mie Instan', '', 'pcs', 2000, 3000, '', 0];
+    $row = $this->service->analyze($this->store, importWorkbookWithUnits([$product], $units, $tiers))['rows'][0];
+
+    expect($row['status'])->toBe('error')->and($row['reasons'])->toContain($reason);
+})->with([
+    'isi satu' => [[['8990001', 'Dus', 'dus', 1, 100000, '']], [], 'Satuan Lain baris 2: Isi minimal 2 satuan dasar'],
+    'harga jual kosong' => [[['8990001', 'Dus', 'dus', 40, '', '']], [], 'Satuan Lain baris 2: Harga jual kosong'],
+    'satuan kembar' => [[['8990001', 'Dus', '', 40, 100000, ''], ['8990001', 'dus', '', 20, 50000, '']], [], 'Satuan Lain baris 3: Satuan dus sudah ada pada produk ini'],
+    'sama dengan satuan dasar' => [[['8990001', 'Pcs', '', 40, 100000, '']], [], 'Satuan Lain baris 2: Satuan Pcs sudah ada pada produk ini'],
+    'satuan grosir tidak ada' => [[], [['8990001', 'Dus', 5, 90000, '']], 'Harga Grosir baris 2: Satuan Dus tidak ada di lembar Satuan Lain untuk produk ini'],
+    'kode satuan ganda' => [[['8990001', 'Dus (20)', 'dus', 20, 50000, ''], ['8990001', 'Dus (40)', 'dus', 40, 90000, '']], [['8990001', 'dus', 5, 40000, '']], 'Harga Grosir baris 2: Satuan dus ada lebih dari satu, tulis Nama Satuan lengkapnya'],
+    'grosir lebih mahal' => [[], [['8990001', '', 10, 3500, '']], 'Harga Grosir baris 2: Harga grosir lebih besar dari harga jual satuannya'],
+    'beli minimal kembar' => [[], [['8990001', '', 10, 2900, ''], ['8990001', 'pcs', 10, 2800, '']], 'Harga Grosir baris 3: Beli minimal 10 sudah ada di baris 2'],
+    'anggota lebih mahal' => [[], [['8990001', '', 10, 2900, 2950]], 'Harga Grosir baris 2: Harga anggota lebih besar dari harga jual'],
+]);
+
+it('menampilkan satuan yang barcode-nya tidak ada di lembar Produk tanpa menahan produk lain', function () {
+    $result = $this->service->analyze($this->store, importWorkbookWithUnits(
+        [['', '8990001', 'Mie Instan', '', 'pcs', 2000, 3000, '', 0]],
+        [['8990001', 'Dus isi 40', '', 40, 100000, ''], ['999', 'Dus', 'dus', 40, 100000, '']],
+        [['', '', 5, 2900, '']],
+    ));
+
+    expect($result['summary'])->toMatchArray(['new' => 1, 'error' => 2, 'units' => 1])
+        ->and($result['rows'][0]['units'][0])->toMatchArray(['label' => 'Dus isi 40', 'unit' => 'dus'])
+        ->and($result['rows'][1])->toMatchArray(['sheet' => 'Satuan Lain', 'line' => 3, 'reasons' => ['Barcode Produk tidak ada di lembar Produk']])
+        ->and($result['rows'][2])->toMatchArray(['sheet' => 'Harga Grosir', 'line' => 2, 'reasons' => ['Barcode Produk kosong']]);
+
+    expect($this->service->commit($this->store, $result['rows'])['created'])->toBe(1);
+});
+
+it('membaca kolom tambahan dan menolak isian yang tidak sah', function () {
+    $base = fn (string $barcode, array $extra): array => ['', $barcode, 'Produk '.$barcode, '', 'pcs', 1000, 1500, '', 0, ...$extra];
+    $rows = $this->service->analyze($this->store, importWorkbook([
+        $base('1', [1.5, 46327, '<b>Manis</b>', 'Tidak', 'ya', 'nonaktif']),
+        $base('2', ['', '31/10/2027']),
+        $base('3', ['', '31/02/2027']),
+        $base('4', ['', '', '', 'Ya']),
+        $base('5', ['', '', '', '', 'mungkin']),
+        $base('6', ['', '', '', '', '', '', 'TIDAK-ADA']),
+    ]))['rows'];
+
+    expect($rows[0])->toMatchArray(['status' => 'new', 'weight' => 1.5, 'expiry_date' => '2026-11-01', 'is_featured' => true, 'is_active' => false])
+        ->and($rows[1])->toMatchArray(['status' => 'new', 'expiry_date' => '2027-10-31', 'is_active' => true])
+        ->and($rows[2]['reasons'][0])->toStartWith('Tanggal kedaluwarsa tidak sah')
+        ->and($rows[3]['reasons'])->toBe(['Perlu Resep hanya untuk toko apotek'])
+        ->and($rows[4]['reasons'])->toBe(['Produk Unggulan harus Ya atau Tidak'])
+        ->and($rows[5]['reasons'][0])->toContain('TIDAK-ADA tidak dikenal');
+
+    $this->service->commit($this->store, $rows);
+    expect(Product::where('barcode', '1')->sole()->description)->toBe('<p>&lt;b&gt;Manis&lt;/b&gt;</p>');
+});
+
 describe('halaman impor', function () {
     beforeEach(function () {
         Gate::before(fn () => true);
@@ -238,13 +314,32 @@ describe('halaman impor', function () {
     it('menyediakan templat di halaman impor yang bisa langsung diimpor kembali', function () {
         Livewire::test(ImportProducts::class)->assertActionVisible('downloadTemplate');
 
-        // Isi templat (dua contoh baris) lolos pemeriksaan impor apa adanya.
+        // Contoh di templat lolos pemeriksaan impor apa adanya.
         $path = tempnam(sys_get_temp_dir(), 'templat').'.xlsx';
         file_put_contents($path, Excel::raw(new ProductImportTemplateExport, Maatwebsite\Excel\Excel::XLSX));
 
         $analysis = $this->service->analyze($this->store, $path);
 
-        expect($analysis['summary'])->toMatchArray(['new' => 2, 'error' => 0, 'skipped' => 0]);
+        expect($analysis['summary'])->toMatchArray(['new' => 6, 'error' => 0, 'skipped' => 0, 'units' => 4, 'tiers' => 5]);
+
+        $this->service->commit($this->store, $analysis['rows']);
+
+        $noodle = Product::where('barcode', '8999999000011')->sole();
+        [$base, $pack, $box] = $noodle->units()->with('tiers')->orderBy('sort_order')->get()->all();
+
+        expect($noodle->categories()->pluck('name')->all())->toEqualCanonicalizing(['Makanan', 'Mie'])
+            ->and((float) $noodle->weight)->toBe(0.09)
+            ->and($noodle->expiry_date->isFuture())->toBeTrue()
+            ->and($noodle->description)->toBe('<p>Mie goreng rasa original</p>')
+            ->and($noodle->is_featured)->toBeTrue()
+            ->and([$base->label, $base->is_default, $base->conversion_factor])->toBe(['Pcs', true, 1])
+            ->and($base->tiers->pluck('min_quantity')->all())->toBe([10, 20])
+            ->and([$pack->label, $pack->unit, $pack->conversion_factor, $pack->is_default])->toBe(['Pack (5 pcs)', 'pack', 5, false])
+            ->and($box->effectivePrice(1, null))->toBe(112000.0)
+            ->and($box->effectivePrice(5, null))->toBe(110000.0)
+            ->and($box->effectivePrice(5, 1))->toBe(108000.0)
+            ->and(Product::where('barcode', '8999999000066')->sole()->is_active)->toBeFalse()
+            ->and(Product::where('barcode', '8999999000059')->sole()->units()->sole()->label)->toBe('Bungkus');
     });
 });
 

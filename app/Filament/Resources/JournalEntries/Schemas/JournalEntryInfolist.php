@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\JournalEntries\Schemas;
 
+use App\Filament\Support\JournalSource;
 use App\Models\JournalEntry;
 use Carbon\Carbon;
 use Filament\Infolists\Components\TextEntry;
@@ -66,6 +67,16 @@ class JournalEntryInfolist
                         TextEntry::make('description')
                             ->label('Keterangan')
                             ->wrap(),
+
+                        TextEntry::make('source')
+                            ->label('Asal')
+                            ->state(fn (JournalEntry $record): ?string => ($label = JournalSource::label($record)) === null
+                                ? null
+                                : collect([$label, JournalSource::number($record)])->unique()->implode(' · '))
+                            ->url(fn (JournalEntry $record): ?string => JournalSource::url($record))
+                            ->openUrlInNewTab()
+                            ->color(fn (JournalEntry $record): ?string => JournalSource::url($record) ? 'primary' : null)
+                            ->placeholder('Dibuat manual'),
 
                         TextEntry::make('notes')
                             ->label('Catatan')

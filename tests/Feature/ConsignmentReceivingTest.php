@@ -41,7 +41,7 @@ it('membuat kode barang sendiri bila tidak punya barcode dan menolak barcode yan
     expect($chips->barcode)->toMatch('/^\d{13}$/')
         ->and($chips->sku)->not->toBeEmpty()
         ->and((float) $chips->purchase_price)->toBe(0.0)
-        ->and(fn () => $this->world->product('Keripik Bu Ani', ['barcode' => $chips->barcode], consignor: $this->world->member('Ani')))
+        ->and(fn () => $this->world->product('Keripik Bu Ani', ['barcode' => $chips->barcode], supplier: $this->world->supplier('Ani')))
         ->toThrow(RuntimeException::class, 'sudah dipakai Keripik Singkong');
 });
 
@@ -85,34 +85,34 @@ it('menerima makanan rumahan yang tahan sampai 7 hari tanpa SPP-IRT dan kerajina
         ->and($basket->type)->toBe('general');
 });
 
-it('hanya menerima titipan dari anggota aktif atas barangnya sendiri', function () {
+it('hanya menerima titipan dari supplier aktif atas barangnya sendiri', function () {
     $chips = $this->world->product();
-    $ani = $this->world->member('Ani');
-    $receive = fn ($member) => app(ConsignmentReceivingService::class)->receive(
-        $member,
+    $ani = $this->world->supplier('Ani');
+    $receive = fn ($supplier) => app(ConsignmentReceivingService::class)->receive(
+        $supplier,
         [['product_id' => $chips->id, 'quantity' => 1, 'expires_on' => now()->addDays(5)->toDateString()]],
         $this->world->manager,
     );
 
     expect(fn () => $receive($ani))->toThrow(RuntimeException::class, 'bukan milik penitip ini');
 
-    $this->world->siti->update(['membership_status' => 'inactive']);
-    expect(fn () => $receive($this->world->siti))->toThrow(RuntimeException::class, 'anggota aktif')
-        ->and(fn () => $this->world->product('Barang Baru'))->toThrow(RuntimeException::class, 'anggota aktif');
+    $this->world->siti->update(['is_active' => false]);
+    expect(fn () => $receive($this->world->siti))->toThrow(RuntimeException::class, 'tidak aktif')
+        ->and(fn () => $this->world->product('Barang Baru'))->toThrow(RuntimeException::class, 'tidak aktif');
 });
 
 it('menolak harga mana pun yang lebih rendah dari hak penitip', function (array $prices, string $message) {
     expect(fn () => $this->world->product(prices: $prices))->toThrow(RuntimeException::class, $message);
     expect(Product::consigned()->count())->toBe(0);
 })->with([
-    'harga jual' => [['selling_price' => 9000], 'Harga jual Rp9.000 lebih rendah dari hak penitip Rp10.000'],
+    'harga jual' => [['selling_price' => 9000], 'Harga jual Rp9.000 lebih rendah dari bagian penitip Rp10.000'],
     'harga anggota' => [['member_selling_price' => 9500], 'untuk anggota Rp9.500 lebih rendah'],
     'harga bertingkat' => [['tiers' => [['min_quantity' => 10, 'price' => 9900]]], 'Harga beli 10 atau lebih Rp9.900 lebih rendah'],
     'harga bertingkat anggota' => [['tiers' => [['min_quantity' => 10, 'price' => 11000, 'member_price' => 9900]]], 'untuk anggota Rp9.900 lebih rendah'],
-    'satuan lain' => [['extra_units' => [['label' => 'Dus isi 12', 'conversion_factor' => 12, 'selling_price' => 119000]]], 'Harga Dus isi 12 Rp119.000 lebih rendah dari hak penitip Rp120.000'],
+    'satuan lain' => [['extra_units' => [['label' => 'Dus isi 12', 'conversion_factor' => 12, 'selling_price' => 119000]]], 'Harga Dus isi 12 Rp119.000 lebih rendah dari bagian penitip Rp120.000'],
     'komisi 100%' => [['scheme' => 'percent', 'value' => 100], 'Komisi terlalu besar'],
     'komisi rupiah sebesar harga jual' => [['scheme' => 'nominal', 'value' => 12000], 'tidak mendapat apa-apa'],
-    'harga dasar kosong' => [['value' => 0], 'Harga dasar penitip belum diisi'],
+    'harga dasar kosong' => [['value' => 0], 'Bagian penitip belum diisi'],
 ]);
 
 it('mencatat setiap perubahan harga beserta pengubahnya dan membiarkan riwayat lama', function () {

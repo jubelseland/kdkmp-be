@@ -15,7 +15,7 @@
                             <span>
                                 <span class="font-medium text-gray-950 dark:text-white">{{ $row['product']->name }}</span>
                                 <span class="block text-gray-500 dark:text-gray-400">
-                                    {{ $row['product']->consignor?->full_name }} · {{ ConsignmentQuantity::format($row['product'], $row['quantity']) }}
+                                    {{ $row['product']->supplier?->name }} · {{ ConsignmentQuantity::format($row['product'], $row['quantity']) }}
                                 </span>
                             </span>
                             <span @class(['text-right', 'text-danger-600 dark:text-danger-400' => $row['days_left'] < 0, 'text-warning-600 dark:text-warning-400' => $row['days_left'] >= 0])>

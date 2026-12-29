@@ -41,7 +41,7 @@ class ConsignmentCountResource extends ConsignmentResource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['member', 'counter'])
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['supplier.member', 'counter'])
                 ->withCount('items')
                 ->withSum('items', 'sold_amount')
                 ->withSum('items', 'compensation_amount'))
@@ -49,10 +49,10 @@ class ConsignmentCountResource extends ConsignmentResource
             ->columns([
                 TextColumn::make('count_number')->label('No.')->searchable(),
                 TextColumn::make('counted_at')->label('Tanggal')->dateTime('d M Y H:i')->sortable(),
-                TextColumn::make('member.full_name')
+                TextColumn::make('supplier.name')
                     ->label('Penitip')
-                    ->description(fn (ConsignmentCount $record): ?string => $record->member?->member_number)
-                    ->searchable(['full_name', 'member_number']),
+                    ->description(fn (ConsignmentCount $record): ?string => $record->supplier?->membershipLabel())
+                    ->searchable(),
                 TextColumn::make('reason')->label('Alasan')->formatStateUsing(fn (ConsignmentCount $record): string => $record->reasonLabel()),
                 TextColumn::make('items_count')->label('Barang')->alignEnd(),
                 TextColumn::make('items_sum_sold_amount')->label('Hak dari penjualan')->money('IDR', decimalPlaces: 0)->alignEnd(),

@@ -8,11 +8,11 @@ use App\Services\Consignment\ConsignmentAccess;
 use Illuminate\Database\Seeder;
 
 /**
- * Izin titipan anggota (konsinyasi) sesuai bagian Hak akses di PRD. Koperasi tidak punya peran bernama "Kasir"
+ * Izin barang titipan (konsinyasi) sesuai bagian Hak akses di PRD. Koperasi tidak punya peran bernama "Kasir"
  * atau "Pengurus toko", jadi dipetakan ke peran pengurus yang ada, sama seperti belanja kredit anggota:
  *
  * - Terima, hitung sisa, retur : Ketua, Wakil Ketua Bidang Usaha, Wakil Ketua Bidang Anggota, Sekretaris
- * - Atur harga dan komisi      : Ketua, Wakil Ketua Bidang Usaha
+ * - Atur barang dan supplier   : Ketua, Wakil Ketua Bidang Usaha
  * - Bayar dan batalkan         : Bendahara
  * - Laporan                    : Ketua, Wakil Ketua Bidang Usaha, Bendahara, Ketua Pengawas, Anggota Pengawas
  *

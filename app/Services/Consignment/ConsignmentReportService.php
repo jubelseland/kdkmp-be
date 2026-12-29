@@ -7,9 +7,9 @@ namespace App\Services\Consignment;
 use App\Models\ConsignmentCountItem;
 use App\Models\ConsignmentEntry;
 use App\Models\ConsignmentReceiptItem;
-use App\Models\Member;
 use App\Models\Product;
 use App\Models\ProductStockLayer;
+use App\Models\Supplier;
 use App\Support\AccountCodes;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,23 +24,22 @@ class ConsignmentReportService
      *
      * Kolom tambahan: product_count, unpaid_amount, payable_amount, last_counted_at.
      *
-     * @return Builder<Member>
+     * @return Builder<Supplier>
      */
     public function consignors(int $cooperativeId): Builder
     {
-        $entries = fn (): Builder => ConsignmentEntry::query()->unpaid()->whereColumn('consignment_entries.member_id', 'members.id');
-        $stocked = fn (): Builder => Product::query()->consigned()->where('stock_quantity', '>', 0)->whereColumn('products.consignor_member_id', 'members.id');
+        $entries = fn (): Builder => ConsignmentEntry::query()->unpaid()->whereColumn('consignment_entries.supplier_id', 'suppliers.id');
+        $stocked = fn (): Builder => Product::query()->consigned()->where('stock_quantity', '>', 0)->whereColumn('products.supplier_id', 'suppliers.id');
 
-        return Member::query()
-            ->withTrashed()
-            ->with(['consignedProducts' => fn ($query) => $query->where('stock_quantity', '>', 0)->orderBy('name')])
-            ->where('members.cooperative_id', $cooperativeId)
+        return Supplier::query()
+            ->with(['member', 'consignedProducts' => fn ($query) => $query->where('stock_quantity', '>', 0)->orderBy('name')])
+            ->where('suppliers.cooperative_id', $cooperativeId)
             ->where(fn ($query) => $query->whereExists($stocked()->toBase())->orWhereExists($entries()->toBase()))
-            ->select('members.*')
+            ->select('suppliers.*')
             ->selectSub($entries()->selectRaw('COALESCE(SUM(amount), 0)'), 'unpaid_amount')
             ->selectSub($entries()->whereNotNull('count_id')->selectRaw('COALESCE(SUM(amount), 0)'), 'payable_amount')
             ->selectSub(
-                DB::table('consignment_counts')->whereColumn('consignment_counts.member_id', 'members.id')->selectRaw('MAX(counted_at)'),
+                DB::table('consignment_counts')->whereColumn('consignment_counts.supplier_id', 'suppliers.id')->selectRaw('MAX(counted_at)'),
                 'last_counted_at',
             );
     }
@@ -63,7 +62,7 @@ class ConsignmentReportService
             ->orderBy('item.expires_on')
             ->orderBy('product_stock_layers.id')
             ->select('product_stock_layers.*', 'item.expires_on as expiry_date')
-            ->with('product.consignor')
+            ->with('product.supplier')
             ->get()
             ->map(function (ProductStockLayer $layer): array {
                 $expiresOn = CarbonImmutable::parse($layer->expiry_date);

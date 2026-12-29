@@ -26,7 +26,7 @@ class ConsignmentSettlement extends Model
 
     protected $fillable = [
         'cooperative_id',
-        'member_id',
+        'supplier_id',
         'settlement_number',
         'sold_amount',
         'compensation_amount',
@@ -99,9 +99,9 @@ class ConsignmentSettlement extends Model
         return $this->belongsTo(Cooperative::class);
     }
 
-    public function member(): BelongsTo
+    public function supplier(): BelongsTo
     {
-        return $this->belongsTo(Member::class)->withTrashed();
+        return $this->belongsTo(Supplier::class);
     }
 
     public function entries(): HasMany

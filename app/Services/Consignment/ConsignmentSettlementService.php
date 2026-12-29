@@ -14,6 +14,7 @@ use App\Models\Product;
 use App\Models\SavingAccount;
 use App\Models\SavingTransaction;
 use App\Models\SavingType;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Services\MemberCreditService;
 use App\Services\SavingBalanceUsageService;
@@ -40,11 +41,11 @@ class ConsignmentSettlementService
      *
      * @return array{sold: float, compensation: float, deduction: float, amount: float, uncounted: float, store_debt: float, items: list<array<string, mixed>>, entry_ids: list<int>, last_count_id: int|null}
      */
-    public function preview(Member $member): array
+    public function preview(Supplier $supplier): array
     {
-        $entries = ConsignmentEntry::query()->payable()->where('member_id', $member->id)->orderBy('id')->get();
-        $lastCountId = (int) (ConsignmentSettlement::query()->paid()->where('member_id', $member->id)->latest('id')->first()?->lines['last_count_id'] ?? 0);
-        $counts = $this->countItemsAfter($member, $lastCountId);
+        $entries = ConsignmentEntry::query()->payable()->where('supplier_id', $supplier->id)->orderBy('id')->get();
+        $lastCountId = (int) (ConsignmentSettlement::query()->paid()->where('supplier_id', $supplier->id)->latest('id')->first()?->lines['last_count_id'] ?? 0);
+        $counts = $this->countItemsAfter($supplier, $lastCountId);
         $productIds = $entries->pluck('product_id')->merge($counts->pluck('product_id'))->unique();
         $products = Product::withTrashed()->whereKey($productIds)->orderBy('name')->get();
         $entryIds = $entries->pluck('id')->flip();
@@ -87,9 +88,9 @@ class ConsignmentSettlementService
             'compensation' => $sum('compensation_amount'),
             'deduction' => $sum('deduction_amount'),
             'amount' => round((float) $entries->sum('amount'), 2),
-            'uncounted' => round((float) ConsignmentEntry::query()->uncounted()->unpaid()->where('member_id', $member->id)->sum('amount'), 2),
+            'uncounted' => round((float) ConsignmentEntry::query()->uncounted()->unpaid()->where('supplier_id', $supplier->id)->sum('amount'), 2),
             // Hanya ditampilkan; tagihan kredit toko tidak dipotong otomatis.
-            'store_debt' => $this->credit->outstandingTotal((int) $member->id),
+            'store_debt' => $supplier->member_id ? $this->credit->outstandingTotal((int) $supplier->member_id) : 0.0,
             'items' => $items,
             'entry_ids' => array_map(intval(...), $entries->pluck('id')->all()),
             'last_count_id' => ($counts->max('consignment_count_id') ?? $lastCountId) ?: null,
@@ -102,9 +103,9 @@ class ConsignmentSettlementService
      *
      * @throws RuntimeException
      */
-    public function pay(Member $member, string $method, float $expectedAmount, User $actor, array $details = [], ?string $idempotencyKey = null): ConsignmentSettlement
+    public function pay(Supplier $supplier, string $method, float $expectedAmount, User $actor, array $details = [], ?string $idempotencyKey = null): ConsignmentSettlement
     {
-        $cooperativeId = (int) $member->cooperative_id;
+        $cooperativeId = (int) $supplier->cooperative_id;
         $this->access->authorize($actor, ConsignmentAccess::PERMISSION_SETTLE);
         $this->access->assertEnabled($cooperativeId);
 
@@ -112,9 +113,9 @@ class ConsignmentSettlementService
             throw new RuntimeException('Pilih cara bayar.');
         }
 
-        $settlement = DB::transaction(function () use ($member, $cooperativeId, $method, $expectedAmount, $actor, $details, $idempotencyKey): ConsignmentSettlement {
+        $settlement = DB::transaction(function () use ($supplier, $cooperativeId, $method, $expectedAmount, $actor, $details, $idempotencyKey): ConsignmentSettlement {
             // Dua bendahara yang membayar bersamaan antre di sini; yang kedua mendapati haknya sudah dibayar.
-            $member = Member::withTrashed()->whereKey($member->id)->lockForUpdate()->firstOrFail();
+            $supplier = Supplier::query()->whereKey($supplier->id)->lockForUpdate()->firstOrFail();
 
             if ($idempotencyKey !== null) {
                 $existing = ConsignmentSettlement::query()
@@ -127,7 +128,7 @@ class ConsignmentSettlementService
                 }
             }
 
-            $due = $this->preview($member);
+            $due = $this->preview($supplier);
 
             if ($due['amount'] <= 0) {
                 throw new RuntimeException(match (true) {
@@ -143,7 +144,7 @@ class ConsignmentSettlementService
 
             $settlement = ConsignmentSettlement::create([
                 'cooperative_id' => $cooperativeId,
-                'member_id' => $member->id,
+                'supplier_id' => $supplier->id,
                 'settlement_number' => NumberGenerator::generateConsignmentSettlementNumber($cooperativeId),
                 'sold_amount' => $due['sold'],
                 'compensation_amount' => $due['compensation'],
@@ -167,7 +168,7 @@ class ConsignmentSettlementService
             }
 
             if ($method === ConsignmentSettlement::METHOD_SAVING_DEPOSIT) {
-                $settlement->update(['saving_transaction_id' => $this->deposit($member, $settlement, $actor)->id]);
+                $settlement->update(['saving_transaction_id' => $this->deposit($this->depositor($supplier), $settlement, $actor)->id]);
             }
 
             return $settlement;
@@ -191,7 +192,7 @@ class ConsignmentSettlementService
         $reason = $this->text($reason, 500) ?? throw new RuntimeException('Tulis alasan pembatalannya.');
 
         $settlement = DB::transaction(function () use ($settlement, $reason, $actor): ConsignmentSettlement {
-            Member::withTrashed()->whereKey($settlement->member_id)->lockForUpdate()->firstOrFail();
+            Supplier::query()->whereKey($settlement->supplier_id)->lockForUpdate()->firstOrFail();
             $settlement = ConsignmentSettlement::query()->whereKey($settlement->id)->lockForUpdate()->firstOrFail();
 
             if ($settlement->isCancelled()) {
@@ -219,12 +220,20 @@ class ConsignmentSettlementService
     }
 
     /** @return Collection<int, ConsignmentCountItem> */
-    private function countItemsAfter(Member $member, int $countId): Collection
+    private function countItemsAfter(Supplier $supplier, int $countId): Collection
     {
         return ConsignmentCountItem::query()
-            ->whereHas('consignmentCount', fn ($query) => $query->where('member_id', $member->id))
+            ->whereHas('consignmentCount', fn ($query) => $query->where('supplier_id', $supplier->id))
             ->where('consignment_count_id', '>', $countId)
             ->get();
+    }
+
+    /** Simpanan hanya dimiliki anggota, jadi supplier yang bukan anggota dibayar tunai atau transfer. */
+    private function depositor(Supplier $supplier): Member
+    {
+        return $supplier->isMember()
+            ? $supplier->member
+            : throw new RuntimeException("{$supplier->name} bukan anggota aktif, jadi tidak punya Simpanan Sukarela. Bayar tunai atau transfer.");
     }
 
     private function deposit(Member $member, ConsignmentSettlement $settlement, User $actor): SavingTransaction

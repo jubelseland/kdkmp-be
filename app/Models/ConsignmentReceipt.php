@@ -13,7 +13,7 @@ class ConsignmentReceipt extends Model
     protected $fillable = [
         'cooperative_id',
         'store_id',
-        'member_id',
+        'supplier_id',
         'receipt_number',
         'received_at',
         'received_by',
@@ -52,9 +52,9 @@ class ConsignmentReceipt extends Model
         return $this->belongsTo(Store::class);
     }
 
-    public function member(): BelongsTo
+    public function supplier(): BelongsTo
     {
-        return $this->belongsTo(Member::class)->withTrashed();
+        return $this->belongsTo(Supplier::class);
     }
 
     public function items(): HasMany

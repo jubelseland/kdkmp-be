@@ -40,7 +40,7 @@ class ConsignmentJournalService
     /** Ganti rugi dan kelebihan dari satu hitungan. Null bila hitungannya tidak mengubah hak penitip. */
     public function recordCount(ConsignmentCount $count): ?JournalEntry
     {
-        $count->loadMissing(['items', 'member']);
+        $count->loadMissing(['items', 'supplier']);
         $compensation = round((float) $count->items->sum('compensation_amount'), 2);
         $surplus = round((float) $count->items->sum('surplus_amount'), 2);
         $lines = [];
@@ -62,14 +62,14 @@ class ConsignmentJournalService
         return $this->create(
             $count,
             JournalFailure::KIND_CONSIGNMENT_COUNT,
-            "Hitung sisa titipan {$count->member?->full_name} - {$count->count_number}",
+            "Hitung sisa titipan {$count->supplier?->name} - {$count->count_number}",
             $lines,
         );
     }
 
     public function recordSettlement(ConsignmentSettlement $settlement): ?JournalEntry
     {
-        $settlement->loadMissing('member');
+        $settlement->loadMissing('supplier');
         $amount = round((float) $settlement->amount, 2);
 
         [$account, $label] = match ($settlement->method) {
@@ -81,7 +81,7 @@ class ConsignmentJournalService
         return $this->create(
             $settlement,
             JournalFailure::KIND_CONSIGNMENT_SETTLEMENT,
-            "Pembayaran penitip {$settlement->member?->full_name} - Rp ".number_format($amount, 0, ',', '.'),
+            "Pembayaran penitip {$settlement->supplier?->name} - Rp ".number_format($amount, 0, ',', '.'),
             [
                 [AccountCodes::UTANG_KONSINYASI, $amount, 0.0, 'Hak penitip dibayar'],
                 [$account, 0.0, $amount, $label],
@@ -167,7 +167,7 @@ class ConsignmentJournalService
                     'reference_type' => $source::class,
                     'reference_id' => $source->id,
                     'status' => 'draft',
-                    'notes' => 'Jurnal otomatis titipan anggota',
+                    'notes' => 'Jurnal otomatis barang titipan',
                 ]);
 
                 foreach ($lines as $index => [$code, $debit, $credit, $label]) {

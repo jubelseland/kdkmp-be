@@ -270,7 +270,7 @@ class OrderCheckoutService
         foreach ($cartItems as $cartItem) {
             $product = Product::query()->whereKey($cartItem->product_id)->lockForUpdate()->firstOrFail();
 
-            // Barang titipan anggota hanya dijual di kasir; hak penitip tidak dihitung di pesanan.
+            // Barang barang titipan hanya dijual di kasir; hak penitip tidak dihitung di pesanan.
             if ($product->is_consignment) {
                 throw new RuntimeException("{$product->name} hanya bisa dibeli langsung di toko.");
             }

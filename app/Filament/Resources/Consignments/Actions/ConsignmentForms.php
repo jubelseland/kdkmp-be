@@ -5,16 +5,22 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Consignments\Actions;
 
 use App\Enums\ConsignmentCategory;
-use App\Enums\ConsignmentScheme;
+use App\Enums\SupplierType;
 use App\Filament\Support\ConsignmentScreen;
 use App\Models\Member;
+use App\Models\Supplier;
+use App\Services\Consignment\ConsignmentAccess;
 use App\Services\Consignment\ConsignmentReceivingService;
+use App\Services\Consignment\SupplierService;
+use App\Support\CurrencyInputHelper;
 use Closure;
+use Filament\Actions\Action;
+use Filament\Forms\Components\Checkbox;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
-use Filament\Forms\Components\ToggleButtons;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
@@ -26,22 +32,26 @@ final class ConsignmentForms
 {
     private const UNITS = ['bungkus', 'pcs', 'buah', 'botol', 'kotak', 'toples', 'ikat', 'pack', 'pasang', 'lembar', 'set'];
 
-    /** @param  Closure(Builder): Builder|null  $scope  Batasi anggota yang tampil. */
-    public static function consignorSelect(?Closure $scope = null): Select
+    /**
+     * Pilihan penitip, dengan tanda anggota atau bukan di tiap namanya.
+     *
+     * @param  Closure(Builder): Builder|null  $scope  Batasi supplier yang tampil.
+     */
+    public static function supplierSelect(?Closure $scope = null): Select
     {
         $query = fn (): Builder => ($scope ?? fn (Builder $query): Builder => $query)(
-            Member::query()->where('cooperative_id', ConsignmentScreen::cooperativeId()),
+            Supplier::query()->with('member')->where('cooperative_id', ConsignmentScreen::cooperativeId()),
         );
-        $label = fn (Member $member): string => "{$member->full_name} · {$member->member_number}";
-        $options = fn (Builder $members): array => $members
-            ->orderBy('full_name')
+        $label = fn (Supplier $supplier): string => "{$supplier->name} · {$supplier->membershipLabel()}";
+        $options = fn (Builder $suppliers): array => $suppliers
+            ->orderBy('name')
             ->limit(30)
             ->get()
-            ->mapWithKeys(fn (Member $member): array => [$member->id => $label($member)])
+            ->mapWithKeys(fn (Supplier $supplier): array => [$supplier->id => $label($supplier)])
             ->all();
 
-        return Select::make('member_id')
-            ->label('Penitip')
+        return Select::make('supplier_id')
+            ->label('Penitip (Supplier)')
             ->required()
             ->live()
             ->searchable()
@@ -49,9 +59,107 @@ final class ConsignmentForms
             ->getSearchResultsUsing(function (string $search) use ($query, $options): array {
                 $like = '%'.addcslashes($search, '%_\\').'%';
 
-                return $options($query()->where(fn (Builder $members) => $members->where('full_name', 'like', $like)->orWhere('member_number', 'like', $like)));
+                return $options($query()->where(fn (Builder $suppliers) => $suppliers
+                    ->where('name', 'like', $like)
+                    ->orWhere('phone', 'like', $like)
+                    ->orWhere('identity_number', 'like', $like)));
             })
-            ->getOptionLabelUsing(fn ($value): ?string => ($member = $query()->find($value)) ? $label($member) : null);
+            ->getOptionLabelUsing(fn ($value): ?string => ($supplier = $query()->find($value)) ? $label($supplier) : null);
+    }
+
+    /** Pilihan supplier aktif untuk barang baru; supplier yang belum terdaftar bisa ditambahkan langsung. */
+    public static function activeSupplierSelect(): Select
+    {
+        return self::supplierSelect(fn (Builder $query): Builder => $query->active())
+            ->createOptionForm(fn (): ?array => ConsignmentScreen::allows(ConsignmentAccess::PERMISSION_MANAGE_TERMS) ? self::supplier() : null)
+            ->createOptionModalHeading('Tambah supplier')
+            ->createOptionAction(fn (Action $action): Action => $action->modalWidth('2xl')->modalSubmitActionLabel('Simpan supplier'))
+            ->createOptionUsing(fn (array $data): int => ConsignmentScreen::attempt(
+                'Supplier belum disimpan',
+                fn (): int => app(SupplierService::class)->save(ConsignmentScreen::cooperativeId(), $data, ConsignmentScreen::user())->id,
+            ));
+    }
+
+    /** @return array<int, mixed> */
+    public static function supplier(): array
+    {
+        $type = fn (Get $get): SupplierType => $get('type') instanceof SupplierType
+            ? $get('type')
+            : SupplierType::tryFrom((string) $get('type')) ?? SupplierType::Individual;
+
+        return [
+            Radio::make('type')
+                ->label('Jenis supplier')
+                ->options(SupplierType::options())
+                ->default(SupplierType::Individual->value)
+                ->inline()
+                ->required()
+                ->live(),
+            Grid::make(2)->schema([
+                TextInput::make('identity_number')
+                    ->label(fn (Get $get): string => $type($get)->identityLabel())
+                    ->helperText(fn (Get $get): string => $type($get)->identityLength().' angka.')
+                    ->required()
+                    ->maxLength(30)
+                    ->extraInputAttributes(['inputmode' => 'numeric']),
+                TextInput::make('name')
+                    ->label(fn (Get $get): string => $type($get)->nameLabel())
+                    ->required()
+                    ->maxLength(200),
+                TextInput::make('phone')
+                    ->label(fn (Get $get): string => $type($get) === SupplierType::Business ? 'Nomor HP PIC' : 'Nomor HP')
+                    ->tel()
+                    ->telRegex('/^\+?[\d\s\-]{8,20}$/')
+                    ->required()
+                    ->maxLength(20),
+                TextInput::make('email')
+                    ->label('Email PIC')
+                    ->email()
+                    ->required()
+                    ->maxLength(255)
+                    ->visible(fn (Get $get): bool => $type($get) === SupplierType::Business),
+            ]),
+            Checkbox::make('is_member')
+                ->label('Supplier ini anggota koperasi')
+                ->helperText('No. KTP yang sama dengan anggota aktif otomatis ditandai Anggota.')
+                ->live()
+                ->visible(fn (Get $get): bool => $type($get) === SupplierType::Individual),
+            Select::make('member_id')
+                ->label('Pilih anggota')
+                ->placeholder('Cari nama atau nomor anggota')
+                ->helperText('Data di atas yang masih kosong ikut terisi. Anggota bisa dibayar ke Simpanan Sukarela.')
+                ->required()
+                ->visible(fn (Get $get): bool => $type($get) === SupplierType::Individual && $get('is_member'))
+                ->searchable()
+                ->live()
+                ->getSearchResultsUsing(function (string $search): array {
+                    $like = '%'.addcslashes($search, '%_\\').'%';
+
+                    return self::members()
+                        ->where('membership_status', 'active')
+                        ->where(fn (Builder $members) => $members->where('full_name', 'like', $like)->orWhere('member_number', 'like', $like))
+                        ->orderBy('full_name')
+                        ->limit(30)
+                        ->get()
+                        ->mapWithKeys(fn (Member $member): array => [$member->id => self::memberLabel($member)])
+                        ->all();
+                })
+                ->getOptionLabelUsing(fn ($value): ?string => ($member = self::members()->withTrashed()->find($value)) ? self::memberLabel($member) : null)
+                ->afterStateUpdated(function (Get $get, Set $set, $state): void {
+                    $member = filled($state) ? self::members()->find($state) : null;
+
+                    if (! $member) {
+                        return;
+                    }
+
+                    // Hanya mengisi yang masih kosong, supaya ketikan pengurus tidak tertimpa.
+                    foreach (['name' => $member->full_name, 'identity_number' => $member->nik, 'phone' => $member->phone] as $field => $value) {
+                        if (blank($get($field))) {
+                            $set($field, $value);
+                        }
+                    }
+                }),
+        ];
     }
 
     /** @return array<int, mixed> */
@@ -61,7 +169,7 @@ final class ConsignmentForms
             Grid::make(2)->schema([
                 TextInput::make('name')->label('Nama barang')->placeholder('Contoh: Keripik Singkong Bu Siti')->required()->maxLength(200),
                 Select::make('category')
-                    ->label('Jenis barang')
+                    ->label('Kategori barang')
                     ->options(ConsignmentCategory::options())
                     ->required()
                     ->live()
@@ -102,48 +210,41 @@ final class ConsignmentForms
     }
 
     /**
-     * Isian harga dan bagi hasil.
+     * Isian harga. Harga jual, bagian penitip, dan bagian koperasi saling melengkapi: cukup isi dua, yang satu lagi
+     * terhitung. Yang disimpan hanya harga jual dan bagian penitip.
      *
      * @param  Closure(Get): bool  $isWeighed
      * @return array<int, mixed>
      */
     public static function prices(Closure $isWeighed): array
     {
-        $isPercent = fn (Get $get): bool => $get('scheme') === ConsignmentScheme::Percent->value;
         $perUnit = fn (Get $get): string => $isWeighed($get) ? 'per kg' : 'per satuan';
 
         return [
-            ToggleButtons::make('scheme')
-                ->label('Bagi hasil')
-                ->options(ConsignmentScheme::options())
-                ->default(ConsignmentScheme::Margin->value)
-                ->inline()
-                ->required()
-                ->live()
-                ->helperText('Selisih harga: penitip menentukan harga dasarnya. Komisi: koperasi memotong dari harga jual.'),
-            Grid::make(2)->schema([
-                // Rupiah memakai pemisah ribuan, persen tidak; hanya salah satunya yang tampil dan terkirim.
-                self::moneyInput('value', 'Harga dasar penitip')
-                    ->key('value_rupiah')
-                    ->label(fn (Get $get): string => (ConsignmentScheme::tryFrom((string) $get('scheme')) ?? ConsignmentScheme::Margin)->valueLabel())
+            Grid::make(['default' => 1, 'md' => 2])->schema([
+                self::moneyInput('selling_price', 'Harga jual')
                     ->suffix($perUnit)
-                    ->minValue(0)
                     ->required()
-                    ->hidden($isPercent),
-                TextInput::make('value')
-                    ->key('value_percent')
-                    ->label(ConsignmentScheme::Percent->valueLabel())
-                    ->suffix('%')
-                    ->numeric()
-                    ->minValue(0)
-                    ->maxValue(99.99)
+                    ->live(onBlur: true)
+                    ->afterStateUpdated(fn (Get $get, Set $set) => self::completeShares($get, $set, 'selling_price')),
+                self::moneyInput('value', 'Bagian penitip')
+                    ->suffix($perUnit)
                     ->required()
-                    ->visible($isPercent),
-                self::moneyInput('selling_price', 'Harga jual')->suffix($perUnit)->required(),
-                self::moneyInput('member_selling_price', 'Harga untuk anggota')->helperText('Kosongkan bila sama dengan harga jual.'),
+                    ->live(onBlur: true)
+                    ->afterStateUpdated(fn (Get $get, Set $set) => self::completeShares($get, $set, 'value'))
+                    ->helperText('Uang yang diterima penitip dari setiap barang yang terjual.'),
+                self::moneyInput('cooperative_share', 'Bagian koperasi')
+                    ->minValue(0)
+                    ->suffix($perUnit)
+                    ->live(onBlur: true)
+                    ->dehydrated(false)
+                    ->afterStateHydrated(fn (Get $get, Set $set) => self::completeShares($get, $set, 'value'))
+                    ->afterStateUpdated(fn (Get $get, Set $set) => self::completeShares($get, $set, 'cooperative_share'))
+                    ->helperText(fn (Get $get): string => self::shareNote($get)),
+                self::moneyInput('member_selling_price', 'Harga anggota')->helperText('Kosongkan bila sama dengan harga jual.'),
             ]),
             Section::make('Harga bertingkat dan satuan lain')
-                ->description('Boleh dikosongkan. Potongannya ditanggung koperasi, jadi harganya tidak boleh di bawah hak penitip.')
+                ->description('Boleh dikosongkan. Potongannya ditanggung koperasi, jadi harganya tidak boleh di bawah bagian penitip.')
                 ->collapsed()
                 ->compact()
                 ->hidden($isWeighed)
@@ -159,7 +260,7 @@ final class ConsignmentForms
                             TextInput::make('label')->label('Nama satuan')->placeholder('Dus isi 12')->required()->maxLength(100),
                             TextInput::make('conversion_factor')->label('Isi')->integer()->minValue(2)->required(),
                             self::moneyInput('selling_price', 'Harga jual')->required(),
-                            self::moneyInput('member_selling_price', 'Harga untuk anggota'),
+                            self::moneyInput('member_selling_price', 'Harga anggota'),
                             self::tiers()->columnSpanFull(),
                         ]),
                 ]),
@@ -188,6 +289,85 @@ final class ConsignmentForms
             ->currencyMask(thousandSeparator: '.', decimalSeparator: ',', precision: 0)
             ->numeric()
             ->minValue(1);
+    }
+
+    /**
+     * Lengkapi angka ketiga setelah salah satu dari harga jual, bagian penitip, atau bagian koperasi diubah.
+     * Harga jual yang sudah terisi dipertahankan bila salah satu bagian diubah.
+     */
+    private static function completeShares(Get $get, Set $set, string $changed): void
+    {
+        $price = self::amount($get('selling_price'));
+        $payable = self::amount($get('value'));
+        $share = self::amount($get('cooperative_share'));
+
+        if ($changed === 'selling_price') {
+            if ($price === null) {
+                return;
+            }
+
+            if ($payable !== null) {
+                $set('cooperative_share', self::difference($price, $payable));
+            } elseif ($share !== null) {
+                $set('value', self::difference($price, $share));
+            }
+
+            return;
+        }
+
+        [$edited, $other] = $changed === 'value' ? [$payable, 'cooperative_share'] : [$share, 'value'];
+
+        if ($edited === null) {
+            return;
+        }
+
+        if ($price !== null) {
+            $set($other, self::difference($price, $edited));
+        } elseif (($counterpart = $changed === 'value' ? $share : $payable) !== null) {
+            $set('selling_price', $edited + $counterpart);
+        }
+    }
+
+    /** Kosong berarti belum diisi; nol tetap dihitung sebagai angka. */
+    private static function amount(mixed $state): ?int
+    {
+        return blank($state) ? null : (int) round(CurrencyInputHelper::parseRupiah($state));
+    }
+
+    /** Dikosongkan bila hasilnya minus: isian rupiah tidak menampilkan angka negatif. */
+    private static function difference(int $price, int $part): ?int
+    {
+        return $price >= $part ? $price - $part : null;
+    }
+
+    /** Contoh: "20% dari harga jual". */
+    private static function shareNote(Get $get): string
+    {
+        $price = self::amount($get('selling_price'));
+        $payable = self::amount($get('value'));
+        $share = self::amount($get('cooperative_share'));
+
+        if ($price !== null && max($payable ?? 0, $share ?? 0) > $price) {
+            return 'Bagian penitip atau bagian koperasi lebih besar dari harga jual. Periksa lagi angkanya.';
+        }
+
+        if ($price === null || $price <= 0 || $share === null) {
+            return 'Isi dua dari harga jual, bagian penitip, dan bagian koperasi; yang satu lagi terhitung.';
+        }
+
+        $percent = rtrim(rtrim(number_format($share / $price * 100, 1, ',', '.'), '0'), ',');
+
+        return "{$percent}% dari harga jual.";
+    }
+
+    private static function members(): Builder
+    {
+        return Member::query()->where('cooperative_id', ConsignmentScreen::cooperativeId());
+    }
+
+    private static function memberLabel(Member $member): string
+    {
+        return "{$member->full_name} · {$member->member_number}";
     }
 
     private static function category(Get $get): ?ConsignmentCategory

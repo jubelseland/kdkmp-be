@@ -154,7 +154,7 @@ class ConsignmentReturnService
         $return = ConsignmentReturn::create([
             'cooperative_id' => $product->cooperative_id,
             'store_id' => $product->store_id,
-            'member_id' => $product->consignor_member_id,
+            'supplier_id' => $product->supplier_id,
             'product_id' => $product->id,
             'count_id' => $count?->id,
             'return_number' => NumberGenerator::generateConsignmentReturnNumber((int) $product->cooperative_id),

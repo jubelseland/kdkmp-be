@@ -133,7 +133,7 @@ class ConsignmentProductService
 
         return DB::transaction(function () use ($product, $prices, $actor): Product {
             $product = $this->lock($product);
-            $prices = $this->validPrices($prices, $product->is_weighed);
+            $prices = $this->validPrices($this->keepCommission($product, $prices), $product->is_weighed);
             $this->applyPrices($product, $prices, $actor);
 
             return $product->refresh();
@@ -159,6 +159,35 @@ class ConsignmentProductService
     }
 
     /**
+     * Layar hanya mengirim bagian penitip dalam rupiah. Selama harga jual dan bagian itu tidak diubah, kesepakatan
+     * komisi yang lama tetap berlaku, misalnya saat hanya nama barangnya yang diganti.
+     *
+     * @param  array<string, mixed>  $prices
+     * @return array<string, mixed>
+     */
+    private function keepCommission(Product $product, array $prices): array
+    {
+        $term = $product->consignmentTerm;
+
+        if (! $term
+            || $term->scheme === ConsignmentScheme::Margin
+            || filled($prices['scheme'] ?? null)
+            || (float) ($prices['selling_price'] ?? 0) !== (float) $product->selling_price
+            || (float) ($prices['value'] ?? 0) !== $this->payablePerUnit($product)) {
+            return $prices;
+        }
+
+        return [...$prices, 'scheme' => $term->scheme, 'value' => (float) $term->value];
+    }
+
+    private function payablePerUnit(Product $product): ?float
+    {
+        $term = $product->consignmentTerm;
+
+        return $term ? ConsignmentPricing::payable($term->scheme, (float) $term->value, (float) $product->selling_price, 1) : null;
+    }
+
+    /**
      * Harga dan pembagian hasil yang berlaku sekarang, dalam bentuk yang diterima `changePrices()`.
      *
      * @return array<string, mixed>
@@ -175,9 +204,7 @@ class ConsignmentProductService
 
         return [
             // Kesepakatan komisi yang lama ditampilkan sebagai bagian penitip yang nilainya sama.
-            'value' => ($term = $product->consignmentTerm)
-                ? ConsignmentPricing::payable($term->scheme, (float) $term->value, (float) $product->selling_price, 1)
-                : null,
+            'value' => $this->payablePerUnit($product),
             'selling_price' => (float) $product->selling_price,
             'member_selling_price' => $product->member_selling_price === null ? null : (float) $product->member_selling_price,
             'tiers' => $tiers($main),

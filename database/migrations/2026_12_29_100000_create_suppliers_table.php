@@ -68,7 +68,8 @@ return new class extends Migration
         }
 
         // Izinnya ikut dipasang di sini, supaya menunya muncul untuk pengurus tanpa langkah tambahan setelah deploy.
-        if (DB::table('roles')->exists()) {
+        // Hanya bila izinnya belum pernah ada, supaya izin yang sudah dicabut lewat menu Peran tidak kembali sendiri.
+        if (DB::table('roles')->exists() && DB::table('permissions')->where('name', 'like', '%:Consignment')->doesntExist()) {
             (new ConsignmentPermissionSeeder)->run();
         }
     }

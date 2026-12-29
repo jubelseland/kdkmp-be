@@ -183,6 +183,40 @@ it('mengisi data supplier dari anggota yang dipilih', function () {
         ->name->toBe('Rina')->identity_number->toBe('3603010101900077')->phone->toBe($rina->phone);
 });
 
+it('mengganti isian anggota sebelumnya saat pilihan anggotanya diganti, tanpa menimpa ketikan', function () {
+    $rina = $this->world->member('Rina');
+    $rina->update(['nik' => '3603010101900077']);
+    $joko = $this->world->member('Joko');
+    $joko->update(['nik' => '3603010101900088']);
+    ($this->open)($this->world->manager);
+
+    Livewire::test(ListSuppliers::class)
+        ->mountAction('createSupplier')
+        ->set('mountedActions.0.data.is_member', true)
+        ->set('mountedActions.0.data.member_id', $rina->id)
+        ->set('mountedActions.0.data.phone', '081200000000')
+        ->set('mountedActions.0.data.member_id', $joko->id)
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect(Supplier::query()->where('member_id', $joko->id)->sole())
+        ->name->toBe('Joko')->identity_number->toBe('3603010101900088')->phone->toBe('081200000000');
+});
+
+it('menolak No. KTP milik anggota lain dan anggota yang sudah menjadi supplier', function () {
+    $rina = $this->world->member('Rina');
+    $rina->update(['nik' => '3603010101900077']);
+    $joko = $this->world->member('Joko');
+
+    expect(fn () => ($this->save)([...$this->person, 'identity_number' => '3603010101900077', 'member_id' => $joko->id]))
+        ->toThrow(RuntimeException::class, 'milik anggota Rina, bukan Joko')
+        ->and(fn () => ($this->save)([...$this->person, 'member_id' => $this->world->sitiMember->id]))
+        ->toThrow(RuntimeException::class, 'sudah terdaftar sebagai supplier Siti Aminah');
+
+    // Supplier yang sudah tertaut tetap bisa diubah.
+    expect(($this->save)([...$this->person, 'name' => 'Siti A', 'member_id' => $this->world->sitiMember->id], $this->world->siti)->name)->toBe('Siti A');
+});
+
 it('menampilkan tanda anggota saat memilih penitip di Titip Masuk', function () {
     ($this->save)($this->person);
     ($this->open)($this->world->clerk);
@@ -230,6 +264,12 @@ it('memindahkan penitip lama menjadi supplier tanpa mengubah catatannya, dan bis
     foreach (['consignment_receipts', 'consignment_counts', 'consignment_settlements', 'consignment_entries'] as $table) {
         expect(DB::table($table)->pluck('supplier_id')->unique()->values()->all())->toBe([$supplier->id]);
     }
+
+    // Izin yang dicabut pengurus tidak kembali saat migrasinya dijalankan.
+    $migration->down();
+    Role::catalog()->where('name', 'Ketua')->sole()->revokePermissionTo('Receive:Consignment');
+    $migration->up();
+    expect(Role::catalog()->where('name', 'Ketua')->sole()->permissions()->where('name', 'Receive:Consignment')->exists())->toBeFalse();
 
     // Mengubah tabel menyimpan data uji ini secara permanen, jadi uji berikutnya mulai dari basis data baru.
     RefreshDatabaseState::$migrated = false;

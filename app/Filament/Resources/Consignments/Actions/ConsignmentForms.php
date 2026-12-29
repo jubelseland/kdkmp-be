@@ -127,6 +127,7 @@ final class ConsignmentForms
             Select::make('member_id')
                 ->label('Pilih anggota')
                 ->placeholder('Cari nama atau nomor anggota')
+                ->selectablePlaceholder(false)
                 ->helperText('Data di atas yang masih kosong ikut terisi. Anggota bisa dibayar ke Simpanan Sukarela.')
                 ->required()
                 ->visible(fn (Get $get): bool => $type($get) === SupplierType::Individual && $get('is_member'))
@@ -145,17 +146,19 @@ final class ConsignmentForms
                         ->all();
                 })
                 ->getOptionLabelUsing(fn ($value): ?string => ($member = self::members()->withTrashed()->find($value)) ? self::memberLabel($member) : null)
-                ->afterStateUpdated(function (Get $get, Set $set, $state): void {
+                ->afterStateUpdated(function (Get $get, Set $set, $state, $old): void {
                     $member = filled($state) ? self::members()->find($state) : null;
 
                     if (! $member) {
                         return;
                     }
 
-                    // Hanya mengisi yang masih kosong, supaya ketikan pengurus tidak tertimpa.
-                    foreach (['name' => $member->full_name, 'identity_number' => $member->nik, 'phone' => $member->phone] as $field => $value) {
-                        if (blank($get($field))) {
-                            $set($field, $value);
+                    $previous = filled($old) ? self::members()->withTrashed()->find($old) : null;
+
+                    // Ketikan pengurus tidak ditimpa; isian dari anggota yang dipilih sebelumnya ikut diganti.
+                    foreach (['name' => 'full_name', 'identity_number' => 'nik', 'phone' => 'phone'] as $field => $column) {
+                        if (blank($get($field)) || ($previous && (string) $get($field) === (string) $previous->{$column})) {
+                            $set($field, $member->{$column});
                         }
                     }
                 }),

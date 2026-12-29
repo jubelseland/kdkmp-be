@@ -261,6 +261,23 @@ it('menampilkan kesepakatan komisi lama sebagai bagian penitip yang senilai', fu
         ->assertSee('10% dari harga jual.');
 });
 
+it('mempertahankan komisi lama selama harga jual dan bagian penitip tidak diubah', function () {
+    $product = $this->world->product(prices: ['scheme' => 'percent', 'value' => 10, 'selling_price' => 12000, 'extra_units' => [
+        ['label' => 'Dus isi 12', 'conversion_factor' => 12, 'selling_price' => 125000],
+    ]]);
+    ($this->open)($this->world->manager);
+    $edit = fn (array $data) => Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
+        ->fillForm(['titipan' => $data])->call('save')->assertHasNoFormErrors()->assertRedirect();
+
+    $edit(['name' => 'Keripik Asin']);
+    expect($product->refresh()->name)->toBe('Keripik Asin')
+        ->and($product->consignmentTerms()->count())->toBe(1)
+        ->and($product->consignmentTerm->describe())->toBe('Komisi 10%');
+
+    $edit(['value' => 10000]);
+    expect($product->fresh()->consignmentTerm->describe())->toBe('Bagian penitip Rp10.000');
+});
+
 it('memisahkan barang toko dan barang titipan di menu Produk', function () {
     $consigned = $this->world->product();
     $own = $this->world->ownProduct();

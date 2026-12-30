@@ -15,6 +15,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use UnitEnum;
 
 /** Riwayat hitung sisa. Hitungan yang sudah disimpan tidak diubah; selisih berikutnya masuk hitungan berikutnya. */
 class ConsignmentCountResource extends ConsignmentResource
@@ -22,6 +23,8 @@ class ConsignmentCountResource extends ConsignmentResource
     protected static ?string $model = ConsignmentCount::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentCheck;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Riwayat';
 
     protected static ?string $navigationLabel = 'Hitung Sisa';
 
@@ -66,7 +69,7 @@ class ConsignmentCountResource extends ConsignmentResource
             ->searchPlaceholder('Cari nomor hitungan atau penitip')
             ->emptyStateIcon('heroicon-o-clipboard-document-check')
             ->emptyStateHeading('Belum ada hitungan')
-            ->emptyStateDescription('Hitung sisa dilakukan tiap akhir periode, atau saat penitip mengambil uangnya lebih awal.')
+            ->emptyStateDescription('Hitungannya muncul di sini setelah sisa barang dihitung di menu Penitip.')
             ->recordActions([
                 Action::make('details')
                     ->label('Rincian')

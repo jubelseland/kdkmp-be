@@ -5,13 +5,13 @@ declare(strict_types=1);
 use App\Filament\Clusters\Konsinyasi\KonsinyasiCluster;
 use App\Filament\Pages\Consignment\ConsignmentReport;
 use App\Filament\Resources\Consignments\Counts\ConsignmentCountResource;
-use App\Filament\Resources\Consignments\Counts\Pages\ListConsignmentCounts;
 use App\Filament\Resources\Consignments\Receipts\ConsignmentReceiptResource;
 use App\Filament\Resources\Consignments\Receipts\Pages\ListConsignmentReceipts;
 use App\Filament\Resources\Consignments\Returns\ConsignmentReturnResource;
 use App\Filament\Resources\Consignments\Returns\Pages\ListConsignmentReturns;
 use App\Filament\Resources\Consignments\Settlements\ConsignmentSettlementResource;
 use App\Filament\Resources\Consignments\Settlements\Pages\ListConsignmentSettlements;
+use App\Filament\Resources\Consignments\Suppliers\Pages\ServeConsignor;
 use App\Filament\Resources\Consignments\Suppliers\SupplierResource;
 use App\Filament\Resources\Cooperatives\Pages\ViewCooperative;
 use App\Filament\Resources\Products\Pages\CreateProduct;
@@ -20,9 +20,7 @@ use App\Filament\Resources\Products\Pages\ListProducts;
 use App\Filament\Resources\Products\ProductResource;
 use App\Filament\Support\ConsignmentScreen;
 use App\Models\ConsignmentCount;
-use App\Models\ConsignmentReceipt;
 use App\Models\ConsignmentReturn;
-use App\Models\ConsignmentSettlement;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\Consignment\ConsignmentCountService;
@@ -132,7 +130,7 @@ it('mendaftarkan barang titipan dari formulir Produk dengan satu isian bagi hasi
             'extra_units' => [['label' => 'Dus isi 12', 'conversion_factor' => 12, 'selling_price' => 55000]],
         ]])
         ->assertSchemaStateSet(['titipan.cooperative_share' => 500])
-        ->assertSee('10% dari harga jual.')
+        ->assertSee('11,1% dari bagian penitip.')
         ->call('create')
         ->assertHasNoFormErrors()
         ->assertRedirect(ProductResource::getUrl('index', ['jenis' => 'titipan']));
@@ -145,6 +143,45 @@ it('mendaftarkan barang titipan dari formulir Produk dengan satu isian bagi hasi
         ->and($product->consignmentTerm->describe())->toBe('Bagian penitip Rp4.500')
         ->and($product->units()->pluck('label')->all())->toBe(['Buah', 'Dus isi 12'])
         ->and($product->units()->first()->tiers()->first()->price)->toEqual(4600);
+});
+
+it('menghitung bagian koperasi 20% dan harga jual dari bagian penitip', function () {
+    ($this->open)($this->world->manager);
+    $page = Livewire::withQueryParams(['jenis' => 'titipan'])->test(CreateProduct::class);
+    $prices = fn (int $payable, int $share, int $price) => $page
+        ->assertSchemaStateSet(['titipan.value' => $payable, 'titipan.cooperative_share' => $share, 'titipan.selling_price' => $price]);
+
+    $page->set('data.titipan.value', 10000)->assertSee('20% dari bagian penitip.');
+    $prices(10000, 2000, 12000);
+    // Selama masih 20%, harga jual ikut bagian penitip.
+    $page->set('data.titipan.value', 15000);
+    $prices(15000, 3000, 18000);
+    // Bagian penitip tidak berkurang saat angka lain diubah.
+    $page->set('data.titipan.cooperative_share', 5000);
+    $prices(15000, 5000, 20000);
+    $page->set('data.titipan.selling_price', 19000)->assertSee('26,7% dari bagian penitip.');
+    $prices(15000, 4000, 19000);
+    // Harga jual yang ditentukan sendiri dipertahankan.
+    $page->set('data.titipan.value', 16000);
+    $prices(16000, 3000, 19000);
+});
+
+it('tidak menanyakan kedaluwarsa untuk kerajinan', function () {
+    ($this->open)($this->world->manager);
+    $page = Livewire::withQueryParams(['jenis' => 'titipan'])->test(CreateProduct::class)
+        ->set('data.titipan.category', 'packaged_food')->assertSee('Peringatan sebelum kedaluwarsa')
+        ->fillForm(['titipan' => ['supplier_id' => $this->world->siti->id, 'name' => 'Anyaman', 'category' => 'craft', 'unit' => 'pcs']])
+        ->set('data.titipan.value', 10000)
+        ->assertDontSee('Peringatan sebelum kedaluwarsa')
+        ->call('create')->assertHasNoFormErrors();
+
+    $basket = Product::query()->consigned()->sole();
+    expect($basket->units()->sole()->selling_price)->toEqual(12000);
+
+    Livewire::test(ServeConsignor::class, ['record' => $this->world->siti->id])
+        ->assertSee('Anyaman')->assertDontSee('Tanggal kedaluwarsa')
+        ->set("deliveries.{$basket->id}", '3')->call('saveDelivery')->assertHasNoErrors();
+    expect($basket->refresh()->stock_quantity)->toBe(3);
 });
 
 it('tetap di barang titipan setelah menekan Buat & buat lainnya', function () {
@@ -258,7 +295,7 @@ it('menampilkan kesepakatan komisi lama sebagai bagian penitip yang senilai', fu
     Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
         ->assertSchemaStateSet(['titipan.value' => 10800])
         ->assertSchemaStateSet(['titipan.cooperative_share' => 1200])
-        ->assertSee('10% dari harga jual.');
+        ->assertSee('11,1% dari bagian penitip.');
 });
 
 it('mempertahankan komisi lama selama harga jual dan bagian penitip tidak diubah', function () {
@@ -315,23 +352,6 @@ it('membuka barang titipan untuk sekretaris tanpa barang toko dan tanpa pengatur
     Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])->assertForbidden();
 });
 
-it('menerima titipan lalu langsung membuka cetak nota dan label', function () {
-    $product = $this->world->product();
-    ($this->open)($this->world->clerk);
-
-    Livewire::test(ListConsignmentReceipts::class)
-        ->callAction('receiveGoods', [
-            'supplier_id' => $this->world->siti->id,
-            'items' => [['product_id' => $product->id, 'quantity' => '20', 'expires_on' => today()->addDays(30)->toDateString()]],
-        ])
-        ->assertActionMounted('printReceipt')
-        // Halaman dirender penuh supaya tabel di belakang jendela cetak langsung memuat nota barunya.
-        ->assertSee('Cetak nota titip (2 lembar)')
-        ->assertCanSeeTableRecords(ConsignmentReceipt::all());
-
-    expect($product->refresh()->stock_quantity)->toBe(20);
-});
-
 it('membatalkan nota titip yang salah catat', function () {
     $product = $this->world->product();
     $receipt = $this->world->receive($product, 20);
@@ -344,40 +364,17 @@ it('membatalkan nota titip yang salah catat', function () {
     expect($receipt->refresh()->isCancelled())->toBeTrue()->and($product->refresh()->stock_quantity)->toBe(0);
 });
 
-it('menyiapkan baris hitung dari catatan dan menyimpan hasil beserta sebabnya', function () {
-    $product = $this->world->product();
-    $this->world->receive($product, 20);
-    $this->world->sell([[$product, 5]]);
-    ($this->open)($this->world->clerk);
-
-    $page = Livewire::test(ListConsignmentCounts::class)
-        ->mountAction('countGoods')
-        ->fillForm(['supplier_id' => $this->world->siti->id])
-        ->assertMountedActionModalSee('catatan: 15 bungkus');
-    $row = array_key_first($page->get('mountedActions.0.data.items'));
-    $page->set("mountedActions.0.data.items.{$row}.shelf", '13')
-        ->set("mountedActions.0.data.items.{$row}.lost", '2')
-        ->callMountedAction()
-        ->assertHasNoFormErrors()
-        ->assertNotified('Hitungan disimpan');
-
-    $item = ConsignmentCount::query()->sole()->items()->sole();
-
-    expect([$item->shelf_quantity, $item->lost_quantity, $item->sold_quantity])->toBe([13, 2, 5])
-        ->and((float) $item->compensation_amount)->toBe(20000.0)
-        ->and($product->refresh()->stock_quantity)->toBe(0);
-});
-
 it('mencatat retur, memberi tahu, dan menandai sudah diambil', function () {
     $product = $this->world->product();
     $this->world->receive($product, 10);
     ($this->open)($this->world->clerk);
 
-    $page = Livewire::test(ListConsignmentReturns::class)
+    Livewire::test(ServeConsignor::class, ['record' => $this->world->siti->id])
         ->callAction('returnConsignment', ['product_id' => $product->id, 'reason' => 'near_expiry', 'quantity' => '4'])
         ->assertHasNoActionErrors();
     $return = ConsignmentReturn::query()->sole();
 
+    $page = Livewire::test(ListConsignmentReturns::class);
     $page->assertActionHidden(TestAction::make('discard')->table($return))
         ->callAction(TestAction::make('markNotified')->table($return));
     expect($return->refresh()->pickup_deadline->toDateString())->toBe(today()->addDays(14)->toDateString());
@@ -403,26 +400,6 @@ it('meminta kepastian toko sudah tutup sebelum mengeluarkan makanan basah', func
     expect($return->refresh()->status)->toBe(ConsignmentReturn::STATUS_DISCARDED);
 });
 
-it('membayar seluruh hak yang sudah dihitung lalu membuka cetak bukti', function () {
-    $product = $this->world->product();
-    $this->world->receive($product, 20);
-    $this->world->sell([[$product, 5]]);
-    ($this->countAll)($product, 15, 15);
-    ($this->open)($this->world->treasurer);
-
-    Livewire::test(ListConsignmentSettlements::class)
-        ->mountAction('payConsignor')
-        ->fillForm(['supplier_id' => $this->world->siti->id])
-        ->assertMountedActionModalSee('Rp50.000')
-        ->fillForm(['method' => 'cash', 'representative_name' => 'Ahmad'])
-        ->callMountedAction()
-        ->assertActionMounted('printSettlement');
-
-    expect(ConsignmentSettlement::query()->sole())
-        ->amount->toEqual(50000)
-        ->representative_name->toBe('Ahmad');
-});
-
 it('membatalkan pembayaran penitip hanya oleh bendahara', function () {
     $product = $this->world->product();
     $this->world->receive($product, 20);
@@ -432,7 +409,6 @@ it('membatalkan pembayaran penitip hanya oleh bendahara', function () {
 
     ($this->open)($this->world->manager);
     Livewire::test(ListConsignmentSettlements::class)
-        ->assertActionHidden('payConsignor')
         ->assertActionHidden(TestAction::make('cancelSettlement')->table($settlement));
 
     ($this->open)($this->world->treasurer);
@@ -510,65 +486,6 @@ it('menampilkan izin titipan di pengaturan peran', function () {
         ->and(ShieldPermissionUi::consignmentPermissionOptions())->toHaveCount(6)->toHaveKey('Settle:Consignment', 'Bayar penitip');
 });
 
-it('membolehkan bendahara membayar jumlah terbaru setelah haknya berubah saat formulir terbuka', function () {
-    $product = $this->world->product();
-    $this->world->receive($product, 20);
-    $this->world->sell([[$product, 5]]);
-    ($this->countAll)($product, 15, 15);
-    ($this->open)($this->world->treasurer);
-    $page = Livewire::test(ListConsignmentSettlements::class)
-        ->mountAction('payConsignor')
-        ->fillForm(['supplier_id' => $this->world->siti->id, 'method' => 'cash']);
-
-    ($this->countAll)($product, 15, 14, ['lost' => 1]);
-
-    $page->callMountedAction()->assertNotified('Pembayaran belum dicatat')->assertActionMounted('payConsignor')->assertMountedActionModalSee('Rp60.000');
-    expect(ConsignmentSettlement::query()->exists())->toBeFalse();
-
-    $page->callMountedAction()->assertActionMounted('printSettlement');
-    expect((float) ConsignmentSettlement::query()->sole()->amount)->toBe(60000.0);
-});
-
-it('menampilkan isian sebab dengan benar saat jumlah di rak diketik dengan titik ribuan', function () {
-    $product = $this->world->product();
-    $this->world->receive($product, 1500);
-    ($this->open)($this->world->manager);
-
-    $page = Livewire::test(ListConsignmentCounts::class)
-        ->mountAction('countGoods')
-        ->fillForm(['supplier_id' => $this->world->siti->id, 'reason' => ConsignmentCount::REASON_PAYOUT]);
-    $shelf = 'mountedActions.0.data.items.'.array_key_first($page->get('mountedActions.0.data.items')).'.shelf';
-
-    $page->set($shelf, '1.500')->assertMountedActionModalDontSee('Rusak wajar')
-        ->set($shelf, '1.400')->assertMountedActionModalSee('Rusak wajar');
-});
-
-it('menampilkan pilihan bawa pulang hanya bila ada barang yang dikembalikan', function () {
-    $product = $this->world->product();
-    $this->world->receive($product, 10);
-    ($this->open)($this->world->manager);
-    $toggle = 'Penitip langsung membawa pulang';
-
-    $page = Livewire::test(ListConsignmentCounts::class)
-        ->mountAction('countGoods')
-        ->fillForm(['supplier_id' => $this->world->siti->id, 'reason' => ConsignmentCount::REASON_PAYOUT]);
-    $row = 'mountedActions.0.data.items.'.array_key_first($page->get('mountedActions.0.data.items'));
-
-    $page->set("{$row}.shelf", '10')->assertMountedActionModalDontSee($toggle)
-        ->set("{$row}.returned", '0')->assertMountedActionModalDontSee($toggle)
-        ->set("{$row}.returned", '3')->assertMountedActionModalSee($toggle)
-        ->set('mountedActions.0.data.reason', ConsignmentCount::REASON_PERIOD_END)->assertMountedActionModalSee($toggle)
-        ->set("{$row}.shelf", '0')->assertMountedActionModalDontSee($toggle)
-        ->set("{$row}.shelf", '10')
-        ->set('mountedActions.0.data.returns_picked_up', true)
-        ->callMountedAction()
-        ->assertHasNoFormErrors()
-        ->assertNotified('Hitungan disimpan');
-
-    $return = ConsignmentReturn::query()->sole();
-    expect([$return->quantity, $return->status])->toBe([10, ConsignmentReturn::STATUS_PICKED_UP]);
-});
-
 it('tidak menampilkan kesalahan database mentah ke pengguna', function () {
     expect(fn () => ConsignmentScreen::attempt('Titipan belum disimpan', fn () => DB::select('select * from tabel_rahasia')))->toThrow(Halt::class);
 
@@ -604,5 +521,5 @@ it('menghitung ulang bagian koperasi saat harga jual diganti dan menampilkannya 
         ->set('data.titipan.selling_price', 13000)
         ->assertSchemaStateSet(['titipan.cooperative_share' => 3000, 'titipan.value' => 10000])
         ->set('data.titipan.cooperative_share', 1000)
-        ->assertSchemaStateSet(['titipan.value' => 12000]);
+        ->assertSchemaStateSet(['titipan.value' => 10000, 'titipan.selling_price' => 11000]);
 });

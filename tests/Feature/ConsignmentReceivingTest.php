@@ -97,8 +97,8 @@ it('hanya menerima titipan dari supplier aktif atas barangnya sendiri', function
     expect(fn () => $receive($ani))->toThrow(RuntimeException::class, 'bukan milik penitip ini');
 
     $this->world->siti->update(['is_active' => false]);
-    expect(fn () => $receive($this->world->siti))->toThrow(RuntimeException::class, 'tidak aktif')
-        ->and(fn () => $this->world->product('Barang Baru'))->toThrow(RuntimeException::class, 'tidak aktif');
+    expect(fn () => $receive($this->world->siti))->toThrow(RuntimeException::class, 'nonaktif')
+        ->and(fn () => $this->world->product('Barang Baru'))->toThrow(RuntimeException::class, 'nonaktif');
 });
 
 it('menolak harga mana pun yang lebih rendah dari hak penitip', function (array $prices, string $message) {

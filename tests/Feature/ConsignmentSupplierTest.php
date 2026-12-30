@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use App\Filament\Resources\Consignments\Receipts\Pages\ListConsignmentReceipts;
-use App\Filament\Resources\Consignments\Settlements\Pages\ListConsignmentSettlements;
 use App\Filament\Resources\Consignments\Suppliers\Pages\ListSuppliers;
+use App\Filament\Resources\Consignments\Suppliers\Pages\ServeConsignor;
+use App\Filament\Resources\Consignments\Suppliers\SupplierResource;
 use App\Models\ConsignmentSettlement;
 use App\Models\Permission;
 use App\Models\Role;
@@ -16,6 +16,7 @@ use App\Services\Consignment\ConsignmentSettlementService;
 use App\Services\Consignment\SupplierService;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Filament\Tables\Columns\TextColumn;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
@@ -131,11 +132,10 @@ it('menjalankan titipan bukan anggota sampai dibayar tunai, tanpa Simpanan Sukar
     expect(ConsignmentSettlement::query()->exists())->toBeFalse();
 
     ($this->open)($this->world->treasurer);
-    Livewire::test(ListConsignmentSettlements::class)
-        ->mountAction('payConsignor')
-        ->fillForm(['supplier_id' => $budi->id])
-        ->assertMountedActionModalSee(['Rp40.000', 'Budi Santoso · Bukan anggota'])
-        ->assertMountedActionModalDontSee('Simpanan Sukarela')
+    Livewire::test(ServeConsignor::class, ['record' => $budi->id])
+        ->assertSee(['Rp40.000', 'Bukan anggota'])
+        ->assertDontSee('Simpanan Sukarela')
+        ->call('askPayment')
         ->callMountedAction()
         ->assertActionMounted('printSettlement');
 
@@ -151,9 +151,13 @@ it('menambah, mengubah, dan menyaring supplier dari layarnya', function () {
         ->assertHasNoActionErrors()
         ->assertNotified('Budi Santoso disimpan');
     $budi = Supplier::query()->where('name', 'Budi Santoso')->sole();
+    $page->assertRedirect(SupplierResource::getUrl('serve', ['record' => $budi]));
 
+    $page = Livewire::test(ListSuppliers::class);
     $page->assertTableColumnStateSet('membership', 'Bukan anggota', $budi)
         ->assertTableColumnStateSet('membership', 'Anggota', $this->world->siti)
+        ->assertTableColumnExists('membership', fn (TextColumn $column): bool => $column->getColor('Anggota') === 'info', $this->world->siti)
+        ->assertTableColumnExists('membership', fn (TextColumn $column): bool => $column->getColor('Bukan anggota') === 'success', $budi)
         ->filterTable('membership', true)
         ->assertCanSeeTableRecords([$this->world->siti])
         ->assertCanNotSeeTableRecords([$budi])
@@ -215,15 +219,6 @@ it('menolak No. KTP milik anggota lain dan anggota yang sudah menjadi supplier',
 
     // Supplier yang sudah tertaut tetap bisa diubah.
     expect(($this->save)([...$this->person, 'name' => 'Siti A', 'member_id' => $this->world->sitiMember->id], $this->world->siti)->name)->toBe('Siti A');
-});
-
-it('menampilkan tanda anggota saat memilih penitip di Titip Masuk', function () {
-    ($this->save)($this->person);
-    ($this->open)($this->world->clerk);
-
-    Livewire::test(ListConsignmentReceipts::class)
-        ->mountAction('receiveGoods')
-        ->assertMountedActionModalSee(['Budi Santoso · Bukan anggota', 'Siti Aminah · Anggota']);
 });
 
 it('menahan pengunduran diri anggota selama titipan supplier-nya belum selesai', function () {

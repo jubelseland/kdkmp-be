@@ -133,7 +133,7 @@ class ConsignmentSettlementService
             if ($due['amount'] <= 0) {
                 throw new RuntimeException(match (true) {
                     $due['amount'] < 0 => 'Potongannya lebih besar dari hak penitip. Sisanya dipotong dari pembayaran berikutnya.',
-                    $due['uncounted'] > 0 => 'Hak penitip belum bisa dibayar karena barangnya belum dihitung. Buat Hitung Sisa dulu.',
+                    $due['uncounted'] > 0 => 'Hak penitip belum bisa dibayar karena barangnya belum dihitung. Hitung sisanya dulu.',
                     default => 'Tidak ada hak penitip yang perlu dibayar.',
                 });
             }

@@ -12,7 +12,6 @@ use App\Filament\Support\ConsignmentScreen;
 use App\Filament\Support\RowActions;
 use App\Models\Product;
 use App\Models\ProductStockLayer;
-use App\Services\Consignment\ConsignmentAccess;
 use App\Services\Consignment\ConsignmentDocumentBuilder;
 use App\Services\Consignment\ConsignmentProductService;
 use App\Support\ConsignmentQuantity;
@@ -91,7 +90,7 @@ class ConsignedProductsTable
             ->searchPlaceholder('Cari barang, barcode, atau penitip')
             ->emptyStateIcon('heroicon-o-cube')
             ->emptyStateHeading('Belum ada barang titipan')
-            ->emptyStateDescription('Tekan Produk Baru dan pilih Barang titipan, lalu catat jumlahnya di Konsinyasi, Titip Masuk.')
+            ->emptyStateDescription('Tekan Produk Baru dan pilih Barang titipan, lalu catat jumlahnya di Konsinyasi, menu Penitip.')
             ->recordActions([
                 ...RowActions::make([
                     fn (): Action => EditAction::make()->label('Ubah'),

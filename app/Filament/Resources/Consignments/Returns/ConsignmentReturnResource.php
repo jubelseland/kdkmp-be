@@ -20,12 +20,16 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use UnitEnum;
 
+/** Riwayat retur. Langkahnya juga dipakai di halaman penitip. */
 class ConsignmentReturnResource extends ConsignmentResource
 {
     protected static ?string $model = ConsignmentReturn::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowUturnLeft;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Riwayat';
 
     protected static ?string $navigationLabel = 'Retur';
 
@@ -88,39 +92,50 @@ class ConsignmentReturnResource extends ConsignmentResource
             ->emptyStateHeading('Belum ada retur')
             ->emptyStateDescription('Barang yang dikembalikan ke penitip muncul di sini, juga yang berasal dari hitung sisa.')
             ->recordActions([
-                ...RowActions::make([
-                    fn (): Action => self::step(
-                        'markNotified',
-                        'Sudah diberi tahu',
-                        Heroicon::OutlinedBellAlert,
-                        fn (ConsignmentReturn $record): bool => $record->notified_at === null,
-                        'Batas ambil dihitung mulai hari ini.',
-                        fn (ConsignmentReturn $record) => app(ConsignmentReturnService::class)->markNotified($record, ConsignmentScreen::user()),
-                    ),
-                    fn (): Action => self::step(
-                        'markPickedUp',
-                        'Sudah diambil',
-                        Heroicon::OutlinedCheckCircle,
-                        fn (): bool => true,
-                        'Barangnya sudah dibawa pulang penitip.',
-                        fn (ConsignmentReturn $record) => app(ConsignmentReturnService::class)->markPickedUp($record, ConsignmentScreen::user()),
-                    ),
-                    fn (): Action => self::step(
-                        'discard',
-                        'Keluarkan barang',
-                        Heroicon::OutlinedTrash,
-                        fn (ConsignmentReturn $record): bool => app(ConsignmentReturnService::class)->canDiscard($record),
-                        'Barang yang tidak diambil dikeluarkan dari toko tanpa ganti rugi. Tindakan ini tidak bisa dibatalkan.',
-                        fn (ConsignmentReturn $record) => app(ConsignmentReturnService::class)->discard($record, ConsignmentScreen::user()),
-                    )
-                        ->color('danger')
-                        ->schema([
-                            Checkbox::make('store_closed')
-                                ->label('Toko sudah tutup dan barangnya belum diambil')
-                                ->accepted()
-                                ->visible(fn (ConsignmentReturn $record): bool => $record->product->consignment_category->isPickedUpSameDay()),
-                        ]),
-                ]),
+                ...RowActions::make([self::markNotifiedAction(...), self::markPickedUpAction(...), self::discardAction(...)]),
+            ]);
+    }
+
+    public static function markNotifiedAction(): Action
+    {
+        return self::step(
+            'markNotified',
+            'Sudah diberi tahu',
+            Heroicon::OutlinedBellAlert,
+            fn (ConsignmentReturn $record): bool => $record->notified_at === null,
+            'Batas ambil dihitung mulai hari ini.',
+            fn (ConsignmentReturn $record) => app(ConsignmentReturnService::class)->markNotified($record, ConsignmentScreen::user()),
+        );
+    }
+
+    public static function markPickedUpAction(): Action
+    {
+        return self::step(
+            'markPickedUp',
+            'Sudah diambil',
+            Heroicon::OutlinedCheckCircle,
+            fn (): bool => true,
+            'Barangnya sudah dibawa pulang penitip.',
+            fn (ConsignmentReturn $record) => app(ConsignmentReturnService::class)->markPickedUp($record, ConsignmentScreen::user()),
+        );
+    }
+
+    public static function discardAction(): Action
+    {
+        return self::step(
+            'discard',
+            'Keluarkan barang',
+            Heroicon::OutlinedTrash,
+            fn (ConsignmentReturn $record): bool => app(ConsignmentReturnService::class)->canDiscard($record),
+            'Barang yang tidak diambil dikeluarkan dari toko tanpa ganti rugi. Tindakan ini tidak bisa dibatalkan.',
+            fn (ConsignmentReturn $record) => app(ConsignmentReturnService::class)->discard($record, ConsignmentScreen::user()),
+        )
+            ->color('danger')
+            ->schema([
+                Checkbox::make('store_closed')
+                    ->label('Toko sudah tutup dan barangnya belum diambil')
+                    ->accepted()
+                    ->visible(fn (ConsignmentReturn $record): bool => $record->product->consignment_category->isPickedUpSameDay()),
             ]);
     }
 

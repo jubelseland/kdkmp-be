@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Pages\Consignment;
 
 use App\Filament\Clusters\Konsinyasi\KonsinyasiCluster;
+use App\Filament\Clusters\Konsinyasi\OrdersKonsinyasiMenu;
 use App\Filament\Support\ConsignmentScreen;
 use App\Models\Product;
 use App\Models\Supplier;
@@ -24,10 +25,11 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Url;
 
-/** Laporan titipan. Laporan pembayaran ada di Bayar Penitip, lengkap dengan saringan tanggal dan cara bayarnya. */
+/** Laporan titipan. Laporan pembayaran ada di Riwayat, Bayar Penitip, lengkap dengan saringan tanggal dan cara bayarnya. */
 class ConsignmentReport extends Page implements HasTable
 {
     use InteractsWithTable;
+    use OrdersKonsinyasiMenu;
 
     public const REPORTS = ['consignors' => 'Per penitip', 'losses' => 'Hilang, rusak, dan diretur'];
 

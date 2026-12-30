@@ -32,12 +32,15 @@ final class ConsignmentForms
 {
     private const UNITS = ['bungkus', 'pcs', 'buah', 'botol', 'kotak', 'toples', 'ikat', 'pack', 'pasang', 'lembar', 'set'];
 
+    /** Bagian koperasi bawaan, persen dari bagian penitip. */
+    private const MARKUP_PERCENT = 20;
+
     /**
      * Pilihan penitip, dengan tanda anggota atau bukan di tiap namanya.
      *
      * @param  Closure(Builder): Builder|null  $scope  Batasi supplier yang tampil.
      */
-    public static function supplierSelect(?Closure $scope = null): Select
+    private static function supplierSelect(?Closure $scope = null): Select
     {
         $query = fn (): Builder => ($scope ?? fn (Builder $query): Builder => $query)(
             Supplier::query()->with('member')->where('cooperative_id', ConsignmentScreen::cooperativeId()),
@@ -201,7 +204,8 @@ final class ConsignmentForms
                     ->maxValue(365)
                     ->default(7)
                     ->required()
-                    ->helperText('Isi 0 untuk memperingatkan pada hari yang sama.'),
+                    ->helperText('Isi 0 untuk memperingatkan pada hari yang sama.')
+                    ->visible(fn (Get $get): bool => self::category($get)?->requiresExpiryDate() ?? true),
                 TextInput::make('food_permit_number')
                     ->label('Nomor SPP-IRT')
                     ->maxLength(60)
@@ -213,8 +217,8 @@ final class ConsignmentForms
     }
 
     /**
-     * Isian harga. Harga jual, bagian penitip, dan bagian koperasi saling melengkapi: cukup isi dua, yang satu lagi
-     * terhitung. Yang disimpan hanya harga jual dan bagian penitip.
+     * Isian harga. Cukup isi bagian penitip: bagian koperasi dan harga jual terhitung, dan tetap boleh diubah.
+     * Yang disimpan hanya harga jual dan bagian penitip.
      *
      * @param  Closure(Get): bool  $isWeighed
      * @return array<int, mixed>
@@ -235,7 +239,7 @@ final class ConsignmentForms
                     ->required()
                     ->live(onBlur: true)
                     ->afterStateUpdated(fn (Get $get, Set $set) => self::completeShares($get, $set, 'value'))
-                    ->helperText('Uang yang diterima penitip dari setiap barang yang terjual.'),
+                    ->helperText('Cukup isi ini, yang lain terhitung otomatis.'),
                 self::moneyInput('cooperative_share', 'Bagian koperasi')
                     ->minValue(0)
                     ->suffix($perUnit)
@@ -295,8 +299,8 @@ final class ConsignmentForms
     }
 
     /**
-     * Lengkapi angka ketiga setelah salah satu dari harga jual, bagian penitip, atau bagian koperasi diubah.
-     * Harga jual yang sudah terisi dipertahankan bila salah satu bagian diubah.
+     * Lengkapi angka lain setelah salah satunya diubah. Bagian penitip adalah patokannya: mengubah harga jual atau
+     * bagian koperasi tidak mengurangi bagian penitip yang sudah terisi.
      */
     private static function completeShares(Get $get, Set $set, string $changed): void
     {
@@ -304,31 +308,47 @@ final class ConsignmentForms
         $payable = self::amount($get('value'));
         $share = self::amount($get('cooperative_share'));
 
-        if ($changed === 'selling_price') {
-            if ($price === null) {
+        if ($changed === 'value') {
+            if ($payable === null) {
                 return;
             }
 
+            // Harga jual yang ditentukan sendiri dipertahankan; yang masih hasil hitungan 20% ikut dihitung ulang.
+            $followsMarkup = $price === null || ($share !== null && $share === self::markup($price - $share));
+
+            if ($price === null && $share !== null) {
+                $set('selling_price', $payable + $share);
+            } elseif ($followsMarkup) {
+                $set('cooperative_share', self::markup($payable));
+                $set('selling_price', $payable + self::markup($payable));
+            } else {
+                $set('cooperative_share', self::difference($price, $payable));
+            }
+
+            return;
+        }
+
+        if ($changed === 'selling_price' && $price !== null) {
             if ($payable !== null) {
                 $set('cooperative_share', self::difference($price, $payable));
             } elseif ($share !== null) {
                 $set('value', self::difference($price, $share));
             }
-
-            return;
         }
 
-        [$edited, $other] = $changed === 'value' ? [$payable, 'cooperative_share'] : [$share, 'value'];
-
-        if ($edited === null) {
-            return;
+        if ($changed === 'cooperative_share' && $share !== null) {
+            if ($payable !== null) {
+                $set('selling_price', $payable + $share);
+            } elseif ($price !== null) {
+                $set('value', self::difference($price, $share));
+            }
         }
+    }
 
-        if ($price !== null) {
-            $set($other, self::difference($price, $edited));
-        } elseif (($counterpart = $changed === 'value' ? $share : $payable) !== null) {
-            $set('selling_price', $edited + $counterpart);
-        }
+    /** Bagian koperasi bawaan, dihitung dari bagian penitip. */
+    private static function markup(int $payable): int
+    {
+        return (int) round($payable * self::MARKUP_PERCENT / 100);
     }
 
     /** Kosong berarti belum diisi; nol tetap dihitung sebagai angka. */
@@ -343,7 +363,7 @@ final class ConsignmentForms
         return $price >= $part ? $price - $part : null;
     }
 
-    /** Contoh: "20% dari harga jual". */
+    /** Contoh: "20% dari bagian penitip." */
     private static function shareNote(Get $get): string
     {
         $price = self::amount($get('selling_price'));
@@ -354,13 +374,13 @@ final class ConsignmentForms
             return 'Bagian penitip atau bagian koperasi lebih besar dari harga jual. Periksa lagi angkanya.';
         }
 
-        if ($price === null || $price <= 0 || $share === null) {
-            return 'Isi dua dari harga jual, bagian penitip, dan bagian koperasi; yang satu lagi terhitung.';
+        if ($payable === null || $payable <= 0 || $share === null) {
+            return 'Terisi otomatis '.self::MARKUP_PERCENT.'%, boleh diubah.';
         }
 
-        $percent = rtrim(rtrim(number_format($share / $price * 100, 1, ',', '.'), '0'), ',');
+        $percent = rtrim(rtrim(number_format($share / $payable * 100, 1, ',', '.'), '0'), ',');
 
-        return "{$percent}% dari harga jual.";
+        return "{$percent}% dari bagian penitip.";
     }
 
     private static function members(): Builder

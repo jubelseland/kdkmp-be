@@ -72,4 +72,10 @@ class Supplier extends Model
     {
         return $this->isMember() ? 'Anggota' : 'Bukan anggota';
     }
+
+    /** Keterangan singkat di bawah nama penitip: Badan usaha, Anggota, atau Bukan anggota. */
+    public function kindLabel(): string
+    {
+        return $this->type === SupplierType::Business ? $this->type->label() : $this->membershipLabel();
+    }
 }

@@ -11,8 +11,8 @@ use Filament\Support\Icons\Heroicon;
 use UnitEnum;
 
 /**
- * Konsinyasi: titip masuk, hitung sisa, retur, bayar penitip, laporan, dan data supplier. Barangnya sendiri didaftarkan
- * di menu Produk. Menunya hanya tampil bila fiturnya dinyalakan untuk koperasi dan pengguna berhak atas salah satunya.
+ * Konsinyasi: Penitip untuk bekerja sehari-hari, Riwayat untuk nota, hitungan, retur, dan bukti bayar, lalu Laporan.
+ * Menunya hanya tampil bila fiturnya dinyalakan untuk koperasi dan pengguna berhak atas salah satunya.
  */
 class KonsinyasiCluster extends Cluster
 {

@@ -8,6 +8,7 @@ use App\Enums\SupplierType;
 use App\Filament\Resources\Consignments\Actions\ConsignmentForms;
 use App\Filament\Resources\Consignments\ConsignmentResource;
 use App\Filament\Resources\Consignments\Suppliers\Pages\ListSuppliers;
+use App\Filament\Resources\Consignments\Suppliers\Pages\ServeConsignor;
 use App\Filament\Support\ConsignmentScreen;
 use App\Filament\Support\RowActions;
 use App\Models\Supplier;
@@ -21,27 +22,34 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Livewire\Component;
 
-/** Daftar penitip: perorangan dan badan usaha, dengan tanda anggota atau bukan. */
+/** Menu Penitip: tugas hari ini, data supplier, dan pintu ke halaman tiap penitip. */
 class SupplierResource extends ConsignmentResource
 {
     protected static ?string $model = Supplier::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserGroup;
 
-    protected static ?string $navigationLabel = 'Supplier';
+    protected static ?string $navigationLabel = 'Penitip';
 
-    protected static ?int $navigationSort = 7;
+    protected static ?int $navigationSort = 1;
 
-    protected static ?string $modelLabel = 'Supplier';
+    protected static ?string $modelLabel = 'Penitip';
 
-    protected static ?string $pluralModelLabel = 'Supplier';
+    protected static ?string $pluralModelLabel = 'Penitip';
 
-    protected static ?string $slug = 'supplier';
+    protected static ?string $slug = 'penitip';
 
     protected static function viewPermissions(): array
     {
-        return [ConsignmentAccess::PERMISSION_RECEIVE, ConsignmentAccess::PERMISSION_MANAGE_TERMS, ConsignmentAccess::PERMISSION_SETTLE, ConsignmentAccess::PERMISSION_VIEW_REPORT];
+        return [
+            ConsignmentAccess::PERMISSION_RECEIVE,
+            ConsignmentAccess::PERMISSION_RETURN,
+            ConsignmentAccess::PERMISSION_MANAGE_TERMS,
+            ConsignmentAccess::PERMISSION_SETTLE,
+            ConsignmentAccess::PERMISSION_VIEW_REPORT,
+        ];
     }
 
     public static function table(Table $table): Table
@@ -50,23 +58,25 @@ class SupplierResource extends ConsignmentResource
             ->modifyQueryUsing(fn (Builder $query): Builder => $query
                 ->with('member')
                 ->withCount(['consignedProducts as active_goods_count' => fn (Builder $query) => $query->where('is_active', true)]))
+            ->heading('Semua penitip')
             ->defaultSort('name')
+            ->recordUrl(fn (Supplier $record): string => self::getUrl('serve', ['record' => $record]))
             ->columns([
                 TextColumn::make('name')
                     ->label('Nama')
                     ->description(fn (Supplier $record): string => $record->type->label())
-                    ->searchable()
+                    ->searchable(['name', 'identity_number'])
                     ->sortable(),
                 TextColumn::make('membership')
                     ->label('Keanggotaan')
                     ->state(fn (Supplier $record): string => $record->membershipLabel())
                     ->badge()
-                    ->color(fn (string $state): string => $state === 'Anggota' ? 'success' : 'gray')
+                    ->color(fn (string $state): string => $state === 'Anggota' ? 'info' : 'success')
                     ->description(fn (Supplier $record): ?string => $record->isMember() ? $record->member->member_number : null),
                 TextColumn::make('identity_number')
                     ->label('No. KTP/NIB')
                     ->placeholder('Belum diisi')
-                    ->searchable(),
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('phone')
                     ->label('Nomor HP')
                     ->description(fn (Supplier $record): ?string => $record->email)
@@ -94,19 +104,11 @@ class SupplierResource extends ConsignmentResource
             ])
             ->searchPlaceholder('Cari nama, nomor KTP/NIB, atau nomor HP')
             ->emptyStateIcon('heroicon-o-user-group')
-            ->emptyStateHeading('Belum ada supplier')
-            ->emptyStateDescription('Tambahkan penitip barang di sini, atau langsung saat mendaftarkan barang titipan.')
+            ->emptyStateHeading('Belum ada penitip')
+            ->emptyStateDescription('Tekan Tambah penitip saat ada yang pertama kali menitipkan barang.')
             ->recordActions([
                 ...RowActions::make([
-                    fn (): Action => self::saveAction('editSupplier')
-                        ->label('Ubah')
-                        ->icon(Heroicon::OutlinedPencilSquare)
-                        ->modalHeading(fn (Supplier $record): string => "Ubah {$record->name}")
-                        ->fillForm(fn (Supplier $record): array => [
-                            ...$record->only(['identity_number', 'name', 'phone', 'email', 'member_id']),
-                            'type' => $record->type->value,
-                            'is_member' => $record->member_id !== null,
-                        ]),
+                    self::editAction(...),
                     fn (): Action => Action::make('toggleActive')
                         ->label(fn (Supplier $record): string => $record->is_active ? 'Nonaktifkan' : 'Aktifkan')
                         ->icon(fn (Supplier $record): Heroicon => $record->is_active ? Heroicon::OutlinedPause : Heroicon::OutlinedPlay)
@@ -114,28 +116,50 @@ class SupplierResource extends ConsignmentResource
                         ->visible(fn (): bool => ConsignmentScreen::allows(ConsignmentAccess::PERMISSION_MANAGE_TERMS))
                         ->requiresConfirmation()
                         ->modalDescription(fn (Supplier $record): string => $record->is_active
-                            ? 'Supplier ini tidak bisa menitipkan barang baru. Barang yang masih di toko tetap bisa dijual, dihitung, dan dibayar.'
-                            : 'Supplier ini bisa menitipkan barang lagi.')
+                            ? 'Penitip ini tidak bisa menitipkan barang baru. Barang yang masih di toko tetap bisa dijual, dihitung, dan dibayar.'
+                            : 'Penitip ini bisa menitipkan barang lagi.')
                         ->action(function (Supplier $record): void {
                             $active = ! $record->is_active;
                             ConsignmentScreen::attempt('Status belum diubah', fn () => app(SupplierService::class)->setActive($record, $active, ConsignmentScreen::user()));
-                            ConsignmentScreen::success($active ? 'Supplier diaktifkan' : 'Supplier dinonaktifkan');
+                            ConsignmentScreen::success($active ? 'Penitip diaktifkan' : 'Penitip dinonaktifkan');
                         }),
                 ]),
             ]);
     }
 
+    /** Sesudah disimpan, halaman penitip barunya langsung terbuka untuk mendaftarkan dan menerima barangnya. */
+    public static function createAction(): Action
+    {
+        return self::saveAction('createSupplier')
+            ->label('Tambah penitip')
+            ->icon(Heroicon::OutlinedPlus)
+            ->modalHeading('Tambah penitip');
+    }
+
+    public static function editAction(): Action
+    {
+        return self::saveAction('editSupplier')
+            ->label('Ubah')
+            ->icon(Heroicon::OutlinedPencilSquare)
+            ->modalHeading(fn (Supplier $record): string => "Ubah {$record->name}")
+            ->fillForm(fn (Supplier $record): array => [
+                ...$record->only(['identity_number', 'name', 'phone', 'email', 'member_id']),
+                'type' => $record->type->value,
+                'is_member' => $record->member_id !== null,
+            ]);
+    }
+
     /** Formulir yang sama untuk menambah dan mengubah. */
-    public static function saveAction(string $name): Action
+    private static function saveAction(string $name): Action
     {
         return Action::make($name)
             ->visible(fn (): bool => ConsignmentScreen::allows(ConsignmentAccess::PERMISSION_MANAGE_TERMS))
             ->modalWidth('2xl')
-            ->modalSubmitActionLabel('Simpan supplier')
+            ->modalSubmitActionLabel('Simpan')
             ->modalCancelActionLabel('Batal')
             ->schema(ConsignmentForms::supplier())
-            ->action(function (array $data, ?Supplier $record): void {
-                $supplier = ConsignmentScreen::attempt('Supplier belum disimpan', fn () => app(SupplierService::class)->save(
+            ->action(function (array $data, ?Supplier $record, Component $livewire): void {
+                $supplier = ConsignmentScreen::attempt('Data penitip belum disimpan', fn () => app(SupplierService::class)->save(
                     ConsignmentScreen::cooperativeId(),
                     $data,
                     ConsignmentScreen::user(),
@@ -145,13 +169,20 @@ class SupplierResource extends ConsignmentResource
 
                 ConsignmentScreen::success(
                     "{$supplier->name} disimpan",
-                    $isLinkedAutomatically ? 'No. KTP-nya milik anggota koperasi, jadi supplier ini ditandai Anggota.' : null,
+                    $isLinkedAutomatically ? 'No. KTP-nya milik anggota koperasi, jadi penitip ini ditandai Anggota.' : null,
                 );
+
+                if ($record === null) {
+                    $livewire->redirect(self::getUrl('serve', ['record' => $supplier]), navigate: true);
+                }
             });
     }
 
     public static function getPages(): array
     {
-        return ['index' => ListSuppliers::route('/')];
+        return [
+            'index' => ListSuppliers::route('/'),
+            'serve' => ServeConsignor::route('/{record}'),
+        ];
     }
 }

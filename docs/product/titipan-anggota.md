@@ -24,11 +24,11 @@ Koperasi harus punya toko resmi dan akun 1101, 1102, 2101, 2107, 4110, dan 5401.
 
 Semua pekerjaan untuk satu penitip ada di satu halaman, dari atas ke bawah. Tiap nomor disimpan sendiri dan boleh dilewati.
 
-1. **Hitung sisa**: ketik jumlah di rak. Bila kurang dari catatan, pilih sebabnya. Alasan menghitung ditentukan sistem dari jadwal barangnya. Tombol *Penitip mau mengambil uangnya sekarang* dipakai bila periodenya belum berakhir.
-2. **Bayar**: tunai, transfer, atau Simpanan Sukarela (hanya anggota). Hanya untuk yang punya izin bayar; petugas lain melihat jumlahnya saja.
-3. **Titip lagi**: jumlahnya terisi dari titipan terakhir, lalu nota dan label dicetak.
+1. **Hitung sisa barang**: ketik jumlah di rak. Bila kurang dari catatan, pilih penyebabnya. Alasan menghitung ditentukan sistem dari jadwal barangnya. Tombol *Penitip meminta pembayaran sekarang* dipakai bila periodenya belum berakhir.
+2. **Pembayaran**: tunai, transfer, atau Simpanan Sukarela (hanya anggota). Hanya untuk yang punya izin bayar; petugas lain melihat jumlahnya saja.
+3. **Penitipan barang**: jumlahnya terisi dari titipan terakhir, lalu nota dan label dicetak.
 
-Barang yang dikembalikan tampil di kotak *Retur belum diambil* sampai ditandai *Sudah diambil*.
+Barang yang dikembalikan tampil di kotak *Barang retur belum diambil* sampai ditandai *Sudah diambil*.
 
 ## Alur
 

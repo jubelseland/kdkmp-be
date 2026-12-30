@@ -50,7 +50,7 @@ class ConsignmentReceivingService
         $this->access->assertEnabled($cooperativeId);
 
         if ($lines === []) {
-            throw new RuntimeException('Isi barang yang dititipkan dulu.');
+            throw new RuntimeException('Isi barang yang dititipkan terlebih dahulu.');
         }
 
         return DB::transaction(function () use ($supplier, $cooperativeId, $lines, $actor, $notes, $idempotencyKey): ConsignmentReceipt {
@@ -151,7 +151,7 @@ class ConsignmentReceivingService
         }
 
         if (! $product->is_active) {
-            throw new RuntimeException("{$product->name} sedang dinonaktifkan. Aktifkan dulu di menu Produk, bagian Barang Titipan.");
+            throw new RuntimeException("{$product->name} sedang dinonaktifkan. Aktifkan terlebih dahulu di menu Produk, bagian Barang Titipan.");
         }
 
         $term = $product->consignmentTerm ?? throw new RuntimeException("Harga {$product->name} belum diatur.");
@@ -162,7 +162,7 @@ class ConsignmentReceivingService
         }
 
         if (ConsignmentQuantity::toPriceUnits($product, $quantity) > ConsignmentQuantity::MAX_PRICE_UNITS) {
-            throw new RuntimeException("Jumlah {$product->name} terlalu besar. Periksa lagi angkanya.");
+            throw new RuntimeException("Jumlah {$product->name} terlalu besar. Mohon periksa kembali.");
         }
 
         $item = $receipt->items()->create([
@@ -199,13 +199,13 @@ class ConsignmentReceivingService
         }
 
         if ($date->lt(today())) {
-            throw new RuntimeException("Tanggal kedaluwarsa {$product->name} sudah lewat, jadi tidak bisa dititipkan.");
+            throw new RuntimeException("Tanggal kedaluwarsa {$product->name} sudah lewat, sehingga barang tidak dapat dititipkan.");
         }
 
         if ($category->isProcessedFood()
             && $date->gt(today()->addDays(self::PERMIT_FREE_SHELF_DAYS))
             && blank($product->food_permit_number)) {
-            throw new RuntimeException("{$product->name} tahan lebih dari ".self::PERMIT_FREE_SHELF_DAYS.' hari, jadi wajib punya nomor SPP-IRT. Isi nomornya di menu Produk, bagian Barang Titipan.');
+            throw new RuntimeException("{$product->name} tahan lebih dari ".self::PERMIT_FREE_SHELF_DAYS.' hari, sehingga wajib memiliki nomor SPP-IRT. Isi nomornya di menu Produk, bagian Barang Titipan.');
         }
 
         return $date->toDateString();

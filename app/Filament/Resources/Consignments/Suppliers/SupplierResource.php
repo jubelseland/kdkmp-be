@@ -105,7 +105,7 @@ class SupplierResource extends ConsignmentResource
             ->searchPlaceholder('Cari nama, nomor KTP/NIB, atau nomor HP')
             ->emptyStateIcon('heroicon-o-user-group')
             ->emptyStateHeading('Belum ada penitip')
-            ->emptyStateDescription('Tekan Tambah penitip saat ada yang pertama kali menitipkan barang.')
+            ->emptyStateDescription('Tekan Tambah penitip untuk mendaftarkan penitip pertama.')
             ->recordActions([
                 ...RowActions::make([
                     self::editAction(...),
@@ -116,8 +116,8 @@ class SupplierResource extends ConsignmentResource
                         ->visible(fn (): bool => ConsignmentScreen::allows(ConsignmentAccess::PERMISSION_MANAGE_TERMS))
                         ->requiresConfirmation()
                         ->modalDescription(fn (Supplier $record): string => $record->is_active
-                            ? 'Penitip ini tidak bisa menitipkan barang baru. Barang yang masih di toko tetap bisa dijual, dihitung, dan dibayar.'
-                            : 'Penitip ini bisa menitipkan barang lagi.')
+                            ? 'Penitip ini tidak dapat menitipkan barang baru. Barang yang masih di toko tetap dapat dijual, dihitung, dan dibayar.'
+                            : 'Penitip ini dapat kembali menitipkan barang.')
                         ->action(function (Supplier $record): void {
                             $active = ! $record->is_active;
                             ConsignmentScreen::attempt('Status belum diubah', fn () => app(SupplierService::class)->setActive($record, $active, ConsignmentScreen::user()));

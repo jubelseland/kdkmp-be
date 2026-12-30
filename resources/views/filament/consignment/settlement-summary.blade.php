@@ -11,7 +11,7 @@
         <div>
             <p class="font-medium text-gray-950 dark:text-white">{{ $item['name'] }}</p>
             <dl class="mt-1 space-y-0.5 text-gray-600 dark:text-gray-400">
-                @foreach ([['Terjual', 'sold', ''], ['Ganti rugi hilang atau rusak karena toko', 'compensation', ''], ['Potongan retur pembeli dan kelebihan', 'deduction', '−']] as [$label, $key, $sign])
+                @foreach ([['Terjual', 'sold', ''], ['Ganti rugi barang hilang atau rusak oleh toko', 'compensation', ''], ['Potongan retur pembeli dan kelebihan', 'deduction', '−']] as [$label, $key, $sign])
                     @if ($item["{$key}_quantity"] || $item["{$key}_amount"])
                         <div class="flex justify-between gap-4">
                             <dt>{{ $label }} {{ $quantity($item, "{$key}_quantity") }}</dt>
@@ -41,13 +41,13 @@
 
     @if ($due['uncounted'] != 0.0)
         <p class="text-warning-600 dark:text-warning-400">
-            {{ ConsignmentScreen::money($due['uncounted']) }} belum bisa dibayar karena barangnya belum dihitung.
+            {{ ConsignmentScreen::money($due['uncounted']) }} belum dapat dibayar karena sisa barang belum dihitung.
         </p>
     @endif
 
     @if ($due['store_debt'] > 0)
         <p class="text-warning-600 dark:text-warning-400">
-            Penitip punya tagihan belanja kredit {{ ConsignmentScreen::money($due['store_debt']) }}. Tidak dipotong otomatis.
+            Penitip memiliki tagihan belanja kredit {{ ConsignmentScreen::money($due['store_debt']) }}. Tagihan ini tidak dipotong otomatis.
         </p>
     @endif
 </div>

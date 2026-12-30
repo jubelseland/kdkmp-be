@@ -115,7 +115,7 @@ it('mencentang anggota saat mengubah supplier yang sudah tertaut', function () {
 });
 
 it('membatasi perubahan supplier pada pengatur barang titipan', function () {
-    expect(fn () => ($this->save)($this->person, null, $this->world->clerk))->toThrow(RuntimeException::class, 'tidak punya izin');
+    expect(fn () => ($this->save)($this->person, null, $this->world->clerk))->toThrow(RuntimeException::class, 'tidak memiliki izin');
 });
 
 it('menjalankan titipan bukan anggota sampai dibayar tunai, tanpa Simpanan Sukarela', function () {

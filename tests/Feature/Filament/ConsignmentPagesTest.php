@@ -215,7 +215,7 @@ it('menampilkan alasan penolakan dan tidak menyimpan bila harganya di bawah bagi
             'selling_price' => 9000,
             'value' => 10000,
         ]])
-        ->assertSee('lebih besar dari harga jual. Periksa lagi')
+        ->assertSee('lebih besar dari harga jual. Mohon periksa')
         ->call('create')
         ->assertNotified('Barang belum disimpan')
         ->assertNoRedirect();

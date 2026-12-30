@@ -132,14 +132,14 @@ class ConsignmentSettlementService
 
             if ($due['amount'] <= 0) {
                 throw new RuntimeException(match (true) {
-                    $due['amount'] < 0 => 'Potongannya lebih besar dari hak penitip. Sisanya dipotong dari pembayaran berikutnya.',
-                    $due['uncounted'] > 0 => 'Hak penitip belum bisa dibayar karena barangnya belum dihitung. Hitung sisanya dulu.',
+                    $due['amount'] < 0 => 'Potongan lebih besar dari hak penitip. Selisihnya dikurangkan dari pembayaran berikutnya.',
+                    $due['uncounted'] > 0 => 'Hak penitip belum dapat dibayar karena sisa barang belum dihitung.',
                     default => 'Tidak ada hak penitip yang perlu dibayar.',
                 });
             }
 
             if (abs($due['amount'] - $expectedAmount) >= 0.01) {
-                throw new RuntimeException('Jumlahnya berubah menjadi Rp'.number_format($due['amount'], 0, ',', '.').'. Periksa lagi, lalu bayar.');
+                throw new RuntimeException('Jumlah pembayaran berubah menjadi Rp'.number_format($due['amount'], 0, ',', '.').'. Mohon periksa kembali sebelum membayar.');
             }
 
             $settlement = ConsignmentSettlement::create([
@@ -164,7 +164,7 @@ class ConsignmentSettlementService
             $paid = ConsignmentEntry::query()->payable()->whereKey($due['entry_ids'])->update(['settlement_id' => $settlement->id]);
 
             if ($paid !== count($due['entry_ids'])) {
-                throw new RuntimeException('Hak penitip berubah saat dibayar. Coba lagi.');
+                throw new RuntimeException('Hak penitip berubah saat pembayaran diproses. Silakan coba kembali.');
             }
 
             if ($method === ConsignmentSettlement::METHOD_SAVING_DEPOSIT) {
@@ -233,7 +233,7 @@ class ConsignmentSettlementService
     {
         return $supplier->isMember()
             ? $supplier->member
-            : throw new RuntimeException("{$supplier->name} bukan anggota aktif, jadi tidak punya Simpanan Sukarela. Bayar tunai atau transfer.");
+            : throw new RuntimeException("{$supplier->name} bukan anggota aktif, sehingga tidak memiliki Simpanan Sukarela. Pilih tunai atau transfer.");
     }
 
     private function deposit(Member $member, ConsignmentSettlement $settlement, User $actor): SavingTransaction

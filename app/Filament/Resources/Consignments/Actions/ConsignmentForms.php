@@ -182,8 +182,8 @@ final class ConsignmentForms
                     ->afterStateUpdated(fn (Set $set, ?string $state) => $set('expiry_alert_days', ConsignmentCategory::tryFrom((string) $state)?->defaultAlertDays()))
                     ->helperText(fn (Get $get): ?string => ($category = self::category($get)) ? "Dihitung {$category->scheduleLabel()}." : null),
                 Toggle::make('is_weighed')
-                    ->label('Dijual per berat (timbangan)')
-                    ->helperText('Harga diisi per kg, kasir mengetik beratnya.')
+                    ->label('Dijual berdasarkan berat (timbangan)')
+                    ->helperText('Harga diisi per kg. Kasir memasukkan beratnya.')
                     ->live()
                     ->visible(! $editing),
                 Select::make('unit')
@@ -195,7 +195,7 @@ final class ConsignmentForms
                 TextInput::make('barcode')
                     ->label('Barcode')
                     ->maxLength(100)
-                    ->helperText('Kosongkan bila barangnya tidak punya barcode; aplikasi membuat kodenya.'),
+                    ->helperText('Kosongkan jika tidak ada. Kode dibuat otomatis.'),
                 TextInput::make('expiry_alert_days')
                     ->label('Peringatan sebelum kedaluwarsa')
                     ->suffix('hari')
@@ -239,7 +239,7 @@ final class ConsignmentForms
                     ->required()
                     ->live(onBlur: true)
                     ->afterStateUpdated(fn (Get $get, Set $set) => self::completeShares($get, $set, 'value'))
-                    ->helperText('Cukup isi ini, yang lain terhitung otomatis.'),
+                    ->helperText('Cukup isi bagian ini. Harga lainnya dihitung otomatis.'),
                 self::moneyInput('cooperative_share', 'Bagian koperasi')
                     ->minValue(0)
                     ->suffix($perUnit)
@@ -251,7 +251,7 @@ final class ConsignmentForms
                 self::moneyInput('member_selling_price', 'Harga anggota')->helperText('Kosongkan bila sama dengan harga jual.'),
             ]),
             Section::make('Harga bertingkat dan satuan lain')
-                ->description('Boleh dikosongkan. Potongannya ditanggung koperasi, jadi harganya tidak boleh di bawah bagian penitip.')
+                ->description('Boleh dikosongkan. Potongan harga ditanggung koperasi, sehingga harga tidak boleh di bawah bagian penitip.')
                 ->collapsed()
                 ->compact()
                 ->hidden($isWeighed)
@@ -259,7 +259,7 @@ final class ConsignmentForms
                     self::tiers(),
                     Repeater::make('extra_units')
                         ->label('Satuan lain')
-                        ->addActionLabel('Tambah satuan, mis. dus')
+                        ->addActionLabel('Tambah satuan, misalnya dus')
                         ->defaultItems(0)
                         ->columns(2)
                         ->schema([
@@ -371,11 +371,11 @@ final class ConsignmentForms
         $share = self::amount($get('cooperative_share'));
 
         if ($price !== null && max($payable ?? 0, $share ?? 0) > $price) {
-            return 'Bagian penitip atau bagian koperasi lebih besar dari harga jual. Periksa lagi angkanya.';
+            return 'Bagian penitip atau bagian koperasi lebih besar dari harga jual. Mohon periksa kembali.';
         }
 
         if ($payable === null || $payable <= 0 || $share === null) {
-            return 'Terisi otomatis '.self::MARKUP_PERCENT.'%, boleh diubah.';
+            return 'Terisi otomatis '.self::MARKUP_PERCENT.'%, dapat diubah.';
         }
 
         $percent = rtrim(rtrim(number_format($share / $payable * 100, 1, ',', '.'), '0'), ',');

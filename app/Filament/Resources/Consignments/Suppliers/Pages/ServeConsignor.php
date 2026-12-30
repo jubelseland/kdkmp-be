@@ -44,7 +44,7 @@ use Livewire\Attributes\Locked;
 use RuntimeException;
 
 /**
- * Melayani satu penitip dari atas ke bawah: hitung sisa, bayar, lalu titip lagi. Tiap langkah disimpan sendiri dan
+ * Melayani satu penitip dari atas ke bawah: hitung sisa barang, pembayaran, lalu penitipan barang. Tiap langkah disimpan sendiri dan
  * boleh dilewati.
  *
  * Catatan yang dilihat petugas disimpan di properti terkunci. Bila berubah sebelum disimpan, misalnya karena ada
@@ -184,11 +184,10 @@ class ServeConsignor extends Page
             'settlement' => $this->settlements()->whereDateFrom('paid_at', today())->latest('id')->first(),
             'goods' => $this->goods(),
             'receipt' => $this->receipts()->whereDateFrom('received_at', today())->latest('id')->first(),
-            'isFirstDelivery' => $this->receipts()->doesntExist(),
         ];
     }
 
-    // ---- 1. Hitung sisa
+    // ---- 1. Hitung sisa barang
 
     public function saveCount(): void
     {
@@ -201,19 +200,19 @@ class ServeConsignor extends Page
             }
 
             if ($row['is_blank']) {
-                $this->reject("Isi sisa {$row['name']} dulu.", "shelf.{$id}");
+                $this->reject("Sisa {$row['name']} belum diisi.", "shelf.{$id}");
 
                 return;
             }
 
             if ($row['shelf'] === null) {
-                $this->reject("Angka sisa {$row['name']} belum benar.", "shelf.{$id}");
+                $this->reject("Jumlah sisa {$row['name']} belum benar. Mohon periksa kembali.", "shelf.{$id}");
 
                 return;
             }
 
             if ($row['missing'] > 0 && $row['cause'] === null) {
-                $this->reject("Pilih sebab {$row['name']} kurang.", "causes.{$id}");
+                $this->reject("Pilih penyebab {$row['name']} berkurang.", "causes.{$id}");
 
                 return;
             }
@@ -227,7 +226,7 @@ class ServeConsignor extends Page
         }
 
         if ($items === []) {
-            $this->reject('Isi sisa barangnya dulu.', 'count');
+            $this->reject('Isi jumlah sisa barang terlebih dahulu.', 'count');
 
             return;
         }
@@ -256,14 +255,14 @@ class ServeConsignor extends Page
         $compensation = (float) $items->sum('compensation_amount');
 
         return implode(' ', array_filter([
-            'Tersimpan.',
+            'Hasil hitungan tersimpan.',
             match (true) {
-                $hasReturns && $staysOnSale => 'Sisa yang waktunya habis tercatat sebagai retur, yang lain tetap dijual.',
-                $hasReturns => 'Sisanya tercatat sebagai retur.',
-                $staysOnSale => 'Sisanya tetap dijual.',
+                $hasReturns && $staysOnSale => 'Sisa barang yang periodenya berakhir dicatat sebagai retur, sisa lainnya tetap dijual.',
+                $hasReturns => 'Sisa barang dicatat sebagai retur.',
+                $staysOnSale => 'Sisa barang tetap dijual.',
                 default => null,
             },
-            $compensation > 0 ? 'Ganti rugi '.ConsignmentScreen::money($compensation).' ikut dibayar.' : null,
+            $compensation > 0 ? 'Ganti rugi '.ConsignmentScreen::money($compensation).' ditambahkan ke pembayaran.' : null,
         ]));
     }
 
@@ -378,17 +377,17 @@ class ServeConsignor extends Page
     public function markAllPickedUpAction(): Action
     {
         return Action::make('markAllPickedUp')
-            ->label('Semua sudah diambil')
+            ->label('Semua barang sudah diambil')
             ->icon(Heroicon::OutlinedCheckCircle)
             ->visible(fn (): bool => ConsignmentScreen::allows(ConsignmentAccess::PERMISSION_RETURN))
             ->requiresConfirmation()
-            ->modalDescription('Semua barang retur ini sudah dibawa pulang penitip.')
+            ->modalDescription('Semua barang retur ini sudah diambil oleh penitip.')
             ->action(function (): void {
                 foreach ($this->waitingReturns() as $return) {
                     ConsignmentScreen::attempt('Status belum diubah', fn () => app(ConsignmentReturnService::class)->markPickedUp($return, ConsignmentScreen::user()));
                 }
 
-                ConsignmentScreen::success('Semua retur sudah diambil');
+                ConsignmentScreen::success('Semua barang retur sudah diambil');
             });
     }
 
@@ -410,7 +409,7 @@ class ServeConsignor extends Page
         return ConsignmentReturn::query()->with('product')->where('supplier_id', $this->record->id);
     }
 
-    // ---- 2. Bayar
+    // ---- 2. Pembayaran
 
     /** Periksa dulu, baru buka jendela konfirmasinya. */
     public function askPayment(): void
@@ -423,7 +422,7 @@ class ServeConsignor extends Page
             return;
         }
 
-        $this->reject($this->due['uncounted'] > 0 ? 'Hitung sisa dulu, baru bisa dibayar.' : 'Tidak ada yang perlu dibayar.', 'payment');
+        $this->reject($this->due['uncounted'] > 0 ? 'Hitung sisa barang terlebih dahulu sebelum membayar.' : 'Tidak ada yang perlu dibayar.', 'payment');
     }
 
     public function payAction(): Action
@@ -435,8 +434,8 @@ class ServeConsignor extends Page
             ->modalHeading(fn (): string => 'Bayar '.ConsignmentScreen::money($this->due['amount']).'?')
             ->modalDescription(fn (): string => $this->record->name.', '.match ($this->paymentMethod) {
                 ConsignmentSettlement::METHOD_CASH => 'tunai dari kas bendahara.',
-                ConsignmentSettlement::METHOD_BANK_TRANSFER => 'lewat transfer bank.',
-                default => 'masuk ke Simpanan Sukarela.',
+                ConsignmentSettlement::METHOD_BANK_TRANSFER => 'melalui transfer bank.',
+                default => 'disetor ke Simpanan Sukarela.',
             })
             ->modalSubmitActionLabel('Ya, bayar')
             ->modalCancelActionLabel('Batal')
@@ -450,7 +449,7 @@ class ServeConsignor extends Page
                 TextInput::make('representative_name')
                     ->label('Diambil oleh')
                     ->maxLength(150)
-                    ->helperText('Isi bila yang datang bukan penitip sendiri.')
+                    ->helperText('Diisi jika diwakili oleh orang lain.')
                     ->visible(fn (): bool => $this->paymentMethod === ConsignmentSettlement::METHOD_CASH),
             ])
             ->action(function (array $data): void {
@@ -515,7 +514,7 @@ class ServeConsignor extends Page
             : array_diff_key(self::PAYMENT_METHODS, [ConsignmentSettlement::METHOD_SAVING_DEPOSIT => true]);
     }
 
-    // ---- 3. Titip lagi
+    // ---- 3. Penitipan barang
 
     public function saveDelivery(): void
     {
@@ -548,7 +547,7 @@ class ServeConsignor extends Page
         }
 
         if ($lines === []) {
-            $this->reject('Isi jumlah yang dititipkan.', 'delivery');
+            $this->reject('Isi jumlah barang yang dititipkan.', 'delivery');
 
             return;
         }
@@ -584,7 +583,7 @@ class ServeConsignor extends Page
             ->action(function (array $data): void {
                 $product = ConsignmentScreen::attempt('Barang belum disimpan', fn () => app(ConsignmentProductService::class)->register($this->record, $data, $data, ConsignmentScreen::user()));
                 $this->prepareDelivery($product, '');
-                ConsignmentScreen::success("{$product->name} didaftarkan", 'Sekarang isi jumlah yang dititipkan.');
+                ConsignmentScreen::success("{$product->name} didaftarkan", 'Selanjutnya, isi jumlah barang yang dititipkan.');
             });
     }
 
@@ -592,7 +591,7 @@ class ServeConsignor extends Page
     {
         return PrintConsignmentAction::make('printReceipt', 'Cetak nota dan label', fn (array $arguments): array => ConsignmentReceiptResource::documents(
             $this->receipts()->findOrFail($arguments['receipt'] ?? 0),
-        ))->modalDescription('Titipan sudah tersimpan.');
+        ))->modalDescription('Penitipan barang sudah tersimpan.');
     }
 
     /** Jumlahnya dari titipan terakhir. Dikosongkan bila hari ini sudah menitipkan, supaya tidak tercatat dua kali. */

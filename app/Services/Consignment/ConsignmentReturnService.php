@@ -111,7 +111,7 @@ class ConsignmentReturnService
         return $this->change($return, $actor, function (ConsignmentReturn $return) use ($actor): array {
             if (! $this->canDiscard($return)) {
                 throw new RuntimeException($return->notified_at === null
-                    ? 'Beri tahu penitip dulu, lalu tandai Sudah diberi tahu.'
+                    ? 'Beri tahu penitip terlebih dahulu, lalu tandai Sudah diberi tahu.'
                     : 'Barang ini baru boleh dikeluarkan mulai '.$return->pickup_deadline->addDay()->format('d/m/Y').'.');
             }
 

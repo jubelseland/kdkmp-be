@@ -54,13 +54,13 @@ it('menjalankan satu kunjungan penuh: hitung, ambil retur, bayar, lalu titip lag
     expect(($this->tasks)())->toBe([['Siti Aminah', 1, 0, 0.0, 0]]);
 
     ($this->serve)($this->world->clerk)
-        ->assertSee(['Terjual 5, seharusnya sisa 15', 'Menunggu hitungan', 'Dibayar oleh Bendahara.'])
+        ->assertSee(['Terjual 5, sisa menurut catatan 15', 'Menunggu hasil hitungan', 'Pembayaran dilakukan oleh Bendahara.'])
         ->set("shelf.{$product->id}", '13')
-        ->assertSee('Kurang 2 bungkus, sebabnya?')
+        ->assertSee('Kurang 2 bungkus. Pilih penyebabnya:')
         ->set("causes.{$product->id}", 'lost')
         ->call('saveCount')
         ->assertHasNoErrors()
-        ->assertSee(['Tersimpan. Sisanya tercatat sebagai retur. Ganti rugi Rp20.000 ikut dibayar.', 'Retur belum diambil', 'Rp70.000']);
+        ->assertSee(['Hasil hitungan tersimpan. Sisa barang dicatat sebagai retur. Ganti rugi Rp20.000 ditambahkan ke pembayaran.', 'Barang retur belum diambil', 'Rp70.000']);
 
     $item = ConsignmentCount::sole()->items->sole();
     expect(ConsignmentCount::sole()->reason)->toBe(ConsignmentCount::REASON_PERIOD_END)
@@ -70,7 +70,7 @@ it('menjalankan satu kunjungan penuh: hitung, ambil retur, bayar, lalu titip lag
 
     ($this->serve)($this->world->clerk)
         ->callAction('markPickedUp', arguments: ['return' => ConsignmentReturn::sole()->id])
-        ->assertDontSee('Retur belum diambil');
+        ->assertDontSee('Barang retur belum diambil');
     expect(ConsignmentReturn::sole()->status)->toBe(ConsignmentReturn::STATUS_PICKED_UP);
 
     ($this->serve)($this->world->treasurer)
@@ -81,21 +81,21 @@ it('menjalankan satu kunjungan penuh: hitung, ambil retur, bayar, lalu titip lag
         ->callMountedAction()
         ->assertActionMounted('printSettlement')
         // Halaman di belakang jendela cetak ikut diperbarui.
-        ->assertSee(['Sudah dibayar', 'Rp70.000 dibayar lewat Tunai pukul 09.00.']);
+        ->assertSee(['Sudah dibayar', 'Rp70.000 telah dibayarkan (Tunai) pukul 09.00.']);
     expect(ConsignmentSettlement::sole())->amount->toEqual(70000)->representative_name->toBe('Ahmad')
         ->and($this->world->consignmentDebt())->toBe(0.0)
         ->and(($this->tasks)())->toBe([]);
 
     ($this->serve)($this->world->clerk)
         ->assertSet("deliveries.{$product->id}", '20')
-        ->assertSee('Terisi dari titipan terakhir')
+        ->assertSee('Jumlah diisi sesuai penitipan terakhir')
         ->call('saveDelivery')
         ->assertHasErrors("expiryDates.{$product->id}")
         ->assertSee('Isi tanggal kedaluwarsa Keripik Singkong.')
         ->set("expiryDates.{$product->id}", '2027-02-20')
         ->call('saveDelivery')
         ->assertActionMounted('printReceipt')
-        ->assertSee(['Cetak nota titip (2 lembar)', 'Titipan tersimpan pukul 09.00'])
+        ->assertSee(['Cetak nota titip (2 lembar)', 'Penitipan tersimpan pukul 09.00'])
         // Dikosongkan, supaya titipan yang sama tidak tercatat dua kali.
         ->assertSet("deliveries.{$product->id}", '')
         ->call('saveDelivery')
@@ -107,11 +107,11 @@ it('menolak hitungan yang belum lengkap tanpa menyimpan apa pun', function () {
     $product = ($this->stockDue)();
 
     ($this->serve)($this->world->clerk)
-        ->call('saveCount')->assertSee('Isi sisa Keripik Singkong dulu.')
+        ->call('saveCount')->assertSee('Sisa Keripik Singkong belum diisi.')
         ->set("shelf.{$product->id}", 'abc')->assertHasNoErrors()
-        ->call('saveCount')->assertSee('Angka sisa Keripik Singkong belum benar.')
+        ->call('saveCount')->assertSee('Jumlah sisa Keripik Singkong belum benar.')
         ->set("shelf.{$product->id}", '12')
-        ->call('saveCount')->assertSee('Pilih sebab Keripik Singkong kurang.')
+        ->call('saveCount')->assertSee('Pilih penyebab Keripik Singkong berkurang.')
         ->set("causes.{$product->id}", 'expected')
         ->call('saveCount')->assertHasErrors("causes.{$product->id}");
 
@@ -121,13 +121,13 @@ it('menolak hitungan yang belum lengkap tanpa menyimpan apa pun', function () {
 it('menerima kekurangan dengan lebih dari satu sebab', function () {
     $product = ($this->stockDue)();
     $page = ($this->serve)($this->world->clerk)
-        ->set("shelf.{$product->id}", '14')->assertDontSee('Lebih dari satu sebab')
-        ->set("shelf.{$product->id}", '12')->assertSee('Lebih dari satu sebab')
+        ->set("shelf.{$product->id}", '14')->assertDontSee('Lebih dari satu penyebab')
+        ->set("shelf.{$product->id}", '12')->assertSee('Lebih dari satu penyebab')
         ->set("causes.{$product->id}", ServeConsignor::SEVERAL_CAUSES)
         ->set("causeQuantities.{$product->id}.lost", '1')
         ->call('saveCount')
         ->assertHasErrors('count')
-        ->assertSee('Samakan dulu.');
+        ->assertSee('Mohon samakan jumlahnya.');
 
     $page->set("causeQuantities.{$product->id}.damaged", '2')->call('saveCount')->assertHasNoErrors();
     $item = ConsignmentCount::sole()->items->sole();
@@ -138,8 +138,8 @@ it('membaca titik ribuan dan memperingatkan sisa yang melebihi catatan', functio
     $product = ($this->stockDue)(1500, 1);
 
     ($this->serve)($this->world->clerk)
-        ->set("shelf.{$product->id}", '1.499')->assertDontSee('sebabnya?')
-        ->set("shelf.{$product->id}", '1.400')->assertSee('Kurang 99 bungkus, sebabnya?')
+        ->set("shelf.{$product->id}", '1.499')->assertDontSee('Pilih penyebabnya')
+        ->set("shelf.{$product->id}", '1.400')->assertSee('Kurang 99 bungkus. Pilih penyebabnya:')
         ->set("shelf.{$product->id}", '1.500')->assertSee('Lebih 1 bungkus dari catatan.');
 });
 
@@ -151,7 +151,7 @@ it('meminta hitung ulang bila ada penjualan saat petugas menghitung', function (
 
     $page->call('saveCount')
         ->assertHasErrors('count')
-        ->assertSee(['berubah saat Anda menghitung', 'Terjual 6, seharusnya sisa 14'])
+        ->assertSee(['berubah saat Anda menghitung', 'Terjual 6, sisa menurut catatan 14'])
         ->assertSet("shelf.{$product->id}", '');
     expect(ConsignmentCount::exists())->toBeFalse();
 });
@@ -165,14 +165,14 @@ it('menghitung lebih awal saat penitip mau mengambil uangnya, dan sisanya tetap 
     $this->world->sell([[$honey, 4]]);
 
     ($this->serve)($this->world->clerk)
-        ->assertDontSee('Terjual 4, seharusnya sisa 6')
+        ->assertDontSee('Terjual 4, sisa menurut catatan 6')
         ->set('early', true)
-        ->assertSee(['Terjual 4, seharusnya sisa 6', 'Baru dihitung Kamis, 31 Desember.'])
+        ->assertSee(['Terjual 4, sisa menurut catatan 6', 'Akan dihitung pada Kamis, 31 Desember.'])
         ->set("shelf.{$due->id}", '15')
         ->set("shelf.{$honey->id}", '6')
         ->call('saveCount')
         ->assertHasNoErrors()
-        ->assertSee('Sisa yang waktunya habis tercatat sebagai retur, yang lain tetap dijual.');
+        ->assertSee('Sisa barang yang periodenya berakhir dicatat sebagai retur, sisa lainnya tetap dijual.');
 
     expect(ConsignmentCount::orderBy('id')->pluck('reason')->all())->toEqualCanonicalizing(['period_end', 'payout'])
         ->and($due->refresh()->stock_quantity)->toBe(0)
@@ -185,7 +185,7 @@ it('mengembalikan semua sisa bila penitip memintanya, dan semuanya wajib dihitun
     $this->world->receive($product, 10);
 
     ($this->serve)($this->world->clerk)
-        ->assertSee('Belum ada yang perlu dihitung.')
+        ->assertSee('Belum ada barang yang perlu dihitung.')
         ->set('early', true)->set('returnAll', true)
         ->call('saveCount')->assertHasErrors("shelf.{$product->id}")
         ->set("shelf.{$product->id}", '10')
@@ -226,7 +226,7 @@ it('menolak bayar sebelum dihitung dan memakai jumlah terbaru bila haknya beruba
     $page = ($this->serve)($this->world->treasurer)
         ->call('askPayment')
         ->assertActionNotMounted()
-        ->assertSee('Hitung sisa dulu, baru bisa dibayar.');
+        ->assertSee('Hitung sisa barang terlebih dahulu sebelum membayar.');
 
     $count = fn (int $expected, int $shelf, array $causes = []) => app(ConsignmentCountService::class)->record(
         $this->world->siti, ConsignmentCount::REASON_PAYOUT, [['product_id' => $product->id, 'expected' => $expected, 'shelf' => $shelf, ...$causes]], $this->world->manager,
@@ -266,7 +266,7 @@ it('hanya memperlihatkan langkah retur yang memang boleh', function () {
 
     ($this->serve)($this->world->clerk)
         ->assertSee(['Penitip belum diberi tahu', 'Sudah diberi tahu', 'Sudah diambil'])
-        ->assertDontSee(['Keluarkan barang', 'Semua sudah diambil', 'Retur titipan'])
+        ->assertDontSee(['Keluarkan barang', 'Semua barang sudah diambil', 'Retur titipan'])
         ->callAction('markNotified', arguments: ['return' => $chipsReturn->id])
         ->assertSee('Batas ambil 6 Januari 2027');
 
@@ -275,13 +275,13 @@ it('hanya memperlihatkan langkah retur yang memang boleh', function () {
     ($this->serve)($this->world->clerk)
         ->assertSee(['Batas ambil hari ini', 'Keluarkan barang'])
         ->callAction('markAllPickedUp')
-        ->assertDontSee('Retur belum diambil');
+        ->assertDontSee('Barang retur belum diambil');
     expect(ConsignmentReturn::where('status', '!=', ConsignmentReturn::STATUS_PICKED_UP)->exists())->toBeFalse();
 });
 
 it('mendaftarkan barang baru dan menerimanya dari halaman yang sama', function () {
     ($this->serve)($this->world->manager)
-        ->assertSee(['Titip barang', 'Belum ada barang yang terdaftar.'])
+        ->assertSee(['Penitipan barang', 'Belum ada barang yang terdaftar.'])
         ->callAction('registerGoods', ['name' => 'Rempeyek', 'category' => 'craft', 'unit' => 'bungkus', 'expiry_alert_days' => 7, 'selling_price' => 12000, 'value' => 10000])
         ->assertHasNoActionErrors()
         ->assertSee('Rempeyek');
@@ -311,7 +311,7 @@ it('menolak langkah di luar izin walau dipanggil langsung', function () {
     $product = ($this->stockDue)();
 
     ($this->serve)($this->world->treasurer)
-        ->assertSee(['Dihitung oleh petugas toko.', 'Diterima oleh petugas toko.'])
+        ->assertSee(['Penghitungan dilakukan oleh petugas toko.', 'Penerimaan barang dilakukan oleh petugas toko.'])
         ->set("shelf.{$product->id}", '15')->call('saveCount')->assertHasErrors('count')
         ->set("deliveries.{$product->id}", '5')->set("expiryDates.{$product->id}", '2027-02-20')->call('saveDelivery')->assertHasErrors('delivery');
     ($this->serve)($this->world->clerk)->assertActionHidden('pay');

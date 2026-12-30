@@ -115,7 +115,7 @@ class ConsignmentReturnResource extends ConsignmentResource
             'Sudah diambil',
             Heroicon::OutlinedCheckCircle,
             fn (): bool => true,
-            'Barangnya sudah dibawa pulang penitip.',
+            'Barang sudah diambil oleh penitip.',
             fn (ConsignmentReturn $record) => app(ConsignmentReturnService::class)->markPickedUp($record, ConsignmentScreen::user()),
         );
     }
@@ -127,13 +127,13 @@ class ConsignmentReturnResource extends ConsignmentResource
             'Keluarkan barang',
             Heroicon::OutlinedTrash,
             fn (ConsignmentReturn $record): bool => app(ConsignmentReturnService::class)->canDiscard($record),
-            'Barang yang tidak diambil dikeluarkan dari toko tanpa ganti rugi. Tindakan ini tidak bisa dibatalkan.',
+            'Barang yang tidak diambil dikeluarkan dari toko tanpa ganti rugi. Tindakan ini tidak dapat dibatalkan.',
             fn (ConsignmentReturn $record) => app(ConsignmentReturnService::class)->discard($record, ConsignmentScreen::user()),
         )
             ->color('danger')
             ->schema([
                 Checkbox::make('store_closed')
-                    ->label('Toko sudah tutup dan barangnya belum diambil')
+                    ->label('Toko sudah tutup dan barang belum diambil')
                     ->accepted()
                     ->visible(fn (ConsignmentReturn $record): bool => $record->product->consignment_category->isPickedUpSameDay()),
             ]);

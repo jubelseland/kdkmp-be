@@ -153,8 +153,8 @@ it('membatasi pengaturan harga dan penerimaan menurut peran', function () {
         $user,
     );
 
-    expect(fn () => $service->changePrices($chips, $service->currentPrices($chips), $this->world->clerk))->toThrow(RuntimeException::class, 'tidak punya izin')
-        ->and(fn () => $receive($this->world->treasurer))->toThrow(RuntimeException::class, 'tidak punya izin')
+    expect(fn () => $service->changePrices($chips, $service->currentPrices($chips), $this->world->clerk))->toThrow(RuntimeException::class, 'tidak memiliki izin')
+        ->and(fn () => $receive($this->world->treasurer))->toThrow(RuntimeException::class, 'tidak memiliki izin')
         ->and($receive($this->world->clerk)->received_by)->toBe($this->world->clerk->id);
 });
 

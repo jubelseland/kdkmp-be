@@ -27,7 +27,7 @@
     }"
 >
     <p class="text-sm text-gray-600 dark:text-gray-400">
-        Nyalakan printer Bluetooth, lalu tekan tombolnya. Pakai Chrome atau Edge.
+        Nyalakan printer Bluetooth, lalu tekan tombol cetak. Gunakan Chrome atau Edge.
     </p>
 
     @foreach ($reports ?? [] as $label => $report)

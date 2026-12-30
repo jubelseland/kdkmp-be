@@ -72,8 +72,11 @@ class ServeConsignor extends Page
     /** @var array<int, string> Sisa di rak seperti diketik, menurut nomor barang. */
     public array $shelf = [];
 
-    /** @var array<int, string> Kunci `ConsignmentCountService::CAUSES` atau `SEVERAL_CAUSES`. */
+    /** @var array<int, string> Kunci `ConsignmentCountService::CAUSES`. */
     public array $causes = [];
+
+    /** @var array<int, bool> Toggle "Lebih dari satu penyebab". */
+    public array $hasSeveralCauses = [];
 
     /** @var array<int, array<string, string>> Dipakai hanya bila sebabnya lebih dari satu. */
     public array $causeQuantities = [];
@@ -242,7 +245,7 @@ class ServeConsignor extends Page
 
         $this->countResult = $this->describe($counts);
         $this->keys['count'] = (string) Str::uuid();
-        $this->reset('sheet', 'shelf', 'causes', 'causeQuantities', 'early', 'returnAll');
+        $this->reset('sheet', 'shelf', 'causes', 'hasSeveralCauses', 'causeQuantities', 'early', 'returnAll');
         $this->loadSheet();
     }
 
@@ -299,7 +302,11 @@ class ServeConsignor extends Page
                 'is_blank' => $typed === '',
                 'shelf' => $shelf,
                 'missing' => $missing,
-                'cause' => array_key_exists($cause, ConsignmentCountService::CAUSES) || ($cause === self::SEVERAL_CAUSES && $missing > 1) ? $cause : null,
+                'cause' => match (true) {
+                    $missing > 1 && ($this->hasSeveralCauses[$id] ?? false) => self::SEVERAL_CAUSES,
+                    array_key_exists($cause, ConsignmentCountService::CAUSES) => $cause,
+                    default => null,
+                },
                 'goods' => new Product(['unit' => $row['unit'], 'is_weighed' => $row['is_weighed']]),
             ];
         }
@@ -350,6 +357,7 @@ class ServeConsignor extends Page
                 // Yang sudah habis tidak perlu diketik lagi.
                 $this->shelf[$product->id] = $row['expected'] === 0 ? '0' : '';
                 $this->causes[$product->id] = '';
+                $this->hasSeveralCauses[$product->id] = false;
                 $this->causeQuantities[$product->id] = array_fill_keys(array_keys(ConsignmentCountService::CAUSES), '');
             }
         }

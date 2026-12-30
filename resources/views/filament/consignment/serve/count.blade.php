@@ -57,17 +57,32 @@
             </div>
 
             @if ($canCount && $row['missing'] > 0)
-                <div role="group" aria-labelledby="kurang-{{ $id }}" class="space-y-3 rounded-xl bg-gray-50 p-4 dark:bg-white/5">
+                {{-- Disembunyikan selama angkanya diketik ulang, supaya tidak menampilkan kekurangan dari angka sebelumnya. --}}
+                <div
+                    role="group"
+                    aria-labelledby="kurang-{{ $id }}"
+                    wire:dirty.class="hidden"
+                    wire:target="shelf.{{ $id }}"
+                    class="space-y-3 rounded-xl bg-gray-50 p-4 dark:bg-white/5"
+                >
                     <p id="kurang-{{ $id }}" @class(['font-medium', 'text-danger-600 dark:text-danger-400' => $errors->has('causes.'.$id)])>Kurang {{ ConsignmentQuantity::format($row['goods'], $row['missing']) }}. Pilih penyebabnya:</p>
-                    <div class="flex flex-wrap gap-3">
-                        @foreach ([...array_map(ucfirst(...), ConsignmentCountService::CAUSES), ...($row['missing'] > 1 ? [ServeConsignor::SEVERAL_CAUSES => 'Lebih dari satu penyebab'] : [])] as $cause => $label)
-                            @include('filament.consignment.serve.choice', [
-                                'label' => $label,
-                                'isChosen' => $row['cause'] === $cause,
-                                'click' => "\$set('causes.{$id}', '{$cause}')",
-                                'id' => $loop->first ? "causes.{$id}" : null,
-                            ])
-                        @endforeach
+                    <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+                        @if ($row['cause'] !== ServeConsignor::SEVERAL_CAUSES)
+                            <x-filament::input.wrapper wire:key="penyebab-{{ $id }}" class="w-full sm:w-64" :valid="! $errors->has('causes.'.$id)">
+                                <x-filament::input.select id="causes.{{ $id }}" aria-labelledby="kurang-{{ $id }}" wire:model.live="causes.{{ $id }}">
+                                    <option value="">Pilih penyebab</option>
+                                    @foreach (ConsignmentCountService::CAUSES as $cause => $label)
+                                        <option value="{{ $cause }}">{{ ucfirst($label) }}</option>
+                                    @endforeach
+                                </x-filament::input.select>
+                            </x-filament::input.wrapper>
+                        @endif
+                        @if ($row['missing'] > 1)
+                            <div wire:key="beberapa-{{ $id }}" class="flex items-center gap-3">
+                                <x-filament::toggle state="$wire.$entangle('hasSeveralCauses.{{ $id }}', true)" aria-labelledby="beberapa-{{ $id }}" />
+                                <span id="beberapa-{{ $id }}">Lebih dari satu penyebab</span>
+                            </div>
+                        @endif
                     </div>
 
                     @if ($row['cause'] === ServeConsignor::SEVERAL_CAUSES)

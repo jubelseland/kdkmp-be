@@ -123,7 +123,7 @@ it('menerima kekurangan dengan lebih dari satu sebab', function () {
     $page = ($this->serve)($this->world->clerk)
         ->set("shelf.{$product->id}", '14')->assertDontSee('Lebih dari satu penyebab')
         ->set("shelf.{$product->id}", '12')->assertSee('Lebih dari satu penyebab')
-        ->set("causes.{$product->id}", ServeConsignor::SEVERAL_CAUSES)
+        ->set("hasSeveralCauses.{$product->id}", true)
         ->set("causeQuantities.{$product->id}.lost", '1')
         ->call('saveCount')
         ->assertHasErrors('count')

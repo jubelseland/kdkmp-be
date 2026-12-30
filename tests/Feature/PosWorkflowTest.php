@@ -161,5 +161,6 @@ it('menyediakan shortcut keyboard di kasir', function () {
         ->assertSeeHtml('x-on:keydown.window.f4.prevent')
         ->call('openCheckoutModal')
         ->assertSeeHtml('x-on:keydown.escape.window="$wire.closeCheckoutModal()"')
-        ->assertSeeHtml('x-on:keydown.enter.prevent="handleSubmit()"');
+        ->assertSeeHtml('x-on:keydown.window="posQuickCashKeys($event, $el)"')
+        ->assertSeeHtml('x-on:keydown.enter.prevent="$event.repeat || handleSubmit()"');
 });

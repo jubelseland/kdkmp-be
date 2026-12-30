@@ -49,7 +49,7 @@
                             />
                         </x-filament::input.wrapper>
                     </div>
-                    {{-- Di HP, pesan di bawah tombol bisa berada di luar layar. --}}
+                    {{-- Di HP, pesan di dekat tombol bisa berada di luar layar. --}}
                     @error('shelf.'.$id)
                         <p class="w-full font-medium text-danger-600 sm:hidden dark:text-danger-400">{{ $message }}</p>
                     @enderror
@@ -68,14 +68,15 @@
                     <p id="kurang-{{ $id }}" @class(['font-medium', 'text-danger-600 dark:text-danger-400' => $errors->has('causes.'.$id)])>Kurang {{ ConsignmentQuantity::format($row['goods'], $row['missing']) }}. Pilih penyebabnya:</p>
                     <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
                         @if ($row['cause'] !== ServeConsignor::SEVERAL_CAUSES)
-                            <x-filament::input.wrapper wire:key="penyebab-{{ $id }}" class="w-full sm:w-64" :valid="! $errors->has('causes.'.$id)">
-                                <x-filament::input.select id="causes.{{ $id }}" aria-labelledby="kurang-{{ $id }}" wire:model.live="causes.{{ $id }}">
-                                    <option value="">Pilih penyebab</option>
-                                    @foreach (ConsignmentCountService::CAUSES as $cause => $label)
-                                        <option value="{{ $cause }}">{{ ucfirst($label) }}</option>
-                                    @endforeach
-                                </x-filament::input.select>
-                            </x-filament::input.wrapper>
+                            @include('filament.consignment.serve.select', [
+                                'id' => "causes.{$id}",
+                                'label' => 'Penyebab',
+                                'options' => array_map(ucfirst(...), ConsignmentCountService::CAUSES),
+                                'value' => $row['cause'],
+                                'property' => "causes.{$id}",
+                                'placeholder' => 'Pilih penyebab',
+                                'hasError' => $errors->has("causes.{$id}"),
+                            ])
                         @endif
                         @if ($row['missing'] > 1)
                             <div wire:key="beberapa-{{ $id }}" class="flex items-center gap-3">
@@ -123,23 +124,26 @@
                     Kembalikan seluruh sisa barang kepada penitip
                 </label>
             @endif
-
-            @if ($countRows !== [])
-                <div class="flex flex-wrap items-center gap-3">
-                    <x-filament::button wire:click="saveCount">Simpan hasil hitungan</x-filament::button>
-                    @if ($this->early)
-                        <x-filament::button color="gray" wire:click="$set('early', false)">Batal</x-filament::button>
-                    @endif
-                </div>
-            @endif
         @elseif ($countRows !== [])
             <p class="text-gray-600 dark:text-gray-400">Penghitungan dilakukan oleh petugas toko.</p>
         @endif
 
         @include('filament.consignment.serve.message', ['fields' => ['shelf.*', 'causes.*', 'count'], 'success' => $this->countResult])
 
-        @if ($canCount && $hasEarlyGoods && ! $this->early)
-            <x-filament::button color="gray" wire:click="$set('early', true)">Penitip meminta pembayaran sekarang</x-filament::button>
+        @if ($canCount && ($countRows !== [] || $hasEarlyGoods))
+            <div class="flex flex-wrap items-center gap-3">
+                @if ($hasEarlyGoods && ! $this->early)
+                    <x-filament::button color="gray" wire:click="$set('early', true)">Penitip meminta pembayaran sekarang</x-filament::button>
+                @endif
+                @if ($countRows !== [])
+                    <div class="ms-auto flex flex-wrap justify-end gap-3">
+                        @if ($this->early)
+                            <x-filament::button color="gray" wire:click="$set('early', false)">Batal</x-filament::button>
+                        @endif
+                        <x-filament::button wire:click="saveCount">Simpan hasil hitungan</x-filament::button>
+                    </div>
+                @endif
+            </div>
         @endif
     </div>
 </li>

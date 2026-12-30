@@ -31,21 +31,18 @@
 
         @if ($amount > 0 || $isWaiting)
             @if ($canPay)
-                <div class="flex flex-wrap gap-3" role="group" aria-label="Cara pembayaran">
-                    @foreach ($methods as $method => $label)
-                        @include('filament.consignment.serve.choice', [
-                            'label' => $label,
-                            'isChosen' => $this->paymentMethod === $method,
-                            'click' => "\$set('paymentMethod', '{$method}')",
-                        ])
-                    @endforeach
-                </div>
+                @include('filament.consignment.serve.select', [
+                    'id' => 'paymentMethod',
+                    'label' => 'Cara pembayaran',
+                    'options' => $methods,
+                    'value' => $this->paymentMethod,
+                    'property' => 'paymentMethod',
+                    'placeholder' => 'Pilih cara pembayaran',
+                ])
 
                 @if ($this->due['store_debt'] > 0)
                     <p class="text-warning-700 dark:text-warning-400">Penitip memiliki tagihan belanja kredit {{ ConsignmentScreen::money($this->due['store_debt']) }}. Tagihan ini tidak dipotong otomatis.</p>
                 @endif
-
-                <x-filament::button wire:click="askPayment">Bayar</x-filament::button>
             @else
                 <p class="text-gray-600 dark:text-gray-400">Pembayaran dilakukan oleh Bendahara.</p>
             @endif
@@ -56,12 +53,19 @@
             'success' => $settlement ? ConsignmentScreen::money($settlement->amount).' telah dibayarkan ('.$this::PAYMENT_METHODS[$settlement->method].') pukul '.$settlement->paid_at->format('H.i').'.' : null,
         ])
 
-        @if ($settlement)
-            <x-filament::button color="gray" icon="heroicon-o-printer" wire:click="mountAction('printSettlement', { settlement: {{ $settlement->id }} })">Cetak bukti bayar</x-filament::button>
-        @endif
-
         @if (! $isWaiting && $uncounted > 0)
             <p class="text-gray-600 dark:text-gray-400">{{ ConsignmentScreen::money($uncounted) }} akan dibayarkan setelah sisa barang dihitung.</p>
+        @endif
+
+        @if ($settlement || ($canPay && ($amount > 0 || $isWaiting)))
+            <div class="flex flex-wrap items-center gap-3">
+                @if ($settlement)
+                    <x-filament::button color="gray" icon="heroicon-o-printer" wire:click="mountAction('printSettlement', { settlement: {{ $settlement->id }} })">Cetak bukti bayar</x-filament::button>
+                @endif
+                @if ($canPay && ($amount > 0 || $isWaiting))
+                    <x-filament::button class="ms-auto" wire:click="askPayment">Bayar</x-filament::button>
+                @endif
+            </div>
         @endif
     </div>
 </li>

@@ -562,6 +562,11 @@
 
 .app-pos-quick {
     @apply cursor-pointer rounded-lg bg-white px-3 py-2 text-sm font-semibold tabular-nums shadow-sm ring-1 ring-gray-950/10 hover:bg-gray-50 dark:bg-white/5 dark:ring-white/20 dark:hover:bg-white/10;
+
+    /* Pecahan yang sedang dipilih dengan panah keyboard. */
+    &:focus-visible {
+        @apply bg-primary-600 text-white ring-2 ring-primary-600 outline-none dark:bg-primary-600 dark:text-white dark:ring-primary-500;
+    }
 }
 
 .app-pos-quick-exact {

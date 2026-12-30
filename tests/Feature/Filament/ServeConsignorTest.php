@@ -57,7 +57,9 @@ it('menjalankan satu kunjungan penuh: hitung, ambil retur, bayar, lalu titip lag
         ->assertSee(['Terjual 5, sisa menurut catatan 15', 'Menunggu hasil hitungan', 'Pembayaran dilakukan oleh Bendahara.'])
         ->set("shelf.{$product->id}", '13')
         ->assertSee('Kurang 2 bungkus. Pilih penyebabnya:')
+        ->assertSeeHtml('Penyebab: Pilih penyebab')
         ->set("causes.{$product->id}", 'lost')
+        ->assertSeeHtml('Penyebab: Hilang')
         ->call('saveCount')
         ->assertHasNoErrors()
         ->assertSee(['Hasil hitungan tersimpan. Sisa barang dicatat sebagai retur. Ganti rugi Rp20.000 ditambahkan ke pembayaran.', 'Barang retur belum diambil', 'Rp70.000']);
@@ -248,7 +250,9 @@ it('mewajibkan nomor bukti untuk transfer', function () {
 
     ($this->serve)($this->world->treasurer)
         ->assertSee('Simpanan Sukarela')
+        ->assertSeeHtml('Cara pembayaran: Tunai')
         ->set('paymentMethod', ConsignmentSettlement::METHOD_BANK_TRANSFER)
+        ->assertSeeHtml('Cara pembayaran: Transfer')
         ->call('askPayment')
         ->callMountedAction()->assertHasFormErrors(['reference' => 'required'])
         ->fillForm(['reference' => 'TRX-1'])

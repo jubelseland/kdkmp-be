@@ -646,7 +646,7 @@ class ServeConsignor extends Page
         $this->forceRender();
     }
 
-    /** Pesan di bawah tombol; isian yang salah disorot dan langsung bisa diperbaiki. */
+    /** Pesan di atas tombol; isian yang salah disorot dan langsung bisa diperbaiki. */
     private function reject(string $message, string $field): void
     {
         $this->addError($field, $message);

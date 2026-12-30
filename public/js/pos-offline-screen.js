@@ -34,6 +34,49 @@ async function posGuardPayment(call) {
     }
 }
 
+// Pecahan uang lewat keyboard, untuk kasir online dan offline: panah bawah memilih, Enter mengisi nominal,
+// Enter sekali lagi membayar. Enter yang ditahan diabaikan supaya tidak langsung membayar. Didengar di window
+// karena kursor bisa lepas dari kolom nominal, misalnya setelah layar diklik.
+function posQuickCashKeys(event, box) {
+    const offlineScreen = document.querySelector(".app-pos-offline");
+    const isCovered = ! offlineScreen?.contains(box) && offlineScreen?.getClientRects().length > 0;
+
+    if (box.getClientRects().length === 0 || isCovered) {
+        return;
+    }
+
+    const input = box.querySelector("input");
+    const buttons = [...box.querySelectorAll(".app-pos-quick")];
+    const position = buttons.indexOf(event.target);
+
+    if (event.key === "Enter") {
+        if (event.repeat) {
+            event.preventDefault();
+        } else if (position >= 0) {
+            event.preventDefault();
+            buttons[position].click();
+            input.focus();
+        }
+
+        return;
+    }
+
+    // Di kolom nominal, panah kiri dan kanan tetap menggeser kursor.
+    const step = { ArrowDown: 1, ArrowUp: -1, ...(position >= 0 ? { ArrowRight: 1, ArrowLeft: -1 } : {}) }[event.key];
+
+    // Daftar pilihan memakai panahnya sendiri.
+    if (! step || buttons.length === 0 || event.target.tagName === "SELECT") {
+        return;
+    }
+
+    event.preventDefault();
+    const next = position + step;
+
+    (next < 0 ? input : buttons[Math.min(next, buttons.length - 1)]).focus();
+}
+
+window.posQuickCashKeys = posQuickCashKeys;
+
 /** Salinan keranjang kasir online (komponen Livewire "pos") yang belum dibayar, atau null bila kosong. */
 function posReadOnlineSale() {
     const wire = window.Livewire?.getByName?.("pos")?.[0];

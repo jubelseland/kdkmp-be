@@ -130,7 +130,7 @@ it('menahan pembayaran lebih awal untuk barang tanpa tanggal kedaluwarsa', funct
     $basket = $this->world->product('Anyaman', ['category' => 'craft', 'unit' => 'buah']);
     $this->world->receive($basket, 3, null);
 
-    expect(fn () => countGoods($basket, ['shelf' => 3], ConsignmentCount::REASON_PAYOUT))->toThrow(RuntimeException::class, 'Akhir periode');
+    expect(fn () => countGoods($basket, ['shelf' => 3], ConsignmentCount::REASON_PAYOUT))->toThrow(RuntimeException::class, 'akhir periode');
     countGoods($basket, ['shelf' => 3]);
     expect($basket->refresh()->stock_quantity)->toBe(0);
 });
@@ -320,7 +320,8 @@ it('menghitung jadwal hitung sisa dan mencocokkan akun 2107', function () {
     $this->travelTo('2026-12-27 17:30:00');
     $this->world->receive($chips, 5);
     $this->travelTo('2026-12-28 08:00:00');
-    expect($due())->toBe('2026-12-27')
+    // Titipan yang masuk di hari terakhir ikut periode berikutnya.
+    expect($due())->toBe('2027-01-03')
         ->and($report->reconciliation($this->world->cooperative->id))->toBe(['ledger' => 20000.0, 'draft' => 20000.0, 'unpaid' => 20000.0, 'difference' => 0.0])
         ->and($report->consignors($this->world->cooperative->id)->sole()->last_counted_at)->toBe('2026-12-27 17:00:00');
 });

@@ -16,7 +16,19 @@ Koperasi harus punya toko resmi dan akun 1101, 1102, 2101, 2107, 4110, dan 5401.
 ## Menu
 
 - **Produk → Barang Titipan**: mendaftarkan barang, harga, dan bagian penitip. Formulirnya sama dengan barang toko; yang membedakan pilihan *Barang toko (jual putus)* atau *Barang titipan (konsinyasi)*. Jenis dan penitipnya tidak bisa diganti setelah disimpan.
-- **Konsinyasi**: titip masuk, hitung sisa, retur, bayar penitip, laporan, dan daftar supplier.
+- **Konsinyasi → Penitip**: tugas hari ini dan daftar semua penitip. Tekan nama penitip untuk membuka halamannya.
+- **Konsinyasi → Riwayat**: semua titip masuk, hitung sisa, retur, dan pembayaran. Pembatalan dan cetak ulang ada di sini.
+- **Konsinyasi → Laporan**.
+
+### Halaman satu penitip
+
+Semua pekerjaan untuk satu penitip ada di satu halaman, dari atas ke bawah. Tiap nomor disimpan sendiri dan boleh dilewati.
+
+1. **Hitung sisa**: ketik jumlah di rak. Bila kurang dari catatan, pilih sebabnya. Alasan menghitung ditentukan sistem dari jadwal barangnya. Tombol *Penitip mau mengambil uangnya sekarang* dipakai bila periodenya belum berakhir.
+2. **Bayar**: tunai, transfer, atau Simpanan Sukarela (hanya anggota). Hanya untuk yang punya izin bayar; petugas lain melihat jumlahnya saja.
+3. **Titip lagi**: jumlahnya terisi dari titipan terakhir, lalu nota dan label dicetak.
+
+Barang yang dikembalikan tampil di kotak *Retur belum diambil* sampai ditandai *Sudah diambil*.
 
 ## Alur
 
@@ -39,10 +51,10 @@ Daftarkan barang ─► Titip masuk ─► Terjual di kasir ─► Hitung sisa �
 
 - **Penitip adalah supplier**, perorangan (No. KTP 16 angka) atau badan usaha (NIB 13 angka dan email PIC). Satu barang satu supplier.
 - **Tanda Anggota atau Bukan anggota** mengikuti data anggota yang tertaut; hanya perorangan yang bisa anggota: centang *Supplier ini anggota koperasi*, lalu pilih anggotanya. Perorangan yang No. KTP-nya sama dengan anggota aktif ditautkan otomatis. Hanya anggota aktif yang bisa dibayar ke Simpanan Sukarela.
-- **Bagi hasil:** isian *Harga jual*, *Bagian penitip*, dan *Bagian koperasi* saling melengkapi; cukup isi dua, yang satu lagi terhitung. Bila harga jual sudah terisi, mengubah salah satu bagian menyesuaikan bagian yang lain. Yang disimpan tetap harga jual dan bagian penitip. Kesepakatan komisi lama tetap berlaku sampai harganya diubah, dan ditampilkan sebagai bagian penitip yang senilai.
+- **Bagi hasil:** cukup isi *Bagian penitip*; *Bagian koperasi* terisi 20% darinya dan *Harga jual* adalah jumlah keduanya. Semuanya boleh diubah: mengubah harga jual atau bagian koperasi tidak mengurangi bagian penitip, dan harga jual yang ditentukan sendiri dipertahankan. Yang disimpan tetap harga jual dan bagian penitip. Kesepakatan komisi lama tetap berlaku sampai harganya diubah, dan ditampilkan sebagai bagian penitip yang senilai.
 - **Hak penitip dikunci saat terjual** dan tidak pernah berkurang karena diskon, harga anggota, atau harga bertingkat. Diskon yang memakan hak itu ditolak, juga di kasir offline.
-- **Kedaluwarsa dicatat per titipan.** Yang terdekat dijual dulu; yang lewat tanggal tidak bisa dijual.
-- **Hitung sisa sebelum bayar.** Makanan basah tiap hari, makanan kemasan dan hasil tani tiap minggu, kerajinan tiap bulan. Pada akhir periode semua sisa menjadi Retur Konsinyasi. Bila penitip mengambil uang lebih awal, sisanya tetap dijual.
+- **Kedaluwarsa dicatat per titipan.** Yang terdekat dijual dulu; yang lewat tanggal tidak bisa dijual. Kerajinan tidak ditanya tanggal kedaluwarsa.
+- **Hitung sisa sebelum bayar.** Makanan basah tiap hari, makanan kemasan dan hasil tani tiap minggu, kerajinan tiap bulan. Pada akhir periode semua sisa menjadi Retur Konsinyasi. Bila penitip mengambil uang lebih awal, sisanya tetap dijual. Barang yang dititipkan pada hari terakhir periode ikut periode berikutnya, kecuali makanan basah.
 - **Kedaluwarsa dan rusak wajar ditanggung penitip**; hilang atau rusak karena toko diganti koperasi.
 - **Barang yang tidak diambil** boleh dikeluarkan setelah 14 hari sejak penitip diberi tahu (hari ke-14 masih boleh diambil); makanan basah setelah toko tutup hari itu.
 - **Retur pembeli atas hak yang sudah dibayar** memotong pembayaran berikutnya. Retur sebagian menghasilkan struk pengganti bernomor `…-R1`.
@@ -57,7 +69,7 @@ Daftarkan barang ─► Titip masuk ─► Terjual di kasir ─► Hitung sisa �
 | `Settle:Consignment`, `CancelSettlement:Consignment` | Bendahara |
 | `ViewReport:Consignment` | Ketua, Wakil Ketua Bidang Usaha, Bendahara, Ketua Pengawas, Anggota Pengawas |
 
-Bisa disesuaikan di menu Peran, bagian *Piutang anggota dan barang titipan*.
+Bisa disesuaikan di menu Peran, kotak *Konsinyasi*.
 
 ## Letak kode
 

@@ -92,7 +92,7 @@ class ConsignmentAccess
     public function assertCanConsign(Supplier $supplier, int $cooperativeId): void
     {
         if ((int) $supplier->cooperative_id !== $cooperativeId || ! $supplier->is_active) {
-            throw new RuntimeException('Supplier ini tidak aktif, jadi tidak bisa menitipkan barang. Aktifkan dulu di menu Supplier.');
+            throw new RuntimeException('Penitip ini nonaktif, jadi tidak bisa menitipkan barang. Aktifkan dulu di menu Penitip.');
         }
     }
 

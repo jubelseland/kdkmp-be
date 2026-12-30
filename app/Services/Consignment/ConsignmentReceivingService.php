@@ -125,7 +125,7 @@ class ConsignmentReceivingService
                 $layer = ProductStockLayer::query()->where('consignment_receipt_item_id', $item->id)->lockForUpdate()->first();
 
                 if (! $layer || $layer->quantity_remaining !== $item->quantity || $this->wasCountedSince($receipt, $item)) {
-                    throw new RuntimeException("Titipan ini tidak bisa dibatalkan karena {$product->name} sudah ada yang terjual atau sudah dihitung. Perbaiki lewat Hitung Sisa.");
+                    throw new RuntimeException("Titipan ini tidak bisa dibatalkan karena {$product->name} sudah ada yang terjual atau sudah dihitung. Perbaiki saat menghitung sisanya.");
                 }
 
                 $layer->update(['quantity_remaining' => 0]);

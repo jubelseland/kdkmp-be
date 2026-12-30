@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ConsignmentCategory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -225,6 +226,16 @@ class Product extends Model
     public function units(): HasMany
     {
         return $this->hasMany(ProductUnit::class)->orderBy('sort_order');
+    }
+
+    /**
+     * Satuan aktif selain satuan dasar, misalnya pack dan dus.
+     *
+     * @return Collection<int, ProductUnit>
+     */
+    public function largerUnits(): Collection
+    {
+        return $this->units->filter(fn (ProductUnit $unit): bool => $unit->is_active && $unit->conversion_factor > 1)->values();
     }
 
     /**

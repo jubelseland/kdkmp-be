@@ -64,6 +64,12 @@ enum ConsignmentCategory: string
         return $this === self::WetFood || $this === self::PackagedFood;
     }
 
+    /** Makanan basah dihitung pada hari titipnya, saat toko tutup; jenis lain di akhir minggu atau akhir bulan. */
+    public function isCountedDaily(): bool
+    {
+        return $this === self::WetFood;
+    }
+
     /** Makanan basah ditunggu hanya sampai toko tutup pada hari yang sama. */
     public function isPickedUpSameDay(): bool
     {

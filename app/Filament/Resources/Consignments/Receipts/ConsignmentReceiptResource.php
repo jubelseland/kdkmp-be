@@ -22,12 +22,16 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use UnitEnum;
 
+/** Riwayat titip masuk: cetak ulang dan batalkan nota. Barang diterima di halaman penitip. */
 class ConsignmentReceiptResource extends ConsignmentResource
 {
     protected static ?string $model = ConsignmentReceipt::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedInboxArrowDown;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Riwayat';
 
     protected static ?string $navigationLabel = 'Titip Masuk';
 
@@ -76,7 +80,7 @@ class ConsignmentReceiptResource extends ConsignmentResource
             ->searchPlaceholder('Cari nomor nota atau penitip')
             ->emptyStateIcon('heroicon-o-inbox-arrow-down')
             ->emptyStateHeading('Belum ada titip masuk')
-            ->emptyStateDescription('Tekan Terima titipan saat penitip datang membawa barang.')
+            ->emptyStateDescription('Notanya muncul di sini setelah titipan disimpan di menu Penitip.')
             ->recordActions([
                 ...RowActions::make([
                     fn (): Action => PrintConsignmentAction::make('print', 'Cetak nota dan label', fn (ConsignmentReceipt $record): array => self::documents($record)),

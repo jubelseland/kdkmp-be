@@ -43,7 +43,7 @@
                         {{-- Kerajinan tidak bisa basi; tempatnya dikosongkan supaya kolom jumlah tetap lurus. --}}
                         <span class="hidden w-56 xl:block"></span>
                     @endif
-                    {{-- Di HP, pesan di bawah tombol bisa berada di luar layar. --}}
+                    {{-- Di HP, pesan di dekat tombol bisa berada di luar layar. --}}
                     @if ($failure = $errors->first('deliveries.'.$product->id) ?: $errors->first('expiryDates.'.$product->id))
                         <p class="w-full font-medium text-danger-600 sm:hidden dark:text-danger-400">{{ $failure }}</p>
                     @endif
@@ -53,15 +53,6 @@
             @if ($goods->isEmpty())
                 <p class="text-gray-600 dark:text-gray-400">Belum ada barang yang terdaftar.</p>
             @endif
-
-            <div class="flex flex-wrap items-center gap-3">
-                @if ($goods->isNotEmpty())
-                    <x-filament::button wire:click="saveDelivery">Simpan dan cetak nota</x-filament::button>
-                @endif
-                @if ($this->registerGoodsAction->isVisible())
-                    {{ $this->registerGoodsAction }}
-                @endif
-            </div>
         @else
             <p class="text-gray-600 dark:text-gray-400">Penerimaan barang dilakukan oleh petugas toko.</p>
         @endif
@@ -71,8 +62,21 @@
             'success' => $receipt ? 'Penitipan tersimpan pukul '.$receipt->received_at->format('H.i').'. Nota siap dicetak.' : null,
         ])
 
-        @if ($receipt)
-            <x-filament::button color="gray" icon="heroicon-o-printer" wire:click="mountAction('printReceipt', { receipt: {{ $receipt->id }} })">Cetak nota</x-filament::button>
+        @php
+            $isReceiving = $canCount && $this->record->is_active;
+        @endphp
+        @if ($receipt || $isReceiving)
+            <div class="flex flex-wrap items-center gap-3">
+                @if ($isReceiving && $this->registerGoodsAction->isVisible())
+                    {{ $this->registerGoodsAction }}
+                @endif
+                @if ($receipt)
+                    <x-filament::button color="gray" icon="heroicon-o-printer" wire:click="mountAction('printReceipt', { receipt: {{ $receipt->id }} })">Cetak nota</x-filament::button>
+                @endif
+                @if ($isReceiving && $goods->isNotEmpty())
+                    <x-filament::button class="ms-auto" wire:click="saveDelivery">Simpan dan cetak nota</x-filament::button>
+                @endif
+            </div>
         @endif
     </div>
 </li>

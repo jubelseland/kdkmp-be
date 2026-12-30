@@ -1,4 +1,4 @@
-{{-- Pesan di bawah tombol: yang salah berwarna merah, yang berhasil hijau. $fields: isian yang diperiksa, $success. --}}
+{{-- Pesan di atas tombol: yang salah berwarna merah, yang berhasil hijau. $fields: isian yang diperiksa, $success. --}}
 @php
     $failure = collect($fields)->map(fn (string $field): string => $errors->first($field))->first(filled(...));
     // Di HP pesan ini sudah tampil di dekat isiannya.

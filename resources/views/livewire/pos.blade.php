@@ -691,7 +691,7 @@
                         <div class="col-span-1 space-y-4">
                             @if ($is_cash)
                                 <!-- Nominal bayar, pecahan cepat, lalu kembalian -->
-                                <div>
+                                <div x-on:keydown.window="posQuickCashKeys($event, $el)">
                                     <label class="app-pos-label">Nominal Bayar</label>
                                     <div class="relative">
                                         <span
@@ -702,7 +702,7 @@
                                             x-bind:value="cashInput"
                                             x-on:input="onCashInput($event)"
                                             x-on:blur="syncToLivewire()"
-                                            x-on:keydown.enter.prevent="handleSubmit()"
+                                            x-on:keydown.enter.prevent="$event.repeat || handleSubmit()"
                                             x-init="$nextTick(() => { $el.focus(); $el.select(); })"
                                             class="app-pos-input app-pos-input-money"
                                             placeholder="0" required autocomplete="off" inputmode="numeric">
@@ -882,7 +882,7 @@
                             @endif
                         </button>
                     </div>
-                    <p class="mt-2 text-center text-xs text-gray-400">Enter untuk membayar · Esc untuk batal</p>
+                    <p class="mt-2 text-center text-xs text-gray-400">{{ $is_cash ? 'Panah bawah untuk pilih nominal · ' : '' }}Enter untuk membayar · Esc untuk batal</p>
                     </div>
                 </form>
             </div>

@@ -7,6 +7,7 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+-   **Kasir: bayar dengan keyboard** — di jendela Pembayaran (online dan offline), panah bawah memilih nominal uang, Enter mengisinya, dan Enter sekali lagi membayar. Tidak ada perubahan endpoint maupun migrasi.
 -   **Konsinyasi: satu halaman per penitip** — menu Konsinyasi diringkas menjadi *Penitip*, *Riwayat*, dan *Laporan*. Hitung sisa, bayar, dan titip lagi dikerjakan berurutan di halaman penitip; tugas hari ini tampil di atas daftar penitip. Barang yang dititipkan pada hari terakhir periode kini dihitung di periode berikutnya. Bagian koperasi terisi otomatis 20% dari bagian penitip dan boleh diubah. Kerajinan tidak lagi ditanya tanggal kedaluwarsa. Jurnal dan izin tidak berubah. Tidak ada perubahan endpoint maupun migrasi.
 -   **Ekspor dan templat produk** — ekspor Excel memuat stok tiap satuan lain (misalnya dus), dan templat impor berisi beberapa contoh barang.
 -   **Revisi konsinyasi** — penitip kini *Supplier* (perorangan atau badan usaha, anggota atau bukan) dengan tanda *Anggota*/*Bukan anggota*; barang titipan didaftarkan di menu *Produk* bagian *Barang Titipan*; bagi hasil cukup mengisi dua dari harga jual, bagian penitip, dan bagian koperasi *Bagian penitip*; menu *Titipan Anggota* berganti nama menjadi *Konsinyasi*. Izin peran bawaan dipasang oleh migrasi. Butuh `php artisan migrate`. Tidak ada perubahan endpoint.

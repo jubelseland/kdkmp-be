@@ -34,6 +34,8 @@
     @endforeach
 
     @if (! $isSingle)
-        {{ $this->markAllPickedUpAction }}
+        <div class="flex justify-end">
+            {{ $this->markAllPickedUpAction }}
+        </div>
     @endif
 </li>

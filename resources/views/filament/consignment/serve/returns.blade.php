@@ -6,7 +6,7 @@
 @endphp
 
 <li class="space-y-4 py-5 sm:ps-11">
-    <h2 class="text-base font-semibold">Retur belum diambil</h2>
+    <h2 class="text-base font-semibold">Barang retur belum diambil</h2>
 
     @foreach ($returns as $return)
         @php

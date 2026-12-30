@@ -44,7 +44,7 @@ final class ReturnGoodsAction
             ->visible(fn (): bool => $enabled
                 ? $enabled() && SafePermission::userCanAny(ConsignmentScreen::user(), [ConsignmentAccess::PERMISSION_RETURN])
                 : ConsignmentScreen::allows(ConsignmentAccess::PERMISSION_RETURN))
-            ->modalHeading('Kembalikan barang ke penitip')
+            ->modalHeading('Kembalikan barang kepada penitip')
             ->modalWidth('lg')
             ->modalSubmitActionLabel('Catat retur')
             ->modalCancelActionLabel('Batal')
@@ -75,7 +75,7 @@ final class ReturnGoodsAction
                     ->required()
                     ->extraInputAttributes(['inputmode' => 'decimal'])
                     ->suffix(fn (Get $get): ?string => ($product = $products()->find($get('product_id'))) ? ConsignmentQuantity::unitLabel($product) : null),
-                Toggle::make('picked_up')->label('Penitip langsung membawa pulang barangnya'),
+                Toggle::make('picked_up')->label('Barang langsung diambil oleh penitip'),
                 Textarea::make('notes')->label('Catatan')->rows(2)->maxLength(500),
             ])
             ->action(function (array $data) use ($products): void {
@@ -88,7 +88,7 @@ final class ReturnGoodsAction
                     (bool) ($data['picked_up'] ?? false),
                 ));
 
-                ConsignmentScreen::success('Retur dicatat', $return->isWaiting() ? "{$return->return_number}. Pisahkan barangnya dan beri tahu penitip." : $return->return_number);
+                ConsignmentScreen::success('Retur dicatat', $return->isWaiting() ? "{$return->return_number}. Pisahkan barang tersebut dan beri tahu penitip." : $return->return_number);
             });
     }
 }

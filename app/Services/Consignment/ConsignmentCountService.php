@@ -117,7 +117,7 @@ class ConsignmentCountService
     }
 
     /**
-     * Simpan hitungan satu kunjungan. Barang yang periodenya berakhir dan barang yang dibayar lebih awal menjadi dua
+     * Simpan hasil hitungan satu kunjungan. Barang yang periodenya berakhir dan barang yang dibayar lebih awal menjadi dua
      * hitungan, tersimpan bersama atau tidak sama sekali.
      *
      * @param  array<string, list<array<string, mixed>>>  $itemsByReason  Alasan => barangnya, seperti pada `record()`.
@@ -205,7 +205,7 @@ class ConsignmentCountService
         $system = (int) $product->stock_quantity - $shortfall;
 
         if ((int) $input['expected'] !== $system) {
-            throw new RuntimeException("Catatan {$product->name} berubah saat Anda menghitung (sekarang ".ConsignmentQuantity::format($product, $system).'). Hitung lagi.');
+            throw new RuntimeException("Catatan {$product->name} berubah saat Anda menghitung (sekarang ".ConsignmentQuantity::format($product, $system).'). Mohon hitung ulang.');
         }
 
         $shelf = $this->quantity($product, $input['shelf'] ?? null, 'di rak');
@@ -220,7 +220,7 @@ class ConsignmentCountService
 
         if ($missing > 0 && $explained !== $missing) {
             throw new RuntimeException(sprintf(
-                '%s kurang %s dari catatan, tetapi sebab yang diisi berjumlah %s. Samakan dulu.',
+                '%s kurang %s dari catatan, tetapi penyebab yang diisi berjumlah %s. Mohon samakan jumlahnya.',
                 $product->name,
                 ConsignmentQuantity::format($product, $missing),
                 ConsignmentQuantity::format($product, $explained),
@@ -228,7 +228,7 @@ class ConsignmentCountService
         }
 
         if ($missing <= 0 && $explained > 0) {
-            throw new RuntimeException("{$product->name} tidak kurang dari catatan, jadi sebab kekurangannya harus kosong.");
+            throw new RuntimeException("{$product->name} tidak kurang dari catatan, sehingga penyebab kekurangan harus dikosongkan.");
         }
 
         $surplus = max(0, -$missing);
@@ -282,7 +282,7 @@ class ConsignmentCountService
         }
 
         if ($this->lacksExpiryDate($product)) {
-            throw new RuntimeException("{$product->name} tidak punya tanggal kedaluwarsa, jadi baru dihitung dan dibayar pada akhir periode.");
+            throw new RuntimeException("{$product->name} tidak memiliki tanggal kedaluwarsa, sehingga dihitung dan dibayar pada akhir periode.");
         }
 
         $returned = $this->quantity($product, $input, 'dikembalikan');
@@ -356,7 +356,7 @@ class ConsignmentCountService
             ?? throw new RuntimeException("Jumlah {$product->name} {$label} belum benar.");
 
         if (ConsignmentQuantity::toPriceUnits($product, $quantity) > ConsignmentQuantity::MAX_PRICE_UNITS) {
-            throw new RuntimeException("Jumlah {$product->name} {$label} terlalu besar. Periksa lagi angkanya.");
+            throw new RuntimeException("Jumlah {$product->name} {$label} terlalu besar. Mohon periksa kembali.");
         }
 
         return $quantity;

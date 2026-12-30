@@ -9,7 +9,7 @@
 @endphp
 
 <li class="space-y-4 py-5">
-    @include('filament.consignment.serve.heading', ['number' => 1, 'title' => 'Hitung sisa'])
+    @include('filament.consignment.serve.heading', ['number' => 1, 'title' => 'Hitung sisa barang'])
 
     @foreach ($countRows as $id => $row)
         @php
@@ -23,13 +23,13 @@
                     <p class="font-semibold">{{ $row['name'] }}</p>
                     <p class="text-gray-600 dark:text-gray-400">
                         @if ($row['expected'] < 0)
-                            {{ $sold }}, lebih {{ $quantity(-$row['expected']) }} dari yang dititipkan. Catat dulu titipannya di nomor 3.
+                            {{ $sold }}, lebih {{ $quantity(-$row['expected']) }} dari jumlah yang dititipkan. Catat penitipannya terlebih dahulu di langkah 3.
                         @else
-                            {{ $sold }}, seharusnya sisa {{ $quantity($row['expected']) }}
+                            {{ $sold }}, sisa menurut catatan {{ $quantity($row['expected']) }}
                         @endif
                     </p>
                     @if ($row['is_blocked'])
-                        <p class="text-gray-600 dark:text-gray-400">Baru dihitung {{ \Carbon\CarbonImmutable::parse($row['due_on'])->translatedFormat('l, j F') }}.</p>
+                        <p class="text-gray-600 dark:text-gray-400">Akan dihitung pada {{ \Carbon\CarbonImmutable::parse($row['due_on'])->translatedFormat('l, j F') }}.</p>
                     @elseif ($row['timing'] === ConsignmentCountTiming::AtClosing && ! $this->early)
                         <p class="text-gray-600 dark:text-gray-400">Dihitung saat toko tutup.</p>
                     @endif
@@ -58,9 +58,9 @@
 
             @if ($canCount && $row['missing'] > 0)
                 <div role="group" aria-labelledby="kurang-{{ $id }}" class="space-y-3 rounded-xl bg-gray-50 p-4 dark:bg-white/5">
-                    <p id="kurang-{{ $id }}" @class(['font-medium', 'text-danger-600 dark:text-danger-400' => $errors->has('causes.'.$id)])>Kurang {{ ConsignmentQuantity::format($row['goods'], $row['missing']) }}, sebabnya?</p>
+                    <p id="kurang-{{ $id }}" @class(['font-medium', 'text-danger-600 dark:text-danger-400' => $errors->has('causes.'.$id)])>Kurang {{ ConsignmentQuantity::format($row['goods'], $row['missing']) }}. Pilih penyebabnya:</p>
                     <div class="flex flex-wrap gap-3">
-                        @foreach ([...array_map(ucfirst(...), ConsignmentCountService::CAUSES), ...($row['missing'] > 1 ? [ServeConsignor::SEVERAL_CAUSES => 'Lebih dari satu sebab'] : [])] as $cause => $label)
+                        @foreach ([...array_map(ucfirst(...), ConsignmentCountService::CAUSES), ...($row['missing'] > 1 ? [ServeConsignor::SEVERAL_CAUSES => 'Lebih dari satu penyebab'] : [])] as $cause => $label)
                             @include('filament.consignment.serve.choice', [
                                 'label' => $label,
                                 'isChosen' => $row['cause'] === $cause,
@@ -85,7 +85,7 @@
                 </div>
             @elseif ($canCount && $row['missing'] < 0 && $row['expected'] >= 0)
                 <p class="text-warning-700 dark:text-warning-400">
-                    Lebih {{ ConsignmentQuantity::format($row['goods'], -$row['missing']) }} dari catatan. Hitung sekali lagi, karena kelebihannya mengurangi hak penitip.
+                    Lebih {{ ConsignmentQuantity::format($row['goods'], -$row['missing']) }} dari catatan. Mohon hitung ulang, karena kelebihan ini mengurangi pembayaran kepada penitip.
                 </p>
             @endif
         </div>
@@ -94,9 +94,9 @@
     <div class="space-y-4 sm:ps-11">
         @if ($countRows === [] && $this->countResult === null)
             <p class="text-gray-600 dark:text-gray-400">
-                {{ $this->sheet === [] ? 'Tidak ada barangnya di toko.' : 'Belum ada yang perlu dihitung.' }}
+                {{ $this->sheet === [] ? 'Tidak ada barang penitip di toko.' : 'Belum ada barang yang perlu dihitung.' }}
                 @if ($laterDates->isNotEmpty())
-                    Berikutnya {{ \Carbon\CarbonImmutable::parse($laterDates->min())->translatedFormat('l, j F') }}.
+                    Jadwal berikutnya {{ \Carbon\CarbonImmutable::parse($laterDates->min())->translatedFormat('l, j F') }}.
                 @endif
             </p>
         @endif
@@ -105,26 +105,26 @@
             @if ($this->early)
                 <label class="flex items-center gap-3">
                     <x-filament::input.checkbox class="shrink-0" wire:model.live="returnAll" />
-                    Kembalikan semua sisanya ke penitip
+                    Kembalikan seluruh sisa barang kepada penitip
                 </label>
             @endif
 
             @if ($countRows !== [])
                 <div class="flex flex-wrap items-center gap-3">
-                    <x-filament::button wire:click="saveCount">Simpan hitungan</x-filament::button>
+                    <x-filament::button wire:click="saveCount">Simpan hasil hitungan</x-filament::button>
                     @if ($this->early)
-                        <x-filament::button color="gray" wire:click="$set('early', false)">Tidak jadi</x-filament::button>
+                        <x-filament::button color="gray" wire:click="$set('early', false)">Batal</x-filament::button>
                     @endif
                 </div>
             @endif
         @elseif ($countRows !== [])
-            <p class="text-gray-600 dark:text-gray-400">Dihitung oleh petugas toko.</p>
+            <p class="text-gray-600 dark:text-gray-400">Penghitungan dilakukan oleh petugas toko.</p>
         @endif
 
         @include('filament.consignment.serve.message', ['fields' => ['shelf.*', 'causes.*', 'count'], 'success' => $this->countResult])
 
         @if ($canCount && $hasEarlyGoods && ! $this->early)
-            <x-filament::button color="gray" wire:click="$set('early', true)">Penitip mau mengambil uangnya sekarang</x-filament::button>
+            <x-filament::button color="gray" wire:click="$set('early', true)">Penitip meminta pembayaran sekarang</x-filament::button>
         @endif
     </div>
 </li>

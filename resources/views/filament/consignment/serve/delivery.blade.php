@@ -3,18 +3,18 @@
 @endphp
 
 <li class="space-y-4 py-5">
-    @include('filament.consignment.serve.heading', ['number' => 3, 'title' => $isFirstDelivery ? 'Titip barang' : 'Titip lagi'])
+    @include('filament.consignment.serve.heading', ['number' => 3, 'title' => 'Penitipan barang'])
 
     <div class="space-y-4 sm:ps-11">
         @if (! $this->record->is_active)
-            <p class="text-gray-600 dark:text-gray-400">Penitip ini nonaktif, jadi tidak bisa menitipkan barang.</p>
+            <p class="text-gray-600 dark:text-gray-400">Penitip ini nonaktif, sehingga tidak dapat menitipkan barang.</p>
         @elseif ($canCount)
             @if ($hasDueGoods && $goods->isNotEmpty())
-                <p class="text-warning-700 dark:text-warning-400">Hitung sisa dulu, supaya barang lama dan baru tidak tercampur.</p>
+                <p class="text-warning-700 dark:text-warning-400">Hitung sisa barang terlebih dahulu agar barang lama dan baru tidak tercampur.</p>
             @endif
 
             @if ($this->isPrefilled)
-                <p class="text-gray-600 dark:text-gray-400">Terisi dari titipan terakhir. Kosongkan yang tidak dititipkan.</p>
+                <p class="text-gray-600 dark:text-gray-400">Jumlah diisi sesuai penitipan terakhir. Kosongkan barang yang tidak dititipkan.</p>
             @endif
 
             @foreach ($goods as $product)
@@ -63,12 +63,12 @@
                 @endif
             </div>
         @else
-            <p class="text-gray-600 dark:text-gray-400">Diterima oleh petugas toko.</p>
+            <p class="text-gray-600 dark:text-gray-400">Penerimaan barang dilakukan oleh petugas toko.</p>
         @endif
 
         @include('filament.consignment.serve.message', [
             'fields' => ['deliveries.*', 'expiryDates.*', 'delivery'],
-            'success' => $receipt ? 'Titipan tersimpan pukul '.$receipt->received_at->format('H.i').', nota siap dicetak.' : null,
+            'success' => $receipt ? 'Penitipan tersimpan pukul '.$receipt->received_at->format('H.i').'. Nota siap dicetak.' : null,
         ])
 
         @if ($receipt)

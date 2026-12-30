@@ -1,4 +1,4 @@
-{{-- Satu penitip dari atas ke bawah: hitung sisa, bayar, titip lagi. Tulisan dan tombolnya sengaja besar. --}}
+{{-- Satu penitip dari atas ke bawah: hitung sisa barang, pembayaran, penitipan barang. --}}
 <x-filament-panels::page>
     <x-filament::section>
         <ol class="-my-5 divide-y divide-gray-200 text-sm text-gray-950 dark:divide-white/10 dark:text-white">

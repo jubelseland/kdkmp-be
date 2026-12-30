@@ -40,7 +40,7 @@ class ConsignmentAccess
     public function authorize(User $actor, string $permission): void
     {
         if (! SafePermission::userCanAny($actor, [$permission])) {
-            throw new RuntimeException('Anda tidak punya izin untuk ini. Minta Ketua mengaturnya di menu Peran.');
+            throw new RuntimeException('Anda tidak memiliki izin untuk tindakan ini. Hubungi Ketua untuk mengaturnya di menu Peran.');
         }
     }
 
@@ -92,7 +92,7 @@ class ConsignmentAccess
     public function assertCanConsign(Supplier $supplier, int $cooperativeId): void
     {
         if ((int) $supplier->cooperative_id !== $cooperativeId || ! $supplier->is_active) {
-            throw new RuntimeException('Penitip ini nonaktif, jadi tidak bisa menitipkan barang. Aktifkan dulu di menu Penitip.');
+            throw new RuntimeException('Penitip ini nonaktif, sehingga tidak dapat menitipkan barang. Aktifkan terlebih dahulu di menu Penitip.');
         }
     }
 

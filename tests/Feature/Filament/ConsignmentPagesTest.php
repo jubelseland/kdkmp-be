@@ -31,6 +31,7 @@ use App\Support\Shield\ShieldPermissionUi;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -121,7 +122,7 @@ it('mendaftarkan barang titipan dari formulir Produk dengan satu isian bagi hasi
             'supplier_id' => $this->world->siti->id,
             'name' => 'Kue Lapis',
             'category' => 'wet_food',
-            'unit' => 'buah',
+            'unit' => 'pcs',
             'expiry_alert_days' => 0,
             'selling_price' => 5000,
             'value' => 4500,
@@ -141,7 +142,7 @@ it('mendaftarkan barang titipan dari formulir Produk dengan satu isian bagi hasi
         ->and($product->supplier_id)->toBe($this->world->siti->id)
         ->and($product->barcode)->not->toBeEmpty()
         ->and($product->consignmentTerm->describe())->toBe('Bagian penitip Rp4.500')
-        ->and($product->units()->pluck('label')->all())->toBe(['Buah', 'Dus isi 12'])
+        ->and($product->units()->pluck('label')->all())->toBe(['Pcs', 'Dus isi 12'])
         ->and($product->units()->first()->tiers()->first()->price)->toEqual(4600);
 });
 
@@ -192,7 +193,7 @@ it('tetap di barang titipan setelah menekan Buat & buat lainnya', function () {
         ->assertSchemaStateSet(['kind' => 'toko'])
         ->fillForm(['kind' => 'titipan'])
         ->fillForm(['titipan' => [
-            'supplier_id' => $this->world->siti->id, 'name' => 'Kue Lapis', 'category' => 'wet_food', 'unit' => 'buah',
+            'supplier_id' => $this->world->siti->id, 'name' => 'Kue Lapis', 'category' => 'wet_food', 'unit' => 'pcs',
             'expiry_alert_days' => 0, 'selling_price' => 5000, 'value' => 4500,
         ]])
         ->call('createAnother')
@@ -210,7 +211,7 @@ it('menampilkan alasan penolakan dan tidak menyimpan bila harganya di bawah bagi
             'supplier_id' => $this->world->siti->id,
             'name' => 'Keripik',
             'category' => 'craft',
-            'unit' => 'bungkus',
+            'unit' => 'pack',
             'expiry_alert_days' => 7,
             'selling_price' => 9000,
             'value' => 10000,
@@ -522,4 +523,34 @@ it('menghitung ulang bagian koperasi saat harga jual diganti dan menampilkannya 
         ->assertSchemaStateSet(['titipan.cooperative_share' => 3000, 'titipan.value' => 10000])
         ->set('data.titipan.cooperative_share', 1000)
         ->assertSchemaStateSet(['titipan.value' => 10000, 'titipan.selling_price' => 11000]);
+});
+
+it('hanya menawarkan sepuluh satuan untuk barang titipan', function () {
+    ($this->open)($this->world->manager);
+
+    Livewire::withQueryParams(['jenis' => 'titipan'])->test(CreateProduct::class)
+        ->assertFormFieldExists('titipan.unit', fn (Select $field): bool => array_keys($field->getOptions()) === ['pcs', 'pack', 'pasang', 'set', 'lembar', 'kg', 'gram', 'liter', 'meter', 'roll'])
+        ->fillForm(['titipan' => [
+            'supplier_id' => $this->world->siti->id, 'name' => 'Keripik', 'category' => 'craft', 'unit' => 'bungkus',
+            'selling_price' => 12000, 'value' => 10000,
+        ]])
+        ->call('create')
+        ->assertHasFormErrors(['titipan.unit']);
+});
+
+it('menjadikan barang bersatuan kg sebagai barang timbangan', function () {
+    ($this->open)($this->world->manager);
+
+    Livewire::withQueryParams(['jenis' => 'titipan'])->test(CreateProduct::class)
+        ->assertSee('per satuan')
+        ->fillForm(['titipan' => [
+            'supplier_id' => $this->world->siti->id, 'name' => 'Cabai Rawit', 'category' => 'farm', 'unit' => 'kg',
+            'expiry_alert_days' => 1, 'selling_price' => 50000, 'value' => 40000,
+        ]])
+        ->assertSee(['per kg', 'Kasir memasukkan beratnya.'])
+        ->assertDontSee('Harga bertingkat dan satuan lain')
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    expect(Product::query()->consigned()->sole())->is_weighed->toBeTrue()->unit->toBe('kg');
 });

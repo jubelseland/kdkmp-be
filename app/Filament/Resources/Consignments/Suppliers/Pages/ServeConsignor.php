@@ -35,7 +35,6 @@ use Filament\Forms\Components\TextInput;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
 use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -586,7 +585,7 @@ class ServeConsignor extends Page
             ->modalCancelActionLabel('Batal')
             ->schema([
                 Section::make('Barang')->compact()->schema(ConsignmentForms::details()),
-                Section::make('Harga')->compact()->schema(ConsignmentForms::prices(fn (Get $get): bool => (bool) $get('is_weighed'))),
+                Section::make('Harga')->compact()->schema(ConsignmentForms::prices()),
             ])
             ->action(function (array $data): void {
                 $product = ConsignmentScreen::attempt('Barang belum disimpan', fn () => app(ConsignmentProductService::class)->register($this->record, $data, $data, ConsignmentScreen::user()));

@@ -13,7 +13,9 @@
         'aside' => match (true) {
             $amount > 0 => ConsignmentScreen::money($amount),
             $isWaiting => 'Menunggu hasil hitungan',
-            $settlement !== null => 'Sudah dibayar',
+            $isPaymentMessageShown => 'Sudah dibayar',
+            // Pesannya sudah ditutup, jadi statusnya ikut hilang.
+            $settlement !== null => null,
             default => ConsignmentScreen::money(0),
         },
     ])
@@ -21,7 +23,7 @@
     <div class="space-y-4 sm:ps-11">
         @if ($amount < 0)
             <p class="text-warning-700 dark:text-warning-400">Potongan {{ ConsignmentScreen::money(-$amount) }} akan dikurangkan dari pembayaran berikutnya.</p>
-        @elseif ($amount == 0.0 && $uncounted <= 0 && ! $settlement)
+        @elseif ($amount == 0.0 && $uncounted <= 0 && ! $isPaymentMessageShown)
             <p class="text-gray-600 dark:text-gray-400">Tidak ada yang perlu dibayar.</p>
         @endif
 

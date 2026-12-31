@@ -3,14 +3,14 @@
 @endphp
 
 <li class="space-y-4 py-5">
-    @include('filament.consignment.serve.heading', ['number' => 3, 'title' => 'Penitipan barang'])
+    @include('filament.consignment.serve.heading', ['number' => 1, 'title' => 'Penitipan barang'])
 
     <div class="space-y-4 sm:ps-11">
         @if (! $this->record->is_active)
             <p class="text-gray-600 dark:text-gray-400">Penitip ini nonaktif, sehingga tidak dapat menitipkan barang.</p>
         @elseif ($canCount)
             @if ($hasDueGoods && $goods->isNotEmpty())
-                <p class="text-warning-700 dark:text-warning-400">Hitung sisa barang terlebih dahulu agar barang lama dan baru tidak tercampur.</p>
+                <p class="text-warning-700 dark:text-warning-400">Hitung sisa barang (langkah 2) terlebih dahulu agar barang lama dan baru tidak tercampur.</p>
             @endif
 
             @if ($this->isPrefilled)
@@ -59,7 +59,8 @@
 
         @include('filament.consignment.serve.message', [
             'fields' => ['deliveries.*', 'expiryDates.*', 'delivery'],
-            'success' => $receipt ? 'Penitipan tersimpan pukul '.$receipt->received_at->format('H.i').'. Nota siap dicetak.' : null,
+            'success' => $isDeliveryMessageShown ? 'Penitipan tersimpan pukul '.$receipt->received_at->format('H.i').'. Nota siap dicetak.' : null,
+            'dismiss' => "dismissMessage('delivery', {$receipt?->id})",
         ])
 
         @php

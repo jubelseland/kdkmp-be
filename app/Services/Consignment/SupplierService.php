@@ -39,7 +39,7 @@ class SupplierService
         $identity = $this->identity($data['identity_number'] ?? null, $type);
         $name = $this->required($data['name'] ?? null, 200, $type->nameLabel());
         $phone = $this->phone($data['phone'] ?? null);
-        $email = $type === SupplierType::Business ? $this->email($data['email'] ?? null) : null;
+        $email = $this->email($data['email'] ?? null, $type);
 
         return DB::transaction(function () use ($cooperativeId, $data, $supplier, $type, $identity, $name, $phone, $email): Supplier {
             $member = $type === SupplierType::Individual ? $this->linkedMember($cooperativeId, $data['member_id'] ?? null, $identity, $supplier) : null;
@@ -153,12 +153,19 @@ class SupplierService
         return $phone;
     }
 
-    private function email(mixed $value): string
+    /** Wajib untuk badan usaha; perorangan boleh mengosongkannya. */
+    private function email(mixed $value, SupplierType $type): ?string
     {
-        $email = $this->required($value, 255, 'Email PIC');
+        $label = $type === SupplierType::Business ? 'Email PIC' : 'Email';
+
+        if ($type === SupplierType::Individual && blank($value)) {
+            return null;
+        }
+
+        $email = $this->required($value, 255, $label);
 
         if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-            throw new RuntimeException('Email PIC belum benar.');
+            throw new RuntimeException("{$label} belum benar.");
         }
 
         return $email;

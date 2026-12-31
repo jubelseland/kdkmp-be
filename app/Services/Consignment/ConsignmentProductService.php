@@ -28,7 +28,8 @@ use RuntimeException;
  */
 class ConsignmentProductService
 {
-    private const WEIGHED_UNIT = 'kg';
+    /** Barang bersatuan ini dijual per timbangan. */
+    public const WEIGHED_UNIT = 'kg';
 
     public function __construct(private readonly ConsignmentAccess $access) {}
 
@@ -48,8 +49,8 @@ class ConsignmentProductService
         $this->access->assertCanConsign($supplier, $cooperativeId);
 
         $category = $this->category($data);
-        $isWeighed = (bool) ($data['is_weighed'] ?? false);
-        $unit = $isWeighed ? self::WEIGHED_UNIT : trim((string) ($data['unit'] ?? ''));
+        $unit = ($data['is_weighed'] ?? false) ? self::WEIGHED_UNIT : trim((string) ($data['unit'] ?? ''));
+        $isWeighed = $unit === self::WEIGHED_UNIT;
         $barcode = $this->text($data['barcode'] ?? null, 100);
 
         if ($unit === '') {

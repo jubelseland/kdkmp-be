@@ -286,7 +286,7 @@ it('hanya memperlihatkan langkah retur yang memang boleh', function () {
 it('mendaftarkan barang baru dan menerimanya dari halaman yang sama', function () {
     ($this->serve)($this->world->manager)
         ->assertSee(['Penitipan barang', 'Belum ada barang yang terdaftar.'])
-        ->callAction('registerGoods', ['name' => 'Rempeyek', 'category' => 'craft', 'unit' => 'bungkus', 'expiry_alert_days' => 7, 'selling_price' => 12000, 'value' => 10000])
+        ->callAction('registerGoods', ['name' => 'Rempeyek', 'category' => 'craft', 'unit' => 'pack', 'expiry_alert_days' => 7, 'selling_price' => 12000, 'value' => 10000])
         ->assertHasNoActionErrors()
         ->assertSee('Rempeyek');
 

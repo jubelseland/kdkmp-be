@@ -10,6 +10,7 @@ use App\Filament\Support\ConsignmentScreen;
 use App\Models\Member;
 use App\Models\Supplier;
 use App\Services\Consignment\ConsignmentAccess;
+use App\Services\Consignment\ConsignmentProductService;
 use App\Services\Consignment\ConsignmentReceivingService;
 use App\Services\Consignment\SupplierService;
 use App\Support\CurrencyInputHelper;
@@ -20,7 +21,6 @@ use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
@@ -30,7 +30,19 @@ use Illuminate\Database\Eloquent\Builder;
 /** Isian yang dipakai beberapa layar titipan: pilihan penitip, keterangan barang, dan harga. */
 final class ConsignmentForms
 {
-    private const UNITS = ['bungkus', 'pcs', 'buah', 'botol', 'kotak', 'toples', 'ikat', 'pack', 'pasang', 'lembar', 'set'];
+    /** Satuan yang boleh dipilih untuk barang titipan, dengan penjelasannya. */
+    private const UNITS = [
+        'pcs' => ['Pcs', 'barang satuan'],
+        'pack' => ['Pack', 'barang dalam kemasan'],
+        'pasang' => ['Pasang', 'barang berpasangan'],
+        'set' => ['Set', 'kumpulan barang sebagai satu kesatuan'],
+        'lembar' => ['Lembar', 'barang berbentuk lembaran'],
+        ConsignmentProductService::WEIGHED_UNIT => ['Kg', 'berat kilogram'],
+        'gram' => ['Gram', 'berat gram'],
+        'liter' => ['Liter', 'volume cairan'],
+        'meter' => ['Meter', 'panjang barang'],
+        'roll' => ['Roll', 'barang berbentuk gulungan'],
+    ];
 
     /** Bagian koperasi bawaan, persen dari bagian penitip. */
     private const MARKUP_PERCENT = 20;
@@ -181,17 +193,17 @@ final class ConsignmentForms
                     ->live()
                     ->afterStateUpdated(fn (Set $set, ?string $state) => $set('expiry_alert_days', ConsignmentCategory::tryFrom((string) $state)?->defaultAlertDays()))
                     ->helperText(fn (Get $get): ?string => ($category = self::category($get)) ? "Dihitung {$category->scheduleLabel()}." : null),
-                Toggle::make('is_weighed')
-                    ->label('Dijual berdasarkan berat (timbangan)')
-                    ->helperText('Harga diisi per kg. Kasir memasukkan beratnya.')
-                    ->live()
-                    ->visible(! $editing),
                 Select::make('unit')
                     ->label('Satuan')
-                    ->options(array_combine(self::UNITS, array_map(ucfirst(...), self::UNITS)))
-                    ->default('bungkus')
+                    ->options(self::unitOptions())
+                    ->native(false)
+                    ->allowHtml()
+                    ->selectablePlaceholder(false)
+                    ->default('pcs')
                     ->required()
-                    ->visible(fn (Get $get): bool => ! $editing && ! $get('is_weighed')),
+                    ->live()
+                    ->helperText(fn (Get $get): ?string => self::isWeighed($get) ? 'Harga diisi per kg. Kasir memasukkan beratnya.' : null)
+                    ->visible(! $editing),
                 TextInput::make('barcode')
                     ->label('Barcode')
                     ->maxLength(100)
@@ -220,12 +232,11 @@ final class ConsignmentForms
      * Isian harga. Cukup isi bagian penitip: bagian koperasi dan harga jual terhitung, dan tetap boleh diubah.
      * Yang disimpan hanya harga jual dan bagian penitip.
      *
-     * @param  Closure(Get): bool  $isWeighed
      * @return array<int, mixed>
      */
-    public static function prices(Closure $isWeighed): array
+    public static function prices(): array
     {
-        $perUnit = fn (Get $get): string => $isWeighed($get) ? 'per kg' : 'per satuan';
+        $perUnit = fn (Get $get): string => self::isWeighed($get) ? 'per kg' : 'per satuan';
 
         return [
             Grid::make(['default' => 1, 'md' => 2])->schema([
@@ -254,7 +265,7 @@ final class ConsignmentForms
                 ->description('Boleh dikosongkan. Potongan harga ditanggung koperasi, sehingga harga tidak boleh di bawah bagian penitip.')
                 ->collapsed()
                 ->compact()
-                ->hidden($isWeighed)
+                ->hidden(fn (Get $get): bool => self::isWeighed($get))
                 ->schema([
                     self::tiers(),
                     Repeater::make('extra_units')
@@ -381,6 +392,25 @@ final class ConsignmentForms
         $percent = rtrim(rtrim(number_format($share / $payable * 100, 1, ',', '.'), '0'), ',');
 
         return "{$percent}% dari bagian penitip.";
+    }
+
+    /**
+     * Nama satuan dengan penjelasan yang lebih kecil dan pudar di belakangnya.
+     *
+     * @return array<string, string>
+     */
+    private static function unitOptions(): array
+    {
+        return array_map(
+            fn (array $unit): string => "{$unit[0]} <span class=\"text-xs text-gray-400 dark:text-gray-500\">({$unit[1]})</span>",
+            self::UNITS,
+        );
+    }
+
+    /** Barang baru dilihat dari satuannya; barang yang sudah terdaftar dari penandanya. */
+    private static function isWeighed(Get $get): bool
+    {
+        return $get('unit') === ConsignmentProductService::WEIGHED_UNIT || (bool) $get('is_weighed');
     }
 
     private static function members(): Builder

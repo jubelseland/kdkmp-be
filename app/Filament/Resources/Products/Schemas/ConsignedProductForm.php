@@ -9,7 +9,6 @@ use App\Models\Product;
 use App\Services\Consignment\ConsignmentProductService;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Utilities\Get;
 
 /**
  * Isian barang titipan di formulir Produk. Disimpan di kunci sendiri karena sebagian nama isiannya sama dengan
@@ -31,7 +30,7 @@ class ConsignedProductForm
                 ]),
             Section::make('Harga dan bagi hasil')
                 ->description($editing ? 'Harga baru berlaku untuk barang yang belum terjual. Sepakati dulu dengan penitip.' : null)
-                ->schema(ConsignmentForms::prices(fn (Get $get): bool => (bool) $get('is_weighed'))),
+                ->schema(ConsignmentForms::prices()),
         ])->statePath(self::STATE_KEY)->columnSpanFull();
     }
 

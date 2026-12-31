@@ -34,6 +34,7 @@ class ConsignmentSettlementService
         private readonly ConsignmentJournalService $journals,
         private readonly SavingBalanceUsageService $savingUsage,
         private readonly MemberCreditService $credit,
+        private readonly ConsignmentReturnService $returns,
     ) {}
 
     /**
@@ -170,6 +171,8 @@ class ConsignmentSettlementService
             if ($method === ConsignmentSettlement::METHOD_SAVING_DEPOSIT) {
                 $settlement->update(['saving_transaction_id' => $this->deposit($this->depositor($supplier), $settlement, $actor)->id]);
             }
+
+            $this->returns->markPickedUpOnPayment($supplier, $actor);
 
             return $settlement;
         }, ConcurrentUpdate::ATTEMPTS);

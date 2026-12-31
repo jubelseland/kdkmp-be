@@ -363,3 +363,22 @@ it('menutup pesan berhasil sampai ada simpanan berikutnya', function () {
 
     $save()->assertSee('Penitipan tersimpan pukul');
 });
+
+it('mencatat barang retur sudah diambil saat dibayar, lalu statusnya hilang setelah pesan ditutup', function () {
+    $product = ($this->stockDue)();
+    ($this->serve)($this->world->clerk)->set("shelf.{$product->id}", '15')->call('saveCount')->assertHasNoErrors();
+    expect(ConsignmentReturn::sole()->status)->toBe(ConsignmentReturn::STATUS_WAITING);
+
+    $page = ($this->serve)($this->world->treasurer)
+        ->call('askPayment')
+        ->assertSee('Barang retur ikut dicatat sudah diambil.')
+        ->callMountedAction()
+        ->assertSee('Sudah dibayar')
+        ->assertDontSee('Barang retur belum diambil');
+    expect(ConsignmentReturn::sole())->status->toBe(ConsignmentReturn::STATUS_PICKED_UP)->resolved_by->toBe($this->world->treasurer->id);
+
+    $page->unmountAction()
+        ->call('dismissMessage', 'payment', ConsignmentSettlement::sole()->id)
+        ->assertDontSee(['Sudah dibayar', 'telah dibayarkan'])
+        ->assertSee(['Tidak ada yang perlu dibayar.', 'Cetak bukti bayar']);
+});

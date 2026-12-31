@@ -469,7 +469,7 @@ class ServeConsignor extends Page
                 ConsignmentSettlement::METHOD_CASH => 'tunai dari kas bendahara.',
                 ConsignmentSettlement::METHOD_BANK_TRANSFER => 'melalui transfer bank.',
                 default => 'disetor ke Simpanan Sukarela.',
-            })
+            }.($this->waitingReturns()->isNotEmpty() ? ' Barang retur ikut dicatat sudah diambil.' : ''))
             ->modalSubmitActionLabel('Ya, bayar')
             ->modalCancelActionLabel('Batal')
             ->modalAutofocus(fn (): bool => $this->paymentMethod === ConsignmentSettlement::METHOD_BANK_TRANSFER)

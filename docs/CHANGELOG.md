@@ -7,6 +7,7 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+-   **Pembayaran penitip** — setelah penitip dibayar, barang returnya otomatis tercatat sudah diambil. Tulisan *Sudah dibayar* hilang begitu pesannya ditutup. Tidak ada perubahan endpoint maupun migrasi.
 -   **Halaman penitip** — *Penitipan barang* menjadi langkah pertama, pesan berhasil bisa ditutup, dan supplier perorangan bisa diberi email (boleh kosong). Tidak ada perubahan endpoint maupun migrasi.
 -   **Satuan barang titipan** — pilihannya menjadi Pcs, Pack, Pasang, Set, Lembar, Kg, Gram, Liter, Meter, dan Roll. Memilih Kg otomatis menjadikannya barang timbangan. Barang yang sudah terdaftar tidak berubah. Tidak ada perubahan endpoint maupun migrasi.
 -   **Kasir: bayar dengan keyboard** — di jendela Pembayaran (online dan offline), panah bawah memilih nominal uang, Enter mengisinya, dan Enter sekali lagi membayar. Tidak ada perubahan endpoint maupun migrasi.

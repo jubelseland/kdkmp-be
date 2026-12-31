@@ -65,6 +65,9 @@ class ServeConsignor extends Page
         ConsignmentSettlement::METHOD_SAVING_DEPOSIT => 'Simpanan Sukarela',
     ];
 
+    /** Sisanya dibuka lewat "Tampilkan … barang lainnya", supaya daftarnya tidak panjang. */
+    public const VISIBLE_GOODS = 3;
+
     protected static string $resource = SupplierResource::class;
 
     protected string $view = 'filament.consignment.serve-consignor';
@@ -94,6 +97,12 @@ class ServeConsignor extends Page
 
     /** @var array<int, string> */
     public array $expiryDates = [];
+
+    /** @var list<int> Nomor barang yang ditaruh di atas: yang baru didaftarkan, lalu isi titipan terakhir. */
+    #[Locked]
+    public array $leadingGoods = [];
+
+    public bool $showsAllGoods = false;
 
     /** Jumlahnya terisi dari titipan terakhir. */
     #[Locked]
@@ -554,11 +563,12 @@ class ServeConsignor extends Page
         $this->resetErrorBag();
         $lines = [];
 
-        foreach ($this->goods() as $product) {
+        foreach ($this->goods() as $position => $product) {
             $typed = trim((string) ($this->deliveries[$product->id] ?? ''));
             $quantity = ConsignmentQuantity::fromInput($product, $typed === '' ? 0 : $typed);
 
             if ($quantity === null) {
+                $this->showsAllGoods = $this->showsAllGoods || $position >= self::VISIBLE_GOODS;
                 $this->reject("Jumlah {$product->name} belum benar.", "deliveries.{$product->id}");
 
                 return;
@@ -571,6 +581,7 @@ class ServeConsignor extends Page
             $expiresOn = $this->expiryDates[$product->id] ?? null;
 
             if (blank($expiresOn) && $product->consignment_category->requiresExpiryDate()) {
+                $this->showsAllGoods = $this->showsAllGoods || $position >= self::VISIBLE_GOODS;
                 $this->reject("Isi tanggal kedaluwarsa {$product->name}.", "expiryDates.{$product->id}");
 
                 return;
@@ -616,6 +627,7 @@ class ServeConsignor extends Page
             ->action(function (array $data): void {
                 $product = ConsignmentScreen::attempt('Barang belum disimpan', fn () => app(ConsignmentProductService::class)->register($this->record, $data, $data, ConsignmentScreen::user()));
                 $this->prepareDelivery($product, '');
+                array_unshift($this->leadingGoods, $product->id);
                 ConsignmentScreen::success("{$product->name} didaftarkan", 'Selanjutnya, isi jumlah barang yang dititipkan.');
             });
     }
@@ -633,6 +645,8 @@ class ServeConsignor extends Page
         $last = $this->receipts()->with('items')->latest('id')->first();
         $quantities = $last === null || $last->received_at->isToday() ? collect() : $last->items->groupBy('product_id')->map->sum('quantity');
         $this->isPrefilled = false;
+        $this->showsAllGoods = false;
+        $this->leadingGoods = $last?->items->pluck('product_id')->unique()->values()->all() ?? [];
 
         foreach ($this->goods() as $product) {
             $quantity = (int) $quantities->get($product->id);
@@ -654,10 +668,14 @@ class ServeConsignor extends Page
         return ConsignmentReceipt::query()->active()->where('supplier_id', $this->record->id);
     }
 
-    /** @return Collection<int, Product> */
+    /** @return Collection<int, Product> Yang biasa dititipkan lebih dahulu, lalu menurut nama. */
     private function goods(): Collection
     {
-        return $this->record->consignedProducts()->where('is_active', true)->orderBy('name')->get();
+        $order = array_flip($this->leadingGoods);
+
+        return $this->record->consignedProducts()->where('is_active', true)->orderBy('name')->get()
+            ->sortBy(fn (Product $product): int => $order[$product->id] ?? PHP_INT_MAX)
+            ->values();
     }
 
     /**
@@ -675,6 +693,7 @@ class ServeConsignor extends Page
     private function reject(string $message, string $field): void
     {
         $this->addError($field, $message);
-        $this->js("document.getElementById('{$field}')?.focus()");
+        // Ditunda sebentar: isian yang tadinya tersembunyi baru bisa dipilih setelah daftarnya terbuka.
+        $this->js("setTimeout(() => document.getElementById('{$field}')?.focus(), 200)");
     }
 }

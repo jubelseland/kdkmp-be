@@ -1,5 +1,10 @@
 @php
+    use App\Filament\Resources\Consignments\Suppliers\Pages\ServeConsignor;
     use App\Support\ConsignmentQuantity;
+
+    $otherGoods = $goods->slice(ServeConsignor::VISIBLE_GOODS)
+        ->map(fn ($product): array => ['id' => $product->id, 'name' => $product->name, 'unit' => ConsignmentQuantity::unitLabel($product)])
+        ->values();
 @endphp
 
 <li class="space-y-4 py-5">
@@ -18,7 +23,14 @@
             @endif
 
             @foreach ($goods as $product)
-                <div wire:key="titip-{{ $product->id }}" class="flex flex-wrap items-start gap-x-6 gap-y-3">
+                @php
+                    $isOther = $loop->index >= ServeConsignor::VISIBLE_GOODS;
+                @endphp
+                <div
+                    wire:key="titip-{{ $product->id }}-{{ $isOther ? 'lainnya' : 'atas' }}"
+                    @if ($isOther) x-data x-show="$wire.showsAllGoods" x-cloak @endif
+                    class="flex flex-wrap items-start gap-x-6 gap-y-3"
+                >
                     <p class="basis-full font-semibold xl:flex-1 xl:basis-0 xl:pt-8">{{ $product->name }}</p>
                     <label class="space-y-1">
                         <span class="block text-sm text-gray-600 dark:text-gray-400">Jumlah</span>
@@ -49,6 +61,38 @@
                     @endif
                 </div>
             @endforeach
+
+            @if ($otherGoods->isNotEmpty())
+                <div wire:key="barang-lainnya-{{ $otherGoods->pluck('id')->join('-') }}" x-data="{ others: @js($otherGoods) }" class="space-y-1">
+                    <x-filament::link
+                        tag="button"
+                        icon="heroicon-m-chevron-down"
+                        icon-position="after"
+                        aria-expanded="false"
+                        class="py-2"
+                        x-show="! $wire.showsAllGoods"
+                        x-on:click="$wire.showsAllGoods = true"
+                    >Tampilkan {{ $otherGoods->count() }} barang lainnya</x-filament::link>
+                    <x-filament::link
+                        tag="button"
+                        icon="heroicon-m-chevron-up"
+                        icon-position="after"
+                        aria-expanded="true"
+                        class="py-2"
+                        x-show="$wire.showsAllGoods"
+                        x-cloak
+                        x-on:click="$wire.showsAllGoods = false"
+                    >Tampilkan {{ ServeConsignor::VISIBLE_GOODS }} barang saja</x-filament::link>
+                    {{-- Barang yang tidak terlihat tetap ikut tersimpan, jadi yang sudah berisi disebutkan. --}}
+                    <p
+                        class="text-sm text-gray-600 dark:text-gray-400"
+                        x-data="{ get filled() { return this.others.filter((item) => /[^0.,\s]/.test($wire.deliveries[item.id] ?? '')).map((item) => `${item.name} ${$wire.deliveries[item.id]} ${item.unit}`).join(', ') } }"
+                        x-show="! $wire.showsAllGoods && filled"
+                        x-cloak
+                        x-text="`Sudah diisi: ${filled}`"
+                    ></p>
+                </div>
+            @endif
 
             @if ($goods->isEmpty())
                 <p class="text-gray-600 dark:text-gray-400">Belum ada barang yang terdaftar.</p>

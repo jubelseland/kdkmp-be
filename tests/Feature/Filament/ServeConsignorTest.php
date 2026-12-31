@@ -382,3 +382,29 @@ it('mencatat barang retur sudah diambil saat dibayar, lalu statusnya hilang sete
         ->assertDontSee(['Sudah dibayar', 'telah dibayarkan'])
         ->assertSee(['Tidak ada yang perlu dibayar.', 'Cetak bukti bayar']);
 });
+
+it('mendahulukan barang yang terakhir dititipkan dan membuka daftar bila isian yang salah tersembunyi', function () {
+    $goods = collect(['Anyaman', 'Bakul', 'Caping', 'Dompet', 'Ember'])
+        ->mapWithKeys(fn (string $name): array => [$name => $this->world->product($name, ['category' => 'craft', 'unit' => 'pcs'])]);
+    ($this->serve)($this->world->clerk)
+        ->assertSee('Tampilkan 2 barang lainnya')
+        ->assertSeeInOrder(['Anyaman', 'Bakul', 'Caping', 'Dompet', 'Ember'])
+        ->set("deliveries.{$goods['Ember']->id}", 'x')
+        ->call('saveDelivery')
+        ->assertHasErrors("deliveries.{$goods['Ember']->id}")
+        ->assertSet('showsAllGoods', true)
+        ->set("deliveries.{$goods['Ember']->id}", '4')
+        ->call('saveDelivery')
+        ->assertHasNoErrors()
+        ->assertSet('showsAllGoods', false)
+        ->assertSeeInOrder(['Ember', 'Anyaman', 'Bakul', 'Caping', 'Dompet']);
+    expect($goods['Ember']->refresh()->stock_quantity)->toBe(4);
+});
+
+it('tidak menampilkan tombol barang lainnya bila barangnya tiga', function () {
+    foreach (['Anyaman', 'Bakul', 'Caping'] as $name) {
+        $this->world->product($name, ['category' => 'craft', 'unit' => 'pcs']);
+    }
+
+    ($this->serve)($this->world->clerk)->assertSee('Caping')->assertDontSee('barang lainnya');
+});

@@ -128,11 +128,11 @@ final class ConsignmentForms
                     ->required()
                     ->maxLength(20),
                 TextInput::make('email')
-                    ->label('Email PIC')
+                    ->label(fn (Get $get): string => $type($get) === SupplierType::Business ? 'Email PIC' : 'Email')
+                    ->helperText(fn (Get $get): ?string => $type($get) === SupplierType::Individual ? 'Boleh dikosongkan.' : null)
                     ->email()
-                    ->required()
-                    ->maxLength(255)
-                    ->visible(fn (Get $get): bool => $type($get) === SupplierType::Business),
+                    ->required(fn (Get $get): bool => $type($get) === SupplierType::Business)
+                    ->maxLength(255),
             ]),
             Checkbox::make('is_member')
                 ->label('Supplier ini anggota koperasi')

@@ -38,12 +38,13 @@ use Filament\Schemas\Components\Section;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use RuntimeException;
 
 /**
- * Melayani satu penitip dari atas ke bawah: hitung sisa barang, pembayaran, lalu penitipan barang. Tiap langkah disimpan sendiri dan
+ * Melayani satu penitip dari atas ke bawah: penitipan barang, hitung sisa barang, lalu pembayaran. Tiap langkah disimpan sendiri dan
  * boleh dilewati.
  *
  * Catatan yang dilihat petugas disimpan di properti terkunci. Bila berubah sebelum disimpan, misalnya karena ada
@@ -172,9 +173,32 @@ class ServeConsignor extends Page
         ];
     }
 
+    /** Tutup pesan berhasil. Yang tersimpan diingat selama sesi login; simpanan berikutnya menampilkan pesan baru. */
+    public function dismissMessage(string $step, ?int $id = null): void
+    {
+        if ($step === 'count') {
+            $this->countResult = null;
+        } elseif (in_array($step, ['payment', 'delivery'], true)) {
+            session()->put($this->dismissedKey($step), $id);
+        }
+    }
+
+    private function isDismissed(string $step, ?Model $saved): bool
+    {
+        return $saved !== null && session($this->dismissedKey($step)) === $saved->getKey();
+    }
+
+    private function dismissedKey(string $step): string
+    {
+        return "consignment_dismissed.{$step}.{$this->record->id}";
+    }
+
     /** @return array<string, mixed> */
     protected function getViewData(): array
     {
+        $settlement = $this->settlements()->whereDateFrom('paid_at', today())->latest('id')->first();
+        $receipt = $this->receipts()->whereDateFrom('received_at', today())->latest('id')->first();
+
         return [
             'canCount' => ConsignmentScreen::allows(ConsignmentAccess::PERMISSION_RECEIVE),
             'canReturn' => ConsignmentScreen::allows(ConsignmentAccess::PERMISSION_RETURN),
@@ -183,13 +207,15 @@ class ServeConsignor extends Page
             'hasDueGoods' => $this->hasDueGoods(),
             'returns' => $this->waitingReturns(),
             'methods' => $this->paymentMethods(),
-            'settlement' => $this->settlements()->whereDateFrom('paid_at', today())->latest('id')->first(),
+            'settlement' => $settlement,
+            'isPaymentMessageShown' => $settlement && ! $this->isDismissed('payment', $settlement),
             'goods' => $this->goods(),
-            'receipt' => $this->receipts()->whereDateFrom('received_at', today())->latest('id')->first(),
+            'receipt' => $receipt,
+            'isDeliveryMessageShown' => $receipt && ! $this->isDismissed('delivery', $receipt),
         ];
     }
 
-    // ---- 1. Hitung sisa barang
+    // ---- 2. Hitung sisa barang
 
     public function saveCount(): void
     {
@@ -269,7 +295,7 @@ class ServeConsignor extends Page
     }
 
     /**
-     * Barang di langkah pertama beserta kekurangannya menurut angka yang diketik. Yang belum waktunya hanya tampil bila
+     * Barang di langkah hitung sisa beserta kekurangannya menurut angka yang diketik. Yang belum waktunya hanya tampil bila
      * penitip mau mengambil uangnya sekarang.
      *
      * @return array<int, array<string, mixed>>
@@ -416,7 +442,7 @@ class ServeConsignor extends Page
         return ConsignmentReturn::query()->with('product')->where('supplier_id', $this->record->id);
     }
 
-    // ---- 2. Pembayaran
+    // ---- 3. Pembayaran
 
     /** Periksa dulu, baru buka jendela konfirmasinya. */
     public function askPayment(): void
@@ -521,7 +547,7 @@ class ServeConsignor extends Page
             : array_diff_key(self::PAYMENT_METHODS, [ConsignmentSettlement::METHOD_SAVING_DEPOSIT => true]);
     }
 
-    // ---- 3. Penitipan barang
+    // ---- 1. Penitipan barang
 
     public function saveDelivery(): void
     {

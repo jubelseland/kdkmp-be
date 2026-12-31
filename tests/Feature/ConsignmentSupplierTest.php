@@ -40,6 +40,11 @@ beforeEach(function () {
     };
 });
 
+it('menyimpan email perorangan bila diisi dan menolak yang salah', function () {
+    expect(($this->save)([...$this->person, 'email' => 'budi@contoh.test'])->email)->toBe('budi@contoh.test')
+        ->and(fn () => ($this->save)([...$this->person, 'email' => 'bukan-email']))->toThrow(RuntimeException::class, 'Email belum benar');
+});
+
 it('menyimpan perorangan bukan anggota dan badan usaha dengan email PIC', function () {
     $person = ($this->save)($this->person);
     $business = ($this->save)(['type' => 'business', 'identity_number' => '1234567890123', 'name' => 'CV Rasa Nusantara', 'phone' => '021-5551234', 'email' => 'pic@rasa.test']);

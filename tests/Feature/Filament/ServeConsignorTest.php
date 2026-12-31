@@ -342,3 +342,24 @@ it('menampilkan tugas hari ini di daftar penitip dan menu yang ringkas', functio
         ->assertCanSeeTableRecords([$this->world->siti])
         ->assertSeeInOrder(['Penitip', 'Riwayat', 'Laporan']);
 });
+
+it('menampilkan penitipan barang sebagai langkah pertama', function () {
+    ($this->serve)($this->world->manager)
+        ->assertSeeInOrder(['Penitipan barang', 'Hitung sisa barang', 'Pembayaran']);
+});
+
+it('menutup pesan berhasil sampai ada simpanan berikutnya', function () {
+    $basket = $this->world->product('Anyaman', ['category' => 'craft', 'unit' => 'pcs']);
+    $save = fn () => ($this->serve)($this->world->clerk)->set("deliveries.{$basket->id}", '5')->call('saveDelivery');
+
+    $save()->assertSee('Penitipan tersimpan pukul')
+        ->unmountAction()
+        ->call('dismissMessage', 'delivery', ConsignmentReceipt::query()->latest('id')->value('id'))
+        ->assertDontSee('Penitipan tersimpan pukul')
+        ->assertSee('Cetak nota');
+
+    // Tetap tertutup setelah halaman dimuat ulang.
+    ($this->serve)($this->world->clerk)->assertDontSee('Penitipan tersimpan pukul');
+
+    $save()->assertSee('Penitipan tersimpan pukul');
+});

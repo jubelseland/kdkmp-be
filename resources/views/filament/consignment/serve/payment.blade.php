@@ -8,7 +8,7 @@
 
 <li class="space-y-4 py-5">
     @include('filament.consignment.serve.heading', [
-        'number' => 2,
+        'number' => 3,
         'title' => 'Pembayaran',
         'aside' => match (true) {
             $amount > 0 => ConsignmentScreen::money($amount),
@@ -50,7 +50,8 @@
 
         @include('filament.consignment.serve.message', [
             'fields' => ['payment'],
-            'success' => $settlement ? ConsignmentScreen::money($settlement->amount).' telah dibayarkan ('.$this::PAYMENT_METHODS[$settlement->method].') pukul '.$settlement->paid_at->format('H.i').'.' : null,
+            'success' => $isPaymentMessageShown ? ConsignmentScreen::money($settlement->amount).' telah dibayarkan ('.$this::PAYMENT_METHODS[$settlement->method].') pukul '.$settlement->paid_at->format('H.i').'.' : null,
+            'dismiss' => "dismissMessage('payment', {$settlement?->id})",
         ])
 
         @if (! $isWaiting && $uncounted > 0)

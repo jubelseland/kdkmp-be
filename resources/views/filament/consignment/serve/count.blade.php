@@ -9,7 +9,7 @@
 @endphp
 
 <li class="space-y-4 py-5">
-    @include('filament.consignment.serve.heading', ['number' => 1, 'title' => 'Hitung sisa barang'])
+    @include('filament.consignment.serve.heading', ['number' => 2, 'title' => 'Hitung sisa barang'])
 
     @foreach ($countRows as $id => $row)
         @php
@@ -23,7 +23,7 @@
                     <p class="font-semibold">{{ $row['name'] }}</p>
                     <p class="text-gray-600 dark:text-gray-400">
                         @if ($row['expected'] < 0)
-                            {{ $sold }}, lebih {{ $quantity(-$row['expected']) }} dari jumlah yang dititipkan. Catat penitipannya terlebih dahulu di langkah 3.
+                            {{ $sold }}, lebih {{ $quantity(-$row['expected']) }} dari jumlah yang dititipkan. Catat penitipannya terlebih dahulu di langkah 1.
                         @else
                             {{ $sold }}, sisa menurut catatan {{ $quantity($row['expected']) }}
                         @endif
@@ -128,7 +128,7 @@
             <p class="text-gray-600 dark:text-gray-400">Penghitungan dilakukan oleh petugas toko.</p>
         @endif
 
-        @include('filament.consignment.serve.message', ['fields' => ['shelf.*', 'causes.*', 'count'], 'success' => $this->countResult])
+        @include('filament.consignment.serve.message', ['fields' => ['shelf.*', 'causes.*', 'count'], 'success' => $this->countResult, 'dismiss' => "dismissMessage('count')"])
 
         @if ($canCount && ($countRows !== [] || $hasEarlyGoods))
             <div class="flex flex-wrap items-center gap-3">

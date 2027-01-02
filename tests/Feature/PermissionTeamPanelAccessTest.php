@@ -1,15 +1,23 @@
 <?php
 
+use App\Enums\Affiliation;
 use App\Enums\CooperativeType;
+use App\Enums\RoleAudience;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Resources\Members\MemberResource;
 use App\Filament\Resources\Roles\RoleResource;
+use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\UserResource;
 use App\Models\Cooperative;
+use App\Models\District;
+use App\Models\Province;
+use App\Models\Regency;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\Village;
 use App\Support\PermissionTeam;
 use Filament\Facades\Filament;
+use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 
 it('pengelola koperasi dengan role lengkap dapat membuka panel admin tenant', function () {
@@ -161,3 +169,68 @@ it('members tetap boleh diakses setelah roles kosong ter-cache di team global', 
     $this->get(MemberResource::getUrl('index', panel: 'admin', tenant: $cooperative))
         ->assertSuccessful();
 });
+
+it('peran ikut pindah saat ops mengubah koperasi atau jenis akun pengguna', function (string $from, string $to) {
+    $village = Village::create([
+        'code' => '3603012001',
+        'name' => 'Desa Tujuan',
+        'district_id' => District::create([
+            'code' => '360301',
+            'name' => 'Kecamatan Tujuan',
+            'regency_id' => Regency::create([
+                'code' => '3603',
+                'name' => 'Kabupaten Tujuan',
+                'province_id' => Province::create(['code' => '36', 'name' => 'Provinsi Tujuan'])->id,
+            ])->id,
+        ])->id,
+    ]);
+    $cooperatives = collect(['kdkmp' => CooperativeType::KDKMP, 'eksisting' => CooperativeType::Umum])
+        ->map(fn (CooperativeType $type, string $name): Cooperative => Cooperative::query()->create([
+            'village_id' => $village->id,
+            'name' => "Koperasi {$name}",
+            'type' => $type,
+            'status' => 'active',
+            'slug' => "koperasi-{$name}-".uniqid(),
+        ]));
+
+    PermissionTeam::activate(PermissionTeam::GLOBAL_ID);
+    $cooperativeRole = Role::findOrCreate('pengurus-pindah', 'web', RoleAudience::Cooperative);
+    $dinasRole = Role::findOrCreate('dinas-pindah', 'web', RoleAudience::Platform);
+    $user = User::factory()->create([
+        'affiliation' => $from === 'dinas' ? Affiliation::Dinas : Affiliation::Cooperative,
+        'cooperative_id' => $cooperatives->get($from)?->id,
+        'status' => User::STATUS_APPROVED,
+    ]);
+    PermissionTeam::syncUserRoles($user, [$from === 'dinas' ? $dinasRole->id : $cooperativeRole->id]);
+
+    $this->actingAs(User::factory()->ops()->create());
+    Filament::setCurrentPanel(Filament::getPanel('ops'));
+
+    $page = Livewire::test(EditUser::class, ['record' => $user->getRouteKey()]);
+
+    if ($to === 'dinas') {
+        $page->set('data.affiliation', Affiliation::Dinas->value)
+            ->set('data.roles', [$dinasRole->id]);
+    } else {
+        $page->set('data.affiliation', Affiliation::Cooperative->value)
+            ->set('data.village_id', $village->id)
+            ->set('data.cooperative_id', $cooperatives[$to]->id);
+    }
+
+    if ($from === 'dinas') {
+        $page->set('data.roles', [$cooperativeRole->id]);
+    }
+
+    $page->call('save')->assertHasNoFormErrors();
+
+    $user = $user->fresh();
+    $targetTeamId = $cooperatives->get($to)?->id ?? PermissionTeam::GLOBAL_ID;
+
+    expect($user->cooperative_id)->toBe($cooperatives->get($to)?->id)
+        ->and($user->assignedRoles->pluck('pivot.team_id')->all())->toBe([$targetTeamId]);
+})->with([
+    'kdkmp ke eksisting' => ['kdkmp', 'eksisting'],
+    'eksisting ke kdkmp' => ['eksisting', 'kdkmp'],
+    'koperasi ke dinas' => ['kdkmp', 'dinas'],
+    'dinas ke koperasi' => ['dinas', 'eksisting'],
+]);

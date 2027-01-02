@@ -6,6 +6,7 @@ use App\Filament\Actions\ImpersonateUser;
 use App\Filament\Resources\Users\UserResource;
 use App\Models\Cooperative;
 use App\Models\User;
+use App\Support\PermissionTeam;
 use App\Support\UserDirectory;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ForceDeleteAction;
@@ -63,5 +64,17 @@ class EditUser extends EditRecord
         }
 
         return UserDirectory::normalize($actor, $data, $record);
+    }
+
+    /**
+     * Form menyimpan peran sebelum koperasi yang baru tersimpan, jadi peran disusulkan ke koperasi itu.
+     */
+    protected function afterSave(): void
+    {
+        $record = $this->getRecord();
+
+        if ($record instanceof User && $record->wasChanged('cooperative_id')) {
+            PermissionTeam::syncUserRoles($record, $record->assignedRoles()->allRelatedIds()->all());
+        }
     }
 }

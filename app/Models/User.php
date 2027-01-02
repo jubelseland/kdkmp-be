@@ -5,6 +5,7 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Enums\Affiliation;
 use App\Enums\CooperativeType;
+use App\Support\Brand;
 use App\Support\MediaUrl;
 use App\Support\PermissionTeam;
 use App\Support\PhoneNumber;
@@ -226,7 +227,7 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, HasTenant
      */
     public function canAccessPanel(Panel $panel): bool
     {
-        if ($this->status !== self::STATUS_APPROVED) {
+        if ($this->status !== self::STATUS_APPROVED || Brand::closesPanel($panel->getId())) {
             return false;
         }
 

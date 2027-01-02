@@ -25,6 +25,7 @@ return [
             'primary_color' => null,
             'shell_color' => null,
             'simkopdes_badge' => true,
+            'closed_panels' => [],
         ],
 
         'digikop' => [
@@ -36,6 +37,8 @@ return [
             'primary_color' => '#0b3a6e',
             'shell_color' => '#072845',
             'simkopdes_badge' => false,
+            // superadmin-umum tetap dibuka: berita, data koperasi, COA, jenis SHU, dan reset data hanya ada di sana.
+            'closed_panels' => ['admin', 'superadmin', 'pimpinan'],
         ],
     ],
 

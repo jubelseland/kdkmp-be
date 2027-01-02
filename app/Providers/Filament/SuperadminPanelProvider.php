@@ -20,6 +20,7 @@ use App\Filament\Resources\ShuAllocationTypes\ShuAllocationTypeResource;
 use App\Filament\Resources\Users\UserResource;
 use App\Filament\Resources\Villages\VillageResource;
 use App\Filament\Superadmin\Pages\Dashboard;
+use App\Http\Middleware\EnsurePanelIsOpen;
 use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\Actions\Logout;
 use App\Livewire\UpdatePassword;
@@ -103,6 +104,7 @@ class SuperadminPanelProvider extends PanelProvider
                 AccountWidget::class,
             ])
             ->middleware([
+                EnsurePanelIsOpen::class,
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
                 StartSession::class,

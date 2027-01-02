@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\AvatarProviders\InitialsAvatarProvider;
 use App\Filament\Navigation\CooperativeMenu;
+use App\Http\Middleware\EnsurePanelIsOpen;
 use App\Http\Middleware\RejectClosedCooperative;
 use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\Actions\Logout;
@@ -85,6 +86,7 @@ class AdminPanelProvider extends PanelProvider
                 // FilamentInfoWidget::class,
             ])
             ->middleware([
+                EnsurePanelIsOpen::class,
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
                 StartSession::class,

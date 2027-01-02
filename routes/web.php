@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\CooperativeType;
 use App\Http\Controllers\JournalEntryPdfController;
 use App\Http\Controllers\MarsController;
 use App\Http\Controllers\MediaController;
@@ -11,9 +10,9 @@ use App\Http\Controllers\RatMinutesPdfController;
 use App\Http\Controllers\SitemapController;
 use App\Models\Article;
 use App\Models\User;
+use App\Support\AuthPanelRedirect;
 use App\Support\Brand;
 use App\Support\LandingStats;
-use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Features;
@@ -91,21 +90,7 @@ Route::get('dashboard', function () {
         return redirect()->route('login');
     }
 
-    if ($user->isPimpinan()) {
-        return redirect(Filament::getPanel('pimpinan')->getUrl());
-    }
-
-    if ($user->isOps()) {
-        return redirect(Filament::getPanel('ops')->getUrl());
-    }
-
-    if ($user->canAccessDinasWorkspace()) {
-        return redirect(Filament::getPanel('superadmin')->getUrl());
-    }
-
-    return $user->cooperative?->type === CooperativeType::Umum
-        ? redirect(Filament::getPanel('koperasi')->getUrl())
-        : redirect(Filament::getPanel('admin')->getUrl());
+    return redirect(AuthPanelRedirect::urlFor($user));
 })
     ->middleware(['auth', 'verified'])
     ->name('dashboard');

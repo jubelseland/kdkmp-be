@@ -6,6 +6,7 @@ use App\Filament\AvatarProviders\InitialsAvatarProvider;
 use App\Filament\Pimpinan\Pages\Dashboard;
 use App\Filament\Resources\Cooperatives\CooperativeResource;
 use App\Filament\Resources\Cooperatives\Resources\Monitorings\MonitoringResource;
+use App\Http\Middleware\EnsurePanelIsOpen;
 use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\Actions\Logout;
 use App\Livewire\UpdatePassword;
@@ -67,6 +68,7 @@ class PimpinanPanelProvider extends PanelProvider
                 MonitoringResource::class,
             ])
             ->middleware([
+                EnsurePanelIsOpen::class,
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
                 StartSession::class,

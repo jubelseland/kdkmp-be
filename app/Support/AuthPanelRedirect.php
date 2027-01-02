@@ -30,10 +30,10 @@ final class AuthPanelRedirect
         }
 
         if ($user->canAccessDinasWorkspace()) {
-            return Filament::getPanel('superadmin')->getUrl();
+            return Filament::getPanel(Brand::closesPanel('superadmin') ? 'superadmin-umum' : 'superadmin')->getUrl();
         }
 
-        if ($authPortal === 'kdkmp') {
+        if ($authPortal === 'kdkmp' && ! Brand::closesPanel('admin')) {
             return Filament::getPanel('admin')->getUrl();
         }
 

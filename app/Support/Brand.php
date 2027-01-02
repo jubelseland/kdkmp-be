@@ -87,6 +87,14 @@ final class Brand
     }
 
     /**
+     * Panel yang tidak dipakai brand ini tetap terdaftar karena dirujuk kode bersama, tetapi aksesnya ditutup.
+     */
+    public static function closesPanel(string $panelId): bool
+    {
+        return in_array($panelId, (array) self::value('closed_panels'), true);
+    }
+
+    /**
      * Brand yang tidak dikenal (salah ketik di .env) jatuh ke tampilan bawaan.
      */
     private static function value(string $key): mixed

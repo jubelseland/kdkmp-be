@@ -50,3 +50,11 @@ it('overrides the frame colour only for a brand that sets one', function () {
     expect(FilamentView::renderHook(PanelsRenderHook::HEAD_END)->toHtml())
         ->toContain('html .fi-body.fi-body{--app-shell-color:#072845}');
 });
+
+it('closes no panel for the default brand', function () {
+    config(['brand.current' => 'default']);
+
+    foreach (['admin', 'koperasi', 'ops', 'pimpinan', 'superadmin', 'superadmin-umum'] as $panelId) {
+        expect(Brand::closesPanel($panelId))->toBeFalse();
+    }
+});

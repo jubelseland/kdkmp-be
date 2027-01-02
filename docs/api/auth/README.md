@@ -57,6 +57,7 @@ Alias legacy: `/api/auth` (deprecated).
 | GET | `/auth/profile` | ✅ | Profil user |
 | PUT | `/auth/profile` | ✅ | Ubah data anggota aktif (+ foto) |
 | GET | `/auth/member-options` | ❌ | Pilihan pekerjaan dan pendidikan |
+| GET | `/auth/employment-options` | ✅ | Pilihan status pegawai dan OPD (koperasi pegawai) |
 | GET | `/auth/membership-terms` | ✅ | Syarat keanggotaan + nominal simpanan |
 | PUT | `/auth/email` | ✅ | Ganti email |
 | PUT | `/auth/phone` | ✅ | Ganti nomor HP: kirim kode ke nomor baru |
@@ -251,6 +252,8 @@ Header: `Authorization: Bearer {token}`
 
 **200** — `data` = User resource (+ `member` jika ada).
 
+Di koperasi pegawai, `member.employment` berisi `status`, `status_label`, `agency` (`id`, `name`), `nip`, `grade`, dan `service_end_date`; `null` bila belum diisi. Di koperasi lain kolom ini tidak ada. Hanya bisa dibaca: perubahan dilakukan pengurus.
+
 ---
 
 ## 5. Update profil
@@ -401,6 +404,38 @@ Code error sama seperti verify-otp bila token bermasalah.
 | `terms_version` | ❌ (akan diwajibkan) | `version` dari `GET /auth/membership-terms` yang disetujui pengguna; versi lama ditolak `422` |
 | `occupation`, `education` | ❌ | Pilihan dari `GET /auth/member-options` |
 | `monthly_income`, `emergency_contact_*` | ❌ | |
+| `employment_status` | Koperasi pegawai | `pns`, `pppk`, `non_asn`, atau `retired` |
+| `agency_id` | Koperasi pegawai | OPD dari `GET /auth/employment-options`; opsional untuk `retired` |
+| `nip` | `pns` dan `pppk` | 18 angka, boleh dengan spasi; unik per koperasi |
+| `grade` | ❌ | Golongan sesuai statusnya |
+| `service_end_date` | ❌ | Tanggal pensiun atau akhir kontrak, `YYYY-MM-DD` |
+
+### Data kepegawaian (koperasi pegawai)
+
+`GET /api/v1/auth/employment-options`, panggil sebelum menampilkan form:
+
+```json
+{
+  "success": true,
+  "data": {
+    "enabled": true,
+    "statuses": [
+      {
+        "value": "pns",
+        "label": "PNS",
+        "requires_nip": true,
+        "requires_agency": true,
+        "grades": ["I/a", "I/b"],
+        "service_end_date_label": "Tanggal Pensiun"
+      }
+    ],
+    "agencies": [{ "id": 1, "name": "Dinas Pendidikan", "code": "DINDIK" }]
+  }
+}
+```
+
+- `enabled: false`: sembunyikan bagian kepegawaian. Kolomnya diabaikan bila tetap dikirim.
+- `enabled: true`: `employment_status` wajib. Ikuti `requires_nip`, `requires_agency`, dan `grades` dari status yang dipilih. Bila `grades` kosong, sembunyikan golongan.
 
 **200** — `data` = Member resource. Status menunggu approval admin.  
 `GET /api/v1/auth/membership-terms` mengembalikan `version`, `is_draft`, `title`, `sections[]` (`title`, `points[]`), dan `savings` (`pokok`, `wajib`; `null` = koperasi belum mengatur nominalnya).

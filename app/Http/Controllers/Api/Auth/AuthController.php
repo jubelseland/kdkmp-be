@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Auth;
 
 use App\Enums\Education;
+use App\Enums\EmploymentStatus;
 use App\Enums\Occupation;
 use App\Exceptions\AuthOperationException;
 use App\Http\Controllers\Controller;
@@ -27,6 +28,7 @@ use App\Http\Requests\Auth\VerifyRegistrationOtpRequest;
 use App\Http\Resources\Auth\CooperativeListResource;
 use App\Http\Resources\Auth\MemberResource;
 use App\Http\Resources\Auth\UserResource;
+use App\Models\Agency;
 use App\Models\Member;
 use App\Repositories\Contracts\CooperativeRepositoryInterface;
 use App\Services\Auth\AuthAccountService;
@@ -37,12 +39,14 @@ use App\Services\Auth\PasswordResetService;
 use App\Services\Auth\PhoneVerificationService;
 use App\Services\Auth\UserRegistrationService;
 use App\Services\CacheService;
+use App\Services\Employment\EmploymentAccess;
 use App\Services\MembershipTermsService;
 use App\Traits\ApiResponse;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
@@ -297,6 +301,36 @@ class AuthController extends Controller
     }
 
     /**
+     * Pilihan data kepegawaian untuk form anggota koperasi pegawai
+     * GET /api/auth/employment-options
+     */
+    public function getEmploymentOptions(Request $request, EmploymentAccess $access): JsonResponse
+    {
+        $cooperativeId = $request->user()?->cooperative_id;
+
+        if (! $access->enabledFor($cooperativeId)) {
+            return $this->successResponse(['enabled' => false, 'statuses' => [], 'agencies' => []]);
+        }
+
+        return $this->successResponse([
+            'enabled' => true,
+            'statuses' => array_map(fn (EmploymentStatus $status): array => [
+                'value' => $status->value,
+                'label' => $status->label(),
+                'requires_nip' => $status->requiresNip(),
+                'requires_agency' => $status->requiresAgency(),
+                'grades' => $status->grades(),
+                'service_end_date_label' => $status->serviceEndDateLabel(),
+            ], EmploymentStatus::cases()),
+            'agencies' => Agency::query()
+                ->where('cooperative_id', $cooperativeId)
+                ->active()
+                ->orderBy('name')
+                ->get(['id', 'name', 'code']),
+        ]);
+    }
+
+    /**
      * Get all provinces (with caching)
      */
     public function getProvinces(): JsonResponse
@@ -432,6 +466,7 @@ class AuthController extends Controller
                     'ktp_photo' => $request->file('ktp_photo'),
                     'selfie_photo' => $request->file('selfie_photo'),
                 ],
+                $request->employmentData(),
             );
 
             $message = $result['is_reverification']
@@ -439,6 +474,8 @@ class AuthController extends Controller
                 : 'Verifikasi anggota berhasil. Data sedang menunggu persetujuan admin.';
 
             return $this->resourceResponse(new MemberResource($result['member']), $message);
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (AuthOperationException $e) {
             return $this->authErrorResponse($e);
         } catch (QueryException $e) {

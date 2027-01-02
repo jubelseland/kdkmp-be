@@ -5,15 +5,28 @@ namespace App\Http\Requests\Auth;
 use App\Enums\Education;
 use App\Enums\Occupation;
 use App\Models\Member;
+use App\Services\Employment\EmploymentAccess;
+use App\Services\Employment\MemberEmploymentService;
 use App\Support\PhoneNumber;
 use App\Traits\NormalizesMemberOptions;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class CompleteMemberDataRequest extends FormRequest
 {
     use NormalizesMemberOptions;
+
+    /** Nama kolom di API => nama kolom data kepegawaian. */
+    private const EMPLOYMENT_FIELDS = [
+        'employment_status' => 'status',
+        'agency_id' => 'agency_id',
+        'nip' => 'nip',
+        'grade' => 'grade',
+        'service_end_date' => 'service_end_date',
+    ];
 
     /**
      * Determine if the user is authorized to make this request.
@@ -72,12 +85,63 @@ class CompleteMemberDataRequest extends FormRequest
             'monthly_income' => ['nullable', 'numeric', 'min:0'],
             'emergency_contact_name' => ['nullable', 'string', 'max:255'],
             'emergency_contact_phone' => ['nullable', 'string', 'max:255'],
+            // Hanya dipakai koperasi pegawai; kewajibannya diperiksa di after().
+            'employment_status' => ['nullable', 'string'],
+            'agency_id' => ['nullable', 'integer'],
+            'nip' => ['nullable', 'string', 'max:30'],
+            'grade' => ['nullable', 'string', 'max:10'],
+            'service_end_date' => ['nullable', 'date_format:Y-m-d'],
             // Opsional sampai aplikasi mobile versi baru dirilis.
             'terms_version' => ['nullable', Rule::in([config('membership_terms.version')])],
             'profile_photo' => ['nullable', 'image', 'mimes:jpeg,png,jpg', 'max:5120'],
             'ktp_photo' => ['required', 'image', 'mimes:jpeg,png,jpg', 'max:5120'],
             'selfie_photo' => ['required', 'image', 'mimes:jpeg,png,jpg', 'max:5120'],
         ];
+    }
+
+    /**
+     * @return array<int, Closure(Validator): void>
+     */
+    public function after(EmploymentAccess $access, MemberEmploymentService $employments): array
+    {
+        return [
+            function (Validator $validator) use ($access, $employments): void {
+                $user = $this->user();
+                $member = $user ? Member::where('user_id', $user->id)->first() : null;
+                $cooperativeId = $member?->cooperative_id ?? $user?->cooperative_id;
+
+                if ($validator->errors()->hasAny(array_keys(self::EMPLOYMENT_FIELDS)) || ! $access->enabledFor($cooperativeId)) {
+                    return;
+                }
+
+                $errors = $employments->errors($this->employmentInput($validator->getData()), (int) $cooperativeId, $member);
+
+                foreach ($errors as $field => $message) {
+                    $validator->errors()->add((string) array_search($field, self::EMPLOYMENT_FIELDS, true), $message);
+                }
+            },
+        ];
+    }
+
+    /**
+     * Data kepegawaian untuk MemberEmploymentService.
+     *
+     * @return array<string, mixed>
+     */
+    public function employmentData(): array
+    {
+        return $this->employmentInput($this->validated());
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    private function employmentInput(array $input): array
+    {
+        return collect(self::EMPLOYMENT_FIELDS)
+            ->mapWithKeys(fn (string $field, string $key): array => [$field => $input[$key] ?? null])
+            ->all();
     }
 
     /**
@@ -102,6 +166,9 @@ class CompleteMemberDataRequest extends FormRequest
             'birth_date.required' => 'Tanggal lahir wajib diisi',
             'occupation.enum' => 'Pekerjaan tidak ada dalam daftar pilihan',
             'education.enum' => 'Pendidikan tidak ada dalam daftar pilihan',
+            'agency_id.integer' => 'OPD tidak valid',
+            'nip.max' => 'NIP maksimal 30 karakter',
+            'service_end_date.date_format' => 'Tanggal pensiun atau akhir kontrak harus berformat YYYY-MM-DD',
             'terms_version.in' => 'Syarat dan ketentuan sudah diperbarui. Muat ulang dan setujui kembali.',
             'monthly_income.numeric' => 'Pendapatan bulanan harus berupa angka',
             'monthly_income.min' => 'Pendapatan bulanan tidak boleh negatif',

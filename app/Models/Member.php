@@ -425,6 +425,16 @@ class Member extends Model
         return $this->hasOne(MemberEmployment::class);
     }
 
+    /** Muat data kepegawaian untuk API; koperasi tanpa fitur pegawai tidak menerima kolomnya. */
+    public function loadEmploymentIfEnabled(): static
+    {
+        if ($this->cooperative?->employee_features_enabled) {
+            $this->load('employment.agency');
+        }
+
+        return $this;
+    }
+
     /**
      * Get the bank accounts for the member.
      */

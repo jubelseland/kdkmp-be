@@ -8,6 +8,7 @@ use App\Exceptions\AuthOperationException;
 use App\Models\Member;
 use App\Models\MemberDocument;
 use App\Models\User;
+use App\Services\Employment\MemberEmploymentService;
 use App\Services\NotificationService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -15,14 +16,17 @@ use Illuminate\Support\Facades\Storage;
 
 class MemberVerificationService
 {
+    public function __construct(private MemberEmploymentService $employments) {}
+
     /**
      * Submit verifikasi anggota (pertama kali atau verifikasi ulang).
      *
      * @param  array<string, mixed>  $data  Data anggota tervalidasi.
      * @param  array{profile_photo?: UploadedFile|null, ktp_photo?: UploadedFile|null, selfie_photo?: UploadedFile|null}  $files
+     * @param  array<string, mixed>  $employment  Data kepegawaian; diabaikan bila fitur pegawai koperasinya mati.
      * @return array{member: Member, is_reverification: bool}
      */
-    public function submitVerification(?User $user, array $data, array $files): array
+    public function submitVerification(?User $user, array $data, array $files, array $employment = []): array
     {
         if (! $user) {
             throw AuthOperationException::unauthenticated();
@@ -67,14 +71,14 @@ class MemberVerificationService
         $paths = $this->storePhotos($files);
 
         try {
-            $member = $this->saveApplication($user, $existingMember, $isReVerification, $memberAttributes, $paths);
+            $member = $this->saveApplication($user, $existingMember, $isReVerification, $memberAttributes, $paths, $employment);
         } catch (\Throwable $e) {
             $this->deletePhotos($paths);
 
             throw $e;
         }
 
-        $member->load(['cooperative', 'user', 'documents']);
+        $member->load(['cooperative', 'user', 'documents'])->loadEmploymentIfEnabled();
 
         if ($isReVerification) {
             NotificationService::notifyAdminsMemberReVerification($member);
@@ -136,12 +140,14 @@ class MemberVerificationService
     /**
      * @param  array<string, mixed>  $memberAttributes
      * @param  array<string, string>  $paths
+     * @param  array<string, mixed>  $employment
      */
-    private function saveApplication(User $user, ?Member $existingMember, bool $isReVerification, array $memberAttributes, array $paths): Member
+    private function saveApplication(User $user, ?Member $existingMember, bool $isReVerification, array $memberAttributes, array $paths, array $employment): Member
     {
         // Retry 5x jika terjadi deadlock.
-        return DB::transaction(function () use ($user, $existingMember, $isReVerification, $memberAttributes, $paths): Member {
+        return DB::transaction(function () use ($user, $existingMember, $isReVerification, $memberAttributes, $paths, $employment): Member {
             $member = $this->saveMember($user, $existingMember, $isReVerification, $memberAttributes);
+            $this->employments->save($member, $employment);
 
             if ($isReVerification) {
                 MemberDocument::where('member_id', $member->id)

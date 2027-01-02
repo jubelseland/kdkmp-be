@@ -53,7 +53,8 @@ Aturan:
 | `cooperatives.employee_features_enabled` | Saklar fitur |
 | `agencies` | OPD: koperasi, nama, kode, nama dan kontak bendahara, aktif |
 | `member_employments` | Anggota, status (`pns`, `pppk`, `non_asn`, `retired`), NIP, OPD, golongan (opsional), tanggal pensiun atau akhir kontrak (opsional) |
-| `loan_type_limits` | Jenis pinjaman, status pegawai, plafon. Kosong berarti memakai `loan_types.max_amount` |
+| `loan_type_limits` | Jenis pinjaman, status pegawai, boleh mengajukan, plafon, tenor maksimal, dibatasi saldo simpanan. Kosong berarti mengikuti jenis pinjaman |
+| `loan_types` (kolom baru) | Saklar: angsuran harus lunas sebelum tanggal pensiun atau akhir kontrak |
 | `payroll_deduction_batches` | Koperasi, OPD, periode, status (`draft`, `sent`, `processed`, `cancelled`); unik per OPD, sumber potongan, dan periode |
 | `payroll_deduction_items` | Batch, anggota, sumber tagihan, jumlah ditagih, jumlah diterima, status |
 
@@ -66,7 +67,18 @@ Aturan:
 | Non-ASN | Honorer, kontrak, outsourcing | Opsional | Wajib | Bayar langsung (asumsi, perlu dipastikan) |
 | Pensiunan | Anggota yang sudah pensiun; tetap boleh menjadi anggota | Opsional | OPD terakhir, opsional | Bayar langsung |
 
-Usulan aturan pinjaman, menunggu persetujuan KPRI:
+Cara bayar di atas hanya bawaan; pengurus bisa menggantinya per anggota (dibangun di tahap 6).
+
+### Aturan pinjaman per status
+
+Diatur pengurus di Pengaturan > Jenis Pinjaman, bukan di kode:
+
+- Tiap jenis pinjaman punya aturan per status: boleh mengajukan, plafon, tenor maksimal, dan dibatasi saldo simpanan.
+- Berlaku di panel dan aplikasi mobile, dan diperiksa lagi saat pinjaman disetujui. Pinjaman yang sudah berjalan tidak berubah.
+- Hanya muncul bila fitur pegawai menyala; koperasi lain tetap memakai satu plafon.
+- Simpanan yang menjamin pinjaman tidak boleh ditarik sampai pinjamannya lunas.
+
+Usulan nilai awal, menunggu persetujuan KPRI:
 
 - Pensiunan boleh meminjam paling banyak sebesar saldo simpanannya, tenor paling lama 12 bulan.
 - Angsuran terakhir harus jatuh sebelum tanggal pensiun atau akhir kontrak.
@@ -100,7 +112,7 @@ Tiap tahap satu branch fitur, diuji, lalu berhenti untuk ditinjau.
 | 1. Brand | Konfigurasi brand; landing, auth, panel, PDF, email; halaman lama kembali jadi bawaan | Tanpa `APP_BRAND` tampilan sama seperti `main` | Selesai |
 | 2. Server DIGIKOP | Ganti `deploy-staging.yml` menjadi workflow dev DIGIKOP (pemicu branch `dev`), workflow prod ditunda, hapus `ci-docker.yml` lama, server, backup; matikan portal KDKMP dan Simkopdes | Halaman DIGIKOP tayang di server uji | Tayang, portal ditutup; backup dan `SIMKOPDES_ENABLED=false` di server belum dipastikan |
 | 3. Kepegawaian | 3a saklar fitur, 3b OPD, 3c data kepegawaian di form anggota panel, 3d data kepegawaian di API pendaftaran mobile | Anggota KPRI terdaftar lengkap; koperasi lain tidak berubah | `feat/digikop-data-pegawai` |
-| 4. Aturan pinjaman | Plafon per status (form admin, API, persetujuan); hitungan angsuran tidak diubah | Pengajuan melebihi plafon statusnya ditolak; jadwal angsuran sama seperti sekarang | `feat/digikop-aturan-pinjaman` |
+| 4. Aturan pinjaman | Izin, plafon, dan tenor per status lewat UI, pelunasan sebelum pensiun (form admin, API, persetujuan); hitungan angsuran tidak diubah | Pengajuan melebihi plafon statusnya ditolak; jadwal angsuran sama seperti sekarang | `feat/digikop-aturan-pinjaman` |
 | 5. Migrasi data | Impor OPD, anggota (nomor anggota lama dipertahankan), saldo simpanan, pinjaman berjalan | Total saldo dan sisa pinjaman cocok dengan catatan KPRI | `feat/digikop-impor-pinjaman` |
 | 6. Susun potongan | Batch per OPD dan ekspor | Hasil ekspor cocok dengan daftar manual satu bulan | `feat/digikop-potong-susun` |
 | 7. Proses potongan | Input hasil, alokasi sebagian, pelunasan, jurnal, pembatalan | Kasus penuh, sebagian, gagal, dan batal lulus test | `feat/digikop-potong-proses` |
@@ -115,8 +127,8 @@ Setiap tahap yang menyentuh kode bersama diuji dua kondisi: fitur mati dan menya
 | Persentase bunga dan tenor | Flat 0,9% / 1% per bulan | 4 |
 | Plafon non-ASN | Memakai plafon jenis pinjaman | 4 |
 | Plafon dan tenor pensiunan, pelunasan sebelum pensiun | Usulan di bagian 3 | 4 |
-| Apakah non-ASN dipotong lewat OPD | Tidak, bayar langsung | 6 |
-| Apakah potongan PPPK dari gaji pokok memakai bendahara dan format daftar yang sama | Ya, daftar terpisah | 6 |
+| Apakah non-ASN dipotong lewat OPD | Umumnya tidak, bayar langsung; bisa diganti per anggota | 6 |
+| Apakah potongan PPPK dari gaji pokok memakai bendahara dan format daftar yang sama | Kolom sama, daftar terpisah, petugas bisa berbeda; OPD boleh punya dua kontak | 6 |
 | Data lama berupa apa dan mulai periode mana | Excel | 5 |
 | Siapa yang memotong dan menyetor | Bendahara OPD | 6 |
 | Urutan prioritas bila kurang | Lihat bagian 4 | 7 |

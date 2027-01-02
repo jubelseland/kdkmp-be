@@ -42,6 +42,17 @@ class MemberResource extends ApiJsonResource
             'profile_photo' => $this->profile_photo,
             'ktp_photo' => $this->when($this->relationLoaded('documents'), fn (): ?string => $this->documentFilePath('ktp')),
             'selfie_photo' => $this->when($this->relationLoaded('documents'), fn (): ?string => $this->documentFilePath('selfie_photo')),
+            'employment' => $this->when($this->relationLoaded('employment'), fn (): ?array => $this->employment === null ? null : [
+                'status' => $this->employment->status->value,
+                'status_label' => $this->employment->status->label(),
+                'agency' => $this->employment->agency === null ? null : [
+                    'id' => $this->employment->agency->id,
+                    'name' => $this->employment->agency->name,
+                ],
+                'nip' => $this->employment->nip,
+                'grade' => $this->employment->grade,
+                'service_end_date' => $this->employment->service_end_date?->format('Y-m-d'),
+            ]),
             'cooperative' => $this->when($this->relationLoaded('cooperative'), function () {
                 if (! $this->cooperative) {
                     return null;

@@ -7,6 +7,7 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+-   **Koperasi pegawai: OPD dan data kepegawaian** — koperasi umum bisa memakai *Fitur Pegawai* (mati secara bawaan, dinyalakan tim ops per koperasi): menu *Data OPD*, serta status pegawai, NIP, OPD, golongan, dan tanggal pensiun di data anggota. Endpoint baru `GET /auth/employment-options`; `POST /auth/verify-member` menerima `employment_status`, `agency_id`, `nip`, `grade`, dan `service_end_date`; profil anggota memuat `employment`. Koperasi lain tidak berubah. Butuh `php artisan migrate` dan `php artisan db:seed --class=AgencyPermissionSeeder`. Lihat [`api/auth/README.md`](./api/auth/README.md).
 -   **Penitipan barang** — daftar barang menampilkan 3 barang dahulu, dimulai dari yang terakhir dititipkan. Barang lainnya dibuka dengan tombol *Tampilkan … barang lainnya*. Tidak ada perubahan endpoint maupun migrasi.
 -   **Pembayaran penitip** — setelah penitip dibayar, barang returnya otomatis tercatat sudah diambil. Tulisan *Sudah dibayar* hilang begitu pesannya ditutup. Tidak ada perubahan endpoint maupun migrasi.
 -   **Halaman penitip** — *Penitipan barang* menjadi langkah pertama, pesan berhasil bisa ditutup, dan supplier perorangan bisa diberi email (boleh kosong). Tidak ada perubahan endpoint maupun migrasi.

@@ -45,6 +45,19 @@ final class Brand
         return asset(self::value('panel_logo') ?? $default);
     }
 
+    /**
+     * Logo besar di halaman masuk, daftar, dan halaman error.
+     */
+    public static function heroLogo(): string
+    {
+        return asset((string) self::value('hero_logo'));
+    }
+
+    public static function heroLogoAlt(): string
+    {
+        return (string) self::value('hero_logo_alt');
+    }
+
     public static function favicon(): string
     {
         return asset((string) self::value('favicon'));

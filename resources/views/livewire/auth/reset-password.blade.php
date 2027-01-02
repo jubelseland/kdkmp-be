@@ -108,7 +108,7 @@ new #[Layout('components.layouts.auth')] #[Title('Atur Ulang Kata Sandi')] class
             <flux:button
                 type="submit"
                 variant="primary"
-                class="w-full !bg-[#A72283] text-white shadow-sm hover:!bg-[#400D31] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A72283]"
+                class="w-full !bg-brand text-white shadow-sm hover:!bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                 data-test="reset-password-button">
                 {{ __('Atur ulang kata sandi') }}
             </flux:button>

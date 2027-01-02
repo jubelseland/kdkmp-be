@@ -210,10 +210,10 @@ new #[Layout('components.layouts.auth.split')] #[Title('Daftar')] class extends 
     $kdkmpAuth = $authPortal === 'kdkmp';
     $accentLink = $kdkmpAuth
         ? 'text-red-600 hover:text-red-700 font-semibold'
-        : 'text-[#A72283] hover:text-[#400D31] font-semibold';
+        : 'text-brand hover:text-brand-dark font-semibold';
     $submitBtn = $kdkmpAuth
         ? 'bg-red-600 hover:bg-red-700 focus-visible:outline-red-600'
-        : 'bg-[#A72283] hover:bg-[#400D31] focus-visible:outline-[#A72283]';
+        : 'bg-brand hover:bg-brand-dark focus-visible:outline-brand';
 @endphp
 
 <div
@@ -232,15 +232,15 @@ new #[Layout('components.layouts.auth.split')] #[Title('Daftar')] class extends 
             <button
                 type="button"
                 x-on:click="registrationChoice = 'admin'"
-                class="rounded-2xl border bg-white px-4 py-4 text-left shadow-sm transition hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 {{ $kdkmpAuth ? 'border-red-200 hover:border-red-400 focus-visible:outline-red-600' : 'border-purple-200 hover:border-purple-400 focus-visible:outline-[#A72283]' }}">
-                <p class="text-sm font-semibold {{ $kdkmpAuth ? 'text-red-700' : 'text-purple-700' }}">Admin / Pengurus & Pengawas</p>
+                class="rounded-2xl border bg-white px-4 py-4 text-left shadow-sm transition hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 {{ $kdkmpAuth ? 'border-red-200 hover:border-red-400 focus-visible:outline-red-600' : 'border-brand-200 hover:border-brand-400 focus-visible:outline-brand' }}">
+                <p class="text-sm font-semibold {{ $kdkmpAuth ? 'text-red-700' : 'text-brand-700' }}">Admin / Pengurus & Pengawas</p>
                 <p class="mt-1 text-xs text-zinc-500">Mengelola operasional dan laporan koperasi.</p>
             </button>
 
             <button
                 type="button"
                 x-on:click="window.open(@js(config('app.mobile_apps.member')), '_blank')"
-                class="flex items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-4 text-left shadow-sm transition hover:bg-white hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 {{ $kdkmpAuth ? 'hover:border-red-200 focus-visible:outline-red-600' : 'hover:border-purple-200 focus-visible:outline-[#A72283]' }}">
+                class="flex items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-4 text-left shadow-sm transition hover:bg-white hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 {{ $kdkmpAuth ? 'hover:border-red-200 focus-visible:outline-red-600' : 'hover:border-brand-200 focus-visible:outline-brand' }}">
                 <div>
                     <p class="text-sm font-semibold text-zinc-700">Anggota Koperasi</p>
                     <p class="mt-1 text-xs text-zinc-500">Daftar via aplikasi mobile resmi</p>
@@ -256,7 +256,7 @@ new #[Layout('components.layouts.auth.split')] #[Title('Daftar')] class extends 
             <button
                 type="button"
                 x-on:click="window.open(@js(config('app.mobile_apps.courier')), '_blank')"
-                class="flex items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-4 text-left shadow-sm transition hover:bg-white hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 {{ $kdkmpAuth ? 'hover:border-red-200 focus-visible:outline-red-600' : 'hover:border-purple-200 focus-visible:outline-[#A72283]' }}">
+                class="flex items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-4 text-left shadow-sm transition hover:bg-white hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 {{ $kdkmpAuth ? 'hover:border-red-200 focus-visible:outline-red-600' : 'hover:border-brand-200 focus-visible:outline-brand' }}">
                 <div>
                     <p class="text-sm font-semibold text-zinc-700">Mitra Kurir</p>
                     <p class="mt-1 text-xs text-zinc-500">Hubungi admin koperasi untuk proses aktivasi.</p>
@@ -297,7 +297,7 @@ new #[Layout('components.layouts.auth.split')] #[Title('Daftar')] class extends 
             <button
                 type="button"
                 x-on:click="registrationChoice = null"
-                class="flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium text-zinc-500 transition focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-zinc-400 {{ $kdkmpAuth ? 'hover:text-red-700 focus-visible:outline-red-600' : 'hover:text-[#400D31] focus-visible:outline-[#400D31]' }}">
+                class="flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium text-zinc-500 transition focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-zinc-400 {{ $kdkmpAuth ? 'hover:text-red-700 focus-visible:outline-red-600' : 'hover:text-brand-dark focus-visible:outline-brand-dark' }}">
                 <svg xmlns="http://www.w3.org/2000/svg" class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15.75 19.5 8.25 12l7.5-7.5" />
                 </svg>
@@ -316,8 +316,8 @@ new #[Layout('components.layouts.auth.split')] #[Title('Daftar')] class extends 
                 <button
                     type="button"
                     x-on:click="open = !open"
-                    class="flex w-full items-center justify-between rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-left text-sm text-zinc-800 transition focus-visible:outline-none {{ $kdkmpAuth ? 'hover:border-red-400' : 'hover:border-purple-400' }}"
-                    x-bind:class="open ? '{{ $kdkmpAuth ? 'border-red-400 ring-2 ring-red-100' : 'border-purple-400 ring-2 ring-purple-100' }} shadow-sm' : 'shadow-xs'">
+                    class="flex w-full items-center justify-between rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-left text-sm text-zinc-800 transition focus-visible:outline-none {{ $kdkmpAuth ? 'hover:border-red-400' : 'hover:border-brand-400' }}"
+                    x-bind:class="open ? '{{ $kdkmpAuth ? 'border-red-400 ring-2 ring-red-100' : 'border-brand-400 ring-2 ring-brand-100' }} shadow-sm' : 'shadow-xs'">
                     <span class="truncate">
                         {{ $cooperativeOptions[$cooperative_id] ?? __('Pilih koperasi') }}
                     </span>
@@ -329,8 +329,8 @@ new #[Layout('components.layouts.auth.split')] #[Title('Daftar')] class extends 
                     x-show="open"
                     x-transition
                     x-on:click.outside="open = false"
-                    class="absolute z-20 mt-1 w-full overflow-hidden rounded-2xl border bg-white shadow-2xl {{ $kdkmpAuth ? 'border-red-100' : 'border-purple-100' }}">
-                    <div class="border-b p-3 {{ $kdkmpAuth ? 'border-red-50/80 bg-red-50/40' : 'border-purple-50/80 bg-purple-50/40' }}">
+                    class="absolute z-20 mt-1 w-full overflow-hidden rounded-2xl border bg-white shadow-2xl {{ $kdkmpAuth ? 'border-red-100' : 'border-brand-100' }}">
+                    <div class="border-b p-3 {{ $kdkmpAuth ? 'border-red-50/80 bg-red-50/40' : 'border-brand-50/80 bg-brand-50/40' }}">
                         <flux:input
                             wire:model.live.debounce.200ms="cooperativeSearch"
                             :placeholder="__('Cari koperasi...')"
@@ -348,10 +348,10 @@ new #[Layout('components.layouts.auth.split')] #[Title('Daftar')] class extends 
                             wire:key="coop-option-{{ $id }}"
                             wire:click="$set('cooperative_id', '{{ $id }}')"
                             x-on:click="open = false"
-                            class="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm transition {{ $kdkmpAuth ? 'hover:bg-red-50 ' . ($selected ? 'bg-red-50/80 text-red-700 font-semibold' : 'text-zinc-700') : 'hover:bg-purple-50 ' . ($selected ? 'bg-purple-50/80 text-purple-700 font-semibold' : 'text-zinc-700') }}">
+                            class="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm transition {{ $kdkmpAuth ? 'hover:bg-red-50 ' . ($selected ? 'bg-red-50/80 text-red-700 font-semibold' : 'text-zinc-700') : 'hover:bg-brand-50 ' . ($selected ? 'bg-brand-50/80 text-brand-700 font-semibold' : 'text-zinc-700') }}">
                             <span class="truncate">{{ $coopName }}</span>
                             @if ($selected)
-                            <flux:icon.check class="size-4 {{ $kdkmpAuth ? 'text-red-700' : 'text-purple-700' }}" />
+                            <flux:icon.check class="size-4 {{ $kdkmpAuth ? 'text-red-700' : 'text-brand-700' }}" />
                             @endif
                         </button>
                         @empty
@@ -411,8 +411,8 @@ new #[Layout('components.layouts.auth.split')] #[Title('Daftar')] class extends 
                 <button
                     type="button"
                     x-on:click="open = !open"
-                    class="flex w-full items-center justify-between rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-left text-sm text-zinc-800 transition focus-visible:outline-none {{ $kdkmpAuth ? 'hover:border-red-400' : 'hover:border-purple-400' }}"
-                    x-bind:class="open ? '{{ $kdkmpAuth ? 'border-red-400 ring-2 ring-red-100' : 'border-purple-400 ring-2 ring-purple-100' }} shadow-sm' : 'shadow-xs'">
+                    class="flex w-full items-center justify-between rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-left text-sm text-zinc-800 transition focus-visible:outline-none {{ $kdkmpAuth ? 'hover:border-red-400' : 'hover:border-brand-400' }}"
+                    x-bind:class="open ? '{{ $kdkmpAuth ? 'border-red-400 ring-2 ring-red-100' : 'border-brand-400 ring-2 ring-brand-100' }} shadow-sm' : 'shadow-xs'">
                     <span class="truncate">
                         {{ $roleOptions[$role_id] ?? 'Pilih jabatan...' }}
                     </span>
@@ -424,8 +424,8 @@ new #[Layout('components.layouts.auth.split')] #[Title('Daftar')] class extends 
                     x-show="open"
                     x-transition
                     x-on:click.outside="open = false"
-                    class="absolute z-20 bottom-full mb-1 w-full overflow-hidden rounded-2xl border bg-white shadow-2xl {{ $kdkmpAuth ? 'border-red-100' : 'border-purple-100' }}">
-                    <div class="border-b p-3 {{ $kdkmpAuth ? 'border-red-50/80 bg-red-50/40' : 'border-purple-50/80 bg-purple-50/40' }}">
+                    class="absolute z-20 bottom-full mb-1 w-full overflow-hidden rounded-2xl border bg-white shadow-2xl {{ $kdkmpAuth ? 'border-red-100' : 'border-brand-100' }}">
+                    <div class="border-b p-3 {{ $kdkmpAuth ? 'border-red-50/80 bg-red-50/40' : 'border-brand-50/80 bg-brand-50/40' }}">
                         <flux:input
                             wire:model.live.debounce.200ms="roleSearch"
                             placeholder="Cari jabatan..."
@@ -443,10 +443,10 @@ new #[Layout('components.layouts.auth.split')] #[Title('Daftar')] class extends 
                             wire:key="role-option-{{ $id }}"
                             wire:click="$set('role_id', '{{ $id }}')"
                             x-on:click="open = false"
-                            class="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm transition {{ $kdkmpAuth ? 'hover:bg-red-50 ' . ($selected ? 'bg-red-50/80 text-red-700 font-semibold' : 'text-zinc-700') : 'hover:bg-purple-50 ' . ($selected ? 'bg-purple-50/80 text-purple-700 font-semibold' : 'text-zinc-700') }}">
+                            class="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm transition {{ $kdkmpAuth ? 'hover:bg-red-50 ' . ($selected ? 'bg-red-50/80 text-red-700 font-semibold' : 'text-zinc-700') : 'hover:bg-brand-50 ' . ($selected ? 'bg-brand-50/80 text-brand-700 font-semibold' : 'text-zinc-700') }}">
                             <span class="truncate">{{ $roleName }}</span>
                             @if ($selected)
-                            <flux:icon.check class="size-4 {{ $kdkmpAuth ? 'text-red-700' : 'text-purple-700' }}" />
+                            <flux:icon.check class="size-4 {{ $kdkmpAuth ? 'text-red-700' : 'text-brand-700' }}" />
                             @endif
                         </button>
                         @empty

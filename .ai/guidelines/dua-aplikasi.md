@@ -19,6 +19,7 @@ Repo ini melayani dua aplikasi dari satu kode:
   - View khusus DIGIKOP: `resources/brands/digikop/views/` (sengaja di luar `resources/views`, jangan dipindahkan).
   - CSS dan JS khusus: `resources/css/brands/digikop/`, `resources/js/brands/digikop/`.
   - Jangan menyalin view ke folder brand bila bedanya hanya warna, teks, atau logo.
+  - Warna di view bersama memakai token `brand-*` dan `error-*` (bukan hex), logo lewat `Brand::heroLogo()`. Nilai token diisi di `resources/css/app.css` dan `resources/css/brands/digikop/app.css`; keduanya harus punya token yang sama.
   - View yang punya salinan brand harus diubah di **dua tempat**.
 - **Beda fitur** lewat saklar per koperasi, bukan lewat `APP_BRAND`. Saklar fitur kepegawaian (`employee_features_enabled`) masih rencana dan belum ada; buat dulu sebelum menambah fitur khusus KPRI.
 - Tanpa `APP_BRAND`, tampilan dan perilaku SIMERAHPUTIH tidak boleh berubah.

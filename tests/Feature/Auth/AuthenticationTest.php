@@ -34,7 +34,7 @@ test('portal kdkmp login tetap merah setelah password salah', function () {
         ->assertSet('authPortal', 'kdkmp')
         ->assertSeeHtml('bg-red-600')
         ->assertSeeHtml('logo-auth-kdkmp.webp')
-        ->assertDontSeeHtml('bg-[#A72283]')
+        ->assertDontSeeHtml('bg-brand')
         ->assertDontSeeHtml('logo-auth-eksisting.webp');
 });
 

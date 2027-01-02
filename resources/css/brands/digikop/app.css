@@ -59,6 +59,25 @@
     --color-accent-foreground: var(--color-white);
 }
 
+/* Warna brand untuk view yang dipakai bersama; pasangannya ada di resources/css/app.css */
+@theme inline {
+    --color-brand: #0b3a6e;
+    --color-brand-dark: #072845;
+    --color-brand-link: #1a5fad;
+    --color-brand-focus: #c9a227;
+    --color-brand-50: var(--color-blue-50);
+    --color-brand-100: var(--color-blue-100);
+    --color-brand-200: var(--color-blue-200);
+    --color-brand-400: var(--color-blue-400);
+    --color-brand-700: var(--color-blue-700);
+    --color-brand-800: var(--color-blue-800);
+
+    --color-error-start: #0b3a6e;
+    --color-error-middle: #0b3a6e;
+    --color-error-end: #072845;
+    --color-error-soft: var(--color-blue-100);
+}
+
 @layer theme {
     .dark {
         --color-accent: var(--color-white);

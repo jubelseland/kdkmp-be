@@ -30,6 +30,25 @@
     --color-accent-foreground: var(--color-white);
 }
 
+/* Warna brand untuk view yang dipakai bersama; pasangannya ada di resources/css/brands/digikop/app.css */
+@theme inline {
+    --color-brand: #a72283;
+    --color-brand-dark: #400d31;
+    --color-brand-link: #400d31;
+    --color-brand-focus: #a72283;
+    --color-brand-50: var(--color-purple-50);
+    --color-brand-100: var(--color-purple-100);
+    --color-brand-200: var(--color-purple-200);
+    --color-brand-400: var(--color-purple-400);
+    --color-brand-700: var(--color-purple-700);
+    --color-brand-800: var(--color-purple-800);
+
+    --color-error-start: var(--color-red-600);
+    --color-error-middle: var(--color-red-700);
+    --color-error-end: var(--color-rose-900);
+    --color-error-soft: var(--color-red-100);
+}
+
 @layer theme {
     .dark {
         --color-accent: var(--color-white);

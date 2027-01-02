@@ -19,6 +19,8 @@ return [
         'default' => [
             'views' => null,
             'panel_logo' => null,
+            'hero_logo' => 'assets/logos/logo-maskot.webp',
+            'hero_logo_alt' => 'Maskot Koperasi',
             'favicon' => 'assets/icons/favicon-maskot-32.png',
             'primary_color' => null,
             'shell_color' => null,
@@ -28,6 +30,8 @@ return [
         'digikop' => [
             'views' => 'brands/digikop/views',
             'panel_logo' => 'assets/logos/logo-digikop-mark-putih.svg',
+            'hero_logo' => 'assets/logos/logo-digikop-mark-putih.svg',
+            'hero_logo_alt' => 'DIGIKOP KORPRI Banten',
             'favicon' => 'assets/icons/favicon-digikop-32.png',
             'primary_color' => '#0b3a6e',
             'shell_color' => '#072845',

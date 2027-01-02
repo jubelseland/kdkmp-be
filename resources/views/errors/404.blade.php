@@ -23,7 +23,7 @@
         $backUrl = \App\Support\SafeIntendedUrl::isSafe($previousUrl) ? $previousUrl : route('home');
     @endphp
 
-    <div class="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-red-600 via-red-700 to-rose-900"
+    <div class="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-error-start via-error-middle to-error-end"
          style="min-height: 100vh">
 
         <div class="pointer-events-none absolute -top-16 -left-16 h-56 w-56 rounded-full bg-white/10 blur-3xl"></div>
@@ -54,13 +54,13 @@
             </h1>
 
             <div class="maskot-float order-2">
-                <img src="{{ asset('assets/logos/logo-maskot.webp') }}"
+                <img src="{{ \App\Support\Brand::heroLogo() }}"
                      alt=""
                      class="h-24 w-auto drop-shadow-2xl sm:h-32 md:h-40 lg:h-48">
             </div>
 
             <div class="order-3 space-y-1">
-                <p class="text-sm text-red-100/90 sm:text-base">
+                <p class="text-sm text-error-soft/90 sm:text-base">
                     Maaf, kami tidak dapat menemukan halaman yang Anda cari. Periksa alamat URL atau gunakan tombol di bawah untuk kembali.
                 </p>
             </div>
@@ -70,7 +70,7 @@
                    class="inline-flex items-center justify-center gap-1.5 rounded-xl
                           border-2 border-white/60 bg-white/10 px-6 py-2.5 text-sm font-bold text-white
                           backdrop-blur-sm transition hover:bg-white/20
-                          focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-red-700
+                          focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-error-middle
                           sm:px-7 sm:py-3">
                     <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round"

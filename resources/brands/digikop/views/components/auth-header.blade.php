@@ -4,7 +4,6 @@
 'titleClass' => 'text-zinc-900',
 'descriptionClass' => 'text-zinc-600',
 'kdkmp' => null,
-'asn' => false,
 ])
 
 <div class="flex w-full flex-col items-center gap-4 text-center">

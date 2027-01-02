@@ -99,6 +99,19 @@ final class UserDirectory
         };
     }
 
+    /**
+     * Tipe koperasi yang dikelola lewat menu Data Koperasi di panel aktif. Menu itu hanya ada di panel ops
+     * bila brand tidak memakai panel dinas, dan isinya koperasi umum.
+     */
+    public static function managedCooperativeType(): ?CooperativeType
+    {
+        if (self::panelId() === 'ops' && Brand::hasPlatformMenuInOps()) {
+            return CooperativeType::Umum;
+        }
+
+        return self::cooperativeTypeForPanel();
+    }
+
     public static function tenantCooperativeId(User $actor): ?int
     {
         $tenant = Filament::getTenant();

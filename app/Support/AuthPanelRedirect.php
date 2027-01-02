@@ -22,7 +22,7 @@ final class AuthPanelRedirect
         };
 
         if ($user->isPimpinan()) {
-            return Filament::getPanel('pimpinan')->getUrl();
+            return self::panelUrl('pimpinan');
         }
 
         if ($user->isOps()) {
@@ -30,11 +30,11 @@ final class AuthPanelRedirect
         }
 
         if ($user->canAccessDinasWorkspace()) {
-            return Filament::getPanel(Brand::closesPanel('superadmin') ? 'superadmin-umum' : 'superadmin')->getUrl();
+            return self::panelUrl('superadmin');
         }
 
         if ($authPortal === 'kdkmp' && ! Brand::closesPanel('admin')) {
-            return Filament::getPanel('admin')->getUrl();
+            return self::panelUrl('admin');
         }
 
         if ($authPortal === 'general') {
@@ -43,6 +43,16 @@ final class AuthPanelRedirect
 
         return $user->cooperative?->type === CooperativeType::Umum
             ? Filament::getPanel('koperasi')->getUrl()
-            : Filament::getPanel('admin')->getUrl();
+            : self::panelUrl('admin');
+    }
+
+    /**
+     * Panel yang ditutup brand tidak punya halaman, jadi akunnya dikembalikan ke beranda.
+     */
+    private static function panelUrl(string $panelId): string
+    {
+        return Brand::closesPanel($panelId)
+            ? route('home')
+            : Filament::getPanel($panelId)->getUrl();
     }
 }

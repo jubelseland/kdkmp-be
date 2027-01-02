@@ -9,9 +9,9 @@ use App\Filament\Actions\DownloadTemplateAction;
 use App\Filament\Resources\Cooperatives\CooperativeResource;
 use App\Imports\CooperativeImport;
 use App\Models\User;
+use App\Support\UserDirectory;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
-use Filament\Facades\Filament;
 use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
@@ -79,12 +79,7 @@ class ListCooperatives extends ListRecords
                     try {
                         $filePath = Storage::disk('local')->path($data['file']);
 
-                        $panelId = Filament::getCurrentPanel()?->getId();
-                        $cooperativeType = match ($panelId) {
-                            'superadmin-umum', 'koperasi' => CooperativeType::Umum->value,
-                            'superadmin', 'admin' => CooperativeType::KDKMP->value,
-                            default => CooperativeType::KDKMP->value,
-                        };
+                        $cooperativeType = (UserDirectory::managedCooperativeType() ?? CooperativeType::KDKMP)->value;
 
                         $importer = new CooperativeImport($cooperativeType);
                         Excel::import($importer, $filePath);
@@ -150,9 +145,9 @@ class ListCooperatives extends ListRecords
                     // Mengikuti scope panel, filter, pencarian, dan urutan yang aktif di tabel
                     $query = $this->getFilteredSortedTableQuery();
 
-                    $typeLabel = match (Filament::getCurrentPanel()?->getId()) {
-                        'superadmin', 'admin' => 'KDKMP',
-                        'superadmin-umum', 'koperasi' => 'Umum',
+                    $typeLabel = match (UserDirectory::managedCooperativeType()) {
+                        CooperativeType::KDKMP => 'KDKMP',
+                        CooperativeType::Umum => 'Umum',
                         default => 'Semua',
                     };
 

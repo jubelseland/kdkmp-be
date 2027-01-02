@@ -18,6 +18,7 @@ use App\Filament\Resources\Users\UserResource;
 use App\Filament\Resources\Villages\VillageResource;
 use App\Filament\Superadmin\Resources\AdminVerifications\AdminVerificationResource;
 use App\Filament\SuperadminUmum\Pages\Dashboard;
+use App\Http\Middleware\EnsurePanelIsOpen;
 use App\Http\Middleware\SetPermissionTeam;
 use App\Livewire\Actions\Logout;
 use App\Livewire\UpdatePassword;
@@ -99,6 +100,7 @@ class SuperadminUmumPanelProvider extends PanelProvider
                 AccountWidget::class,
             ])
             ->middleware([
+                EnsurePanelIsOpen::class,
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
                 StartSession::class,

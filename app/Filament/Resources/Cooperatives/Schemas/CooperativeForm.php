@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Cooperatives\Schemas;
 
+use App\Enums\CooperativeType;
 use App\Models\Cooperative;
 use App\Models\District;
 use App\Models\Province;
@@ -10,8 +11,8 @@ use App\Models\Village;
 use App\Rules\SecureImageUpload;
 use App\Rules\SecurePdfUpload;
 use App\Support\UploadHelper;
+use App\Support\UserDirectory;
 use Cheesegrits\FilamentGoogleMaps\Fields\Map;
-use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
@@ -414,8 +415,6 @@ class CooperativeForm
      */
     protected static function villageRequiredForCurrentPanel(): bool
     {
-        $panelId = Filament::getCurrentPanel()?->getId() ?? '';
-
-        return ! in_array($panelId, ['superadmin-umum', 'koperasi'], true);
+        return UserDirectory::managedCooperativeType() !== CooperativeType::Umum;
     }
 }

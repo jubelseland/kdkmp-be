@@ -20,6 +20,7 @@ use App\Filament\Resources\Cooperatives\Schemas\CooperativeProfileInfolist;
 use App\Filament\Resources\Cooperatives\Tables\CooperativesTable;
 use App\Models\Cooperative;
 use App\Models\User;
+use App\Support\UserDirectory;
 use BackedEnum;
 use Filament\Facades\Filament;
 use Filament\Resources\Resource;
@@ -139,20 +140,12 @@ class CooperativeResource extends Resource
     {
         $query = parent::getEloquentQuery();
 
-        $panelId = Filament::getCurrentPanel()?->getId();
+        // Pimpinan: portal eksekutif KDKMP, read-only
+        $type = UserDirectory::panelId() === 'pimpinan'
+            ? CooperativeType::KDKMP
+            : UserDirectory::managedCooperativeType();
 
-        return match ($panelId) {
-            // Superadmin & panel admin KDKMP: hanya koperasi Merah Putih
-            'superadmin', 'admin' => $query->where('type', CooperativeType::KDKMP->value),
-
-            // Superadmin umum & panel koperasi konvensional: hanya koperasi umum
-            'superadmin-umum', 'koperasi' => $query->where('type', CooperativeType::Umum->value),
-
-            // Pimpinan: portal eksekutif KDKMP, read-only
-            'pimpinan' => $query->where('type', CooperativeType::KDKMP->value),
-
-            default => $query,
-        };
+        return $type === null ? $query : $query->where('type', $type->value);
     }
 
     public static function getRecordRouteBindingEloquentQuery(): Builder

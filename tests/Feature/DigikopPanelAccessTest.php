@@ -1,11 +1,18 @@
 <?php
 
 use App\Enums\CooperativeType;
+use App\Filament\Navigation\CooperativeSettings;
+use App\Filament\Navigation\PlatformMenu;
+use App\Filament\Resources\Cooperatives\Actions\ResetCooperativeDataAction;
+use App\Filament\Resources\Cooperatives\CooperativeResource;
+use App\Filament\Resources\Cooperatives\Pages\ListCooperatives;
 use App\Models\Cooperative;
 use App\Models\User;
 use App\Support\AuthPanelRedirect;
+use App\Support\UserDirectory;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\Support\UsesDigikopBrand;
 
 uses(RefreshDatabase::class, UsesDigikopBrand::class);
@@ -16,7 +23,7 @@ it('hides panels DIGIKOP does not use from visitors and ops', function (string $
     $this->actingAs(User::factory()->ops()->approved()->create())
         ->get($path)
         ->assertNotFound();
-})->with(['/admin', '/dinas', '/pimpinan']);
+})->with(['/admin', '/dinas', '/superadmin-umum', '/pimpinan']);
 
 it('keeps only the panels DIGIKOP needs open for ops', function () {
     $ops = User::factory()->ops()->approved()->create();
@@ -28,7 +35,7 @@ it('keeps only the panels DIGIKOP needs open for ops', function () {
         ->values()
         ->all();
 
-    expect($open)->toBe(['koperasi', 'ops', 'superadmin-umum']);
+    expect($open)->toBe(['koperasi', 'ops']);
 });
 
 it('sends users to a panel that is still open after login', function () {
@@ -38,9 +45,44 @@ it('sends users to a panel that is still open after login', function () {
 
     expect(AuthPanelRedirect::urlFor($manager))->toBe(Filament::getPanel('koperasi')->getUrl())
         ->and(AuthPanelRedirect::urlFor($manager, authPortal: 'kdkmp'))->toBe(Filament::getPanel('koperasi')->getUrl())
-        ->and(AuthPanelRedirect::urlFor($dinas))->toBe(Filament::getPanel('superadmin-umum')->getUrl());
+        ->and(AuthPanelRedirect::urlFor($dinas))->toBe(route('home'));
 
     $this->actingAs($dinas)
         ->get(route('dashboard'))
-        ->assertRedirect(Filament::getPanel('superadmin-umum')->getUrl());
+        ->assertRedirect(route('home'));
+});
+
+it('opens the platform menus from the ops panel', function () {
+    $this->withoutVite()->actingAs(User::factory()->ops()->approved()->create());
+
+    $panel = Filament::getPanel('ops');
+    Filament::setCurrentPanel($panel);
+
+    foreach (PlatformMenu::resources() as $resource) {
+        expect($panel->getResources())->toContain($resource);
+
+        if ($resource::getParentResourceRegistration() === null) {
+            $this->get($resource::getUrl('index', panel: 'ops'))->assertOk();
+        }
+    }
+
+    $this->get(CooperativeResource::getUrl('create', panel: 'ops'))->assertOk();
+    $this->get($panel->getUrl())
+        ->assertOk()
+        ->assertSee(['Data Koperasi', 'Artikel & Berita', CooperativeSettings::MENU_LABEL, 'Jenis Tabungan', 'Provinsi']);
+});
+
+it('manages general cooperatives from the ops panel, including data reset', function () {
+    $general = Cooperative::query()->create(['name' => 'KPRI Uji', 'type' => CooperativeType::Umum]);
+    $village = Cooperative::query()->create(['name' => 'KDKMP Uji', 'type' => CooperativeType::KDKMP]);
+
+    $this->actingAs(User::factory()->ops()->approved()->create());
+    Filament::setCurrentPanel(Filament::getPanel('ops'));
+
+    Livewire::test(ListCooperatives::class)
+        ->assertCanSeeTableRecords([$general])
+        ->assertCanNotSeeTableRecords([$village]);
+
+    expect(UserDirectory::managedCooperativeType())->toBe(CooperativeType::Umum)
+        ->and(ResetCooperativeDataAction::isAvailable())->toBeTrue();
 });

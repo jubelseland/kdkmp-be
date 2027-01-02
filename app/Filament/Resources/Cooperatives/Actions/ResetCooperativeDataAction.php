@@ -7,6 +7,7 @@ use App\Models\Cooperative;
 use App\Models\User;
 use App\Services\CooperativeReset\CooperativeResetClosure;
 use App\Services\CooperativeReset\CooperativeResetPreviewService;
+use App\Support\Brand;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
@@ -58,7 +59,11 @@ class ResetCooperativeDataAction
 
         return $user instanceof User
             && $user->isOps()
-            && in_array(Filament::getCurrentPanel()?->getId(), self::PANELS, true);
+            && in_array(
+                Filament::getCurrentPanel()?->getId(),
+                [...self::PANELS, ...(Brand::hasPlatformMenuInOps() ? ['ops'] : [])],
+                true,
+            );
     }
 
     /**

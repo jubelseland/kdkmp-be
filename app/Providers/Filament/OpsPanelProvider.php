@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use AchyutN\FilamentLogViewer\FilamentLogViewer;
 use App\Filament\AvatarProviders\InitialsAvatarProvider;
+use App\Filament\Navigation\PlatformMenu;
 use App\Filament\Ops\Pages\Backups;
 use App\Filament\Ops\Pages\Dashboard;
 use App\Filament\Resources\Roles\RoleResource;
@@ -69,7 +70,9 @@ class OpsPanelProvider extends PanelProvider
                 'primary' => Brand::primaryColor(Color::Red),
             ])
             ->navigationGroups([
+                ...PlatformMenu::leadingGroups(),
                 NavigationGroup::make()->label('Manajemen Pengguna'),
+                ...PlatformMenu::trailingGroups(),
                 NavigationGroup::make()->label('Pembayaran VA'),
                 NavigationGroup::make()
                     ->label('Integrasi SIMKOPDES')
@@ -88,7 +91,9 @@ class OpsPanelProvider extends PanelProvider
             ->resources([
                 UserResource::class,
                 RoleResource::class,
+                ...PlatformMenu::resources(),
             ])
+            ->pages(PlatformMenu::clusters())
             ->widgets([
                 AccountWidget::class,
             ])

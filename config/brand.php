@@ -26,6 +26,7 @@ return [
             'shell_color' => null,
             'simkopdes_badge' => true,
             'closed_panels' => [],
+            'platform_menu_in_ops' => false,
         ],
 
         'digikop' => [
@@ -37,8 +38,9 @@ return [
             'primary_color' => '#0b3a6e',
             'shell_color' => '#072845',
             'simkopdes_badge' => false,
-            // superadmin-umum tetap dibuka: berita, data koperasi, COA, jenis SHU, dan reset data hanya ada di sana.
-            'closed_panels' => ['admin', 'superadmin', 'pimpinan'],
+            'closed_panels' => ['admin', 'superadmin', 'superadmin-umum', 'pimpinan'],
+            // Menu yang biasanya di panel dinas (koperasi, berita, data master, wilayah, log) pindah ke panel ops.
+            'platform_menu_in_ops' => true,
         ],
     ],
 

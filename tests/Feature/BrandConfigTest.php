@@ -1,8 +1,14 @@
 <?php
 
+use App\Filament\Navigation\PlatformMenu;
+use App\Filament\Resources\Articles\ArticleResource;
+use App\Filament\Resources\ChartOfAccounts\ChartOfAccountResource;
+use App\Filament\Resources\Cooperatives\CooperativeResource;
 use App\Providers\Filament\KoperasiPanelProvider;
 use App\Providers\Filament\OpsPanelProvider;
 use App\Support\Brand;
+use App\Support\UserDirectory;
+use Filament\Facades\Filament;
 use Filament\Panel;
 use Filament\Support\Colors\Color;
 use Filament\Support\Facades\FilamentView;
@@ -57,4 +63,15 @@ it('closes no panel for the default brand', function () {
     foreach (['admin', 'koperasi', 'ops', 'pimpinan', 'superadmin', 'superadmin-umum'] as $panelId) {
         expect(Brand::closesPanel($panelId))->toBeFalse();
     }
+});
+
+it('keeps platform menus out of the ops panel for the default brand', function () {
+    $panel = Filament::getPanel('ops');
+
+    expect(PlatformMenu::resources())->toBe([])
+        ->and($panel->getResources())->not->toContain(CooperativeResource::class, ArticleResource::class, ChartOfAccountResource::class)
+        ->and(Filament::getPanel('superadmin-umum')->getResources())->toContain(CooperativeResource::class, ArticleResource::class, ChartOfAccountResource::class);
+
+    Filament::setCurrentPanel($panel);
+    expect(UserDirectory::managedCooperativeType())->toBeNull();
 });

@@ -95,6 +95,14 @@ final class Brand
     }
 
     /**
+     * Brand tanpa panel dinas mengelola koperasi, berita, dan data master dari panel ops.
+     */
+    public static function hasPlatformMenuInOps(): bool
+    {
+        return (bool) self::value('platform_menu_in_ops');
+    }
+
+    /**
      * Brand yang tidak dikenal (salah ketik di .env) jatuh ke tampilan bawaan.
      */
     private static function value(string $key): mixed

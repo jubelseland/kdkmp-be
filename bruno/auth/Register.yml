@@ -26,4 +26,4 @@ settings:
   maxRedirects: 5
   forwardAuthorizationHeader: true
 
-docs: "Daftar langkah 3, setelah **registration/Send Registration OTP** → **Verify Registration OTP** dengan nomor yang sama. `email` opsional. Balasannya sudah berisi `access_token`, jadi aplikasi tidak perlu login lagi (di Bruno token belum tersimpan otomatis, jalankan Login)."
+docs: "Daftar langkah 3, setelah **registration/Send Registration OTP** → **Verify Registration OTP** dengan nomor yang sama. `email` opsional. `cooperative_id` tidak perlu di DIGIKOP karena diisi server. Balasannya sudah berisi `access_token`, jadi aplikasi tidak perlu login lagi (di Bruno token belum tersimpan otomatis, jalankan Login)."

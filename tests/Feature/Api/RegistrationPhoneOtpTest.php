@@ -132,3 +132,20 @@ it('tetap bisa mendaftar tanpa kode bila verifikasi dimatikan', function (): voi
 
     ($this->register)()->assertCreated()->assertJsonPath('data.phone_verified', false);
 });
+
+it('memakai koperasi dari pengaturan server dan mengabaikan pilihan aplikasi', function (): void {
+    config(['auth.phone_verification' => false, 'auth.registration_cooperative_id' => (string) $this->cooperative->id]);
+    $other = Cooperative::create(['name' => 'Koperasi Lain', 'type' => CooperativeType::Umum, 'status' => 'active']);
+
+    ($this->register)(['cooperative_id' => null])->assertCreated();
+    ($this->register)(['cooperative_id' => $other->id, 'phone' => '081300003333'])->assertCreated();
+
+    expect(User::query()->whereIn('phone', ['6281300002222', '6281300003333'])->pluck('cooperative_id')->all())
+        ->toBe([$this->cooperative->id, $this->cooperative->id]);
+});
+
+it('tetap mewajibkan pilihan koperasi bila server tidak menentukannya', function (): void {
+    config(['auth.phone_verification' => false]);
+
+    ($this->register)(['cooperative_id' => null])->assertUnprocessable()->assertJsonValidationErrors('cooperative_id');
+});

@@ -17,7 +17,7 @@ Alias legacy: `/api/auth` (deprecated).
 1. **Daftar, tiga layar:**
    1. Nomor HP → `register/send-otp`. Bila `auth.phone_registered`, arahkan ke login atau lupa password.
    2. Kode OTP dari WhatsApp → `register/verify-otp`. Simpan `registration_token`.
-   3. Nama, password, koperasi → `register`. Akun jadi dan langsung masuk.
+   3. Nama, password, koperasi → `register`. Di DIGIKOP tidak ada pilihan koperasi. Akun jadi dan langsung masuk.
 2. **Belanja** bisa langsung, dengan harga umum.
 3. **Ajukan keanggotaan** tanpa OTP lagi. Layar OTP (`phone/send-otp`, `phone/verify`) hanya untuk akun lama dengan `phone_verified = false`.
 4. **Kirim form keanggotaan** (`verify-member`). Saran tampilan: 3 langkah (data diri, alamat, foto). Panggil `employment-options` dulu: bila `enabled`, tambahkan langkah data kepegawaian.
@@ -224,6 +224,8 @@ Belanja juga terbuka bagi akun yang belum mengajukan keanggotaan. Harga anggota 
   "registration_token": "..."
 }
 ```
+
+**DIGIKOP:** `cooperative_id` tidak perlu dikirim. Server mengisinya dari `REGISTRATION_COOPERATIVE_ID` dan mengabaikan nilai dari aplikasi, jadi jangan tampilkan layar pilih koperasi.
 
 `email` boleh dikosongkan. `phone` dan `email` harus belum terdaftar. `phone` harus sama dengan nomor yang diverifikasi; selain itu atau bila sudah lewat 30 menit: `422 auth.registration_token_invalid`, ulangi dari 2a. Isian lain yang salah tidak menghanguskan `registration_token`.
 

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\CooperativeType;
 use App\Filament\Clusters\Konsinyasi\KonsinyasiCluster;
 use App\Filament\Pages\Consignment\ConsignmentReport;
 use App\Filament\Resources\Consignments\Counts\ConsignmentCountResource;
@@ -21,6 +22,7 @@ use App\Filament\Resources\Products\ProductResource;
 use App\Filament\Support\ConsignmentScreen;
 use App\Models\ConsignmentCount;
 use App\Models\ConsignmentReturn;
+use App\Models\Cooperative;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\Consignment\ConsignmentCountService;
@@ -461,6 +463,15 @@ it('mencetak nota, bukti, dan label dengan lebar kertas 58 mm', function () {
         ->and($builder->labels($receipt->fresh()))->toBe([[
             'name' => 'Keripik Singkong Balado Pedas Ma', 'price' => 'Rp12.000', 'code' => $product->barcode, 'copies' => 20,
         ]]);
+});
+
+it('langsung aktif untuk koperasi lama dan baru tanpa dinyalakan', function () {
+    $this->world->cooperative->forceFill(['consignment_enabled' => false])->save();
+    (require database_path('migrations/2027_01_02_100000_enable_consignment_by_default.php'))->up();
+    $new = Cooperative::create(['name' => 'Koperasi Baru', 'slug' => 'koperasi-baru', 'status' => 'active', 'type' => CooperativeType::KDKMP]);
+
+    expect($this->world->cooperative->refresh()->consignment_enabled)->toBeTrue()
+        ->and($new->refresh()->consignment_enabled)->toBeTrue();
 });
 
 it('menyalakan dan mematikan fitur dari halaman koperasi hanya oleh superadmin', function () {

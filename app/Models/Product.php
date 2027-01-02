@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ConsignmentCategory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -39,7 +40,7 @@ class Product extends Model
         'images',
         'type',
         'is_consignment',
-        'consignor_member_id',
+        'supplier_id',
         'consignment_category',
         'expiry_alert_days',
         'is_weighed',
@@ -169,10 +170,10 @@ class Product extends Model
         return $this->hasMany(ProductStockLayer::class);
     }
 
-    /** Anggota pemilik barang titipan; null untuk barang milik koperasi. */
-    public function consignor(): BelongsTo
+    /** Penitip barang titipan; null untuk barang milik koperasi. */
+    public function supplier(): BelongsTo
     {
-        return $this->belongsTo(Member::class, 'consignor_member_id')->withTrashed();
+        return $this->belongsTo(Supplier::class);
     }
 
     /** Riwayat skema bagi hasil dan harga barang titipan, terbaru lebih dulu. */
@@ -207,13 +208,13 @@ class Product extends Model
         return $this->hasMany(ConsignmentReturn::class);
     }
 
-    /** Hanya barang milik koperasi sendiri, tanpa barang titipan anggota. */
+    /** Hanya barang milik koperasi sendiri, tanpa barang titipan. */
     public function scopeOwnGoods(Builder $query): Builder
     {
         return $query->where($query->qualifyColumn('is_consignment'), false);
     }
 
-    /** Hanya barang titipan anggota. */
+    /** Hanya barang titipan. */
     public function scopeConsigned(Builder $query): Builder
     {
         return $query->where($query->qualifyColumn('is_consignment'), true);
@@ -225,6 +226,16 @@ class Product extends Model
     public function units(): HasMany
     {
         return $this->hasMany(ProductUnit::class)->orderBy('sort_order');
+    }
+
+    /**
+     * Satuan aktif selain satuan dasar, misalnya pack dan dus.
+     *
+     * @return Collection<int, ProductUnit>
+     */
+    public function largerUnits(): Collection
+    {
+        return $this->units->filter(fn (ProductUnit $unit): bool => $unit->is_active && $unit->conversion_factor > 1)->values();
     }
 
     /**

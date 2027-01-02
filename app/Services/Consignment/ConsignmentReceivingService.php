@@ -8,10 +8,10 @@ use App\Helpers\NumberGenerator;
 use App\Models\ConsignmentCountItem;
 use App\Models\ConsignmentReceipt;
 use App\Models\ConsignmentReceiptItem;
-use App\Models\Member;
 use App\Models\Product;
 use App\Models\ProductStockLayer;
 use App\Models\StockMovement;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Services\ProductFifoStockService;
 use App\Services\StockMovementService;
@@ -43,17 +43,17 @@ class ConsignmentReceivingService
      *
      * @throws RuntimeException
      */
-    public function receive(Member $consignor, array $lines, User $actor, ?string $notes = null, ?string $idempotencyKey = null): ConsignmentReceipt
+    public function receive(Supplier $supplier, array $lines, User $actor, ?string $notes = null, ?string $idempotencyKey = null): ConsignmentReceipt
     {
-        $cooperativeId = (int) $consignor->cooperative_id;
+        $cooperativeId = (int) $supplier->cooperative_id;
         $this->access->authorize($actor, ConsignmentAccess::PERMISSION_RECEIVE);
         $this->access->assertEnabled($cooperativeId);
 
         if ($lines === []) {
-            throw new RuntimeException('Isi barang yang dititipkan dulu.');
+            throw new RuntimeException('Isi barang yang dititipkan terlebih dahulu.');
         }
 
-        return DB::transaction(function () use ($consignor, $cooperativeId, $lines, $actor, $notes, $idempotencyKey): ConsignmentReceipt {
+        return DB::transaction(function () use ($supplier, $cooperativeId, $lines, $actor, $notes, $idempotencyKey): ConsignmentReceipt {
             $products = Product::query()
                 ->consigned()
                 ->whereKey(array_map(intval(...), array_column($lines, 'product_id')))
@@ -61,7 +61,7 @@ class ConsignmentReceivingService
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
-            $consignor = Member::query()->whereKey($consignor->id)->lockForUpdate()->firstOrFail();
+            $supplier = Supplier::query()->whereKey($supplier->id)->lockForUpdate()->firstOrFail();
 
             // Tombol simpan yang tertekan dua kali hanya menghasilkan satu titipan.
             if ($idempotencyKey !== null) {
@@ -75,13 +75,13 @@ class ConsignmentReceivingService
                 }
             }
 
-            $this->access->assertCanConsign($consignor, $cooperativeId);
+            $this->access->assertCanConsign($supplier, $cooperativeId);
             $products->load('consignmentTerm');
 
             $receipt = ConsignmentReceipt::create([
                 'cooperative_id' => $cooperativeId,
                 'store_id' => $this->access->officialStore($cooperativeId)->id,
-                'member_id' => $consignor->id,
+                'supplier_id' => $supplier->id,
                 'receipt_number' => NumberGenerator::generateConsignmentReceiptNumber($cooperativeId),
                 'received_at' => now(),
                 'received_by' => $actor->id,
@@ -125,7 +125,7 @@ class ConsignmentReceivingService
                 $layer = ProductStockLayer::query()->where('consignment_receipt_item_id', $item->id)->lockForUpdate()->first();
 
                 if (! $layer || $layer->quantity_remaining !== $item->quantity || $this->wasCountedSince($receipt, $item)) {
-                    throw new RuntimeException("Titipan ini tidak bisa dibatalkan karena {$product->name} sudah ada yang terjual atau sudah dihitung. Perbaiki lewat Hitung Sisa.");
+                    throw new RuntimeException("Titipan ini tidak bisa dibatalkan karena {$product->name} sudah ada yang terjual atau sudah dihitung. Perbaiki saat menghitung sisanya.");
                 }
 
                 $layer->update(['quantity_remaining' => 0]);
@@ -146,12 +146,12 @@ class ConsignmentReceivingService
     /** @param  array{product_id: int|string, quantity: mixed, expires_on?: string|null}  $line */
     private function receiveLine(ConsignmentReceipt $receipt, ?Product $product, array $line, User $actor): void
     {
-        if (! $product || (int) $product->consignor_member_id !== (int) $receipt->member_id) {
+        if (! $product || (int) $product->supplier_id !== (int) $receipt->supplier_id) {
             throw new RuntimeException('Ada barang yang bukan milik penitip ini. Pilih ulang barangnya.');
         }
 
         if (! $product->is_active) {
-            throw new RuntimeException("{$product->name} sedang dinonaktifkan. Aktifkan dulu di Barang Titipan.");
+            throw new RuntimeException("{$product->name} sedang dinonaktifkan. Aktifkan terlebih dahulu di menu Produk, bagian Barang Titipan.");
         }
 
         $term = $product->consignmentTerm ?? throw new RuntimeException("Harga {$product->name} belum diatur.");
@@ -162,7 +162,7 @@ class ConsignmentReceivingService
         }
 
         if (ConsignmentQuantity::toPriceUnits($product, $quantity) > ConsignmentQuantity::MAX_PRICE_UNITS) {
-            throw new RuntimeException("Jumlah {$product->name} terlalu besar. Periksa lagi angkanya.");
+            throw new RuntimeException("Jumlah {$product->name} terlalu besar. Mohon periksa kembali.");
         }
 
         $item = $receipt->items()->create([
@@ -199,13 +199,13 @@ class ConsignmentReceivingService
         }
 
         if ($date->lt(today())) {
-            throw new RuntimeException("Tanggal kedaluwarsa {$product->name} sudah lewat, jadi tidak bisa dititipkan.");
+            throw new RuntimeException("Tanggal kedaluwarsa {$product->name} sudah lewat, sehingga barang tidak dapat dititipkan.");
         }
 
         if ($category->isProcessedFood()
             && $date->gt(today()->addDays(self::PERMIT_FREE_SHELF_DAYS))
             && blank($product->food_permit_number)) {
-            throw new RuntimeException("{$product->name} tahan lebih dari ".self::PERMIT_FREE_SHELF_DAYS.' hari, jadi wajib punya nomor SPP-IRT. Isi nomornya di Barang Titipan.');
+            throw new RuntimeException("{$product->name} tahan lebih dari ".self::PERMIT_FREE_SHELF_DAYS.' hari, sehingga wajib memiliki nomor SPP-IRT. Isi nomornya di menu Produk, bagian Barang Titipan.');
         }
 
         return $date->toDateString();

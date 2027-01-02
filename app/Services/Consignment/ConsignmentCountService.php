@@ -4,19 +4,22 @@ declare(strict_types=1);
 
 namespace App\Services\Consignment;
 
+use App\Enums\ConsignmentCountTiming;
 use App\Helpers\NumberGenerator;
 use App\Models\ConsignmentCount;
 use App\Models\ConsignmentEntry;
 use App\Models\ConsignmentReceiptItem;
 use App\Models\ConsignmentReturn;
-use App\Models\Member;
 use App\Models\Product;
 use App\Models\StockMovement;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Services\ProductFifoStockService;
 use App\Services\StockMovementService;
 use App\Support\ConcurrentUpdate;
 use App\Support\ConsignmentQuantity;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -42,25 +45,55 @@ class ConsignmentCountService
         private readonly ConsignmentSaleService $sales,
         private readonly ConsignmentReturnService $returns,
         private readonly ConsignmentJournalService $journals,
+        private readonly ConsignmentReportService $reports,
         private readonly ProductFifoStockService $fifo,
         private readonly StockMovementService $stockCard,
     ) {}
 
     /**
-     * Barang penitip yang perlu dihitung: masih ada di toko, atau sudah habis tetapi penjualannya belum dihitung.
+     * Barang yang perlu dihitung: masih ada di toko, atau sudah habis tetapi penjualannya belum dihitung.
      *
-     * @return Collection<int, Product>
+     * @return Builder<Product>
      */
-    public function countableProducts(int $memberId): Collection
+    public static function countable(): Builder
     {
         return Product::query()
             ->consigned()
-            ->where('consignor_member_id', $memberId)
-            ->where(fn ($query) => $query
+            ->where(fn (Builder $query) => $query
                 ->where('stock_quantity', '>', 0)
-                ->orWhereIn('id', ConsignmentEntry::query()->uncounted()->where('member_id', $memberId)->select('product_id')))
-            ->orderBy('name')
-            ->get();
+                ->orWhereHas('consignmentEntries', fn (Builder $entries) => $entries->whereNull('count_id')));
+    }
+
+    /**
+     * Lembar hitung seorang penitip, yang waktunya dihitung lebih dulu. `sold` dan `expected` dalam satuan dasar;
+     * `expected` bisa negatif bila ada titip masuk yang belum dicatat.
+     *
+     * @return list<array{product: Product, sold: int, expected: int, timing: ConsignmentCountTiming, due_on: CarbonImmutable|null, can_count_early: bool}>
+     */
+    public function sheet(Supplier $supplier): array
+    {
+        $products = self::countable()->where('supplier_id', $supplier->id)->orderBy('name')->get();
+        $sold = ConsignmentEntry::query()
+            ->uncounted()
+            ->whereIn('product_id', $products->modelKeys())
+            ->groupBy('product_id')
+            ->selectRaw('product_id, SUM(quantity) as total')
+            ->pluck('total', 'product_id');
+        $dueDates = $this->reports->countDueDates($products);
+        $order = array_column(ConsignmentCountTiming::cases(), 'value');
+
+        return $products
+            ->map(fn (Product $product): array => [
+                'product' => $product,
+                'sold' => (int) $sold->get($product->id),
+                'expected' => $this->systemQuantity($product),
+                'timing' => ConsignmentCountTiming::for($product->consignment_category, $dueDates[$product->id] ?? null),
+                'due_on' => $dueDates[$product->id] ?? null,
+                'can_count_early' => ! $this->lacksExpiryDate($product),
+            ])
+            ->sortBy(fn (array $row): int => array_search($row['timing']->value, $order, true))
+            ->values()
+            ->all();
     }
 
     /**
@@ -78,68 +111,91 @@ class ConsignmentCountService
      *
      * @throws RuntimeException
      */
-    public function record(Member $consignor, string $reason, array $items, User $actor, ?string $notes = null, bool $returnsPickedUp = false, ?string $idempotencyKey = null): ConsignmentCount
+    public function record(Supplier $supplier, string $reason, array $items, User $actor, ?string $notes = null, bool $returnsPickedUp = false, ?string $idempotencyKey = null): ConsignmentCount
     {
-        $cooperativeId = (int) $consignor->cooperative_id;
+        return $this->recordByReason($supplier, [$reason => $items], $actor, $notes, $returnsPickedUp, $idempotencyKey)->sole();
+    }
+
+    /**
+     * Simpan hasil hitungan satu kunjungan. Barang yang periodenya berakhir dan barang yang dibayar lebih awal menjadi dua
+     * hitungan, tersimpan bersama atau tidak sama sekali.
+     *
+     * @param  array<string, list<array<string, mixed>>>  $itemsByReason  Alasan => barangnya, seperti pada `record()`.
+     * @return Collection<int, ConsignmentCount>
+     *
+     * @throws RuntimeException
+     */
+    public function recordByReason(Supplier $supplier, array $itemsByReason, User $actor, ?string $notes = null, bool $returnsPickedUp = false, ?string $idempotencyKey = null): Collection
+    {
+        $cooperativeId = (int) $supplier->cooperative_id;
         $this->access->authorize($actor, ConsignmentAccess::PERMISSION_RECEIVE);
         $this->access->assertEnabled($cooperativeId);
 
-        if (! array_key_exists($reason, ConsignmentCount::reasonLabels())) {
+        if (array_diff_key($itemsByReason, ConsignmentCount::reasonLabels()) !== []) {
             throw new RuntimeException('Pilih alasan menghitung.');
         }
 
-        $productIds = array_map(intval(...), array_column($items, 'product_id'));
+        $productIds = array_map(intval(...), array_column(array_merge(...array_values($itemsByReason)), 'product_id'));
 
         if ($productIds === [] || count($productIds) !== count(array_unique($productIds))) {
             throw new RuntimeException('Pilih barang yang dihitung, masing-masing satu kali.');
         }
 
-        $count = DB::transaction(function () use ($consignor, $cooperativeId, $reason, $items, $productIds, $actor, $notes, $returnsPickedUp, $idempotencyKey): ConsignmentCount {
+        $counts = DB::transaction(function () use ($supplier, $cooperativeId, $itemsByReason, $productIds, $actor, $notes, $returnsPickedUp, $idempotencyKey): Collection {
             // Urutan kunci sama dengan kasir: barang dulu, baru penitip.
             $products = Product::query()->consigned()->whereKey($productIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-            $consignor = Member::withTrashed()->whereKey($consignor->id)->lockForUpdate()->firstOrFail();
+            $supplier = Supplier::query()->whereKey($supplier->id)->lockForUpdate()->firstOrFail();
+            $key = fn (string $reason): ?string => $idempotencyKey === null ? null : "{$idempotencyKey}:{$reason}";
 
             if ($idempotencyKey !== null) {
                 $existing = ConsignmentCount::query()
                     ->where('cooperative_id', $cooperativeId)
-                    ->where('idempotency_key', $idempotencyKey)
-                    ->first();
+                    ->whereIn('idempotency_key', array_map($key, array_keys($itemsByReason)))
+                    ->get();
 
-                if ($existing) {
+                if ($existing->isNotEmpty()) {
                     return $existing;
                 }
             }
 
-            $count = ConsignmentCount::create([
-                'cooperative_id' => $cooperativeId,
-                'store_id' => $this->access->officialStore($cooperativeId)->id,
-                'member_id' => $consignor->id,
-                'count_number' => NumberGenerator::generateConsignmentCountNumber($cooperativeId),
-                'reason' => $reason,
-                'counted_at' => now(),
-                'counted_by' => $actor->id,
-                'notes' => mb_substr(trim((string) $notes), 0, 500) ?: null,
-                'idempotency_key' => $idempotencyKey,
-            ]);
+            $counts = new Collection;
 
-            foreach ($items as $item) {
-                $product = $products->get((int) $item['product_id']);
+            foreach ($itemsByReason as $reason => $items) {
+                $count = ConsignmentCount::create([
+                    'cooperative_id' => $cooperativeId,
+                    'store_id' => $this->access->officialStore($cooperativeId)->id,
+                    'supplier_id' => $supplier->id,
+                    'count_number' => NumberGenerator::generateConsignmentCountNumber($cooperativeId),
+                    'reason' => $reason,
+                    'counted_at' => now(),
+                    'counted_by' => $actor->id,
+                    'notes' => mb_substr(trim((string) $notes), 0, 500) ?: null,
+                    'idempotency_key' => $key($reason),
+                ]);
 
-                if (! $product || (int) $product->consignor_member_id !== (int) $consignor->id) {
-                    throw new RuntimeException('Ada barang yang bukan milik penitip ini. Pilih ulang barangnya.');
+                foreach ($items as $item) {
+                    $product = $products->get((int) $item['product_id']);
+
+                    if (! $product || (int) $product->supplier_id !== (int) $supplier->id) {
+                        throw new RuntimeException('Ada barang yang bukan milik penitip ini. Pilih ulang barangnya.');
+                    }
+
+                    $this->countProduct($count, $product, $item, $actor, $returnsPickedUp);
                 }
 
-                $this->countProduct($count, $product, $item, $actor, $returnsPickedUp);
+                $counts->push($count);
             }
 
-            return $count;
+            return $counts;
         }, ConcurrentUpdate::ATTEMPTS);
 
-        if ($count->wasRecentlyCreated) {
-            $this->journals->recordCount($count);
+        foreach ($counts as $count) {
+            if ($count->wasRecentlyCreated) {
+                $this->journals->recordCount($count);
+            }
         }
 
-        return $count->load('items.product');
+        return $counts->load('items.product');
     }
 
     /** @param  array<string, mixed>  $input */
@@ -149,7 +205,7 @@ class ConsignmentCountService
         $system = (int) $product->stock_quantity - $shortfall;
 
         if ((int) $input['expected'] !== $system) {
-            throw new RuntimeException("Catatan {$product->name} berubah saat Anda menghitung (sekarang ".ConsignmentQuantity::format($product, $system).'). Buka ulang formulirnya, lalu hitung lagi.');
+            throw new RuntimeException("Catatan {$product->name} berubah saat Anda menghitung (sekarang ".ConsignmentQuantity::format($product, $system).'). Mohon hitung ulang.');
         }
 
         $shelf = $this->quantity($product, $input['shelf'] ?? null, 'di rak');
@@ -164,7 +220,7 @@ class ConsignmentCountService
 
         if ($missing > 0 && $explained !== $missing) {
             throw new RuntimeException(sprintf(
-                '%s kurang %s dari catatan, tetapi sebab yang diisi berjumlah %s. Samakan dulu.',
+                '%s kurang %s dari catatan, tetapi penyebab yang diisi berjumlah %s. Mohon samakan jumlahnya.',
                 $product->name,
                 ConsignmentQuantity::format($product, $missing),
                 ConsignmentQuantity::format($product, $explained),
@@ -172,7 +228,7 @@ class ConsignmentCountService
         }
 
         if ($missing <= 0 && $explained > 0) {
-            throw new RuntimeException("{$product->name} tidak kurang dari catatan, jadi sebab kekurangannya harus kosong.");
+            throw new RuntimeException("{$product->name} tidak kurang dari catatan, sehingga penyebab kekurangan harus dikosongkan.");
         }
 
         $surplus = max(0, -$missing);
@@ -226,7 +282,7 @@ class ConsignmentCountService
         }
 
         if ($this->lacksExpiryDate($product)) {
-            throw new RuntimeException("{$product->name} tidak punya tanggal kedaluwarsa, jadi haknya dibayar tiap akhir periode. Pilih alasan Akhir periode.");
+            throw new RuntimeException("{$product->name} tidak memiliki tanggal kedaluwarsa, sehingga dihitung dan dibayar pada akhir periode.");
         }
 
         $returned = $this->quantity($product, $input, 'dikembalikan');
@@ -257,7 +313,7 @@ class ConsignmentCountService
 
         ConsignmentEntry::create([
             'cooperative_id' => $count->cooperative_id,
-            'member_id' => $count->member_id,
+            'supplier_id' => $count->supplier_id,
             'product_id' => $product->id,
             'kind' => $kind,
             'quantity' => $quantity,
@@ -300,7 +356,7 @@ class ConsignmentCountService
             ?? throw new RuntimeException("Jumlah {$product->name} {$label} belum benar.");
 
         if (ConsignmentQuantity::toPriceUnits($product, $quantity) > ConsignmentQuantity::MAX_PRICE_UNITS) {
-            throw new RuntimeException("Jumlah {$product->name} {$label} terlalu besar. Periksa lagi angkanya.");
+            throw new RuntimeException("Jumlah {$product->name} {$label} terlalu besar. Mohon periksa kembali.");
         }
 
         return $quantity;

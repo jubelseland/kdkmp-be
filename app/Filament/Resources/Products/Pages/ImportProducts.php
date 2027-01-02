@@ -141,12 +141,18 @@ class ImportProducts extends Page
             return;
         }
 
+        // Disalin ke berkas lokal: disk unggahan sementara bisa berupa S3.
+        $path = sys_get_temp_dir().'/produk-'.Str::uuid().'.'.($upload->getClientOriginalExtension() ?: 'xlsx');
+
         try {
-            $analysis = app(ProductImportService::class)->analyze($store, $upload->getRealPath());
+            file_put_contents($path, $upload->get());
+            $analysis = app(ProductImportService::class)->analyze($store, $path);
         } catch (Throwable $e) {
             Notification::make()->title('Berkas tidak bisa dibaca')->body($e->getMessage())->danger()->send();
 
             return;
+        } finally {
+            @unlink($path);
         }
 
         $this->token = (string) Str::uuid();

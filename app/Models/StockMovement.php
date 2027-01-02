@@ -34,7 +34,7 @@ class StockMovement extends Model
 
     public const TYPE_RESTORE = 'restore';
 
-    /** Setoran barang titipan anggota. */
+    /** Setoran barang titipan. */
     public const TYPE_CONSIGN_IN = 'consign_in';
 
     /** Barang titipan kembali ke penitip. */

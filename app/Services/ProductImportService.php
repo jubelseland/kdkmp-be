@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Imports\ProductImportSheet;
+use App\Exports\ProductImportTemplateExport;
+use App\Imports\ProductImportWorkbook;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductStockLayer;
+use App\Models\SimkopdesNationalProduct;
 use App\Models\StockMovement;
 use App\Models\Store;
 use App\Models\User;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use RuntimeException;
 
 /**
@@ -22,6 +28,19 @@ use RuntimeException;
 class ProductImportService
 {
     public const MAX_ROWS = 2000;
+
+    /** Batas baris lembar Satuan Lain dan Harga Grosir. */
+    public const MAX_DETAIL_ROWS = 6000;
+
+    /** Batas kolom angka di basis data. */
+    private const MAX_NUMBER = 4_294_967_295;
+
+    private const MAX_STOCK = 2_147_483_647;
+
+    /** Tanpa sen, karena PHP membulatkan 9.999.999.999.999,99 ke atas saat menyimpan. */
+    private const MAX_MONEY = 9_999_999_999_999;
+
+    private const MAX_WEIGHT = 99_999_999.99;
 
     public const STATUS_NEW = 'new';
 
@@ -36,23 +55,15 @@ class ProductImportService
     {
         $this->assertOfficial($store);
 
-        $sheets = Excel::toArray(new ProductImportSheet, $path);
-        $raw = $sheets[0] ?? [];
+        $workbook = new ProductImportWorkbook(IOFactory::createReaderForFile($path)->listWorksheetNames($path));
+        $sheets = Excel::toArray($workbook, $path);
+        $read = fn (string $title, int $limit): array => $this->numberedRows($sheets[$workbook->position($title)] ?? [], $title, $limit);
 
-        $raw = array_values(array_filter($raw, fn (array $row): bool => $this->hasAnyValue($row)));
-
-        if (count($raw) > self::MAX_ROWS) {
-            throw new RuntimeException('Berkas berisi '.count($raw).' baris; maksimal '.self::MAX_ROWS.' baris per impor.');
-        }
-
-        // Nomor baris di Excel: judul kolom di baris 1, data mulai baris 2. Baris kosong tetap menghitung nomornya.
-        $allRows = $sheets[0] ?? [];
-        $numbers = [];
-        foreach ($allRows as $index => $row) {
-            if ($this->hasAnyValue($row)) {
-                $numbers[] = $index + 2;
-            }
-        }
+        $raw = $read(ProductImportTemplateExport::SHEET_PRODUCTS, self::MAX_ROWS);
+        $details = $this->readDetails(
+            $read(ProductImportTemplateExport::SHEET_UNITS, self::MAX_DETAIL_ROWS),
+            $read(ProductImportTemplateExport::SHEET_TIERS, self::MAX_DETAIL_ROWS),
+        );
 
         $existingBarcodes = $this->existing($store, 'barcode');
         $existingSkus = $this->existing($store, 'sku');
@@ -61,14 +72,13 @@ class ProductImportService
         $seenBarcode = [];
         $seenSku = [];
 
-        foreach ($raw as $i => $row) {
-            $line = $numbers[$i] ?? ($i + 2);
+        foreach ($raw as $line => $row) {
             $reasons = [];
 
             $name = $this->text($row['nama'] ?? null);
             $barcode = $this->identifier($row['barcode'] ?? null);
             $sku = $this->identifier($row['sku'] ?? null);
-            $category = $this->text($row['kategori'] ?? null);
+            $categories = $this->categories($row['kategori'] ?? null);
             $unit = $this->text($row['satuan_dasar'] ?? null) ?: 'pcs';
 
             if ($name === '') {
@@ -76,6 +86,11 @@ class ProductImportService
             }
             if ($barcode === '') {
                 $reasons[] = 'Barcode kosong';
+            }
+            foreach (['Nama' => [$name, 200], 'Barcode' => [$barcode, 100], 'SKU' => [$sku, 100]] as $label => [$value, $limit]) {
+                if (mb_strlen($value) > $limit) {
+                    $reasons[] = "{$label} maksimal {$limit} karakter";
+                }
             }
             if (mb_strlen($unit) > 50) {
                 $reasons[] = 'Satuan dasar maksimal 50 karakter';
@@ -87,8 +102,30 @@ class ProductImportService
             $problem && $reasons[] = $problem;
             [$member, $problem] = $this->money($row['harga_anggota'] ?? null, 'Harga anggota', required: false);
             $problem && $reasons[] = $problem;
-            [$stock, $problem] = $this->wholeNumber($row['stok_awal'] ?? $row['stok'] ?? null);
+            $problem = $this->memberPriceProblem($selling, $member);
             $problem && $reasons[] = $problem;
+            [$stock, $problem] = $this->wholeNumber($row['stok_awal'] ?? $row['stok'] ?? null, 'Stok awal');
+            $problem ??= $stock > self::MAX_STOCK ? 'Stok awal terlalu besar' : null;
+            $problem && $reasons[] = $problem;
+            [$weight, $problem] = $this->money($row['berat_kg'] ?? null, 'Berat', required: false, max: self::MAX_WEIGHT);
+            $problem && $reasons[] = $problem;
+            [$expiry, $problem] = $this->date($row['tanggal_kedaluwarsa'] ?? null);
+            $problem && $reasons[] = $problem;
+            [$prescription, $problem] = $this->choice($row['perlu_resep'] ?? null, 'Perlu Resep', 'Ya', 'Tidak', default: false);
+            $problem && $reasons[] = $problem;
+            [$featured, $problem] = $this->choice($row['produk_unggulan'] ?? null, 'Produk Unggulan', 'Ya', 'Tidak', default: false);
+            $problem && $reasons[] = $problem;
+            [$active, $problem] = $this->choice($row['status'] ?? null, 'Status', 'Aktif', 'Nonaktif', default: true);
+            $problem && $reasons[] = $problem;
+
+            if ($prescription && $store->store_type !== 'pharmacy') {
+                $reasons[] = 'Perlu Resep hanya untuk toko apotek';
+            }
+
+            $nationalCode = $this->identifier($row['kode_produk_nasional'] ?? null);
+            if ($nationalCode !== '' && ! $this->isKnownNationalCode($nationalCode)) {
+                $reasons[] = "Kode Produk Nasional {$nationalCode} tidak dikenal, kosongkan bila tidak tahu";
+            }
 
             if ($barcode !== '' && isset($seenBarcode[$barcode])) {
                 $reasons[] = "Barcode ganda dengan baris {$seenBarcode[$barcode]}";
@@ -99,6 +136,15 @@ class ProductImportService
             $barcode !== '' && $seenBarcode[$barcode] ??= $line;
             $sku !== '' && $seenSku[$sku] ??= $line;
 
+            // Satuan dan harga grosirnya menempel ke baris pertama dengan barcode itu.
+            $key = mb_strtolower($barcode);
+            $units = $tiers = [];
+            if ($barcode !== '' && $seenBarcode[$barcode] === $line) {
+                [$units, $tiers, $problems] = $this->attachDetails($details[$key] ?? [], $unit, $selling);
+                unset($details[$key]);
+                $reasons = [...$reasons, ...$problems];
+            }
+
             $status = self::STATUS_NEW;
             if ($reasons !== []) {
                 $status = self::STATUS_ERROR;
@@ -108,20 +154,32 @@ class ProductImportService
             }
 
             $rows[] = [
+                'sheet' => ProductImportTemplateExport::SHEET_PRODUCTS,
                 'line' => $line,
                 'status' => $status,
                 'reasons' => $reasons,
                 'sku' => $sku,
                 'barcode' => $barcode,
                 'name' => $name,
-                'category' => $category,
+                'categories' => $categories,
                 'unit' => $unit,
                 'purchase_price' => $purchase,
                 'selling_price' => $selling,
                 'member_selling_price' => $member,
                 'stock' => $stock,
+                'weight' => $weight,
+                'expiry_date' => $expiry,
+                'description' => $this->text($row['deskripsi'] ?? null),
+                'requires_prescription' => $prescription,
+                'is_featured' => $featured,
+                'is_active' => $active,
+                'simkopdes_product_code' => $nationalCode !== '' ? $nationalCode : null,
+                'units' => $units,
+                'tiers' => $tiers,
             ];
         }
+
+        $rows = [...$rows, ...$this->orphanRows($details)];
 
         return ['rows' => $rows, 'summary' => $this->summarize($store, $rows)];
     }
@@ -181,17 +239,28 @@ class ProductImportService
                     'member_selling_price' => $row['member_selling_price'],
                     'stock_quantity' => $row['stock'],
                     'type' => $type,
-                    'is_active' => true,
+                    'weight' => $row['weight'],
+                    'expiry_date' => $row['expiry_date'],
+                    // Formulir produk menyimpan keterangan sebagai HTML, jadi teks dari Excel diamankan dulu.
+                    'description' => $row['description'] !== '' ? '<p>'.nl2br(e($row['description']), false).'</p>' : null,
+                    'requires_prescription' => $row['requires_prescription'],
+                    'is_featured' => $row['is_featured'],
+                    'is_active' => $row['is_active'],
+                    'simkopdes_product_code' => $row['simkopdes_product_code'],
                 ]);
 
-                if ($row['category'] !== '') {
-                    $key = mb_strtolower($row['category']);
+                $categoryIds = [];
+                foreach ($row['categories'] as $name) {
+                    $key = mb_strtolower($name);
                     $categories[$key] ??= ProductCategory::query()->firstOrCreate(
-                        ['cooperative_id' => $store->cooperative_id, 'name' => $row['category']],
+                        ['cooperative_id' => $store->cooperative_id, 'name' => $name],
                         ['type' => $type, 'is_active' => true],
                     );
-                    $product->categories()->attach($categories[$key]->id);
+                    $categoryIds[] = $categories[$key]->id;
                 }
+                $product->categories()->attach(array_unique($categoryIds));
+
+                $this->createUnits($product, $row);
 
                 if ($row['stock'] > 0) {
                     // Stok awal membentuk lapisan FIFO berharga beli supaya produk langsung bisa dijual.
@@ -246,19 +315,297 @@ class ProductImportService
         $known = ProductCategory::query()->where('cooperative_id', $store->cooperative_id)->pluck('name')
             ->map(fn (string $name): string => mb_strtolower($name))->all();
 
-        $newCategories = collect($new)->pluck('category')->filter()
+        $newCategories = collect($new)->pluck('categories')->flatten()
             ->unique(fn (string $name): string => mb_strtolower($name))
             ->reject(fn (string $name): bool => in_array(mb_strtolower($name), $known, true))
             ->values()->all();
 
         return [
             'total' => count($rows),
+            'units' => collect($new)->sum(fn (array $row): int => count($row['units'])),
+            'tiers' => collect($new)->sum(fn (array $row): int => count($row['tiers']) + collect($row['units'])->sum(fn (array $unit): int => count($unit['tiers']))),
             'new' => count($new),
             'skipped' => count(array_filter($rows, fn (array $row): bool => $row['status'] === self::STATUS_SKIPPED)),
             'error' => count(array_filter($rows, fn (array $row): bool => $row['status'] === self::STATUS_ERROR)),
             'new_categories' => $newCategories,
             'stock_value' => round(collect($new)->sum(fn (array $row): float => $row['stock'] * (float) $row['purchase_price']), 2),
         ];
+    }
+
+    /**
+     * Baris berisi beserta nomornya di Excel: judul kolom di baris 1, data mulai baris 2.
+     *
+     * @param  array<int, array<string, mixed>>  $rows
+     * @return array<int, array<string, mixed>>
+     */
+    private function numberedRows(array $rows, string $sheet, int $limit): array
+    {
+        $numbered = [];
+
+        foreach (array_values($rows) as $index => $row) {
+            if ($this->hasAnyValue($row)) {
+                $numbered[$index + 2] = $row;
+            }
+        }
+
+        if (count($numbered) > $limit) {
+            throw new RuntimeException("Lembar {$sheet} berisi ".count($numbered)." baris; maksimal {$limit} baris per impor.");
+        }
+
+        return $numbered;
+    }
+
+    /**
+     * Baca lembar Satuan Lain dan Harga Grosir, dikelompokkan menurut barcode produknya.
+     *
+     * @param  array<int, array<string, mixed>>  $unitRows
+     * @param  array<int, array<string, mixed>>  $tierRows
+     * @return array<string, array{barcode: string, units: list<array<string, mixed>>, tiers: list<array<string, mixed>>}>
+     */
+    private function readDetails(array $unitRows, array $tierRows): array
+    {
+        $details = [];
+        $add = function (string $kind, array $row, array $data) use (&$details): void {
+            $barcode = $this->identifier($row['barcode_produk'] ?? null);
+            $key = mb_strtolower($barcode);
+            $details[$key] ??= ['barcode' => $barcode, 'units' => [], 'tiers' => []];
+            $details[$key][$kind][] = $data;
+        };
+
+        foreach ($unitRows as $line => $row) {
+            $label = $this->text($row['nama_satuan'] ?? null);
+            $code = $this->text($row['kode_satuan'] ?? null) ?: mb_strtolower((string) Str::of($label)->before('(')->trim()->before(' '));
+            [$factor, $factorProblem] = $this->wholeNumber($row['isi'] ?? null, 'Isi');
+            [$selling, $sellingProblem] = $this->money($row['harga_jual'] ?? null, 'Harga jual', required: true);
+            [$member, $memberProblem] = $this->money($row['harga_anggota'] ?? null, 'Harga anggota', required: false);
+
+            $add('units', $row, [
+                'line' => $line,
+                'label' => $label,
+                'unit' => $code,
+                'conversion_factor' => $factor,
+                'selling_price' => $selling,
+                'member_selling_price' => $member,
+                'problems' => array_values(array_filter([
+                    $label === '' ? 'Nama satuan kosong' : null,
+                    mb_strlen($label) > 100 ? 'Nama satuan maksimal 100 karakter' : null,
+                    mb_strlen($code) > 50 ? 'Kode satuan maksimal 50 karakter' : null,
+                    $factorProblem ?? ($factor < 2 ? 'Isi minimal 2 satuan dasar' : null),
+                    $factor > self::MAX_NUMBER ? 'Isi terlalu besar' : null,
+                    $sellingProblem,
+                    $memberProblem,
+                    $this->memberPriceProblem($selling, $member),
+                ])),
+            ]);
+        }
+
+        foreach ($tierRows as $line => $row) {
+            [$minimum, $minimumProblem] = $this->wholeNumber($row['beli_minimal'] ?? null, 'Beli minimal');
+            [$price, $priceProblem] = $this->money($row['harga'] ?? null, 'Harga', required: true);
+            [$member, $memberProblem] = $this->money($row['harga_anggota'] ?? null, 'Harga anggota', required: false);
+
+            $add('tiers', $row, [
+                'line' => $line,
+                'unit' => $this->text($row['satuan'] ?? null),
+                'min_quantity' => $minimum,
+                'price' => $price,
+                'member_price' => $member,
+                'problems' => array_values(array_filter([
+                    $minimumProblem ?? ($minimum < 1 ? 'Beli minimal belum diisi' : null),
+                    $minimum > self::MAX_NUMBER ? 'Beli minimal terlalu besar' : null,
+                    $priceProblem,
+                    $memberProblem,
+                    $this->memberPriceProblem($price, $member),
+                ])),
+            ]);
+        }
+
+        return $details;
+    }
+
+    /**
+     * Pasangkan satuan dan harga grosir ke satu produk, sekaligus mengumpulkan kesalahannya.
+     *
+     * @param  array{units?: list<array<string, mixed>>, tiers?: list<array<string, mixed>>}  $details
+     * @return array{0: list<array<string, mixed>>, 1: list<array<string, mixed>>, 2: list<string>}
+     */
+    private function attachDetails(array $details, string $baseUnit, ?float $sellingPrice): array
+    {
+        $problems = [];
+        $units = [];
+        $baseTiers = [];
+        $names = [mb_strtolower($baseUnit) => true];
+        $report = function (string $sheet, array $row, array $messages) use (&$problems): void {
+            foreach ($messages as $message) {
+                $problems[] = "{$sheet} baris {$row['line']}: {$message}";
+            }
+        };
+
+        foreach ($details['units'] ?? [] as $row) {
+            $name = mb_strtolower($row['label']);
+            $messages = $row['problems'];
+
+            if ($name !== '' && isset($names[$name])) {
+                $messages[] = "Satuan {$row['label']} sudah ada pada produk ini";
+            }
+
+            $names[$name] = true;
+            $report(ProductImportTemplateExport::SHEET_UNITS, $row, $messages);
+            $units[] = [...Arr::except($row, ['line', 'problems']), 'tiers' => []];
+        }
+
+        $seen = [];
+        foreach ($details['tiers'] ?? [] as $row) {
+            $messages = $row['problems'];
+            $name = mb_strtolower($row['unit']);
+            $target = null;
+
+            if ($name !== '' && $name !== mb_strtolower($baseUnit)) {
+                // Nama lengkap diutamakan; kodenya hanya dipakai bila cuma satu satuan yang memakainya.
+                $matches = array_keys(array_filter($units, fn (array $unit): bool => mb_strtolower($unit['label']) === $name))
+                    ?: array_keys(array_filter($units, fn (array $unit): bool => mb_strtolower($unit['unit']) === $name));
+
+                if (count($matches) !== 1) {
+                    $report(ProductImportTemplateExport::SHEET_TIERS, $row, [...$messages, $matches === []
+                        ? "Satuan {$row['unit']} tidak ada di lembar Satuan Lain untuk produk ini"
+                        : "Satuan {$row['unit']} ada lebih dari satu, tulis Nama Satuan lengkapnya"]);
+
+                    continue;
+                }
+
+                $target = $matches[0];
+            }
+
+            $normalPrice = $target === null ? $sellingPrice : $units[$target]['selling_price'];
+            if ($row['price'] !== null && $normalPrice !== null && $row['price'] > $normalPrice) {
+                $messages[] = 'Harga grosir lebih besar dari harga jual satuannya';
+            }
+
+            $key = ($target ?? 'dasar').':'.$row['min_quantity'];
+            if (isset($seen[$key])) {
+                $messages[] = "Beli minimal {$row['min_quantity']} sudah ada di baris {$seen[$key]}";
+            }
+            $seen[$key] ??= $row['line'];
+
+            $report(ProductImportTemplateExport::SHEET_TIERS, $row, $messages);
+            $tier = Arr::only($row, ['min_quantity', 'price', 'member_price']);
+            $target === null ? $baseTiers[] = $tier : $units[$target]['tiers'][] = $tier;
+        }
+
+        return [$units, $baseTiers, $problems];
+    }
+
+    /**
+     * Satuan atau harga grosir yang barcode-nya tidak ada di lembar Produk.
+     *
+     * @param  array<string, array{barcode: string, units: list<array<string, mixed>>, tiers: list<array<string, mixed>>}>  $details
+     * @return list<array<string, mixed>>
+     */
+    private function orphanRows(array $details): array
+    {
+        $rows = [];
+
+        foreach ($details as $detail) {
+            foreach (['units' => ProductImportTemplateExport::SHEET_UNITS, 'tiers' => ProductImportTemplateExport::SHEET_TIERS] as $kind => $sheet) {
+                foreach ($detail[$kind] as $row) {
+                    $rows[] = [
+                        'sheet' => $sheet,
+                        'line' => $row['line'],
+                        'status' => self::STATUS_ERROR,
+                        'reasons' => [$detail['barcode'] === '' ? 'Barcode Produk kosong' : 'Barcode Produk tidak ada di lembar Produk'],
+                        'sku' => '',
+                        'barcode' => $detail['barcode'],
+                        'name' => $row['label'] ?? $row['unit'],
+                        'categories' => [],
+                        'purchase_price' => null,
+                        'selling_price' => $row['selling_price'] ?? $row['price'] ?? null,
+                        'stock' => 0,
+                        'units' => [],
+                        'tiers' => [],
+                    ];
+                }
+            }
+        }
+
+        return $rows;
+    }
+
+    /** @param  array<string, mixed>  $row */
+    private function createUnits(Product $product, array $row): void
+    {
+        $product->ensureDefaultUnit()->tiers()->createMany($row['tiers']);
+
+        foreach ($row['units'] as $index => $unit) {
+            $product->units()->create([
+                ...Arr::except($unit, ['tiers']),
+                'cooperative_id' => $product->cooperative_id,
+                'is_default' => false,
+                'is_active' => true,
+                'sort_order' => $index + 1,
+            ])->tiers()->createMany($unit['tiers']);
+        }
+    }
+
+    /** @return list<string> */
+    private function categories(mixed $value): array
+    {
+        return collect(explode(',', $this->text($value)))
+            ->map(fn (string $name): string => trim($name))
+            ->filter(fn (string $name): bool => $name !== '')
+            ->unique(fn (string $name): string => mb_strtolower($name))
+            ->values()
+            ->all();
+    }
+
+    private function memberPriceProblem(?float $price, ?float $member): ?string
+    {
+        return $price !== null && $member !== null && $member > $price ? 'Harga anggota lebih besar dari harga jual' : null;
+    }
+
+    private function isKnownNationalCode(string $code): bool
+    {
+        return SimkopdesNationalProduct::query()->where('product_code', $code)->exists();
+    }
+
+    /** @return array{0: bool, 1: string|null} */
+    private function choice(mixed $value, string $label, string $yes, string $no, bool $default): array
+    {
+        return match (mb_strtolower($this->text($value))) {
+            '' => [$default, null],
+            mb_strtolower($yes) => [true, null],
+            mb_strtolower($no) => [false, null],
+            default => [$default, "{$label} harus {$yes} atau {$no}"],
+        };
+    }
+
+    /**
+     * Tanggal dari sel tanggal Excel, atau teks 2027-10-31 dan 31/10/2027.
+     *
+     * @return array{0: string|null, 1: string|null}
+     */
+    private function date(mixed $value): array
+    {
+        $text = $this->text($value);
+
+        if ($text === '') {
+            return [null, null];
+        }
+
+        if (is_int($value) || is_float($value)) {
+            $date = $value >= 1 && $value < 2958466 ? ExcelDate::excelToDateTimeObject($value)->format('Y-m-d') : null;
+
+            return [$date, $date === null ? 'Tanggal kedaluwarsa tidak sah' : null];
+        }
+
+        $parts = match (true) {
+            (bool) preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})$/', $text, $match) => [$match[1], $match[2], $match[3]],
+            (bool) preg_match('/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/', $text, $match) => [$match[3], $match[2], $match[1]],
+            default => null,
+        };
+
+        return $parts !== null && checkdate((int) $parts[1], (int) $parts[2], (int) $parts[0])
+            ? [sprintf('%04d-%02d-%02d', ...$parts), null]
+            : [null, 'Tanggal kedaluwarsa tidak sah, contoh yang benar 2027-10-31'];
     }
 
     /** @param  array<string, mixed>  $row */
@@ -289,7 +636,7 @@ class ProductImportService
     }
 
     /** @return array{0: float|null, 1: string|null} */
-    private function money(mixed $value, string $label, bool $required): array
+    private function money(mixed $value, string $label, bool $required, float $max = self::MAX_MONEY): array
     {
         $number = $this->number($value);
 
@@ -305,11 +652,15 @@ class ProductImportService
             return [null, "{$label} negatif"];
         }
 
+        if ($number > $max) {
+            return [null, "{$label} terlalu besar"];
+        }
+
         return [round($number, 2), null];
     }
 
     /** @return array{0: int, 1: string|null} */
-    private function wholeNumber(mixed $value): array
+    private function wholeNumber(mixed $value, string $label): array
     {
         if ($this->text($value) === '') {
             return [0, null];
@@ -318,15 +669,15 @@ class ProductImportService
         $number = $this->number($value);
 
         if ($number === null) {
-            return [0, 'Stok awal bukan angka'];
+            return [0, "{$label} bukan angka"];
         }
 
         if ($number < 0) {
-            return [0, 'Stok awal negatif'];
+            return [0, "{$label} negatif"];
         }
 
         if ($number != floor($number)) {
-            return [0, 'Stok awal bukan bilangan bulat'];
+            return [0, "{$label} bukan bilangan bulat"];
         }
 
         return [(int) $number, null];
@@ -344,7 +695,8 @@ class ProductImportService
             return null;
         }
 
-        if (preg_match('/^-?\d{1,3}(\.\d{3})+(,\d+)?$/', $text)) {
+        // Titik dibaca pemisah ribuan, kecuali angkanya diawali nol: "0.250" adalah seperempat.
+        if (preg_match('/^-?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/', $text)) {
             $text = str_replace(['.', ','], ['', '.'], $text);
         } else {
             $text = str_replace(',', '.', $text);

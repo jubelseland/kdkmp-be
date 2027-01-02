@@ -26,7 +26,7 @@ class ProductsTable
     public static function configure(Table $table): Table
     {
         return $table
-            // Titipan anggota punya halamannya sendiri: harga dan stoknya diatur lewat dokumen titipan.
+            // Barang titipan punya bagiannya sendiri (ConsignedProductsTable).
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->ownGoods())
             ->columns([
                 ImageColumn::make('image_urls')
@@ -202,13 +202,7 @@ class ProductsTable
                 ...RowActions::make([
                     fn (): Action => ViewAction::make(),
                     fn (): Action => EditAction::make(),
-                    fn (): Action => Action::make('stock_card')
-                        ->label('Kartu Stok')
-                        ->icon('heroicon-o-clipboard-document-list')
-                        ->color('gray')
-                        ->visible(fn (Product $record): bool => (bool) $record->store?->is_official
-                            && (auth()->user()?->can('viewStockCard', $record) ?? false))
-                        ->url(fn (Product $record): string => ProductResource::getUrl('stock-card', ['record' => $record])),
+                    fn (): Action => self::stockCardAction(),
                 ]),
             ])
             ->toolbarActions([
@@ -219,5 +213,16 @@ class ProductsTable
                 ]),
             ])
             ->defaultSort('created_at', 'desc');
+    }
+
+    public static function stockCardAction(): Action
+    {
+        return Action::make('stock_card')
+            ->label('Kartu Stok')
+            ->icon('heroicon-o-clipboard-document-list')
+            ->color('gray')
+            ->visible(fn (Product $record): bool => (bool) $record->store?->is_official
+                && (auth()->user()?->can('viewStockCard', $record) ?? false))
+            ->url(fn (Product $record): string => ProductResource::getUrl('stock-card', ['record' => $record]));
     }
 }

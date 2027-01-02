@@ -42,14 +42,14 @@ it('menolak titipan di dokumen stok koperasi', function () {
     ]);
 
     expect(fn () => InventoryItem::create(['inventory_id' => $inventory->id, 'product_id' => $chips->id, 'cost_price' => 1, 'stock' => 0, 'quantity' => 5]))
-        ->toThrow(StockDocumentException::class, 'titipan anggota')
+        ->toThrow(StockDocumentException::class, 'barang titipan')
         ->and($chips->refresh()->stock_quantity)->toBe(0);
 });
 
 it('menahan pengunduran diri penitip yang barangnya masih di toko', function () {
     $this->world->receive($this->world->product(), 10);
 
-    expect(fn () => app(MemberResignationService::class)->assertCanRequest($this->world->siti))->toThrow(Exception::class, 'masih ada barang titipannya di toko');
+    expect(fn () => app(MemberResignationService::class)->assertCanRequest($this->world->sitiMember))->toThrow(Exception::class, 'masih ada barang titipannya di toko');
 });
 
 it('menghitung belanja titipan secara penuh untuk SHU pembeli', function () {
@@ -61,7 +61,7 @@ it('menghitung belanja titipan secara penuh untuk SHU pembeli', function () {
     $bases = (new ReflectionMethod(ShuDistributionService::class, 'jasaUsahaBases'))->invoke(
         app(ShuDistributionService::class),
         new ShuPeriod(['cooperative_id' => $this->world->cooperative->id, 'period_start_date' => today()->startOfYear(), 'period_end_date' => today()->endOfYear()]),
-        [$buyer->id, $this->world->siti->id],
+        [$buyer->id, $this->world->sitiMember->id],
     );
 
     expect(json_encode($bases))->toContain('24000');

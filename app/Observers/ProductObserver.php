@@ -213,7 +213,7 @@ class ProductObserver
     public function deleting(Product $product): void
     {
         if ($product->is_consignment && $product->consignmentReceiptItems()->exists()) {
-            throw new RuntimeException("{$product->name} adalah barang titipan anggota, jadi tidak bisa dihapus. Nonaktifkan di Titipan Anggota.");
+            throw new RuntimeException("{$product->name} adalah barang titipan, jadi tidak bisa dihapus. Nonaktifkan saja.");
         }
     }
 

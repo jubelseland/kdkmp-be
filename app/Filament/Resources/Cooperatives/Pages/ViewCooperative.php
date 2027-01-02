@@ -177,18 +177,18 @@ class ViewCooperative extends ViewRecord
         ];
     }
 
-    /** Titipan Anggota dinyalakan per koperasi oleh superadmin atau dinas, tidak oleh pengurus koperasi sendiri. */
+    /** Konsinyasi dinyalakan per koperasi oleh superadmin atau dinas, tidak oleh pengurus koperasi sendiri. */
     private function consignmentSwitchAction(): Action
     {
         return Action::make('toggleConsignment')
-            ->label(fn (): string => $this->record->consignment_enabled ? 'Matikan Titipan Anggota' : 'Nyalakan Titipan Anggota')
+            ->label(fn (): string => $this->record->consignment_enabled ? 'Matikan Konsinyasi' : 'Nyalakan Konsinyasi')
             ->icon(Heroicon::OutlinedInboxArrowDown)
             ->color(fn (): string => $this->record->consignment_enabled ? 'danger' : 'gray')
             ->visible(fn (): bool => $this->canSwitchConsignment())
             ->requiresConfirmation()
             ->modalDescription(fn (): string => $this->record->consignment_enabled
-                ? 'Menu Titipan Anggota hilang dari koperasi ini. Hanya bisa bila tidak ada barang, retur, atau hak penitip yang tersisa.'
-                : 'Koperasi ini bisa menjual barang titipan anggota. Pastikan pengurusnya sudah siap memakainya.')
+                ? 'Menu Konsinyasi hilang dari koperasi ini. Hanya bisa bila tidak ada barang, retur, atau hak penitip yang tersisa.'
+                : 'Koperasi ini bisa menjual barang titipan. Pastikan pengurusnya sudah siap memakainya.')
             ->action(function (Action $action): void {
                 abort_unless($this->canSwitchConsignment(), 403);
                 $enable = ! $this->record->consignment_enabled;
@@ -196,11 +196,11 @@ class ViewCooperative extends ViewRecord
                 try {
                     app(ConsignmentAccess::class)->setEnabled($this->record, $enable);
                 } catch (RuntimeException $e) {
-                    Notification::make()->title('Titipan Anggota belum diubah')->body($e->getMessage())->danger()->send();
+                    Notification::make()->title('Konsinyasi belum diubah')->body($e->getMessage())->danger()->send();
                     $action->halt();
                 }
 
-                Notification::make()->title($enable ? 'Titipan Anggota menyala' : 'Titipan Anggota dimatikan')->success()->send();
+                Notification::make()->title($enable ? 'Konsinyasi menyala' : 'Konsinyasi dimatikan')->success()->send();
             });
     }
 

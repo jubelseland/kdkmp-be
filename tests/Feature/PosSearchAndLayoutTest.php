@@ -95,3 +95,8 @@ test('cashier empty states fill the product area', function () {
     expect(substr_count(File::get(resource_path('views/livewire/pos.blade.php')), 'class="app-pos-empty-full"'))->toBe(2)
         ->and(File::get(resource_path('css/filament/shared/pos.css')))->toContain('.app-pos-empty-full');
 });
+
+test('cash amounts can be picked with the keyboard in both cashier screens', function (string $view) {
+    expect(File::get(resource_path($view)))->toContain('x-on:keydown.window="posQuickCashKeys($event, $el)"')
+        ->and(File::get(public_path('js/pos-offline-screen.js')))->toContain('function posQuickCashKeys(event, box)');
+})->with(['views/livewire/pos.blade.php', 'views/filament/pos/offline-screen.blade.php']);

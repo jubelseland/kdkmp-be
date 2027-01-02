@@ -138,7 +138,7 @@ class SavingTransactionSettlementService
             }
 
             if (InternalMarkers::isPaymentCounterpart($transaction->description)) {
-                throw new \RuntimeException('Transaksi ini bagian dari pelunasan kredit, belanja dengan saldo simpanan, atau pembayaran penitip. Batalkan pelunasannya di Piutang Anggota, retur belanjanya, atau batalkan pembayarannya di Titipan Anggota.');
+                throw new \RuntimeException('Transaksi ini bagian dari pelunasan kredit, belanja dengan saldo simpanan, atau pembayaran penitip. Batalkan pelunasannya di Piutang Anggota, retur belanjanya, atau batalkan pembayarannya di Konsinyasi.');
             }
 
             $savingAccount = SavingAccount::lockForUpdate()->find($transaction->saving_account_id);

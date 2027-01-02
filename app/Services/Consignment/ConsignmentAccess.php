@@ -10,6 +10,7 @@ use App\Models\Cooperative;
 use App\Models\Member;
 use App\Models\Product;
 use App\Models\Store;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Support\SafePermission;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +24,7 @@ class ConsignmentAccess
     /** Menerima titipan dan menghitung sisa barang. */
     public const PERMISSION_RECEIVE = 'Receive:Consignment';
 
-    /** Mendaftarkan barang titipan serta mengatur harga dasar, harga jual, dan komisi. */
+    /** Mendaftarkan barang titipan dan supplier, serta mengatur harga jual dan bagian penitip. */
     public const PERMISSION_MANAGE_TERMS = 'ManageTerms:Consignment';
 
     /** Mencatat Retur Konsinyasi, termasuk langsung dari kasir. */
@@ -39,7 +40,7 @@ class ConsignmentAccess
     public function authorize(User $actor, string $permission): void
     {
         if (! SafePermission::userCanAny($actor, [$permission])) {
-            throw new RuntimeException('Anda tidak punya izin untuk ini. Minta Ketua mengaturnya di menu Peran.');
+            throw new RuntimeException('Anda tidak memiliki izin untuk tindakan ini. Hubungi Ketua untuk mengaturnya di menu Peran.');
         }
     }
 
@@ -53,7 +54,7 @@ class ConsignmentAccess
     public function assertEnabled(int $cooperativeId): void
     {
         if (! $this->enabledFor($cooperativeId)) {
-            throw new RuntimeException('Titipan Anggota belum dinyalakan untuk koperasi ini.');
+            throw new RuntimeException('Konsinyasi belum dinyalakan untuk koperasi ini.');
         }
     }
 
@@ -73,7 +74,7 @@ class ConsignmentAccess
             }
 
             if (! $enabled && ($obstacle = $this->openObligation((int) $cooperative->id)) !== null) {
-                throw new RuntimeException("Titipan Anggota belum bisa dimatikan: {$obstacle}");
+                throw new RuntimeException("Konsinyasi belum bisa dimatikan: {$obstacle}");
             }
 
             $cooperative->forceFill(['consignment_enabled' => $enabled])->save();
@@ -87,30 +88,28 @@ class ConsignmentAccess
             ?? throw new RuntimeException('Toko resmi koperasi belum diatur.');
     }
 
-    /**
-     * Penitip harus anggota aktif; UMKM mitra didaftarkan sebagai anggota dulu.
-     *
-     * @throws RuntimeException
-     */
-    public function assertCanConsign(Member $member, int $cooperativeId): void
+    /** @throws RuntimeException */
+    public function assertCanConsign(Supplier $supplier, int $cooperativeId): void
     {
-        if ((int) $member->cooperative_id !== $cooperativeId || $member->membership_status !== 'active' || $member->trashed()) {
-            throw new RuntimeException('Penitip harus anggota aktif koperasi ini. Daftarkan sebagai anggota dulu.');
+        if ((int) $supplier->cooperative_id !== $cooperativeId || ! $supplier->is_active) {
+            throw new RuntimeException('Penitip ini nonaktif, sehingga tidak dapat menitipkan barang. Aktifkan terlebih dahulu di menu Penitip.');
         }
     }
 
     /** Alasan anggota ini belum boleh keluar atau dihapus karena titipannya; null bila tidak ada. */
     public function memberObligation(int $memberId): ?string
     {
-        if (Product::query()->consigned()->where('consignor_member_id', $memberId)->where('stock_quantity', '>', 0)->exists()) {
+        $suppliers = Supplier::query()->where('member_id', $memberId)->select('id');
+
+        if (Product::query()->consigned()->whereIn('supplier_id', $suppliers)->where('stock_quantity', '>', 0)->exists()) {
             return 'masih ada barang titipannya di toko';
         }
 
-        if (ConsignmentReturn::query()->where('member_id', $memberId)->where('status', ConsignmentReturn::STATUS_WAITING)->exists()) {
+        if (ConsignmentReturn::query()->whereIn('supplier_id', $suppliers)->where('status', ConsignmentReturn::STATUS_WAITING)->exists()) {
             return 'masih ada barang retur yang belum diambil';
         }
 
-        $unpaid = round((float) ConsignmentEntry::query()->unpaid()->where('member_id', $memberId)->sum('amount'), 2);
+        $unpaid = round((float) ConsignmentEntry::query()->unpaid()->whereIn('supplier_id', $suppliers)->sum('amount'), 2);
 
         return match (true) {
             $unpaid > 0 => 'hak titipannya Rp'.number_format($unpaid, 0, ',', '.').' belum dibayar',
@@ -140,14 +139,14 @@ class ConsignmentAccess
             return 'masih ada barang retur yang belum diambil penitip.';
         }
 
-        $hasUnpaidMember = ConsignmentEntry::query()
+        $hasUnpaidSupplier = ConsignmentEntry::query()
             ->unpaid()
             ->where('cooperative_id', $cooperativeId)
-            ->groupBy('member_id')
+            ->groupBy('supplier_id')
             ->havingRaw('SUM(amount) <> 0')
-            ->select('member_id')
+            ->select('supplier_id')
             ->exists();
 
-        return $hasUnpaidMember ? 'masih ada hak penitip yang belum dibayar.' : null;
+        return $hasUnpaidSupplier ? 'masih ada hak penitip yang belum dibayar.' : null;
     }
 }

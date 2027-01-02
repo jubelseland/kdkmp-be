@@ -23,6 +23,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use UnitEnum;
 
 /** Pembayaran penitip sekaligus laporannya: saring menurut tanggal dan cara bayar, jumlahnya di baris bawah. */
 class ConsignmentSettlementResource extends ConsignmentResource
@@ -30,6 +31,8 @@ class ConsignmentSettlementResource extends ConsignmentResource
     protected static ?string $model = ConsignmentSettlement::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBanknotes;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Riwayat';
 
     protected static ?string $navigationLabel = 'Bayar Penitip';
 
@@ -49,15 +52,15 @@ class ConsignmentSettlementResource extends ConsignmentResource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['member', 'payer', 'canceller']))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['supplier.member', 'payer', 'canceller']))
             ->defaultSort('paid_at', 'desc')
             ->columns([
                 TextColumn::make('settlement_number')->label('No.')->searchable(),
                 TextColumn::make('paid_at')->label('Tanggal')->dateTime('d M Y H:i')->sortable(),
-                TextColumn::make('member.full_name')
+                TextColumn::make('supplier.name')
                     ->label('Penitip')
-                    ->description(fn (ConsignmentSettlement $record): ?string => filled($record->representative_name) ? "Diwakili {$record->representative_name}" : $record->member?->member_number)
-                    ->searchable(['full_name', 'member_number']),
+                    ->description(fn (ConsignmentSettlement $record): ?string => filled($record->representative_name) ? "Diwakili {$record->representative_name}" : $record->supplier?->membershipLabel())
+                    ->searchable(),
                 TextColumn::make('method')
                     ->label('Cara bayar')
                     ->formatStateUsing(fn (ConsignmentSettlement $record): string => $record->methodLabel())
@@ -87,7 +90,7 @@ class ConsignmentSettlementResource extends ConsignmentResource
             ->searchPlaceholder('Cari nomor atau penitip')
             ->emptyStateIcon('heroicon-o-banknotes')
             ->emptyStateHeading('Belum ada pembayaran')
-            ->emptyStateDescription('Penitip dibayar setelah sisa barangnya dihitung.')
+            ->emptyStateDescription('Penitip dibayar di menu Penitip, setelah sisa barangnya dihitung.')
             ->recordActions([
                 ...RowActions::make([
                     fn (): Action => PrintConsignmentAction::make('print', 'Cetak bukti bayar', fn (ConsignmentSettlement $record): array => self::documents($record)),

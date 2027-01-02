@@ -22,12 +22,16 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use UnitEnum;
 
+/** Riwayat titip masuk: cetak ulang dan batalkan nota. Barang diterima di halaman penitip. */
 class ConsignmentReceiptResource extends ConsignmentResource
 {
     protected static ?string $model = ConsignmentReceipt::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedInboxArrowDown;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Riwayat';
 
     protected static ?string $navigationLabel = 'Titip Masuk';
 
@@ -47,15 +51,15 @@ class ConsignmentReceiptResource extends ConsignmentResource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['member', 'items.product', 'receiver']))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['supplier.member', 'items.product', 'receiver']))
             ->defaultSort('received_at', 'desc')
             ->columns([
                 TextColumn::make('receipt_number')->label('No.')->searchable(),
                 TextColumn::make('received_at')->label('Tanggal')->dateTime('d M Y H:i')->sortable(),
-                TextColumn::make('member.full_name')
+                TextColumn::make('supplier.name')
                     ->label('Penitip')
-                    ->description(fn (ConsignmentReceipt $record): ?string => $record->member?->member_number)
-                    ->searchable(['full_name', 'member_number']),
+                    ->description(fn (ConsignmentReceipt $record): ?string => $record->supplier?->membershipLabel())
+                    ->searchable(),
                 TextColumn::make('goods')
                     ->label('Barang')
                     ->state(fn (ConsignmentReceipt $record): array => $record->items->map(fn (ConsignmentReceiptItem $item): string => $item->product->name
@@ -76,7 +80,7 @@ class ConsignmentReceiptResource extends ConsignmentResource
             ->searchPlaceholder('Cari nomor nota atau penitip')
             ->emptyStateIcon('heroicon-o-inbox-arrow-down')
             ->emptyStateHeading('Belum ada titip masuk')
-            ->emptyStateDescription('Tekan Terima titipan saat penitip datang membawa barang.')
+            ->emptyStateDescription('Notanya muncul di sini setelah titipan disimpan di menu Penitip.')
             ->recordActions([
                 ...RowActions::make([
                     fn (): Action => PrintConsignmentAction::make('print', 'Cetak nota dan label', fn (ConsignmentReceipt $record): array => self::documents($record)),

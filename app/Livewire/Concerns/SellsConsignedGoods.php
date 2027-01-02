@@ -20,12 +20,12 @@ use Livewire\Attributes\Locked;
 use RuntimeException;
 
 /**
- * Bagian kasir untuk barang titipan anggota: barang timbangan, sisa yang masih boleh dijual, dan diskon yang tidak
+ * Bagian kasir untuk barang titipan: barang timbangan, sisa yang masih boleh dijual, dan diskon yang tidak
  * boleh mengurangi hak penitip.
  */
 trait SellsConsignedGoods
 {
-    /** Titipan Anggota menyala di koperasi ini; dibaca sekali saat halaman dibuka. */
+    /** Konsinyasi menyala di koperasi ini; dibaca sekali saat halaman dibuka. */
     #[Locked]
     public bool $consignmentEnabled = false;
 

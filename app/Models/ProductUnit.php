@@ -82,6 +82,23 @@ class ProductUnit extends Model
         return max(0.0, (float) $this->selling_price);
     }
 
+    /** Stok (dalam satuan dasar) dinyatakan dalam satuan ini, misalnya "3 dus, sisa 34 pcs". */
+    public function stockText(int $stock, string $baseUnit): string
+    {
+        [$full, $rest] = $this->splitStock($stock);
+
+        return number_format($full, 0, ',', '.')." {$this->unit}".($rest > 0 ? ', sisa '.number_format($rest, 0, ',', '.')." {$baseUnit}" : '');
+    }
+
+    /** @return array{0: int, 1: int} Jumlah satuan utuh dan sisanya dalam satuan dasar. */
+    public function splitStock(int $stock): array
+    {
+        $stock = max(0, $stock);
+        $factor = max(1, $this->conversion_factor);
+
+        return [intdiv($stock, $factor), $stock % $factor];
+    }
+
     /**
      * Scope: hanya unit aktif, urut berdasarkan sort_order.
      */

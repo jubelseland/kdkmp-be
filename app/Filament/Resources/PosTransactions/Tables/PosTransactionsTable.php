@@ -194,7 +194,7 @@ class PosTransactionsTable
                             if ($blocked->isNotEmpty()) {
                                 Notification::make()
                                     ->title('Transaksi tidak dihapus permanen')
-                                    ->body($blocked->pluck('transaction_number')->implode(', ').' memuat barang titipan anggota, jadi catatannya harus tetap ada.')
+                                    ->body($blocked->pluck('transaction_number')->implode(', ').' memuat barang titipan, jadi catatannya harus tetap ada.')
                                     ->danger()
                                     ->send();
                                 $action->halt();

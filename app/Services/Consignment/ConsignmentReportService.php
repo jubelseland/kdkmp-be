@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Services\Consignment;
 
+use App\Enums\ConsignmentCountTiming;
 use App\Models\ConsignmentCountItem;
 use App\Models\ConsignmentEntry;
-use App\Models\ConsignmentReceiptItem;
-use App\Models\Member;
+use App\Models\ConsignmentReturn;
 use App\Models\Product;
 use App\Models\ProductStockLayer;
+use App\Models\Supplier;
 use App\Support\AccountCodes;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,23 +25,22 @@ class ConsignmentReportService
      *
      * Kolom tambahan: product_count, unpaid_amount, payable_amount, last_counted_at.
      *
-     * @return Builder<Member>
+     * @return Builder<Supplier>
      */
     public function consignors(int $cooperativeId): Builder
     {
-        $entries = fn (): Builder => ConsignmentEntry::query()->unpaid()->whereColumn('consignment_entries.member_id', 'members.id');
-        $stocked = fn (): Builder => Product::query()->consigned()->where('stock_quantity', '>', 0)->whereColumn('products.consignor_member_id', 'members.id');
+        $entries = fn (): Builder => ConsignmentEntry::query()->unpaid()->whereColumn('consignment_entries.supplier_id', 'suppliers.id');
+        $stocked = fn (): Builder => Product::query()->consigned()->where('stock_quantity', '>', 0)->whereColumn('products.supplier_id', 'suppliers.id');
 
-        return Member::query()
-            ->withTrashed()
-            ->with(['consignedProducts' => fn ($query) => $query->where('stock_quantity', '>', 0)->orderBy('name')])
-            ->where('members.cooperative_id', $cooperativeId)
+        return Supplier::query()
+            ->with(['member', 'consignedProducts' => fn ($query) => $query->where('stock_quantity', '>', 0)->orderBy('name')])
+            ->where('suppliers.cooperative_id', $cooperativeId)
             ->where(fn ($query) => $query->whereExists($stocked()->toBase())->orWhereExists($entries()->toBase()))
-            ->select('members.*')
+            ->select('suppliers.*')
             ->selectSub($entries()->selectRaw('COALESCE(SUM(amount), 0)'), 'unpaid_amount')
             ->selectSub($entries()->whereNotNull('count_id')->selectRaw('COALESCE(SUM(amount), 0)'), 'payable_amount')
             ->selectSub(
-                DB::table('consignment_counts')->whereColumn('consignment_counts.member_id', 'members.id')->selectRaw('MAX(counted_at)'),
+                DB::table('consignment_counts')->whereColumn('consignment_counts.supplier_id', 'suppliers.id')->selectRaw('MAX(counted_at)'),
                 'last_counted_at',
             );
     }
@@ -63,7 +63,7 @@ class ConsignmentReportService
             ->orderBy('item.expires_on')
             ->orderBy('product_stock_layers.id')
             ->select('product_stock_layers.*', 'item.expires_on as expiry_date')
-            ->with('product.consignor')
+            ->with('product.supplier')
             ->get()
             ->map(function (ProductStockLayer $layer): array {
                 $expiresOn = CarbonImmutable::parse($layer->expiry_date);
@@ -99,7 +99,8 @@ class ConsignmentReportService
 
     /**
      * Kapan tiap barang harus dihitung: akhir periode menurut jenisnya, sejak hitungan terakhir yang menyisakan barang
-     * atau sejak titip masuk pertama sesudahnya.
+     * atau sejak titip masuk pertama sesudahnya. Barang yang masuk di hari terakhir ikut periode berikutnya, kecuali
+     * makanan basah yang dihitung hari itu juga.
      *
      * @param  iterable<Product>  $products
      * @return array<int, CarbonImmutable> Menurut nomor produk; barang yang belum pernah dititipkan tidak ada di sini.
@@ -112,37 +113,106 @@ class ConsignmentReportService
             ->with('consignmentCount')
             ->get()
             ->keyBy('product_id');
-        $receipts = ConsignmentReceiptItem::query()
-            ->whereIn('product_id', $products->keys())
-            ->whereHas('receipt', fn ($query) => $query->whereNull('cancelled_at'))
-            ->with('receipt')
-            ->orderBy('id')
-            ->get()
-            ->groupBy('product_id');
+        $firstReceipts = $this->firstReceiptsSinceLastCount($products->keys());
         $dates = [];
 
         foreach ($products as $id => $product) {
+            $category = $product->consignment_category;
             $last = $lastCounts->get($id);
-
             // Sisa hanya tertinggal bila penitip mengambil uang lebih awal; akhir periodenya sendiri belum dihitung.
-            if ($last && $last->shelf_quantity > $last->returned_quantity) {
-                $dates[$id] = $product->consignment_category->periodEndAfter($last->consignmentCount->counted_at, false);
+            $openedAt = $last && $last->shelf_quantity > $last->returned_quantity
+                ? $last->consignmentCount->counted_at
+                : $firstReceipts->get($id);
 
-                continue;
-            }
-
-            $countedAt = $last?->consignmentCount->counted_at;
-            $first = ($receipts->get($id) ?? collect())
-                ->first(fn (ConsignmentReceiptItem $item): bool => $countedAt === null || $item->receipt->received_at->gte($countedAt));
-
-            if ($first) {
-                $dates[$id] = $product->consignment_category->periodEndAfter($first->receipt->received_at, false);
-            } elseif ($countedAt) {
-                $dates[$id] = $product->consignment_category->periodEndAfter($countedAt, true);
+            if ($openedAt) {
+                $dates[$id] = $category->periodEndAfter(CarbonImmutable::parse($openedAt), ! $category->isCountedDaily());
+            } elseif ($last) {
+                $dates[$id] = $category->periodEndAfter($last->consignmentCount->counted_at, true);
             }
         }
 
         return $dates;
+    }
+
+    /**
+     * Yang perlu dikerjakan hari ini, satu baris per penitip: barang yang waktunya dihitung, makanan basah yang dihitung
+     * saat toko tutup, hak yang siap dibayar, dan retur yang belum diambil.
+     *
+     * @return Collection<int, array{supplier: Supplier, due: int, closing: int, payable: float, returns: int}>
+     */
+    public function tasks(int $cooperativeId): Collection
+    {
+        $products = ConsignmentCountService::countable()
+            ->where('cooperative_id', $cooperativeId)
+            ->get(['id', 'supplier_id', 'consignment_category']);
+        $dueDates = $this->countDueDates($products);
+        $toCount = $products
+            ->groupBy('supplier_id')
+            ->map(fn (Collection $goods): Collection => $goods->countBy(
+                fn (Product $product): string => ConsignmentCountTiming::for($product->consignment_category, $dueDates[$product->id] ?? null)->value,
+            ));
+        $payable = ConsignmentEntry::query()
+            ->payable()
+            ->where('cooperative_id', $cooperativeId)
+            ->groupBy('supplier_id')
+            ->selectRaw('supplier_id, SUM(amount) as total')
+            ->having('total', '>', 0)
+            ->pluck('total', 'supplier_id');
+        $returns = ConsignmentReturn::query()
+            ->where('cooperative_id', $cooperativeId)
+            ->where('status', ConsignmentReturn::STATUS_WAITING)
+            ->groupBy('supplier_id')
+            ->selectRaw('supplier_id, COUNT(*) as total')
+            ->pluck('total', 'supplier_id');
+
+        return Supplier::query()
+            ->with('member')
+            ->whereKey($toCount->keys()->merge($payable->keys())->merge($returns->keys())->unique())
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Supplier $supplier): array => [
+                'supplier' => $supplier,
+                'due' => (int) $toCount->get($supplier->id)?->get(ConsignmentCountTiming::Due->value),
+                'closing' => (int) $toCount->get($supplier->id)?->get(ConsignmentCountTiming::AtClosing->value),
+                'payable' => (float) $payable->get($supplier->id),
+                'returns' => (int) $returns->get($supplier->id),
+            ])
+            ->toBase()
+            ->filter(fn (array $task): bool => $task['due'] + $task['closing'] + $task['returns'] > 0 || $task['payable'] > 0)
+            ->sortBy(fn (array $task): int => match (true) {
+                $task['due'] > 0 => 1,
+                $task['payable'] > 0 => 2,
+                $task['returns'] > 0 => 3,
+                default => 4,
+            })
+            ->values();
+    }
+
+    /**
+     * Titip masuk pertama sesudah hitungan terakhir tiap barang.
+     *
+     * @param  Collection<int, int>  $productIds
+     * @return Collection<int, string> Menurut nomor produk.
+     */
+    private function firstReceiptsSinceLastCount(Collection $productIds): Collection
+    {
+        $lastCounts = DB::table('consignment_count_items as item')
+            ->join('consignment_counts as counts', 'counts.id', '=', 'item.consignment_count_id')
+            ->whereIn('item.product_id', $productIds)
+            ->groupBy('item.product_id')
+            ->selectRaw('item.product_id, MAX(counts.counted_at) as counted_at');
+
+        return DB::table('consignment_receipt_items as item')
+            ->join('consignment_receipts as receipt', 'receipt.id', '=', 'item.consignment_receipt_id')
+            ->leftJoinSub($lastCounts, 'last_count', 'last_count.product_id', '=', 'item.product_id')
+            ->whereIn('item.product_id', $productIds)
+            ->whereNull('receipt.cancelled_at')
+            ->where(fn ($query) => $query
+                ->whereNull('last_count.counted_at')
+                ->orWhereColumn('receipt.received_at', '>=', 'last_count.counted_at'))
+            ->groupBy('item.product_id')
+            ->selectRaw('item.product_id, MIN(receipt.received_at) as received_at')
+            ->pluck('received_at', 'product_id');
     }
 
     /**

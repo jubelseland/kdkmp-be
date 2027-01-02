@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Consignments;
 
-use App\Filament\Clusters\TitipanAnggota\TitipanAnggotaCluster;
+use App\Filament\Clusters\Konsinyasi\KonsinyasiCluster;
 use App\Filament\Support\ConsignmentScreen;
 use Filament\Forms\Components\DatePicker;
 use Filament\Resources\Resource;
@@ -13,12 +13,12 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Dasar semua daftar di Titipan Anggota. Datanya hanya berubah lewat aksi yang memanggil layanan titipan, jadi
+ * Dasar semua daftar di Konsinyasi. Datanya hanya berubah lewat aksi yang memanggil layanan titipan, jadi
  * tambah, ubah, dan hapus bawaan Filament ditutup. Izinnya izin khusus *:Consignment, bukan izin per model.
  */
 abstract class ConsignmentResource extends Resource
 {
-    protected static ?string $cluster = TitipanAnggotaCluster::class;
+    protected static ?string $cluster = KonsinyasiCluster::class;
 
     /** @return list<string> Salah satu izin ini cukup untuk membuka layarnya. */
     abstract protected static function viewPermissions(): array;

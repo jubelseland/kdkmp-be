@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Support;
 
 use App\Models\Cooperative;
-use App\Models\Member;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Support\ConcurrentUpdate;
 use App\Support\SafePermission;
@@ -44,9 +44,9 @@ final class ConsignmentScreen
         return (int) (Filament::getTenant()?->getKey() ?? self::user()->cooperative_id);
     }
 
-    public static function member(mixed $memberId): Member
+    public static function supplier(mixed $supplierId): Supplier
     {
-        return Member::withTrashed()->where('cooperative_id', self::cooperativeId())->find($memberId)
+        return Supplier::query()->where('cooperative_id', self::cooperativeId())->find($supplierId)
             ?? throw new RuntimeException('Penitip tidak ditemukan.');
     }
 

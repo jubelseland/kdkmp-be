@@ -373,7 +373,7 @@
                                 <p class="app-pos-qris-hint" x-text="'Pindai untuk membayar ' + money(totals.grandTotal)"></p>
                             </div>
 
-                            <div x-show="isCash">
+                            <div x-show="isCash" x-on:keydown.window="posQuickCashKeys($event, $el)">
                                 <label class="app-pos-label">Nominal Bayar</label>
                                 <div class="relative">
                                     <span class="absolute left-4 top-1/2 -translate-y-1/2 transform font-medium text-gray-500 dark:text-gray-400">Rp</span>
@@ -410,7 +410,7 @@
                             <span x-text="'Bayar ' + money(totals.grandTotal)">Bayar</span>
                         </button>
                     </div>
-                    <p class="mt-2 text-center text-xs text-gray-400">Enter untuk membayar · Esc untuk batal</p>
+                    <p class="mt-2 text-center text-xs text-gray-400"><span x-show="isCash">Panah bawah untuk pilih nominal · </span>Enter untuk membayar · Esc untuk batal</p>
                     </div>
                 </form>
             </div>

@@ -27,7 +27,7 @@ class ConsignmentEntry extends Model
 
     protected $fillable = [
         'cooperative_id',
-        'member_id',
+        'supplier_id',
         'product_id',
         'kind',
         'quantity',
@@ -92,9 +92,9 @@ class ConsignmentEntry extends Model
         return $query->whereNull('count_id');
     }
 
-    public function member(): BelongsTo
+    public function supplier(): BelongsTo
     {
-        return $this->belongsTo(Member::class)->withTrashed();
+        return $this->belongsTo(Supplier::class);
     }
 
     public function product(): BelongsTo

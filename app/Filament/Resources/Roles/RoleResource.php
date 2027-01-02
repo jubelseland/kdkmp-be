@@ -222,6 +222,7 @@ class RoleResource extends ShieldRoleResource
         foreach ($labels as $domain => $label) {
             $entities = $grouped[$domain] ?? [];
             $extraOptions = $resourceExtras[$domain] ?? [];
+            $menuSections = $domain === ShieldPermissionUi::DOMAIN_STORE ? self::storeMenuSections() : [];
 
             if ($entities === [] && $extraOptions === []) {
                 continue;
@@ -244,18 +245,18 @@ class RoleResource extends ShieldRoleResource
                 })
                 ->values();
 
-            if ($extraOptions !== []) {
+            if ($menuSections !== []) {
+                $resourceSections->push(...$menuSections);
+            } elseif ($extraOptions !== []) {
                 $resourceSections->push(
                     Section::make(match ($domain) {
                         ShieldPermissionUi::DOMAIN_SAVINGS => 'Laporan simpanan',
-                        ShieldPermissionUi::DOMAIN_STORE => 'Piutang anggota dan titipan anggota',
                         ShieldPermissionUi::DOMAIN_FINANCE => 'Laporan keuangan',
                         ShieldPermissionUi::DOMAIN_COOPERATIVE => 'Input dinas (tab profil KDKMP)',
                         default => 'Permission tambahan',
                     })
                         ->description(match ($domain) {
                             ShieldPermissionUi::DOMAIN_SAVINGS => 'Halaman laporan simpanan anggota.',
-                            ShieldPermissionUi::DOMAIN_STORE => 'Menu Piutang Anggota: tagihan, pelunasan, limit, umur piutang, serta jual kredit di kasir. Menu Titipan Anggota: terima dan hitung barang, harga, retur, bayar penitip, dan laporan.',
                             ShieldPermissionUi::DOMAIN_FINANCE => 'Posisi keuangan, ekuitas, perhitungan hasil usaha, arus kas, buku besar, dan neraca saldo.',
                             ShieldPermissionUi::DOMAIN_COOPERATIVE => 'Dokumen, monitoring/monev, skor kinerja, dan unggah bukti tindak lanjut oleh koperasi. Bukan bagian dari izin Data Koperasi.',
                             default => null,
@@ -295,6 +296,42 @@ class RoleResource extends ShieldRoleResource
                         ->schema($resourceSections->all())
                         ->columns(static::shield()->getGridColumns()),
                 ]);
+        }
+
+        return $sections;
+    }
+
+    /**
+     * Menu toko yang memakai izin khusus, ditampilkan seperti kotak resource lain: satu menu satu kotak.
+     *
+     * @return list<Section>
+     */
+    private static function storeMenuSections(): array
+    {
+        $menus = [
+            'resource_extra_'.ShieldPermissionUi::DOMAIN_STORE => ['Piutang Anggota', ShieldPermissionUi::memberCreditPermissionOptions()],
+            'resource_extra_consignment' => ['Konsinyasi', ShieldPermissionUi::consignmentPermissionOptions()],
+        ];
+        $sections = [];
+
+        foreach ($menus as $name => [$label, $options]) {
+            if ($options === []) {
+                continue;
+            }
+
+            $sections[] = Section::make($label)
+                ->compact()
+                ->collapsible()
+                ->schema([
+                    static::getCheckboxListFormComponent(
+                        name: $name,
+                        options: $options,
+                        searchable: false,
+                        columns: static::shield()->getResourceCheckboxListColumns(),
+                        columnSpan: static::shield()->getResourceCheckboxListColumnSpan(),
+                    ),
+                ])
+                ->columnSpan(static::shield()->getSectionColumnSpan());
         }
 
         return $sections;

@@ -2,6 +2,10 @@
 
 namespace App\Filament\Resources\Products\Schemas;
 
+use App\Filament\Resources\Products\Pages\CreateProduct;
+use App\Filament\Resources\Products\ProductResource;
+use App\Models\Product;
+use App\Models\ProductUnit;
 use App\Models\Store;
 use App\Rules\SecureImageUpload;
 use App\Support\CurrencyInputHelper;
@@ -10,12 +14,14 @@ use App\Support\UploadHelper;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\ToggleButtons;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
@@ -32,7 +38,24 @@ class ProductForm
     {
         return $schema
             ->components([
+                Section::make()
+                    ->compact()
+                    ->visibleOn(['create', 'edit'])
+                    ->hidden(fn (): bool => count(ProductResource::kindOptions()) < 2)
+                    ->schema([
+                        Radio::make('kind')
+                            ->hiddenLabel()
+                            ->inline()
+                            ->options(fn (): array => ProductResource::kindOptions())
+                            ->default(fn ($livewire): ?string => ProductResource::allowedKind($livewire instanceof CreateProduct ? $livewire->kind : null))
+                            ->required()
+                            ->live()
+                            ->disabledOn('edit'),
+                    ]),
+                ConsignedProductForm::make($schema->getOperation() === 'edit')
+                    ->visible(fn (Get $get): bool => $get('kind') === ProductResource::KIND_CONSIGNED),
                 Tabs::make('ProductTabs')
+                    ->visible(fn (Get $get): bool => $get('kind') !== ProductResource::KIND_CONSIGNED)
                     ->tabs([
                         Tab::make('Informasi Dasar')
                             ->icon('heroicon-o-information-circle')
@@ -332,6 +355,14 @@ class ProductForm
 
                                                         return 'unit';
                                                     }),
+
+                                                TextEntry::make('stock_in_larger_units')
+                                                    ->label('Stok dalam Satuan Lain')
+                                                    ->state(fn (?Product $record): array => $record?->largerUnits()
+                                                        ->map(fn (ProductUnit $unit): string => "{$unit->label}: ".$unit->stockText((int) $record->stock_quantity, $record->unit ?: 'pcs'))
+                                                        ->all() ?? [])
+                                                    ->listWithLineBreaks()
+                                                    ->visible(fn (?Product $record): bool => $record?->largerUnits()->isNotEmpty() ?? false),
                                             ]),
                                     ]),
                             ]),

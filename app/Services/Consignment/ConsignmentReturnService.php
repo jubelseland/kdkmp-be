@@ -11,6 +11,7 @@ use App\Models\ConsignmentReturn;
 use App\Models\Product;
 use App\Models\ProductStockLayer;
 use App\Models\StockMovement;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Services\ProductFifoStockService;
 use App\Services\StockMovementService;
@@ -95,11 +96,28 @@ class ConsignmentReturnService
 
     public function markPickedUp(ConsignmentReturn $return, User $actor): ConsignmentReturn
     {
-        return $this->change($return, $actor, fn (): array => [
+        return $this->change($return, $actor, fn (): array => $this->pickedUpBy($actor));
+    }
+
+    /** Dipanggil di dalam pembayaran, yang sudah memeriksa izin: penitip yang dibayar sekaligus mengambil barang returnya. */
+    public function markPickedUpOnPayment(Supplier $supplier, User $actor): void
+    {
+        ConsignmentReturn::query()
+            ->where('supplier_id', $supplier->id)
+            ->where('status', ConsignmentReturn::STATUS_WAITING)
+            ->lockForUpdate()
+            ->get()
+            ->each(fn (ConsignmentReturn $return) => $return->update($this->pickedUpBy($actor)));
+    }
+
+    /** @return array<string, mixed> */
+    private function pickedUpBy(User $actor): array
+    {
+        return [
             'status' => ConsignmentReturn::STATUS_PICKED_UP,
             'resolved_at' => now(),
             'resolved_by' => $actor->id,
-        ]);
+        ];
     }
 
     /**
@@ -111,7 +129,7 @@ class ConsignmentReturnService
         return $this->change($return, $actor, function (ConsignmentReturn $return) use ($actor): array {
             if (! $this->canDiscard($return)) {
                 throw new RuntimeException($return->notified_at === null
-                    ? 'Beri tahu penitip dulu, lalu tandai Sudah diberi tahu.'
+                    ? 'Beri tahu penitip terlebih dahulu, lalu tandai Sudah diberi tahu.'
                     : 'Barang ini baru boleh dikeluarkan mulai '.$return->pickup_deadline->addDay()->format('d/m/Y').'.');
             }
 
@@ -154,7 +172,7 @@ class ConsignmentReturnService
         $return = ConsignmentReturn::create([
             'cooperative_id' => $product->cooperative_id,
             'store_id' => $product->store_id,
-            'member_id' => $product->consignor_member_id,
+            'supplier_id' => $product->supplier_id,
             'product_id' => $product->id,
             'count_id' => $count?->id,
             'return_number' => NumberGenerator::generateConsignmentReturnNumber((int) $product->cooperative_id),

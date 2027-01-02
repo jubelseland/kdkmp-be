@@ -103,7 +103,7 @@ it('menolak hitungan yang tidak cocok', function (array $quantities, ?int $expec
 })->with([
     'kekurangan tanpa sebab' => [['shelf' => 8], null, 'kurang 2 bungkus'],
     'sebab lebih banyak dari kekurangan' => [['shelf' => 9, 'lost' => 2], null, 'kurang 1 bungkus'],
-    'sebab diisi padahal tidak kurang' => [['shelf' => 10, 'lost' => 1], null, 'harus kosong'],
+    'sebab diisi padahal tidak kurang' => [['shelf' => 10, 'lost' => 1], null, 'harus dikosongkan'],
     'catatan berubah saat dihitung' => [['shelf' => 10], 9, 'berubah saat Anda menghitung'],
     'jumlah di rak kosong' => [['shelf' => ''], null, 'di rak belum benar'],
     'jumlah minus' => [['shelf' => -1], null, 'di rak belum benar'],
@@ -130,7 +130,7 @@ it('menahan pembayaran lebih awal untuk barang tanpa tanggal kedaluwarsa', funct
     $basket = $this->world->product('Anyaman', ['category' => 'craft', 'unit' => 'buah']);
     $this->world->receive($basket, 3, null);
 
-    expect(fn () => countGoods($basket, ['shelf' => 3], ConsignmentCount::REASON_PAYOUT))->toThrow(RuntimeException::class, 'Akhir periode');
+    expect(fn () => countGoods($basket, ['shelf' => 3], ConsignmentCount::REASON_PAYOUT))->toThrow(RuntimeException::class, 'akhir periode');
     countGoods($basket, ['shelf' => 3]);
     expect($basket->refresh()->stock_quantity)->toBe(0);
 });
@@ -143,7 +143,7 @@ it('memotong retur pembeli atas hak yang sudah dibayar dari pembayaran berikutny
     payConsignor(20000);
 
     app(PosRefundService::class)->refund($sale, $this->world->manager, 'Tidak jadi');
-    expect(fn () => payConsignor(-20000))->toThrow(RuntimeException::class, 'dipotong dari pembayaran berikutnya');
+    expect(fn () => payConsignor(-20000))->toThrow(RuntimeException::class, 'dikurangkan dari pembayaran berikutnya');
 
     $this->world->sell([[$chips, 5]]);
     countGoods($chips, ['shelf' => 5], ConsignmentCount::REASON_PAYOUT);
@@ -206,7 +206,7 @@ it('memasukkan hak ke Simpanan Sukarela tanpa kas dan menariknya lagi saat dibat
     countGoods($chips, ['shelf' => 3]);
 
     $settlement = payConsignor(20000, ConsignmentSettlement::METHOD_SAVING_DEPOSIT);
-    $account = SavingAccount::where('member_id', $this->world->siti->id)->sole();
+    $account = SavingAccount::where('member_id', $this->world->sitiMember->id)->sole();
     expect((float) $account->balance)->toBe(20000.0)
         ->and($this->world->journal($settlement))->toEqual(['2101' => -20000.0, '2107' => 20000.0])
         ->and($this->world->journal($settlement->savingTransaction))->toBe([]);
@@ -229,12 +229,12 @@ it('membatasi hitung, bayar, dan pembatalan menurut peran', function () {
     $this->world->sell([[$chips, 2]]);
     $count = fn ($user) => app(ConsignmentCountService::class)->record($this->world->siti, 'period_end', [['product_id' => $chips->id, 'expected' => 3, 'shelf' => 3]], $user);
 
-    expect(fn () => $count($this->world->treasurer))->toThrow(RuntimeException::class, 'tidak punya izin');
+    expect(fn () => $count($this->world->treasurer))->toThrow(RuntimeException::class, 'tidak memiliki izin');
     $count($this->world->clerk);
-    expect(fn () => $this->settlements->pay($this->world->siti, 'cash', 20000, $this->world->manager))->toThrow(RuntimeException::class, 'tidak punya izin');
+    expect(fn () => $this->settlements->pay($this->world->siti, 'cash', 20000, $this->world->manager))->toThrow(RuntimeException::class, 'tidak memiliki izin');
     $settlement = payConsignor(20000);
-    expect(fn () => $this->settlements->cancel($settlement, 'x', $this->world->manager))->toThrow(RuntimeException::class, 'tidak punya izin')
-        ->and(fn () => app(ConsignmentReturnService::class)->record($chips, 1, 'requested', $this->world->treasurer))->toThrow(RuntimeException::class, 'tidak punya izin');
+    expect(fn () => $this->settlements->cancel($settlement, 'x', $this->world->manager))->toThrow(RuntimeException::class, 'tidak memiliki izin')
+        ->and(fn () => app(ConsignmentReturnService::class)->record($chips, 1, 'requested', $this->world->treasurer))->toThrow(RuntimeException::class, 'tidak memiliki izin');
 });
 
 it('mencatat retur langsung dari kasir tanpa mengubah hak dan tanpa jurnal', function () {
@@ -260,7 +260,7 @@ it('mengeluarkan barang yang tidak diambil setelah batasnya', function () {
     $return = $service->record($chips, 2, 'requested', $this->world->manager);
     $wet = $service->record($cake, 2, 'requested', $this->world->manager);
 
-    expect(fn () => $service->discard($return, $this->world->manager))->toThrow(RuntimeException::class, 'Beri tahu penitip dulu');
+    expect(fn () => $service->discard($return, $this->world->manager))->toThrow(RuntimeException::class, 'Beri tahu penitip terlebih dahulu');
     $service->markNotified($return, $this->world->manager);
     $this->travel(13)->days();
     expect(fn () => $service->discard($return, $this->world->manager))->toThrow(RuntimeException::class, 'baru boleh dikeluarkan');
@@ -276,7 +276,7 @@ it('menahan penitip keluar dan fitur dimatikan sampai titipannya selesai', funct
     $access = app(ConsignmentAccess::class);
     $chips = $this->world->product();
     $this->world->receive($chips, 2);
-    $siti = $this->world->siti;
+    $siti = $this->world->sitiMember;
 
     expect($access->memberObligation($siti->id))->toContain('barang titipannya')
         ->and(fn () => $siti->delete())->toThrow(RuntimeException::class, 'belum bisa dihapus')
@@ -320,7 +320,8 @@ it('menghitung jadwal hitung sisa dan mencocokkan akun 2107', function () {
     $this->travelTo('2026-12-27 17:30:00');
     $this->world->receive($chips, 5);
     $this->travelTo('2026-12-28 08:00:00');
-    expect($due())->toBe('2026-12-27')
+    // Titipan yang masuk di hari terakhir ikut periode berikutnya.
+    expect($due())->toBe('2027-01-03')
         ->and($report->reconciliation($this->world->cooperative->id))->toBe(['ledger' => 20000.0, 'draft' => 20000.0, 'unpaid' => 20000.0, 'difference' => 0.0])
         ->and($report->consignors($this->world->cooperative->id)->sole()->last_counted_at)->toBe('2026-12-27 17:00:00');
 });

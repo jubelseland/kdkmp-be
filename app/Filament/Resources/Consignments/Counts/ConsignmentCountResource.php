@@ -15,6 +15,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use UnitEnum;
 
 /** Riwayat hitung sisa. Hitungan yang sudah disimpan tidak diubah; selisih berikutnya masuk hitungan berikutnya. */
 class ConsignmentCountResource extends ConsignmentResource
@@ -22,6 +23,8 @@ class ConsignmentCountResource extends ConsignmentResource
     protected static ?string $model = ConsignmentCount::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentCheck;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Riwayat';
 
     protected static ?string $navigationLabel = 'Hitung Sisa';
 
@@ -41,7 +44,7 @@ class ConsignmentCountResource extends ConsignmentResource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['member', 'counter'])
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['supplier.member', 'counter'])
                 ->withCount('items')
                 ->withSum('items', 'sold_amount')
                 ->withSum('items', 'compensation_amount'))
@@ -49,10 +52,10 @@ class ConsignmentCountResource extends ConsignmentResource
             ->columns([
                 TextColumn::make('count_number')->label('No.')->searchable(),
                 TextColumn::make('counted_at')->label('Tanggal')->dateTime('d M Y H:i')->sortable(),
-                TextColumn::make('member.full_name')
+                TextColumn::make('supplier.name')
                     ->label('Penitip')
-                    ->description(fn (ConsignmentCount $record): ?string => $record->member?->member_number)
-                    ->searchable(['full_name', 'member_number']),
+                    ->description(fn (ConsignmentCount $record): ?string => $record->supplier?->membershipLabel())
+                    ->searchable(),
                 TextColumn::make('reason')->label('Alasan')->formatStateUsing(fn (ConsignmentCount $record): string => $record->reasonLabel()),
                 TextColumn::make('items_count')->label('Barang')->alignEnd(),
                 TextColumn::make('items_sum_sold_amount')->label('Hak dari penjualan')->money('IDR', decimalPlaces: 0)->alignEnd(),
@@ -66,7 +69,7 @@ class ConsignmentCountResource extends ConsignmentResource
             ->searchPlaceholder('Cari nomor hitungan atau penitip')
             ->emptyStateIcon('heroicon-o-clipboard-document-check')
             ->emptyStateHeading('Belum ada hitungan')
-            ->emptyStateDescription('Hitung sisa dilakukan tiap akhir periode, atau saat penitip mengambil uangnya lebih awal.')
+            ->emptyStateDescription('Hitungannya muncul di sini setelah sisa barang dihitung di menu Penitip.')
             ->recordActions([
                 Action::make('details')
                     ->label('Rincian')

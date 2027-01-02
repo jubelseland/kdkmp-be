@@ -217,6 +217,8 @@ class CooperativeResetPlan
                 'product_units' => $own('product_units'),
                 'product_category' => $childOf('product_category', 'product_id', 'products'),
                 'products' => $own('products'),
+                // Setelah barang dan catatan titipan, sebelum anggota.
+                'suppliers' => $own('suppliers'),
                 'product_categories' => $own('product_categories'),
                 'stores' => $own('stores'),
             ],

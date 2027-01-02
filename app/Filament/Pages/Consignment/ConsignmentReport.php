@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages\Consignment;
 
-use App\Filament\Clusters\TitipanAnggota\TitipanAnggotaCluster;
+use App\Filament\Clusters\Konsinyasi\KonsinyasiCluster;
+use App\Filament\Clusters\Konsinyasi\OrdersKonsinyasiMenu;
 use App\Filament\Support\ConsignmentScreen;
-use App\Models\Member;
 use App\Models\Product;
+use App\Models\Supplier;
 use App\Services\Consignment\ConsignmentAccess;
 use App\Services\Consignment\ConsignmentReportService;
 use App\Support\ConsignmentQuantity;
@@ -24,14 +25,15 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Url;
 
-/** Laporan titipan. Laporan pembayaran ada di Bayar Penitip, lengkap dengan saringan tanggal dan cara bayarnya. */
+/** Laporan titipan. Laporan pembayaran ada di Riwayat, Bayar Penitip, lengkap dengan saringan tanggal dan cara bayarnya. */
 class ConsignmentReport extends Page implements HasTable
 {
     use InteractsWithTable;
+    use OrdersKonsinyasiMenu;
 
     public const REPORTS = ['consignors' => 'Per penitip', 'losses' => 'Hilang, rusak, dan diretur'];
 
-    protected static ?string $cluster = TitipanAnggotaCluster::class;
+    protected static ?string $cluster = KonsinyasiCluster::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChartBar;
 
@@ -81,14 +83,14 @@ class ConsignmentReport extends Page implements HasTable
             ->query(fn (): Builder => app(ConsignmentReportService::class)->consignors(ConsignmentScreen::cooperativeId()))
             ->defaultSort('unpaid_amount', 'desc')
             ->columns([
-                TextColumn::make('full_name')
+                TextColumn::make('name')
                     ->label('Penitip')
-                    ->description(fn (Member $record): ?string => $record->member_number)
-                    ->searchable(['full_name', 'member_number'])
+                    ->description(fn (Supplier $record): string => $record->membershipLabel())
+                    ->searchable()
                     ->sortable(),
                 TextColumn::make('remaining_goods')
                     ->label('Sisa barang')
-                    ->state(fn (Member $record): array => $record->consignedProducts
+                    ->state(fn (Supplier $record): array => $record->consignedProducts
                         ->map(fn (Product $product): string => $product->name.' '.ConsignmentQuantity::format($product, $product->stock_quantity))
                         ->all())
                     ->listWithLineBreaks()
@@ -118,12 +120,12 @@ class ConsignmentReport extends Page implements HasTable
                 ->withTrashed()
                 ->consigned()
                 ->where('products.cooperative_id', ConsignmentScreen::cooperativeId())
-                ->with('consignor'))
+                ->with('supplier'))
             ->defaultSort('name')
             ->columns([
                 TextColumn::make('name')
                     ->label('Barang')
-                    ->description(fn (Product $record): ?string => $record->consignor?->full_name)
+                    ->description(fn (Product $record): ?string => $record->supplier?->name)
                     ->searchable(),
                 $quantity('expired_total', 'Kedaluwarsa'),
                 $quantity('damaged_total', 'Rusak wajar'),

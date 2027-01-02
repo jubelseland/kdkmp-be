@@ -7,6 +7,7 @@ use App\Filament\Resources\Cooperatives\Actions\ResetCooperativeDataAction;
 use App\Filament\Resources\Cooperatives\CooperativeResource;
 use App\Models\User;
 use App\Services\Consignment\ConsignmentAccess;
+use App\Services\Employment\EmploymentAccess;
 use App\Services\Simkopdes\SimkopdesOutboxService;
 use App\Services\Simkopdes\SimkopdesPartnershipService;
 use Filament\Actions\Action;
@@ -171,6 +172,7 @@ class ViewCooperative extends ViewRecord
                         ->send();
                 }),
             $this->consignmentSwitchAction(),
+            $this->employeeFeaturesSwitchAction(),
             // Di panel koperasi, perubahan dilakukan lewat ikon pensil di tiap kartu.
             EditAction::make()
                 ->visible(fn (): bool => ! CooperativeMenu::isCooperativePanel()),
@@ -210,6 +212,27 @@ class ViewCooperative extends ViewRecord
 
         return $user instanceof User && ($user->isSuperAdmin()
             || (! CooperativeMenu::isCooperativePanel() && $user->isDinas() && CooperativeResource::canEdit($this->record)));
+    }
+
+    /** Untuk koperasi pegawai; hanya tim ops yang melihat tombolnya. */
+    private function employeeFeaturesSwitchAction(): Action
+    {
+        return Action::make('toggleEmployeeFeatures')
+            ->label(fn (): string => $this->record->employee_features_enabled ? 'Matikan Fitur Pegawai' : 'Nyalakan Fitur Pegawai')
+            ->icon(Heroicon::OutlinedIdentification)
+            ->color(fn (): string => $this->record->employee_features_enabled ? 'danger' : 'gray')
+            ->visible(fn (): bool => app(EmploymentAccess::class)->canSwitch(Auth::user(), $this->record))
+            ->requiresConfirmation()
+            ->modalDescription(fn (): string => $this->record->employee_features_enabled
+                ? 'Menu dan isian data pegawai hilang dari koperasi ini. Data yang sudah diisi tetap tersimpan.'
+                : 'Koperasi ini bisa mencatat OPD dan data pegawai anggotanya. Nyalakan hanya untuk koperasi pegawai.')
+            ->action(function (): void {
+                $enable = ! $this->record->employee_features_enabled;
+
+                app(EmploymentAccess::class)->setEnabled(Auth::user(), $this->record, $enable);
+
+                Notification::make()->title($enable ? 'Fitur pegawai menyala' : 'Fitur pegawai dimatikan')->success()->send();
+            });
     }
 
     private function canUseSimkopdesActions(): bool

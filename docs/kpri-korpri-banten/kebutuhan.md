@@ -87,6 +87,7 @@ Tanda **Usulan** berarti praktik yang lazim menurut perkiraan penyusun, belum di
 13. Unit usaha apa saja: simpan pinjam, toko, lainnya?
 14. Data sekarang disimpan di mana (aplikasi lama atau Excel), dan mulai periode mana dipindahkan?
 15. Perlu aplikasi mobile untuk anggota?
+    - **Jawab:** ya, anggota mendaftar lewat aplikasi mobile. Pengurus didaftarkan secara internal.
 16. Pembayaran lewat bank mana? Apakah perlu virtual account?
 
 ## 5. Di luar lingkup (usulan)

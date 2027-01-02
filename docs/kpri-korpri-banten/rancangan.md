@@ -2,7 +2,7 @@
 
 **Nama aplikasi (brand):** DIGIKOP KORPRI BANTEN. **Koperasi pemilik:** KPRI KORPRI Banten.
 
-**Status:** draf, 23 Desember 2026. Belum disetujui. Kebutuhan dan pertanyaan terbuka ada di [kebutuhan.md](./kebutuhan.md).
+**Status:** disetujui, diperbarui 2 Januari 2027. Tahap 0 sampai 2 selesai kecuali backup, tahap 3 berjalan. Kebutuhan dan pertanyaan terbuka ada di [kebutuhan.md](./kebutuhan.md).
 
 ## 1. Keputusan dasar
 
@@ -14,6 +14,8 @@
 | Database | MySQL, sama dengan SIMERAHPUTIH; database DIGIKOP terpisah |
 | Koperasi | Satu koperasi tipe `umum`, panel `/koperasi` |
 | Anggota | ASN, PPPK, non-ASN; sekitar 1.000 orang, sekitar 44 OPD |
+| Pendaftaran | Tidak ada pendaftaran lewat web. Pengurus didaftarkan secara internal, anggota lewat aplikasi mobile |
+| Panel | Hanya `/koperasi` (pengurus) dan `/ops` (tim pengelola); panel lain ditutup |
 
 Pisahkan repo bila: source code harus milik KPRI, atau sebagian besar aturan inti (simpanan, pinjaman, akuntansi) harus berbeda.
 
@@ -39,7 +41,8 @@ Aturan:
 | DIGIKOP dev | push `dev` ke GitHub (otomatis) |
 | DIGIKOP prod | **Ditunda** selama masih tahap pengembangan |
 
-- Tidak ada branch `release` khusus. `dev` di GitHub hanya tempat uji; dorong dengan `git push origin <branch>:dev` agar tidak tertukar dengan `dev` GitLab. `staging` tidak dipakai lagi; yang masuk `main` adalah branch fitur yang sudah lolos.
+- Branch kerja satu: `dev`. Isinya sama di GitHub dan GitLab. Push ke GitHub dulu (`git push origin dev`), cek di DIGIKOP, baru ke GitLab (`git push gitlab dev`).
+- Pekerjaan besar dibuat di branch fitur dari `dev`, lalu digabung kembali setelah diuji. Branch fitur tidak ikut ter-deploy.
 - Staging SIMERAHPUTIH di GitHub sudah tidak dipakai.
 - Fitur DIGIKOP harus mati secara bawaan, karena `main` yang sama juga naik ke SIMERAHPUTIH.
 
@@ -74,12 +77,12 @@ Ketentuan:
 
 Tiap tahap satu branch fitur, diuji, lalu berhenti untuk ditinjau.
 
-| Tahap | Isi | Selesai bila | Branch |
+| Tahap | Isi | Selesai bila | Branch atau status |
 | --- | --- | --- | --- |
-| 0. Persiapan | Selesaikan perubahan belum di-commit di `dev-farhan`, tarik `dev-ade` ke dalamnya | Test lulus, tidak ada konflik tersisa | `dev-farhan` |
-| 1. Brand | Konfigurasi brand; landing, auth, panel, PDF, email; halaman lama kembali jadi bawaan | Tanpa `APP_BRAND` tampilan sama seperti `main` | `feat/digikop-brand` |
-| 2. Server DIGIKOP | Ganti `deploy-staging.yml` menjadi workflow dev DIGIKOP (pemicu branch `dev`), workflow prod ditunda, hapus `ci-docker.yml` lama, server, backup; matikan portal KDKMP dan Simkopdes | Halaman DIGIKOP tayang di server uji | `ci/digikop-deploy` |
-| 3. Kepegawaian | Saklar fitur, OPD, data kepegawaian, form pendaftaran dan anggota | Anggota KPRI terdaftar lengkap; koperasi lain tidak berubah | `feat/digikop-data-pegawai` |
+| 0. Persiapan | Selesaikan perubahan belum di-commit di `dev-farhan`, tarik `dev-ade` ke dalamnya | Test lulus, tidak ada konflik tersisa | Selesai |
+| 1. Brand | Konfigurasi brand; landing, auth, panel, PDF, email; halaman lama kembali jadi bawaan | Tanpa `APP_BRAND` tampilan sama seperti `main` | Selesai |
+| 2. Server DIGIKOP | Ganti `deploy-staging.yml` menjadi workflow dev DIGIKOP (pemicu branch `dev`), workflow prod ditunda, hapus `ci-docker.yml` lama, server, backup; matikan portal KDKMP dan Simkopdes | Halaman DIGIKOP tayang di server uji | Tayang, portal ditutup; backup dan `SIMKOPDES_ENABLED=false` di server belum dipastikan |
+| 3. Kepegawaian | 3a saklar fitur, 3b OPD, 3c data kepegawaian di form anggota panel, 3d data kepegawaian di API pendaftaran mobile | Anggota KPRI terdaftar lengkap; koperasi lain tidak berubah | `feat/digikop-data-pegawai` |
 | 4. Aturan pinjaman | Plafon per status (form admin, API, persetujuan); hitungan angsuran tidak diubah | Pengajuan melebihi plafon statusnya ditolak; jadwal angsuran sama seperti sekarang | `feat/digikop-aturan-pinjaman` |
 | 5. Migrasi data | Impor OPD, anggota (nomor anggota lama dipertahankan), saldo simpanan, pinjaman berjalan | Total saldo dan sisa pinjaman cocok dengan catatan KPRI | `feat/digikop-impor-pinjaman` |
 | 6. Susun potongan | Batch per OPD dan ekspor | Hasil ekspor cocok dengan daftar manual satu bulan | `feat/digikop-potong-susun` |
@@ -102,4 +105,4 @@ Setiap tahap yang menyentuh kode bersama diuji dua kondisi: fitur mati dan menya
 
 ## 7. Di luar lingkup
 
-Sistem penggajian penuh, syariah, Simkopdes, portal pimpinan, aplikasi mobile (sampai diminta), dan tata letak panel yang berbeda total.
+Sistem penggajian penuh, syariah, Simkopdes, portal pimpinan, dan tata letak panel yang berbeda total.

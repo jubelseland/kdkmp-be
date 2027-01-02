@@ -130,7 +130,7 @@ class BtnVaPaymentCallbackService
                 ->first();
 
             if ($paidSession) {
-                $isRecorded = $this->recordCallbackEvent($paymentRequestId, $trxId, $paidSession->id, $data, $paidSession->cooperative_id);
+                $isRecorded = $this->recordCallbackEvent($paymentRequestId, $trxId, $paidSession, $data);
 
                 if ($isRecorded && (string) $paidSession->external_trx_id !== $trxId) {
                     PaymentGatewayCallbackEvent::query()
@@ -195,7 +195,7 @@ class BtnVaPaymentCallbackService
             ]);
         }
 
-        if (! $this->recordCallbackEvent($paymentRequestId, $trxId, $session->id, $data)) {
+        if (! $this->recordCallbackEvent($paymentRequestId, $trxId, $session, $data)) {
             $event = PaymentGatewayCallbackEvent::query()
                 ->where('provider', 'btn')
                 ->where('payment_request_id', $paymentRequestId)
@@ -311,7 +311,7 @@ class BtnVaPaymentCallbackService
             ]);
         }
 
-        if (! $this->recordCallbackEvent($paymentRequestId, $trxId, $session->id, $data, $session->cooperative_id)) {
+        if (! $this->recordCallbackEvent($paymentRequestId, $trxId, $session, $data)) {
             $event = PaymentGatewayCallbackEvent::query()
                 ->where('provider', 'btn')
                 ->where('payment_request_id', $paymentRequestId)
@@ -477,16 +477,15 @@ class BtnVaPaymentCallbackService
     private function recordCallbackEvent(
         string $paymentRequestId,
         string $trxId,
-        ?int $sessionId,
+        PaymentGatewaySession $session,
         array $payload,
-        ?int $cooperativeId = null,
     ): bool {
         return PaymentGatewayCallbackEvent::query()->insertOrIgnore([
-            'cooperative_id' => $cooperativeId,
+            'cooperative_id' => $session->cooperative_id,
             'provider' => 'btn',
             'payment_request_id' => $paymentRequestId,
             'external_trx_id' => $trxId,
-            'payment_gateway_session_id' => $sessionId,
+            'payment_gateway_session_id' => $session->id,
             'payload' => json_encode($payload, JSON_THROW_ON_ERROR),
             'created_at' => now(),
             'updated_at' => now(),

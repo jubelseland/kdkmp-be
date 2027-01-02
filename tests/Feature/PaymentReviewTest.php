@@ -16,6 +16,7 @@ use App\Models\SavingAccount;
 use App\Models\SavingTransaction;
 use App\Models\SavingType;
 use App\Models\User;
+use App\Services\PaymentGateway\BtnVaPaymentCallbackService;
 use App\Services\PaymentGateway\PaymentReviewService;
 use App\Support\MemberNumberGenerator;
 use Database\Seeders\PaymentReviewPermissionSeeder;
@@ -204,6 +205,28 @@ describe('panel koperasi', function (): void {
             ->assertCanSeeTableRecords([$ownEvent])
             ->assertCanNotSeeTableRecords([$otherEvent])
             ->assertTableColumnFormattedStateSet('review_status', 'Perlu Ditinjau', $ownEvent);
+    });
+
+    it('menampilkan uang yang masuk setelah setorannya ditolak hanya di koperasinya', function (): void {
+        ['event' => $event, 'session' => $session, 'transaction' => $transaction, 'cooperative' => $cooperative] = reviewQueueItem();
+        ['cooperative' => $otherCooperative] = reviewQueueItem();
+        $event->delete();
+        $session->update(['status' => PaymentGatewaySession::STATUS_PENDING]);
+        $transaction->update(['confirmation_status' => 'rejected']);
+
+        app(BtnVaPaymentCallbackService::class)->handle([
+            ...$event->payload,
+            'partnerServiceId' => $session->partner_service_id,
+            'customerNo' => $session->customer_no,
+            'paymentRequestId' => 'PREQ-DITOLAK',
+        ]);
+        $received = PaymentGatewayCallbackEvent::query()->where('payment_request_id', 'PREQ-DITOLAK')->firstOrFail();
+
+        actAsCooperativeAdmin($cooperative);
+        Livewire::test(ListPaymentGatewayCallbackEvents::class)->assertCanSeeTableRecords([$received]);
+
+        actAsCooperativeAdmin($otherCooperative);
+        Livewire::test(ListPaymentGatewayCallbackEvents::class)->assertCanNotSeeTableRecords([$received]);
     });
 
     it('settle ulang dari tabel', function (): void {

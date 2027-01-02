@@ -344,6 +344,7 @@ it('memasukkan ke antrean tinjau pembayaran VA untuk transaksi yang sudah ditola
 
     expect($result->httpStatus)->toBe(200)
         ->and($event->needsReview())->toBeTrue()
+        ->and($event->cooperative_id)->toBe($session->cooperative_id)
         ->and($event->review_reason)->toContain('ditolak')
         ->and($transaction->refresh()->confirmation_status)->toBe('rejected')
         ->and((float) $transaction->savingAccount->balance)->toBe(0.0);
@@ -352,4 +353,20 @@ it('memasukkan ke antrean tinjau pembayaran VA untuk transaksi yang sudah ditola
 
     expect($transaction->refresh()->confirmation_status)->toBe('confirmed')
         ->and((float) $transaction->savingAccount->refresh()->balance)->toBe(50000.0);
+});
+
+it('mengisi koperasi pada pembayaran lama yang tercatat tanpa koperasi', function (): void {
+    ['session' => $session] = callbackServicePendingSession();
+    $events = collect(['PREQ-LAMA-1' => $session->id, 'PREQ-LAMA-2' => null])
+        ->map(fn (?int $sessionId, string $paymentRequestId): PaymentGatewayCallbackEvent => PaymentGatewayCallbackEvent::create([
+            'provider' => 'btn',
+            'payment_request_id' => $paymentRequestId,
+            'payment_gateway_session_id' => $sessionId,
+            'review_status' => PaymentGatewayCallbackEvent::REVIEW_PENDING,
+        ]));
+
+    (require database_path('migrations/2027_01_02_090000_backfill_cooperative_on_payment_gateway_callback_events.php'))->up();
+
+    expect($events['PREQ-LAMA-1']->fresh()->cooperative_id)->toBe($session->cooperative_id)
+        ->and($events['PREQ-LAMA-2']->fresh()->cooperative_id)->toBeNull();
 });

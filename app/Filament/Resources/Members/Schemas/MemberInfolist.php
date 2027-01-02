@@ -101,6 +101,8 @@ class MemberInfolist
                                 ->visible(fn (Member $record): bool => filled($record->rejection_reason)),
                         ]),
 
+                    MemberEmploymentFields::infolistSection(),
+
                     Section::make('Alamat & Kontak Darurat')
                         ->description('Domisili anggota dan orang yang bisa dihubungi')
                         ->icon(Heroicon::OutlinedHome)

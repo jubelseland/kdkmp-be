@@ -12,6 +12,7 @@ use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -105,6 +106,11 @@ class AgencyResource extends Resource
                     ->description(fn (Agency $record): ?string => $record->treasurer_phone)
                     ->placeholder('Belum diisi')
                     ->searchable(['treasurer_name', 'treasurer_phone']),
+                TextColumn::make('employments_count')
+                    ->label('Anggota')
+                    ->counts('employments')
+                    ->alignEnd()
+                    ->sortable(),
                 TextColumn::make('is_active')
                     ->label('Status')
                     ->badge()
@@ -120,7 +126,21 @@ class AgencyResource extends Resource
             ->emptyStateDescription('Tekan Tambah OPD untuk mendaftarkan OPD pertama.')
             ->recordActions(RowActions::make([
                 fn (): EditAction => EditAction::make(),
-                fn (): DeleteAction => DeleteAction::make(),
+                fn (): DeleteAction => DeleteAction::make()
+                    ->before(function (Agency $record, DeleteAction $action): void {
+                        $members = $record->employments()->count();
+
+                        if ($members === 0) {
+                            return;
+                        }
+
+                        Notification::make()
+                            ->title('OPD belum bisa dihapus')
+                            ->body("Masih dipakai {$members} anggota. Nonaktifkan saja agar tidak bisa dipilih lagi.")
+                            ->danger()
+                            ->send();
+                        $action->cancel();
+                    }),
             ]));
     }
 

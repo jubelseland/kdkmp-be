@@ -50,6 +50,7 @@ class MemberForm
                 // (relation manager) pada halaman Ubah dan Lihat.
                 Group::make([
                     self::personalSection(),
+                    MemberEmploymentFields::formSection(),
                     self::additionalSection()
                         ->collapsible()
                         ->collapsed(fn (string $operation): bool => $operation === 'create'),

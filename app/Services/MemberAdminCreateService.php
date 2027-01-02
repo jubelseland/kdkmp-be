@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Data\MemberStoreResult;
 use App\Models\Member;
+use App\Services\Employment\MemberEmploymentService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -59,16 +60,17 @@ class MemberAdminCreateService
             if ($trashed) {
                 $trashed->restore();
                 $trashed->update([
-                    ...collect($data)->except(['user', 'id'])->all(),
+                    ...collect($data)->except(['user', 'employment', 'id'])->all(),
                     'membership_status' => 'pending',
                 ]);
                 $member = $trashed->refresh();
                 $restored = true;
             } else {
-                $member = Member::create(collect($data)->except(['user'])->all());
+                $member = Member::create(collect($data)->except(['user', 'employment'])->all());
             }
 
             app(MemberUserAccountService::class)->sync($member, $data['user'] ?? null);
+            app(MemberEmploymentService::class)->save($member, $data['employment'] ?? null);
 
             return new MemberStoreResult($member->fresh(), $restored);
         });

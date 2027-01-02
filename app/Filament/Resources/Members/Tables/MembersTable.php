@@ -11,6 +11,7 @@ use App\Filament\Resources\Members\Actions\ReactivateMemberAction;
 use App\Filament\Resources\Members\Actions\RejectMemberAction;
 use App\Filament\Resources\Members\Actions\ResetMemberPaymentPinAction;
 use App\Filament\Resources\Members\Actions\UnlockMemberPaymentPinAction;
+use App\Filament\Resources\Members\Schemas\MemberEmploymentFields;
 use App\Support\MediaUrl;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
@@ -82,6 +83,7 @@ class MembersTable
                     ->searchable(query: fn (Builder $query, string $search): Builder => $query
                         ->where('phone', 'like', "%{$search}%")
                         ->orWhereHas('user', fn (Builder $user): Builder => $user->where('email', 'like', "%{$search}%"))),
+                MemberEmploymentFields::tableColumn(),
                 TextColumn::make('membership_status')
                     ->label('Status')
                     ->badge()
@@ -126,10 +128,12 @@ class MembersTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             // Email dibaca dari relasi user di kolom Kontak; harus dimuat eksplisit (lazy loading dilarang).
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('user'))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query
+                ->with(MemberEmploymentFields::enabled() ? ['user', 'employment.agency'] : ['user']))
             ->defaultSort('created_at', 'desc')
             // Filter status dihapus karena sudah ada sebagai tab di atas tabel.
             ->filters([
+                ...MemberEmploymentFields::tableFilters(),
                 TrashedFilter::make(),
             ])
             ->recordActions([

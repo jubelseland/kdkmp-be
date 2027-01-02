@@ -10,6 +10,7 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -416,6 +417,22 @@ class Member extends Model
     public function memberDocuments(): HasMany
     {
         return $this->hasMany(MemberDocument::class);
+    }
+
+    /** Data kepegawaian, hanya diisi di koperasi pegawai. */
+    public function employment(): HasOne
+    {
+        return $this->hasOne(MemberEmployment::class);
+    }
+
+    /** Muat data kepegawaian untuk API; koperasi tanpa fitur pegawai tidak menerima kolomnya. */
+    public function loadEmploymentIfEnabled(): static
+    {
+        if ($this->cooperative?->employee_features_enabled) {
+            $this->load('employment.agency');
+        }
+
+        return $this;
     }
 
     /**

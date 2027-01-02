@@ -60,18 +60,18 @@ Tanda **Usulan** berarti praktik yang lazim menurut perkiraan penyusun, belum di
 3. Kalau tidak cukup, komponen mana yang didahulukan?
    - Belum diketahui. **Usulan:** simpanan wajib, angsuran USP, angsuran multiguna, belanja kredit, simpanan sukarela. Urutannya bisa diatur.
 4. Apakah TPP/tukin juga dipotong?
-   - **Dari contoh daftar:** ya, potongan diambil dari tunkin. Perlu dipastikan apakah ada yang dipotong dari gaji pokok.
+   - **Dari contoh daftar:** ya, potongan diambil dari tunkin. PPPK dipotong dari gaji pokok, karena tidak menerima tunkin/TPP.
 
 ### Keanggotaan
 5. Berapa jumlah anggota? Apakah PPPK dan non-ASN boleh menjadi anggota?
    - **Jawab:** sekitar 1.000; PPPK dan non-ASN boleh.
 6. Bagaimana perlakuan saat anggota pensiun, mutasi, atau meninggal?
-   - Belum diketahui.
+   - **Jawab:** pensiunan boleh tetap menjadi anggota. Cara bayar dan aturan pinjamannya diusulkan di rancangan bagian 3; mutasi dan meninggal belum dibahas.
 
 ### Simpanan dan pinjaman
 7. Jenis simpanan, nominal, dan perbedaan per golongan?
    - **Jawab:** pokok, wajib, sukarela; nominal diatur per jenis. Plafon pinjaman diatur per status pegawai (contoh ASN Rp75 juta, PPPK Rp25 juta). Plafon non-ASN belum diketahui.
-   - **Jawab:** sejauh ini plafon hanya dibedakan oleh status pegawai, bukan golongan.
+   - **Jawab:** sejauh ini plafon hanya dibedakan oleh status pegawai, bukan golongan. PPPK paruh waktu sama dengan PPPK.
 8. Metode bunga, tenor, dan plafon tiap jenis pinjaman?
    - **Jawab:** saat ini flat. Persentase dan tenor belum dikonfirmasi.
 9. Siapa yang menyetujui pinjaman, dan apakah perlu rekomendasi bendahara OPD?
@@ -87,6 +87,7 @@ Tanda **Usulan** berarti praktik yang lazim menurut perkiraan penyusun, belum di
 13. Unit usaha apa saja: simpan pinjam, toko, lainnya?
 14. Data sekarang disimpan di mana (aplikasi lama atau Excel), dan mulai periode mana dipindahkan?
 15. Perlu aplikasi mobile untuk anggota?
+    - **Jawab:** ya, anggota mendaftar lewat aplikasi mobile. Pengurus didaftarkan secara internal.
 16. Pembayaran lewat bank mana? Apakah perlu virtual account?
 
 ## 5. Di luar lingkup (usulan)

@@ -48,6 +48,21 @@ http:
       - name: emergency_contact_phone
         type: text
         value: "08123456788"
+      - name: employment_status
+        type: text
+        value: pns
+      - name: agency_id
+        type: text
+        value: "1"
+      - name: nip
+        type: text
+        value: "198501012010011001"
+      - name: grade
+        type: text
+        value: III/a
+      - name: service_end_date
+        type: text
+        value: 2043-02-01
       - name: terms_version
         type: text
         value: 0.1-draft
@@ -93,6 +108,7 @@ docs: |-
   occupation (pilihan dari GET /auth/member-options)
   education (pilihan dari GET /auth/member-options)
   monthly_income (angka, jika diisi harus lebih besar atau sama dengan 0)
+  employment_status, agency_id, nip, grade, service_end_date (koperasi pegawai saja; lihat GET /auth/employment-options)
   emergency_contact_name (teks, maksimal 255 karakter)
   emergency_contact_phone (teks, maksimal 255 karakter)
   profile_photo (file gambar jpeg/png/jpg, maksimal 5 MB, opsional)

@@ -4,6 +4,8 @@ namespace App\Filament\Resources\Members\Pages;
 
 use App\Filament\Resources\Members\Actions\DeleteMemberAction;
 use App\Filament\Resources\Members\MemberResource;
+use App\Filament\Resources\Members\Schemas\MemberEmploymentFields;
+use App\Services\Employment\MemberEmploymentService;
 use App\Services\MemberUserAccountService;
 use App\Support\PhoneNumber;
 use BackedEnum;
@@ -20,6 +22,9 @@ class EditMember extends EditRecord
 
     /** @var array<string, mixed>|null */
     protected ?array $pendingUserFormData = null;
+
+    /** @var array<string, mixed>|null */
+    protected ?array $pendingEmploymentData = null;
 
     /** Setelah disimpan, tampilkan halaman Lihat anggota yang baru diubah. */
     public function getRedirectUrl(): string
@@ -63,13 +68,16 @@ class EditMember extends EditRecord
             ];
         }
 
+        $data['employment'] = MemberEmploymentFields::formState($this->record);
+
         return $data;
     }
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
         $this->pendingUserFormData = $data['user'] ?? null;
-        unset($data['user']);
+        $this->pendingEmploymentData = $data['employment'] ?? null;
+        unset($data['user'], $data['employment']);
 
         return $data;
     }
@@ -88,6 +96,9 @@ class EditMember extends EditRecord
 
         app(MemberUserAccountService::class)->sync($member, $this->pendingUserFormData);
         $this->pendingUserFormData = null;
+
+        app(MemberEmploymentService::class)->save($member, $this->pendingEmploymentData);
+        $this->pendingEmploymentData = null;
 
         return $member->refresh();
     }

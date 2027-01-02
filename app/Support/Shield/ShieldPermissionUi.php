@@ -205,7 +205,7 @@ final class ShieldPermissionUi
         $modelName = $model ?: class_basename(str_replace('Resource', '', class_basename($fqcn)));
 
         return match (true) {
-            in_array($modelName, ['Member', 'MemberResignation', 'User'], true) => self::DOMAIN_MEMBERSHIP,
+            in_array($modelName, ['Member', 'MemberResignation', 'Agency', 'User'], true) => self::DOMAIN_MEMBERSHIP,
             in_array($modelName, [
                 'SavingAccount',
                 'SavingObligation',

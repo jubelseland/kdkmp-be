@@ -63,6 +63,7 @@ class Cooperative extends Model implements HasAvatar
         'established_date' => 'date',
         'withholds_saving_interest_tax' => 'boolean',
         'consignment_enabled' => 'boolean',
+        'employee_features_enabled' => 'boolean',
         'migration_cutoff_date' => 'date',
         'simkopdes_partnership_verified_at' => 'datetime',
         'type' => CooperativeType::class,
@@ -124,6 +125,12 @@ class Cooperative extends Model implements HasAvatar
     public function ratMeetings(): HasMany
     {
         return $this->hasMany(RatMeeting::class);
+    }
+
+    /** OPD, hanya dipakai koperasi pegawai. */
+    public function agencies(): HasMany
+    {
+        return $this->hasMany(Agency::class);
     }
 
     public function members(): HasMany

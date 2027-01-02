@@ -83,6 +83,9 @@ class AuthSessionService
             throw AuthOperationException::unauthenticated();
         }
 
-        return $user->load(['cooperative', 'member', 'roles']);
+        $user->load(['cooperative', 'member', 'roles']);
+        $user->member?->loadEmploymentIfEnabled();
+
+        return $user;
     }
 }

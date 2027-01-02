@@ -2,6 +2,7 @@
 
 use App\Filament\Ops\Pages\Backups;
 use App\Filament\Pages\Consignment\ConsignmentReport;
+use App\Filament\Resources\Agencies\AgencyResource;
 use App\Filament\Resources\CashFlowReports\CashFlowReportResource;
 use App\Filament\Resources\Consignments\Counts\ConsignmentCountResource;
 use App\Filament\Resources\Consignments\Receipts\ConsignmentReceiptResource;
@@ -193,6 +194,13 @@ return [
         'subject' => 'model',
         'manage' => [
             RoleResource::class => [
+                'viewAny',
+                'view',
+                'create',
+                'update',
+                'delete',
+            ],
+            AgencyResource::class => [
                 'viewAny',
                 'view',
                 'create',

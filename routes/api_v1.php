@@ -99,6 +99,7 @@ function registerApplicationApiRoutes(string $idempotencyMode = 'optional'): voi
             Route::get('/profile', 'profile');
             Route::get('/member-verification-status', 'getMemberVerificationStatus');
             Route::get('/membership-terms', 'getMembershipTerms');
+            Route::get('/employment-options', 'getEmploymentOptions');
 
             Route::middleware('throttle:transactions')->group(function () {
                 Route::put('/profile', 'updateProfile')->middleware('phone.verified');

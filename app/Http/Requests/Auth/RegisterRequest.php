@@ -22,6 +22,11 @@ class RegisterRequest extends FormRequest
         if ($phone = PhoneNumber::normalize($this->string('phone')->value())) {
             $this->merge(['phone' => $phone]);
         }
+
+        // Server satu koperasi: pilihan dari aplikasi diabaikan agar tidak bisa mendaftar ke koperasi lain.
+        if (filled($cooperativeId = config('auth.registration_cooperative_id'))) {
+            $this->merge(['cooperative_id' => $cooperativeId]);
+        }
     }
 
     /**

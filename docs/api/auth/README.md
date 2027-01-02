@@ -17,10 +17,10 @@ Alias legacy: `/api/auth` (deprecated).
 1. **Daftar, tiga layar:**
    1. Nomor HP → `register/send-otp`. Bila `auth.phone_registered`, arahkan ke login atau lupa password.
    2. Kode OTP dari WhatsApp → `register/verify-otp`. Simpan `registration_token`.
-   3. Nama, password, koperasi → `register`. Akun jadi dan langsung masuk.
+   3. Nama, password, koperasi → `register`. Di DIGIKOP tidak ada pilihan koperasi. Akun jadi dan langsung masuk.
 2. **Belanja** bisa langsung, dengan harga umum.
 3. **Ajukan keanggotaan** tanpa OTP lagi. Layar OTP (`phone/send-otp`, `phone/verify`) hanya untuk akun lama dengan `phone_verified = false`.
-4. **Kirim form keanggotaan** (`verify-member`). Saran tampilan: 3 langkah (data diri, alamat, foto).
+4. **Kirim form keanggotaan** (`verify-member`). Saran tampilan: 3 langkah (data diri, alamat, foto). Panggil `employment-options` dulu: bila `enabled`, tambahkan langkah data kepegawaian.
 5. **Layar status** (`member-verification-status`):
 
 | `membership_status` | Tampilan |
@@ -57,6 +57,7 @@ Alias legacy: `/api/auth` (deprecated).
 | GET | `/auth/profile` | ✅ | Profil user |
 | PUT | `/auth/profile` | ✅ | Ubah data anggota aktif (+ foto) |
 | GET | `/auth/member-options` | ❌ | Pilihan pekerjaan dan pendidikan |
+| GET | `/auth/employment-options` | ✅ | Pilihan status pegawai dan OPD (koperasi pegawai) |
 | GET | `/auth/membership-terms` | ✅ | Syarat keanggotaan + nominal simpanan |
 | PUT | `/auth/email` | ✅ | Ganti email |
 | PUT | `/auth/phone` | ✅ | Ganti nomor HP: kirim kode ke nomor baru |
@@ -224,6 +225,8 @@ Belanja juga terbuka bagi akun yang belum mengajukan keanggotaan. Harga anggota 
 }
 ```
 
+**DIGIKOP:** `cooperative_id` tidak perlu dikirim. Server mengisinya dari `REGISTRATION_COOPERATIVE_ID` dan mengabaikan nilai dari aplikasi, jadi jangan tampilkan layar pilih koperasi.
+
 `email` boleh dikosongkan. `phone` dan `email` harus belum terdaftar. `phone` harus sama dengan nomor yang diverifikasi; selain itu atau bila sudah lewat 30 menit: `422 auth.registration_token_invalid`, ulangi dari 2a. Isian lain yang salah tidak menghanguskan `registration_token`.
 
 Di server dengan `AUTH_PHONE_VERIFICATION=false`, `registration_token` boleh tidak dikirim.
@@ -250,6 +253,8 @@ Header: `Authorization: Bearer {token}`
 `GET /api/v1/auth/profile`
 
 **200** — `data` = User resource (+ `member` jika ada).
+
+Di koperasi pegawai, `member.employment` berisi `status`, `status_label`, `agency` (`id`, `name`), `nip`, `grade`, dan `service_end_date`; `null` bila belum diisi. Di koperasi lain kolom ini tidak ada. Respons login tidak memuatnya; ambil dari profil. Hanya bisa dibaca: perubahan dilakukan pengurus.
 
 ---
 
@@ -401,6 +406,38 @@ Code error sama seperti verify-otp bila token bermasalah.
 | `terms_version` | ❌ (akan diwajibkan) | `version` dari `GET /auth/membership-terms` yang disetujui pengguna; versi lama ditolak `422` |
 | `occupation`, `education` | ❌ | Pilihan dari `GET /auth/member-options` |
 | `monthly_income`, `emergency_contact_*` | ❌ | |
+| `employment_status` | Koperasi pegawai | `pns`, `pppk`, `non_asn`, atau `retired` |
+| `agency_id` | Koperasi pegawai | OPD dari `GET /auth/employment-options`; opsional untuk `retired` |
+| `nip` | `pns` dan `pppk` | 18 angka, boleh dengan spasi; unik per koperasi |
+| `grade` | ❌ | Golongan sesuai statusnya |
+| `service_end_date` | ❌ | Tanggal pensiun atau akhir kontrak, `YYYY-MM-DD` |
+
+### Data kepegawaian (koperasi pegawai)
+
+`GET /api/v1/auth/employment-options`, panggil sebelum menampilkan form:
+
+```json
+{
+  "success": true,
+  "data": {
+    "enabled": true,
+    "statuses": [
+      {
+        "value": "pns",
+        "label": "PNS",
+        "requires_nip": true,
+        "requires_agency": true,
+        "grades": ["I/a", "I/b"],
+        "service_end_date_label": "Tanggal Pensiun"
+      }
+    ],
+    "agencies": [{ "id": 1, "name": "Dinas Pendidikan", "code": "DINDIK" }]
+  }
+}
+```
+
+- `enabled: false`: sembunyikan bagian kepegawaian. Kolomnya diabaikan bila tetap dikirim.
+- `enabled: true`: `employment_status` wajib. Ikuti `requires_nip`, `requires_agency`, dan `grades` dari status yang dipilih. Bila `grades` kosong, sembunyikan golongan.
 
 **200** — `data` = Member resource. Status menunggu approval admin.  
 `GET /api/v1/auth/membership-terms` mengembalikan `version`, `is_draft`, `title`, `sections[]` (`title`, `points[]`), dan `savings` (`pokok`, `wajib`; `null` = koperasi belum mengatur nominalnya).

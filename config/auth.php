@@ -122,6 +122,13 @@ return [
     'phone_verification' => env('AUTH_PHONE_VERIFICATION', true),
 
     /*
+    | ID koperasi untuk semua pendaftar lewat aplikasi, di server yang hanya melayani satu koperasi (DIGIKOP).
+    | Kosong berarti pendaftar memilih koperasinya sendiri.
+    */
+
+    'registration_cooperative_id' => env('REGISTRATION_COOPERATIVE_ID'),
+
+    /*
     |--------------------------------------------------------------------------
     | Kata sandi bawaan akun hasil impor anggota
     |--------------------------------------------------------------------------

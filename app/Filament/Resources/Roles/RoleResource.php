@@ -275,7 +275,7 @@ class RoleResource extends ShieldRoleResource
 
             $sections[] = Section::make($label)
                 ->description(match ($domain) {
-                    ShieldPermissionUi::DOMAIN_MEMBERSHIP => 'Anggota, pengunduran diri, dan akun pengelola.',
+                    ShieldPermissionUi::DOMAIN_MEMBERSHIP => 'Anggota, pengunduran diri, OPD, dan akun pengelola.',
                     ShieldPermissionUi::DOMAIN_SAVINGS => 'Data simpanan dan laporan simpanan anggota.',
                     ShieldPermissionUi::DOMAIN_PROGRAM => 'Program tabungan, paket, mitra, dan transaksi program.',
                     ShieldPermissionUi::DOMAIN_LOANS => 'Pinjaman, jadwal, dan pembayaran.',

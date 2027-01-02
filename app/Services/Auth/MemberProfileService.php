@@ -104,7 +104,10 @@ class MemberProfileService
 
         $member->refresh();
 
-        return $user->load(['cooperative', 'member', 'roles']);
+        $user->load(['cooperative', 'member', 'roles']);
+        $user->member?->loadEmploymentIfEnabled();
+
+        return $user;
     }
 
     /**

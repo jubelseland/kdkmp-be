@@ -257,7 +257,10 @@ class CooperativeResetPlan
                     ->where(fn (Builder $query) => $query
                         ->whereNull('user_id')
                         ->orWhereIntegerInRaw('user_id', $this->memberOnlyUserIds())),
+                'member_employments' => $childOf('member_employments', 'member_id', 'members'),
                 'members' => $own('members'),
+                // Setelah anggota karena data pegawai merujuk OPD.
+                'agencies' => $own('agencies'),
             ],
             'Akun login anggota' => [
                 'sessions' => $ofUsers('sessions', 'user_id'),

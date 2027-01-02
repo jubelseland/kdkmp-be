@@ -34,6 +34,7 @@ class DatabaseSeeder extends Seeder
             PosTransactionPermissionSeeder::class,
             MemberCreditPermissionSeeder::class,
             ConsignmentPermissionSeeder::class,
+            AgencyPermissionSeeder::class,
             PaymentReviewPermissionSeeder::class,
             UserStatusPermissionSeeder::class,
             UserSeeder::class,

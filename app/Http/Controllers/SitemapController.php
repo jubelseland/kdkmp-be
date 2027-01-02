@@ -17,7 +17,6 @@ class SitemapController extends Controller
             ['route' => 'tentang.mars', 'priority' => '0.5'],
             ['route' => 'kontak', 'priority' => '0.8'],
             ['route' => 'news.index', 'priority' => '0.7'],
-            ['route' => 'register', 'priority' => '0.8'],
         ])->map(fn (array $page) => [
             'loc' => route($page['route']),
             'lastmod' => null,

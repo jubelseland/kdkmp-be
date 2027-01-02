@@ -70,9 +70,9 @@ if (Brand::isDigikop()) {
 
 Route::get('/news', [NewsController::class, 'index'])->name('news.index');
 
-// DIGIKOP hanya punya satu jalur daftar; bawaan memilih portal KDKMP atau koperasi umum.
+// DIGIKOP tidak membuka pendaftaran lewat web; bawaan memilih portal KDKMP atau koperasi umum.
 if (Brand::isDigikop()) {
-    Route::redirect('/onboarding', '/register')->name('onboarding');
+    Route::redirect('/onboarding', '/login')->name('onboarding');
 } else {
     Route::get('/onboarding', fn () => view('pages.onboarding'))
         ->middleware('guest')

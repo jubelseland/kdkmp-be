@@ -11,22 +11,26 @@ Route::middleware('guest')->group(function () {
     Volt::route('login', 'auth.login')
         ->name('login');
 
-    Volt::route('register', Brand::isDigikop() ? 'auth.member-register' : 'auth.register')
-        ->name('register');
-
     // Branded auth — KDKMP (red theme)
     Volt::route('portal-kdkmp/login', 'auth.login')
         ->name('portal.kdkmp.login');
-
-    Volt::route('portal-kdkmp/register', 'auth.register')
-        ->name('portal.kdkmp.register');
 
     // Branded auth — general / conventional cooperatives (purple theme)
     Volt::route('portal-umum/login', 'auth.login')
         ->name('portal.general.login');
 
-    Volt::route('portal-umum/register', 'auth.register')
-        ->name('portal.general.register');
+    // DIGIKOP bersifat internal: pengurus didaftarkan lewat panel, anggota lewat aplikasi mobile.
+    foreach ([
+        'register' => 'register',
+        'portal-kdkmp/register' => 'portal.kdkmp.register',
+        'portal-umum/register' => 'portal.general.register',
+    ] as $path => $name) {
+        $route = Brand::isDigikop()
+            ? Route::redirect($path, '/login')
+            : Volt::route($path, 'auth.register');
+
+        $route->name($name);
+    }
 
     Volt::route('forgot-password', 'auth.forgot-password')
         ->name('password.request');

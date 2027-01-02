@@ -20,7 +20,7 @@ Alias legacy: `/api/auth` (deprecated).
    3. Nama, password, koperasi → `register`. Akun jadi dan langsung masuk.
 2. **Belanja** bisa langsung, dengan harga umum.
 3. **Ajukan keanggotaan** tanpa OTP lagi. Layar OTP (`phone/send-otp`, `phone/verify`) hanya untuk akun lama dengan `phone_verified = false`.
-4. **Kirim form keanggotaan** (`verify-member`). Saran tampilan: 3 langkah (data diri, alamat, foto).
+4. **Kirim form keanggotaan** (`verify-member`). Saran tampilan: 3 langkah (data diri, alamat, foto). Panggil `employment-options` dulu: bila `enabled`, tambahkan langkah data kepegawaian.
 5. **Layar status** (`member-verification-status`):
 
 | `membership_status` | Tampilan |
@@ -252,7 +252,7 @@ Header: `Authorization: Bearer {token}`
 
 **200** — `data` = User resource (+ `member` jika ada).
 
-Di koperasi pegawai, `member.employment` berisi `status`, `status_label`, `agency` (`id`, `name`), `nip`, `grade`, dan `service_end_date`; `null` bila belum diisi. Di koperasi lain kolom ini tidak ada. Hanya bisa dibaca: perubahan dilakukan pengurus.
+Di koperasi pegawai, `member.employment` berisi `status`, `status_label`, `agency` (`id`, `name`), `nip`, `grade`, dan `service_end_date`; `null` bila belum diisi. Di koperasi lain kolom ini tidak ada. Respons login tidak memuatnya; ambil dari profil. Hanya bisa dibaca: perubahan dilakukan pengurus.
 
 ---
 

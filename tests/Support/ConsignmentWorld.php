@@ -76,7 +76,7 @@ final class ConsignmentWorld
 
     public PosShift $shift;
 
-    public static function create(bool $enabled = true): self
+    public static function create(): self
     {
         $world = new self;
 
@@ -93,7 +93,6 @@ final class ConsignmentWorld
             'status' => 'active',
             'type' => CooperativeType::KDKMP,
         ]);
-        $world->cooperative->forceFill(['consignment_enabled' => $enabled])->save();
         $world->store = Store::create([
             'cooperative_id' => $world->cooperative->id,
             'name' => 'Gerai Titipan',

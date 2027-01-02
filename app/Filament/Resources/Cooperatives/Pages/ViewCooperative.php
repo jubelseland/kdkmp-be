@@ -6,7 +6,6 @@ use App\Filament\Navigation\CooperativeMenu;
 use App\Filament\Resources\Cooperatives\Actions\ResetCooperativeDataAction;
 use App\Filament\Resources\Cooperatives\CooperativeResource;
 use App\Models\User;
-use App\Services\Consignment\ConsignmentAccess;
 use App\Services\Employment\EmploymentAccess;
 use App\Services\Simkopdes\SimkopdesOutboxService;
 use App\Services\Simkopdes\SimkopdesPartnershipService;
@@ -25,7 +24,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
-use RuntimeException;
 use Throwable;
 
 class ViewCooperative extends ViewRecord
@@ -171,47 +169,11 @@ class ViewCooperative extends ViewRecord
                         ->success()
                         ->send();
                 }),
-            $this->consignmentSwitchAction(),
             $this->employeeFeaturesSwitchAction(),
             // Di panel koperasi, perubahan dilakukan lewat ikon pensil di tiap kartu.
             EditAction::make()
                 ->visible(fn (): bool => ! CooperativeMenu::isCooperativePanel()),
         ];
-    }
-
-    /** Konsinyasi aktif sejak awal; superadmin atau dinas bisa mematikannya per koperasi, pengurus koperasi tidak. */
-    private function consignmentSwitchAction(): Action
-    {
-        return Action::make('toggleConsignment')
-            ->label(fn (): string => $this->record->consignment_enabled ? 'Matikan Konsinyasi' : 'Nyalakan Konsinyasi')
-            ->icon(Heroicon::OutlinedInboxArrowDown)
-            ->color(fn (): string => $this->record->consignment_enabled ? 'danger' : 'gray')
-            ->visible(fn (): bool => $this->canSwitchConsignment())
-            ->requiresConfirmation()
-            ->modalDescription(fn (): string => $this->record->consignment_enabled
-                ? 'Menu Konsinyasi hilang dari koperasi ini. Hanya bisa bila tidak ada barang, retur, atau hak penitip yang tersisa.'
-                : 'Koperasi ini bisa menjual barang titipan. Pastikan pengurusnya sudah siap memakainya.')
-            ->action(function (Action $action): void {
-                abort_unless($this->canSwitchConsignment(), 403);
-                $enable = ! $this->record->consignment_enabled;
-
-                try {
-                    app(ConsignmentAccess::class)->setEnabled($this->record, $enable);
-                } catch (RuntimeException $e) {
-                    Notification::make()->title('Konsinyasi belum diubah')->body($e->getMessage())->danger()->send();
-                    $action->halt();
-                }
-
-                Notification::make()->title($enable ? 'Konsinyasi menyala' : 'Konsinyasi dimatikan')->success()->send();
-            });
-    }
-
-    private function canSwitchConsignment(): bool
-    {
-        $user = Auth::user();
-
-        return $user instanceof User && ($user->isSuperAdmin()
-            || (! CooperativeMenu::isCooperativePanel() && $user->isDinas() && CooperativeResource::canEdit($this->record)));
     }
 
     /** Untuk koperasi pegawai; hanya tim ops yang melihat tombolnya. */

@@ -6,18 +6,16 @@ namespace App\Services\Consignment;
 
 use App\Models\ConsignmentEntry;
 use App\Models\ConsignmentReturn;
-use App\Models\Cooperative;
 use App\Models\Member;
 use App\Models\Product;
 use App\Models\Store;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Support\SafePermission;
-use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * Pintu masuk fitur konsinyasi: nama izin, saklar per koperasi, serta toko dan penitip yang boleh dipakai.
+ * Pintu masuk fitur konsinyasi: nama izin, serta toko dan penitip yang boleh dipakai.
  */
 class ConsignmentAccess
 {
@@ -42,43 +40,6 @@ class ConsignmentAccess
         if (! SafePermission::userCanAny($actor, [$permission])) {
             throw new RuntimeException('Anda tidak memiliki izin untuk tindakan ini. Hubungi Ketua untuk mengaturnya di menu Peran.');
         }
-    }
-
-    public function enabledFor(?int $cooperativeId): bool
-    {
-        return $cooperativeId !== null
-            && (bool) Cooperative::query()->whereKey($cooperativeId)->value('consignment_enabled');
-    }
-
-    /** @throws RuntimeException */
-    public function assertEnabled(int $cooperativeId): void
-    {
-        if (! $this->enabledFor($cooperativeId)) {
-            throw new RuntimeException('Konsinyasi belum dinyalakan untuk koperasi ini.');
-        }
-    }
-
-    /**
-     * Nyalakan atau matikan fitur. Tidak bisa dimatikan selama masih ada barang titipan di toko, barang retur yang
-     * belum diambil, atau hak penitip yang belum dibayar, karena layarnya ikut hilang.
-     *
-     * @throws RuntimeException
-     */
-    public function setEnabled(Cooperative $cooperative, bool $enabled): void
-    {
-        DB::transaction(function () use ($cooperative, $enabled): void {
-            Cooperative::query()->whereKey($cooperative->id)->lockForUpdate()->firstOrFail();
-
-            if ($enabled && ! Store::official()->where('cooperative_id', $cooperative->id)->exists()) {
-                throw new RuntimeException('Toko resmi koperasi ini belum diatur, padahal barang titipan dijual di toko resmi.');
-            }
-
-            if (! $enabled && ($obstacle = $this->openObligation((int) $cooperative->id)) !== null) {
-                throw new RuntimeException("Konsinyasi belum bisa dimatikan: {$obstacle}");
-            }
-
-            $cooperative->forceFill(['consignment_enabled' => $enabled])->save();
-        });
     }
 
     /** Toko resmi koperasi, satu-satunya tempat barang titipan dijual di tahap 1. */
@@ -127,26 +88,5 @@ class ConsignmentAccess
         if ($obstacle !== null) {
             throw new RuntimeException("Anggota belum bisa dihapus karena {$obstacle}.");
         }
-    }
-
-    private function openObligation(int $cooperativeId): ?string
-    {
-        if (Product::query()->consigned()->where('cooperative_id', $cooperativeId)->where('stock_quantity', '>', 0)->exists()) {
-            return 'masih ada barang titipan di toko. Hitung dan kembalikan dulu.';
-        }
-
-        if (ConsignmentReturn::query()->where('cooperative_id', $cooperativeId)->where('status', ConsignmentReturn::STATUS_WAITING)->exists()) {
-            return 'masih ada barang retur yang belum diambil penitip.';
-        }
-
-        $hasUnpaidSupplier = ConsignmentEntry::query()
-            ->unpaid()
-            ->where('cooperative_id', $cooperativeId)
-            ->groupBy('supplier_id')
-            ->havingRaw('SUM(amount) <> 0')
-            ->select('supplier_id')
-            ->exists();
-
-        return $hasUnpaidSupplier ? 'masih ada hak penitip yang belum dibayar.' : null;
     }
 }

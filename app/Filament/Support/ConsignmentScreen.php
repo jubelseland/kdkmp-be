@@ -19,7 +19,7 @@ use RuntimeException;
 /** Pemeriksaan akses dan penanganan pesan yang sama di semua layar titipan. */
 final class ConsignmentScreen
 {
-    /** Fiturnya menyala untuk koperasi yang dibuka dan pengguna punya salah satu izin ini. */
+    /** Dibuka di dalam panel koperasi dan pengguna punya salah satu izin ini. */
     public static function allows(string ...$permissions): bool
     {
         $user = Auth::user();
@@ -27,7 +27,6 @@ final class ConsignmentScreen
 
         return $user instanceof User
             && $tenant instanceof Cooperative
-            && $tenant->consignment_enabled
             && SafePermission::userCanAny($user, $permissions);
     }
 

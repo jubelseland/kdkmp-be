@@ -27,7 +27,6 @@ class SupplierService
     public function save(int $cooperativeId, array $data, User $actor, ?Supplier $supplier = null): Supplier
     {
         $this->access->authorize($actor, ConsignmentAccess::PERMISSION_MANAGE_TERMS);
-        $this->access->assertEnabled($cooperativeId);
 
         if ($supplier && (int) $supplier->cooperative_id !== $cooperativeId) {
             throw new RuntimeException('Supplier tidak ditemukan.');

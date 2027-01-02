@@ -16,7 +16,6 @@ use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
-use Livewire\Attributes\Locked;
 use RuntimeException;
 
 /**
@@ -25,19 +24,15 @@ use RuntimeException;
  */
 trait SellsConsignedGoods
 {
-    /** Konsinyasi menyala di koperasi ini; dibaca sekali saat halaman dibuka. */
-    #[Locked]
-    public bool $consignmentEnabled = false;
-
     /** Kasir langsung mencatat barang yang ditarik dari rak, tanpa menunggu akhir periode. */
     public function returnConsignmentAction(): Action
     {
-        return ReturnGoodsAction::make(fn (): bool => $this->consignmentEnabled)->color('gray')->link();
+        return ReturnGoodsAction::make()->color('gray')->link();
     }
 
     protected function consignmentNotice(): ?string
     {
-        return $this->consignmentEnabled && $this->activeShift
+        return $this->activeShift
             ? app(ConsignmentReportService::class)->nearExpiryNotice((int) Auth::user()->cooperative_id)
             : null;
     }

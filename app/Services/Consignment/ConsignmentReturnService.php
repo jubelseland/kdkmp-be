@@ -41,7 +41,6 @@ class ConsignmentReturnService
     public function record(Product $product, mixed $quantity, string $reason, User $actor, ?string $notes = null, bool $pickedUp = false): ConsignmentReturn
     {
         $this->access->authorize($actor, ConsignmentAccess::PERMISSION_RETURN);
-        $this->access->assertEnabled((int) $product->cooperative_id);
 
         if (! in_array($reason, [ConsignmentReturn::REASON_NEAR_EXPIRY, ConsignmentReturn::REASON_EXPIRED, ConsignmentReturn::REASON_REQUESTED], true)) {
             throw new RuntimeException('Pilih alasan retur.');

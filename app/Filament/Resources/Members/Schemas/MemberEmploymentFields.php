@@ -9,6 +9,7 @@ use App\Models\Member;
 use App\Services\Employment\MemberEmploymentService;
 use Closure;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
@@ -45,19 +46,30 @@ final class MemberEmploymentFields
                     ->live()
                     // Anggota lama yang datanya belum ada tetap bisa diubah tanpa mengisi bagian ini.
                     ->required(fn (?Member $record): bool => $record === null || $record->employment !== null)
-                    ->afterStateUpdated(fn (Set $set) => $set('employment.grade', null)),
+                    ->afterStateUpdated(function (Set $set, mixed $state): void {
+                        $set('employment.grade', null);
+
+                        // Tanggal pensiun tetap berlaku saat anggota menjadi pensiunan; akhir kontrak tidak.
+                        if (self::status($state) !== EmploymentStatus::Retired) {
+                            $set('employment.service_end_date', null);
+                        }
+                    }),
                 Select::make('employment.agency_id')
-                    ->label('OPD')
+                    ->label(fn (Get $get): string => $status($get) === EmploymentStatus::Retired ? 'OPD Terakhir' : 'OPD')
                     ->options(fn (?Member $record): array => self::agencyOptions($record))
                     ->searchable()
-                    ->required(fn (Get $get): bool => $status($get) !== null)
+                    ->required(fn (Get $get): bool => $status($get)?->requiresAgency() ?? false)
                     ->helperText(fn (?Member $record): ?string => self::agencyOptions($record) === []
                         ? 'Belum ada OPD aktif. Tambahkan dulu di menu Data OPD.'
                         : null),
                 TextInput::make('employment.nip')
                     ->label('NIP')
                     ->placeholder('Contoh: 198501012010011001')
-                    ->helperText(fn (Get $get): ?string => $status($get)?->requiresNip() === false ? 'Opsional untuk non-ASN.' : '18 angka, boleh ditulis dengan spasi.')
+                    ->helperText(fn (Get $get): ?string => match ($status($get)) {
+                        EmploymentStatus::NonAsn => 'Opsional untuk non-ASN.',
+                        EmploymentStatus::Retired => 'Opsional. 18 angka, boleh ditulis dengan spasi.',
+                        default => '18 angka, boleh ditulis dengan spasi.',
+                    })
                     ->maxLength(30)
                     ->required(fn (Get $get): bool => $status($get)?->requiresNip() ?? false)
                     ->rules(fn (Get $get, ?Member $record): array => [
@@ -68,7 +80,7 @@ final class MemberEmploymentFields
                                 return;
                             }
 
-                            if ($status($get)?->requiresNip() && ! preg_match('/^\d{'.EmploymentStatus::NIP_LENGTH.'}$/', $nip)) {
+                            if ($status($get)?->acceptsNip($nip) === false) {
                                 $fail('NIP harus '.EmploymentStatus::NIP_LENGTH.' angka.');
                             } elseif (MemberEmploymentService::nipTaken($nip, (int) Filament::getTenant()?->getKey(), $record?->id)) {
                                 $fail('NIP sudah dipakai anggota lain di koperasi ini.');
@@ -85,12 +97,16 @@ final class MemberEmploymentFields
                     ->searchable()
                     ->placeholder('Opsional')
                     ->visible(fn (Get $get): bool => ($status($get)?->grades() ?? []) !== []),
+                DatePicker::make('employment.service_end_date')
+                    ->label(fn (Get $get): string => $status($get)?->serviceEndDateLabel() ?? 'Tanggal Pensiun')
+                    ->helperText('Opsional. Nanti dipakai untuk membatasi tenor pinjaman.')
+                    ->visible(fn (Get $get): bool => $status($get) !== null),
             ])
             ->columns(2);
     }
 
     /**
-     * @return array{status: string, agency_id: int, nip: string|null, grade: string|null}|null
+     * @return array{status: string, agency_id: int|null, nip: string|null, grade: string|null, service_end_date: string|null}|null
      */
     public static function formState(Member $member): ?array
     {
@@ -101,6 +117,7 @@ final class MemberEmploymentFields
             'agency_id' => $employment->agency_id,
             'nip' => $employment->nip,
             'grade' => $employment->grade,
+            'service_end_date' => $employment->service_end_date?->toDateString(),
         ];
     }
 
@@ -127,6 +144,10 @@ final class MemberEmploymentFields
                 TextEntry::make('employment.grade')
                     ->label('Golongan')
                     ->placeholder('-'),
+                TextEntry::make('employment.service_end_date')
+                    ->label(fn (Member $record): string => $record->employment?->status->serviceEndDateLabel() ?? 'Tanggal Pensiun')
+                    ->date('d F Y')
+                    ->placeholder('-'),
             ]);
     }
 
@@ -135,7 +156,8 @@ final class MemberEmploymentFields
         return TextColumn::make('employment.agency.name')
             ->label('OPD')
             ->description(fn (Member $record): ?string => $record->employment?->status->label())
-            ->placeholder('Belum diisi')
+            // Keterangan kolom tidak tampil bila OPD kosong, jadi statusnya ditulis di sini.
+            ->placeholder(fn (Member $record): string => $record->employment?->status->label() ?? 'Belum diisi')
             ->wrap()
             // Cari nama OPD atau NIP.
             ->searchable(query: fn (Builder $query, string $search): Builder => $query

@@ -18,7 +18,7 @@ class MemberEmploymentService
     /**
      * Dilewati bila fitur pegawai koperasinya mati atau data kepegawaiannya tidak diisi.
      *
-     * @param  array{status?: EmploymentStatus|string|null, agency_id?: int|string|null, nip?: string|null, grade?: string|null}|null  $data
+     * @param  array{status?: EmploymentStatus|string|null, agency_id?: int|string|null, nip?: string|null, grade?: string|null, service_end_date?: string|null}|null  $data
      *
      * @throws ValidationException
      */
@@ -33,10 +33,10 @@ class MemberEmploymentService
             : EmploymentStatus::tryFrom((string) $data['status']) ?? $this->fail('status', 'Status pegawai tidak dikenal.');
 
         $nip = self::normalizeNip($data['nip'] ?? null);
-        $agencyId = (int) ($data['agency_id'] ?? 0);
+        $agencyId = filled($data['agency_id'] ?? null) ? (int) $data['agency_id'] : null;
         $grade = $data['grade'] ?? null;
 
-        if ($status->requiresNip() && ! preg_match('/^\d{'.EmploymentStatus::NIP_LENGTH.'}$/', (string) $nip)) {
+        if ($nip === null ? $status->requiresNip() : ! $status->acceptsNip($nip)) {
             $this->fail('nip', 'NIP harus '.EmploymentStatus::NIP_LENGTH.' angka.');
         }
 
@@ -47,7 +47,7 @@ class MemberEmploymentService
         $current = MemberEmployment::query()->where('member_id', $member->id)->first();
 
         // OPD yang sudah dinonaktifkan boleh tetap dipakai anggota lamanya, tetapi tidak bisa dipilih baru.
-        $agencyAllowed = Agency::query()
+        $agencyAllowed = $agencyId === null ? ! $status->requiresAgency() : Agency::query()
             ->where('cooperative_id', $member->cooperative_id)
             ->whereKey($agencyId)
             ->when($current?->agency_id !== $agencyId, fn ($query) => $query->active())
@@ -62,6 +62,7 @@ class MemberEmploymentService
             'status' => $status,
             'nip' => $nip,
             'grade' => in_array($grade, $status->grades(), true) ? $grade : null,
+            'service_end_date' => $data['service_end_date'] ?? null,
         ]);
     }
 

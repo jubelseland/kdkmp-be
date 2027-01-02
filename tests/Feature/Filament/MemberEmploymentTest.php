@@ -77,19 +77,19 @@ beforeEach(function () {
 
 it('saves employment data with a new member', function () {
     Livewire::test(CreateMember::class)
-        ->fillForm(memberInput(['status' => 'asn']))
+        ->fillForm(memberInput(['status' => 'pns']))
         ->fillForm(['employment.agency_id' => $this->agency->id, 'employment.nip' => '19850101 201001 1 001', 'employment.grade' => 'III/a'])
         ->call('create')
         ->assertHasNoFormErrors();
 
     $employment = Member::query()->sole()->employment;
-    expect($employment->status)->toBe(EmploymentStatus::Asn)
+    expect($employment->status)->toBe(EmploymentStatus::Pns)
         ->and($employment->agency_id)->toBe($this->agency->id)
         ->and($employment->nip)->toBe(NIP_UJI)
         ->and($employment->grade)->toBe('III/a');
 });
 
-it('requires a valid NIP for ASN and PPPK but not for non-ASN', function () {
+it('requires a valid NIP for PNS and PPPK but not for non-ASN', function () {
     Livewire::test(CreateMember::class)
         ->fillForm(memberInput())
         ->call('create')
@@ -112,29 +112,29 @@ it('requires a valid NIP for ASN and PPPK but not for non-ASN', function () {
 });
 
 it('rejects a NIP already used in the cooperative and an agency of another cooperative', function () {
-    employeeMember($this->cooperative, 'Anggota Lama', ['status' => 'asn', 'agency_id' => $this->agency->id, 'nip' => NIP_UJI]);
+    employeeMember($this->cooperative, 'Anggota Lama', ['status' => 'pns', 'agency_id' => $this->agency->id, 'nip' => NIP_UJI]);
     $foreign = Agency::factory()->for(employeeCooperative('Koperasi Lain'))->create();
 
     Livewire::test(CreateMember::class)
-        ->fillForm(memberInput(['status' => 'asn', 'agency_id' => $foreign->id, 'nip' => NIP_UJI]))
+        ->fillForm(memberInput(['status' => 'pns', 'agency_id' => $foreign->id, 'nip' => NIP_UJI]))
         ->call('create')
         ->assertHasFormErrors(['employment.nip', 'employment.agency_id']);
 
     $member = employeeMember($this->cooperative, 'Anggota Lain');
     expect(fn () => app(MemberEmploymentService::class)->save($member, ['status' => 'non_asn', 'agency_id' => $foreign->id]))
         ->toThrow(ValidationException::class)
-        ->and(fn () => app(MemberEmploymentService::class)->save($member, ['status' => 'asn', 'agency_id' => $this->agency->id, 'nip' => NIP_UJI]))
+        ->and(fn () => app(MemberEmploymentService::class)->save($member, ['status' => 'pns', 'agency_id' => $this->agency->id, 'nip' => NIP_UJI]))
         ->toThrow(ValidationException::class);
 });
 
 it('edits employment data, and drops a grade that does not fit the new status', function () {
-    $member = employeeMember($this->cooperative, 'Anggota', ['status' => 'asn', 'agency_id' => $this->agency->id, 'nip' => NIP_UJI, 'grade' => 'III/a']);
+    $member = employeeMember($this->cooperative, 'Anggota', ['status' => 'pns', 'agency_id' => $this->agency->id, 'nip' => NIP_UJI, 'grade' => 'III/a']);
 
     // OPD yang dinonaktifkan tetap sah untuk anggota lamanya.
     $this->agency->update(['is_active' => false]);
 
     Livewire::test(EditMember::class, ['record' => $member->id])
-        ->assertFormSet(['employment.status' => 'asn', 'employment.nip' => NIP_UJI, 'employment.grade' => 'III/a'])
+        ->assertFormSet(['employment.status' => 'pns', 'employment.nip' => NIP_UJI, 'employment.grade' => 'III/a'])
         ->fillForm(['employment.status' => 'pppk'])
         ->call('save')
         ->assertHasNoFormErrors();
@@ -158,7 +158,7 @@ it('still lets an older member be edited before the employment data is known', f
 });
 
 it('hides and keeps the data when the features are off', function () {
-    $member = employeeMember($this->cooperative, 'Anggota', ['status' => 'asn', 'agency_id' => $this->agency->id, 'nip' => NIP_UJI]);
+    $member = employeeMember($this->cooperative, 'Anggota', ['status' => 'pns', 'agency_id' => $this->agency->id, 'nip' => NIP_UJI]);
     $this->cooperative->forceFill(['employee_features_enabled' => false])->save();
 
     Livewire::test(EditMember::class, ['record' => $member->id])
@@ -175,7 +175,7 @@ it('hides and keeps the data when the features are off', function () {
 });
 
 it('shows, searches, and filters members by employment', function () {
-    $asn = employeeMember($this->cooperative, 'Budi', ['status' => 'asn', 'agency_id' => $this->agency->id, 'nip' => NIP_UJI]);
+    $asn = employeeMember($this->cooperative, 'Budi', ['status' => 'pns', 'agency_id' => $this->agency->id, 'nip' => NIP_UJI]);
     $other = Agency::factory()->for($this->cooperative)->create(['name' => 'Dinas Sosial']);
     $nonAsn = employeeMember($this->cooperative, 'Siti', ['status' => 'non_asn', 'agency_id' => $other->id]);
 
@@ -192,7 +192,7 @@ it('shows, searches, and filters members by employment', function () {
         ->assertCanSeeTableRecords([$nonAsn])
         ->assertCanNotSeeTableRecords([$asn])
         ->resetTableFilters()
-        ->filterTable('employment_status', 'asn')
+        ->filterTable('employment_status', 'pns')
         ->assertCanSeeTableRecords([$asn])
         ->assertCanNotSeeTableRecords([$nonAsn]);
 });
@@ -205,4 +205,30 @@ it('does not delete an agency that still has members', function () {
         ->assertNotified('OPD belum bisa dihapus');
 
     expect($this->agency->fresh())->not->toBeNull();
+});
+
+it('keeps the retirement date when a member retires, without requiring an agency', function () {
+    $member = employeeMember($this->cooperative, 'Anggota', [
+        'status' => 'pns', 'agency_id' => $this->agency->id, 'nip' => NIP_UJI, 'grade' => 'III/a', 'service_end_date' => '2027-06-01',
+    ]);
+
+    Livewire::test(EditMember::class, ['record' => $member->id])
+        ->fillForm(['employment.status' => 'retired'])
+        ->fillForm(['employment.agency_id' => null, 'employment.nip' => '123'])
+        ->call('save')
+        ->assertHasFormErrors(['employment.nip'])
+        ->fillForm(['employment.nip' => null])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($member->employment()->sole())
+        ->status->toBe(EmploymentStatus::Retired)
+        ->agency_id->toBeNull()
+        ->grade->toBeNull()
+        ->service_end_date->toDateString()->toBe('2027-06-01');
+
+    Livewire::test(ViewMember::class, ['record' => $member->id])->assertSee(['Pensiunan', 'Tanggal Pensiun']);
+    Livewire::test(ListMembers::class)->loadTable()
+        ->assertCanSeeTableRecords([$member])
+        ->assertSeeHtmlInOrder(['fi-ta-placeholder', 'Pensiunan']);
 });

@@ -52,12 +52,29 @@ Aturan:
 | --- | --- |
 | `cooperatives.employee_features_enabled` | Saklar fitur |
 | `agencies` | OPD: koperasi, nama, kode, nama dan kontak bendahara, aktif |
-| `member_employments` | Anggota, status (`asn`, `pppk`, `non_asn`), NIP (opsional untuk non-ASN), OPD, golongan (opsional) |
+| `member_employments` | Anggota, status (`pns`, `pppk`, `non_asn`, `retired`), NIP, OPD, golongan (opsional), tanggal pensiun atau akhir kontrak (opsional) |
 | `loan_type_limits` | Jenis pinjaman, status pegawai, plafon. Kosong berarti memakai `loan_types.max_amount` |
-| `payroll_deduction_batches` | Koperasi, OPD, periode, status (`draft`, `sent`, `processed`, `cancelled`); unik per OPD per periode |
+| `payroll_deduction_batches` | Koperasi, OPD, periode, status (`draft`, `sent`, `processed`, `cancelled`); unik per OPD, sumber potongan, dan periode |
 | `payroll_deduction_items` | Batch, anggota, sumber tagihan, jumlah ditagih, jumlah diterima, status |
 
-## 4. Alur potong tunkin
+### Status pegawai
+
+| Status | Mencakup | NIP | OPD | Cara bayar |
+| --- | --- | --- | --- | --- |
+| PNS | PNS dan CPNS | Wajib | Wajib | Potong tunkin |
+| PPPK | Penuh waktu dan paruh waktu, plafon sama | Wajib | Wajib | Potong gaji pokok, karena tidak menerima tunkin/TPP |
+| Non-ASN | Honorer, kontrak, outsourcing | Opsional | Wajib | Bayar langsung (asumsi, perlu dipastikan) |
+| Pensiunan | Anggota yang sudah pensiun; tetap boleh menjadi anggota | Opsional | OPD terakhir, opsional | Bayar langsung |
+
+Usulan aturan pinjaman, menunggu persetujuan KPRI:
+
+- Pensiunan boleh meminjam paling banyak sebesar saldo simpanannya, tenor paling lama 12 bulan.
+- Angsuran terakhir harus jatuh sebelum tanggal pensiun atau akhir kontrak.
+- Sisa pinjaman saat pensiun dini dilunasi sekaligus, atau dilanjutkan dengan bayar langsung lewat perjanjian tertulis.
+
+## 4. Alur potong tunkin dan gaji
+
+PNS dipotong dari tunkin dan PPPK dari gaji pokok, jadi daftarnya perlu dipisah menurut sumber potongan. Non-ASN dan pensiunan tidak masuk daftar.
 
 1. Petugas memilih periode. Sistem menyusun satu batch per OPD dari simpanan wajib, angsuran jatuh tempo, tunggakan, dan belanja kredit.
 2. Daftar diekspor dengan format yang dipakai sekarang (kop, No. Anggota, Nama, Wajib, Sukarela, USP, Multiguna, Jumlah, angsuran ke-/tenor, tanda tangan).
@@ -97,11 +114,14 @@ Setiap tahap yang menyentuh kode bersama diuji dua kondisi: fitur mati dan menya
 | --- | --- | --- |
 | Persentase bunga dan tenor | Flat 0,9% / 1% per bulan | 4 |
 | Plafon non-ASN | Memakai plafon jenis pinjaman | 4 |
+| Plafon dan tenor pensiunan, pelunasan sebelum pensiun | Usulan di bagian 3 | 4 |
+| Apakah non-ASN dipotong lewat OPD | Tidak, bayar langsung | 6 |
+| Apakah potongan PPPK dari gaji pokok memakai bendahara dan format daftar yang sama | Ya, daftar terpisah | 6 |
 | Data lama berupa apa dan mulai periode mana | Excel | 5 |
 | Siapa yang memotong dan menyetor | Bendahara OPD | 6 |
 | Urutan prioritas bila kurang | Lihat bagian 4 | 7 |
 | Alur persetujuan pinjaman | Seperti yang ada sekarang | Di luar tahap; tambah tahap bila berbeda |
-| Top-up, jaminan, pensiun, mutasi, meninggal | Belum dirancang | Di luar tahap |
+| Top-up, jaminan, mutasi, meninggal | Belum dirancang | Di luar tahap |
 
 ## 7. Di luar lingkup
 

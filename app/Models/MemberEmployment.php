@@ -15,12 +15,14 @@ class MemberEmployment extends Model
         'status',
         'nip',
         'grade',
+        'service_end_date',
     ];
 
     protected function casts(): array
     {
         return [
             'status' => EmploymentStatus::class,
+            'service_end_date' => 'date',
         ];
     }
 

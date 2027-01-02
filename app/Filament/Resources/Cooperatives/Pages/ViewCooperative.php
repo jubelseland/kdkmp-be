@@ -156,7 +156,7 @@ class ViewCooperative extends ViewRecord
         ];
     }
 
-    /** Konsinyasi dinyalakan per koperasi oleh superadmin atau dinas, tidak oleh pengurus koperasi sendiri. */
+    /** Konsinyasi aktif sejak awal; superadmin atau dinas bisa mematikannya per koperasi, pengurus koperasi tidak. */
     private function consignmentSwitchAction(): Action
     {
         return Action::make('toggleConsignment')

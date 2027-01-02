@@ -127,6 +127,12 @@ class Cooperative extends Model implements HasAvatar
         return $this->hasMany(RatMeeting::class);
     }
 
+    /** OPD, hanya dipakai koperasi pegawai. */
+    public function agencies(): HasMany
+    {
+        return $this->hasMany(Agency::class);
+    }
+
     public function members(): HasMany
     {
         return $this->hasMany(Member::class);

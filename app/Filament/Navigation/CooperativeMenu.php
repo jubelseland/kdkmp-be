@@ -82,6 +82,7 @@ final class CooperativeMenu
             'Anggota' => [
                 Resources\Members\MemberResource::class => 'Data Anggota',
                 Resources\MemberResignations\MemberResignationResource::class => 'Pengunduran Diri',
+                Resources\Agencies\AgencyResource::class => 'Data OPD',
             ],
             'Simpanan' => [
                 Resources\SavingAccounts\SavingAccountResource::class => 'Rekening Simpanan',

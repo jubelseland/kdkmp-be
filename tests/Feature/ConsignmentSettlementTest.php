@@ -272,15 +272,14 @@ it('mengeluarkan barang yang tidak diambil setelah batasnya', function () {
         ->and(fn () => $service->markPickedUp($return, $this->world->manager))->toThrow(RuntimeException::class, 'sudah selesai');
 });
 
-it('menahan penitip keluar dan fitur dimatikan sampai titipannya selesai', function () {
+it('menahan penitip keluar sampai titipannya selesai', function () {
     $access = app(ConsignmentAccess::class);
     $chips = $this->world->product();
     $this->world->receive($chips, 2);
     $siti = $this->world->sitiMember;
 
     expect($access->memberObligation($siti->id))->toContain('barang titipannya')
-        ->and(fn () => $siti->delete())->toThrow(RuntimeException::class, 'belum bisa dihapus')
-        ->and(fn () => $access->setEnabled($this->world->cooperative, false))->toThrow(RuntimeException::class, 'masih ada barang titipan');
+        ->and(fn () => $siti->delete())->toThrow(RuntimeException::class, 'belum bisa dihapus');
 
     $this->world->sell([[$chips, 2]]);
     expect($access->memberObligation($siti->id))->toContain('Rp20.000 belum dibayar');
@@ -288,8 +287,6 @@ it('menahan penitip keluar dan fitur dimatikan sampai titipannya selesai', funct
     countGoods($chips, ['shelf' => 0]);
     payConsignor(20000);
     expect($access->memberObligation($siti->id))->toBeNull();
-    $access->setEnabled($this->world->cooperative, false);
-    expect($access->enabledFor($this->world->cooperative->id))->toBeFalse();
 });
 
 it('menampilkan peringatan kedaluwarsa menurut hari peringatan tiap barang', function () {

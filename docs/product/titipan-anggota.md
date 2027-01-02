@@ -9,9 +9,9 @@ Sumber: PRD *Konsinyasi* (rev 167) dan arahan PM, termasuk revisi 2026-12-29 (su
 ## Menyalakan
 
 1. `php artisan migrate`. Izin untuk peran bawaan ikut dipasang; penitip lama dipindahkan menjadi supplier yang tertaut ke anggotanya.
-2. Konsinyasi langsung aktif di semua koperasi, termasuk koperasi baru. Bila perlu, super admin (atau dinas yang boleh mengubah data koperasi) mematikannya per koperasi lewat **Data Koperasi → Matikan Konsinyasi**.
+2. Konsinyasi langsung aktif di semua koperasi, termasuk koperasi baru. Tidak ada tombol untuk menyalakan atau mematikannya; yang mengatur siapa melihat menunya adalah izin di menu **Peran**.
 
-Koperasi harus punya toko resmi dan akun 1101, 1102, 2101, 2107, 4110, dan 5401. Fitur tidak bisa dimatikan selama masih ada barang titipan, retur yang belum diambil, atau hak yang belum dibayar.
+Koperasi harus punya toko resmi dan akun 1101, 1102, 2101, 2107, 4110, dan 5401.
 
 ## Menu
 

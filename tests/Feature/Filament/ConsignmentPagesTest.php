@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Enums\CooperativeType;
 use App\Filament\Clusters\Konsinyasi\KonsinyasiCluster;
 use App\Filament\Pages\Consignment\ConsignmentReport;
 use App\Filament\Resources\Consignments\Counts\ConsignmentCountResource;
@@ -22,7 +21,6 @@ use App\Filament\Resources\Products\ProductResource;
 use App\Filament\Support\ConsignmentScreen;
 use App\Models\ConsignmentCount;
 use App\Models\ConsignmentReturn;
-use App\Models\Cooperative;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\Consignment\ConsignmentCountService;
@@ -99,16 +97,6 @@ it('membuka layar sesuai peran masing-masing', function () {
     expect($visible($this->world->clerk))->toBe(['barang', 'masuk', 'hitung', 'retur', 'supplier'])
         ->and($visible($this->world->treasurer))->toBe(['barang', 'masuk', 'hitung', 'retur', 'bayar', 'laporan', 'supplier'])
         ->and($visible($this->world->manager))->toBe(['barang', 'masuk', 'hitung', 'retur', 'bayar', 'laporan', 'supplier']);
-});
-
-it('menyembunyikan seluruh menu bila fiturnya belum dinyalakan', function () {
-    $this->world->cooperative->forceFill(['consignment_enabled' => false])->save();
-    ($this->open)($this->world->manager);
-
-    expect(KonsinyasiCluster::canAccessClusteredComponents())->toBeFalse()
-        ->and(collect(Filament::getNavigation())->flatMap(fn ($group) => $group->getItems())->map->getLabel()->all())->not->toContain('Konsinyasi')
-        ->and(ProductResource::canAccess())->toBeFalse()
-        ->and(ConsignmentReceiptResource::canAccess())->toBeFalse();
 });
 
 it('tidak menggeser menu Produk sebagai resource utama barang', function () {
@@ -465,30 +453,16 @@ it('mencetak nota, bukti, dan label dengan lebar kertas 58 mm', function () {
         ]]);
 });
 
-it('langsung aktif untuk koperasi lama dan baru tanpa dinyalakan', function () {
-    $this->world->cooperative->forceFill(['consignment_enabled' => false])->save();
-    (require database_path('migrations/2027_01_02_100000_enable_consignment_by_default.php'))->up();
-    $new = Cooperative::create(['name' => 'Koperasi Baru', 'slug' => 'koperasi-baru', 'status' => 'active', 'type' => CooperativeType::KDKMP]);
-
-    expect($this->world->cooperative->refresh()->consignment_enabled)->toBeTrue()
-        ->and($new->refresh()->consignment_enabled)->toBeTrue();
-});
-
-it('menyalakan dan mematikan fitur dari halaman koperasi hanya oleh superadmin', function () {
-    $this->world->cooperative->forceFill(['consignment_enabled' => false])->save();
-    ($this->open)(User::factory()->ops()->create());
-    $page = fn () => Livewire::test(ViewCooperative::class, ['record' => $this->world->cooperative->getRouteKey()]);
-
-    Gate::before(fn () => true);
-    $page()->callAction('toggleConsignment')->assertNotified('Konsinyasi menyala');
-    expect($this->world->cooperative->refresh()->consignment_enabled)->toBeTrue();
-
-    $this->world->receive($this->world->product(), 5);
-    $page()->callAction('toggleConsignment')->assertNotified('Konsinyasi belum diubah');
-    expect($this->world->cooperative->refresh()->consignment_enabled)->toBeTrue();
-
+it('selalu berjalan tanpa tombol untuk menyalakan atau mematikannya', function () {
+    // Kolom lama tidak lagi dibaca, jadi koperasi yang dahulu mati pun melihat menunya.
+    DB::table('cooperatives')->where('id', $this->world->cooperative->id)->update(['consignment_enabled' => false]);
     ($this->open)($this->world->manager);
-    $page()->assertActionHidden('toggleConsignment');
+    expect(KonsinyasiCluster::canAccessClusteredComponents())->toBeTrue();
+
+    ($this->open)(User::factory()->ops()->create());
+    Gate::before(fn () => true);
+    Livewire::test(ViewCooperative::class, ['record' => $this->world->cooperative->getRouteKey()])
+        ->assertActionDoesNotExist('toggleConsignment');
 });
 
 it('menampilkan izin titipan di pengaturan peran', function () {

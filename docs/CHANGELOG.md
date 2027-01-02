@@ -7,7 +7,7 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
--   **Konsinyasi langsung aktif** — semua koperasi, termasuk yang baru, bisa memakai konsinyasi tanpa dinyalakan super admin. Super admin tetap bisa mematikannya per koperasi. Tidak ada perubahan endpoint. Butuh `php artisan migrate`.
+-   **Konsinyasi langsung aktif** — semua koperasi, termasuk yang baru, bisa memakai konsinyasi tanpa dinyalakan super admin. Tombol *Nyalakan/Matikan Konsinyasi* di *Data Koperasi* dihapus. Tidak ada perubahan endpoint. Butuh `php artisan migrate`.
 -   **Penitipan barang** — daftar barang menampilkan 3 barang dahulu, dimulai dari yang terakhir dititipkan. Barang lainnya dibuka dengan tombol *Tampilkan … barang lainnya*. Tidak ada perubahan endpoint maupun migrasi.
 -   **Pembayaran penitip** — setelah penitip dibayar, barang returnya otomatis tercatat sudah diambil. Tulisan *Sudah dibayar* hilang begitu pesannya ditutup. Tidak ada perubahan endpoint maupun migrasi.
 -   **Halaman penitip** — *Penitipan barang* menjadi langkah pertama, pesan berhasil bisa ditutup, dan supplier perorangan bisa diberi email (boleh kosong). Tidak ada perubahan endpoint maupun migrasi.

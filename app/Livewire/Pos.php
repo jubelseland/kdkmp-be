@@ -22,7 +22,6 @@ use App\Models\SavingAccount;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\AutoJournalService;
-use App\Services\Consignment\ConsignmentAccess;
 use App\Services\Consignment\ConsignmentSaleService;
 use App\Services\MemberCreditService;
 use App\Services\MemberPaymentPinService;
@@ -191,7 +190,6 @@ class Pos extends Component implements HasActions, HasSchemas
         $this->assertCanOperatePos($user);
 
         $this->refreshActiveShift();
-        $this->consignmentEnabled = app(ConsignmentAccess::class)->enabledFor((int) $user->cooperative_id);
 
         $this->productsUrl = $this->resolveProductsUrl();
 

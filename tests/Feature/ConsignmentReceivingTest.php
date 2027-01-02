@@ -181,10 +181,3 @@ it('tidak menghapus barang yang pernah dititipkan dan tidak menonaktifkan yang m
     expect(fn () => $chips->delete())->toThrow(RuntimeException::class, 'tidak bisa dihapus')
         ->and(fn () => app(ConsignmentProductService::class)->setActive($chips, false, $this->world->manager))->toThrow(RuntimeException::class, 'masih ada 3 bungkus');
 });
-
-it('menolak titipan bila fiturnya belum dinyalakan', function () {
-    $chips = $this->world->product();
-    $this->world->cooperative->forceFill(['consignment_enabled' => false])->save();
-
-    expect(fn () => $this->world->receive($chips, 1))->toThrow(RuntimeException::class, 'belum dinyalakan');
-});

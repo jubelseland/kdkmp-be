@@ -108,7 +108,6 @@ class ConsignmentSettlementService
     {
         $cooperativeId = (int) $supplier->cooperative_id;
         $this->access->authorize($actor, ConsignmentAccess::PERMISSION_SETTLE);
-        $this->access->assertEnabled($cooperativeId);
 
         if (! array_key_exists($method, ConsignmentSettlement::methodLabels())) {
             throw new RuntimeException('Pilih cara bayar.');

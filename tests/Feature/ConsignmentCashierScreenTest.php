@@ -37,12 +37,6 @@ it('memperingatkan kasir dan mencatat retur langsung dari layar kasir', function
         ->and($product->refresh()->stock_quantity)->toBe(0);
 });
 
-it('tidak menampilkan apa pun tentang titipan bila fiturnya mati', function () {
-    $this->world->cooperative->forceFill(['consignment_enabled' => false])->save();
-
-    ($this->cashier)()->assertActionHidden('returnConsignment')->assertDontSee('Titipan mendekati');
-});
-
 it('hanya menampilkan sisa yang belum kedaluwarsa', function () {
     $product = $this->world->product();
     $this->world->receive($product, 10, '+1 days');

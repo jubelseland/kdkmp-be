@@ -129,7 +129,6 @@ class ConsignmentCountService
     {
         $cooperativeId = (int) $supplier->cooperative_id;
         $this->access->authorize($actor, ConsignmentAccess::PERMISSION_RECEIVE);
-        $this->access->assertEnabled($cooperativeId);
 
         if (array_diff_key($itemsByReason, ConsignmentCount::reasonLabels()) !== []) {
             throw new RuntimeException('Pilih alasan menghitung.');

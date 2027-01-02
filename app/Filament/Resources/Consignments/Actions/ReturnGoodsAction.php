@@ -28,10 +28,9 @@ use RuntimeException;
 final class ReturnGoodsAction
 {
     /**
-     * @param  Closure(): bool|null  $enabled  Diisi kasir, yang tidak selalu dibuka di dalam panel koperasi.
      * @param  Closure(): Supplier|null  $supplier  Hanya barang penitip ini.
      */
-    public static function make(?Closure $enabled = null, ?Closure $supplier = null): Action
+    public static function make(?Closure $supplier = null): Action
     {
         $products = fn (): Builder => Product::query()
             ->consigned()
@@ -41,9 +40,8 @@ final class ReturnGoodsAction
         return Action::make('returnConsignment')
             ->label('Retur titipan')
             ->icon(Heroicon::OutlinedArrowUturnLeft)
-            ->visible(fn (): bool => $enabled
-                ? $enabled() && SafePermission::userCanAny(ConsignmentScreen::user(), [ConsignmentAccess::PERMISSION_RETURN])
-                : ConsignmentScreen::allows(ConsignmentAccess::PERMISSION_RETURN))
+            // Bukan ConsignmentScreen::allows(): kasir tidak selalu dibuka di dalam panel koperasi.
+            ->visible(fn (): bool => SafePermission::userCanAny(ConsignmentScreen::user(), [ConsignmentAccess::PERMISSION_RETURN]))
             ->modalHeading('Kembalikan barang kepada penitip')
             ->modalWidth('lg')
             ->modalSubmitActionLabel('Catat retur')

@@ -45,7 +45,6 @@ class ConsignmentProductService
     {
         $cooperativeId = (int) $supplier->cooperative_id;
         $this->access->authorize($actor, ConsignmentAccess::PERMISSION_MANAGE_TERMS);
-        $this->access->assertEnabled($cooperativeId);
         $this->access->assertCanConsign($supplier, $cooperativeId);
 
         $category = $this->category($data);
@@ -455,11 +454,8 @@ class ConsignmentProductService
 
     private function lock(Product $product): Product
     {
-        $product = Product::query()->consigned()->whereKey($product->id)->lockForUpdate()->first()
+        return Product::query()->consigned()->whereKey($product->id)->lockForUpdate()->first()
             ?? throw new RuntimeException('Barang titipan tidak ditemukan.');
-        $this->access->assertEnabled((int) $product->cooperative_id);
-
-        return $product;
     }
 
     private function assertBarcodeIsFree(int $cooperativeId, ?string $barcode, ?int $exceptProductId = null): void

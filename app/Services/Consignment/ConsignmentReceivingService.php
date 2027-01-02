@@ -47,7 +47,6 @@ class ConsignmentReceivingService
     {
         $cooperativeId = (int) $supplier->cooperative_id;
         $this->access->authorize($actor, ConsignmentAccess::PERMISSION_RECEIVE);
-        $this->access->assertEnabled($cooperativeId);
 
         if ($lines === []) {
             throw new RuntimeException('Isi barang yang dititipkan terlebih dahulu.');

@@ -14,7 +14,6 @@ use App\Support\Shield\ShieldPermissionUi;
 use App\Support\UserDirectory;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
-use Spatie\Permission\Models\Permission;
 
 function roleAudienceCooperative(string $name): Cooperative
 {
@@ -239,7 +238,7 @@ it('mempertahankan dan bisa mencabut izin kerja toko lewat form edit role ops', 
         ->toContain('ViewStockCard:Product', 'Refund:PosTransaction');
 
     Livewire::test(EditRole::class, ['record' => $role->getKey()])
-        ->fillForm(['resource_extra_'.ShieldPermissionUi::DOMAIN_STORE => ['Refund:PosTransaction']])
+        ->fillForm(['resource_extra_store_operations' => ['Refund:PosTransaction']])
         ->call('save')
         ->assertHasNoFormErrors();
 

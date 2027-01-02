@@ -309,6 +309,7 @@ class RoleResource extends ShieldRoleResource
     private static function storeMenuSections(): array
     {
         $menus = [
+            'resource_extra_store_operations' => ['Operasional Toko', ShieldPermissionUi::storeOperationPermissionOptions()],
             'resource_extra_'.ShieldPermissionUi::DOMAIN_STORE => ['Piutang Anggota', ShieldPermissionUi::memberCreditPermissionOptions()],
             'resource_extra_consignment' => ['Konsinyasi', ShieldPermissionUi::consignmentPermissionOptions()],
         ];
